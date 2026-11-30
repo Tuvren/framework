@@ -209,6 +209,7 @@ export const runMultiTraceCheck = async (
 ): Promise<ConformanceCheckResult> => {
   const {
     appendCleanupFailure,
+    assertionDependencies,
     barrierReceipt,
     bindControlInstance,
     clearEpochHandles,
@@ -304,13 +305,13 @@ export const runMultiTraceCheck = async (
         ),
       ])
     );
-  const record = (
+  const record = async (
     step: ConformancePlanStep,
     context: AssertionContext,
     outcome: OperationOutcome,
     process: string,
     input: unknown
-  ): void => {
+  ): Promise<void> => {
     arrival += 1;
     arrivals[step.stepId] = arrival;
     recordSchedule(
@@ -326,7 +327,21 @@ export const runMultiTraceCheck = async (
       traceAdapterErrors[step.stepId] = outcome.error;
     }
     recordStepCaptures(step.capture, context, captureStore);
-    diagnoseTraceStep(check, step, context, arrivals, captures, recorder);
+    // Step diagnosis is awaited here, inside the serial step loop, so step
+    // assertions resolve before the next step executes and before the final
+    // check verdict reads the recorder — the same ordering the single-trace
+    // runner has. Integrity assertions digest asynchronously and evaluate
+    // against the identity recipes injected at the runner boundary; dropping
+    // either the await or the dependencies loses or falsifies step verdicts.
+    await diagnoseTraceStep(
+      check,
+      step,
+      context,
+      arrivals,
+      captures,
+      recorder,
+      assertionDependencies
+    );
   };
   const visitStep = async (step: ConformancePlanStep): Promise<void> => {
     argumentRoots.capture = { ...captures, ...handleCaptures };
@@ -374,7 +389,7 @@ export const runMultiTraceCheck = async (
           stepId: step.stepId,
           outcome,
         });
-        record(
+        await record(
           step,
           { result: {}, processExitsByProcess: exits() },
           outcome,
@@ -455,7 +470,7 @@ export const runMultiTraceCheck = async (
         stepId: step.stepId,
         outcome,
       });
-      record(
+      await record(
         step,
         { result: {}, processExitsByProcess: exits() },
         outcome,
@@ -508,7 +523,7 @@ export const runMultiTraceCheck = async (
           stepId: step.stepId,
           outcome,
         });
-        record(
+        await record(
           step,
           { result: {}, processExitsByProcess: exits() },
           outcome,
@@ -522,7 +537,7 @@ export const runMultiTraceCheck = async (
     if ((await runCreateInstance()) || (await runLifecycleControl())) {
       return;
     }
-    const runCollect = (): boolean => {
+    const runCollect = async (): Promise<boolean> => {
       if (step.action === "collect") {
         const result = collectOutcomes(
           step.participants ?? [],
@@ -542,7 +557,7 @@ export const runMultiTraceCheck = async (
           stepId: step.stepId,
           outcome,
         });
-        record(
+        await record(
           step,
           { input: baseInput.checkInput, fixture: baseInput.fixture, result },
           outcome,
@@ -553,7 +568,7 @@ export const runMultiTraceCheck = async (
       }
       return false;
     };
-    if (runCollect()) {
+    if (await runCollect()) {
       return;
     }
     validateStartedInput(step, catalogOperation, input);
@@ -762,7 +777,7 @@ export const runMultiTraceCheck = async (
       }
     };
     recordOutcomeState();
-    record(
+    await record(
       step,
       {
         ...response.context,
@@ -796,7 +811,7 @@ export const runMultiTraceCheck = async (
         ...(await diagnoseAssertionsAsync(
           check,
           context,
-          dependencies.assertionDependencies
+          assertionDependencies
         )),
         ...diagnoseRequiredEvidence(
           compiledCheck,

@@ -6,8 +6,10 @@ import path from "node:path";
 
 import { parseOperationCatalog } from "../../plan-compiler/certification-rules.ts";
 import { loadConformancePlan } from "../../plan-compiler/index.ts";
+import type { ConformancePlanAssertion } from "../../plan-compiler/index.ts";
 import { JsonRpcAdapterClient } from "../adapter-client.ts";
 import { selectCheck } from "../check-selection.ts";
+import { createKernelIdentity } from "../core/kernel-integrity.ts";
 import { readAdapterManifest } from "../run-plans.ts";
 import { runScheduledChecks } from "../run.ts";
 
@@ -192,6 +194,95 @@ for (const adapter of adapters) {
     }
   }, 30_000);
 }
+
+// Regression proof for the multi-trace step-diagnosis chain: named-instance
+// checks execute through `runMultiTraceCheck`, whose step-level assertions
+// digest asynchronously and must evaluate against the identity recipes
+// injected at the runner boundary. A correct step-level digest assertion has
+// to pass when the recipes arrive, and an incorrect digest has to fail the
+// step assertion, the check verdict, and nothing else — proving the diagnosis
+// is awaited into the recorder before the verdict is read rather than dropped
+// or falsified. One adapter suffices: the runner path, not adapter parity, is
+// under test. `kernel.store.put` returns the plain sha256 of the stored bytes
+// and `kernel.store.get` returns the lossless `$bytes` wrapper, so the digest
+// of the `get` result must equal the captured `put` hash.
+test("multi-trace step-level digest assertions pass with injected recipes and fail an incorrect digest", async () => {
+  const manifest = await readAdapterManifest(
+    "typescript/kernel/conformance-adapter/adapter.json"
+  );
+  const plan = await scopePlan();
+  const original = plan.checks[0];
+  if (original === undefined) {
+    throw new Error("missing content check");
+  }
+  const kernelIdentity = createKernelIdentity(
+    JSON.parse(
+      await readFile("spec/conformance/kernel/identity-recipes.json", "utf8")
+    )
+  );
+  const stepAssertionId =
+    "kernel.syscall.scope-isolation.own_content.get.1.digest";
+  const checkWithStepAssertion = (
+    assertion: ConformancePlanAssertion,
+    input?: unknown
+  ) => {
+    const check = structuredClone(original.check);
+    const get = check.steps?.find((step) => step.stepId === "get");
+    if (get === undefined) {
+      throw new Error("missing get step");
+    }
+    get.assertions = [...(get.assertions ?? []), assertion];
+    if (input !== undefined) {
+      check.input = input;
+    }
+    return check;
+  };
+  const runCheck = async (check: typeof original.check) => {
+    const [entry] = await runScheduledChecks(
+      manifest,
+      [{ plan, compiledCheck: { ...original, check }, index: 0 }],
+      1,
+      () => "replay",
+      true,
+      { kernelIdentity }
+    );
+    return entry?.checkResult;
+  };
+
+  const passing = await runCheck(
+    checkWithStepAssertion({
+      equalsPath: "$.capture.put",
+      kind: "digest",
+      path: "$.result",
+    })
+  );
+  expect(passing?.status, JSON.stringify(passing)).toBe("pass");
+  expect(passing?.assertionResults).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ assertionId: stepAssertionId, status: "pass" }),
+    ])
+  );
+
+  const incorrectDigest = "0".repeat(64);
+  const failing = await runCheck(
+    checkWithStepAssertion(
+      {
+        equalsPath: "$.input.incorrectDigest",
+        kind: "digest",
+        path: "$.result",
+      },
+      { incorrectDigest }
+    )
+  );
+  expect(failing?.status, JSON.stringify(failing)).toBe("fail");
+  const stepDiagnosis = failing?.assertionResults.find(
+    (result) => result.assertionId === stepAssertionId
+  );
+  expect(stepDiagnosis?.status).toBe("fail");
+  // A genuine digest mismatch carries no message; the absent-dependency error
+  // message would prove the recipes never reached the step evaluation.
+  expect(stepDiagnosis?.message).toBeUndefined();
+}, 60_000);
 
 test.each(["unknown", "duplicate"])(
   "runner rejects %s names even if compilation is bypassed",

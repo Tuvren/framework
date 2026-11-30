@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { ConformancePlanAssertion } from "../../plan-compiler/index.ts";
@@ -8,6 +17,8 @@ import {
   evaluateAssertionsAsync,
 } from "../assertion-engine/index.ts";
 import { createKernelIdentity } from "../kernel-integrity.ts";
+import { collectPortableCoreViolations } from "./portable-core-closure.ts";
+import type { PortableCoreRule } from "./portable-core-closure.ts";
 
 const fixtureRoot = path.resolve(
   import.meta.dirname,
@@ -545,16 +556,184 @@ test("reference walks reject null edges unless nullable and still require a veri
   }
 });
 
-const FORBIDDEN_CORE_IMPORT = /from ["'](?:node:|bun|@tuvren\/)/u;
-const PARENT_CORE_IMPORT = /from ["']\.\.\//u;
-
 test("portable core import closure excludes host and implementation dependencies", () => {
   const coreRoot = path.resolve(import.meta.dirname, "../core");
-  for (const file of readdirSync(coreRoot).filter((name) =>
-    name.endsWith(".ts")
-  )) {
-    const source = readFileSync(path.join(coreRoot, file), "utf-8");
-    expect(source).not.toMatch(FORBIDDEN_CORE_IMPORT);
-    expect(source).not.toMatch(PARENT_CORE_IMPORT);
+  expect(collectPortableCoreViolations(coreRoot)).toEqual([]);
+});
+
+// The closure guard is only worth its weight if it actually rejects each
+// forbidden dependency class, so the guard itself is exercised against
+// synthetic trees: a clean tree — including comment and string lookalikes and
+// a parent-relative import that stays inside the root — must scan clean, and
+// every rejection class must be detected in the file that carries it.
+test("portable core closure guard detects every rejected dependency class", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "tuvren-core-closure-"));
+  try {
+    mkdirSync(path.join(root, "nested"), { recursive: true });
+    writeFileSync(
+      path.join(root, "entry.ts"),
+      'import { a } from "./nested/ok.js";\nexport const x = a;\n'
+    );
+    writeFileSync(path.join(root, "other.ts"), "export const other = 1;\n");
+    writeFileSync(
+      path.join(root, "nested", "ok.ts"),
+      [
+        'import { other } from "../other.js";',
+        "export const a = other;",
+        "// process.env.HOME inside a comment is not a host dependency",
+        "/* Buffer.concat inside a block comment is not one either */",
+        'const text = "eval( inside a string literal is not evaluated";',
+        "export const property = { process: 1, require: 2 };",
+        "",
+      ].join("\n")
+    );
+    expect(collectPortableCoreViolations(root)).toEqual([]);
+
+    const cases: [string, string, PortableCoreRule][] = [
+      [
+        "bad-node.ts",
+        'import { readFileSync } from "node:fs";\nexport const x = readFileSync;\n',
+        "node-import",
+      ],
+      [
+        "bad-node-export.ts",
+        'export { readFileSync } from "node:fs";\n',
+        "node-import",
+      ],
+      [
+        "bad-bun.ts",
+        'import { version } from "bun";\nexport const x = version;\n',
+        "bun-import",
+      ],
+      [
+        "bad-bun-scheme.ts",
+        'import { test } from "bun:test";\nexport const x = test;\n',
+        "bun-import",
+      ],
+      [
+        "bad-implementation.ts",
+        'import { x } from "@tuvren/core/security";\nexport const y = x;\n',
+        "implementation-tree-import",
+      ],
+      [
+        "bad-bare.ts",
+        'import { x } from "some-package";\nexport const y = x;\n',
+        "bare-import",
+      ],
+      [
+        "bad-escape.ts",
+        'import { x } from "../outside.js";\nexport const y = x;\n',
+        "parent-escape",
+      ],
+      [
+        "bad-unresolved.ts",
+        'import { x } from "./does-not-exist.js";\nexport const y = x;\n',
+        "unresolved-import",
+      ],
+      [
+        "bad-side-effect.ts",
+        'import "./nested/ok.js";\nexport const y = 1;\n',
+        "side-effect-import",
+      ],
+      [
+        "bad-dynamic.ts",
+        'export const load = async () => await import("./nested/ok.js");\n',
+        "dynamic-import",
+      ],
+      [
+        "bad-require.ts",
+        'const fs = require("fs");\nexport const x = fs;\n',
+        "require-call",
+      ],
+      [
+        "bad-import-equals.ts",
+        'import fs = require("fs");\nexport const x = fs;\n',
+        "require-call",
+      ],
+      [
+        "bad-eval.ts",
+        "export const run = (code: string) => eval(code);\n",
+        "code-generation",
+      ],
+      [
+        "bad-function.ts",
+        "export const run = (code: string) => new Function(code);\n",
+        "code-generation",
+      ],
+      [
+        "bad-process.ts",
+        "export const env = process.env.HOME;\n",
+        "host-global",
+      ],
+      [
+        "bad-buffer.ts",
+        'export const bytes = Buffer.from("x");\n',
+        "host-global",
+      ],
+      [
+        "bad-globalthis.ts",
+        "export const env = globalThis.process.env;\n",
+        "host-global",
+      ],
+    ];
+    for (const [file, content, rule] of cases) {
+      writeFileSync(path.join(root, file), content);
+      const violations = collectPortableCoreViolations(root);
+      expect(
+        violations.some(
+          (violation) => violation.file === file && violation.rule === rule
+        ),
+        `${rule} must be detected in ${file}: ${JSON.stringify(violations)}`
+      ).toBe(true);
+      expect(
+        violations.filter(
+          (violation) =>
+            violation.file === "entry.ts" ||
+            violation.file === "other.ts" ||
+            violation.file === path.join("nested", "ok.ts")
+        ),
+        `clean modules must not be flagged while scanning ${file}`
+      ).toEqual([]);
+      rmSync(path.join(root, file));
+    }
+    expect(collectPortableCoreViolations(root)).toEqual([]);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
   }
 });
+
+// The conformance harness has no Nx project, so no project typecheck target
+// covers it — a missing function argument in `multi-trace.ts` survived review
+// once for exactly that reason. `tools/tsconfig.json` already includes the
+// conformance tree, so this probe reruns it and fails on any diagnostic inside
+// owned conformance sources. Diagnostics in sibling `tools/scripts` modules
+// are filtered out deliberately: they are outside this lane's ownership and
+// must not couple this guard to another lane's breakage.
+test("conformance harness sources typecheck under the tools project config", () => {
+  const repoRoot = path.resolve(import.meta.dirname, "../../../..");
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "x",
+      "--bun",
+      "tsc",
+      "--project",
+      path.join(repoRoot, "tools/tsconfig.json"),
+      "--noEmit",
+      "--pretty",
+      "false",
+    ],
+    { cwd: repoRoot, encoding: "utf-8", timeout: 240_000 }
+  );
+  if (probe.error !== undefined) {
+    throw probe.error;
+  }
+  const output = `${probe.stdout}${probe.stderr}`;
+  const conformanceErrors = output
+    .split("\n")
+    .filter((line) => line.startsWith("tools/conformance/"));
+  expect(
+    conformanceErrors,
+    `tsc reported owned conformance diagnostics:\n${conformanceErrors.join("\n")}`
+  ).toEqual([]);
+}, 240_000);
