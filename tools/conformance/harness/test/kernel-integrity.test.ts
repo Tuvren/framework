@@ -702,15 +702,165 @@ test("portable core closure guard detects every rejected dependency class", () =
   }
 });
 
+const typecheckProbeRepoRoot = path.resolve(import.meta.dirname, "../../../..");
+const typecheckFileDiagnosticPattern = /^(.+?)\(\d+,\d+\): error TS\d+:/;
+const typecheckGlobalDiagnosticPattern = /^error TS\d+:/;
+const typecheckDiagnosticContinuationPattern = /^\s/;
+const typecheckLeadingDotSlashPattern = /^\.\//;
+const typecheckLineSplitPattern = /\r?\n/;
+
+interface TypecheckFileDiagnostic {
+  readonly line: string;
+  readonly path: string;
+}
+
+const normalizeTypecheckDiagnosticPath = (
+  fileName: string,
+  repoRoot: string
+): string => {
+  const rootRelative = path.isAbsolute(fileName)
+    ? path.relative(repoRoot, fileName)
+    : fileName;
+  return rootRelative
+    .replaceAll("\\", "/")
+    .replace(typecheckLeadingDotSlashPattern, "");
+};
+
+const collectTypecheckProbeFailures = (
+  status: number | null,
+  output: string,
+  repoRoot: string
+): string[] => {
+  const fileDiagnostics: TypecheckFileDiagnostic[] = [];
+  let hasGlobalDiagnostics = false;
+  let hasConfigDiagnostics = false;
+  let hasUnrecognizedOutput = false;
+  let inDiagnostic = false;
+  for (const line of output.split(typecheckLineSplitPattern)) {
+    if (line.trim() === "") {
+      inDiagnostic = false;
+      continue;
+    }
+    const filePath = typecheckFileDiagnosticPattern.exec(line)?.[1];
+    if (filePath !== undefined) {
+      const diagnosticPath = normalizeTypecheckDiagnosticPath(
+        filePath,
+        repoRoot
+      );
+      fileDiagnostics.push({ line, path: diagnosticPath });
+      hasConfigDiagnostics =
+        hasConfigDiagnostics ||
+        diagnosticPath === "tools/tsconfig.json" ||
+        diagnosticPath === "tsconfig.base.json";
+      inDiagnostic = true;
+      continue;
+    }
+    if (typecheckGlobalDiagnosticPattern.test(line)) {
+      hasGlobalDiagnostics = true;
+      inDiagnostic = true;
+      continue;
+    }
+    if (inDiagnostic && typecheckDiagnosticContinuationPattern.test(line)) {
+      continue;
+    }
+    inDiagnostic = false;
+    hasUnrecognizedOutput = true;
+  }
+  const ownedDiagnostics = fileDiagnostics
+    .filter((diagnostic) => diagnostic.path.startsWith("tools/conformance/"))
+    .map((diagnostic) => diagnostic.line);
+  if (ownedDiagnostics.length > 0) {
+    return ownedDiagnostics;
+  }
+  if (status === 0 && !hasGlobalDiagnostics && !hasConfigDiagnostics) {
+    return [];
+  }
+  const exclusivelySiblingFileDiagnostics =
+    (status === 1 || status === 2) &&
+    fileDiagnostics.length > 0 &&
+    !hasGlobalDiagnostics &&
+    !hasConfigDiagnostics &&
+    !hasUnrecognizedOutput;
+  if (exclusivelySiblingFileDiagnostics) {
+    return [];
+  }
+  return [
+    `tsc did not complete a trustworthy project typecheck (status ${
+      status ?? "signal"
+    }):\n${output.trim()}`,
+  ];
+};
+
 // The conformance harness has no Nx project, so no project typecheck target
 // covers it — a missing function argument in `multi-trace.ts` survived review
 // once for exactly that reason. `tools/tsconfig.json` already includes the
 // conformance tree, so this probe reruns it and fails on any diagnostic inside
-// owned conformance sources. Diagnostics in sibling `tools/scripts` modules
-// are filtered out deliberately: they are outside this lane's ownership and
-// must not couple this guard to another lane's breakage.
+// owned conformance sources. Diagnostics outside that tree — most commonly in
+// sibling `tools/scripts` modules — are filtered out deliberately: they are
+// outside this lane's ownership and must not couple this guard to another
+// lane's breakage. A nonzero result is tolerated only when every output line
+// belongs to file-scoped diagnostics outside that tree; project-config,
+// unscoped, unrecognized, missing, or abnormal output means the compiler never
+// completed the proof this guard relies on.
+test("typecheck probe classification distinguishes fatal output from file diagnostics", () => {
+  const sibling =
+    "tools/scripts/broken.ts(1,1): error TS2322: Type 'string' is not assignable to type 'number'.";
+  const siblingContinuation =
+    "  The expected type comes from property 'value'.";
+  const owned =
+    "tools/conformance/harness/broken.ts(2,3): error TS2322: Type 'string' is not assignable to type 'number'.";
+  const fatal = "error TS5058: The specified path does not exist: 'missing'.";
+  const config =
+    "tools/tsconfig.json(3,5): error TS5023: Unknown compiler option 'definitelyUnknownOption'.";
+  expect(collectTypecheckProbeFailures(0, "", typecheckProbeRepoRoot)).toEqual(
+    []
+  );
+  expect(
+    collectTypecheckProbeFailures(1, fatal, typecheckProbeRepoRoot)
+  ).toHaveLength(1);
+  expect(
+    collectTypecheckProbeFailures(1, "", typecheckProbeRepoRoot)
+  ).toHaveLength(1);
+  expect(
+    collectTypecheckProbeFailures(2, config, typecheckProbeRepoRoot)
+  ).toHaveLength(1);
+  expect(
+    collectTypecheckProbeFailures(
+      2,
+      `${sibling}\n${siblingContinuation}`,
+      typecheckProbeRepoRoot
+    )
+  ).toEqual([]);
+  expect(
+    collectTypecheckProbeFailures(1, owned, typecheckProbeRepoRoot)
+  ).toEqual([owned]);
+  const absoluteOwned = `${typecheckProbeRepoRoot}/${owned}`;
+  expect(
+    collectTypecheckProbeFailures(1, absoluteOwned, typecheckProbeRepoRoot)
+  ).toEqual([absoluteOwned]);
+  expect(
+    collectTypecheckProbeFailures(
+      1,
+      `${owned}\n${sibling}`,
+      typecheckProbeRepoRoot
+    )
+  ).toEqual([owned]);
+  expect(
+    collectTypecheckProbeFailures(
+      1,
+      `${sibling}\n${fatal}`,
+      typecheckProbeRepoRoot
+    )
+  ).toHaveLength(1);
+  expect(
+    collectTypecheckProbeFailures(null, sibling, typecheckProbeRepoRoot)
+  ).toHaveLength(1);
+  expect(
+    collectTypecheckProbeFailures(127, sibling, typecheckProbeRepoRoot)
+  ).toHaveLength(1);
+});
+
 test("conformance harness sources typecheck under the tools project config", () => {
-  const repoRoot = path.resolve(import.meta.dirname, "../../../..");
   const probe = spawnSync(
     process.execPath,
     [
@@ -718,22 +868,21 @@ test("conformance harness sources typecheck under the tools project config", () 
       "--bun",
       "tsc",
       "--project",
-      path.join(repoRoot, "tools/tsconfig.json"),
+      path.join(typecheckProbeRepoRoot, "tools/tsconfig.json"),
       "--noEmit",
       "--pretty",
       "false",
     ],
-    { cwd: repoRoot, encoding: "utf-8", timeout: 240_000 }
+    { cwd: typecheckProbeRepoRoot, encoding: "utf-8", timeout: 240_000 }
   );
   if (probe.error !== undefined) {
     throw probe.error;
   }
   const output = `${probe.stdout}${probe.stderr}`;
-  const conformanceErrors = output
-    .split("\n")
-    .filter((line) => line.startsWith("tools/conformance/"));
-  expect(
-    conformanceErrors,
-    `tsc reported owned conformance diagnostics:\n${conformanceErrors.join("\n")}`
-  ).toEqual([]);
+  const probeFailures = collectTypecheckProbeFailures(
+    probe.status,
+    output,
+    typecheckProbeRepoRoot
+  );
+  expect(probeFailures, probeFailures.join("\n")).toEqual([]);
 }, 240_000);
