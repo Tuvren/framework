@@ -16,6 +16,8 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { SECRET_VALUE_PATTERNS } from "@tuvren/core/security";
+
 import {
   findSecretLeaks,
   findSecretPatternLeaks,
@@ -88,16 +90,16 @@ describe("secret-pattern scanner (KRT-BK004)", () => {
       events: [{ name: "tool", type: "tool.start" }],
       records: [{ message: "hello", role: "user" }],
     };
-    expect(findSecretPatternLeaks(surface)).toEqual([]);
-    expect(hasSecretPatternResidue(surface)).toBe(false);
+    expect(findSecretPatternLeaks(surface, SECRET_VALUE_PATTERNS)).toEqual([]);
+    expect(hasSecretPatternResidue(surface, SECRET_VALUE_PATTERNS)).toBe(false);
   });
 
   test("detects a JWT-shaped value nested in the surface, structurally, with no configured secret list", () => {
     const surface = { aiSdkBridge: { requestBody: JWT_SHAPED } };
-    const findings = findSecretPatternLeaks(surface);
+    const findings = findSecretPatternLeaks(surface, SECRET_VALUE_PATTERNS);
     expect(findings).toHaveLength(1);
     expect(findings[0]?.pattern).toBe("jwt");
-    expect(hasSecretPatternResidue(surface)).toBe(true);
+    expect(hasSecretPatternResidue(surface, SECRET_VALUE_PATTERNS)).toBe(true);
   });
 
   test("detects a connection-string-shaped value nested in an array", () => {
@@ -106,7 +108,7 @@ describe("secret-pattern scanner (KRT-BK004)", () => {
     const surface = {
       warnings: ["fine", ["mongodb://db.internal:27017/app"]],
     };
-    const findings = findSecretPatternLeaks(surface);
+    const findings = findSecretPatternLeaks(surface, SECRET_VALUE_PATTERNS);
     expect(
       findings.some((finding) => finding.pattern === "connection-string")
     ).toBe(true);
@@ -120,17 +122,17 @@ describe("secret-pattern scanner (KRT-BK004)", () => {
         },
       },
     };
-    expect(hasSecretPatternResidue(surface)).toBe(true);
+    expect(hasSecretPatternResidue(surface, SECRET_VALUE_PATTERNS)).toBe(true);
   });
 
   test("does not flag an ordinary short string", () => {
     const surface = { modelId: "gpt-test", provider: "mock" };
-    expect(findSecretPatternLeaks(surface)).toEqual([]);
+    expect(findSecretPatternLeaks(surface, SECRET_VALUE_PATTERNS)).toEqual([]);
   });
 
   test("finding previews never echo the full raw matched value", () => {
     const surface = { requestBody: JWT_SHAPED };
-    const findings = findSecretPatternLeaks(surface);
+    const findings = findSecretPatternLeaks(surface, SECRET_VALUE_PATTERNS);
     expect(findings[0]?.preview.length).toBeLessThan(JWT_SHAPED.length);
   });
 });
@@ -164,8 +166,10 @@ describe("secret scanner traversal and finding order", () => {
     );
 
     expect(
-      findSecretPatternLeaks(cycle).map((finding) => finding.pattern)
+      findSecretPatternLeaks(cycle, SECRET_VALUE_PATTERNS).map(
+        (finding) => finding.pattern
+      )
     ).toEqual(["jwt", "connection-string"]);
-    expect(hasSecretPatternResidue(cycle)).toBe(true);
+    expect(hasSecretPatternResidue(cycle, SECRET_VALUE_PATTERNS)).toBe(true);
   });
 });

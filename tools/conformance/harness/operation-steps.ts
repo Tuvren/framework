@@ -1,8 +1,7 @@
-import { semver } from "bun";
-
 import type { OperationOutcome } from "../adapter-protocol/index.js";
 import type { ConformancePlanStep } from "../plan-compiler/index.js";
 import type { JsonRpcAdapterClient } from "./adapter-client.js";
+import { compareSemanticVersions } from "./core/semver.js";
 import type { CaptureStore } from "./step-arguments.js";
 import { ArgumentResolutionError } from "./step-arguments.js";
 
@@ -92,5 +91,5 @@ export const requiresHandleProtocolUpgrade = (
   steps: readonly { action?: string }[] | undefined,
   version: string
 ): boolean =>
-  semver.order(version, "0.2.0") < 0 &&
+  compareSemanticVersions(version, "0.2.0") < 0 &&
   (steps ?? []).some(isOperationHandleStep);

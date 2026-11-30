@@ -4,15 +4,27 @@ import path from "node:path";
 
 import type { ConformancePlanAssertion } from "../../plan-compiler/index.ts";
 import {
-  diagnoseAssertions,
-  evaluateAssertions,
+  diagnoseAssertionsAsync,
+  evaluateAssertionsAsync,
 } from "../assertion-engine/index.ts";
-import { encodeIdentity } from "../kernel-integrity.ts";
+import { createKernelIdentity } from "../kernel-integrity.ts";
 
 const fixtureRoot = path.resolve(
   import.meta.dirname,
   "../../../../spec/conformance/kernel/fixtures"
 );
+const kernelIdentity = createKernelIdentity(
+  JSON.parse(
+    readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        "../../../../spec/conformance/kernel/identity-recipes.json"
+      ),
+      "utf-8"
+    )
+  )
+);
+const dependencies = { kernelIdentity };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const object = (value: unknown): Record<string, unknown> => {
@@ -26,8 +38,12 @@ const check = (assertion: ConformancePlanAssertion) => ({
   checkId: "integrity",
   operation: "kernel.node.get",
 });
-const status = (assertion: ConformancePlanAssertion, result: unknown) =>
-  evaluateAssertions(check(assertion), { result })[0]?.status;
+const status = async (
+  assertion: ConformancePlanAssertion,
+  result: unknown
+): Promise<"fail" | "pass" | undefined> =>
+  (await evaluateAssertionsAsync(check(assertion), { result }, dependencies))[0]
+    ?.status;
 const expectedIntegrityStatus = (
   assertion: ConformancePlanAssertion,
   value: unknown,
@@ -63,12 +79,14 @@ test("TurnTree encoder reproduces the committed vector independently of manifest
   if (typeof expected !== "string") {
     throw new TypeError("expected TurnTree CBOR hex string");
   }
-  expect(Buffer.from(encodeIdentity("turn-tree", value)).toString("hex")).toBe(
-    expected
-  );
+  expect(
+    Buffer.from(kernelIdentity.encodeIdentity("turn-tree", value)).toString(
+      "hex"
+    )
+  ).toBe(expected);
   expect(
     Buffer.from(
-      encodeIdentity("turn-tree", {
+      kernelIdentity.encodeIdentity("turn-tree", {
         ...value,
         manifest: Object.fromEntries(
           Object.entries(object(value.manifest)).toReversed()
@@ -107,12 +125,12 @@ test("pins all committed identity vectors and their lossless copies", () => {
     for (const [field, recordType] of Object.entries(families)) {
       if (recordType !== "opaque-object" && fixture[field] !== undefined) {
         expect(
-          Buffer.from(encodeIdentity(recordType, fixture[field])).toString(
-            "hex"
-          )
+          Buffer.from(
+            kernelIdentity.encodeIdentity(recordType, fixture[field])
+          ).toString("hex")
         ).toBe(
           Buffer.from(
-            encodeIdentity(recordType, object(copy.input)[field])
+            kernelIdentity.encodeIdentity(recordType, object(copy.input)[field])
           ).toString("hex")
         );
       }
@@ -131,7 +149,7 @@ for (const file of fixtureFiles) {
     if (typeof expected !== "string") {
       continue;
     }
-    test(`${file}: integrity assertions recompute the committed ${recordType} vector and reject corruption`, () => {
+    test(`${file}: integrity assertions recompute the committed ${recordType} vector and reject corruption`, async () => {
       const copy = object(
         JSON.parse(
           readFileSync(
@@ -209,7 +227,7 @@ for (const file of fixtureFiles) {
         },
       ];
       for (const assertion of assertions) {
-        expect(status(assertion, result)).toBe(
+        expect(await status(assertion, result)).toBe(
           expectedIntegrityStatus(assertion, value, expected)
         );
       }
@@ -218,25 +236,25 @@ for (const file of fixtureFiles) {
         throw new TypeError("expected bytes");
       }
       expect(
-        status(assertions[0], {
+        await status(assertions[0], {
           ...result,
           encoded: bytes(flip(encodedHex)),
         })
       ).toBe("fail");
       expect(
-        status(assertions[1], {
+        await status(assertions[1], {
           ...result,
           encoded: bytes(flip(encodedHex)),
         })
       ).toBe("fail");
       expect(
-        status(assertions[2], {
+        await status(assertions[2], {
           ...result,
           hash: flip(expected),
         })
       ).toBe("fail");
       expect(
-        status(assertions[3], {
+        await status(assertions[3], {
           ...result,
           links: { ...result.links, hash: flip(expected) },
         })
@@ -255,7 +273,9 @@ for (const file of fixtureFiles) {
       const corrupted = {
         ...result,
         encoded: bytes(
-          Buffer.from(encodeIdentity(recordType, changed)).toString("hex")
+          Buffer.from(
+            kernelIdentity.encodeIdentity(recordType, changed)
+          ).toString("hex")
         ),
         records: [{ hash: expected, value: changed }],
         singleton: changed,
@@ -263,7 +283,7 @@ for (const file of fixtureFiles) {
       };
       for (const assertion of assertions) {
         expect(
-          status(
+          await status(
             assertion,
             assertion.kind === "canonicalCbor"
               ? { ...corrupted, encoded: result.encoded }
@@ -295,9 +315,9 @@ for (const file of fixtureFiles) {
           const dropped = {
             ...result,
             encoded: bytes(
-              Buffer.from(encodeIdentity(recordType, withoutOptional)).toString(
-                "hex"
-              )
+              Buffer.from(
+                kernelIdentity.encodeIdentity(recordType, withoutOptional)
+              ).toString("hex")
             ),
             records: [{ hash: expected, value: withoutOptional }],
             singleton: withoutOptional,
@@ -305,7 +325,7 @@ for (const file of fixtureFiles) {
           };
           for (const assertion of assertions) {
             expect(
-              status(
+              await status(
                 assertion,
                 assertion.kind === "canonicalCbor"
                   ? { ...dropped, encoded: result.encoded }
@@ -316,7 +336,11 @@ for (const file of fixtureFiles) {
         }
       }
       for (const assertion of assertions) {
-        const [diagnosis] = diagnoseAssertions(check(assertion), {});
+        const [diagnosis] = await diagnoseAssertionsAsync(
+          check(assertion),
+          {},
+          dependencies
+        );
         expect(diagnosis?.evaluation.status).toBe("fail");
         expect(diagnosis?.unresolved).toBe(true);
       }
@@ -324,7 +348,7 @@ for (const file of fixtureFiles) {
   }
 }
 
-test("noncanonical map byte order is rejected while JSON insertion order is immaterial", () => {
+test("noncanonical map byte order is rejected while JSON insertion order is immaterial", async () => {
   const value = { manifest: { a: null, z: null }, schemaId: "s" };
   const canonical = bytes(
     "a2686d616e6966657374a26161f6617af668736368656d6149646173"
@@ -338,17 +362,17 @@ test("noncanonical map byte order is rejected while JSON insertion order is imma
     path: "$.result.value",
     recordType: "turn-tree",
   };
-  expect(status(assertion, { encoded: canonical, value })).toBe("pass");
-  expect(status(assertion, { encoded: reordered, value })).toBe("fail");
+  expect(await status(assertion, { encoded: canonical, value })).toBe("pass");
+  expect(await status(assertion, { encoded: reordered, value })).toBe("fail");
   expect(
-    status(assertion, {
+    await status(assertion, {
       encoded: canonical,
       value: { manifest: { a: null, z: null }, schemaId: "s" },
     })
   ).toBe("pass");
 });
 
-test("optional-field removal and altered references invalidate content integrity", () => {
+test("optional-field removal and altered references invalidate content integrity", async () => {
   const fixture = object(
     JSON.parse(
       readFileSync(
@@ -400,7 +424,7 @@ test("optional-field removal and altered references invalidate content integrity
     },
   ] satisfies ConformancePlanAssertion[]) {
     expect(
-      status(assertion, {
+      await status(assertion, {
         encoded: expected.turnNodeIdentityRecordCborBytes,
         hash: expected.turnNodeIdentityRecordSha256Hex,
         links: { hash: expected.turnNodeIdentityRecordSha256Hex },
@@ -411,7 +435,7 @@ test("optional-field removal and altered references invalidate content integrity
   }
 });
 
-test("reference walks require resolved targets and explicit collection cardinality", () => {
+test("reference walks require resolved targets and explicit collection cardinality", async () => {
   const reference = {
     path: "$.hashes",
     recordType: "opaque-object",
@@ -423,17 +447,17 @@ test("reference walks require resolved targets and explicit collection cardinali
     path: "$.result.links",
     references: [reference],
   };
-  expect(status(assertion, { links: { hashes: [] }, records: [] })).toBe(
+  expect(await status(assertion, { links: { hashes: [] }, records: [] })).toBe(
     "fail"
   );
   expect(
-    status(
+    await status(
       { ...assertion, references: [{ ...reference, length: 0 }] },
       { links: { hashes: [] }, records: [] }
     )
   ).toBe("fail");
   expect(
-    status(
+    await status(
       {
         ...assertion,
         references: [{ ...reference, length: 0, path: "$.missing" }],
@@ -442,13 +466,17 @@ test("reference walks require resolved targets and explicit collection cardinali
     )
   ).toBe("fail");
   expect(
-    diagnoseAssertions(check(assertion), {
-      result: { links: { hashes: [] } },
-    })[0]?.unresolved
+    (
+      await diagnoseAssertionsAsync(
+        check(assertion),
+        { result: { links: { hashes: [] } } },
+        dependencies
+      )
+    )[0]?.unresolved
   ).toBe(true);
 });
 
-test("tagged maps preserve text keys that resemble transport tags", () => {
+test("tagged maps preserve text keys that resemble transport tags", async () => {
   const assertion: ConformancePlanAssertion = {
     equalsPath: "$.result.encoded",
     kind: "canonicalCbor",
@@ -458,13 +486,13 @@ test("tagged maps preserve text keys that resemble transport tags", () => {
   const prefix = "a2686d616e6966657374";
   const suffix = "68736368656d6149646173";
   expect(
-    status(assertion, {
+    await status(assertion, {
       encoded: bytes(`${prefix}a166246279746573820001${suffix}`),
       value: { manifest: { $map: [["$bytes", [0, 1]]] }, schemaId: "s" },
     })
   ).toBe("pass");
   expect(
-    status(assertion, {
+    await status(assertion, {
       encoded: bytes(`${prefix}a2616101616102${suffix}`),
       value: {
         manifest: {
@@ -479,7 +507,7 @@ test("tagged maps preserve text keys that resemble transport tags", () => {
   ).toBe("fail");
 });
 
-test("reference walks reject null edges unless nullable and still require a verified edge", () => {
+test("reference walks reject null edges unless nullable and still require a verified edge", async () => {
   const hash =
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
   const reference = {
@@ -495,18 +523,18 @@ test("reference walks reject null edges unless nullable and still require a veri
     references: [reference],
   };
   const records = [{ hash, bytes: bytes("") }];
-  expect(status(assertion, { links: { hashes: [null, hash] }, records })).toBe(
-    "fail"
-  );
   expect(
-    status(
+    await status(assertion, { links: { hashes: [null, hash] }, records })
+  ).toBe("fail");
+  expect(
+    await status(
       { ...assertion, references: [{ ...reference, nullable: true }] },
       { links: { hashes: [null, hash] }, records }
     )
   ).toBe("pass");
   for (const nullable of [false, true]) {
     expect(
-      status(
+      await status(
         {
           ...assertion,
           references: [{ ...reference, path: "$.hash", length: 1, nullable }],
@@ -514,5 +542,19 @@ test("reference walks reject null edges unless nullable and still require a veri
         { links: { hash: null }, records }
       )
     ).toBe("fail");
+  }
+});
+
+const FORBIDDEN_CORE_IMPORT = /from ["'](?:node:|bun|@tuvren\/)/u;
+const PARENT_CORE_IMPORT = /from ["']\.\.\//u;
+
+test("portable core import closure excludes host and implementation dependencies", () => {
+  const coreRoot = path.resolve(import.meta.dirname, "../core");
+  for (const file of readdirSync(coreRoot).filter((name) =>
+    name.endsWith(".ts")
+  )) {
+    const source = readFileSync(path.join(coreRoot, file), "utf-8");
+    expect(source).not.toMatch(FORBIDDEN_CORE_IMPORT);
+    expect(source).not.toMatch(PARENT_CORE_IMPORT);
   }
 });

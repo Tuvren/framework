@@ -94,7 +94,10 @@ tickets:
       evidence: "A meta-conformance test bundles the core entry for a platform-neutral target with no node: externals. Each lane matches its post-DO-through-DR baseline except for harness and aggregate verifier digests, and compatibility:check passes. The TypeScript and Rust inputs contain no legacy packet."
     flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
+    deviations:
+      - files: [tools/scripts/conformance/observation-encoding.ts]
+        justification: "The user-approved Step-0 conditional narrow scope ruling authorizes the smallest necessary edit to this file. The portable strict observation reader moved into EPIC-DK-owned core code; this file remains only as a compatibility re-export so existing callers keep a stable import path while the core no longer depends on an out-of-scope module."
   - id: KRT-DK003
     title: Run the harness on precompiled validators
     type: Feature

@@ -23,10 +23,12 @@ import type {
   ConformancePlanValueOperators,
 } from "../../plan-compiler/index.js";
 import { assertionId as deriveAssertionId } from "../assertion-id.js";
+import type { KernelIdentity } from "../core/kernel-integrity.js";
 import {
   findSecretLeaks,
   findSecretPatternLeaks,
 } from "../secret-absence/index.js";
+import type { SecretValuePattern } from "../secret-absence/index.js";
 import { evaluateIntegrity } from "./integrity.js";
 import { UnresolvedOperandError } from "./operand-error.js";
 import { readPath } from "./path.js";
@@ -60,6 +62,12 @@ export interface AssertionEvaluation {
   message?: string;
   status: "fail" | "pass";
   when?: "applied" | "not_applied";
+}
+
+/** Authority and portable primitives supplied by the driver composition boundary. */
+export interface AssertionEvaluationDependencies {
+  kernelIdentity?: KernelIdentity;
+  secretPatterns?: readonly SecretValuePattern[];
 }
 
 const readEvents = (context: AssertionContext): readonly unknown[] => {
@@ -487,7 +495,8 @@ const assertSecretAbsence = (
 
 const assertSecretPatternAbsence = (
   assertion: ConformancePlanAssertion,
-  context: AssertionContext
+  context: AssertionContext,
+  dependencies: AssertionEvaluationDependencies
 ): boolean => {
   if (assertion.field === undefined) {
     throw new Error("secretPatternAbsence assertion requires field");
@@ -504,7 +513,15 @@ const assertSecretPatternAbsence = (
     );
   }
 
-  const findings = findSecretPatternLeaks(surface);
+  if (
+    dependencies.secretPatterns === undefined ||
+    dependencies.secretPatterns.length === 0
+  ) {
+    throw new Error(
+      "secretPatternAbsence requires injected secret value patterns"
+    );
+  }
+  const findings = findSecretPatternLeaks(surface, dependencies.secretPatterns);
   if (findings.length > 0) {
     throw new Error(
       `secret-pattern leak detected in ${assertion.field}: ${findings
@@ -536,9 +553,10 @@ const processExit = (
   );
 };
 
-const evaluateAssertion = (
+const evaluateAssertionSync = (
   assertion: ConformancePlanAssertion,
-  context: AssertionContext
+  context: AssertionContext,
+  dependencies: AssertionEvaluationDependencies
 ): boolean => {
   switch (assertion.kind) {
     case "processExit": {
@@ -591,8 +609,8 @@ const evaluateAssertion = (
     case "canonicalCbor":
     case "identity":
     case "referenceWalk": {
-      return evaluateIntegrity(assertion, (path) =>
-        resolveOperandPath(context, path, assertion.kind)
+      throw new Error(
+        "integrity assertions require evaluateAssertionsAsync because digesting is asynchronous"
       );
     }
     case "eventSequence": {
@@ -626,12 +644,42 @@ const evaluateAssertion = (
       return assertSecretAbsence(assertion, context);
     }
     case "secretPatternAbsence": {
-      return assertSecretPatternAbsence(assertion, context);
+      return assertSecretPatternAbsence(assertion, context, dependencies);
     }
     default: {
       return assertNever(assertion.kind);
     }
   }
+};
+
+const requireKernelIdentity = (
+  dependencies: AssertionEvaluationDependencies
+): KernelIdentity => {
+  if (dependencies.kernelIdentity === undefined) {
+    throw new Error("integrity assertions require injected identity recipes");
+  }
+  return dependencies.kernelIdentity;
+};
+
+const evaluateAssertionAsync = async (
+  assertion: ConformancePlanAssertion,
+  context: AssertionContext,
+  dependencies: AssertionEvaluationDependencies
+): Promise<boolean> => {
+  if (
+    assertion.kind === "digest" ||
+    assertion.kind === "canonicalCbor" ||
+    assertion.kind === "identity" ||
+    assertion.kind === "referenceWalk"
+  ) {
+    return await evaluateIntegrity(
+      assertion,
+      (path) => resolveOperandPath(context, path, assertion.kind),
+      requireKernelIdentity(dependencies)
+    );
+  }
+
+  return evaluateAssertionSync(assertion, context, dependencies);
 };
 
 export interface AssertionOperand {
@@ -917,11 +965,39 @@ const describeOperandsSafely = (
  * Evaluates like evaluateAssertions and, for failed assertions, records the
  * operands read and whether an unresolved operand caused the failure.
  */
+const ASYNC_ASSERTION_KINDS: ReadonlySet<string> = new Set([
+  "canonicalCbor",
+  "digest",
+  "identity",
+  "referenceWalk",
+]);
+
+const assertSynchronousAssertionSet = (check: ConformancePlanCheck): void => {
+  if (
+    check.assertions.some((assertion) =>
+      ASYNC_ASSERTION_KINDS.has(assertion.kind)
+    )
+  ) {
+    throw new Error(
+      "integrity assertions require evaluateAssertionsAsync because digesting is asynchronous"
+    );
+  }
+};
+
+/**
+ * Synchronously evaluates assertions that cannot require asynchronous
+ * digesting. This narrow compatibility surface exists for callers outside the
+ * EPIC-DK write scope; it rejects integrity assertions explicitly instead of
+ * hiding the WebCrypto async boundary. New and runner callers use the async
+ * evaluation API below.
+ */
 export const diagnoseAssertions = (
   check: ConformancePlanCheck,
-  context: AssertionContext
-): AssertionDiagnosis[] =>
-  check.assertions.map((assertion, index) => {
+  context: AssertionContext,
+  dependencies: AssertionEvaluationDependencies = {}
+): AssertionDiagnosis[] => {
+  assertSynchronousAssertionSet(check);
+  return check.assertions.map((assertion, index) => {
     const assertionId = deriveAssertionId(check.checkId, index, assertion.kind);
     const { when } = assertion;
     let branch: Pick<AssertionEvaluation, "when"> = {};
@@ -959,7 +1035,7 @@ export const diagnoseAssertions = (
         branch = { when: "applied" };
       }
 
-      return evaluateAssertion(assertion, context)
+      return evaluateAssertionSync(assertion, context, dependencies)
         ? {
             evaluation: { assertionId, status: "pass", ...branch },
             operands: [],
@@ -973,12 +1049,94 @@ export const diagnoseAssertions = (
       );
     }
   });
+};
+
+/** Full assertion evaluation, including asynchronous WebCrypto integrity digests. */
+export const diagnoseAssertionsAsync = async (
+  check: ConformancePlanCheck,
+  context: AssertionContext,
+  dependencies: AssertionEvaluationDependencies = {}
+): Promise<AssertionDiagnosis[]> => {
+  const diagnoses: AssertionDiagnosis[] = [];
+
+  for (const [index, assertion] of check.assertions.entries()) {
+    const assertionId = deriveAssertionId(check.checkId, index, assertion.kind);
+    const { when } = assertion;
+    let branch: Pick<AssertionEvaluation, "when"> = {};
+    const failed = (
+      message: string | undefined,
+      unresolved: boolean
+    ): AssertionDiagnosis => ({
+      evaluation: {
+        assertionId,
+        ...(message === undefined ? {} : { message }),
+        status: "fail",
+        ...branch,
+      },
+      operands: describeOperandsSafely(assertion, context),
+      unresolved,
+    });
+
+    try {
+      if (when !== undefined) {
+        const condition = resolveOperandPath(context, when.path, "when");
+
+        if (!valuesAreEqual(condition, when.equals)) {
+          diagnoses.push({
+            evaluation: {
+              assertionId,
+              message: `when branch not applied: ${when.path} did not equal ${JSON.stringify(when.equals)}`,
+              status: "pass",
+              when: "not_applied",
+            },
+            operands: [],
+            unresolved: false,
+          });
+          continue;
+        }
+
+        branch = { when: "applied" };
+      }
+
+      diagnoses.push(
+        (await evaluateAssertionAsync(assertion, context, dependencies))
+          ? {
+              evaluation: { assertionId, status: "pass", ...branch },
+              operands: [],
+              unresolved: false,
+            }
+          : failed(undefined, false)
+      );
+    } catch (error: unknown) {
+      diagnoses.push(
+        failed(
+          error instanceof Error ? error.message : String(error),
+          error instanceof UnresolvedOperandError
+        )
+      );
+    }
+  }
+
+  return diagnoses;
+};
 
 export const evaluateAssertions = (
   check: ConformancePlanCheck,
-  context: AssertionContext
+  context: AssertionContext,
+  dependencies: AssertionEvaluationDependencies = {}
 ): AssertionEvaluation[] =>
-  diagnoseAssertions(check, context).map(({ evaluation }) => evaluation);
+  diagnoseAssertions(check, context, dependencies).map(
+    ({ evaluation }) => evaluation
+  );
+
+export const evaluateAssertionsAsync = async (
+  check: ConformancePlanCheck,
+  context: AssertionContext,
+  dependencies: AssertionEvaluationDependencies = {}
+): Promise<AssertionEvaluation[]> =>
+  (await diagnoseAssertionsAsync(check, context, dependencies)).map(
+    ({ evaluation }) => evaluation
+  );
 
 const hasRequiredEvidence = (
   context: AssertionContext,

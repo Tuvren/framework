@@ -14,7 +14,7 @@ import type {
   JsonRpcAdapterClient,
 } from "./adapter-client.js";
 import {
-  diagnoseAssertions,
+  diagnoseAssertionsAsync,
   diagnoseRequiredEvidence,
 } from "./assertion-engine/index.js";
 import type { AssertionContext } from "./assertion-engine/index.js";
@@ -793,7 +793,11 @@ export const runMultiTraceCheck = async (
         state: { trace },
       };
       recorder.diagnoses.push(
-        ...diagnoseAssertions(check, context),
+        ...(await diagnoseAssertionsAsync(
+          check,
+          context,
+          dependencies.assertionDependencies
+        )),
         ...diagnoseRequiredEvidence(
           compiledCheck,
           context,

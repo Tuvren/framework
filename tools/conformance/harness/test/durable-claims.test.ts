@@ -13,7 +13,7 @@ import {
 } from "../../meta-conformance/claim-coverage.ts";
 import type { CoverageControl } from "../../meta-conformance/claim-coverage.ts";
 import { loadConformancePlan } from "../../plan-compiler/index.ts";
-import { computeIdentity } from "../kernel-integrity.ts";
+import { loadAssertionDependencies } from "../assertion-dependencies.ts";
 import { readAdapterManifest, readPlans } from "../run-plans.ts";
 
 const expectClaimCoverage = (
@@ -229,7 +229,11 @@ test("pending process-crash node fixture matches the independent identity encode
       "utf8"
     )
   );
-  expect(computeIdentity("turn-node", fixture.identity)).toBe(
-    fixture.input.pendingTurnNodeHash
-  );
+  const { kernelIdentity } = await loadAssertionDependencies();
+  if (kernelIdentity === undefined) {
+    throw new Error("missing kernel identity dependencies");
+  }
+  expect(
+    await kernelIdentity.computeIdentity("turn-node", fixture.identity)
+  ).toBe(fixture.input.pendingTurnNodeHash);
 });

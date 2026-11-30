@@ -5,10 +5,10 @@ import {
   collectCertificationIntegrityFailures,
   validateCertificationDocument,
 } from "../../scripts/conformance/certification-schemas.js";
-import { parseObservationJson } from "../../scripts/conformance/observation-encoding.js";
 import type { UndetectedClaim } from "../../scripts/lib/conformance-contract.js";
 import type { AdapterManifest } from "../harness/adapter-client.js";
 import { needsServerClock } from "../harness/check-selection.js";
+import { parseObservationJson } from "../harness/core/observation-encoding.js";
 import type {
   CompiledConformancePlan,
   ConformancePlanCheck,

@@ -2,12 +2,8 @@ import type {
   ConformancePlanAssertion,
   ConformancePlanReference,
 } from "../../plan-compiler/index.js";
-import {
-  computeIdentity,
-  digestBytes,
-  encodeIdentity,
-  observationBytes,
-} from "../kernel-integrity.js";
+import { bytesEqual } from "../core/bytes.js";
+import type { KernelIdentity } from "../core/kernel-integrity.js";
 import { UnresolvedOperandError } from "./operand-error.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -56,14 +52,15 @@ const referencesAt = (value: unknown, path: string): unknown[] => {
   );
 };
 
-const verifyTargets = (
+const verifyTargets = async (
   observed: unknown,
-  reference: ConformancePlanReference
-): ReadonlySet<string> | false => {
+  reference: ConformancePlanReference,
+  identity: KernelIdentity
+): Promise<ReadonlySet<string> | false> => {
   const targets: unknown[] = Array.isArray(observed) ? observed : [observed];
   const byHash = new Set<string>();
   for (const target of targets) {
-    const computed = computeIdentity(
+    const computed = await identity.computeIdentity(
       reference.recordType,
       relative(target, reference.valuePath ?? "$")
     );
@@ -84,12 +81,17 @@ const verifyTargets = (
   return byHash;
 };
 
-const verifyReferences = (
+const verifyReferences = async (
   value: unknown,
   reference: ConformancePlanReference,
-  resolve: (path: string) => unknown
-): number | false => {
-  const byHash = verifyTargets(resolve(reference.targetPath), reference);
+  resolve: (path: string) => unknown,
+  identity: KernelIdentity
+): Promise<number | false> => {
+  const byHash = await verifyTargets(
+    resolve(reference.targetPath),
+    reference,
+    identity
+  );
   if (byHash === false) {
     return false;
   }
@@ -128,10 +130,11 @@ const verifyReferences = (
   return verified;
 };
 
-export const evaluateIntegrity = (
+export const evaluateIntegrity = async (
   assertion: ConformancePlanAssertion,
-  resolve: (path: string) => unknown
-): boolean => {
+  resolve: (path: string) => unknown,
+  identity: KernelIdentity
+): Promise<boolean> => {
   if (assertion.path === undefined) {
     throw new Error("integrity assertion requires path");
   }
@@ -143,9 +146,12 @@ export const evaluateIntegrity = (
     ) {
       throw new Error("referenceWalk requires declared references");
     }
-    const outcomes = assertion.references.map((reference) =>
-      verifyReferences(value, reference, resolve)
-    );
+    const outcomes: (number | false)[] = [];
+    for (const reference of assertion.references) {
+      outcomes.push(
+        await verifyReferences(value, reference, resolve, identity)
+      );
+    }
     return (
       outcomes.every((outcome) => outcome !== false) &&
       outcomes.some((outcome) => outcome > 0)
@@ -156,20 +162,20 @@ export const evaluateIntegrity = (
   }
   const expected = resolve(assertion.equalsPath);
   if (assertion.kind === "digest") {
-    return digestBytes(value) === expected;
+    return (await identity.digestBytes(value)) === expected;
   }
   if (assertion.recordType === undefined) {
     throw new Error("integrity assertion requires recordType");
   }
   if (assertion.kind === "identity") {
-    return computeIdentity(assertion.recordType, value) === expected;
+    return (
+      (await identity.computeIdentity(assertion.recordType, value)) === expected
+    );
   }
   if (assertion.kind === "canonicalCbor") {
-    return (
-      Buffer.compare(
-        encodeIdentity(assertion.recordType, value),
-        observationBytes(expected)
-      ) === 0
+    return bytesEqual(
+      identity.encodeIdentity(assertion.recordType, value),
+      identity.observationBytes(expected)
     );
   }
   throw new Error(`unsupported integrity assertion ${assertion.kind}`);
