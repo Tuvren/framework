@@ -16,6 +16,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { SECRET_VALUE_PATTERNS } from "@tuvren/core/security";
 import Ajv2020 from "ajv/dist/2020.js";
 
 import type {
@@ -238,13 +239,15 @@ describe("secretAbsence assertion (KRT-BD004)", () => {
 });
 
 describe("secretPatternAbsence assertion (KRT-BK004)", () => {
+  const dependencies = { secretPatterns: SECRET_VALUE_PATTERNS };
   const JWT_SHAPED =
     "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhc3NlcnRpb24tZW5naW5lLXRlc3QifQ.QVzX9k3f7c9a1e2b4d6f8a0c5e7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b";
 
   test("passes when the result surface carries no pattern-shaped secret residue", () => {
     const [evaluation] = evaluateAssertions(
       buildCheck([{ field: "$.surface", kind: "secretPatternAbsence" }]),
-      { result: { surface: { events: [{ type: "tool.start" }] } } }
+      { result: { surface: { events: [{ type: "tool.start" }] } } },
+      dependencies
     );
     expect(evaluation?.status).toBe("pass");
   });
@@ -252,7 +255,8 @@ describe("secretPatternAbsence assertion (KRT-BK004)", () => {
   test("fails when a pattern-shaped secret (not equal to any configured value) leaks into the surface", () => {
     const [evaluation] = evaluateAssertions(
       buildCheck([{ field: "$.surface", kind: "secretPatternAbsence" }]),
-      { result: { surface: { records: [{ auth: JWT_SHAPED }] } } }
+      { result: { surface: { records: [{ auth: JWT_SHAPED }] } } },
+      dependencies
     );
     expect(evaluation?.status).toBe("fail");
   });
@@ -260,7 +264,8 @@ describe("secretPatternAbsence assertion (KRT-BK004)", () => {
   test("fails when the declared surface is missing from the result", () => {
     const [evaluation] = evaluateAssertions(
       buildCheck([{ field: "$.missing", kind: "secretPatternAbsence" }]),
-      { result: {} }
+      { result: {} },
+      dependencies
     );
     expect(evaluation?.status).toBe("fail");
   });
@@ -268,7 +273,8 @@ describe("secretPatternAbsence assertion (KRT-BK004)", () => {
   test("fails loud when the declared surface is explicitly null", () => {
     const [evaluation] = evaluateAssertions(
       buildCheck([{ field: "$.surface", kind: "secretPatternAbsence" }]),
-      { result: { surface: null } }
+      { result: { surface: null } },
+      dependencies
     );
     expect(evaluation?.status).toBe("fail");
   });
@@ -278,9 +284,11 @@ describe("secretPatternAbsence assertion (KRT-BK004)", () => {
       { field: "$.surface", kind: "secretPatternAbsence" },
     ]);
     expect(check.assertions[0]?.secretsPath).toBeUndefined();
-    const [evaluation] = evaluateAssertions(check, {
-      result: { surface: { ok: true } },
-    });
+    const [evaluation] = evaluateAssertions(
+      check,
+      { result: { surface: { ok: true } } },
+      dependencies
+    );
     expect(evaluation?.status).toBe("pass");
   });
 });

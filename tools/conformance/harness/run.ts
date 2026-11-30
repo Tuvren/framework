@@ -78,13 +78,15 @@ import type {
 } from "./adapter-client.js";
 import { AdapterRequestTimeoutError } from "./adapter-client.js";
 import { JsonRpcAdapterError } from "./adapter-error.js";
+import { loadAssertionDependencies } from "./assertion-dependencies.js";
 import {
-  diagnoseAssertions,
+  diagnoseAssertionsAsync,
   diagnoseRequiredEvidence,
 } from "./assertion-engine/index.js";
 import type {
   AssertionContext,
   AssertionDiagnosis,
+  AssertionEvaluationDependencies,
 } from "./assertion-engine/index.js";
 import { readPath } from "./assertion-engine/path.js";
 import { assertionId } from "./assertion-id.js";
@@ -1217,14 +1219,15 @@ const barrierReceipt = (
     ? context.result
     : undefined;
 
-const diagnoseTraceStep = (
+const diagnoseTraceStep = async (
   check: ConformancePlanCheck,
   step: ConformancePlanStep,
   context: AssertionContext,
   arrivals: Record<string, number>,
   captures: Record<string, unknown>,
-  recorder: CheckRecorder
-): void => {
+  recorder: CheckRecorder,
+  assertionDependencies: AssertionEvaluationDependencies
+): Promise<void> => {
   if (step.assertions === undefined) {
     return;
   }
@@ -1235,15 +1238,16 @@ const diagnoseTraceStep = (
     faultActivations: recorder.faults.activations,
   };
   recorder.diagnoses.push(
-    ...diagnoseAssertions(
+    ...(await diagnoseAssertionsAsync(
       {
         ...check,
         assertions: step.assertions,
         checkId: `${check.checkId}.${step.stepId}`,
         operation: step.operation,
       },
-      stepContext
-    )
+      stepContext,
+      assertionDependencies
+    ))
   );
 };
 
@@ -1516,6 +1520,7 @@ const rememberClock = (
 
 export interface MultiTraceDependencies {
   appendCleanupFailure: typeof appendCleanupFailure;
+  assertionDependencies: AssertionEvaluationDependencies;
   barrierReceipt: typeof barrierReceipt;
   bindControlInstance: typeof bindControlInstance;
   clearEpochHandles: typeof clearEpochHandles;
@@ -1542,6 +1547,7 @@ const runTraceCheck = async (
   plan: CompiledConformancePlan,
   compiledCheck: CompiledConformancePlanCheck,
   recorder: CheckRecorder,
+  assertionDependencies: AssertionEvaluationDependencies,
   storageRef?: string,
   supervisor?: ProcessSupervisor
 ): Promise<ConformanceCheckResult> => {
@@ -1562,6 +1568,7 @@ const runTraceCheck = async (
     const result = await runMultiTraceCheck(
       {
         appendCleanupFailure,
+        assertionDependencies,
         barrierReceipt,
         bindControlInstance,
         clearEpochHandles,
@@ -1711,7 +1718,15 @@ const runTraceCheck = async (
       arrivals[step.stepId] = arrivalSequence;
       recordSchedule(recorder, step, arrivalSequence, input);
       recordStepCaptures(step.capture, context, captureStore);
-      diagnoseTraceStep(check, step, context, arrivals, captures, recorder);
+      await diagnoseTraceStep(
+        check,
+        step,
+        context,
+        arrivals,
+        captures,
+        recorder,
+        assertionDependencies
+      );
       await visit(index + 1);
       return;
     }
@@ -1794,7 +1809,15 @@ const runTraceCheck = async (
       captureStore
     );
 
-    diagnoseTraceStep(check, step, context, arrivals, captures, recorder);
+    await diagnoseTraceStep(
+      check,
+      step,
+      context,
+      arrivals,
+      captures,
+      recorder,
+      assertionDependencies
+    );
     await visit(index + 1);
   };
   const result = await withCheckCleanup(
@@ -1817,7 +1840,11 @@ const runTraceCheck = async (
         state: { trace },
       };
       recorder.diagnoses.push(
-        ...diagnoseAssertions(check, finalContext),
+        ...(await diagnoseAssertionsAsync(
+          check,
+          finalContext,
+          assertionDependencies
+        )),
         ...diagnoseRequiredEvidence(
           compiledCheck,
           finalContext,
@@ -1858,6 +1885,7 @@ const executeCheck = async (
   plan: CompiledConformancePlan,
   compiledCheck: CompiledConformancePlanCheck,
   recorder: CheckRecorder,
+  assertionDependencies: AssertionEvaluationDependencies,
   storageRef?: string,
   supervisor?: ProcessSupervisor
 ): Promise<ConformanceCheckResult> => {
@@ -1885,6 +1913,7 @@ const executeCheck = async (
         plan,
         compiledCheck,
         recorder,
+        assertionDependencies,
         storageRef,
         supervisor
       );
@@ -1962,7 +1991,11 @@ const executeCheck = async (
         mergeInspectedState(context, inspectedState, outcome);
 
         recorder.diagnoses.push(
-          ...diagnoseAssertions(check, context),
+          ...(await diagnoseAssertionsAsync(
+            check,
+            context,
+            assertionDependencies
+          )),
           ...diagnoseRequiredEvidence(
             compiledCheck,
             context,
@@ -2209,6 +2242,7 @@ const runCheck = async (
   compiledCheck: CompiledConformancePlanCheck,
   replay: string,
   recordCertification: boolean,
+  assertionDependencies: AssertionEvaluationDependencies,
   storageRef?: string,
   supervisor?: ProcessSupervisor
 ): Promise<ConformanceCheckResult> => {
@@ -2232,6 +2266,7 @@ const runCheck = async (
     plan,
     compiledCheck,
     recorder,
+    assertionDependencies,
     storageRef,
     supervisor
   );
@@ -2370,7 +2405,8 @@ const executeScheduledCheck = async (
   manifest: AdapterManifest,
   scheduledCheck: ScheduledCheck,
   replayFor: (checkId: string) => string,
-  recordCertification: boolean
+  recordCertification: boolean,
+  assertionDependencies: AssertionEvaluationDependencies
 ): Promise<ConformanceCheckResult> => {
   let checkStorageRef: string | undefined;
   let supervision: ProcessSupervisor | undefined;
@@ -2390,6 +2426,7 @@ const executeScheduledCheck = async (
         scheduledCheck.compiledCheck,
         replayFor(scheduledCheck.compiledCheck.check.checkId),
         recordCertification,
+        assertionDependencies,
         storageRef
       );
     }
@@ -2422,6 +2459,7 @@ const executeScheduledCheck = async (
           scheduledCheck.compiledCheck,
           replayFor(scheduledCheck.compiledCheck.check.checkId),
           recordCertification,
+          assertionDependencies,
           storageRef,
           supervisor
         ),
@@ -2557,8 +2595,11 @@ export const runScheduledChecks = async (
   scheduled: readonly ScheduledCheck[],
   concurrency: number,
   replayFor: (checkId: string) => string,
-  recordCertification: boolean
+  recordCertification: boolean,
+  assertionDependencies?: AssertionEvaluationDependencies
 ): Promise<RunResult[]> => {
+  const dependencies =
+    assertionDependencies ?? (await loadAssertionDependencies());
   const results: RunResult[] = [];
   let nextIndex = 0;
   const workerCount = Math.min(concurrency, scheduled.length);
@@ -2587,7 +2628,8 @@ export const runScheduledChecks = async (
         manifest,
         scheduledCheck,
         replayFor,
-        recordCertification
+        recordCertification,
+        dependencies
       );
       const result = {
         checkResult,
@@ -2969,12 +3011,14 @@ const main = async (): Promise<void> => {
   );
   const recordCertification =
     digestsBefore !== undefined || options.captureObservations;
+  const assertionDependencies = await loadAssertionDependencies();
   const results = await runScheduledChecks(
     adapterManifest,
     scheduled,
     options.concurrency,
     (checkId) => createReplayCommand(options, checkId),
-    recordCertification
+    recordCertification,
+    assertionDependencies
   );
 
   const checkResults = results
