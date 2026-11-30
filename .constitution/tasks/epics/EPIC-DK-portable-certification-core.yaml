@@ -63,7 +63,7 @@ tickets:
             And it either designs AsyncLocalStorage out of each use or names the remaining dependency for a ruling
     flows: [flow-authority-packet-driven-conformance]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-DK002
     title: Split the harness into a web-standard core and a Node driver
     type: Feature
