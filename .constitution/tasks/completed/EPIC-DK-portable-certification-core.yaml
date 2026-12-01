@@ -17,20 +17,14 @@ scope:
     - tools/conformance/meta-conformance
     - reports/compatibility
     - ".constitution/spikes/SPK-KRT-DK001.md"
-  out_of_scope:
-    - spec
-    - typescript
-    - rust
-    - go
-    - python
-    - dart
+  out_of_scope: [spec, typescript, rust, go, python, dart]
   tech_spec_patchable:
     - ".constitution/tech-spec/adrs/ADR-0082-published-runtime-portable-backend-testkit.md"
 estimated_diff_lines: 14000
 estimate_source: planned
 tickets:
   - id: KRT-DK001
-    title: Map the portable core, precompiled validators, in-process transport, and the AsyncLocalStorage residual
+    title: "Map the portable core, precompiled validators, in-process transport, and the AsyncLocalStorage residual"
     type: Spike
     effort: 3
     depends_on: []
@@ -48,14 +42,14 @@ tickets:
       mode: gherkin
       evidence: |
         Feature: Portable core spike
-
+        
           Scenario: The module map and validator decision are recorded
             Given the spike work is complete
             When I read ".constitution/spikes/SPK-KRT-DK001.md"
             Then every module in the full import closure is assigned to the core or the driver with its web-standard replacements
             And it records standalone-versus-runtime verdict agreement for every schema family the runner reads
             And it names the generated-output strategy
-
+        
           Scenario: The transport and AsyncLocalStorage answers are recorded
             Given the spike work is complete
             When I read ".constitution/spikes/SPK-KRT-DK001.md"
@@ -92,7 +86,9 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "A meta-conformance test bundles the core entry for a platform-neutral target with no node: externals. Each lane matches its post-DO-through-DR baseline except for harness and aggregate verifier digests, and compatibility:check passes. The TypeScript and Rust inputs contain no legacy packet."
-    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
     deviations:
@@ -140,9 +136,7 @@ tickets:
     effort: 3
     depends_on: [KRT-DK002]
     scope:
-      in:
-        - tools/conformance/harness
-        - tools/conformance/meta-conformance
+      in: [tools/conformance/harness, tools/conformance/meta-conformance]
     verification:
       command: bun run conformance
       expected: "Exit 0; certificates produced from the module source and from the filesystem source carry identical authority digests."
@@ -157,40 +151,12 @@ tickets:
     status: done
     deviations:
       - files: [tools/scripts/verify.ts]
-        justification: "The approved narrow scope extension covers registering the generated-authority freshness and module-authority equality tests in CERTIFICATION_TOOLING_ACCEPTANCE_TESTS so the standard verification lane runs them."
+        justification: The approved narrow scope extension covers registering the generated-authority freshness and module-authority equality tests in CERTIFICATION_TOOLING_ACCEPTANCE_TESTS so the standard verification lane runs them.
       - files:
           - tools/conformance/certification/profile-bundles.ts
           - tools/conformance/certification/provenance.ts
           - tools/conformance/certification/repository-authority-files.ts
-        justification: "This epic owns the certification directory. The filesystem driver and module source share authority selection for certificate snapshots. The generator uses the same repository file inventory as the driver to preserve the source-bound certificate digests."
-decisions:
-  - id: OD-29
-    question: "How should the built-in backends preserve nested-transaction rejection and reject cross-context handle use when the portable path cannot depend on AsyncLocalStorage?"
-    blocks: [KRT-DL002]
-    options:
-      - name: "Design explicit transaction scope and preserve both guards"
-        pros:
-          - "Preserves the correctness guarantees while giving the portable path an explicit way to track transaction ownership."
-        cons:
-          - "May require a public RuntimeBackend SPI change and migration review."
-      - name: "Keep async context on the affected host-side backend routes"
-        pros:
-          - "Preserves the guards and avoids changing the existing transaction API."
-        cons:
-          - "Needs an owner-approved adjustment to the ADR-0082 portability floor for the affected packages."
-      - name: "Limit handle invalidation to transaction settlement"
-        pros:
-          - "Avoids a new API or an async-context dependency."
-        cons:
-          - "Loses rejection of nested transactions and cross-context handle access during an active transaction."
-    recommendation: "Design explicit transaction scope and preserve both guards"
-    closure: ruling
-    ruler: "Framework owner, before KRT-DL002"
-    waiting_on: "SPK-KRT-DK001 and an explicit assessment of the RuntimeBackend SPI compatibility impact"
-    status: proposed
-    asked:
-      date: "2026-12-01"
-      in: EPIC-DK
+        justification: This epic owns the certification directory. The filesystem driver and module source share authority selection for certificate snapshots. The generator uses the same repository file inventory as the driver to preserve the source-bound certificate digests.
 closeout:
   tickets_completed: [KRT-DK001, KRT-DK002, KRT-DK003, KRT-DK004]
   tickets_deferred: []
@@ -205,7 +171,7 @@ closeout:
     - stage: tech-spec
       item: "Record the measured portable core, Node driver, and serialized-frame in-process transport seams in ADR-0082. Record the checked-in generator strategy and actual certificate authority digest parity for the same kernel adapter selection."
     - stage: tech-spec
-      item: "Resolve OD-29 under ADR-0082 decision 13 before KRT-DL002 changes backend transaction handling. The spike distinguishes operation attribution in testkit controls from transaction ownership in the built-in backends."
+      item: Resolve OD-29 under ADR-0082 decision 13 before KRT-DL002 changes backend transaction handling. The spike distinguishes operation attribution in testkit controls from transaction ownership in the built-in backends.
   follow_ups:
     - "KRT-DL002 needs an owner ruling on OD-29 before removing the backend transaction guards' dependency on async context."
   code_decisions:
@@ -216,7 +182,7 @@ closeout:
         - tools/conformance/harness/node-authority-source.ts
         - tools/conformance/harness/module-authority-source.ts
       commit: 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc
-    - summary: "Run the in-process and stdio paths through the same serialized JSON-RPC frames and session behavior."
+    - summary: Run the in-process and stdio paths through the same serialized JSON-RPC frames and session behavior.
       kind: pattern
       paths:
         - tools/conformance/harness/core/in-process-adapter-transport.ts
@@ -247,3 +213,23 @@ closeout:
         - tools/conformance/harness/core/in-process-adapter-transport.ts
       commit: 2e4300143fd9f015654969a25d1abdbd6bb2685b
   settled: []
+  actuals:
+    diff_lines: 189572
+    files_touched: 187
+    milestones: 18
+    review_rounds: 3
+    per_ticket:
+      - id: KRT-DK001
+        diff_lines: 449
+        review_rounds: 0
+      - id: KRT-DK002
+        diff_lines: 58105
+        review_rounds: 3
+      - id: KRT-DK003
+        diff_lines: 107646
+        review_rounds: 0
+      - id: KRT-DK004
+        diff_lines: 23372
+        review_rounds: 0
+    merged_commit: 20edaab
+    measured_at: 2026-12-01

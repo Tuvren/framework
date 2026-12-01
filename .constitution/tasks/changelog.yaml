@@ -1,4 +1,17 @@
 entries:
+  - version: v0.52.8
+    date: 2026-12-01
+    changed:
+      - "EPIC-DK Portable certification core archived: 4 tickets, 19 points, 189572 diff lines, 3 review rounds"
+    added:
+      - "EPIC-DK split certification into a web-standard core and Node driver. A single generator emits the checked-in validator and kernel authority modules. Contract tests cover validator parity, freshness, and selected authority digests and plan selection across filesystem and module sources."
+      - "Follow-up from EPIC-DK: KRT-DL002 needs an owner ruling on OD-29 before removing the backend transaction guards' dependency on async context."
+    by: reconcile
+    fast_lane_through: 20edaabd3ecb13ef87a437a05053182d4b5c7cce
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+      tech-spec: v0.50.3
   - version: v0.52.7
     date: 2026-11-24
     changed:

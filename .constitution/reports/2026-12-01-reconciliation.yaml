@@ -1,0 +1,28 @@
+date: 2026-12-01
+commit: 20edaab
+epics: [DK]
+routed:
+  - stage: tech-spec
+    item: "Record the measured portable core, Node driver, and serialized-frame in-process transport seams in ADR-0082. Record the checked-in generator strategy and actual certificate authority digest parity for the same kernel adapter selection."
+    from: DK
+  - stage: tech-spec
+    item: Resolve OD-29 under ADR-0082 decision 13 before KRT-DL002 changes backend transaction handling. The spike distinguishes operation attribution in testkit controls from transaction ownership in the built-in backends.
+    from: DK
+  - stage: tech-spec
+    item: "code decision (pattern): Inject a byte-preserving authority source into the portable core. The Node driver supplies the filesystem source, and the core consumes the same contract from a module-backed source. [tools/conformance/harness/core/authority-source.ts, tools/conformance/harness/node-authority-source.ts, tools/conformance/harness/module-authority-source.ts] at 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc"
+    from: DK
+  - stage: tech-spec
+    item: "code decision (pattern): Run the in-process and stdio paths through the same serialized JSON-RPC frames and session behavior. [tools/conformance/harness/core/in-process-adapter-transport.ts, tools/conformance/harness/core/json-rpc-session.ts, tools/conformance/harness/stdio-transport.ts] at 601542d3dc5b098882c216fe05736925a0c4ddeb"
+    from: DK
+  - stage: tech-spec
+    item: "code decision (convention): One generator writes formatter-clean standalone validators and authority data. Freshness compares generated output against source inputs, and a validator lookup miss fails closed. [tools/conformance/harness/generate-validators.ts, tools/conformance/harness/precompiled-validators.ts, tools/conformance/harness/generated/authority/index.ts] at 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc"
+    from: DK
+  - stage: tech-spec
+    item: "code decision (convention): Resolve register and identity-recipe paths from the selected packet closure. The module inventory includes the wider verifier inputs used by certificate provenance, so both sources produce the same source-bound certificate fields and retain the historical digests. [tools/conformance/harness/core/verifier-authority.ts, tools/conformance/certification/repository-authority-files.ts, tools/conformance/certification/provenance.ts, tools/conformance/meta-conformance/module-authority-equality.test.ts] at 2e4300143fd9f015654969a25d1abdbd6bb2685b"
+    from: DK
+  - stage: tech-spec
+    item: "code decision (pattern): The Node driver and portable callers share certificate assembly and drift decisions, control linkage, plan admission and check selection. In-process checks provide framed transcript and failure evidence through the same step execution port. [tools/conformance/harness/core/certificate.ts, tools/conformance/harness/core/check-selection.ts, tools/conformance/harness/core/run-plans.ts, tools/conformance/harness/core/in-process-adapter-transport.ts] at 2e4300143fd9f015654969a25d1abdbd6bb2685b"
+    from: DK
+proposed_decisions: [OD-29]
+candidate_terms: []
+stale_owners: [".constitution/spikes/SPK-KRT-DK001.md: KRT-DK001"]

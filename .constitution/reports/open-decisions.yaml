@@ -951,3 +951,30 @@ decisions:
       date: 2026-11-24
       summary: "Busy-branch, lateral head, and cross-thread anchor stay in kernel-memory-undetected.json. Skipping the kernel guard still loses to the memory backend invariant. A different error code is not acceptance."
       chosen: Keep the three claims in the register
+  - id: OD-29
+    question: "How should the built-in backends preserve nested-transaction rejection and reject cross-context handle use when the portable path cannot depend on AsyncLocalStorage?"
+    blocks: [KRT-DL002]
+    options:
+      - name: Design explicit transaction scope and preserve both guards
+        pros:
+          - Preserves the correctness guarantees while giving the portable path an explicit way to track transaction ownership.
+        cons:
+          - May require a public RuntimeBackend SPI change and migration review.
+      - name: Keep async context on the affected host-side backend routes
+        pros:
+          - Preserves the guards and avoids changing the existing transaction API.
+        cons:
+          - Needs an owner-approved adjustment to the ADR-0082 portability floor for the affected packages.
+      - name: Limit handle invalidation to transaction settlement
+        pros: [Avoids a new API or an async-context dependency.]
+        cons:
+          - Loses rejection of nested transactions and cross-context handle access during an active transaction.
+    recommendation: Design explicit transaction scope and preserve both guards
+    closure: ruling
+    ruler: "Framework owner, before KRT-DL002"
+    waiting_on: SPK-KRT-DK001 and an explicit assessment of the RuntimeBackend SPI compatibility impact
+    status: proposed
+    asked:
+      date: 2026-12-01
+      in: EPIC-DK
+    proposed_by: EPIC-DK @ 20edaab
