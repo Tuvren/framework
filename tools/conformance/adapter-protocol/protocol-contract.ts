@@ -104,29 +104,35 @@ export const ADAPTER_PROTOCOL_SCHEMA_PATHS = {
   protocol: "tools/conformance/adapter-protocol/protocol.schema.json",
 } as const;
 
+// The protocol schema is read before the adapter-manifest schema in both
+// readers: the legacy composition shape-checked `protocol.schema.json` first,
+// so missing or malformed authority must keep diagnosing the protocol schema
+// ahead of the manifest schema.
 /** Read adapter protocol schemas through an authority input port. */
 export const readAdapterProtocolSchemaDocuments = async (
   source: AuthoritySource
-): Promise<AdapterProtocolSchemaDocuments> => ({
-  adapterManifest: (
-    await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
-  ).parseJson(),
-  protocol: (
+): Promise<AdapterProtocolSchemaDocuments> => {
+  const protocol = (
     await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol)
-  ).parseJson(),
-});
+  ).parseJson();
+  const adapterManifest = (
+    await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
+  ).parseJson();
+  return { adapterManifest, protocol };
+};
 
 /** Synchronous schema read for compatibility driver composition. */
 export const readAdapterProtocolSchemaDocumentsSync = (
   source: SyncAuthoritySource
-): AdapterProtocolSchemaDocuments => ({
-  adapterManifest: source
-    .readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
-    .parseJson(),
-  protocol: source
+): AdapterProtocolSchemaDocuments => {
+  const protocol = source
     .readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol)
-    .parseJson(),
-});
+    .parseJson();
+  const adapterManifest = source
+    .readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
+    .parseJson();
+  return { adapterManifest, protocol };
+};
 
 const repositoryAuthoritySource = createRepositoryAuthoritySource();
 let repositoryValidation: AdapterProtocolSchemaValidation | undefined;

@@ -23,6 +23,7 @@ import type {
   ConformanceCheckResult,
   ConformanceFailureClassification,
 } from "../../scripts/lib/conformance-contract.ts";
+import { CERTIFICATION_MANIFEST_PATH } from "../certification/certification-manifest.ts";
 import {
   CERTIFICATION_SCHEMA_PATHS,
   loadCertificationAuthorityInput,
@@ -33,6 +34,7 @@ import { runControlBatches } from "./control-batches.ts";
 import type { NegativeControlPortConfig } from "./negative-control-config.ts";
 import {
   baselinesCoverKills,
+  checkFleetGate,
   classifyMutantRun,
   readNegativeControlManifestFromAuthority,
   runBranchControl,
@@ -286,6 +288,64 @@ describe("negative-control runner", () => {
     ).resolves.toEqual(
       await readNegativeControlManifestFromAuthority(packetPath, nodeInput)
     );
+  });
+
+  test("the fleet gate reads the certification manifest only through injected authority", async () => {
+    const schemaEntries = await Promise.all(
+      Object.values(CERTIFICATION_SCHEMA_PATHS).map(
+        async (schemaPath) =>
+          [schemaPath, await readFile(schemaPath, "utf-8")] as const
+      )
+    );
+    const memoryInput = async (manifest: unknown) =>
+      await loadCertificationAuthorityInput(
+        createMemoryAuthoritySource({
+          ...Object.fromEntries(schemaEntries),
+          [CERTIFICATION_MANIFEST_PATH]: `${JSON.stringify(manifest)}\n`,
+        })
+      );
+
+    // The memory manifest diverges from the valid checked-in repository
+    // manifest: a certified project whose inventory state is not pass is
+    // invalid. If the gate reread repository authority mid-flow, this would
+    // resolve instead of rejecting.
+    await expect(
+      checkFleetGate(
+        [],
+        [],
+        await memoryInput({
+          certified: [
+            { profile: "memory.only", project: "memory-only-project" },
+          ],
+          inventory: [
+            {
+              adapter: "memory/adapter.json",
+              project: "memory-only-project",
+              state: "fail",
+            },
+          ],
+          projects: ["memory-only-project"],
+        })
+      )
+    ).rejects.toThrow("certified project memory-only-project");
+
+    // When memory authority omits the manifest entirely, the gate must
+    // surface the memory miss rather than falling back to the repository.
+    const schemasOnly = await loadCertificationAuthorityInput(
+      createMemoryAuthoritySource(Object.fromEntries(schemaEntries))
+    );
+    await expect(checkFleetGate([], [], schemasOnly)).rejects.toThrow(
+      CERTIFICATION_MANIFEST_PATH
+    );
+
+    // A valid divergent memory manifest is consumed cleanly.
+    await expect(
+      checkFleetGate(
+        [],
+        [],
+        await memoryInput({ certified: [], inventory: [], projects: [] })
+      )
+    ).resolves.toEqual([]);
   });
 
   test("requires configured reasons for unsupported mutants", async () => {

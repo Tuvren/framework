@@ -11,6 +11,7 @@ import { readProfileUndetectedClaims } from "./profile.js";
 import type { CertificationProfile } from "./profile.js";
 import { computeCertificateDigests } from "./provenance.js";
 import type { CertificateDigests } from "./provenance.js";
+import type { CertificationAuthorityInput } from "./schema-validation.js";
 
 interface RunOptions {
   adapter: string;
@@ -94,12 +95,15 @@ export const finalizeProfileBundles = async (
   profiles: readonly CertificationProfile[],
   plans: readonly CompiledConformancePlan[],
   evidence: ConformanceEvidence,
-  before: CertificateDigests | undefined
+  before: CertificateDigests | undefined,
+  authority?: CertificationAuthorityInput
 ): Promise<ProfileBundle[]> => {
   const packetPaths =
     options.packets.length > 0 ? options.packets : manifest.authorityPackets;
   const claimsByProfile = await Promise.all(
-    profiles.map((profile) => readProfileUndetectedClaims(packetPaths, profile))
+    profiles.map((profile) =>
+      readProfileUndetectedClaims(packetPaths, profile, authority)
+    )
   );
   // All registers are read before the shared final provenance snapshot.
   const after =
@@ -121,7 +125,8 @@ export const finalizeProfileBundles = async (
       scoped.checkResults,
       scoped.status,
       before,
-      { digests: after, undetectedClaims }
+      { digests: after, undetectedClaims },
+      authority
     );
     bundles.push({ fields, evidence: scoped, profileId: profile.profileId });
   }

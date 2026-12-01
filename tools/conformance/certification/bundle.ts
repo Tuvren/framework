@@ -13,6 +13,7 @@ import type {
   UndetectedClaim,
 } from "../../scripts/lib/conformance-contract.js";
 import type { AdapterManifest } from "../harness/adapter-client.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import { readAdapterManifest } from "../harness/run-plans.js";
 import {
   profileConditionalGroups,
@@ -28,6 +29,8 @@ import {
 import type { CertificationProfile } from "./profile.js";
 import { computeCertificateDigests } from "./provenance.js";
 import type { CertificateDigests } from "./provenance.js";
+import type { CertificationAuthorityInput } from "./schema-validation.js";
+import { loadCertificationAuthorityInput } from "./schema-validation.js";
 
 interface RunOptions {
   adapter: string;
@@ -62,6 +65,14 @@ const ROOT = path.resolve(import.meta.dirname, "../../..");
 const CARGO_VERSION = /^version = "([^"]+)"/mu;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+
+/** Resolve the explicit authority input, falling back to the repository only for compatibility callers that never composed one. */
+const certificationInput = async (
+  input?: CertificationAuthorityInput
+): Promise<CertificationAuthorityInput> =>
+  input ?? (await loadCertificationAuthorityInput(repositoryAuthoritySource));
 
 export const beginCertificate = async (
   options: RunOptions,
@@ -346,12 +357,14 @@ const controlRun = async (
   profile: CertificationProfile,
   plans: readonly CompiledConformancePlan[],
   digests: CertificateDigests,
-  results: readonly ConformanceCheckResult[]
+  results: readonly ConformanceCheckResult[],
+  authority?: CertificationAuthorityInput
 ): Promise<string | undefined> => {
   if (options.controlReport === undefined) {
     return undefined;
   }
   try {
+    const input = await certificationInput(authority);
     const value: unknown = JSON.parse(
       await readFile(path.resolve(ROOT, options.controlReport), "utf8")
     );
@@ -376,8 +389,9 @@ const controlRun = async (
       implementation,
       negativeControls: profile.negativeControls,
       scopedControls: await readProfileScopedControls(
-        await readAdapterManifest(options.adapter),
-        profile
+        await readAdapterManifest(options.adapter, input.source),
+        profile,
+        input
       ),
       conditionalAssertions: groups.flat().filter((id) => applied.has(id)),
       publishedTestkit: options.publishedTestkit === true,
@@ -398,14 +412,16 @@ export const finishCertificate = async (
   results: readonly ConformanceCheckResult[],
   status: ConformanceRunStatus,
   before: CertificateDigests | undefined,
-  snapshotAfter?: CertificateSnapshot
+  snapshotAfter?: CertificateSnapshot,
+  authority?: CertificationAuthorityInput
 ): Promise<BundleFields> => {
   if (profile === undefined) {
     return {};
   }
   const undetectedClaims = await readProfileUndetectedClaims(
     options.packets.length > 0 ? options.packets : manifest.authorityPackets,
-    profile
+    profile,
+    authority
   );
   if (snapshotAfter !== undefined) {
     assertUndetectedClaimsMatch(
@@ -437,7 +453,8 @@ export const finishCertificate = async (
     profile,
     plans,
     after,
-    results
+    results,
+    authority
   );
   const complete =
     environment !== undefined &&

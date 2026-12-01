@@ -2948,7 +2948,9 @@ const main = async (): Promise<void> => {
     authoritySource
   );
   const certificationManifest = await readCertificationManifest(
-    nodePath.resolve(REPO_ROOT, options.certificationManifest),
+    options.certificationManifest === CERTIFICATION_MANIFEST_PATH
+      ? CERTIFICATION_MANIFEST_PATH
+      : nodePath.resolve(REPO_ROOT, options.certificationManifest),
     authoritySource
   );
   const authorityInput = await loadCertificationAuthorityInput(authoritySource);
@@ -3092,7 +3094,8 @@ const main = async (): Promise<void> => {
     certifiedProfiles,
     plans,
     evidence,
-    digestsBefore
+    digestsBefore,
+    authorityInput
   );
   if (summary.failedChecks > 0) {
     process.stderr.write(

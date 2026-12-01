@@ -1557,7 +1557,8 @@ export const checkFleetGate = async (
   const input = await certificationInput(authority);
   const failures: string[] = [];
   const certificationManifest = await readCertificationManifest(
-    fromRoot(CERTIFICATION_MANIFEST_PATH)
+    CERTIFICATION_MANIFEST_PATH,
+    input.source
   );
   const { certifiedReports } = certificationGateFleet(
     certificationManifest,
@@ -1643,7 +1644,10 @@ const main = async (): Promise<void> => {
       )
     : [];
   const reports = await runControlBatches(configs, async (config) => {
-    const report = await runNegativeControls(config, options);
+    const report = await runNegativeControls(config, {
+      ...options,
+      authority: input,
+    });
     process.stdout.write(formatNegativeControlSummary(report));
     return report;
   });

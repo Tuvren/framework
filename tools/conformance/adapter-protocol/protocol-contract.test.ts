@@ -18,6 +18,7 @@ import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 
 import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
+import type { SyncAuthoritySource } from "../harness/core/authority-source.ts";
 import {
   ADAPTER_PROTOCOL_SCHEMA_PATHS,
   assertAdapterProtocolContracts,
@@ -33,6 +34,7 @@ import {
   validateAdapterManifest,
   createAdapterProtocolSchemaValidation,
   readAdapterProtocolSchemaDocuments,
+  readAdapterProtocolSchemaDocumentsSync,
 } from "./protocol-contract.ts";
 
 const methodsOf = (frames: readonly { method: string }[]): string[] =>
@@ -64,6 +66,35 @@ test("in-memory adapter protocol schemas match the Node driver validation", asyn
     validateAdapterManifest(PINNED_0_2_0_MANIFEST)
   );
   expect(() => assertAdapterProtocolContracts(validation)).not.toThrow();
+});
+
+test("schema readers diagnose protocol authority before the adapter manifest", async () => {
+  // The legacy composition shape-checked protocol.schema.json first, so
+  // missing or malformed authority must keep naming the protocol schema ahead
+  // of the manifest schema in both the asynchronous and synchronous readers.
+  const missing = createMemoryAuthoritySource({});
+  await expect(readAdapterProtocolSchemaDocuments(missing)).rejects.toThrow(
+    ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol
+  );
+  expect(() => readAdapterProtocolSchemaDocumentsSync(missing)).toThrow(
+    ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol
+  );
+
+  const corrupt = (id: string): never => {
+    throw new Error(`corrupt authority read: ${id}`);
+  };
+  const corrupting: SyncAuthoritySource = {
+    readBytes: (id) => corrupt(id),
+    readBytesSync: (id) => corrupt(id),
+    readText: (id) => corrupt(id),
+    readTextSync: (id) => corrupt(id),
+  };
+  await expect(readAdapterProtocolSchemaDocuments(corrupting)).rejects.toThrow(
+    `corrupt authority read: ${ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol}`
+  );
+  expect(() => readAdapterProtocolSchemaDocumentsSync(corrupting)).toThrow(
+    `corrupt authority read: ${ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol}`
+  );
 });
 
 describe("adapter protocol 0.1.0 compatibility", () => {
