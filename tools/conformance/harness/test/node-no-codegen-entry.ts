@@ -33,24 +33,35 @@
  *
  * Authority JSON is imported as data and inlined at bundle time, so the lane
  * always exercises current checked-in authority without filesystem access at
- * runtime. What this lane cannot prove remains covered elsewhere: full
- * certificate/plan assessment composition (requires authority sources and
- * filesystem reads) is exercised by validate-plans and the harness suites,
- * runtime Ajv equality of every verdict is proven by
- * precompiled-validator-equality.test.ts, and browser-target neutrality of
- * the portable core entry point is proven by kernel-integrity.test.ts.
+ * runtime. It also composes plan admission, framed check execution, and
+ * certificate assembly over generated authority without a filesystem.
  */
 
 import legacyOperationsJson from "../../../../spec/conformance/kernel/legacy-operations.json";
 import operationsJson from "../../../../spec/conformance/kernel/operations.json";
 import encodingSchemaJson from "../../../schemas/conformance-observation-encoding.schema.json";
+import { loadCertificationAuthorityInput } from "../../certification/schema-validation.js";
 import { META_CONFORMANCE_SCHEMA_VALID_SCHEMA } from "../../meta-conformance/schema-valid-fixture.js";
+import type { AdapterManifest } from "../core/adapter-manifest.js";
 import { evaluateAssertions } from "../core/assertion-evaluation.js";
 import {
   compileTimeControlStepInput,
   createControlInputValidationWithCompiler,
   projectedSchema,
 } from "../core/control-input.js";
+import {
+  assembleCertificate,
+  captureCertificateBefore,
+  computeSourceVerifierDigestsFromAuthority,
+  createMemoryAuthoritySource,
+  createSerializedInProcessAdapterSession,
+  createStepExecution,
+  listAuthorityPackets,
+  readPlansFromAuthority,
+  readProfileAuthority,
+  readProfileUndetectedClaims,
+  selectChecks,
+} from "../core/index.js";
 import { observationBytes } from "../core/kernel-integrity.js";
 import { assertLosslessFrame } from "../core/lossless-frame.js";
 import {
@@ -75,6 +86,12 @@ import {
   observationValidatorEntries,
   schemaValidValidatorEntries,
 } from "../generated/validators/index.js";
+import {
+  createModuleAuthoritySource,
+  createModuleVerifierAuthority,
+} from "../module-authority-source.js";
+import { createControlInputValidation } from "../precompiled-control-input.js";
+import { conformancePlanValidatorForAuthority } from "../precompiled-plan.js";
 import {
   precompiledControlInputValidator,
   precompiledErrorsText,
@@ -430,6 +447,248 @@ expectThrow(
       "probe"
     ),
   "mismatched undetected claims"
+);
+
+// Exercise the same plan and certificate entry points as the Node driver.
+const source = createModuleAuthoritySource();
+const canonicalPacket = "spec/kernel/authority-packet.json";
+const selection = { capabilities: [], checks: [], packets: [], plans: [] };
+const input = await loadCertificationAuthorityInput(source);
+const planDependencies = {
+  compileValidator: conformancePlanValidatorForAuthority,
+  createControlInputValidation,
+  findAuthorityPackets: () => listAuthorityPackets(source),
+};
+const admitted = await readPlansFromAuthority(
+  { authorityPackets: [canonicalPacket] },
+  selection,
+  input,
+  planDependencies
+);
+const profiles = await readProfileAuthority([canonicalPacket], input);
+const profile = profiles
+  .get("tuvren.kernel.protocol")
+  ?.find((entry) => entry.profileId === "kernel.memory");
+if (profile === undefined) {
+  throw new Error("missing kernel.memory module authority");
+}
+
+const probeManifest: AdapterManifest = {
+  adapterId: "node-portable-probe",
+  authorityPackets: [],
+  boundary: "kernel",
+  capabilities: ["probe"],
+  command: [],
+  implementationId: "node-portable-probe",
+  language: "typescript",
+  protocol: {
+    name: "tuvren.conformance-adapter",
+    transport: "json-rpc-2.0-stdio",
+    version: "0.2.0",
+  },
+  storage: "none",
+  suiteId: "node-portable-probe",
+  suiteVersion: "0.1.0",
+};
+requireLane(admitted.length > 0, "canonical module plans were not admitted");
+
+const probe = {
+  planId: "node-loopback",
+  packetId: "node.probe",
+  planVersion: "0.1.0",
+  applicability: { capabilities: ["probe"] },
+};
+const compileProbe = async (expected: string) => {
+  const path = "probe.json";
+  const overlay = createMemoryAuthoritySource({
+    [path]: JSON.stringify({
+      ...probe,
+      checks: [
+        {
+          checkId: "node.loopback",
+          operation: "node.probe",
+          assertions: [
+            { kind: "resultField", field: "$.answer", equals: expected },
+          ],
+        },
+      ],
+    }),
+  });
+  const probeSource = {
+    readBytes: (id: string) => (id === path ? overlay : source).readBytes(id),
+    readText: (id: string) => (id === path ? overlay : source).readText(id),
+  };
+  const plans = await readPlansFromAuthority(
+    probeManifest,
+    { ...selection, plans: [path] },
+    { ...input, source: probeSource },
+    { ...planDependencies, findAuthorityPackets: async () => [] }
+  );
+  const selected = selectChecks(plans, probeManifest, selection).applicable[0];
+  if (selected === undefined) {
+    throw new Error("portable selection omitted the loopback plan check");
+  }
+  return selected;
+};
+
+const stepExecution = createStepExecution({
+  controlInputProblem: controlValidation.controlInputProblem,
+  operationInputProblem: controlValidation.operationInputProblem,
+  readServerClockMs: () =>
+    Promise.reject(new Error("unexpected server clock probe")),
+  schemaCompiler: precompiledSchemaValidValidator,
+  validateObservation: observationValidation.validateObservation,
+});
+let response: unknown = { answer: "ready" };
+const { session, transport } = createSerializedInProcessAdapterSession({
+  adapter: {
+    initialize: (packetId, planVersion) => ({
+      adapterId: probeManifest.adapterId,
+      capabilities: probeManifest.capabilities,
+      packetId,
+      planVersion,
+      protocolVersion: "0.2.0",
+      storageKinds: ["none"],
+    }),
+    dispatch: () => ({ kind: "result", value: { result: response } }),
+  },
+  validateDefinition: (name, value) => {
+    const validate = adapterProtocolDefinitionValidators[name];
+    if (validate === undefined) {
+      throw new Error(`missing standalone protocol definition ${name}`);
+    }
+    return validate(value) ? [] : [precompiledErrorsText(validate.errors)];
+  },
+});
+const runProbe = async (expected: string) => {
+  const { plan, compiledCheck } = await compileProbe(expected);
+  return stepExecution.runCheck(
+    session,
+    probeManifest,
+    plan,
+    compiledCheck,
+    "node-loopback",
+    false,
+    {}
+  );
+};
+try {
+  // Force a real serialized response error before a new check takes its mark.
+  const cyclic = { previous: "stale serialization diagnostic", child: {} };
+  cyclic.child = cyclic;
+  response = cyclic;
+  const malformed = await runProbe("ready");
+  requireLane(
+    malformed.failure?.stderrTail?.includes(
+      "adapter response serialization failed"
+    ) === true,
+    "loopback serialization failure lost its stderr"
+  );
+
+  response = { answer: "ready" };
+  const positive = await runProbe("ready");
+  const negative = await runProbe("wrong");
+  requireLane(
+    positive.status === "pass" &&
+      positive.assertionResults[0]?.status === "pass",
+    `framed runCheck positive returned ${JSON.stringify(positive)}`
+  );
+  requireLane(
+    negative.status === "fail" &&
+      negative.assertionResults[0]?.status === "fail" &&
+      negative.failure?.classification === "implementation" &&
+      (negative.failure.frameLog?.length ?? 0) > 0 &&
+      negative.failure.operands !== undefined &&
+      negative.failure.exit === undefined &&
+      negative.failure.stderrTail === undefined,
+    `framed runCheck assertion failure lost evidence or reported stale diagnostics: ${JSON.stringify(negative)}`
+  );
+} finally {
+  await session.request("shutdown", {});
+  await transport.close();
+}
+
+const verifierDigests = await computeSourceVerifierDigestsFromAuthority(
+  [canonicalPacket],
+  createModuleVerifierAuthority(source)
+);
+const observations = {
+  captureDigests: async () => ({
+    harness: "node-harness",
+    ...verifierDigests,
+    implementation: "node-implementation",
+    adapterManifest: "node-manifest",
+  }),
+  readEnvironment: async () => ({ architecture: "node-portable-probe" }),
+  readUndetectedClaims: () =>
+    readProfileUndetectedClaims([canonicalPacket], profile, input),
+  findControlRun: async () => "node-control-run",
+  publishedTestkit: true,
+};
+const before = await captureCertificateBefore(
+  selection,
+  true,
+  [profile],
+  observations.captureDigests
+);
+const fields = await assembleCertificate(
+  observations,
+  profile,
+  admitted,
+  [],
+  "pass",
+  before
+);
+requireLane(
+  fields.digests?.verifierAuthority === verifierDigests.verifierAuthority &&
+    fields.certificate?.profile === profile.profileId &&
+    fields.negativeControlRunId === "node-control-run" &&
+    fields.controlRunExecution === "in-process",
+  `portable certificate did not carry the module provenance: ${JSON.stringify(fields)}`
+);
+const reads: string[] = [];
+const recordedObservations = {
+  ...observations,
+  captureDigests: async () => {
+    reads.push("digests");
+    return { ...(await observations.captureDigests()), harness: "changed" };
+  },
+  readEnvironment: async () => {
+    reads.push("environment");
+    return await observations.readEnvironment();
+  },
+  readUndetectedClaims: async () => {
+    reads.push("register");
+    return await observations.readUndetectedClaims();
+  },
+  findControlRun: () => {
+    throw new Error("control lookup occurred after digest drift");
+  },
+};
+const absentBefore = await assembleCertificate(
+  recordedObservations,
+  profile,
+  admitted,
+  [],
+  "pass",
+  undefined
+);
+const drifted = await assembleCertificate(
+  recordedObservations,
+  profile,
+  admitted,
+  [],
+  "pass",
+  before
+);
+requireLane(
+  absentBefore.certificate?.complete === false &&
+    absentBefore.environment === undefined &&
+    drifted.certificate?.complete === false &&
+    drifted.digests === undefined &&
+    drifted.environment !== undefined &&
+    reads.join(",") === "register,register,digests,environment",
+  `certificate read order or drift fields changed: ${reads.join(",")}`
 );
 
 if (problems.length > 0) {

@@ -18,38 +18,24 @@ import nodePath from "node:path";
 
 import type { CertificationAuthorityInput } from "../certification/schema-validation.js";
 import { loadCertificationAuthorityInput } from "../certification/schema-validation.js";
-import {
-  assessConformancePlan,
-  assertCertificationEnforcement,
-  loadCertificationAuthority,
-} from "../plan-compiler/certification-assessment.js";
-import {
-  loadConformancePlanFromAuthority,
-  PLAN_SCHEMA_AUTHORITY_ID,
-} from "../plan-compiler/index.js";
-import type { CompiledConformancePlan } from "../plan-compiler/index.js";
+import { findAuthorityPackets } from "../plan-compiler/certification-assessment.js";
 import type { AdapterManifest } from "./adapter-client.js";
 import type { AuthoritySource } from "./core/authority-source.js";
+import type { CompiledConformancePlan } from "./core/plan.js";
+import { readPlansFromAuthority } from "./core/run-plans.js";
+import type { RunPlanSelection } from "./core/run-plans.js";
 import {
   adapterManifestValidator as precompiledAdapterManifestValidator,
   precompiledSchemaKeys,
 } from "./generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "./node-authority-source.js";
+import { createControlInputValidation } from "./precompiled-control-input.js";
+import { conformancePlanValidatorForAuthority } from "./precompiled-plan.js";
 import {
   assertPrecompiledAuthoritySchema,
   precompiledTypeValidator,
 } from "./precompiled-validators.js";
 import type { TypePredicatePrecompiledValidator } from "./precompiled-validators.js";
-
-interface AuthorityPacketManifest {
-  conformancePlans?: {
-    path: string;
-    planId: string;
-    planVersion: string;
-  }[];
-  operationCatalog?: string;
-  packetId: string;
-}
 
 const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
 const ADAPTER_MANIFEST_SCHEMA_AUTHORITY_ID =
@@ -125,115 +111,20 @@ export const readAdapterManifest = async (
   return value;
 };
 
-const isAuthorityPacketManifest = (
-  value: unknown
-): value is AuthorityPacketManifest =>
-  isRecord(value) &&
-  typeof value.packetId === "string" &&
-  (value.conformancePlans === undefined ||
-    (Array.isArray(value.conformancePlans) &&
-      value.conformancePlans.every(
-        (entry: unknown) =>
-          isRecord(entry) &&
-          typeof entry.path === "string" &&
-          typeof entry.planId === "string" &&
-          typeof entry.planVersion === "string"
-      )));
-
-const readAuthorityPacket = async (
-  source: AuthoritySource,
-  path: string
-): Promise<AuthorityPacketManifest> => {
-  const value = (await source.readText(path)).parseJson();
-  if (!isAuthorityPacketManifest(value)) {
-    throw new Error(`${path} must contain an authority packet manifest`);
-  }
-  return value;
-};
-
 export const readPlans = async (
   adapterManifest: AdapterManifest,
-  options: { packets: readonly string[]; plans: readonly string[] },
+  options: RunPlanSelection,
   authorityInput?: CertificationAuthorityInput
-): Promise<CompiledConformancePlan[]> => {
-  const input =
+): Promise<CompiledConformancePlan[]> =>
+  readPlansFromAuthority(
+    adapterManifest,
+    options,
     authorityInput ??
-    (await loadCertificationAuthorityInput(repositoryAuthoritySource));
-  const planPaths = new Set(options.plans);
-  const packetPaths =
-    options.packets.length > 0
-      ? options.packets
-      : adapterManifest.authorityPackets;
-
-  const visitPacket = async (index: number): Promise<void> => {
-    const packetPath = packetPaths[index];
-    if (packetPath === undefined) {
-      return;
+      (await loadCertificationAuthorityInput(repositoryAuthoritySource)),
+    {
+      compileValidator: conformancePlanValidatorForAuthority,
+      createControlInputValidation,
+      findAuthorityPackets,
+      outputPath: (planPath) => nodePath.resolve(REPO_ROOT, planPath),
     }
-    const packet = await readAuthorityPacket(input.source, packetPath);
-
-    for (const plan of packet.conformancePlans ?? []) {
-      planPaths.add(plan.path);
-    }
-    await visitPacket(index + 1);
-  };
-  await visitPacket(0);
-  const authority = await loadCertificationAuthority(packetPaths, input);
-  const planSchema = await input.source.readText(PLAN_SCHEMA_AUTHORITY_ID);
-
-  const plans: CompiledConformancePlan[] = [];
-
-  const sortedPaths = [...planPaths].toSorted();
-  const visitPlan = async (index: number): Promise<void> => {
-    const planPath = sortedPaths[index];
-    if (planPath === undefined) {
-      return;
-    }
-    const compiled = await loadConformancePlanFromAuthority(planPath, {
-      outputPath: nodePath.resolve(REPO_ROOT, planPath),
-      planSchema,
-      source: input.source,
-    });
-    const catalog = authority.packets.get(compiled.plan.packetId)?.catalog;
-    if (catalog === undefined) {
-      const enforcementAuthority = authority.packets.has(compiled.plan.packetId)
-        ? authority
-        : await loadCertificationAuthority(undefined, input);
-      if (
-        assessConformancePlan(
-          compiled.plan,
-          planPath,
-          enforcementAuthority,
-          compiled.fixtures,
-          input.schemas
-        ).mode === "enforcing"
-      ) {
-        throw new Error(
-          `verification: enforcing plan ${compiled.plan.planId} requires the operation catalog for packet ${compiled.plan.packetId}; load its authority packet`
-        );
-      }
-    }
-    const assessment = assessConformancePlan(
-      compiled.plan,
-      planPath,
-      authority,
-      compiled.fixtures,
-      input.schemas
-    );
-    assertCertificationEnforcement([
-      assessment.profileIds.length > 0
-        ? assessment
-        : {
-            ...assessment,
-            violations: assessment.violations.filter(
-              (violation) => violation.rule === "control-input"
-            ),
-          },
-    ]);
-    plans.push({ ...compiled, catalog });
-    await visitPlan(index + 1);
-  };
-  await visitPlan(0);
-
-  return plans;
-};
+  );

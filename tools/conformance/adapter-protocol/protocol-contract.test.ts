@@ -70,6 +70,19 @@ test("in-memory adapter protocol schemas match the Node driver validation", asyn
   expect(() => assertAdapterProtocolContracts(validation)).not.toThrow();
 });
 
+test("protocol definitions reject inherited registry properties", () => {
+  for (const name of [
+    "constructor",
+    "toString",
+    "__proto__",
+    "hasOwnProperty",
+  ]) {
+    expect(() => validateAdapterDefinition(name, {})).toThrow(
+      `adapter protocol schema has no definition ${name}`
+    );
+  }
+});
+
 test("schema readers diagnose protocol authority before the adapter manifest", async () => {
   // The legacy composition shape-checked protocol.schema.json first, so
   // missing or malformed authority must keep naming the protocol schema ahead

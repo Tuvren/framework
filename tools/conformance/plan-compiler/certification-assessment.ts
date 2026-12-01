@@ -46,7 +46,7 @@ const certificationInput = async (
 ): Promise<CertificationAuthorityInput> =>
   input ?? (await loadCertificationAuthorityInput(repositoryAuthoritySource));
 
-const findAuthorityPackets = async (): Promise<string[]> => {
+export const findAuthorityPackets = async (): Promise<string[]> => {
   const entries = await readdir(SPEC_ROOT, { recursive: true });
 
   return entries

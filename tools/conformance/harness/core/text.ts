@@ -16,7 +16,12 @@
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8");
+const lexicalDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 export const utf8Encode = (text: string): Uint8Array => encoder.encode(text);
 
 export const utf8Decode = (bytes: Uint8Array): string => decoder.decode(bytes);
+
+/** Decode source text without consuming a leading byte-order mark. */
+export const utf8DecodeLexical = (bytes: Uint8Array): string =>
+  lexicalDecoder.decode(bytes);

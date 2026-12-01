@@ -24,10 +24,18 @@
  * I/O; it is portable strict ESM over generated data and core primitives.
  */
 
-import type { SyncAuthoritySource } from "./core/authority-source.js";
+import { loadCertificationAuthorityInput } from "../certification/schema-validation.js";
+import type {
+  AuthoritySource,
+  SyncAuthoritySource,
+} from "./core/authority-source.js";
 import { createMemoryAuthoritySource } from "./core/authority-source.js";
+import type { VerifierAuthorityInput } from "./core/verifier-authority.js";
 import type { GeneratedAuthorityDocument } from "./generated/authority/index.js";
-import { generatedAuthorityDocuments } from "./generated/authority/index.js";
+import {
+  generatedAuthorityDocuments,
+  generatedAuthorityInventory,
+} from "./generated/authority/index.js";
 
 /**
  * The module-backed authority source over the checked-in generated authority
@@ -42,3 +50,13 @@ export const createModuleAuthoritySource = (
       documents.map((document) => [document.id, document.bytes])
     )
   );
+
+/** Compose module bytes with the generated certificate inventory. */
+export const createModuleVerifierAuthority = (
+  source: AuthoritySource = createModuleAuthoritySource()
+): VerifierAuthorityInput => ({
+  source,
+  listAuthorityIds: async () =>
+    generatedAuthorityInventory.verifierAuthorityIds,
+  loadCertificationInput: () => loadCertificationAuthorityInput(source),
+});

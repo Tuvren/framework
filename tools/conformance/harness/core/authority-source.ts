@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { utf8Decode, utf8Encode } from "./text.js";
+import { utf8DecodeLexical, utf8Encode } from "./text.js";
 
 /**
  * Canonical authority identity. Repository authority uses forward-slash,
@@ -124,7 +124,7 @@ export const createAuthorityTextDocument = (
 ): AuthorityTextDocument => {
   const normalized = normalizeAuthorityId(id);
   const exactBytes = new Uint8Array(bytes);
-  const text = utf8Decode(exactBytes);
+  const text = utf8DecodeLexical(exactBytes);
   return {
     bytes: exactBytes,
     id: normalized,

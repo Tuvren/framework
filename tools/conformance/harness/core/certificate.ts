@@ -24,6 +24,7 @@ import type {
   UndetectedClaim,
 } from "./evidence.js";
 import type { CompiledConformancePlan } from "./plan.js";
+import { assertUndetectedClaimsMatch } from "./profile.js";
 import type { CertificationProfile } from "./profile.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -236,3 +237,117 @@ export const certificateComplete = ({
       result.details?.schedule !== undefined &&
       result.details?.storageIdentity !== undefined
   );
+
+export interface CertificateSelection {
+  readonly capabilities: readonly string[];
+  readonly checks: readonly string[];
+  readonly packets: readonly string[];
+  readonly plans: readonly string[];
+  readonly shard?: unknown;
+}
+
+export const captureCertificateBefore = async (
+  selection: CertificateSelection,
+  hasControlReport: boolean,
+  profiles: readonly CertificationProfile[],
+  captureDigests: () => Promise<CertificateDigests>
+): Promise<CertificateDigests | undefined> =>
+  hasControlReport &&
+  selection.checks.length === 0 &&
+  selection.capabilities.length === 0 &&
+  selection.packets.length === 0 &&
+  selection.plans.length === 0 &&
+  selection.shard === undefined &&
+  profiles.length > 0
+    ? await captureDigests()
+    : undefined;
+
+export interface CertificateObservations {
+  readonly captureDigests: () => Promise<CertificateDigests>;
+  readonly readEnvironment: (
+    results: readonly ConformanceCheckResult[]
+  ) => Promise<Record<string, unknown> | undefined>;
+  readonly readUndetectedClaims: (
+    profile: CertificationProfile
+  ) => Promise<readonly UndetectedClaim[]>;
+  readonly findControlRun: (
+    profile: CertificationProfile,
+    plans: readonly CompiledConformancePlan[],
+    digests: CertificateDigests,
+    results: readonly ConformanceCheckResult[]
+  ) => Promise<string | undefined>;
+  readonly publishedTestkit: boolean;
+}
+
+export const assembleCertificate = async (
+  observations: CertificateObservations,
+  profile: CertificationProfile | undefined,
+  plans: readonly CompiledConformancePlan[],
+  results: readonly ConformanceCheckResult[],
+  status: ConformanceRunStatus,
+  before: CertificateDigests | undefined,
+  snapshotAfter?: CertificateSnapshot
+): Promise<BundleFields> => {
+  if (profile === undefined) {
+    return {};
+  }
+  const undetectedClaims = await observations.readUndetectedClaims(profile);
+  if (snapshotAfter !== undefined) {
+    assertUndetectedClaimsMatch(
+      snapshotAfter.undetectedClaims,
+      undetectedClaims,
+      profile.profileId
+    );
+  }
+
+  const incomplete = {
+    undetectedClaims,
+    certificate: {
+      complete: false,
+      profile: profile.profileId,
+      status: "uncertified" as const,
+    },
+  };
+  if (before === undefined) {
+    return incomplete;
+  }
+
+  const after = snapshotAfter?.digests ?? (await observations.captureDigests());
+  const environment = await observations.readEnvironment(results);
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    return { ...incomplete, environment };
+  }
+
+  const negativeControlRunId = await observations.findControlRun(
+    profile,
+    plans,
+    after,
+    results
+  );
+  const complete = certificateComplete({
+    environment,
+    negativeControlRunId,
+    plans,
+    profile,
+    results,
+    status,
+  });
+  return {
+    undetectedClaims,
+    certificate: {
+      complete,
+      profile: profile.profileId,
+      status: complete ? "certified" : "uncertified",
+    },
+    digests: after,
+    environment,
+    ...(negativeControlRunId === undefined
+      ? {}
+      : {
+          negativeControlRunId,
+          ...(observations.publishedTestkit
+            ? { controlRunExecution: "in-process" as const }
+            : {}),
+        }),
+  };
+};
