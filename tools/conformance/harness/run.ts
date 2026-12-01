@@ -694,7 +694,7 @@ const validateHandshakeForSelectedPlans = async (
   }
 };
 
-const selectChecks = (
+export const selectChecks = (
   plans: readonly CompiledConformancePlan[],
   manifest: AdapterManifest,
   options: CliOptions

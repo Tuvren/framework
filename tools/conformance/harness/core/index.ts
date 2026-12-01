@@ -70,6 +70,7 @@ export * from "./kernel-integrity.js";
 export * from "./lossless-frame.js";
 export * from "./negative-controls.js";
 export * from "./observation-encoding.js";
+export * from "./packet-closure.js";
 export * from "./plan.js";
 export * from "./plan-barrier-rules.js";
 export * from "./plan-handle-rules.js";

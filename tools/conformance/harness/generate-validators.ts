@@ -33,6 +33,8 @@ import type { AnySchema, ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 import standaloneCode from "ajv/dist/standalone/index.js";
 
+import type { AuthorityInventory } from "./authority-inventory.js";
+import { collectAuthorityInventory } from "./authority-inventory.js";
 import { canonicalSchemaKey } from "./core/schema-key.js";
 import type {
   ValidatorInventory,
@@ -42,6 +44,8 @@ import { collectValidatorInventory } from "./validator-inventory.js";
 
 export const GENERATED_VALIDATORS_DIR =
   "tools/conformance/harness/generated/validators";
+export const GENERATED_AUTHORITY_DIR =
+  "tools/conformance/harness/generated/authority";
 
 const HEADER = `// @ts-nocheck
 /**
@@ -604,6 +608,422 @@ export const generateValidatorFiles = async (
   }
 };
 
+// ---------------------------------------------------------------------------
+// Generated authority modules: byte-exact canonical kernel authority data.
+// ---------------------------------------------------------------------------
+
+const AUTHORITY_BASE64_CHUNK_WIDTH = 96;
+
+const authorityBase64Literal = (base64: string): string => {
+  const chunks: string[] = [];
+  for (
+    let index = 0;
+    index < base64.length;
+    index += AUTHORITY_BASE64_CHUNK_WIDTH
+  ) {
+    chunks.push(base64.slice(index, index + AUTHORITY_BASE64_CHUNK_WIDTH));
+  }
+  if (chunks.length === 0) {
+    return `""`;
+  }
+  if (chunks.length === 1) {
+    return JSON.stringify(chunks[0]);
+  }
+  return chunks
+    .map(
+      (chunk, index) =>
+        `${index === 0 ? "" : "  "}${JSON.stringify(chunk)}${index === chunks.length - 1 ? "" : " +"}`
+    )
+    .join("\n");
+};
+
+interface AuthorityEntryData {
+  readonly base64: string;
+  readonly byteLength: number;
+  readonly id: string;
+  readonly kind: string;
+  readonly owner: string;
+  readonly sha256: string;
+}
+
+const authorityEntrySource = (entry: AuthorityEntryData): string => `  {
+    base64: ${authorityBase64Literal(entry.base64)},
+    byteLength: ${entry.byteLength},
+    id: ${JSON.stringify(entry.id)},
+    kind: ${JSON.stringify(entry.kind)},
+    owner: ${JSON.stringify(entry.owner)},
+    sha256: ${JSON.stringify(entry.sha256)},
+  },`;
+
+const authorityDataModuleSource = (
+  exportName: string,
+  entries: readonly AuthorityEntryData[]
+): string => `${HEADER}
+/** Byte-exact generated authority data; decoded by ./index.js. */
+export const ${exportName} = [
+${entries.map(authorityEntrySource).join("\n")}
+];
+`;
+
+const bytesToBase64Node = (bytes: Uint8Array): string =>
+  Buffer.from(bytes).toString("base64");
+
+const authoritySlug = (id: string): string =>
+  id
+    .replaceAll(/[^a-zA-Z0-9]+/gu, "-")
+    .replaceAll(/(?:^-|-$)/gu, "")
+    .toLowerCase();
+
+/**
+ * Emit the generated authority modules for the complete kernel closure. Data
+ * modules carry exact canonical bytes as base64 with per-file SHA-256 digest
+ * metadata; the index decodes them into the module-backed authority surface.
+ * Grouping is stable: kernel packet-core, kernel plans, kernel fixtures, one
+ * module per additional kernel packet owner (today the legacy packet), and
+ * the certification schema family.
+ */
+export const generateAuthorityFiles = (
+  inventory: AuthorityInventory
+): ReadonlyMap<string, string> => {
+  const entries: AuthorityEntryData[] = inventory.entries.map((entry) => ({
+    base64: bytesToBase64Node(entry.bytes),
+    byteLength: entry.byteLength,
+    id: entry.id,
+    kind: entry.kind,
+    owner: entry.owner,
+    sha256: entry.sha256,
+  }));
+
+  const groups = new Map<string, AuthorityEntryData[]>();
+  const push = (fileName: string, entry: AuthorityEntryData): void => {
+    const list = groups.get(fileName) ?? [];
+    list.push(entry);
+    groups.set(fileName, list);
+  };
+  for (const entry of entries) {
+    if (entry.owner === "certification") {
+      push("data-schemas.ts", entry);
+    } else if (entry.owner === "kernel") {
+      if (entry.kind === "plan") {
+        push("data-kernel-plans.ts", entry);
+      } else if (entry.kind === "fixture") {
+        push("data-kernel-fixtures.ts", entry);
+      } else {
+        push("data-kernel-packet.ts", entry);
+      }
+    } else {
+      push(`data-${authoritySlug(entry.owner)}.ts`, entry);
+    }
+  }
+
+  const candidates = new Map<string, string>();
+  const moduleBindings: { exportName: string; fileName: string }[] = [];
+  for (const [fileName, group] of [...groups.entries()].toSorted(([a], [b]) =>
+    a.localeCompare(b)
+  )) {
+    const exportName = `entries${authoritySlug(fileName).replaceAll(/(?:^|-)(\w)/gu, (_match, letter: string) => letter.toUpperCase())}`;
+    moduleBindings.push({ exportName, fileName });
+    candidates.set(fileName, authorityDataModuleSource(exportName, group));
+  }
+
+  candidates.set("index.ts", buildAuthorityIndex(inventory, moduleBindings));
+
+  // Authority modules carry no Ajv output, but they share the one generator's
+  // formatter-clean checked-in contract: run the same oxfmt pipeline.
+  const formatDirectory = mkdtempSync(
+    nodePath.join(tmpdir(), "tuvren-authority-format-")
+  );
+  mkdirSync(formatDirectory, { recursive: true });
+  const formatPaths: string[] = [];
+  for (const [fileName, source] of candidates) {
+    const filePath = nodePath.join(formatDirectory, fileName);
+    writeFileSync(filePath, source);
+    formatPaths.push(filePath);
+  }
+  try {
+    const formatted = spawnSync(
+      "bunx",
+      ["--bun", "oxfmt", "--write", ...formatPaths],
+      { encoding: "utf8" }
+    );
+    if (formatted.status !== 0) {
+      throw new Error(
+        `generated authority formatting failed: ${formatted.stdout}${formatted.stderr}`
+      );
+    }
+    return new Map(
+      [...candidates.keys()].map((fileName) => [
+        fileName,
+        readFileSync(nodePath.join(formatDirectory, fileName), "utf8"),
+      ])
+    );
+  } finally {
+    rmSync(formatDirectory, { force: true, recursive: true });
+  }
+};
+
+const buildAuthorityIndex = (
+  inventory: AuthorityInventory,
+  moduleBindings: readonly { exportName: string; fileName: string }[]
+): string => {
+  const find = (id: string): void => {
+    if (!inventory.entries.some((entry) => entry.id === id)) {
+      throw new Error(`generated authority inventory is missing ${id}`);
+    }
+  };
+  const canonicalPacket = inventory.packets.find(
+    (packet) => !packet.includes("legacy")
+  );
+  if (canonicalPacket === undefined) {
+    throw new Error(
+      "generated authority inventory has no canonical kernel packet"
+    );
+  }
+
+  const canonicalEntries = inventory.entries.filter(
+    (entry) => entry.owner === "kernel"
+  );
+  const byKind = (kind: string): AuthorityInventory["entries"] =>
+    canonicalEntries.filter((entry) => entry.kind === kind);
+  const single = (kind: string): string => {
+    const found = byKind(kind);
+    if (found.length !== 1) {
+      throw new Error(
+        `canonical kernel closure must have exactly one ${kind}, found ${found.length}`
+      );
+    }
+    return found[0]?.id ?? "";
+  };
+
+  const packetId = canonicalPacket;
+  const catalogId = single("catalog");
+  const profilesId = single("profiles");
+  const controlsId = single("controls");
+  const recipesId = single("identity-recipes");
+  const planIds = byKind("plan")
+    .map((entry) => entry.id)
+    .toSorted();
+  const fixtureIds = byKind("fixture")
+    .map((entry) => entry.id)
+    .toSorted();
+  const encodingSchemaId =
+    "tools/schemas/conformance-observation-encoding.schema.json";
+  for (const id of [
+    packetId,
+    catalogId,
+    profilesId,
+    controlsId,
+    recipesId,
+    encodingSchemaId,
+    ...planIds,
+    ...fixtureIds,
+  ]) {
+    find(id);
+  }
+
+  // Register exports are keyed by the packet's own profile ids. The inventory
+  // records the exact packet-referenced register paths, so the key map is
+  // derived from the packet document rather than hardcoded.
+  const registerIds = byKind("register")
+    .map((entry) => entry.id)
+    .toSorted();
+
+  // Transitional packets (today: the legacy kernel packet) get semantic
+  // exports keyed by their own packet ids so adapters selecting them keep
+  // first-class catalog and plan access rather than raw inventory lookups.
+  const transitionalPackets: {
+    closure: readonly string[];
+    operationCatalog: string;
+    packetId: string;
+    packetPath: string;
+    plans: readonly string[];
+  }[] = [];
+  for (const packetPath of inventory.packets) {
+    if (packetPath === canonicalPacket) {
+      continue;
+    }
+    const packetIdValue = inventory.packetIds[packetPath];
+    if (packetIdValue === undefined) {
+      throw new Error(`inventory is missing packet id for ${packetPath}`);
+    }
+    const closure = inventory.packetClosures[packetPath] ?? [];
+    const entries = inventory.entries.filter(
+      (entry) => entry.owner === packetPath
+    );
+    const catalog = entries.find((entry) => entry.kind === "catalog");
+    if (catalog === undefined) {
+      throw new Error(`${packetPath} closure has no operation catalog`);
+    }
+    transitionalPackets.push({
+      closure,
+      operationCatalog: catalog.id,
+      packetId: packetIdValue,
+      packetPath,
+      plans: entries
+        .filter((entry) => entry.kind === "plan")
+        .map((entry) => entry.id)
+        .toSorted(),
+    });
+  }
+  const imports = moduleBindings
+    .map(
+      ({ exportName, fileName }) =>
+        `import { ${exportName} } from "./${fileName.replace(TYPESCRIPT_EXTENSION_PATTERN, ".js")}";`
+    )
+    .join("\n");
+  const concatList = moduleBindings
+    .map(({ exportName }) => exportName)
+    .join(", ");
+
+  return `${HEADER}${imports}
+import { base64ToBytes } from "../../core/bytes.js";
+import { utf8Decode } from "../../core/text.js";
+
+/** One byte-exact generated authority document with canonical digest metadata. */
+export interface GeneratedAuthorityDocument {
+  readonly byteLength: number;
+  readonly bytes: Uint8Array;
+  readonly id: string;
+  readonly kind: string;
+  readonly owner: string;
+  readonly sha256: string;
+  readonly text: string;
+  parseJson(): unknown;
+}
+
+interface GeneratedAuthorityEntryData {
+  readonly base64: string;
+  readonly byteLength: number;
+  readonly id: string;
+  readonly kind: string;
+  readonly owner: string;
+  readonly sha256: string;
+}
+
+const decode = (entry: GeneratedAuthorityEntryData): GeneratedAuthorityDocument => {
+  const bytes = base64ToBytes(entry.base64);
+  if (bytes.length !== entry.byteLength) {
+    throw new Error(\`generated authority length mismatch for \${entry.id}\`);
+  }
+  const text = utf8Decode(bytes);
+  return {
+    byteLength: entry.byteLength,
+    bytes,
+    id: entry.id,
+    kind: entry.kind,
+    owner: entry.owner,
+    sha256: entry.sha256,
+    text,
+    parseJson: () => JSON.parse(text) as unknown,
+  };
+};
+
+/** Every generated authority document in canonical identity order. */
+export const generatedAuthorityDocuments: readonly GeneratedAuthorityDocument[] = [
+  ${concatList}
+]
+  .flat()
+  .map(decode)
+  .toSorted((left, right) => left.id.localeCompare(right.id));
+
+const documentsById = new Map(
+  generatedAuthorityDocuments.map((document) => [document.id, document])
+);
+
+const requireDocument = (id: string): GeneratedAuthorityDocument => {
+  const document = documentsById.get(id);
+  if (document === undefined) {
+    throw new Error(\`generated authority is missing \${id}\`);
+  }
+  return document;
+};
+
+const documentsFor = (ids: readonly string[]): readonly GeneratedAuthorityDocument[] =>
+  ids.map(requireDocument);
+
+/** Canonical SHA-256 digest metadata keyed by authority identity. */
+export const canonicalAuthorityDigests: Readonly<Record<string, string>> =
+  Object.freeze(
+    Object.fromEntries(
+      generatedAuthorityDocuments.map((document) => [document.id, document.sha256])
+    )
+  );
+
+/** Generated authority inventory metadata for freshness and equality evidence. */
+export const generatedAuthorityInventory = ${JSON.stringify(
+    {
+      encodingSchema: encodingSchemaId,
+      fileCount: inventory.entries.length,
+      identityRecipes: recipesId,
+      kernelAuthorityPacket: packetId,
+      kernelCertificationProfiles: profilesId,
+      kernelConformancePlans: planIds,
+      kernelFixtures: fixtureIds,
+      kernelNegativeControlManifest: controlsId,
+      kernelOperationCatalog: catalogId,
+      kernelUndetectedRegisters: registerIds,
+      packetClosures: inventory.packetClosures,
+      packets: inventory.packets,
+      totalBytes: inventory.entries.reduce(
+        (total, entry) => total + entry.byteLength,
+        0
+      ),
+    },
+    null,
+    2
+  )};
+
+export const kernelAuthorityPacket: GeneratedAuthorityDocument = requireDocument(${JSON.stringify(packetId)});
+export const kernelOperationCatalog: GeneratedAuthorityDocument = requireDocument(${JSON.stringify(catalogId)});
+export const kernelCertificationProfiles: GeneratedAuthorityDocument = requireDocument(${JSON.stringify(profilesId)});
+export const kernelNegativeControlManifest: GeneratedAuthorityDocument = requireDocument(${JSON.stringify(controlsId)});
+export const kernelIdentityRecipes: GeneratedAuthorityDocument = requireDocument(${JSON.stringify(recipesId)});
+export const observationEncodingSchema: GeneratedAuthorityDocument = requireDocument(${JSON.stringify(encodingSchemaId)});
+export const kernelConformancePlans: readonly GeneratedAuthorityDocument[] = documentsFor(${JSON.stringify(planIds)});
+export const kernelAuthorityFixtures: readonly GeneratedAuthorityDocument[] = documentsFor(${JSON.stringify(fixtureIds)});
+export const kernelUndetectedRegisters: readonly GeneratedAuthorityDocument[] = documentsFor(${JSON.stringify(registerIds)});
+
+/** Semantic authority surface of one transitional packet selected by legacy lanes. */
+export interface TransitionalPacketAuthority {
+  readonly conformancePlans: readonly GeneratedAuthorityDocument[];
+  readonly operationCatalog: GeneratedAuthorityDocument;
+  readonly packet: GeneratedAuthorityDocument;
+}
+
+/** Transitional kernel packet authority keyed by packet id (today: tuvren.kernel.legacy). */
+export const transitionalKernelAuthority: Readonly<Record<string, TransitionalPacketAuthority>> =
+  Object.freeze({
+${transitionalPackets
+  .map(
+    (transitional) => `    ${JSON.stringify(transitional.packetId)}: {
+      conformancePlans: documentsFor(${JSON.stringify(transitional.plans)}),
+      operationCatalog: requireDocument(${JSON.stringify(transitional.operationCatalog)}),
+      packet: requireDocument(${JSON.stringify(transitional.packetPath)}),
+    },`
+  )
+  .join("\n")}
+  });
+`;
+};
+
+/** Compare generated authority output with one directory, mirroring the validator freshness comparison. */
+export const generatedAuthorityFileMismatches = (
+  directory: string,
+  generated: ReadonlyMap<string, string>,
+  displayPrefix = GENERATED_AUTHORITY_DIR
+): string[] =>
+  generatedValidatorFileMismatches(directory, generated, displayPrefix);
+
+/** Read-only freshness check for generated authority modules: regenerate and byte-compare checked-in output. */
+export const checkGeneratedAuthorityFresh = async (
+  root = process.cwd()
+): Promise<string[]> => {
+  const inventory = await collectAuthorityInventory(root);
+  const generated = await generateAuthorityFiles(inventory);
+  const directory = nodePath.join(root, GENERATED_AUTHORITY_DIR);
+  return generatedAuthorityFileMismatches(directory, generated);
+};
+
 const writeGenerated = (
   root: string,
   files: ReadonlyMap<string, string>
@@ -660,33 +1080,62 @@ export const generatedValidatorFileMismatches = (
 };
 
 /** Read-only freshness check: regenerate everything and byte-compare checked-in output. */
+// The freshness protection for generated output is singular: validators and
+// authority modules are artifacts of the one generator, and the guardrail
+// lane enforces this entry point. Folding authority freshness in here is what
+// extends the existing protection to generated authority output without a
+// second guardrail mechanism.
 export const checkGeneratedValidatorsFresh = async (
   root = process.cwd()
 ): Promise<string[]> => {
   const inventory = await collectValidatorInventory(root);
   const generated = await generateValidatorFiles(inventory);
   const directory = nodePath.join(root, GENERATED_VALIDATORS_DIR);
-  return generatedValidatorFileMismatches(directory, generated);
+  return [
+    ...generatedValidatorFileMismatches(directory, generated),
+    ...(await checkGeneratedAuthorityFresh(root)),
+  ];
 };
+
+/** Read-only freshness of every artifact the one generator owns: validators and authority modules. */
+export const checkGeneratedFreshness = checkGeneratedValidatorsFresh;
 
 const main = async (args: readonly string[]): Promise<void> => {
   const root = process.cwd();
   if (args.includes("--check")) {
-    const failures = await checkGeneratedValidatorsFresh(root);
+    const failures = await checkGeneratedFreshness(root);
     if (failures.length > 0) {
-      throw new Error(
-        `generated validator freshness failed:\n${failures.join("\n")}`
-      );
+      throw new Error(`generated freshness failed:\n${failures.join("\n")}`);
     }
-    console.log("generated validators are fresh");
+    console.log("generated validators and authority modules are fresh");
     return;
   }
   const inventory = await collectValidatorInventory(root);
   const files = await generateValidatorFiles(inventory);
   writeGenerated(root, files);
+  const authorityInventory = await collectAuthorityInventory(root);
+  const authorityFiles = await generateAuthorityFiles(authorityInventory);
+  writeGeneratedAuthority(root, authorityFiles);
   console.log(
-    `generated ${files.size} validator modules for ${inventory.entries.length} unique validators`
+    `generated ${files.size} validator modules for ${inventory.entries.length} unique validators and ${authorityFiles.size} authority modules for ${authorityInventory.entries.length} authority files`
   );
+};
+
+const writeGeneratedAuthority = (
+  root: string,
+  files: ReadonlyMap<string, string>
+): void => {
+  const directory = nodePath.join(root, GENERATED_AUTHORITY_DIR);
+  mkdirSync(directory, { recursive: true });
+  const wanted = new Set(files.keys());
+  for (const [fileName, source] of files) {
+    writeFileSync(nodePath.join(directory, fileName), source);
+  }
+  for (const fileName of readFileNames(directory)) {
+    if (fileName.endsWith(".ts") && !wanted.has(fileName)) {
+      rmSync(nodePath.join(directory, fileName));
+    }
+  }
 };
 
 if (import.meta.main) {
