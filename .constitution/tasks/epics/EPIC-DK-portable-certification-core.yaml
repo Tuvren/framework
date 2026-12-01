@@ -94,7 +94,7 @@ tickets:
       evidence: "A meta-conformance test bundles the core entry for a platform-neutral target with no node: externals. Each lane matches its post-DO-through-DR baseline except for harness and aggregate verifier digests, and compatibility:check passes. The TypeScript and Rust inputs contain no legacy packet."
     flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files: [tools/scripts/conformance/observation-encoding.ts]
         justification: "The user-approved Step-0 conditional narrow scope ruling authorizes the smallest necessary edit to this file. The portable strict observation reader moved into EPIC-DK-owned core code; this file remains only as a compatibility re-export so existing callers keep a stable import path while the core no longer depends on an out-of-scope module."
@@ -124,7 +124,7 @@ tickets:
       evidence: "Meta-conformance asserts verdict equality between the precompiled and runtime-compiled validators over the observation, plan, protocol, and fixture corpus. The core test suite passes under --disallow-code-generation-from-strings, and a drift in a source schema fails the freshness check or rebuilds the prerequisite."
     flows: [flow-authority-packet-driven-conformance]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files: [tools/scripts/verify.ts]
         justification: "The user-approved Step-0 conditional narrow scope ruling authorizes editing tools/scripts/verify.ts solely to register new conformance tests or generated-freshness checks. KRT-DK003 uses that narrow authorization to register precompiled-validator-equality, generated-validator-freshness, node-no-codegen, and control-input-projection in CERTIFICATION_TOOLING_ACCEPTANCE_TESTS; no verify orchestration semantics changed."
@@ -148,4 +148,84 @@ tickets:
       evidence: "Meta-conformance asserts digest and selection equality between the module and filesystem authority sources for every kernel profile. Neither source includes the legacy packet in TypeScript or Rust certification. A changed included spec file fails the generator's freshness check. The aggregate verifierAuthority excludes all legacy packet, catalog, plan, and legacy-only fixture paths for adapters that do not select the packet and includes them for adapters that do; global file validation does not add unselected files to a run digest. Equality is checked for the same adapter selection, including selected register digests; changing an undetected register fails freshness."
     flows: [flow-authority-packet-driven-conformance]
     certainty: assumed
-    status: planned
+    status: done
+    deviations:
+      - files: [tools/scripts/verify.ts]
+        justification: "The approved narrow scope extension covers registering the generated-authority freshness and module-authority equality tests in CERTIFICATION_TOOLING_ACCEPTANCE_TESTS so the standard verification lane runs them."
+      - files: [tools/conformance/certification/provenance.ts]
+        justification: "This epic already owns the certification directory. KRT-DK004 delegates packet closure and digest selection through the same portable implementation the module source uses so the driver and generator apply the same inclusion and exclusion rules."
+decisions:
+  - id: OD-29
+    question: "How should the built-in backends preserve nested-transaction rejection and reject cross-context handle use when the portable path cannot depend on AsyncLocalStorage?"
+    blocks: [KRT-DL002]
+    options:
+      - name: "Design explicit transaction scope and preserve both guards"
+        pros:
+          - "Preserves the correctness guarantees while giving the portable path an explicit way to track transaction ownership."
+        cons:
+          - "May require a public RuntimeBackend SPI change and migration review."
+      - name: "Keep async context on the affected host-side backend routes"
+        pros:
+          - "Preserves the guards and avoids changing the existing transaction API."
+        cons:
+          - "Needs an owner-approved adjustment to the ADR-0082 portability floor for the affected packages."
+      - name: "Limit handle invalidation to transaction settlement"
+        pros:
+          - "Avoids a new API or an async-context dependency."
+        cons:
+          - "Loses rejection of nested transactions and cross-context handle access during an active transaction."
+    recommendation: "Design explicit transaction scope and preserve both guards"
+    closure: ruling
+    ruler: "Framework owner, before KRT-DL002"
+    waiting_on: "SPK-KRT-DK001 and an explicit assessment of the RuntimeBackend SPI compatibility impact"
+    status: proposed
+    asked:
+      date: "2026-12-01"
+      in: EPIC-DK
+closeout:
+  tickets_completed: [KRT-DK001, KRT-DK002, KRT-DK003, KRT-DK004]
+  tickets_deferred: []
+  points_completed: 19
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "EPIC-DK split certification into a web-standard core and Node driver. A single generator emits the checked-in validator and kernel authority modules. Contract tests cover validator parity, freshness, and selected authority digests and plan selection across filesystem and module sources."
+  candidate_terms: []
+  routed_upstream:
+    - stage: tech-spec
+      item: "Record the measured portable core, Node driver, and serialized-frame in-process transport seams in ADR-0082. Record the checked-in generator strategy and the scope of selected kernel authority digest parity."
+    - stage: tech-spec
+      item: "Resolve OD-29 under ADR-0082 decision 13 before KRT-DL002 changes backend transaction handling. The spike distinguishes operation attribution in testkit controls from transaction ownership in the built-in backends."
+  follow_ups:
+    - "KRT-DL002 needs an owner ruling on OD-29 before removing the backend transaction guards' dependency on async context."
+  code_decisions:
+    - summary: "Inject a byte-preserving authority source into the portable core. The Node driver supplies the filesystem source, and the core consumes the same contract from a module-backed source."
+      kind: pattern
+      paths:
+        - tools/conformance/harness/core/authority-source.ts
+        - tools/conformance/harness/node-authority-source.ts
+        - tools/conformance/harness/module-authority-source.ts
+      commit: 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc
+    - summary: "Run the in-process and stdio paths through the same serialized JSON-RPC frames and session behavior."
+      kind: pattern
+      paths:
+        - tools/conformance/harness/core/in-process-adapter-transport.ts
+        - tools/conformance/harness/core/json-rpc-session.ts
+        - tools/conformance/harness/stdio-transport.ts
+      commit: 601542d3dc5b098882c216fe05736925a0c4ddeb
+    - summary: "One generator writes formatter-clean standalone validators and authority data. Freshness compares generated output against source inputs, and a validator lookup miss fails closed."
+      kind: convention
+      paths:
+        - tools/conformance/harness/generate-validators.ts
+        - tools/conformance/harness/precompiled-validators.ts
+        - tools/conformance/harness/generated/authority/index.ts
+      commit: 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc
+    - summary: "Resolve register and identity-recipe paths from the selected packet closure. Module and filesystem parity covers that kernel closure, while the Node driver's repository-wide provenance also includes other authority inputs."
+      kind: convention
+      paths:
+        - tools/conformance/harness/core/packet-closure.ts
+        - tools/conformance/certification/provenance.ts
+        - tools/conformance/meta-conformance/module-authority-equality.test.ts
+      commit: 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc
+  settled: []
