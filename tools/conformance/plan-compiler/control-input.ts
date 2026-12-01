@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-import type { ValidateFunction } from "ajv";
-import Ajv2020 from "ajv/dist/2020.js";
-
 import type {
   AuthoritySource,
   SyncAuthoritySource,
@@ -29,7 +26,13 @@ import type {
   ControlInputSchemaCompiler,
   ControlInputValidation,
 } from "../harness/core/control-input.js";
+import { precompiledSchemaKeys } from "../harness/generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
+import {
+  assertPrecompiledAuthoritySchema,
+  precompiledControlInputValidator,
+  precompiledErrorsText,
+} from "../harness/precompiled-validators.js";
 import type { CatalogOperation } from "./certification-rules.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -42,13 +45,18 @@ export const createControlInputValidation = (
   if (!isRecord(encoding)) {
     throw new Error("invalid observation encoding schema");
   }
+  assertPrecompiledAuthoritySchema(
+    encoding,
+    precompiledSchemaKeys.encodingSchema,
+    "tools/schemas/conformance-observation-encoding.schema.json"
+  );
 
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  ajv.addSchema(encoding);
   const compiler: ControlInputSchemaCompiler = {
-    compile: (schema) => ajv.compile(schema as object) as ValidateFunction,
+    compile: (schema) => precompiledControlInputValidator(schema),
     errorsText: (errors) =>
-      ajv.errorsText(errors as Parameters<typeof ajv.errorsText>[0]),
+      precompiledErrorsText(
+        errors as readonly { instancePath?: string; message?: string }[] | null
+      ),
   };
   return createControlInputValidationWithCompiler(encoding, compiler);
 };

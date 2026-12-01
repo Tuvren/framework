@@ -14,37 +14,24 @@
  * limitations under the License.
  */
 
-/** Node driver composition: schemaValid memoization semantics live in the portable core; runtime Ajv compilation is the driver edge injected into them. */
-
-import type { AnySchema, ValidateFunction } from "ajv";
-import Ajv2020 from "ajv/dist/2020.js";
+/** Node driver composition: schemaValid memoization semantics live in the portable core; validators are precompiled authority. */
 
 import type {
   SchemaValidatingFunction,
   SchemaValidatorCompiler,
 } from "../core/assertion-schema.js";
 import { createSchemaValidatorCompiler } from "../core/assertion-schema.js";
+import { precompiledSchemaValidValidator } from "../precompiled-validators.js";
 
-// Runtime Ajv compilation is the driver-only edge: the portable core owns the
-// content-keyed memoization and asynchronous-schema rejection, while this
-// compile closure is the single runtime code-generation site the driver
-// injects (KRT-DK003 replaces it with precompiled validators wholesale).
 const compileSchemaValidator = (
   schema: boolean | Record<string, unknown>
-): SchemaValidatingFunction => {
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  return ajv.compile(schema as AnySchema) as ValidateFunction;
-};
+): SchemaValidatingFunction =>
+  precompiledSchemaValidValidator(schema) as SchemaValidatingFunction;
 
 /**
- * Compatibility entry point with the process-wide memoized compiler. The
- * portable form is {@link createSchemaValidatorCompiler}; this composition
- * preserves the established driver behavior exactly, including validator
- * identity across structurally identical schemas.
+ * Memoized precompiled schemaValid lookup. Fixture/context-resident schemas
+ * are finite authority and are enumerated by the generator; unknown schemas
+ * fail closed instead of invoking runtime code generation.
  */
 export const getCompiledSchemaValidator: SchemaValidatorCompiler =
   createSchemaValidatorCompiler(compileSchemaValidator);
-
-// biome-ignore lint/performance/noBarrelFile: compatibility facade at the stable assertion schema import path
-export { assertSchemaValid } from "../core/assertion-schema.js";
-export type { SchemaValidatorCompiler } from "../core/assertion-schema.js";

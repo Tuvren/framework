@@ -14,15 +14,18 @@
  * limitations under the License.
  */
 
-import Ajv2020 from "ajv/dist/2020.js";
-
 import type {
   AuthoritySource,
   SyncAuthoritySource,
 } from "../../conformance/harness/core/authority-source.js";
 import { assertConformanceEvidence as assertConformanceEvidenceCore } from "../../conformance/harness/core/evidence.js";
 import type { ConformanceEvidenceValidation } from "../../conformance/harness/core/evidence.js";
+import {
+  certificationEvidenceContractValidator,
+  precompiledSchemaKeys,
+} from "../../conformance/harness/generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "../../conformance/harness/node-authority-source.js";
+import { assertPrecompiledAuthoritySchema } from "../../conformance/harness/precompiled-validators.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -34,16 +37,17 @@ const CERTIFICATION_EVIDENCE_SCHEMA =
 export const createConformanceEvidenceValidation = (
   schema: unknown
 ): ConformanceEvidenceValidation => {
-  const ajv = new Ajv2020({
-    allErrors: true,
-    strict: false,
-  });
   if (!(typeof schema === "boolean" || isRecord(schema))) {
     throw new Error(
       "certification evidence schema must be an object or boolean"
     );
   }
-  const validate = ajv.compile(schema);
+  assertPrecompiledAuthoritySchema(
+    schema,
+    precompiledSchemaKeys.certificationEvidenceContract,
+    CERTIFICATION_EVIDENCE_SCHEMA
+  );
+  const validate = certificationEvidenceContractValidator;
 
   return {
     assertSchema: (value, label) => {

@@ -16,12 +16,9 @@
 
 /**
  * Node driver composition: observation validation semantics live in the
- * portable core behind an injected compiler seam; runtime Ajv compilation is
- * the driver edge wired here and injected into them.
+ * portable core behind an injected compiler seam; the driver wired here
+ * resolves that seam through checked-in precompiled validators.
  */
-
-import type { ValidateFunction } from "ajv";
-import Ajv2020 from "ajv/dist/2020.js";
 
 import type { CatalogOperation } from "../plan-compiler/certification-rules.js";
 import type {
@@ -33,7 +30,13 @@ import type {
   ObservationSchemaCompiler,
 } from "./core/observation-encoding.js";
 import { createObservationEncodingValidationWithCompiler } from "./core/observation-encoding.js";
+import { precompiledSchemaKeys } from "./generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "./node-authority-source.js";
+import {
+  assertPrecompiledAuthoritySchema,
+  precompiledErrorsText,
+  precompiledObservationValidator,
+} from "./precompiled-validators.js";
 
 // biome-ignore lint/performance/noBarrelFile: stable observation compatibility exports while the lossless codec lives in the portable core
 export {
@@ -49,19 +52,24 @@ export const OBSERVATION_ENCODING_SCHEMA_PATH =
 
 export type { ObservationEncodingValidation } from "./core/observation-encoding.js";
 
-/** Create observation validation without host I/O; runtime Ajv compilation stays driver-side behind the injected compiler seam. */
+/** Create observation validation without host I/O; precompiled validator lookup stays driver-side behind the injected compiler seam. */
 export const createObservationEncodingValidation = (
   encoding: unknown
 ): ObservationEncodingValidation => {
   if (!isRecord(encoding)) {
     throw new Error("invalid observation encoding schema");
   }
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  ajv.addSchema(encoding);
+  assertPrecompiledAuthoritySchema(
+    encoding,
+    precompiledSchemaKeys.encodingSchema,
+    "tools/schemas/conformance-observation-encoding.schema.json"
+  );
   const compiler: ObservationSchemaCompiler = {
-    compile: (schema) => ajv.compile(schema as object) as ValidateFunction,
+    compile: (schema) => precompiledObservationValidator(schema),
     errorsText: (errors) =>
-      ajv.errorsText(errors as Parameters<typeof ajv.errorsText>[0]),
+      precompiledErrorsText(
+        errors as readonly { instancePath?: string; message?: string }[] | null
+      ),
   };
   return createObservationEncodingValidationWithCompiler(encoding, compiler);
 };
