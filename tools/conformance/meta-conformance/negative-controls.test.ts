@@ -23,11 +23,18 @@ import type {
   ConformanceCheckResult,
   ConformanceFailureClassification,
 } from "../../scripts/lib/conformance-contract.ts";
+import {
+  CERTIFICATION_SCHEMA_PATHS,
+  loadCertificationAuthorityInput,
+} from "../certification/schema-validation.ts";
+import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.ts";
 import { runControlBatches } from "./control-batches.ts";
 import type { NegativeControlPortConfig } from "./negative-control-config.ts";
 import {
   baselinesCoverKills,
   classifyMutantRun,
+  readNegativeControlManifestFromAuthority,
   runBranchControl,
   runNegativeControls,
 } from "./negative-controls.ts";
@@ -254,6 +261,33 @@ afterAll(async () => {
 });
 
 describe("negative-control runner", () => {
+  test("in-memory negative-control selection authority matches the Node driver", async () => {
+    const packetPath = nodePath.join(directory, "packet.json");
+    const manifestPath = nodePath.join(directory, "negative-controls.json");
+    const paths = [
+      ...Object.values(CERTIFICATION_SCHEMA_PATHS),
+      packetPath,
+      manifestPath,
+    ];
+    const memory = createMemoryAuthoritySource(
+      Object.fromEntries(
+        await Promise.all(
+          paths.map(async (path) => [path, await readFile(path, "utf-8")])
+        )
+      )
+    );
+    const memoryInput = await loadCertificationAuthorityInput(memory);
+    const nodeInput = await loadCertificationAuthorityInput(
+      createRepositoryAuthoritySource()
+    );
+
+    await expect(
+      readNegativeControlManifestFromAuthority(packetPath, memoryInput)
+    ).resolves.toEqual(
+      await readNegativeControlManifestFromAuthority(packetPath, nodeInput)
+    );
+  });
+
   test("requires configured reasons for unsupported mutants", async () => {
     for (const reason of [
       undefined,

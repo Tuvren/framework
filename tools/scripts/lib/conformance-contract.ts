@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-import { readFileSync } from "node:fs";
-import nodePath from "node:path";
-
-import type { ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
+
+import type {
+  AuthoritySource,
+  SyncAuthoritySource,
+} from "../../conformance/harness/core/authority-source.js";
+import { createRepositoryAuthoritySource } from "../../conformance/harness/node-authority-source.js";
 
 export type ConformanceStatus = "fail" | "pass" | "unsupported";
 
@@ -145,42 +147,72 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const CERTIFICATION_EVIDENCE_SCHEMA =
   "tools/schemas/certification-evidence.schema.json";
 
-let evidenceSchemaValidator: ValidateFunction | undefined;
+/** Certification evidence schema validation bound to explicit schema input. */
+export interface ConformanceEvidenceValidation {
+  readonly schema: unknown;
+  assertSchema(value: unknown, label: string): void;
+}
 
-const assertCertificationEvidenceSchema = (
-  value: unknown,
-  label: string
-): void => {
-  evidenceSchemaValidator ??= new Ajv2020({
+/** Compile certification evidence validation without host I/O. */
+export const createConformanceEvidenceValidation = (
+  schema: unknown
+): ConformanceEvidenceValidation => {
+  const ajv = new Ajv2020({
     allErrors: true,
     strict: false,
-  }).compile(
-    JSON.parse(
-      readFileSync(
-        nodePath.resolve(
-          import.meta.dirname,
-          "../../..",
-          CERTIFICATION_EVIDENCE_SCHEMA
-        ),
-        "utf-8"
-      )
-    ) as Record<string, unknown>
-  );
-  const validate = evidenceSchemaValidator;
-
-  if (validate(JSON.parse(JSON.stringify(value)) as unknown)) {
-    return;
+  });
+  if (!(typeof schema === "boolean" || isRecord(schema))) {
+    throw new Error(
+      "certification evidence schema must be an object or boolean"
+    );
   }
+  const validate = ajv.compile(schema);
 
-  const violations = (validate.errors ?? [])
-    .map(
-      (error) => `${error.instancePath || "/"} ${error.message ?? "is invalid"}`
-    )
-    .join("; ");
-  throw new Error(
-    `${label} does not match ${CERTIFICATION_EVIDENCE_SCHEMA}: ${violations}`
-  );
+  return {
+    assertSchema: (value, label) => {
+      if (validate(JSON.parse(JSON.stringify(value)) as unknown)) {
+        return;
+      }
+
+      const violations = (validate.errors ?? [])
+        .map(
+          (error) =>
+            `${error.instancePath || "/"} ${error.message ?? "is invalid"}`
+        )
+        .join("; ");
+      throw new Error(
+        `${label} does not match ${CERTIFICATION_EVIDENCE_SCHEMA}: ${violations}`
+      );
+    },
+    schema,
+  };
 };
+
+/** Read evidence schema validation through an authority input port. */
+export const readConformanceEvidenceValidation = async (
+  source: AuthoritySource
+): Promise<ConformanceEvidenceValidation> =>
+  createConformanceEvidenceValidation(
+    (await source.readText(CERTIFICATION_EVIDENCE_SCHEMA)).parseJson()
+  );
+
+/** Synchronous evidence schema read for compatibility driver composition. */
+export const readConformanceEvidenceValidationSync = (
+  source: SyncAuthoritySource
+): ConformanceEvidenceValidation =>
+  createConformanceEvidenceValidation(
+    source.readTextSync(CERTIFICATION_EVIDENCE_SCHEMA).parseJson()
+  );
+
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+let repositoryEvidenceValidation: ConformanceEvidenceValidation | undefined;
+const repositoryConformanceEvidenceValidation =
+  (): ConformanceEvidenceValidation => {
+    repositoryEvidenceValidation ??= readConformanceEvidenceValidationSync(
+      repositoryAuthoritySource
+    );
+    return repositoryEvidenceValidation;
+  };
 
 const assertNonEmptyString: (
   value: unknown,
@@ -621,10 +653,12 @@ const assertSafeInteger = (
 
 export const assertConformanceEvidence: (
   value: unknown,
-  label: string
+  label: string,
+  validation?: ConformanceEvidenceValidation
 ) => asserts value is ConformanceEvidence = (
   value: unknown,
-  label: string
+  label: string,
+  validation: ConformanceEvidenceValidation = repositoryConformanceEvidenceValidation()
 ): asserts value is ConformanceEvidence => {
   if (!isRecord(value)) {
     throw new Error(`${label} must be an object`);
@@ -711,7 +745,7 @@ export const assertConformanceEvidence: (
     );
   }
 
-  assertCertificationEvidenceSchema(value, label);
+  validation.assertSchema(value, label);
   if (Array.isArray(value.undetectedClaims)) {
     assertUniqueIds(
       value.undetectedClaims.map((entry: unknown) => {

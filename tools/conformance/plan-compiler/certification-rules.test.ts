@@ -19,6 +19,12 @@ import { readFile } from "node:fs/promises";
 import nodePath from "node:path";
 
 import {
+  CERTIFICATION_SCHEMA_PATHS,
+  loadCertificationAuthorityInput,
+} from "../certification/schema-validation.ts";
+import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.ts";
+import {
   assertCertificationEnforcement,
   assessConformancePlans,
   collectEnforcedViolations,
@@ -98,6 +104,46 @@ const CATALOG_JSON = JSON.parse(
 ) as { operations: unknown[] };
 
 const catalog = parseOperationCatalog(CATALOG_JSON, "fixture catalog");
+
+test("in-memory certification authority matches the Node filesystem driver", async () => {
+  const planPath = `${FIXTURE_DIR}/migrated-violating-plan.json`;
+  const authorityPaths = [
+    ...Object.values(CERTIFICATION_SCHEMA_PATHS),
+    FIXTURE_PACKET,
+    `${FIXTURE_DIR}/operations.json`,
+    `${FIXTURE_DIR}/profiles.json`,
+    planPath,
+  ];
+  const memory = createMemoryAuthoritySource(
+    Object.fromEntries(
+      await Promise.all(
+        authorityPaths.map(async (path) => [
+          path,
+          await readFile(nodePath.resolve(REPO_ROOT, path), "utf-8"),
+        ])
+      )
+    )
+  );
+  const memoryInput = await loadCertificationAuthorityInput(memory);
+  const nodeInput = await loadCertificationAuthorityInput(
+    createRepositoryAuthoritySource()
+  );
+  const memoryAuthority = await loadCertificationAuthority(
+    [FIXTURE_PACKET],
+    memoryInput
+  );
+  const nodeAuthority = await loadCertificationAuthority(
+    [FIXTURE_PACKET],
+    nodeInput
+  );
+
+  expect(memoryAuthority).toEqual(nodeAuthority);
+  await expect(
+    assessConformancePlans([planPath], memoryAuthority, memoryInput)
+  ).resolves.toEqual(
+    await assessConformancePlans([planPath], nodeAuthority, nodeInput)
+  );
+});
 
 const planWith = (...checks: ConformancePlanCheck[]): ConformancePlan => ({
   applicability: { capabilities: ["fixture.store"] },

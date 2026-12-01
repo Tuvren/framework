@@ -14,22 +14,17 @@
  * limitations under the License.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
-import nodePath from "node:path";
-
 import { collectPlanEvidenceOracleShapeFailures } from "../../scripts/authority-guardrails/authority-guardrails.js";
-import {
-  collectCertificationIntegrityFailures,
-  validateCertificationDocument,
-} from "../../scripts/conformance/certification-schemas.js";
+import { repositoryCertificationSchemaValidation } from "../certification/repository-schema-validation.js";
+import type { CertificationSchemaValidation } from "../certification/schema-validation.js";
 import {
   barrierControlArguments,
   checkBarrierSchedule,
 } from "./barrier-rules.js";
+import type { ControlInputValidation } from "./control-input.js";
 import {
   controlConsumesInstance,
-  controlInputProblem,
-  operationInputProblem,
+  createControlInputValidation,
 } from "./control-input.js";
 import type {
   ConformancePlan,
@@ -84,8 +79,6 @@ export interface OperationCatalog {
   seams?: ReadonlyMap<string, readonly string[]>;
 }
 
-const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
-const SCHEMA_ROOT = nodePath.resolve(REPO_ROOT, "tools/schemas");
 const OBSERVATION_DOMAINS: readonly ObservationDomain[] = [
   "events",
   "result",
@@ -126,31 +119,33 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isJsonSchema = (value: unknown): value is JsonSchema =>
   typeof value === "boolean" || isRecord(value);
 
-let schemaRegistry: ReadonlyMap<string, unknown> | undefined;
+/** Explicit validation dependencies needed by certification rule evaluation. */
+export interface CertificationRuleDependencies {
+  readonly controlInput: ControlInputValidation;
+  readonly schemaRegistry: ReadonlyMap<string, unknown>;
+}
 
-const loadSchemaRegistry = (): ReadonlyMap<string, unknown> => {
-  if (schemaRegistry !== undefined) {
-    return schemaRegistry;
+const ruleDependenciesCache = new WeakMap<
+  CertificationSchemaValidation,
+  CertificationRuleDependencies
+>();
+
+/** Derive control-input and schema-registry dependencies from explicit schema authority. */
+export const certificationRuleDependencies = (
+  schemas: CertificationSchemaValidation
+): CertificationRuleDependencies => {
+  const cached = ruleDependenciesCache.get(schemas);
+  if (cached !== undefined) {
+    return cached;
   }
-
-  const registry = new Map<string, unknown>();
-
-  for (const name of readdirSync(SCHEMA_ROOT).toSorted()) {
-    if (!name.endsWith(".json")) {
-      continue;
-    }
-
-    const schema: unknown = JSON.parse(
-      readFileSync(nodePath.resolve(SCHEMA_ROOT, name), "utf-8")
-    );
-
-    if (isRecord(schema) && typeof schema.$id === "string") {
-      registry.set(schema.$id, schema);
-    }
-  }
-
-  schemaRegistry = registry;
-  return registry;
+  const created: CertificationRuleDependencies = {
+    controlInput: createControlInputValidation(
+      schemas.documents.observationEncoding
+    ),
+    schemaRegistry: schemas.documentsById,
+  };
+  ruleDependenciesCache.set(schemas, created);
+  return created;
 };
 
 const readOperation = (value: Record<string, unknown>): CatalogOperation => {
@@ -191,11 +186,12 @@ const readOperation = (value: Record<string, unknown>): CatalogOperation => {
 /** Validates against the pinned catalog schema before reading anything. */
 export const parseOperationCatalog = (
   value: unknown,
-  label: string
+  label: string,
+  schemas: CertificationSchemaValidation = repositoryCertificationSchemaValidation()
 ): OperationCatalog => {
   const failures = [
-    ...validateCertificationDocument("operationCatalog", value),
-    ...collectCertificationIntegrityFailures("operationCatalog", value),
+    ...schemas.validateDocument("operationCatalog", value),
+    ...schemas.collectIntegrityFailures("operationCatalog", value),
   ];
 
   if (failures.length > 0 || !isRecord(value)) {
@@ -286,7 +282,8 @@ const readPointer = (document: unknown, fragment: string): unknown => {
 
 const dereference = (
   node: SchemaNode,
-  reference: string
+  reference: string,
+  registry: ReadonlyMap<string, unknown>
 ): SchemaNode | undefined => {
   const hashIndex = reference.indexOf("#");
   const base = hashIndex === -1 ? reference : reference.slice(0, hashIndex);
@@ -294,7 +291,7 @@ const dereference = (
   const document =
     base === "" || (isRecord(node.document) && node.document.$id === base)
       ? node.document
-      : loadSchemaRegistry().get(base);
+      : registry.get(base);
   const target = readPointer(document, fragment);
 
   return document !== undefined && isJsonSchema(target)
@@ -304,6 +301,7 @@ const dereference = (
 
 const expandSchema = (
   node: SchemaNode,
+  registry: ReadonlyMap<string, unknown>,
   seen = new Set<unknown>()
 ): SchemaNode[] => {
   if (typeof node.schema === "boolean") {
@@ -328,17 +326,21 @@ const expandSchema = (
   }
 
   if (typeof schema.$ref === "string") {
-    const target = dereference(node, schema.$ref);
+    const target = dereference(node, schema.$ref, registry);
 
     if (target !== undefined) {
-      nodes.push(...expandSchema(target, seen));
+      nodes.push(...expandSchema(target, registry, seen));
     }
   }
 
   for (const branch of branches) {
     if (isJsonSchema(branch)) {
       nodes.push(
-        ...expandSchema({ document: node.document, schema: branch }, seen)
+        ...expandSchema(
+          { document: node.document, schema: branch },
+          registry,
+          seen
+        )
       );
     }
   }
@@ -393,7 +395,11 @@ const objectChildSchemas = (
   return declared;
 };
 
-const childSchemas = (node: SchemaNode, segment: PathSegment): SchemaNode[] => {
+const childSchemas = (
+  node: SchemaNode,
+  segment: PathSegment,
+  registry: ReadonlyMap<string, unknown>
+): SchemaNode[] => {
   if (typeof node.schema === "boolean") {
     return [];
   }
@@ -418,19 +424,22 @@ const childSchemas = (node: SchemaNode, segment: PathSegment): SchemaNode[] => {
   return children
     .filter((child) => isJsonSchema(child) && child !== false)
     .flatMap((child) =>
-      expandSchema({ document: node.document, schema: child })
+      expandSchema({ document: node.document, schema: child }, registry)
     );
 };
 
 /** Expanded leaf candidates; empty when the schema does not declare the path. */
 const resolveSchemaPath = (
   root: SchemaNode,
-  segments: readonly PathSegment[]
+  segments: readonly PathSegment[],
+  registry: ReadonlyMap<string, unknown>
 ): SchemaNode[] => {
-  let frontier = expandSchema(root);
+  let frontier = expandSchema(root, registry);
 
   for (const segment of segments) {
-    frontier = frontier.flatMap((node) => childSchemas(node, segment));
+    frontier = frontier.flatMap((node) =>
+      childSchemas(node, segment, registry)
+    );
   }
 
   return frontier;
@@ -726,7 +735,9 @@ export const nativeErrorAsserted = (
 interface RuleContext {
   catalog: OperationCatalog | undefined;
   checkId: string;
+  readonly controlInput: ControlInputValidation;
   fixture: unknown;
+  readonly schemaRegistry: ReadonlyMap<string, unknown>;
   stepId?: string;
   violations: CertificationViolation[];
 }
@@ -758,7 +769,8 @@ const observationRoot = (schema: JsonSchema): SchemaNode => ({
 /** The schema problem with an observation target, or undefined when it resolves. */
 const observationProblem = (
   catalog: OperationCatalog,
-  target: Extract<PathTarget, { kind: "observation" }>
+  target: Extract<PathTarget, { kind: "observation" }>,
+  registry: ReadonlyMap<string, unknown>
 ): string | undefined => {
   const operation = catalog.operations.get(target.operationId);
 
@@ -791,7 +803,11 @@ const observationProblem = (
     return `reads ${target.domain}, which ${target.operationId} does not observe`;
   }
 
-  const leaves = resolveSchemaPath(observationRoot(schema), target.segments);
+  const leaves = resolveSchemaPath(
+    observationRoot(schema),
+    target.segments,
+    registry
+  );
 
   return leaves.length === 0
     ? `reads ${target.domain}.${renderPath(target.segments)}, which the ${target.operationId} observation schema does not declare`
@@ -857,7 +873,7 @@ const checkObservationPath = (
     problem = "whole outcomes are outside the declared observation schema";
   } else {
     problem =
-      observationProblem(context.catalog, target) ??
+      observationProblem(context.catalog, target, context.schemaRegistry) ??
       nativeErrorEqualityProblem(context.catalog, target, equals);
   }
 
@@ -874,7 +890,8 @@ const checkObservationPath = (
 
 const literalBooleanProblem = (
   catalog: OperationCatalog | undefined,
-  target: PathTarget
+  target: PathTarget,
+  registry: ReadonlyMap<string, unknown>
 ): string | undefined => {
   if (catalog === undefined) {
     return "the packet has no operation catalog to declare a native boolean";
@@ -895,7 +912,11 @@ const literalBooleanProblem = (
     return `${target.operationId} is a ${operation.kind} operation, not a syscall`;
   }
 
-  const leaves = resolveSchemaPath(observationRoot(schema), target.segments);
+  const leaves = resolveSchemaPath(
+    observationRoot(schema),
+    target.segments,
+    registry
+  );
 
   return isBooleanLeaf(leaves)
     ? undefined
@@ -918,7 +939,11 @@ const checkLiteralBooleans = (
       node.actual === undefined
         ? { kind: "invalid", reason: "unparseable path" }
         : locatePath(node.actual, scope);
-    const problem = literalBooleanProblem(context.catalog, target);
+    const problem = literalBooleanProblem(
+      context.catalog,
+      target,
+      context.schemaRegistry
+    );
 
     if (problem !== undefined) {
       report(
@@ -1029,7 +1054,11 @@ const referenceNodes = (
           location.kind === "external" ||
           (location.kind === "observation" &&
             context.catalog !== undefined &&
-            observationProblem(context.catalog, location) === undefined)
+            observationProblem(
+              context.catalog,
+              location,
+              context.schemaRegistry
+            ) === undefined)
         );
       });
       checkObservationPath(
@@ -1332,14 +1361,22 @@ const checkStep = (
     const input = controlConsumesInstance(operation)
       ? { ...argumentsValue, instance: "runner-instance" }
       : argumentsValue;
-    const problem = controlInputProblem(operation, input, true);
+    const problem = context.controlInput.controlInputProblem(
+      operation,
+      input,
+      true
+    );
     if (problem !== undefined) {
       report(context, "control-input", `${subject(context)} ${problem}`);
     }
   }
 
   if (step.action === "start" && step.arguments !== undefined) {
-    const problem = operationInputProblem(operation, step.arguments, true);
+    const problem = context.controlInput.operationInputProblem(
+      operation,
+      step.arguments,
+      true
+    );
     if (problem !== undefined) {
       report(context, "control-input", `${subject(context)} ${problem}`);
     }
@@ -1407,13 +1444,16 @@ const checkCheck = (
   check: ConformancePlanCheck,
   catalog: OperationCatalog | undefined,
   violations: CertificationViolation[],
-  fixtures: ReadonlyMap<string, unknown> | undefined
+  fixtures: ReadonlyMap<string, unknown> | undefined,
+  dependencies: CertificationRuleDependencies
 ): void => {
   const context: RuleContext = {
     catalog,
     checkId: check.checkId,
+    controlInput: dependencies.controlInput,
     fixture:
       check.fixture === undefined ? undefined : fixtures?.get(check.fixture),
+    schemaRegistry: dependencies.schemaRegistry,
     violations,
   };
   const steps = check.steps ?? [];
@@ -1485,12 +1525,14 @@ const checkCheck = (
 export const evaluateCertificationRules = (
   plan: ConformancePlan,
   catalog: OperationCatalog | undefined,
-  fixtures?: ReadonlyMap<string, unknown>
+  fixtures?: ReadonlyMap<string, unknown>,
+  schemas: CertificationSchemaValidation = repositoryCertificationSchemaValidation()
 ): CertificationViolation[] => {
   const violations: CertificationViolation[] = [];
+  const dependencies = certificationRuleDependencies(schemas);
 
   for (const check of plan.checks) {
-    checkCheck(plan, check, catalog, violations, fixtures);
+    checkCheck(plan, check, catalog, violations, fixtures, dependencies);
     violations.push(...checkBarrierSchedule(check, catalog));
   }
 

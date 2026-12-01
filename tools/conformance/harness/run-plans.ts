@@ -14,20 +14,26 @@
  * limitations under the License.
  */
 
-import { readFile } from "node:fs/promises";
 import nodePath from "node:path";
 
 import type { AnySchema, ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 
+import type { CertificationAuthorityInput } from "../certification/schema-validation.js";
+import { loadCertificationAuthorityInput } from "../certification/schema-validation.js";
 import {
   assessConformancePlan,
   assertCertificationEnforcement,
   loadCertificationAuthority,
 } from "../plan-compiler/certification-assessment.js";
-import { loadConformancePlan } from "../plan-compiler/index.js";
+import {
+  loadConformancePlanFromAuthority,
+  PLAN_SCHEMA_AUTHORITY_ID,
+} from "../plan-compiler/index.js";
 import type { CompiledConformancePlan } from "../plan-compiler/index.js";
 import type { AdapterManifest } from "./adapter-client.js";
+import type { AuthoritySource } from "./core/authority-source.js";
+import { createRepositoryAuthoritySource } from "./node-authority-source.js";
 
 interface AuthorityPacketManifest {
   conformancePlans?: {
@@ -40,10 +46,8 @@ interface AuthorityPacketManifest {
 }
 
 const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
-const ADAPTER_MANIFEST_SCHEMA_PATH = nodePath.resolve(
-  REPO_ROOT,
-  "tools/conformance/adapter-protocol/adapter-manifest.schema.json"
-);
+const ADAPTER_MANIFEST_SCHEMA_AUTHORITY_ID =
+  "tools/conformance/adapter-protocol/adapter-manifest.schema.json";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -56,25 +60,44 @@ const readJsonSchema = (value: unknown, label: string): AnySchema => {
   throw new Error(`${label} must contain a JSON Schema object or boolean`);
 };
 
-const createAdapterManifestValidator = async (): Promise<
+const adapterManifestValidators = new Map<
+  string,
   ValidateFunction<AdapterManifest>
-> => {
-  const schema = readJsonSchema(
-    JSON.parse(
-      await readFile(ADAPTER_MANIFEST_SCHEMA_PATH, "utf-8")
-    ) as unknown,
-    ADAPTER_MANIFEST_SCHEMA_PATH
-  );
+>();
+
+const createAdapterManifestValidator = (
+  schemaValue: unknown,
+  label: string
+): ValidateFunction<AdapterManifest> => {
+  const schema = readJsonSchema(schemaValue, label);
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   return ajv.compile<AdapterManifest>(schema);
 };
 
+const adapterManifestValidator = async (
+  source: AuthoritySource
+): Promise<ValidateFunction<AdapterManifest>> => {
+  const document = await source.readText(ADAPTER_MANIFEST_SCHEMA_AUTHORITY_ID);
+  const cached = adapterManifestValidators.get(document.text);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const created = createAdapterManifestValidator(
+    document.parseJson(),
+    document.id
+  );
+  adapterManifestValidators.set(document.text, created);
+  return created;
+};
+
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+
 export const readAdapterManifest = async (
-  path: string
+  path: string,
+  source: AuthoritySource = repositoryAuthoritySource
 ): Promise<AdapterManifest> => {
-  const absolutePath = nodePath.resolve(REPO_ROOT, path);
-  const value = JSON.parse(await readFile(absolutePath, "utf-8")) as unknown;
-  const validate = await createAdapterManifestValidator();
+  const value = (await source.readText(path)).parseJson();
+  const validate = await adapterManifestValidator(source);
 
   if (!validate(value)) {
     throw new Error(
@@ -103,11 +126,10 @@ const isAuthorityPacketManifest = (
       )));
 
 const readAuthorityPacket = async (
+  source: AuthoritySource,
   path: string
 ): Promise<AuthorityPacketManifest> => {
-  const value: unknown = JSON.parse(
-    await readFile(nodePath.resolve(REPO_ROOT, path), "utf-8")
-  );
+  const value = (await source.readText(path)).parseJson();
   if (!isAuthorityPacketManifest(value)) {
     throw new Error(`${path} must contain an authority packet manifest`);
   }
@@ -116,8 +138,12 @@ const readAuthorityPacket = async (
 
 export const readPlans = async (
   adapterManifest: AdapterManifest,
-  options: { packets: readonly string[]; plans: readonly string[] }
+  options: { packets: readonly string[]; plans: readonly string[] },
+  authorityInput?: CertificationAuthorityInput
 ): Promise<CompiledConformancePlan[]> => {
+  const input =
+    authorityInput ??
+    (await loadCertificationAuthorityInput(repositoryAuthoritySource));
   const planPaths = new Set(options.plans);
   const packetPaths =
     options.packets.length > 0
@@ -129,7 +155,7 @@ export const readPlans = async (
     if (packetPath === undefined) {
       return;
     }
-    const packet = await readAuthorityPacket(packetPath);
+    const packet = await readAuthorityPacket(input.source, packetPath);
 
     for (const plan of packet.conformancePlans ?? []) {
       planPaths.add(plan.path);
@@ -137,7 +163,8 @@ export const readPlans = async (
     await visitPacket(index + 1);
   };
   await visitPacket(0);
-  const authority = await loadCertificationAuthority(packetPaths);
+  const authority = await loadCertificationAuthority(packetPaths, input);
+  const planSchema = await input.source.readText(PLAN_SCHEMA_AUTHORITY_ID);
 
   const plans: CompiledConformancePlan[] = [];
 
@@ -147,18 +174,23 @@ export const readPlans = async (
     if (planPath === undefined) {
       return;
     }
-    const compiled = await loadConformancePlan(planPath);
+    const compiled = await loadConformancePlanFromAuthority(planPath, {
+      outputPath: nodePath.resolve(REPO_ROOT, planPath),
+      planSchema,
+      source: input.source,
+    });
     const catalog = authority.packets.get(compiled.plan.packetId)?.catalog;
     if (catalog === undefined) {
       const enforcementAuthority = authority.packets.has(compiled.plan.packetId)
         ? authority
-        : await loadCertificationAuthority();
+        : await loadCertificationAuthority(undefined, input);
       if (
         assessConformancePlan(
           compiled.plan,
           planPath,
           enforcementAuthority,
-          compiled.fixtures
+          compiled.fixtures,
+          input.schemas
         ).mode === "enforcing"
       ) {
         throw new Error(
@@ -170,7 +202,8 @@ export const readPlans = async (
       compiled.plan,
       planPath,
       authority,
-      compiled.fixtures
+      compiled.fixtures,
+      input.schemas
     );
     assertCertificationEnforcement([
       assessment.profileIds.length > 0

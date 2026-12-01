@@ -8,6 +8,8 @@ import { spawn } from "bun";
 import { PINNED_CERTIFICATION_EVIDENCE } from "../../scripts/conformance/certification-schema-examples.ts";
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
 import { selectCheck } from "../harness/check-selection.ts";
+import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.ts";
 import { readAdapterManifest, readPlans } from "../harness/run-plans.ts";
 import { finishCertificate } from "./bundle.ts";
 import {
@@ -20,6 +22,68 @@ import {
   readProfileUndetectedClaims,
   readUndetectedRegister,
 } from "./profile.ts";
+import {
+  CERTIFICATION_SCHEMA_PATHS,
+  loadCertificationAuthorityInput,
+} from "./schema-validation.ts";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+test("in-memory profile and register authority matches the Node filesystem driver", async () => {
+  const packetPath = "spec/kernel/authority-packet.json";
+  const packetText = await readFile(packetPath, "utf8");
+  const packet: unknown = JSON.parse(packetText);
+  if (!isRecord(packet)) {
+    throw new TypeError("expected kernel packet object");
+  }
+  const packetRecord = packet;
+  const registerPaths =
+    typeof packetRecord.undetectedRegisters === "object" &&
+    packetRecord.undetectedRegisters !== null &&
+    !Array.isArray(packetRecord.undetectedRegisters)
+      ? Object.values(packetRecord.undetectedRegisters).filter(
+          (value): value is string => typeof value === "string"
+        )
+      : [];
+  const paths = [
+    ...Object.values(CERTIFICATION_SCHEMA_PATHS),
+    packetPath,
+    String(packetRecord.certificationProfiles),
+    ...registerPaths,
+  ];
+  const memory = createMemoryAuthoritySource(
+    Object.fromEntries(
+      await Promise.all(
+        paths.map(async (path) => [path, await readFile(path, "utf8")])
+      )
+    )
+  );
+  const memoryInput = await loadCertificationAuthorityInput(memory);
+  const nodeInput = await loadCertificationAuthorityInput(
+    createRepositoryAuthoritySource()
+  );
+  const memoryAuthority = await readProfileAuthority([packetPath], memoryInput);
+  const nodeAuthority = await readProfileAuthority([packetPath], nodeInput);
+  expect(memoryAuthority).toEqual(nodeAuthority);
+
+  const profile = [...memoryAuthority.values()]
+    .flat()
+    .find((entry) => entry.profileId === "kernel.memory");
+  if (profile === undefined) {
+    throw new Error("missing kernel.memory profile");
+  }
+  await expect(
+    readProfileUndetectedClaims([packetPath], profile, memoryInput)
+  ).resolves.toEqual(
+    await readProfileUndetectedClaims([packetPath], profile, nodeInput)
+  );
+  await expect(
+    readUndetectedRegister(packetPath, profile.profileId, memoryInput)
+  ).resolves.toEqual(
+    await readUndetectedRegister(packetPath, profile.profileId, nodeInput)
+  );
+});
 
 test("real profile bundles round-trip and validate the packet-resolved register", async () => {
   const adapterPath =

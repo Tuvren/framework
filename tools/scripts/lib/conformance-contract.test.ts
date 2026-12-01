@@ -19,6 +19,7 @@ import { readFile } from "node:fs/promises";
 
 import Ajv2020 from "ajv/dist/2020.js";
 
+import { createMemoryAuthoritySource } from "../../conformance/harness/core/authority-source.ts";
 import {
   classifyConformanceReportStatus,
   readLivePlanChecks,
@@ -31,6 +32,7 @@ import {
   createConformanceEvidenceSummary,
   deriveConformanceRunStatus,
   findCheckedInFailureViolations,
+  readConformanceEvidenceValidation,
   toCheckedInCheckResult,
 } from "./conformance-contract.ts";
 
@@ -59,6 +61,31 @@ const runnerEvidence = () => ({
     passedChecks: 1,
     totalChecks: 1,
   },
+});
+
+test("in-memory certification evidence schema validation matches the Node driver", async () => {
+  const schemaPath = "tools/schemas/certification-evidence.schema.json";
+  const memory = createMemoryAuthoritySource({
+    [schemaPath]: await readFile(schemaPath, "utf-8"),
+  });
+  const validation = await readConformanceEvidenceValidation(memory);
+  const evidence = PINNED_CERTIFICATION_EVIDENCE;
+  const outcome = (check: () => void): string => {
+    try {
+      check();
+      return "pass";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  };
+
+  expect(
+    outcome(() => assertConformanceEvidence(evidence, "pinned", validation))
+  ).toBe(outcome(() => assertConformanceEvidence(evidence, "pinned")));
+  const invalid = { ...evidence, status: "fail" };
+  expect(
+    outcome(() => assertConformanceEvidence(invalid, "invalid", validation))
+  ).toBe(outcome(() => assertConformanceEvidence(invalid, "invalid")));
 });
 
 test("topology excludes handle checks for protocol 0.1 while retaining compatible checks", () => {
