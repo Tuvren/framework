@@ -72,7 +72,7 @@ const report = (
   })),
 });
 
-const document = (reports: ReturnType<typeof report>[]) => {
+const document = async (reports: ReturnType<typeof report>[]) => {
   const identity = {
     profile,
     status: "pass" as const,
@@ -80,33 +80,38 @@ const document = (reports: ReturnType<typeof report>[]) => {
     adapters: [typescript, rust],
     outcomes: controlOutcomes(reports),
   };
-  return { reports, controlRun: { ...identity, id: controlRunId(identity) } };
+  return {
+    reports,
+    controlRun: { ...identity, id: await controlRunId(identity) },
+  };
 };
 
-test("only the matching implementation's report and kills satisfy its link", () => {
+test("only the matching implementation's report and kills satisfy its link", async () => {
   for (const outcome of ["invalid", "unsupported", "survived"]) {
-    const data = document([
+    const data = await document([
       report(typescript.adapter),
       report(rust.adapter, ["killed", outcome]),
     ]);
-    expect(matchesControlRun(data, expected)).toBe(data.controlRun.id);
-    expect(matchesControlRun(data, { ...expected, ...rust })).toBeUndefined();
+    expect(await matchesControlRun(data, expected)).toBe(data.controlRun.id);
+    expect(
+      await matchesControlRun(data, { ...expected, ...rust })
+    ).toBeUndefined();
   }
-  const borrowed = document([
+  const borrowed = await document([
     report(typescript.adapter, ["killed", "survived"]),
     report(rust.adapter),
   ]);
-  expect(matchesControlRun(borrowed, expected)).toBeUndefined();
-  const missing = document([report(rust.adapter)]);
-  expect(matchesControlRun(missing, expected)).toBeUndefined();
-  const duplicate = document([
+  expect(await matchesControlRun(borrowed, expected)).toBeUndefined();
+  const missing = await document([report(rust.adapter)]);
+  expect(await matchesControlRun(missing, expected)).toBeUndefined();
+  const duplicate = await document([
     report(typescript.adapter),
     report(typescript.adapter),
   ]);
-  expect(matchesControlRun(duplicate, expected)).toBeUndefined();
+  expect(await matchesControlRun(duplicate, expected)).toBeUndefined();
 });
 
-test("per-implementation control runs select only their own report", () => {
+test("per-implementation control runs select only their own report", async () => {
   const tsReport = report(typescript.adapter);
   const rustReport = report(rust.adapter, ["killed", "unsupported"]);
   const tsIdentity = {
@@ -126,23 +131,30 @@ test("per-implementation control runs select only their own report", () => {
   const data = {
     reports: [tsReport, rustReport],
     controlRuns: [
-      { ...tsIdentity, id: controlRunId(tsIdentity) },
-      { ...rustIdentity, id: controlRunId(rustIdentity) },
+      { ...tsIdentity, id: await controlRunId(tsIdentity) },
+      { ...rustIdentity, id: await controlRunId(rustIdentity) },
     ],
   };
-  expect(matchesControlRun(data, expected)).toBe(controlRunId(tsIdentity));
-  expect(matchesControlRun(data, { ...expected, ...rust })).toBeUndefined();
+  expect(await matchesControlRun(data, expected)).toBe(
+    await controlRunId(tsIdentity)
+  );
   expect(
-    matchesControlRun(
+    await matchesControlRun(data, { ...expected, ...rust })
+  ).toBeUndefined();
+  expect(
+    await matchesControlRun(
       { ...data, controlRuns: [...data.controlRuns, data.controlRuns[0]] },
       expected
     )
   ).toBeUndefined();
 });
 
-test("links are bound to identity, manifest, profile, authority and both baselines", () => {
-  const data = document([report(typescript.adapter), report(rust.adapter)]);
-  expect(matchesControlRun(data, expected)).toBe(data.controlRun.id);
+test("links are bound to identity, manifest, profile, authority and both baselines", async () => {
+  const data = await document([
+    report(typescript.adapter),
+    report(rust.adapter),
+  ]);
+  expect(await matchesControlRun(data, expected)).toBe(data.controlRun.id);
   for (const changed of [
     { ...expected, adapter: "other" },
     { ...expected, implementation: "memory-substitution" },
@@ -153,29 +165,36 @@ test("links are bound to identity, manifest, profile, authority and both baselin
       verifierDigests: { ...verifierDigests, [key]: "changed" },
     })),
   ]) {
-    expect(matchesControlRun(data, changed)).toBeUndefined();
+    expect(await matchesControlRun(data, changed)).toBeUndefined();
   }
   const noPost = report(typescript.adapter);
   Reflect.deleteProperty(noPost.control, "postBaseline");
-  expect(matchesControlRun(document([noPost]), expected)).toBeUndefined();
+  expect(
+    await matchesControlRun(await document([noPost]), expected)
+  ).toBeUndefined();
   const failedPost = report(typescript.adapter);
   failedPost.control.postBaseline.status = "fail";
-  expect(matchesControlRun(document([failedPost]), expected)).toBeUndefined();
-  const tampered = document([report(typescript.adapter)]);
+  expect(
+    await matchesControlRun(await document([failedPost]), expected)
+  ).toBeUndefined();
+  const tampered = await document([report(typescript.adapter)]);
   tampered.reports[0]?.mutants.pop();
-  expect(matchesControlRun(tampered, expected)).toBeUndefined();
+  expect(await matchesControlRun(tampered, expected)).toBeUndefined();
 });
 
-test("the observed selected branch must pass on both baselines; the other branch is unnecessary", () => {
+test("the observed selected branch must pass on both baselines; the other branch is unnecessary", async () => {
   for (const branch of ["worker", "shared"]) {
-    const data = document([
+    const data = await document([
       report(typescript.adapter, ["killed", "killed"], branch),
     ]);
     expect(
-      matchesControlRun(data, { ...expected, conditionalAssertions: [branch] })
+      await matchesControlRun(data, {
+        ...expected,
+        conditionalAssertions: [branch],
+      })
     ).toBe(data.controlRun.id);
     expect(
-      matchesControlRun(data, {
+      await matchesControlRun(data, {
         ...expected,
         conditionalAssertions: [branch === "worker" ? "shared" : "worker"],
       })
@@ -183,19 +202,19 @@ test("the observed selected branch must pass on both baselines; the other branch
   }
 });
 
-test("only published testkit links require an in-process control statement", () => {
+test("only published testkit links require an in-process control statement", async () => {
   const own = report(typescript.adapter);
-  const data = document([own]);
-  expect(matchesControlRun(data, expected)).toBe(data.controlRun.id);
+  const data = await document([own]);
+  expect(await matchesControlRun(data, expected)).toBe(data.controlRun.id);
   expect(
-    matchesControlRun(data, { ...expected, publishedTestkit: true })
+    await matchesControlRun(data, { ...expected, publishedTestkit: true })
   ).toBeUndefined();
   const inProcess = {
     ...own,
     control: { ...own.control, execution: "in-process" },
   };
-  const disclosed = document([inProcess]);
+  const disclosed = await document([inProcess]);
   expect(
-    matchesControlRun(disclosed, { ...expected, publishedTestkit: true })
+    await matchesControlRun(disclosed, { ...expected, publishedTestkit: true })
   ).toBe(disclosed.controlRun.id);
 });

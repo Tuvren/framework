@@ -57,8 +57,8 @@ const fencingStream = (first: string, second: string) => [
   frame({ fencingToken: first }),
 ];
 
-test("compares N implementations and keeps unknown differences as disagreements", () => {
-  const report = compareObservations([
+test("compares N implementations and keeps unknown differences as disagreements", async () => {
+  const report = await compareObservations([
     implementation("first", [[frame(1)]]),
     implementation("second", [[frame(2)]]),
     implementation("third", [[frame(3)]]),
@@ -70,7 +70,7 @@ test("compares N implementations and keeps unknown differences as disagreements"
   expect(report[0]?.path).toBe("$[0].outcome.value.result");
 });
 
-test("normalizes nested tagged maps by key while preserving ordinary array order", () => {
+test("normalizes nested tagged maps by key while preserving ordinary array order", async () => {
   const left = {
     $map: [
       [
@@ -101,21 +101,23 @@ test("normalizes nested tagged maps by key while preserving ordinary array order
   };
   expect(normalizeObservation(left)).toEqual(normalizeObservation(right));
   expect(
-    compareObservations([
+    await compareObservations([
       implementation("a", [[left]]),
       implementation("b", [[right]]),
     ])
   ).toEqual([]);
   expect(
-    compareObservations([
-      implementation("a", [[[1, 2]]]),
-      implementation("b", [[[2, 1]]]),
-    ]).length
+    (
+      await compareObservations([
+        implementation("a", [[[1, 2]]]),
+        implementation("b", [[[2, 1]]]),
+      ])
+    ).length
   ).toBeGreaterThan(0);
 });
 
-test("sanctions error prose only with equal codes and reports coverage separately", () => {
-  const report = compareObservations([
+test("sanctions error prose only with equal codes and reports coverage separately", async () => {
+  const report = await compareObservations([
     implementation(
       "a",
       [[error("same", "alpha")], []],
@@ -131,14 +133,16 @@ test("sanctions error prose only with equal codes and reports coverage separatel
     classification: "coverage",
   });
   expect(
-    compareObservations([
-      implementation("a", [[error("one", "alpha")]]),
-      implementation("b", [[error("two", "beta")]]),
-    ]).every(({ classification }) => classification === "disagreement")
+    (
+      await compareObservations([
+        implementation("a", [[error("one", "alpha")]]),
+        implementation("b", [[error("two", "beta")]]),
+      ])
+    ).every(({ classification }) => classification === "disagreement")
   ).toBe(true);
 });
 
-test("catalogued error codes permit unspecified details but never a different code", () => {
+test("catalogued error codes permit unspecified details but never a different code", async () => {
   const catalog = [
     {
       operationId: "kernel.schema.register",
@@ -155,7 +159,7 @@ test("catalogued error codes permit unspecified details but never a different co
   const right = implementation("b", [
     [rejected("duplicate_schema_path", { path: "a" })],
   ]);
-  expect(compareObservations([left, right], catalog)).toMatchObject([
+  expect(await compareObservations([left, right], catalog)).toMatchObject([
     {
       classification: "sanctioned",
       citation: expect.stringContaining("operations.json"),
@@ -163,13 +167,13 @@ test("catalogued error codes permit unspecified details but never a different co
   ]);
   const different = implementation("b", [[rejected("other", { path: "a" })]]);
   expect(
-    compareObservations([left, different], catalog).some(
+    (await compareObservations([left, different], catalog)).some(
       (entry) =>
         entry.path.endsWith(".code") && entry.classification === "disagreement"
     )
   ).toBe(true);
   expect(
-    compareObservations([left, right], []).some(
+    (await compareObservations([left, right], [])).some(
       (entry) => entry.classification === "disagreement"
     )
   ).toBe(true);
@@ -378,9 +382,9 @@ test("pseudonymizes operation handles while preserving barrier participants", ()
   );
 });
 
-test("equal fencing rotations compare equal across implementations", () => {
+test("equal fencing rotations compare equal across implementations", async () => {
   expect(
-    compareObservations([
+    await compareObservations([
       implementation("rust", [
         stabilizeObservations(fencingStream("r1", "r2")),
       ]),
@@ -391,8 +395,8 @@ test("equal fencing rotations compare equal across implementations", () => {
   ).toEqual([]);
 });
 
-test("fencing rotation versus reuse is an unsanctioned disagreement", () => {
-  const differences = compareObservations([
+test("fencing rotation versus reuse is an unsanctioned disagreement", async () => {
+  const differences = await compareObservations([
     implementation("rust", [stabilizeObservations(fencingStream("r1", "r2"))]),
     implementation("typescript", [
       stabilizeObservations(fencingStream("t1", "t1")),
@@ -405,7 +409,7 @@ test("fencing rotation versus reuse is an unsanctioned disagreement", () => {
   });
 });
 
-test("requires observed bootstrap ancestry before sanctioning node hashes", () => {
+test("requires observed bootstrap ancestry before sanctioning node hashes", async () => {
   const stream = (hash: string) => [
     frame({ rootTurnNodeHash: hash }, "kernel.thread.create"),
     frame(
@@ -413,7 +417,7 @@ test("requires observed bootstrap ancestry before sanctioning node hashes", () =
       "kernel.node.get"
     ),
   ];
-  const report = compareObservations([
+  const report = await compareObservations([
     implementation("a", [stream("root-a")]),
     implementation("b", [stream("root-b")]),
   ]);
@@ -421,14 +425,16 @@ test("requires observed bootstrap ancestry before sanctioning node hashes", () =
     report.every(({ classification }) => classification === "sanctioned")
   ).toBe(true);
   expect(
-    compareObservations([
-      implementation("a", [[frame({ hash: "other-a" }, "kernel.node.get")]]),
-      implementation("b", [[frame({ hash: "other-b" }, "kernel.node.get")]]),
-    ])[0]?.classification
+    (
+      await compareObservations([
+        implementation("a", [[frame({ hash: "other-a" }, "kernel.node.get")]]),
+        implementation("b", [[frame({ hash: "other-b" }, "kernel.node.get")]]),
+      ])
+    )[0]?.classification
   ).toBe("disagreement");
 });
 
-test("does not sanction different canonical node hashes for identical records", () => {
+test("does not sanction different canonical node hashes for identical records", async () => {
   const stream = (hash: string) => [
     frame({ rootTurnNodeHash: hash }, "kernel.thread.create"),
     frame(
@@ -443,7 +449,7 @@ test("does not sanction different canonical node hashes for identical records", 
       "kernel.node.get"
     ),
   ];
-  const report = compareObservations([
+  const report = await compareObservations([
     implementation("a", [stream("hash-a")]),
     implementation("b", [stream("hash-b")]),
   ]);

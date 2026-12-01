@@ -13,30 +13,12 @@ import process from "node:process";
 import { promisify } from "node:util";
 
 import type { AdapterManifest } from "../harness/adapter-client.js";
-import { readUndetectedRegisterReferences } from "./profile.js";
-
-export interface VerifierDigests {
-  harness: string;
-  packet: string;
-  plans: string;
-  catalogs: string;
-  fixtures: string;
-  profiles: string;
-  controls: string;
-  verifierAuthority: string;
-}
-
-export interface SourceCertificateDigests extends Omit<
+import type {
+  CertificateDigests,
+  SourceCertificateDigests,
   VerifierDigests,
-  "harness"
-> {
-  adapterManifest: string;
-}
-
-export interface CertificateDigests extends VerifierDigests {
-  implementation: string;
-  adapterManifest: string;
-}
+} from "../harness/core/certification-digests.js";
+import { readUndetectedRegisterReferences } from "./profile.js";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const HARNESS_FILE = /\.(?:ts|js|json)$/u;
@@ -557,3 +539,9 @@ export const computeSourceCertificateDigests = async (
   ...(await computeSourceVerifierDigests(manifest.authorityPackets)),
   adapterManifest: await digestAdapterManifest(manifestPath),
 });
+
+export type {
+  CertificateDigests,
+  SourceCertificateDigests,
+  VerifierDigests,
+} from "../harness/core/certification-digests.js";

@@ -116,7 +116,7 @@ const legacyPlanCheckIds = async (): Promise<Set<string>> => {
   return ids;
 };
 
-test("certificate links require the selected implementation branch", () => {
+test("certificate links require the selected implementation branch", async () => {
   const verifierDigests: VerifierDigests = {
     harness: "harness",
     packet: "packet",
@@ -146,7 +146,11 @@ test("certificate links require the selected implementation branch", () => {
     profile: "kernel.memory",
     verifierDigests,
   };
-  const makeRun = (status: string, includeDigest: boolean, applied: string) => {
+  const makeRun = async (
+    status: string,
+    includeDigest: boolean,
+    applied: string
+  ) => {
     const reports = [
       {
         control: {
@@ -195,41 +199,49 @@ test("certificate links require the selected implementation branch", () => {
       adapters: includeDigest ? [primary, supporting] : [primary],
       outcomes: controlOutcomes(reports),
     };
-    return { reports, controlRun: { ...identity, id: controlRunId(identity) } };
+    return {
+      reports,
+      controlRun: { ...identity, id: await controlRunId(identity) },
+    };
   };
-  const passing = makeRun("pass", true, "applied");
-  expect(matchesControlRun(passing, expected)).toBe(passing.controlRun.id);
+  const passing = await makeRun("pass", true, "applied");
+  expect(await matchesControlRun(passing, expected)).toBe(
+    passing.controlRun.id
+  );
   expect(
-    matchesControlRun(passing, {
+    await matchesControlRun(passing, {
       ...expected,
       semanticAssertions: ["outside-profile"],
     })
   ).toBeUndefined();
   expect(
-    matchesControlRun(passing, {
+    await matchesControlRun(passing, {
       ...expected,
       scopedControls: [],
       semanticAssertions: ["outside-profile"],
     })
   ).toBe(passing.controlRun.id);
   expect(
-    matchesControlRun(makeRun("fail", true, "applied"), expected)
+    await matchesControlRun(await makeRun("fail", true, "applied"), expected)
   ).toBeDefined();
   expect(
-    matchesControlRun(makeRun("pass", false, "applied"), expected)
+    await matchesControlRun(await makeRun("pass", false, "applied"), expected)
   ).toBeDefined();
   expect(
-    matchesControlRun(makeRun("pass", true, "not_applied"), expected)
+    await matchesControlRun(
+      await makeRun("pass", true, "not_applied"),
+      expected
+    )
   ).toBeDefined();
   expect(
-    matchesControlRun(passing, {
+    await matchesControlRun(passing, {
       ...expected,
       conditionalAssertions: ["shared"],
     })
   ).toBeUndefined();
 });
 
-test("a PostgreSQL kill cannot certify SQLite's unreasoned non-activation", () => {
+test("a PostgreSQL kill cannot certify SQLite's unreasoned non-activation", async () => {
   const verifierDigests: VerifierDigests = {
     harness: "h",
     packet: "p",
@@ -285,10 +297,10 @@ test("a PostgreSQL kill cannot certify SQLite's unreasoned non-activation", () =
     };
     const report = {
       reports,
-      controlRuns: [{ ...identity, id: controlRunId(identity) }],
+      controlRuns: [{ ...identity, id: await controlRunId(identity) }],
     };
     expect(
-      matchesControlRun(report, {
+      await matchesControlRun(report, {
         ...sqlite,
         profile,
         verifierDigests,
@@ -479,7 +491,10 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
         status: "pass" as const,
       },
     ];
-    const makeReport = (requiredOutcome: string, taggedOutcome: string) => {
+    const makeReport = async (
+      requiredOutcome: string,
+      taggedOutcome: string
+    ) => {
       const reports = [
         {
           control: {
@@ -528,7 +543,7 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
       };
       return {
         reports,
-        controlRun: { ...identity, id: controlRunId(identity) },
+        controlRun: { ...identity, id: await controlRunId(identity) },
       };
     };
     const expected = {
@@ -549,9 +564,11 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
       packets: [],
       plans: [],
     };
-    const passing = makeReport("killed", "killed");
+    const passing = await makeReport("killed", "killed");
     await writeFile(reportPath, JSON.stringify(passing));
-    expect(matchesControlRun(passing, expected)).toBe(passing.controlRun.id);
+    expect(await matchesControlRun(passing, expected)).toBe(
+      passing.controlRun.id
+    );
     const certified = await finishCertificate(
       options,
       manifest,
@@ -707,9 +724,9 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
     );
     expect(staleBranch.certificate).toMatchObject({ status: "certified" });
     expect(
-      matchesControlRun(makeReport("survived", "killed"), expected)
+      await matchesControlRun(await makeReport("survived", "killed"), expected)
     ).toBeUndefined();
-    const survived = makeReport("killed", "survived");
+    const survived = await makeReport("killed", "survived");
     await writeFile(reportPath, JSON.stringify(survived));
     const uncertified = await finishCertificate(
       options,
@@ -725,7 +742,7 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
       profile: profile.profileId,
       status: "uncertified",
     });
-    expect(matchesControlRun(survived, expected)).toBeUndefined();
+    expect(await matchesControlRun(survived, expected)).toBeUndefined();
 
     const conditionalCheck = {
       ...check,
@@ -762,7 +779,7 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
         when: "applied" as const,
       };
       const observed = [{ ...results[0], assertionResults: [branch] }];
-      const original = makeReport("killed", "killed");
+      const original = await makeReport("killed", "killed");
       const reports = original.reports.map((entry) => ({
         ...entry,
         control: {
@@ -780,7 +797,7 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
       };
       const withBranch = {
         reports,
-        controlRun: { ...identity, id: controlRunId(identity) },
+        controlRun: { ...identity, id: await controlRunId(identity) },
       };
       await writeFile(reportPath, JSON.stringify(withBranch));
       const fields = await finishCertificate(
@@ -1236,15 +1253,17 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
             profileConditionalAssertions(claims, plans).includes(id)
           ),
       };
-      expect(matchesControlRun(report, expected)).toBe(controlRunIdentifier);
+      expect(await matchesControlRun(report, expected)).toBe(
+        controlRunIdentifier
+      );
       expect(
-        matchesControlRun(report, {
+        await matchesControlRun(report, {
           ...expected,
           implementation: "0".repeat(64),
         })
       ).toBeUndefined();
       expect(
-        matchesControlRun(report, {
+        await matchesControlRun(report, {
           ...expected,
           adapterManifest: "0".repeat(64),
         })
@@ -1265,7 +1284,9 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
         changedDocument.controlRuns = changedRuns.map((run) =>
           record(run).id === controlRunIdentifier ? changedRun : run
         );
-        expect(matchesControlRun(changedDocument, expected)).toBeUndefined();
+        expect(
+          await matchesControlRun(changedDocument, expected)
+        ).toBeUndefined();
       }
       const altered = record(structuredClone(report));
       if (
@@ -1306,7 +1327,7 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       altered.controlRuns = runs.map((run) =>
         record(run).id === controlRunIdentifier ? alteredRun : run
       );
-      expect(matchesControlRun(altered, expected)).toBeUndefined();
+      expect(await matchesControlRun(altered, expected)).toBeUndefined();
     }
     const rustRequired = await run([
       "tools/conformance/harness/run.ts",
@@ -1655,7 +1676,7 @@ test("certificate composition reads authority only through the injected input", 
       reportPath,
       JSON.stringify({
         reports,
-        controlRun: { ...identity, id: controlRunId(identity) },
+        controlRun: { ...identity, id: await controlRunId(identity) },
       })
     );
     const options = {
@@ -1683,7 +1704,7 @@ test("certificate composition reads authority only through the injected input", 
       status: "certified",
     });
     expect(certified.undetectedClaims).toEqual(syntheticUndetectedClaims);
-    expect(certified.negativeControlRunId).toBe(controlRunId(identity));
+    expect(certified.negativeControlRunId).toBe(await controlRunId(identity));
 
     // The same composition without the injected input must fail: every
     // semantic document exists only in memory, so a repository read cannot
