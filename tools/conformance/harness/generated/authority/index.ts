@@ -109,7 +109,7 @@ export const canonicalAuthorityDigests: Readonly<Record<string, string>> =
 /** Generated authority inventory metadata for freshness and equality evidence. */
 export const generatedAuthorityInventory = {
   encodingSchema: "tools/schemas/conformance-observation-encoding.schema.json",
-  fileCount: 88,
+  fileCount: 89,
   identityRecipes: "spec/conformance/kernel/identity-recipes.json",
   kernelAuthorityPacket: "spec/kernel/authority-packet.json",
   kernelCertificationProfiles: "spec/conformance/kernel/profiles.json",
@@ -252,7 +252,7 @@ export const generatedAuthorityInventory = {
     "spec/kernel/authority-packet.json",
     "spec/kernel/legacy/authority-packet.json",
   ],
-  totalBytes: 1387163,
+  totalBytes: 1403664,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =

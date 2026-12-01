@@ -52,7 +52,8 @@ test("the generated inventory covers the complete kernel closure consciously", a
   expect(ids).toContain("spec/conformance/kernel/identity-recipes.json");
   expect(ids).toContain("spec/kernel/cddl/kernel-records.cddl");
   // The identity-recipes inventory entry is resolved from the packet's own
-  // reference, which must coincide with the composition default today.
+  // reference; runner composition resolves the same reference packet-side
+  // rather than hardcoding it.
   expect(generatedAuthorityInventory.identityRecipes).toBe(
     "spec/conformance/kernel/identity-recipes.json"
   );
@@ -73,13 +74,17 @@ test("the generated inventory covers the complete kernel closure consciously", a
   // Legacy closure for transitional lanes.
   expect(ids).toContain("spec/kernel/legacy/authority-packet.json");
   expect(ids).toContain("spec/conformance/kernel/legacy-operations.json");
-  // Certification schemas including the encoding schema, plus the manifest schema.
+  // Certification schemas including the encoding schema, plus the adapter
+  // manifest and protocol schemas module-backed protocol composition reads.
   expect(ids).toContain(
     "tools/schemas/conformance-observation-encoding.schema.json"
   );
   expect(ids).toContain("tools/schemas/conformance-plan.schema.json");
   expect(ids).toContain(
     "tools/conformance/adapter-protocol/adapter-manifest.schema.json"
+  );
+  expect(ids).toContain(
+    "tools/conformance/adapter-protocol/protocol.schema.json"
   );
   expect(ids.length).toBe(generatedAuthorityInventory.fileCount);
   // Inventory bytes equal the exact file bytes on disk for every entry.

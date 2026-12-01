@@ -268,6 +268,30 @@ export async function collectPacketClosureInputs(
 }
 
 /**
+ * Identity-recipes references declared by a selection of packets: exactly
+ * the closure semantics for the recipes field alone. Every packet may
+ * declare at most one recipes document, the reference is a lexically
+ * normalized authority identity, and duplicates across packets collapse.
+ * Unlike the certification verifier-input closure this walk imposes no
+ * operation-catalog or conformance-plan requirements, because identity
+ * recipes are a packet-level concern independent of kernel certification
+ * inputs — framework packets legitimately declare neither.
+ */
+export const collectPacketIdentityRecipes = async (
+  packetPaths: readonly string[],
+  source: AuthoritySource
+): Promise<readonly AuthorityId[]> => {
+  const recipes: AuthorityId[] = [];
+  for (const packetPath of packetPaths) {
+    const packet = await readPacketDocument(source, packetPath);
+    if (typeof packet.identityRecipes === "string") {
+      recipes.push(referenceId(packet.identityRecipes, "identity recipes"));
+    }
+  }
+  return [...new Set(recipes)];
+};
+
+/**
  * Owned-file closure of transitional packets the adapter did not select,
  * minus every file a selected packet also owns. This is the portable form of
  * the legacy exclusion rule: legacy bytes participate in a run's authority
