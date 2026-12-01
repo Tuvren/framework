@@ -57,20 +57,28 @@ const readSchemaDocument = (
   return value;
 };
 
+/**
+ * Shape-check a parsed protocol schema document. Readers apply this before
+ * the adapter manifest is consulted so corrupted authority keeps diagnosing
+ * the protocol schema first, matching the legacy composition's precedence.
+ */
+const readProtocolSchemaDocument = (
+  value: unknown
+): Record<string, unknown> & { readonly $id: string } => {
+  const schema = readSchemaDocument(value, "protocol.schema.json");
+  if (typeof schema.$id !== "string") {
+    throw new TypeError("protocol.schema.json must declare an $id");
+  }
+  return schema as Record<string, unknown> & { readonly $id: string };
+};
+
 /** Compile protocol validators without host I/O, preserving this family's exact compile-site options. */
 export const createAdapterProtocolSchemaValidation = (
   documents: AdapterProtocolSchemaDocuments
 ): AdapterProtocolSchemaValidation => {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
-  const protocolSchema = readSchemaDocument(
-    documents.protocol,
-    "protocol.schema.json"
-  );
+  const protocolSchema = readProtocolSchemaDocument(documents.protocol);
   const protocolId = protocolSchema.$id;
-
-  if (typeof protocolId !== "string") {
-    throw new TypeError("protocol.schema.json must declare an $id");
-  }
 
   ajv.addSchema(protocolSchema);
   const manifest = ajv.compile(
@@ -104,17 +112,18 @@ export const ADAPTER_PROTOCOL_SCHEMA_PATHS = {
   protocol: "tools/conformance/adapter-protocol/protocol.schema.json",
 } as const;
 
-// The protocol schema is read before the adapter-manifest schema in both
-// readers: the legacy composition shape-checked `protocol.schema.json` first,
-// so missing or malformed authority must keep diagnosing the protocol schema
-// ahead of the manifest schema.
+// The protocol schema is read, parsed, and shape-checked before the
+// adapter-manifest schema in both readers: the legacy composition
+// shape-checked `protocol.schema.json` first, so missing, malformed, or
+// shape-invalid authority must keep diagnosing the protocol schema ahead of
+// the manifest schema.
 /** Read adapter protocol schemas through an authority input port. */
 export const readAdapterProtocolSchemaDocuments = async (
   source: AuthoritySource
 ): Promise<AdapterProtocolSchemaDocuments> => {
-  const protocol = (
-    await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol)
-  ).parseJson();
+  const protocol = readProtocolSchemaDocument(
+    (await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol)).parseJson()
+  );
   const adapterManifest = (
     await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
   ).parseJson();
@@ -125,9 +134,9 @@ export const readAdapterProtocolSchemaDocuments = async (
 export const readAdapterProtocolSchemaDocumentsSync = (
   source: SyncAuthoritySource
 ): AdapterProtocolSchemaDocuments => {
-  const protocol = source
-    .readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol)
-    .parseJson();
+  const protocol = readProtocolSchemaDocument(
+    source.readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol).parseJson()
+  );
   const adapterManifest = source
     .readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
     .parseJson();
