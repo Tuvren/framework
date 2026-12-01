@@ -100,6 +100,8 @@ tickets:
         justification: "The user-approved Step-0 conditional narrow scope ruling authorizes the smallest necessary edit to this file. The portable strict observation reader moved into EPIC-DK-owned core code; this file remains only as a compatibility re-export so existing callers keep a stable import path while the core no longer depends on an out-of-scope module."
       - files: [tools/scripts/lib/conformance-contract.test.ts]
         justification: "The user-approved Step-0 conditional narrow scope ruling authorizes directly associated script tests when their owned implementation file changes. M3 refactored tools/scripts/lib/conformance-contract.ts so certification-evidence schema validation can be injected; this test change proves in-memory authority parity for that owned implementation."
+      - files: [typescript/kernel/conformance-adapter/project.json]
+        justification: "The owner approved a build-input-only change during PR #225 review. The Node adapter build now hashes the portable protocol and host-frame files reached through its existing adapter-protocol imports, so a change to either file invalidates the compiled adapter cache."
   - id: KRT-DK003
     title: Run the harness on precompiled validators
     type: Feature
@@ -128,6 +130,10 @@ tickets:
     deviations:
       - files: [tools/scripts/verify.ts]
         justification: "The user-approved Step-0 conditional narrow scope ruling authorizes editing tools/scripts/verify.ts solely to register new conformance tests or generated-freshness checks. KRT-DK003 uses that narrow authorization to register precompiled-validator-equality, generated-validator-freshness, node-no-codegen, and control-input-projection in CERTIFICATION_TOOLING_ACCEPTANCE_TESTS; no verify orchestration semantics changed."
+      - files:
+          - tools/conformance/adapter-protocol/protocol-contract.ts
+          - tools/conformance/adapter-protocol/protocol-contract.test.ts
+        justification: "The epic owns the adapter protocol directory. The precompiled definition lookup rejects inherited names absent from protocol authority, and the existing protocol test suite exercises the rejection."
   - id: KRT-DK004
     title: Load authority from generated modules as well as the filesystem
     type: Feature
@@ -152,8 +158,11 @@ tickets:
     deviations:
       - files: [tools/scripts/verify.ts]
         justification: "The approved narrow scope extension covers registering the generated-authority freshness and module-authority equality tests in CERTIFICATION_TOOLING_ACCEPTANCE_TESTS so the standard verification lane runs them."
-      - files: [tools/conformance/certification/provenance.ts]
-        justification: "This epic already owns the certification directory. KRT-DK004 delegates packet closure and digest selection through the same portable implementation the module source uses so the driver and generator apply the same inclusion and exclusion rules."
+      - files:
+          - tools/conformance/certification/profile-bundles.ts
+          - tools/conformance/certification/provenance.ts
+          - tools/conformance/certification/repository-authority-files.ts
+        justification: "This epic owns the certification directory. The filesystem driver and module source share authority selection for certificate snapshots. The generator uses the same repository file inventory as the driver to preserve the source-bound certificate digests."
 decisions:
   - id: OD-29
     question: "How should the built-in backends preserve nested-transaction rejection and reject cross-context handle use when the portable path cannot depend on AsyncLocalStorage?"
@@ -194,7 +203,7 @@ closeout:
   candidate_terms: []
   routed_upstream:
     - stage: tech-spec
-      item: "Record the measured portable core, Node driver, and serialized-frame in-process transport seams in ADR-0082. Record the checked-in generator strategy and the scope of selected kernel authority digest parity."
+      item: "Record the measured portable core, Node driver, and serialized-frame in-process transport seams in ADR-0082. Record the checked-in generator strategy and actual certificate authority digest parity for the same kernel adapter selection."
     - stage: tech-spec
       item: "Resolve OD-29 under ADR-0082 decision 13 before KRT-DL002 changes backend transaction handling. The spike distinguishes operation attribution in testkit controls from transaction ownership in the built-in backends."
   follow_ups:
@@ -221,11 +230,20 @@ closeout:
         - tools/conformance/harness/precompiled-validators.ts
         - tools/conformance/harness/generated/authority/index.ts
       commit: 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc
-    - summary: "Resolve register and identity-recipe paths from the selected packet closure. Module and filesystem parity covers that kernel closure, while the Node driver's repository-wide provenance also includes other authority inputs."
+    - summary: "Resolve register and identity-recipe paths from the selected packet closure. The module inventory includes the wider verifier inputs used by certificate provenance, so both sources produce the same source-bound certificate fields and retain the historical digests."
       kind: convention
       paths:
-        - tools/conformance/harness/core/packet-closure.ts
+        - tools/conformance/harness/core/verifier-authority.ts
+        - tools/conformance/certification/repository-authority-files.ts
         - tools/conformance/certification/provenance.ts
         - tools/conformance/meta-conformance/module-authority-equality.test.ts
-      commit: 5117ff43204ccaacbfc17855cf2fc4e4d6d97acc
+      commit: 2e4300143fd9f015654969a25d1abdbd6bb2685b
+    - summary: "The Node driver and portable callers share certificate assembly and drift decisions, control linkage, plan admission and check selection. In-process checks provide framed transcript and failure evidence through the same step execution port."
+      kind: pattern
+      paths:
+        - tools/conformance/harness/core/certificate.ts
+        - tools/conformance/harness/core/check-selection.ts
+        - tools/conformance/harness/core/run-plans.ts
+        - tools/conformance/harness/core/in-process-adapter-transport.ts
+      commit: 2e4300143fd9f015654969a25d1abdbd6bb2685b
   settled: []
