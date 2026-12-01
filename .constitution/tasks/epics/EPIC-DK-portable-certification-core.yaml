@@ -124,7 +124,10 @@ tickets:
       evidence: "Meta-conformance asserts verdict equality between the precompiled and runtime-compiled validators over the observation, plan, protocol, and fixture corpus. The core test suite passes under --disallow-code-generation-from-strings, and a drift in a source schema fails the freshness check or rebuilds the prerequisite."
     flows: [flow-authority-packet-driven-conformance]
     certainty: assumed
-    status: planned
+    status: in_progress
+    deviations:
+      - files: [tools/scripts/verify.ts]
+        justification: "The user-approved Step-0 conditional narrow scope ruling authorizes editing tools/scripts/verify.ts solely to register new conformance tests or generated-freshness checks. KRT-DK003 uses that narrow authorization to register precompiled-validator-equality, generated-validator-freshness, node-no-codegen, and control-input-projection in CERTIFICATION_TOOLING_ACCEPTANCE_TESTS; no verify orchestration semantics changed."
   - id: KRT-DK004
     title: Load authority from generated modules as well as the filesystem
     type: Feature
