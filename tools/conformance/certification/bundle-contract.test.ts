@@ -7,7 +7,10 @@ import path from "node:path";
 import { spawn, which } from "bun";
 
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
+import { ADAPTER_PROTOCOL_SCHEMA_PATHS } from "../adapter-protocol/protocol-contract.ts";
+import type { AdapterManifest } from "../harness/adapter-client.ts";
 import { selectCheck } from "../harness/check-selection.ts";
+import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
 import { readAdapterManifest, readPlans } from "../harness/run-plans.ts";
 import {
   postgresServerVersion,
@@ -24,16 +27,23 @@ import {
   controlRunId,
   matchesControlRun,
 } from "./control-link.ts";
+import { finalizeProfileBundles } from "./profile-bundles.ts";
 import {
   readClaimedProfiles,
   readProfileScopedControls,
   readProfileUndetectedClaims,
 } from "./profile.ts";
+import type { CertificationProfile } from "./profile.ts";
 import {
   computeCertificateDigests,
   computeSourceVerifierDigests,
 } from "./provenance.ts";
-import type { VerifierDigests } from "./provenance.ts";
+import type { CertificateDigests, VerifierDigests } from "./provenance.ts";
+import type { CertificationAuthorityInput } from "./schema-validation.ts";
+import {
+  CERTIFICATION_SCHEMA_PATHS,
+  loadCertificationAuthorityInput,
+} from "./schema-validation.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const adapters = [
@@ -1459,4 +1469,293 @@ test("control assertion scoping follows manifest claims alone", async () => {
   expect(reassigned).not.toContain(
     "kernel.drop-uncommitted-staged-result-on-recovery"
   );
+});
+
+// Memory-authority regression evidence for mid-flow authority threading: every
+// semantic document below lives only at synthetic memory paths that do not
+// exist in the repository, so any silent fallthrough to repository authority
+// either throws or observably changes the certificate outcome.
+const syntheticAuthorityManifest: AdapterManifest = {
+  adapterId: "synthetic-adapter",
+  authorityPackets: ["synthetic/packet.json"],
+  boundary: "shared",
+  capabilities: ["synthetic.core"],
+  command: ["bun", "synthetic/adapter.ts"],
+  implementationId: "synthetic-implementation",
+  language: "typescript",
+  profiles: ["synthetic.profile"],
+  protocol: {
+    name: "tuvren.conformance-adapter",
+    transport: "json-rpc-2.0-stdio",
+    version: "0.1.0",
+  },
+  storage: "none",
+  suiteId: "tuvren.synthetic",
+  suiteVersion: "0.1.0",
+};
+
+const syntheticAuthorityProfile: CertificationProfile = {
+  claimIds: ["synthetic.claim"],
+  faultPoints: [],
+  negativeControls: ["synthetic.mutant"],
+  profileId: "synthetic.profile",
+  requiredCapabilities: ["synthetic.core"],
+  requiredEvidence: [],
+};
+
+const syntheticUndetectedClaims = [
+  { claimId: "synthetic.claim", reason: "memory-only undetected reason" },
+];
+
+const syntheticCertificateAuthority =
+  async (): Promise<CertificationAuthorityInput> => {
+    const schemaEntries = await Promise.all(
+      [
+        ...Object.values(CERTIFICATION_SCHEMA_PATHS),
+        ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest,
+      ].map(
+        async (schemaPath) =>
+          [schemaPath, await readFile(schemaPath, "utf8")] as const
+      )
+    );
+    const memory = createMemoryAuthoritySource({
+      ...Object.fromEntries(schemaEntries),
+      "synthetic/adapter.json": `${JSON.stringify(syntheticAuthorityManifest)}\n`,
+      "synthetic/negative-controls.json": `${JSON.stringify({
+        controls: [
+          {
+            activation: {
+              precondition: "synthetic",
+              signal: "synthetic.mutant.entered",
+            },
+            claimIds: ["synthetic.claim"],
+            designatedAssertions: ["synthetic.check.1.resultField"],
+            kind: "implementation",
+            mutantId: "synthetic.mutant",
+            profiles: ["synthetic.profile"],
+            rule: "synthetic",
+          },
+        ],
+      })}\n`,
+      "synthetic/packet.json": `${JSON.stringify({
+        certificationProfiles: "synthetic/profiles.json",
+        negativeControlManifest: "synthetic/negative-controls.json",
+        packetId: "synthetic.packet",
+        undetectedRegisters: {
+          "synthetic.profile": "synthetic/register.json",
+        },
+      })}\n`,
+      "synthetic/profiles.json": `${JSON.stringify({
+        profiles: [syntheticAuthorityProfile],
+      })}\n`,
+      "synthetic/register.json": `${JSON.stringify({
+        "synthetic.claim": "memory-only undetected reason",
+      })}\n`,
+    });
+    return await loadCertificationAuthorityInput(memory);
+  };
+
+const syntheticCertificatePlans = () => {
+  const check = {
+    assertions: [{ kind: "resultField" as const, field: "$.value", equals: 1 }],
+    checkId: "synthetic.check",
+    claimIds: ["synthetic.claim"],
+    operation: "synthetic.operation",
+  };
+  const plan = {
+    applicability: { capabilities: [] },
+    checks: [check],
+    packetId: "synthetic.packet",
+    planId: "synthetic.plan",
+    planVersion: "0.1.0",
+  };
+  return [
+    {
+      checks: [{ check, requiredEvidence: [] }],
+      fixtures: new Map(),
+      path: "synthetic.plan.json",
+      plan,
+      scenarios: new Map(),
+    },
+  ];
+};
+
+const syntheticCertificateDigests = (): CertificateDigests => ({
+  adapterManifest: "synthetic-adapter-manifest-digest",
+  catalogs: "synthetic-catalogs-digest",
+  controls: "synthetic-controls-digest",
+  fixtures: "synthetic-fixtures-digest",
+  harness: "synthetic-harness-digest",
+  implementation: "synthetic-implementation-digest",
+  packet: "synthetic-packet-digest",
+  plans: "synthetic-plans-digest",
+  profiles: "synthetic-profiles-digest",
+  verifierAuthority: "synthetic-verifier-authority-digest",
+});
+
+test("certificate composition reads authority only through the injected input", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "de006-authority-"));
+  try {
+    const authority = await syntheticCertificateAuthority();
+    const profile = syntheticAuthorityProfile;
+    const plans = syntheticCertificatePlans();
+    const digests = syntheticCertificateDigests();
+    const results = [
+      {
+        assertionResults: [],
+        checkId: "synthetic.check",
+        details: {
+          process: { pid: 1, exit: { code: 0 } },
+          schedule: [],
+          storageIdentity: {},
+        },
+        status: "pass" as const,
+      },
+    ];
+    const { adapterManifest, implementation, ...verifierDigests } = digests;
+    const adapterIdentity = {
+      adapter: "synthetic/adapter.json",
+      adapterManifest,
+      implementation,
+    };
+    const reports = [
+      {
+        control: {
+          adapter: "synthetic/adapter.json",
+          status: "pass",
+          postBaseline: { status: "pass", conditionalAssertions: [] },
+          conditionalAssertions: [],
+        },
+        counted: true,
+        findings: [],
+        mode: "enforcing",
+        notRun: [],
+        profile: profile.profileId,
+        mutants: [
+          {
+            mutantId: "synthetic.mutant",
+            kind: "implementation",
+            outcome: "killed",
+            activated: true,
+            designatedAssertionsEvaluated: ["synthetic.check.1.resultField"],
+            designatedFailures: ["synthetic.check.1.resultField"],
+          },
+        ],
+      },
+    ];
+    const identity = {
+      profile: profile.profileId,
+      status: "pass" as const,
+      verifierDigests,
+      adapters: [adapterIdentity],
+      outcomes: controlOutcomes(reports),
+    };
+    const reportPath = path.join(directory, "controls.json");
+    await writeFile(
+      reportPath,
+      JSON.stringify({
+        reports,
+        controlRun: { ...identity, id: controlRunId(identity) },
+      })
+    );
+    const options = {
+      adapter: "synthetic/adapter.json",
+      controlReport: reportPath,
+      capabilities: [],
+      checks: [],
+      packets: [],
+      plans: [],
+    };
+    const certified = await finishCertificate(
+      options,
+      syntheticAuthorityManifest,
+      profile,
+      plans,
+      results,
+      "pass",
+      digests,
+      { digests, undetectedClaims: syntheticUndetectedClaims },
+      authority
+    );
+    expect(certified.certificate).toEqual({
+      complete: true,
+      profile: profile.profileId,
+      status: "certified",
+    });
+    expect(certified.undetectedClaims).toEqual(syntheticUndetectedClaims);
+    expect(certified.negativeControlRunId).toBe(controlRunId(identity));
+
+    // The same composition without the injected input must fail: every
+    // semantic document exists only in memory, so a repository read cannot
+    // silently substitute for it anywhere in the chain.
+    await expect(
+      finishCertificate(
+        options,
+        syntheticAuthorityManifest,
+        profile,
+        plans,
+        results,
+        "pass",
+        digests,
+        { digests, undetectedClaims: syntheticUndetectedClaims }
+      )
+    ).rejects.toThrow();
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+});
+
+test("profile bundle finalization reads registers and certificates through the injected input", async () => {
+  const authority = await syntheticCertificateAuthority();
+  const profile = syntheticAuthorityProfile;
+  const options = {
+    adapter: "synthetic/adapter.json",
+    capabilities: [],
+    checks: [],
+    packets: [],
+    plans: [],
+  };
+  const evidence = {
+    boundary: "shared",
+    checkResults: [],
+    implementationId: "synthetic-implementation",
+    language: "typescript",
+    status: "pass" as const,
+    suiteId: "tuvren.synthetic",
+    suiteVersion: "0.1.0",
+    summary: { failedChecks: 0, passedChecks: 0, totalChecks: 0 },
+  };
+  const bundles = await finalizeProfileBundles(
+    options,
+    syntheticAuthorityManifest,
+    [profile],
+    [],
+    evidence,
+    undefined,
+    authority
+  );
+  expect(bundles).toHaveLength(1);
+  expect(bundles[0]?.profileId).toBe(profile.profileId);
+  expect(bundles[0]?.fields.undetectedClaims).toEqual(
+    syntheticUndetectedClaims
+  );
+  expect(bundles[0]?.fields.certificate).toEqual({
+    complete: false,
+    profile: profile.profileId,
+    status: "uncertified",
+  });
+
+  // Both the register read and the certificate finish inside finalization
+  // must use the injected input: without it the memory-only packet cannot be
+  // found through repository authority.
+  await expect(
+    finalizeProfileBundles(
+      options,
+      syntheticAuthorityManifest,
+      [profile],
+      [],
+      evidence,
+      undefined
+    )
+  ).rejects.toThrow();
 });
