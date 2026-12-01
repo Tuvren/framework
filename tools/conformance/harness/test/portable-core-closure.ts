@@ -323,6 +323,30 @@ const scanIdentifierReference = (
   }
 };
 
+// Type-position imports (`type X = import("node:fs").Y`) are import
+// declarations in disguise: they pull the specifier into the module graph
+// without ever becoming an ImportDeclaration, so the guard must classify and
+// follow them exactly like static imports or a host dependency could hide
+// inside a type annotation.
+const scanImportTypeNode = (
+  state: CoreScanState,
+  sourceFile: ts.SourceFile,
+  node: ts.ImportTypeNode
+): void => {
+  const { argument } = node;
+  if (ts.isLiteralTypeNode(argument) && ts.isStringLiteral(argument.literal)) {
+    classifySpecifier(state, sourceFile, node, argument.literal.text);
+    return;
+  }
+  record(
+    state,
+    sourceFile,
+    node,
+    "unresolved-import",
+    "import type has no string literal specifier"
+  );
+};
+
 const scanNode = (
   state: CoreScanState,
   sourceFile: ts.SourceFile,
@@ -350,6 +374,10 @@ const scanNode = (
       "require-call",
       "import-equals declarations compile to require calls"
     );
+    return;
+  }
+  if (ts.isImportTypeNode(node)) {
+    scanImportTypeNode(state, sourceFile, node);
     return;
   }
   if (ts.isCallExpression(node)) {

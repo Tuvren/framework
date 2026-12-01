@@ -103,5 +103,8 @@ export const controlInputProblem = (
   );
 
 // biome-ignore lint/performance/noBarrelFile: compatibility facade re-exporting portable-core semantics at the stable legacy import path
-export { controlConsumesInstance } from "../harness/core/control-input.js";
+export {
+  CONTROL_INPUT_ENCODING_SCHEMA_PATH,
+  controlConsumesInstance,
+} from "../harness/core/control-input.js";
 export type { ControlInputValidation } from "../harness/core/control-input.js";
