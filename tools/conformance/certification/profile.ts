@@ -1,18 +1,14 @@
-import { readFile } from "node:fs/promises";
-import nodePath from "node:path";
-
-import {
-  collectCertificationIntegrityFailures,
-  validateCertificationDocument,
-} from "../../scripts/conformance/certification-schemas.js";
 import type { UndetectedClaim } from "../../scripts/lib/conformance-contract.js";
 import type { AdapterManifest } from "../harness/adapter-client.js";
 import { needsServerClock } from "../harness/check-selection.js";
 import { parseObservationJson } from "../harness/core/observation-encoding.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import type {
   CompiledConformancePlan,
   ConformancePlanCheck,
 } from "../plan-compiler/index.js";
+import type { CertificationAuthorityInput } from "./schema-validation.js";
+import { loadCertificationAuthorityInput } from "./schema-validation.js";
 
 export interface CertificationProfile {
   claimIds: string[];
@@ -23,7 +19,6 @@ export interface CertificationProfile {
   requiredEvidence: string[];
 }
 
-const ROOT = nodePath.resolve(import.meta.dirname, "../../..");
 const DRIVE_LETTER = /^[A-Za-z]:/u;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -34,19 +29,29 @@ const strings = (value: unknown): string[] =>
     ? value.filter((entry): entry is string => typeof entry === "string")
     : [];
 
-const readJson = async (path: string): Promise<unknown> =>
-  JSON.parse(await readFile(nodePath.resolve(ROOT, path), "utf-8"));
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+
+const certificationInput = async (
+  input?: CertificationAuthorityInput
+): Promise<CertificationAuthorityInput> =>
+  input ?? (await loadCertificationAuthorityInput(repositoryAuthoritySource));
+
+const readJson = async (
+  input: CertificationAuthorityInput,
+  path: string
+): Promise<unknown> => (await input.source.readText(path)).parseJson();
 
 const readPacketProfiles = async (
-  packet: Record<string, unknown>
+  packet: Record<string, unknown>,
+  input: CertificationAuthorityInput
 ): Promise<CertificationProfile[]> => {
   if (typeof packet.certificationProfiles !== "string") {
     return [];
   }
-  const document = await readJson(packet.certificationProfiles);
+  const document = await readJson(input, packet.certificationProfiles);
   const errors = [
-    ...validateCertificationDocument("certificationProfile", document),
-    ...collectCertificationIntegrityFailures("certificationProfile", document),
+    ...input.schemas.validateDocument("certificationProfile", document),
+    ...input.schemas.collectIntegrityFailures("certificationProfile", document),
   ];
   if (
     errors.length > 0 ||
@@ -74,14 +79,16 @@ const readPacketProfiles = async (
 
 export const readClaimedProfiles = async (
   manifest: AdapterManifest,
-  packetPaths: readonly string[]
+  packetPaths: readonly string[],
+  authority?: CertificationAuthorityInput
 ): Promise<CertificationProfile[]> => {
+  const input = await certificationInput(authority);
   if ((manifest.profiles ?? []).length === 0) {
     return [];
   }
   const profiles = new Map<string, CertificationProfile>();
   for (const path of packetPaths) {
-    const packet = await readJson(path);
+    const packet = await readJson(input, path);
     if (!isRecord(packet)) {
       continue;
     }
@@ -90,7 +97,7 @@ export const readClaimedProfiles = async (
         `claimed profile ${(manifest.profiles ?? []).toSorted().join(", ")} cannot select transitional packet ${path}`
       );
     }
-    for (const profile of await readPacketProfiles(packet)) {
+    for (const profile of await readPacketProfiles(packet, input)) {
       if (profiles.has(profile.profileId)) {
         throw new Error(`duplicate claimed profile ${profile.profileId}`);
       }
@@ -109,30 +116,34 @@ export const readClaimedProfiles = async (
 };
 
 export const readProfileAuthority = async (
-  packetPaths: readonly string[]
+  packetPaths: readonly string[],
+  authority?: CertificationAuthorityInput
 ): Promise<ReadonlyMap<string, readonly CertificationProfile[]>> => {
+  const input = await certificationInput(authority);
   const byPacket = new Map<string, readonly CertificationProfile[]>();
   for (const path of packetPaths) {
-    const packet = await readJson(path);
+    const packet = await readJson(input, path);
     if (!isRecord(packet) || typeof packet.certificationProfiles !== "string") {
       continue;
     }
     if (typeof packet.packetId !== "string" || byPacket.has(packet.packetId)) {
       throw new Error(`${path}: missing or duplicate packetId`);
     }
-    byPacket.set(packet.packetId, await readPacketProfiles(packet));
+    byPacket.set(packet.packetId, await readPacketProfiles(packet, input));
   }
   return byPacket;
 };
 
 export const readUndetectedRegisterReferences = async (
-  packetPath: string
+  packetPath: string,
+  authority?: CertificationAuthorityInput
 ): Promise<ReadonlyMap<string, string>> => {
-  const packet = await readJson(packetPath);
+  const input = await certificationInput(authority);
+  const packet = await readJson(input, packetPath);
   if (!isRecord(packet)) {
     throw new Error(`${packetPath}: invalid packet`);
   }
-  const profiles = await readPacketProfiles(packet);
+  const profiles = await readPacketProfiles(packet, input);
   if (profiles.length === 0 && packet.undetectedRegisters === undefined) {
     return new Map();
   }
@@ -153,7 +164,7 @@ export const readUndetectedRegisterReferences = async (
     if (
       typeof value !== "string" ||
       value.length === 0 ||
-      nodePath.isAbsolute(value) ||
+      value.startsWith("/") ||
       value.includes("\\") ||
       DRIVE_LETTER.test(value) ||
       value.split("/").includes("..")
@@ -169,17 +180,19 @@ export const readUndetectedRegisterReferences = async (
 
 export const readUndetectedRegister = async (
   packetPath: string,
-  profileId: string
+  profileId: string,
+  authority?: CertificationAuthorityInput
 ): Promise<Record<string, string>> => {
-  const references = await readUndetectedRegisterReferences(packetPath);
+  const input = await certificationInput(authority);
+  const references = await readUndetectedRegisterReferences(packetPath, input);
   const registerPath = references.get(profileId);
   if (registerPath === undefined) {
     throw new Error(`${packetPath}: no undetected register for ${profileId}`);
   }
   const value = parseObservationJson(
-    await readFile(nodePath.resolve(ROOT, registerPath), "utf-8")
+    (await input.source.readText(registerPath)).text
   );
-  const errors = validateCertificationDocument("undetectedRegister", value);
+  const errors = input.schemas.validateDocument("undetectedRegister", value);
   if (errors.length > 0 || !isRecord(value)) {
     throw new Error(
       `${registerPath}: invalid undetected register: ${errors.join("; ")}`
@@ -203,12 +216,14 @@ export const readUndetectedRegister = async (
 /** Resolve a profile's one packet-owned register and preserve each reason verbatim. */
 export const readProfileUndetectedClaims = async (
   packetPaths: readonly string[],
-  profile: Pick<CertificationProfile, "profileId" | "claimIds">
+  profile: Pick<CertificationProfile, "profileId" | "claimIds">,
+  authority?: CertificationAuthorityInput
 ): Promise<UndetectedClaim[]> => {
+  const input = await certificationInput(authority);
   const owners: string[] = [];
   for (const packetPath of packetPaths) {
     if (
-      (await readUndetectedRegisterReferences(packetPath)).has(
+      (await readUndetectedRegisterReferences(packetPath, input)).has(
         profile.profileId
       )
     ) {
@@ -221,7 +236,11 @@ export const readProfileUndetectedClaims = async (
       `${profile.profileId} has no unique undetected register authority`
     );
   }
-  const register = await readUndetectedRegister(owner, profile.profileId);
+  const register = await readUndetectedRegister(
+    owner,
+    profile.profileId,
+    input
+  );
   const known = new Set(profile.claimIds);
   const unknown = Object.keys(register).filter((claim) => !known.has(claim));
   if (unknown.length > 0) {
@@ -283,8 +302,10 @@ export const assertUndetectedClaimsMatch = (
 export const assertCertificateUndetectedClaims = async (
   value: unknown,
   packetPaths: readonly string[],
-  profile: Pick<CertificationProfile, "profileId" | "claimIds">
+  profile: Pick<CertificationProfile, "profileId" | "claimIds">,
+  authority?: CertificationAuthorityInput
 ): Promise<UndetectedClaim[]> => {
+  const input = await certificationInput(authority);
   if (
     !(isRecord(value) && isRecord(value.certificate)) ||
     value.certificate.profile !== profile.profileId
@@ -293,7 +314,11 @@ export const assertCertificateUndetectedClaims = async (
       `certificate does not identify profile ${profile.profileId}`
     );
   }
-  const expected = await readProfileUndetectedClaims(packetPaths, profile);
+  const expected = await readProfileUndetectedClaims(
+    packetPaths,
+    profile,
+    input
+  );
   assertUndetectedClaimsMatch(
     value.undetectedClaims,
     expected,
@@ -520,21 +545,23 @@ export const assertProfileClaimInventory = (
 
 export const readProfileScopedControls = async (
   manifest: AdapterManifest,
-  profile: Pick<CertificationProfile, "profileId" | "claimIds">
+  profile: Pick<CertificationProfile, "profileId" | "claimIds">,
+  authority?: CertificationAuthorityInput
 ): Promise<string[]> => {
+  const input = await certificationInput(authority);
   const scoped = new Set<string>();
   for (const packetPath of manifest.authorityPackets) {
-    const packet = await readJson(packetPath);
+    const packet = await readJson(input, packetPath);
     if (
       !isRecord(packet) ||
       typeof packet.negativeControlManifest !== "string"
     ) {
       continue;
     }
-    const document = await readJson(packet.negativeControlManifest);
+    const document = await readJson(input, packet.negativeControlManifest);
     const errors = [
-      ...validateCertificationDocument("negativeControlManifest", document),
-      ...collectCertificationIntegrityFailures(
+      ...input.schemas.validateDocument("negativeControlManifest", document),
+      ...input.schemas.collectIntegrityFailures(
         "negativeControlManifest",
         document
       ),

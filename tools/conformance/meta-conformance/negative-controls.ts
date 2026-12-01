@@ -28,10 +28,6 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import process from "node:process";
 
-import {
-  collectCertificationIntegrityFailures,
-  validateCertificationDocument,
-} from "../../scripts/conformance/certification-schemas.ts";
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
 import type {
   ConformanceCheckResult,
@@ -61,6 +57,9 @@ import {
   computeVerifierDigests,
   digestAdapterManifest,
 } from "../certification/provenance.ts";
+import type { CertificationAuthorityInput } from "../certification/schema-validation.ts";
+import { loadCertificationAuthorityInput } from "../certification/schema-validation.ts";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.ts";
 import {
   readAdapterManifest as readValidatedAdapterManifest,
   readPlans,
@@ -157,6 +156,8 @@ export interface NegativeControlReport {
 }
 
 export interface NegativeControlRunOptions {
+  /** Explicit authority input; omitted only by the Node filesystem compatibility driver. */
+  authority?: CertificationAuthorityInput;
   concurrency?: number;
   /** Verification log root for retained artifacts; defaults to VERIFY_LOG_DIR. */
   logDirectory?: string;
@@ -232,13 +233,24 @@ const readControlEntries = (value: unknown): ControlEntry[] =>
     profiles: readStrings(control.profiles),
   }));
 
-const readJson = async (path: string): Promise<unknown> =>
-  JSON.parse(await readFile(fromRoot(path), "utf-8"));
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+
+const certificationInput = async (
+  input?: CertificationAuthorityInput
+): Promise<CertificationAuthorityInput> =>
+  input ?? (await loadCertificationAuthorityInput(repositoryAuthoritySource));
+
+const readJson = async (
+  input: CertificationAuthorityInput,
+  path: string
+): Promise<unknown> => (await input.source.readText(path)).parseJson();
 
 const readControlManifest = async (
-  packetPath: string
+  packetPath: string,
+  authority?: CertificationAuthorityInput
 ): Promise<{ controls: ControlEntry[]; path: string }> => {
-  const packet = await readJson(packetPath);
+  const input = await certificationInput(authority);
+  const packet = await readJson(input, packetPath);
   const manifestPath = isRecord(packet)
     ? packet.negativeControlManifest
     : undefined;
@@ -247,10 +259,10 @@ const readControlManifest = async (
       `${display(packetPath)} does not reference a negativeControlManifest`
     );
   }
-  const manifest = await readJson(manifestPath);
+  const manifest = await readJson(input, manifestPath);
   const failures = [
-    ...validateCertificationDocument("negativeControlManifest", manifest),
-    ...collectCertificationIntegrityFailures(
+    ...input.schemas.validateDocument("negativeControlManifest", manifest),
+    ...input.schemas.collectIntegrityFailures(
       "negativeControlManifest",
       manifest
     ),
@@ -266,9 +278,17 @@ const readControlManifest = async (
   };
 };
 
+/** Read negative-control selection authority explicitly through an injected input port. */
+export const readNegativeControlManifestFromAuthority = async (
+  packetPath: string,
+  input: CertificationAuthorityInput
+): Promise<{ controls: ControlEntry[]; path: string }> =>
+  readControlManifest(packetPath, input);
+
 const readProfileObligations = async (
   config: NegativeControlPortConfig,
-  controls: readonly ControlEntry[]
+  controls: readonly ControlEntry[],
+  authority?: CertificationAuthorityInput
 ): Promise<
   | {
       negativeControls: string[];
@@ -282,19 +302,27 @@ const readProfileObligations = async (
     }
   | undefined
 > => {
-  const packet = await readJson(config.packet);
+  const input = await certificationInput(authority);
+  const packet = await readJson(input, config.packet);
   if (!isRecord(packet) || typeof packet.certificationProfiles !== "string") {
     return undefined;
   }
-  const adapter = await readValidatedAdapterManifest(config.controlAdapter);
-  const authority = await readProfileAuthority([config.packet]);
-  const profile = [...authority.values()]
+  const adapter = await readValidatedAdapterManifest(
+    config.controlAdapter,
+    input.source
+  );
+  const profileAuthority = await readProfileAuthority([config.packet], input);
+  const profile = [...profileAuthority.values()]
     .flat()
     .find((entry) => entry.profileId === config.profile);
   if (profile === undefined) {
     throw new Error(`${config.profile} is not declared by ${config.packet}`);
   }
-  const reasons = await readUndetectedRegister(config.packet, config.profile);
+  const reasons = await readUndetectedRegister(
+    config.packet,
+    config.profile,
+    input
+  );
   const negativeControls = profile.negativeControls;
   const declared = controls.filter((control) =>
     control.profiles.includes(config.profile)
@@ -310,11 +338,15 @@ const readProfileObligations = async (
       `${config.profile} negative-control inventory mismatch: ${[...missing, ...unknown].join(", ")}`
     );
   }
-  const plans = await readPlans(adapter, {
-    packets: [config.packet],
-    plans: [],
-  });
-  assertProfileClaimInventory(profile, plans, authority);
+  const plans = await readPlans(
+    adapter,
+    {
+      packets: [config.packet],
+      plans: [],
+    },
+    input
+  );
+  assertProfileClaimInventory(profile, plans, profileAuthority);
   const checks = plans.flatMap((plan) =>
     plan.checks.map(({ check }) => ({
       assertions: claimAssertions(check),
@@ -354,9 +386,11 @@ const readProfileObligations = async (
 };
 
 const readAdapterManifest = async (
-  path: string
+  path: string,
+  authority?: CertificationAuthorityInput
 ): Promise<Record<string, unknown>> => {
-  const manifest = await readJson(path);
+  const input = await certificationInput(authority);
+  const manifest = await readJson(input, path);
   if (!(isRecord(manifest) && Array.isArray(manifest.command))) {
     throw new TypeError(`${display(path)} must be an adapter manifest`);
   }
@@ -560,7 +594,7 @@ const runHarness = async (
   const harnessLogs = nodePath.join(runDirectory, "harness-logs");
   await mkdir(probeDirectory, { recursive: true });
   await mkdir(harnessLogs, { recursive: true });
-  const manifest = await readAdapterManifest(adapterPath);
+  const manifest = await readAdapterManifest(adapterPath, options.authority);
   const wrappedPath = nodePath.join(runDirectory, "adapter.json");
   await writeFile(
     wrappedPath,
@@ -1107,8 +1141,13 @@ export const runNegativeControls = async (
   config: NegativeControlPortConfig,
   options: NegativeControlRunOptions = {}
 ): Promise<NegativeControlReport> => {
-  const manifest = await readControlManifest(config.packet);
-  const obligations = await readProfileObligations(config, manifest.controls);
+  const input = await certificationInput(options.authority);
+  const manifest = await readControlManifest(config.packet, input);
+  const obligations = await readProfileObligations(
+    config,
+    manifest.controls,
+    input
+  );
   const selected = manifest.controls.filter(
     (control) =>
       (obligations === undefined ||
@@ -1135,8 +1174,8 @@ export const runNegativeControls = async (
     totals: emptyTotals(),
   };
   const [controlManifest, mutantManifest] = await Promise.all([
-    readAdapterManifest(config.controlAdapter),
-    readAdapterManifest(config.mutantAdapter),
+    readAdapterManifest(config.controlAdapter, input),
+    readAdapterManifest(config.mutantAdapter, input),
   ]);
   if (!readStrings(controlManifest.profiles).includes(config.profile)) {
     report.mode = "report";
@@ -1447,10 +1486,16 @@ const snapshotControls = async (
 
 const assertRegisterGate = async (
   config: NegativeControlPortConfig,
-  reports: readonly NegativeControlReport[]
+  reports: readonly NegativeControlReport[],
+  authority?: CertificationAuthorityInput
 ): Promise<void> => {
-  const manifest = await readControlManifest(config.packet);
-  const obligations = await readProfileObligations(config, manifest.controls);
+  const input = await certificationInput(authority);
+  const manifest = await readControlManifest(config.packet, input);
+  const obligations = await readProfileObligations(
+    config,
+    manifest.controls,
+    input
+  );
   if (obligations === undefined) {
     return;
   }
@@ -1506,8 +1551,10 @@ const certificationGateFleet = (
 
 export const checkFleetGate = async (
   configs: readonly NegativeControlPortConfig[],
-  reports: readonly NegativeControlReport[]
+  reports: readonly NegativeControlReport[],
+  authority?: CertificationAuthorityInput
 ): Promise<string[]> => {
+  const input = await certificationInput(authority);
   const failures: string[] = [];
   const certificationManifest = await readCertificationManifest(
     fromRoot(CERTIFICATION_MANIFEST_PATH)
@@ -1518,10 +1565,11 @@ export const checkFleetGate = async (
   );
   for (const config of configs) {
     try {
-      const manifest = await readControlManifest(config.packet);
+      const manifest = await readControlManifest(config.packet, input);
       const obligations = await readProfileObligations(
         config,
-        manifest.controls
+        manifest.controls,
+        input
       );
       if (obligations === undefined) {
         continue;
@@ -1535,7 +1583,7 @@ export const checkFleetGate = async (
         obligations.negativeControls,
         fleet
       );
-      await assertRegisterGate(config, reports);
+      await assertRegisterGate(config, reports, input);
       assertConditionalBranchCoverage(
         obligations.conditionalAssertions,
         fleet
@@ -1556,6 +1604,7 @@ export const checkFleetGate = async (
 
 const main = async (): Promise<void> => {
   const options = parseCli(process.argv.slice(2));
+  const input = await certificationInput(options.authority);
   const unknown = options.ports.filter(
     (port) => !NEGATIVE_CONTROL_PORTS.some((config) => config.port === port)
   );
@@ -1605,7 +1654,7 @@ const main = async (): Promise<void> => {
     );
     const failures =
       (options.mutants?.length ?? 0) === 0
-        ? await checkFleetGate(group.configs, groupReports)
+        ? await checkFleetGate(group.configs, groupReports, input)
         : [];
     const before = snapshots[groups.indexOf(group)];
     const after =
@@ -1627,7 +1676,7 @@ const main = async (): Promise<void> => {
       if (first === undefined) {
         throw new Error("missing control configuration");
       }
-      await assertRegisterGate(first, groupReports);
+      await assertRegisterGate(first, groupReports, input);
     } catch {
       registerValid = false;
     }
@@ -1646,10 +1695,11 @@ const main = async (): Promise<void> => {
         report.findings.length === 0 &&
         report.notRun.length === 0;
       try {
-        const manifest = await readControlManifest(config.packet);
+        const manifest = await readControlManifest(config.packet, input);
         const obligations = await readProfileObligations(
           config,
-          manifest.controls
+          manifest.controls,
+          input
         );
         if (obligations === undefined) {
           throw new Error("missing profile obligations");

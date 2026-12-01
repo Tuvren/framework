@@ -54,6 +54,8 @@ import {
   requiredCertificatesPassed,
   writeRunOutput,
 } from "../certification/run-output.js";
+import type { CertificationAuthorityInput } from "../certification/schema-validation.js";
+import { loadCertificationAuthorityInput } from "../certification/schema-validation.js";
 import { nativeErrorAsserted } from "../plan-compiler/certification-rules.js";
 import type { CatalogOperation } from "../plan-compiler/certification-rules.js";
 import {
@@ -98,6 +100,7 @@ import {
   SeamDidNotHoldError,
 } from "./fault-activation.js";
 import { runMultiTraceCheck } from "./multi-trace.js";
+import { createRepositoryAuthoritySource } from "./node-authority-source.js";
 import {
   ObservationEncodingError,
   validateObservation,
@@ -2879,7 +2882,8 @@ const collectProfileFindings = async (
   selection: NonNullable<ConformanceEvidence["selection"]>,
   manifest: AdapterManifest,
   options: CliOptions,
-  project: string | undefined
+  project: string | undefined,
+  authorityInput: CertificationAuthorityInput
 ): Promise<ProfileFinding[]> => {
   const complete =
     options.checks.length === 0 &&
@@ -2905,7 +2909,8 @@ const collectProfileFindings = async (
     return findings;
   }
   const authority = await readProfileAuthority(
-    options.packets.length > 0 ? options.packets : manifest.authorityPackets
+    options.packets.length > 0 ? options.packets : manifest.authorityPackets,
+    authorityInput
   );
   for (const profile of profiles) {
     assertProfileClaimInventory(profile, plans, authority);
@@ -2929,6 +2934,7 @@ const collectProfileFindings = async (
 
 const main = async (): Promise<void> => {
   const options = parseArgs(process.argv.slice(2));
+  const authoritySource = createRepositoryAuthoritySource();
   if (
     options.controlReport !== undefined &&
     options.evidenceOut === undefined
@@ -2937,22 +2943,28 @@ const main = async (): Promise<void> => {
       "--control-report requires --evidence-out for certificate bundles"
     );
   }
-  const adapterManifest = await readAdapterManifest(options.adapter);
-  const certificationManifest = await readCertificationManifest(
-    nodePath.resolve(REPO_ROOT, options.certificationManifest)
+  const adapterManifest = await readAdapterManifest(
+    options.adapter,
+    authoritySource
   );
+  const certificationManifest = await readCertificationManifest(
+    nodePath.resolve(REPO_ROOT, options.certificationManifest),
+    authoritySource
+  );
+  const authorityInput = await loadCertificationAuthorityInput(authoritySource);
   const certifiedEntries = findCertifiedEntriesForAdapter(
     certificationManifest,
     options.adapter,
     REPO_ROOT
   );
-  const plans = await readPlans(adapterManifest, options);
+  const plans = await readPlans(adapterManifest, options, authorityInput);
   const selected = selectChecks(plans, adapterManifest, options);
   const profiles = await readClaimedProfiles(
     adapterManifest,
     options.packets.length > 0
       ? options.packets
-      : adapterManifest.authorityPackets
+      : adapterManifest.authorityPackets,
+    authorityInput
   );
   const certifiedProfiles = profiles.filter((profile) =>
     certifiedEntries.some((entry) => entry.profile === profile.profileId)
@@ -2974,7 +2986,8 @@ const main = async (): Promise<void> => {
             nodePath.resolve(REPO_ROOT, entry.adapter) ===
             nodePath.resolve(REPO_ROOT, options.adapter)
         )?.project
-      : undefined
+      : undefined,
+    authorityInput
   );
   for (const finding of profileFindings) {
     process.stderr.write(`${finding.message}\n`);
@@ -3011,7 +3024,10 @@ const main = async (): Promise<void> => {
   );
   const recordCertification =
     digestsBefore !== undefined || options.captureObservations;
-  const assertionDependencies = await loadAssertionDependencies();
+  const assertionDependencies = await loadAssertionDependencies(
+    undefined,
+    authorityInput.source
+  );
   const results = await runScheduledChecks(
     adapterManifest,
     scheduled,

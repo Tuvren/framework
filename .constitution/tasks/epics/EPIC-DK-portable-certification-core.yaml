@@ -98,6 +98,8 @@ tickets:
     deviations:
       - files: [tools/scripts/conformance/observation-encoding.ts]
         justification: "The user-approved Step-0 conditional narrow scope ruling authorizes the smallest necessary edit to this file. The portable strict observation reader moved into EPIC-DK-owned core code; this file remains only as a compatibility re-export so existing callers keep a stable import path while the core no longer depends on an out-of-scope module."
+      - files: [tools/scripts/lib/conformance-contract.test.ts]
+        justification: "The user-approved Step-0 conditional narrow scope ruling authorizes directly associated script tests when their owned implementation file changes. M3 refactored tools/scripts/lib/conformance-contract.ts so certification-evidence schema validation can be injected; this test change proves in-memory authority parity for that owned implementation."
   - id: KRT-DK003
     title: Run the harness on precompiled validators
     type: Feature

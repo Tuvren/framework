@@ -14,43 +14,58 @@
  * limitations under the License.
  */
 
-import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 
 import type { ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 
+import type {
+  AuthoritySource,
+  SyncAuthoritySource,
+} from "../harness/core/authority-source.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
+
 const PROTOCOL_DIR = import.meta.dirname;
 const REPO_ROOT = nodePath.resolve(PROTOCOL_DIR, "../../..");
 const ADAPTER_MANIFEST_ROOTS = ["typescript", "rust", "go", "python", "dart"];
 
-interface ProtocolValidators {
-  definition: (name: string) => ValidateFunction;
-  manifest: ValidateFunction;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Explicit adapter-protocol schema documents. */
+export interface AdapterProtocolSchemaDocuments {
+  readonly adapterManifest: unknown;
+  readonly protocol: unknown;
 }
 
-let validators: ProtocolValidators | undefined;
+/** Compiled adapter-protocol validation bound to explicit schema input. */
+export interface AdapterProtocolSchemaValidation {
+  readonly documents: AdapterProtocolSchemaDocuments;
+  validateDefinition(name: string, value: unknown): readonly string[];
+  validateFrame(kind: AdapterFrameKind, frame: unknown): readonly string[];
+  validateManifest(value: unknown): readonly string[];
+}
 
-const readSchema = (fileName: string): Record<string, unknown> => {
-  const value: unknown = JSON.parse(
-    readFileSync(nodePath.resolve(PROTOCOL_DIR, fileName), "utf-8")
-  );
-
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+const readSchemaDocument = (
+  value: unknown,
+  fileName: string
+): Record<string, unknown> => {
+  if (!isRecord(value)) {
     throw new Error(`${fileName} must contain a JSON Schema object`);
   }
-
-  return value as Record<string, unknown>;
+  return value;
 };
 
-const loadValidators = (): ProtocolValidators => {
-  if (validators !== undefined) {
-    return validators;
-  }
-
+/** Compile protocol validators without host I/O, preserving this family's exact compile-site options. */
+export const createAdapterProtocolSchemaValidation = (
+  documents: AdapterProtocolSchemaDocuments
+): AdapterProtocolSchemaValidation => {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
-  const protocolSchema = readSchema("protocol.schema.json");
+  const protocolSchema = readSchemaDocument(
+    documents.protocol,
+    "protocol.schema.json"
+  );
   const protocolId = protocolSchema.$id;
 
   if (typeof protocolId !== "string") {
@@ -58,21 +73,70 @@ const loadValidators = (): ProtocolValidators => {
   }
 
   ajv.addSchema(protocolSchema);
-  const manifest = ajv.compile(readSchema("adapter-manifest.schema.json"));
-  validators = {
-    definition: (name) => {
-      const validate = ajv.getSchema(`${protocolId}#/$defs/${name}`);
+  const manifest = ajv.compile(
+    readSchemaDocument(
+      documents.adapterManifest,
+      "adapter-manifest.schema.json"
+    )
+  );
+  const definition = (name: string): ValidateFunction => {
+    const validate = ajv.getSchema(`${protocolId}#/$defs/${name}`);
 
-      if (validate === undefined) {
-        throw new Error(`adapter protocol schema has no definition ${name}`);
-      }
+    if (validate === undefined) {
+      throw new Error(`adapter protocol schema has no definition ${name}`);
+    }
 
-      return validate;
-    },
-    manifest,
+    return validate;
   };
-  return validators;
+
+  return {
+    documents,
+    validateDefinition: (name, value) => run(definition(name), value),
+    validateFrame: (kind, frame) =>
+      run(definition(FRAME_DEFINITIONS[kind]), frame),
+    validateManifest: (value) => run(manifest, value),
+  };
 };
+
+export const ADAPTER_PROTOCOL_SCHEMA_PATHS = {
+  adapterManifest:
+    "tools/conformance/adapter-protocol/adapter-manifest.schema.json",
+  protocol: "tools/conformance/adapter-protocol/protocol.schema.json",
+} as const;
+
+/** Read adapter protocol schemas through an authority input port. */
+export const readAdapterProtocolSchemaDocuments = async (
+  source: AuthoritySource
+): Promise<AdapterProtocolSchemaDocuments> => ({
+  adapterManifest: (
+    await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
+  ).parseJson(),
+  protocol: (
+    await source.readText(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol)
+  ).parseJson(),
+});
+
+/** Synchronous schema read for compatibility driver composition. */
+export const readAdapterProtocolSchemaDocumentsSync = (
+  source: SyncAuthoritySource
+): AdapterProtocolSchemaDocuments => ({
+  adapterManifest: source
+    .readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest)
+    .parseJson(),
+  protocol: source
+    .readTextSync(ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol)
+    .parseJson(),
+});
+
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+let repositoryValidation: AdapterProtocolSchemaValidation | undefined;
+const repositoryAdapterProtocolValidation =
+  (): AdapterProtocolSchemaValidation => {
+    repositoryValidation ??= createAdapterProtocolSchemaValidation(
+      readAdapterProtocolSchemaDocumentsSync(repositoryAuthoritySource)
+    );
+    return repositoryValidation;
+  };
 
 const run = (validate: ValidateFunction, value: unknown): readonly string[] =>
   validate(value)
@@ -84,8 +148,9 @@ const run = (validate: ValidateFunction, value: unknown): readonly string[] =>
 
 export const validateAdapterDefinition = (
   name: string,
-  value: unknown
-): readonly string[] => run(loadValidators().definition(name), value);
+  value: unknown,
+  validation: AdapterProtocolSchemaValidation = repositoryAdapterProtocolValidation()
+): readonly string[] => validation.validateDefinition(name, value);
 
 export type AdapterFrameKind = "notification" | "request" | "response";
 
@@ -97,12 +162,14 @@ const FRAME_DEFINITIONS: Readonly<Record<AdapterFrameKind, string>> = {
 
 export const validateAdapterFrame = (
   kind: AdapterFrameKind,
-  frame: unknown
-): readonly string[] =>
-  validateAdapterDefinition(FRAME_DEFINITIONS[kind], frame);
+  frame: unknown,
+  validation: AdapterProtocolSchemaValidation = repositoryAdapterProtocolValidation()
+): readonly string[] => validation.validateFrame(kind, frame);
 
-export const validateAdapterManifest = (value: unknown): readonly string[] =>
-  run(loadValidators().manifest, value);
+export const validateAdapterManifest = (
+  value: unknown,
+  validation: AdapterProtocolSchemaValidation = repositoryAdapterProtocolValidation()
+): readonly string[] => validation.validateManifest(value);
 
 const findManifestsUnder = async (directory: string): Promise<string[]> => {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -424,7 +491,9 @@ export const MISMATCHED_PARAMETER_FRAMES: readonly {
 ];
 
 /** Throws unless every pinned frame validates and every mismatch is rejected. */
-export const assertAdapterProtocolContracts = (): void => {
+export const assertAdapterProtocolContracts = (
+  validation: AdapterProtocolSchemaValidation = repositoryAdapterProtocolValidation()
+): void => {
   const failures: string[] = [];
   const expectValid = (label: string, violations: readonly string[]): void => {
     if (violations.length > 0) {
@@ -435,25 +504,31 @@ export const assertAdapterProtocolContracts = (): void => {
   for (const frame of [...PINNED_0_1_0_REQUESTS, ...PINNED_0_2_0_REQUESTS]) {
     expectValid(
       `${frame.method} request`,
-      validateAdapterFrame("request", frame)
+      validateAdapterFrame("request", frame, validation)
     );
   }
 
   for (const frame of PINNED_0_2_0_NOTIFICATIONS) {
     expectValid(
       `${frame.method} notification`,
-      validateAdapterFrame("notification", frame)
+      validateAdapterFrame("notification", frame, validation)
     );
   }
 
   for (const [definition, value] of PINNED_0_2_0_RESULTS) {
-    expectValid(definition, validateAdapterDefinition(definition, value));
+    expectValid(
+      definition,
+      validateAdapterDefinition(definition, value, validation)
+    );
   }
 
-  expectValid("0.2.0 manifest", validateAdapterManifest(PINNED_0_2_0_MANIFEST));
+  expectValid(
+    "0.2.0 manifest",
+    validateAdapterManifest(PINNED_0_2_0_MANIFEST, validation)
+  );
 
   for (const { frame, kind, label } of MISMATCHED_PARAMETER_FRAMES) {
-    if (validateAdapterFrame(kind, frame).length === 0) {
+    if (validateAdapterFrame(kind, frame, validation).length === 0) {
       failures.push(`accepted ${label}`);
     }
   }

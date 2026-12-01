@@ -14,31 +14,30 @@
  * limitations under the License.
  */
 
-import { readFile } from "node:fs/promises";
-import nodePath from "node:path";
-
 import { SECRET_VALUE_PATTERNS } from "@tuvren/core/security";
 
 import type { AssertionEvaluationDependencies } from "./assertion-engine/index.js";
+import type { AuthoritySource } from "./core/authority-source.js";
 import { createKernelIdentity } from "./kernel-integrity.js";
+import { createRepositoryAuthoritySource } from "./node-authority-source.js";
 
-const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
 const KERNEL_IDENTITY_RECIPES_PATH =
   "spec/conformance/kernel/identity-recipes.json";
 
 /**
  * Node driver composition for authority the portable assertion core cannot
- * load itself. M2 deliberately preserves the pre-refactor single kernel recipe
- * document; packet-closure authority-source resolution is the next milestone.
- * The secret pattern list remains imported here, outside the portable core, so
+ * load itself. The recipe document is read through the explicit authority
+ * source port; packet-closure resolution remains a later milestone. The secret
+ * pattern list remains imported here, outside the portable core, so
  * the core neither duplicates nor statically depends on the implementation tree.
  */
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+
 export const loadAssertionDependencies = async (
-  identityRecipesPath = KERNEL_IDENTITY_RECIPES_PATH
+  identityRecipesPath = KERNEL_IDENTITY_RECIPES_PATH,
+  source: AuthoritySource = repositoryAuthoritySource
 ): Promise<AssertionEvaluationDependencies> => {
-  const recipes: unknown = JSON.parse(
-    await readFile(nodePath.resolve(REPO_ROOT, identityRecipesPath), "utf-8")
-  );
+  const recipes = (await source.readText(identityRecipesPath)).parseJson();
 
   return {
     kernelIdentity: createKernelIdentity(recipes),

@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-import { readFile } from "node:fs/promises";
 import nodePath from "node:path";
 
 import type { ConformanceRunStatus } from "../../scripts/lib/conformance-contract.js";
+import type { AuthoritySource } from "../harness/core/authority-source.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 
 export const CERTIFICATION_MANIFEST_PATH =
   "tools/conformance/certification/certified-projects.json";
@@ -180,10 +181,13 @@ const MUTANT_FLAGS: ReadonlySet<string> = new Set([
 export const isMutantAdapterCommand = (command: readonly string[]): boolean =>
   command.some((token) => MUTANT_FLAGS.has(token));
 
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+
 export const readCertificationManifest = async (
-  path: string
+  path: string,
+  source: AuthoritySource = repositoryAuthoritySource
 ): Promise<CertificationManifest> =>
-  parseCertificationManifest(JSON.parse(await readFile(path, "utf-8")));
+  parseCertificationManifest((await source.readText(path)).parseJson());
 
 export const findCertifiedEntriesForAdapter = (
   manifest: CertificationManifest,

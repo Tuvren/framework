@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 
 import type { ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 
+import type {
+  AuthoritySource,
+  AuthorityTextDocument,
+} from "../harness/core/authority-source.js";
+import { resolveAuthorityReference } from "../harness/core/authority-source.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import type { OperationCatalog } from "./certification-rules.js";
 import { validateHandleSchedule } from "./handle-rules.js";
 
@@ -213,19 +219,9 @@ export interface CompiledConformancePlan {
 
 const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
 const SPEC_ROOT = nodePath.resolve(REPO_ROOT, "spec");
-const PLAN_SCHEMA_PATH = nodePath.resolve(
-  REPO_ROOT,
-  "tools/schemas/conformance-plan.schema.json"
-);
-
-// Read and compile the plan schema once per process instead of once per
-// loadConformancePlan call (KRT-BM004; audit finding [C-02]). The schema is
-// a single fixed file (PLAN_SCHEMA_PATH), so the memo is a lone promise —
-// no cache-key collision surface. Caching the promise (not the resolved
-// value) also collapses concurrent first calls onto one read+compile.
-let planValidatorPromise:
-  | Promise<ValidateFunction<ConformancePlan>>
-  | undefined;
+export const PLAN_SCHEMA_AUTHORITY_ID =
+  "tools/schemas/conformance-plan.schema.json";
+const PLAN_SCHEMA_PATH = nodePath.resolve(REPO_ROOT, PLAN_SCHEMA_AUTHORITY_ID);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -241,19 +237,34 @@ const readJsonSchema = (
   throw new Error(`${label} must contain a JSON Schema object or boolean`);
 };
 
-const createPlanValidator = async (): Promise<
-  ValidateFunction<ConformancePlan>
-> => {
-  planValidatorPromise ??= (async () => {
-    const schema = readJsonSchema(
-      JSON.parse(await readFile(PLAN_SCHEMA_PATH, "utf-8")) as unknown,
-      PLAN_SCHEMA_PATH
-    );
-    const ajv = new Ajv2020({ allErrors: true, strict: false });
-    return ajv.compile<ConformancePlan>(schema);
-  })();
+// Validators are keyed by exact canonical schema text. Authority bytes remain
+// available on the input document for later digest equality, while parsed JSON
+// is used only for validation semantics.
+const planValidators = new Map<string, ValidateFunction<ConformancePlan>>();
 
-  return await planValidatorPromise;
+/** Compile a plan validator from explicitly supplied schema data. */
+export const createConformancePlanValidator = (
+  schemaValue: unknown,
+  label = PLAN_SCHEMA_PATH
+): ValidateFunction<ConformancePlan> => {
+  const schema = readJsonSchema(schemaValue, label);
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  return ajv.compile<ConformancePlan>(schema);
+};
+
+const conformancePlanValidator = (
+  schemaDocument: AuthorityTextDocument
+): ValidateFunction<ConformancePlan> => {
+  const cached = planValidators.get(schemaDocument.text);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const created = createConformancePlanValidator(
+    schemaDocument.parseJson(),
+    schemaDocument.id
+  );
+  planValidators.set(schemaDocument.text, created);
+  return created;
 };
 
 const assertUniqueCheckId = (
@@ -494,8 +505,9 @@ const expandRequiredEvidence = (
   return [...evidence].toSorted();
 };
 
-const loadReferences = async (
-  absolutePlanPath: string,
+const loadReferencesFromAuthority = async (
+  source: AuthoritySource,
+  planDocumentId: string,
   references: Record<string, string> | undefined
 ): Promise<Map<string, unknown>> => {
   const entries = Object.entries(references ?? {});
@@ -505,13 +517,12 @@ const loadReferences = async (
     if (entry === undefined) {
       return;
     }
-    const [id, path] = entry;
-    const value: unknown = JSON.parse(
-      await readFile(
-        nodePath.resolve(nodePath.dirname(absolutePlanPath), path),
-        "utf-8"
+    const [id, reference] = entry;
+    const value = (
+      await source.readText(
+        resolveAuthorityReference(planDocumentId, reference)
       )
-    );
+    ).parseJson();
     values.set(id, value);
     await visit(index + 1);
   };
@@ -519,39 +530,124 @@ const loadReferences = async (
   return values;
 };
 
-export const loadConformancePlan = async (
-  planPath: string
-): Promise<CompiledConformancePlan> => {
-  const absolutePlanPath = nodePath.resolve(REPO_ROOT, planPath);
-  const planValue = JSON.parse(
-    await readFile(absolutePlanPath, "utf-8")
-  ) as unknown;
-  const validatePlan = await createPlanValidator();
+const planSchemaValidationError = (
+  label: string,
+  validator: ValidateFunction<ConformancePlan>
+): string =>
+  `${label} failed JSON Schema validation: ${validator.errors
+    ?.map((error) => `${error.instancePath || "/"} ${error.message ?? ""}`)
+    .join("; ")}`;
 
-  if (!validatePlan(planValue)) {
-    throw new Error(
-      `${planPath} failed JSON Schema validation: ${validatePlan.errors
-        ?.map((error) => `${error.instancePath || "/"} ${error.message ?? ""}`)
-        .join("; ")}`
-    );
+/** Inputs required to compile a schema-valid conformance plan without host I/O. */
+export interface CompileConformancePlanInput {
+  readonly fixtures: ReadonlyMap<string, unknown>;
+  readonly label: string;
+  readonly outputPath: string;
+  readonly planValue: unknown;
+  readonly scenarios: ReadonlyMap<string, unknown>;
+  readonly validator: ValidateFunction<ConformancePlan>;
+}
+
+const compiledPlan = (
+  plan: ConformancePlan,
+  outputPath: string,
+  fixtures: ReadonlyMap<string, unknown>,
+  scenarios: ReadonlyMap<string, unknown>
+): CompiledConformancePlan => ({
+  checks: plan.checks.map((check) => ({
+    check,
+    requiredEvidence: expandRequiredEvidence(check),
+  })),
+  fixtures,
+  path: outputPath,
+  plan,
+  scenarios,
+});
+
+/** Pure plan validation and compilation; all authority data is explicit input. */
+export const compileConformancePlan = ({
+  fixtures,
+  label,
+  outputPath,
+  planValue,
+  scenarios,
+  validator,
+}: CompileConformancePlanInput): CompiledConformancePlan => {
+  if (!validator(planValue)) {
+    throw new Error(planSchemaValidationError(label, validator));
   }
 
   const plan = planValue;
-  validatePlanIntegrity(plan, planPath);
-  const fixtures = await loadReferences(absolutePlanPath, plan.fixtures);
-  const scenarios = await loadReferences(absolutePlanPath, plan.scenarios);
-
-  return {
-    checks: plan.checks.map((check) => ({
-      check,
-      requiredEvidence: expandRequiredEvidence(check),
-    })),
-    fixtures,
-    path: absolutePlanPath,
-    plan,
-    scenarios,
-  };
+  validatePlanIntegrity(plan, label);
+  return compiledPlan(plan, outputPath, fixtures, scenarios);
 };
+
+/** Authority-injected conformance-plan loading options. */
+export interface LoadConformancePlanFromAuthorityOptions {
+  readonly outputPath?: string;
+  readonly planSchema?: AuthorityTextDocument;
+  readonly source: AuthoritySource;
+}
+
+/** Load one plan, its schema, and its fixture/scenario references through an authority port. */
+export const loadConformancePlanFromAuthority = async (
+  planPath: string,
+  options: LoadConformancePlanFromAuthorityOptions
+): Promise<CompiledConformancePlan> => {
+  const planDocument = await options.source.readText(planPath);
+  const planValue = planDocument.parseJson();
+  const schemaDocument =
+    options.planSchema ??
+    (await options.source.readText(PLAN_SCHEMA_AUTHORITY_ID));
+  const validator = conformancePlanValidator(schemaDocument);
+
+  // Validate before resolving references so malformed reference entries fail
+  // with the same schema error precedence as the legacy filesystem loader.
+  if (!validator(planValue)) {
+    throw new Error(planSchemaValidationError(planPath, validator));
+  }
+  validatePlanIntegrity(planValue, planPath);
+
+  const fixtures = await loadReferencesFromAuthority(
+    options.source,
+    planDocument.id,
+    planValue.fixtures
+  );
+  const scenarios = await loadReferencesFromAuthority(
+    options.source,
+    planDocument.id,
+    planValue.scenarios
+  );
+
+  return compiledPlan(
+    planValue,
+    options.outputPath ?? planPath,
+    fixtures,
+    scenarios
+  );
+};
+
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+let repositoryPlanSchemaPromise: Promise<AuthorityTextDocument> | undefined;
+const repositoryPlanSchema = (): Promise<AuthorityTextDocument> => {
+  repositoryPlanSchemaPromise ??= repositoryAuthoritySource.readText(
+    PLAN_SCHEMA_AUTHORITY_ID
+  );
+  return repositoryPlanSchemaPromise;
+};
+
+/**
+ * Node filesystem driver compatibility entry point. New portable callers should
+ * use {@link loadConformancePlanFromAuthority} with explicit authority input.
+ */
+export const loadConformancePlan = async (
+  planPath: string
+): Promise<CompiledConformancePlan> =>
+  loadConformancePlanFromAuthority(planPath, {
+    outputPath: nodePath.resolve(REPO_ROOT, planPath),
+    planSchema: await repositoryPlanSchema(),
+    source: repositoryAuthoritySource,
+  });
 
 // Tolerates a port segment between "conformance" and "plans" (e.g.
 // spec/conformance/kernel/plans/x.json) — only the immediate parent

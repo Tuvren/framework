@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 
-import {
-  collectCertificationIntegrityFailures,
-  validateCertificationDocument,
-} from "../../scripts/conformance/certification-schemas.js";
+import { repositoryCertificationSchemaValidation } from "../certification/repository-schema-validation.js";
+import type {
+  CertificationAuthorityInput,
+  CertificationSchemaValidation,
+} from "../certification/schema-validation.js";
+import { loadCertificationAuthorityInput } from "../certification/schema-validation.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import type {
   CertificationRuleId,
   CertificationViolation,
@@ -32,7 +35,7 @@ import {
   parseOperationCatalog,
 } from "./certification-rules.js";
 import type { ConformancePlan } from "./index.js";
-import { loadConformancePlan } from "./index.js";
+import { loadConformancePlanFromAuthority } from "./index.js";
 
 export interface PacketCertificationAuthority {
   catalog?: OperationCatalog;
@@ -71,10 +74,17 @@ const PORT_PATTERN = /(?:^|\/)spec\/conformance\/(?<port>.+)\/plans\/[^/]+$/u;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const readJson = async (relativePath: string): Promise<unknown> =>
-  JSON.parse(
-    await readFile(nodePath.resolve(REPO_ROOT, relativePath), "utf-8")
-  ) as unknown;
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+
+const certificationInput = async (
+  input?: CertificationAuthorityInput
+): Promise<CertificationAuthorityInput> =>
+  input ?? (await loadCertificationAuthorityInput(repositoryAuthoritySource));
+
+const readJson = async (
+  input: CertificationAuthorityInput,
+  path: string
+): Promise<unknown> => (await input.source.readText(path)).parseJson();
 
 const findAuthorityPackets = async (): Promise<string[]> => {
   const entries = await readdir(SPEC_ROOT, { recursive: true });
@@ -88,12 +98,13 @@ const findAuthorityPackets = async (): Promise<string[]> => {
 };
 
 const loadMigratedClaims = async (
-  profilesPath: string
+  profilesPath: string,
+  input: CertificationAuthorityInput
 ): Promise<ReadonlyMap<string, readonly string[]>> => {
-  const value = await readJson(profilesPath);
+  const value = await readJson(input, profilesPath);
   const failures = [
-    ...validateCertificationDocument("certificationProfile", value),
-    ...collectCertificationIntegrityFailures("certificationProfile", value),
+    ...input.schemas.validateDocument("certificationProfile", value),
+    ...input.schemas.collectIntegrityFailures("certificationProfile", value),
   ];
 
   if (
@@ -124,9 +135,10 @@ const loadMigratedClaims = async (
 };
 
 const loadPacket = async (
-  packetPath: string
+  packetPath: string,
+  input: CertificationAuthorityInput
 ): Promise<PacketCertificationAuthority> => {
-  const packet = await readJson(packetPath);
+  const packet = await readJson(input, packetPath);
 
   if (!(isRecord(packet) && typeof packet.packetId === "string")) {
     throw new Error(`${packetPath} has no packetId`);
@@ -136,8 +148,9 @@ const loadPacket = async (
   const catalog =
     typeof packet.operationCatalog === "string"
       ? parseOperationCatalog(
-          await readJson(packet.operationCatalog),
-          packet.operationCatalog
+          await readJson(input, packet.operationCatalog),
+          packet.operationCatalog,
+          input.schemas
         )
       : undefined;
 
@@ -151,7 +164,7 @@ const loadPacket = async (
     ...(catalog === undefined ? {} : { catalog }),
     migratedClaims:
       typeof packet.certificationProfiles === "string"
-        ? await loadMigratedClaims(packet.certificationProfiles)
+        ? await loadMigratedClaims(packet.certificationProfiles, input)
         : new Map(),
     packetId,
     packetPath,
@@ -160,10 +173,14 @@ const loadPacket = async (
 
 /** Reads catalogs and profiles through each packet's references; defaults to every packet under spec/. */
 export const loadCertificationAuthority = async (
-  packetPaths?: readonly string[]
+  packetPaths?: readonly string[],
+  authority?: CertificationAuthorityInput
 ): Promise<CertificationAuthority> => {
+  const input = await certificationInput(authority);
   const packets = await Promise.all(
-    (packetPaths ?? (await findAuthorityPackets())).map(loadPacket)
+    (packetPaths ?? (await findAuthorityPackets())).map((path) =>
+      loadPacket(path, input)
+    )
   );
   const byId = new Map<string, PacketCertificationAuthority>();
 
@@ -194,7 +211,8 @@ export const assessConformancePlan = (
   plan: ConformancePlan,
   planPath: string,
   authority: CertificationAuthority,
-  fixtures?: ReadonlyMap<string, unknown>
+  fixtures?: ReadonlyMap<string, unknown>,
+  schemas: CertificationSchemaValidation = repositoryCertificationSchemaValidation()
 ): PlanCertificationAssessment => {
   const packet = authority.packets.get(plan.packetId);
   const catalog = packet?.catalog;
@@ -224,7 +242,12 @@ export const assessConformancePlan = (
     syscallPlan
       ? "enforcing"
       : "report";
-  const violations = evaluateCertificationRules(plan, catalog, fixtures);
+  const violations = evaluateCertificationRules(
+    plan,
+    catalog,
+    fixtures,
+    schemas
+  );
 
   if (mode === "enforcing" && catalog === undefined) {
     violations.unshift({
@@ -246,19 +269,25 @@ export const assessConformancePlan = (
 
 export const assessConformancePlans = async (
   planPaths: readonly string[],
-  authority: CertificationAuthority
-): Promise<PlanCertificationAssessment[]> =>
-  await Promise.all(
+  authority: CertificationAuthority,
+  input?: CertificationAuthorityInput
+): Promise<PlanCertificationAssessment[]> => {
+  const certification = await certificationInput(input);
+  return await Promise.all(
     planPaths.map(async (planPath) => {
-      const compiled = await loadConformancePlan(planPath);
+      const compiled = await loadConformancePlanFromAuthority(planPath, {
+        source: certification.source,
+      });
       return assessConformancePlan(
         compiled.plan,
         planPath,
         authority,
-        compiled.fixtures
+        compiled.fixtures,
+        certification.schemas
       );
     })
   );
+};
 
 export const collectEnforcedViolations = (
   assessments: readonly PlanCertificationAssessment[]

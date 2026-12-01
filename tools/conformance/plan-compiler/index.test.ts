@@ -19,7 +19,16 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
-import { loadConformancePlan } from "./index.ts";
+import {
+  createMemoryAuthoritySource,
+  normalizeAuthorityId,
+  resolveAuthorityReference,
+} from "../harness/core/authority-source.ts";
+import {
+  loadConformancePlan,
+  loadConformancePlanFromAuthority,
+  PLAN_SCHEMA_AUTHORITY_ID,
+} from "./index.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -93,6 +102,58 @@ const readArray = (value: unknown, label: string): unknown[] => {
 
 const readRecordString = (value: unknown, key: string): string | undefined =>
   isRecord(value) && typeof value[key] === "string" ? value[key] : undefined;
+
+test("memory authority preserves exact bytes, lexical identity, and fresh JSON projections", async () => {
+  const source = createMemoryAuthoritySource({
+    "spec/example//plans/../authority.json": '{"value":1}\n',
+  });
+  const document = await source.readText("spec/example/authority.json");
+
+  expect(normalizeAuthorityId("spec/example//plans/../authority.json")).toBe(
+    "spec/example/authority.json"
+  );
+  expect(
+    resolveAuthorityReference(
+      "spec/example/plans/plan.json",
+      "../fixtures/fixture.json"
+    )
+  ).toBe("spec/example/fixtures/fixture.json");
+  expect(document.text).toBe('{"value":1}\n');
+  expect(document.bytes).toEqual(
+    new Uint8Array([123, 34, 118, 97, 108, 117, 101, 34, 58, 49, 125, 10])
+  );
+  const first = document.parseJson();
+  if (typeof first !== "object" || first === null || Array.isArray(first)) {
+    throw new TypeError("expected object JSON");
+  }
+  Reflect.set(first, "value", 2);
+  expect(document.parseJson()).toEqual({ value: 1 });
+});
+
+test("in-memory authority plan loading matches the Node filesystem driver", async () => {
+  const planPath = "spec/conformance/runners/plans/runner-api-core.json";
+  const scenarioPath =
+    "spec/conformance/runners/scenarios/runner-api-scenarios.json";
+  const entries = Object.fromEntries(
+    await Promise.all(
+      [PLAN_SCHEMA_AUTHORITY_ID, planPath, scenarioPath].map(async (path) => [
+        path,
+        await readFile(path, "utf-8"),
+      ])
+    )
+  );
+  const memory = createMemoryAuthoritySource(entries);
+  const nodeCompiled = await loadConformancePlan(planPath);
+  const memoryCompiled = await loadConformancePlanFromAuthority(planPath, {
+    outputPath: nodeCompiled.path,
+    source: memory,
+  });
+
+  expect(memoryCompiled).toEqual(nodeCompiled);
+  const document = await memory.readText(planPath);
+  expect(document.bytes).toEqual(new Uint8Array(await readFile(planPath)));
+  expect(document.parseJson()).toEqual(nodeCompiled.plan);
+});
 
 describe("resultField required evidence", () => {
   test("adds a result-rooted evidence requirement for resultField assertions", async () => {

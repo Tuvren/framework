@@ -17,7 +17,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 
+import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
 import {
+  ADAPTER_PROTOCOL_SCHEMA_PATHS,
   assertAdapterProtocolContracts,
   findAdapterManifests,
   MISMATCHED_PARAMETER_FRAMES,
@@ -29,10 +31,40 @@ import {
   validateAdapterDefinition,
   validateAdapterFrame,
   validateAdapterManifest,
+  createAdapterProtocolSchemaValidation,
+  readAdapterProtocolSchemaDocuments,
 } from "./protocol-contract.ts";
 
 const methodsOf = (frames: readonly { method: string }[]): string[] =>
   frames.map((frame) => frame.method).toSorted();
+
+test("in-memory adapter protocol schemas match the Node driver validation", async () => {
+  const memory = createMemoryAuthoritySource(
+    Object.fromEntries(
+      await Promise.all(
+        Object.values(ADAPTER_PROTOCOL_SCHEMA_PATHS).map(async (path) => [
+          path,
+          await readFile(path, "utf-8"),
+        ])
+      )
+    )
+  );
+  const validation = createAdapterProtocolSchemaValidation(
+    await readAdapterProtocolSchemaDocuments(memory)
+  );
+  const frame = PINNED_0_2_0_REQUESTS[0];
+  if (frame === undefined) {
+    throw new Error("missing pinned protocol frame");
+  }
+
+  expect(validateAdapterFrame("request", frame, validation)).toEqual(
+    validateAdapterFrame("request", frame)
+  );
+  expect(validateAdapterManifest(PINNED_0_2_0_MANIFEST, validation)).toEqual(
+    validateAdapterManifest(PINNED_0_2_0_MANIFEST)
+  );
+  expect(() => assertAdapterProtocolContracts(validation)).not.toThrow();
+});
 
 describe("adapter protocol 0.1.0 compatibility", () => {
   test("covers and accepts every 0.1.0 request", () => {

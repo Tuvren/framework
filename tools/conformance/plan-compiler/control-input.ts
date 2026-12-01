@@ -1,29 +1,93 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import type { ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 
+import type {
+  AuthoritySource,
+  SyncAuthoritySource,
+} from "../harness/core/authority-source.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import type { CatalogOperation } from "./certification-rules.js";
 
 type JsonSchema = boolean | Record<string, unknown>;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-const ajv = new Ajv2020({ allErrors: true, strict: false });
-const encoding: unknown = JSON.parse(
-  readFileSync(
-    path.resolve(
-      import.meta.dirname,
-      "../../schemas/conformance-observation-encoding.schema.json"
-    ),
-    "utf-8"
-  )
-);
-if (!isRecord(encoding)) {
-  throw new Error("invalid observation encoding schema");
+
+export const CONTROL_INPUT_ENCODING_SCHEMA_PATH =
+  "tools/schemas/conformance-observation-encoding.schema.json";
+
+/** Synchronous control-input validation compiled from explicitly supplied encoding schema authority. */
+export interface ControlInputValidation {
+  controlInputProblem(
+    operation: CatalogOperation | undefined,
+    input: unknown,
+    projected?: boolean
+  ): string | undefined;
+  operationInputProblem(
+    operation: CatalogOperation | undefined,
+    input: unknown,
+    projected?: boolean
+  ): string | undefined;
 }
-ajv.addSchema(encoding);
-const validators = new Map<string, ValidateFunction>();
+
+/** Create control-input validation without touching the filesystem. */
+export const createControlInputValidation = (
+  encoding: unknown
+): ControlInputValidation => {
+  if (!isRecord(encoding)) {
+    throw new Error("invalid observation encoding schema");
+  }
+
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  ajv.addSchema(encoding);
+  const validators = new Map<string, ValidateFunction>();
+
+  const operationInputProblem = (
+    operation: CatalogOperation | undefined,
+    input: unknown,
+    projected = false
+  ): string | undefined => {
+    if (operation?.input === undefined) {
+      return undefined;
+    }
+    const value = projected ? unwrapLiterals(input) : input;
+    const schema = projected
+      ? projectedSchema(operation.input, input)
+      : operation.input;
+    const key = JSON.stringify(schema);
+    let validate = validators.get(key);
+    if (validate === undefined) {
+      validate = ajv.compile(schema);
+      validators.set(key, validate);
+    }
+    return validate(value)
+      ? undefined
+      : `${operation.operationId} arguments: ${ajv.errorsText(validate.errors)}`;
+  };
+
+  return {
+    controlInputProblem: (operation, input, projected = false) =>
+      operation?.kind === "control"
+        ? operationInputProblem(operation, input, projected)
+        : undefined,
+    operationInputProblem,
+  };
+};
+
+/** Load control-input validation through an authority port. */
+export const readControlInputValidation = async (
+  source: AuthoritySource
+): Promise<ControlInputValidation> =>
+  createControlInputValidation(
+    (await source.readText(CONTROL_INPUT_ENCODING_SCHEMA_PATH)).parseJson()
+  );
+
+/** Synchronous authority read for compatibility driver composition. */
+export const readControlInputValidationSync = (
+  source: SyncAuthoritySource
+): ControlInputValidation =>
+  createControlInputValidation(
+    source.readTextSync(CONTROL_INPUT_ENCODING_SCHEMA_PATH).parseJson()
+  );
 
 export const controlConsumesInstance = (
   operation: CatalogOperation | undefined
@@ -66,34 +130,35 @@ const unwrapLiterals = (value: unknown): unknown => {
   );
 };
 
+const repositoryAuthoritySource = createRepositoryAuthoritySource();
+let repositoryValidation: ControlInputValidation | undefined;
+const repositoryControlInputValidation = (): ControlInputValidation => {
+  repositoryValidation ??= readControlInputValidationSync(
+    repositoryAuthoritySource
+  );
+  return repositoryValidation;
+};
+
+/** Compatibility synchronous entry point; the pure injected form is {@link createControlInputValidation}. */
 export const operationInputProblem = (
   operation: CatalogOperation | undefined,
   input: unknown,
   projected = false
-): string | undefined => {
-  if (operation?.input === undefined) {
-    return undefined;
-  }
-  const value = projected ? unwrapLiterals(input) : input;
-  const schema = projected
-    ? projectedSchema(operation.input, input)
-    : operation.input;
-  const key = JSON.stringify(schema);
-  let validate = validators.get(key);
-  if (validate === undefined) {
-    validate = ajv.compile(schema);
-    validators.set(key, validate);
-  }
-  return validate(value)
-    ? undefined
-    : `${operation.operationId} arguments: ${ajv.errorsText(validate.errors)}`;
-};
+): string | undefined =>
+  repositoryControlInputValidation().operationInputProblem(
+    operation,
+    input,
+    projected
+  );
 
+/** Compatibility synchronous entry point; the pure injected form is {@link createControlInputValidation}. */
 export const controlInputProblem = (
   operation: CatalogOperation | undefined,
   input: unknown,
   projected = false
 ): string | undefined =>
-  operation?.kind === "control"
-    ? operationInputProblem(operation, input, projected)
-    : undefined;
+  repositoryControlInputValidation().controlInputProblem(
+    operation,
+    input,
+    projected
+  );
