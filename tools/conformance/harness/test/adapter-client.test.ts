@@ -15,17 +15,30 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 
+import type { KernelAdapterConfig } from "../../../../typescript/kernel/conformance-adapter/src/host-scenario-support.ts";
+import { createSyscallBindings } from "../../../../typescript/kernel/conformance-adapter/src/host-syscalls.ts";
 import type {
   AdapterCapabilities,
   AdapterControls,
   OperationOutcome,
 } from "../../adapter-protocol/index.ts";
+import { validateAdapterDefinition } from "../../adapter-protocol/protocol-contract.ts";
 import { handleStdioAdapterLine } from "../../adapter-protocol/stdio-host.ts";
 import type { StdioConformanceAdapter } from "../../adapter-protocol/stdio-host.ts";
+import type { ConformancePlan } from "../../plan-compiler/index.ts";
 import { JsonRpcAdapterClient, previewFrames } from "../adapter-client.ts";
+import type { AdapterFrame } from "../adapter-client.ts";
 import { JsonRpcAdapterError } from "../adapter-error.ts";
+import { bytesEqual } from "../core/bytes.ts";
+import { createSerializedInProcessAdapterSession } from "../core/in-process-adapter-transport.ts";
+import {
+  createCaptureStore,
+  recordStepCaptures,
+  resolveStepArguments,
+} from "../step-arguments.ts";
 
 const clients: JsonRpcAdapterClient[] = [];
 
@@ -690,3 +703,311 @@ test.each([
     "invalid operation handle"
   );
 });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+type FaultNotificationSink = (
+  method: "faultReached",
+  params: { token: string; processEpoch: number; phase: string }
+) => Promise<void>;
+
+const KERNEL_MEMORY_CAPABILITIES = [
+  "kernel.fault-injection",
+  "kernel.syscall",
+  "kernel.codec",
+  "kernel.protocol",
+  "kernel.edge-validation",
+  "kernel.logical",
+  "kernel.run-liveness",
+  "kernel.restart-recovery",
+  "kernel.scope-isolation",
+  "kernel.reclamation",
+  "kernel-protocol.thread.enumeration",
+] as const;
+
+/**
+ * Compose the real TypeScript kernel syscall bindings behind the serialized
+ * host surface. `host.ts` intentionally does not export its adapter object —
+ * it is a stdio executable — so this test-only composition repeats the small
+ * binding wiring while all method invocation still goes through parsed frame
+ * text in the in-process transport.
+ */
+const createSerializedKernelMemoryAdapter = (): StdioConformanceAdapter => {
+  const config: KernelAdapterConfig = {
+    adapterId: "typescript-kernel-memory",
+    backend: "memory",
+    capabilities: KERNEL_MEMORY_CAPABILITIES,
+  };
+  let notificationSink: FaultNotificationSink | undefined;
+  const bindings = createSyscallBindings(config, async (receipt) => {
+    if (notificationSink === undefined) {
+      throw new Error("fault notification transport is unavailable");
+    }
+    await notificationSink("faultReached", { ...receipt, processEpoch: 1 });
+  });
+
+  return {
+    armFault: async (params) =>
+      await bindings.protocolControl("armFault", params),
+    awaitOperation: bindings.awaitOperation,
+    cancelOperation: bindings.cancelOperation,
+    createInstance: bindings.createInstance,
+    destroyInstance: bindings.destroyInstance,
+    dispatch: async (operation, input, _controls, instance) => {
+      if (bindings.has(operation)) {
+        return await bindings.dispatch(operation, input, instance);
+      }
+      return {
+        error: {
+          code: "adapter_operation_not_implemented",
+          message: `${config.adapterId} does not implement ${operation}`,
+        },
+        kind: "error",
+      };
+    },
+    initialize: (packetId, planVersion) => ({
+      adapterId: config.adapterId,
+      capabilities: config.capabilities,
+      packetId,
+      planVersion,
+      profiles: ["kernel.memory"],
+      protocolVersion: "0.2.0",
+      storageKinds: ["none"],
+    }),
+    isLosslessRequest: (method, params) =>
+      method === "awaitOperation" ||
+      (isRecord(params) &&
+        typeof params.operation === "string" &&
+        bindings.has(params.operation)),
+    openInstance: bindings.openInstance,
+    setClock: async (params) =>
+      await bindings.protocolControl("setClock", params),
+    setNotificationSink: (sink) => {
+      notificationSink = sink;
+    },
+    shutdown: bindings.shutdown,
+    startOperation: bindings.startOperation,
+  };
+};
+
+interface CodecFrameComparison {
+  checkId: string;
+  operation: string;
+  requestFrame: string;
+  responseFrame: string;
+  stepId: string;
+}
+
+interface CodecCorpusRun {
+  frames: CodecFrameComparison[];
+  instance: string;
+  outcomeKinds: Record<string, number>;
+}
+
+interface CorpusClient {
+  createInstance(input: unknown): Promise<unknown>;
+  destroyInstance(instance: unknown): Promise<void>;
+  dispatch(
+    operation: string,
+    input: unknown,
+    controls: AdapterControls,
+    instance?: unknown,
+    timeoutMs?: number
+  ): Promise<OperationOutcome>;
+  framesSince(mark: {
+    frameSequence: number;
+    startedAt: number;
+  }): AdapterFrame[];
+  initialize(packetId: string, planVersion: string): Promise<unknown>;
+  markTranscript(): { frameSequence: number; startedAt: number };
+  setLosslessObservations(enabled: boolean): void;
+}
+
+const kernelPlanBase = new URL(
+  "../../../../spec/conformance/kernel/plans/",
+  import.meta.url
+);
+const readJson = (url: URL): unknown =>
+  JSON.parse(readFileSync(url, "utf-8")) as unknown;
+const codecPlan = readJson(
+  new URL("kernel-codec.json", kernelPlanBase)
+) as ConformancePlan;
+const codecFixtures = new Map<string, unknown>();
+const codecFixture = (name: string): unknown => {
+  const cached = codecFixtures.get(name);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const relative = codecPlan.fixtures?.[name];
+  if (relative === undefined) {
+    throw new Error(`kernel-codec fixture ${name} is not declared`);
+  }
+  const fixture = readJson(new URL(relative, kernelPlanBase));
+  codecFixtures.set(name, fixture);
+  return fixture;
+};
+
+const operationResultSurface = (outcome: OperationOutcome): unknown =>
+  outcome.kind === "result" && isRecord(outcome.value)
+    ? outcome.value.result
+    : undefined;
+
+const runCodecCorpus = async (
+  client: CorpusClient
+): Promise<CodecCorpusRun> => {
+  await client.initialize(codecPlan.packetId, codecPlan.planVersion);
+  const instance = await client.createInstance(undefined);
+  if (typeof instance !== "string" || instance.length === 0) {
+    throw new Error("kernel memory adapter did not return an instance handle");
+  }
+  const frames: CodecFrameComparison[] = [];
+  const outcomeKinds: Record<string, number> = {};
+
+  for (const check of codecPlan.checks) {
+    if (check.steps === undefined) {
+      throw new Error(`kernel-codec check ${check.checkId} has no steps`);
+    }
+    const captureStore = createCaptureStore();
+    const fixture =
+      check.fixture === undefined ? undefined : codecFixture(check.fixture);
+    for (const step of check.steps) {
+      if (step.arguments === undefined || step.action !== undefined) {
+        throw new Error(
+          `kernel-codec step ${check.checkId}/${step.stepId} is not a direct dispatch`
+        );
+      }
+      const input = resolveStepArguments(step.arguments, {
+        capture: captureStore.values,
+        fixture,
+        input: check.input,
+      });
+      client.setLosslessObservations(true);
+      const mark = client.markTranscript();
+      const outcome = await client.dispatch(
+        step.operation,
+        input,
+        {},
+        instance,
+        5000
+      );
+      const transcript = client.framesSince(mark);
+      const sent = transcript.filter((frame) => frame.direction === "send");
+      const received = transcript.filter(
+        (frame) => frame.direction === "receive"
+      );
+      if (
+        transcript.length !== 2 ||
+        sent.length !== 1 ||
+        received.length !== 1 ||
+        sent[0] === undefined ||
+        received[0] === undefined
+      ) {
+        throw new Error(
+          `kernel-codec step ${check.checkId}/${step.stepId} did not produce exactly one request and one response frame`
+        );
+      }
+      frames.push({
+        checkId: check.checkId,
+        operation: step.operation,
+        requestFrame: sent[0].frame,
+        responseFrame: received[0].frame,
+        stepId: step.stepId,
+      });
+      outcomeKinds[outcome.kind] = (outcomeKinds[outcome.kind] ?? 0) + 1;
+      recordStepCaptures(
+        step.capture,
+        { result: operationResultSurface(outcome) },
+        captureStore
+      );
+    }
+  }
+
+  await client.destroyInstance(instance);
+  return { frames, instance, outcomeKinds };
+};
+
+const runStdioCodecCorpus = async (): Promise<CodecCorpusRun> => {
+  const client = new JsonRpcAdapterClient({
+    command: ["bun", "typescript/kernel/conformance-adapter/src/host.ts"],
+    cwd: process.cwd(),
+    timeoutMs: 5000,
+  });
+  clients.push(client);
+  try {
+    return await runCodecCorpus(client);
+  } finally {
+    await client.shutdown();
+  }
+};
+
+const runInProcessCodecCorpus = async (): Promise<CodecCorpusRun> => {
+  const composed = createSerializedInProcessAdapterSession({
+    adapter: createSerializedKernelMemoryAdapter(),
+    timeoutMs: 5000,
+    validateDefinition: validateAdapterDefinition,
+  });
+  try {
+    return await runCodecCorpus(composed.session);
+  } finally {
+    await composed.session.request("shutdown", {}, 5000).catch(() => undefined);
+    await composed.transport.close();
+  }
+};
+
+// This is deliberately the spike's narrow deterministic kernel-codec corpus:
+// 69 checks and 195 mostly stateless dispatch operations. It proves exact
+// serialized request/response UTF-8 byte equality for that corpus only. It does not
+// prove concurrency, subscriptions, notifications, barriers, crashes, durable
+// storage, cancellation, or operation-handle interleaving parity.
+test("serialized in-process transport byte-matches stdio for deterministic kernel-codec operation frames only", async () => {
+  const stdio = await runStdioCodecCorpus();
+  const inProcess = await runInProcessCodecCorpus();
+
+  expect(codecPlan.checks).toHaveLength(69);
+  expect(stdio.frames).toHaveLength(195);
+  expect(inProcess.frames).toHaveLength(195);
+  expect(stdio.outcomeKinds).toEqual({ error: 13, result: 182 });
+  expect(inProcess.outcomeKinds).toEqual({ error: 13, result: 182 });
+  expect(
+    inProcess.frames.map(({ checkId, operation, stepId }) => ({
+      checkId,
+      operation,
+      stepId,
+    }))
+  ).toEqual(
+    stdio.frames.map(({ checkId, operation, stepId }) => ({
+      checkId,
+      operation,
+      stepId,
+    }))
+  );
+
+  const utf8 = new TextEncoder();
+  const frameBytes = (frame: string): Uint8Array => utf8.encode(frame);
+  const responseMismatches = stdio.frames.flatMap((frame, index) => {
+    const other = inProcess.frames[index];
+    return other !== undefined &&
+      bytesEqual(
+        frameBytes(frame.responseFrame),
+        frameBytes(other.responseFrame)
+      )
+      ? []
+      : [{ checkId: frame.checkId, index, stepId: frame.stepId }];
+  });
+  expect(responseMismatches).toEqual([]);
+
+  const mask = (frame: string, instance: string): string =>
+    frame.replaceAll(instance, "<instance>");
+  const requestMismatches = stdio.frames.flatMap((frame, index) => {
+    const other = inProcess.frames[index];
+    return other !== undefined &&
+      bytesEqual(
+        frameBytes(mask(frame.requestFrame, stdio.instance)),
+        frameBytes(mask(other.requestFrame, inProcess.instance))
+      )
+      ? []
+      : [{ checkId: frame.checkId, index, stepId: frame.stepId }];
+  });
+  expect(requestMismatches).toEqual([]);
+}, 60_000);

@@ -558,6 +558,19 @@ test("reference walks reject null edges unless nullable and still require a veri
 
 test("portable core import closure excludes host and implementation dependencies", () => {
   const coreRoot = path.resolve(import.meta.dirname, "../core");
+  const coreFiles = readdirSync(coreRoot, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+    .map((entry) => entry.name);
+  for (const module of [
+    "adapter-host-frame.ts",
+    "adapter-protocol.ts",
+    "in-process-adapter-transport.ts",
+    "json-rpc-error.ts",
+    "json-rpc-session.ts",
+    "lossless-frame.ts",
+  ]) {
+    expect(coreFiles).toContain(module);
+  }
   expect(collectPortableCoreViolations(coreRoot)).toEqual([]);
 });
 
