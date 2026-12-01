@@ -17,20 +17,26 @@
 import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 
-import type { ValidateFunction } from "ajv";
-import Ajv2020 from "ajv/dist/2020.js";
-
 import type { AuthorityTextDocument } from "../harness/core/authority-source.js";
 import type {
   CompiledConformancePlan,
   ConformancePlan,
+  ConformancePlanSchemaValidator,
   LoadConformancePlanFromAuthorityOptions,
 } from "../harness/core/plan.js";
 import {
   PLAN_SCHEMA_AUTHORITY_ID,
   loadConformancePlanFromAuthority as loadConformancePlanFromAuthorityCore,
 } from "../harness/core/plan.js";
+import {
+  conformancePlanValidator as precompiledConformancePlanValidator,
+  precompiledSchemaKeys,
+} from "../harness/generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
+import {
+  assertPrecompiledAuthoritySchema,
+  precompiledTypeValidator,
+} from "../harness/precompiled-validators.js";
 
 const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
 const SPEC_ROOT = nodePath.resolve(REPO_ROOT, "spec");
@@ -53,21 +59,27 @@ const readJsonSchema = (
 // Validators are keyed by exact canonical schema text. Authority bytes remain
 // available on the input document for later digest equality, while parsed JSON
 // is used only for validation semantics.
-const planValidators = new Map<string, ValidateFunction<ConformancePlan>>();
+const planValidators = new Map<string, ConformancePlanSchemaValidator>();
 
 /** Compile a plan validator from explicitly supplied schema data. */
 export const createConformancePlanValidator = (
   schemaValue: unknown,
   label = PLAN_SCHEMA_PATH
-): ValidateFunction<ConformancePlan> => {
+): ConformancePlanSchemaValidator => {
   const schema = readJsonSchema(schemaValue, label);
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  return ajv.compile<ConformancePlan>(schema);
+  assertPrecompiledAuthoritySchema(
+    schema,
+    precompiledSchemaKeys.conformancePlan,
+    label
+  );
+  return precompiledTypeValidator<ConformancePlan>(
+    precompiledConformancePlanValidator
+  );
 };
 
 const conformancePlanValidator = (
   schemaDocument: AuthorityTextDocument
-): ValidateFunction<ConformancePlan> => {
+): ConformancePlanSchemaValidator => {
   const cached = planValidators.get(schemaDocument.text);
   if (cached !== undefined) {
     return cached;

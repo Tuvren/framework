@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-import type { ValidateFunction } from "ajv";
-import Ajv2020 from "ajv/dist/2020.js";
-
 import type {
   AuthoritySource,
   SyncAuthoritySource,
@@ -27,38 +24,42 @@ import type {
   CertificationSchemaDocuments,
   CertificationSchemaName,
   CertificationSchemaValidation,
+  CertificationSchemaValidator,
 } from "../harness/core/certification-schemas.js";
 import {
   CERTIFICATION_SCHEMA_PATHS,
   createCertificationSchemaValidationWithCompiler,
 } from "../harness/core/certification-schemas.js";
+import {
+  certificationRegistryValidators,
+  precompiledSchemaKeys,
+} from "../harness/generated/validators/index.js";
+import { assertPrecompiledAuthoritySchema } from "../harness/precompiled-validators.js";
 
 const compileCertificationSchemas: CertificationSchemaCompiler = (
   documents,
   schemaIds
 ) => {
-  const ajv = new Ajv2020({
-    allErrors: true,
-    strict: false,
-    validateFormats: false,
-  });
-
-  for (const name of Object.keys(documents) as CertificationSchemaName[]) {
-    ajv.addSchema(documents[name] as object);
+  const compiled = new Map<
+    CertificationSchemaName,
+    CertificationSchemaValidator
+  >();
+  for (const [name] of schemaIds) {
+    assertPrecompiledAuthoritySchema(
+      documents[name],
+      precompiledCertificationSchemaKeys[name],
+      `certification schema ${name}`
+    );
+    compiled.set(name, certificationRegistryValidators[name]);
   }
-
-  const compiled = new Map<CertificationSchemaName, ValidateFunction>();
-
-  for (const [name, id] of schemaIds) {
-    const validate = ajv.getSchema(id);
-
-    if (validate !== undefined) {
-      compiled.set(name, validate);
-    }
-  }
-
   return compiled;
 };
+
+const precompiledCertificationSchemaKeys =
+  precompiledSchemaKeys.certificationRegistry as Record<
+    CertificationSchemaName,
+    string
+  >;
 
 /** Compile explicit certification schema documents with the schema family's exact compile-site options. */
 export const createCertificationSchemaValidation = (
@@ -176,9 +177,10 @@ export const loadCertificationAuthorityInputSync = (
 
 // biome-ignore lint/performance/noBarrelFile: compatibility re-export of portable schema-path constants at the stable validation path
 export { CERTIFICATION_SCHEMA_PATHS } from "../harness/core/certification-schemas.js";
-export type { CertificationAuthorityInput } from "../harness/core/certification-schemas.js";
 export type {
+  CertificationAuthorityInput,
   CertificationSchemaDocuments,
   CertificationSchemaName,
   CertificationSchemaValidation,
+  CertificationSchemaValidator,
 } from "../harness/core/certification-schemas.js";

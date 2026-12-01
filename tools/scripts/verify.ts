@@ -385,6 +385,12 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/conformance/certification/provenance.test.ts",
   "tools/conformance/harness/test/adapter-client.test.ts",
   "tools/conformance/harness/test/assertion-engine.test.ts",
+  // EPIC-DK/M6 (KRT-DK003): precompiled-validator equality, deterministic
+  // freshness, and the narrow Node no-codegen lane. Registered here because
+  // conformance tooling is outside Nx project discovery.
+  "tools/conformance/harness/test/precompiled-validator-equality.test.ts",
+  "tools/conformance/harness/test/generated-validator-freshness.test.ts",
+  "tools/conformance/harness/test/node-no-codegen.test.ts",
   "tools/conformance/harness/test/assertion-operators.test.ts",
   "tools/conformance/harness/test/barrier-steps.test.ts",
   "tools/conformance/harness/test/collect-steps.test.ts",

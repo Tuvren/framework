@@ -16,9 +16,6 @@
 
 import nodePath from "node:path";
 
-import type { AnySchema, ValidateFunction } from "ajv";
-import Ajv2020 from "ajv/dist/2020.js";
-
 import type { CertificationAuthorityInput } from "../certification/schema-validation.js";
 import { loadCertificationAuthorityInput } from "../certification/schema-validation.js";
 import {
@@ -33,7 +30,16 @@ import {
 import type { CompiledConformancePlan } from "../plan-compiler/index.js";
 import type { AdapterManifest } from "./adapter-client.js";
 import type { AuthoritySource } from "./core/authority-source.js";
+import {
+  adapterManifestValidator as precompiledAdapterManifestValidator,
+  precompiledSchemaKeys,
+} from "./generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "./node-authority-source.js";
+import {
+  assertPrecompiledAuthoritySchema,
+  precompiledTypeValidator,
+} from "./precompiled-validators.js";
+import type { TypePredicatePrecompiledValidator } from "./precompiled-validators.js";
 
 interface AuthorityPacketManifest {
   conformancePlans?: {
@@ -52,7 +58,10 @@ const ADAPTER_MANIFEST_SCHEMA_AUTHORITY_ID =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const readJsonSchema = (value: unknown, label: string): AnySchema => {
+const readJsonSchema = (
+  value: unknown,
+  label: string
+): boolean | Record<string, unknown> => {
   if (typeof value === "boolean" || isRecord(value)) {
     return value;
   }
@@ -62,21 +71,27 @@ const readJsonSchema = (value: unknown, label: string): AnySchema => {
 
 const adapterManifestValidators = new Map<
   string,
-  ValidateFunction<AdapterManifest>
+  TypePredicatePrecompiledValidator<AdapterManifest>
 >();
 
 const createAdapterManifestValidator = (
   schemaValue: unknown,
   label: string
-): ValidateFunction<AdapterManifest> => {
+): TypePredicatePrecompiledValidator<AdapterManifest> => {
   const schema = readJsonSchema(schemaValue, label);
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  return ajv.compile<AdapterManifest>(schema);
+  assertPrecompiledAuthoritySchema(
+    schema,
+    precompiledSchemaKeys.adapterManifest,
+    label
+  );
+  return precompiledTypeValidator<AdapterManifest>(
+    precompiledAdapterManifestValidator
+  );
 };
 
 const adapterManifestValidator = async (
   source: AuthoritySource
-): Promise<ValidateFunction<AdapterManifest>> => {
+): Promise<TypePredicatePrecompiledValidator<AdapterManifest>> => {
   const document = await source.readText(ADAPTER_MANIFEST_SCHEMA_AUTHORITY_ID);
   const cached = adapterManifestValidators.get(document.text);
   if (cached !== undefined) {

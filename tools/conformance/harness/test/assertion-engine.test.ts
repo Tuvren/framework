@@ -28,7 +28,17 @@ import {
   evaluateAssertions,
   evaluateRequiredEvidence,
 } from "../assertion-engine/index.ts";
-import { getCompiledSchemaValidator } from "../assertion-engine/schema.ts";
+import { createSchemaValidatorCompiler } from "../core/assertion-schema.ts";
+
+// Unit tests intentionally use an explicit runtime-Ajv oracle compiler for
+// arbitrary synthetic schemas. Production composition is tested separately and
+// remains closed over checked-in precompiled validators.
+const getTestCompiledSchemaValidator = createSchemaValidatorCompiler((schema) =>
+  new Ajv2020({ allErrors: true, strict: false }).compile(schema)
+);
+const testSchemaDependencies = {
+  schemaCompiler: getTestCompiledSchemaValidator,
+};
 
 const buildCheck = (
   assertions: ConformancePlanCheck["assertions"]
@@ -300,11 +310,19 @@ describe("schemaValid validator memoization (KRT-BM004)", () => {
     ]);
     const fixture = { schema: { type: "number" } };
 
-    expect(evaluateAssertions(check, { fixture, result: 1 })[0]?.status).toBe(
-      "pass"
-    );
     expect(
-      evaluateAssertions(check, { fixture, result: "invalid" })[0]?.status
+      evaluateAssertions(
+        check,
+        { fixture, result: 1 },
+        testSchemaDependencies
+      )[0]?.status
+    ).toBe("pass");
+    expect(
+      evaluateAssertions(
+        check,
+        { fixture, result: "invalid" },
+        testSchemaDependencies
+      )[0]?.status
     ).toBe("fail");
   });
 
@@ -316,17 +334,21 @@ describe("schemaValid validator memoization (KRT-BM004)", () => {
     const schema = { $async: true, type: "number" };
 
     for (const result of [1, "invalid"]) {
-      const [evaluation] = evaluateAssertions(check, {
-        fixture: { schema },
-        result,
-      });
+      const [evaluation] = evaluateAssertions(
+        check,
+        {
+          fixture: { schema },
+          result,
+        },
+        testSchemaDependencies
+      );
       expect(evaluation?.status).toBe("fail");
       expect(evaluation?.message).toBe(
         "schemaValid assertion does not support asynchronous schemas"
       );
     }
 
-    expect(() => getCompiledSchemaValidator(schema)).toThrow(
+    expect(() => getTestCompiledSchemaValidator(schema)).toThrow(
       "schemaValid assertion does not support asynchronous schemas"
     );
   });
@@ -339,7 +361,7 @@ describe("schemaValid validator memoization (KRT-BM004)", () => {
     '{"type":"object","properties":{"value":{"type":"string"}},"required":["value"],"additionalProperties":false,"customAnnotation":{"nested":true}}',
   ])("retains Ajv validation for schema %s", (text) => {
     const schema = readSchema(text);
-    const cached = getCompiledSchemaValidator(schema);
+    const cached = getTestCompiledSchemaValidator(schema);
     const fresh = new Ajv2020({ allErrors: true, strict: false }).compile(
       schema
     );
@@ -365,7 +387,8 @@ describe("schemaValid validator memoization (KRT-BM004)", () => {
   ])("rejects non-schema fixture %j", ({ schema }) => {
     const [evaluation] = evaluateAssertions(
       buildCheck([{ kind: "schemaValid", schema: "$.fixture.schema" }]),
-      { fixture: { schema }, result: {} }
+      { fixture: { schema }, result: {} },
+      testSchemaDependencies
     );
     expect(evaluation?.status).toBe("fail");
     expect(evaluation?.message).toBe(
@@ -376,17 +399,18 @@ describe("schemaValid validator memoization (KRT-BM004)", () => {
   test("leaves malformed schema keywords to Ajv", () => {
     const [evaluation] = evaluateAssertions(
       buildCheck([{ kind: "schemaValid", schema: "$.fixture.schema" }]),
-      { fixture: { schema: { type: 1 } }, result: {} }
+      { fixture: { schema: { type: 1 } }, result: {} },
+      testSchemaDependencies
     );
     expect(evaluation?.status).toBe("fail");
     expect(evaluation?.message).toContain("schema is invalid:");
   });
 
   test("the same schema content compiles once regardless of key order", () => {
-    const first = getCompiledSchemaValidator(
+    const first = getTestCompiledSchemaValidator(
       readSchema('{"type":"object","properties":{"a":{"type":"number"}}}')
     );
-    const second = getCompiledSchemaValidator(
+    const second = getTestCompiledSchemaValidator(
       readSchema('{"properties":{"a":{"type":"number"}},"type":"object"}')
     );
 
@@ -396,10 +420,10 @@ describe("schemaValid validator memoization (KRT-BM004)", () => {
   });
 
   test("distinct schemas get distinct validators", () => {
-    const permissive = getCompiledSchemaValidator(
+    const permissive = getTestCompiledSchemaValidator(
       readSchema('{"type":"object"}')
     );
-    const strict = getCompiledSchemaValidator(
+    const strict = getTestCompiledSchemaValidator(
       readSchema('{"type":"object","additionalProperties":false}')
     );
 
@@ -422,8 +446,9 @@ describe("schemaValid validator memoization (KRT-BM004)", () => {
       '{"type":"object","properties":{},"additionalProperties":false}'
     );
 
-    const withProtoProperty = getCompiledSchemaValidator(withProtoSchema);
-    const withoutProtoProperty = getCompiledSchemaValidator(withoutProtoSchema);
+    const withProtoProperty = getTestCompiledSchemaValidator(withProtoSchema);
+    const withoutProtoProperty =
+      getTestCompiledSchemaValidator(withoutProtoSchema);
 
     expect(withProtoProperty).not.toBe(withoutProtoProperty);
 

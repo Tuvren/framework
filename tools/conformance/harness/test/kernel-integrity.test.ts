@@ -915,6 +915,7 @@ test("conformance harness sources typecheck under the tools project config", () 
   expect(probeFailures, probeFailures.join("\n")).toEqual([]);
 }, 240_000);
 
+const NON_RELATIVE_IMPORT_PATTERN = /^(?!\.\.?\/)/u;
 const NODE_REQUIRE_PATTERN = /require\(["']node:/u;
 const NODE_IMPORT_PATTERN = /from\s+["']node:/u;
 const BUN_IMPORT_PATTERN = /from\s+["']bun/u;
@@ -922,18 +923,24 @@ const BUN_REQUIRE_PATTERN = /require\(["']bun/u;
 
 test("portable core entry point bundles for a platform-neutral target without host externals", async () => {
   // P1-2 bundling proof: the portable core entry point must bundle for a
-  // platform-neutral target. `target: "browser"` rejects `node:`/`bun:`
-  // specifiers as unresolvable externals, so a successful bundle proves the
-  // transitive closure carries no host runtime dependency — the same property
-  // the import-closure probe proves statically, verified here through the
-  // module graph a real embedder would consume.
+  // platform-neutral target. Do not rely on bare `target: "browser"` here:
+  // Bun may substitute host stubs for node/bun specifiers, which would make
+  // the proof false-pass. This resolver rejects every non-relative specifier
+  // before Bun's target-specific substitution can run.
   // biome-ignore lint/correctness/noUndeclaredVariables: Bun.build is the runtime bundler global under test
   const result = await Bun.build({
-    entrypoints: [
-      path.join(
-        typecheckProbeRepoRoot,
-        "tools/conformance/harness/core/index.ts"
-      ),
+    entrypoints: ["./tools/conformance/harness/core/index.ts"],
+    plugins: [
+      {
+        name: "strict-portable-core-imports",
+        setup(build) {
+          build.onResolve({ filter: NON_RELATIVE_IMPORT_PATTERN }, (args) => {
+            throw new Error(
+              `non-relative portable-core import ${args.path} forbidden in bundle proof`
+            );
+          });
+        },
+      },
     ],
     target: "browser",
   });

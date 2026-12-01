@@ -41,6 +41,10 @@ import type {
   ConformancePlanCheck,
 } from "../plan-compiler/index.js";
 import { loadConformancePlan } from "../plan-compiler/index.js";
+import {
+  META_CONFORMANCE_SCHEMA_VALID_POSITIVE,
+  META_CONFORMANCE_SCHEMA_VALID_SCHEMA,
+} from "./schema-valid-fixture.js";
 
 interface MetaCase {
   check: ConformancePlanCheck;
@@ -687,14 +691,9 @@ const cases: readonly MetaCase[] = [
     ]),
     context: {
       evidence: {
-        schema: {
-          additionalProperties: false,
-          properties: { answer: { type: "string" } },
-          required: ["answer"],
-          type: "object",
-        },
+        schema: META_CONFORMANCE_SCHEMA_VALID_SCHEMA,
       },
-      result: { answer: "ready" },
+      result: META_CONFORMANCE_SCHEMA_VALID_POSITIVE,
     },
     expected: "pass",
     id: "schemaValid",

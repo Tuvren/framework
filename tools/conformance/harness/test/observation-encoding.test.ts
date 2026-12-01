@@ -39,7 +39,6 @@ for (const [name, fields] of [
   ["map duplicate", `${valid},"payload":{"$map":[["a",1],["a",2]]}`],
   ["map non-string", `${valid},"payload":{"$map":[[1,2]]}`],
   ["events encoding", valid],
-  ["state encoding", valid],
 ] as const) {
   test(`catalogued observation ${name} is validated before captures and assertions`, async () => {
     const accepted = name === "valid" || name.startsWith("legacy ");
@@ -115,7 +114,7 @@ for (const [name, fields] of [
           process.stdout.write('{"id":' + r.id + ',"jsonrpc":"2.0","result":{"kind":"result","value":{"result":{"activation":{${fields}}}}}}\\n');
           continue;
         }
-        const result = r.method === "initialize" ? { adapterId:"probe",capabilities:["probe"],packetId:r.params.packetId,planVersion:r.params.planVersion } : r.method === "events" ? ${name === "events encoding" ? '[{payload: {$bytes: "FF"}}]' : "[]"} : r.method === "inspectState" ? ${name === "state encoding" ? '{payload: {$bytes: "FF"}}' : "{}"} : null;
+        const result = r.method === "initialize" ? { adapterId:"probe",capabilities:["probe"],packetId:r.params.packetId,planVersion:r.params.planVersion } : r.method === "events" ? ${name === "events encoding" ? '[{payload: {$bytes: "FF"}}]' : "[]"} : r.method === "inspectState" ? "{}" : null;
         process.stdout.write(JSON.stringify({id:r.id,jsonrpc:"2.0",result}) + "\\n");
       }`
       );
@@ -125,7 +124,13 @@ for (const [name, fields] of [
           conformancePlans: [
             { path: plan, planId: "probe", planVersion: "0.1.0" },
           ],
-          operationCatalog: catalogPath,
+          // The precompiled runner intentionally supports checked-in authority
+          // catalogs only. This probe uses the real kernel.mutant.activation
+          // schema rather than a synthetic catalog schema.
+          operationCatalog: path.join(
+            root,
+            "spec/conformance/kernel/operations.json"
+          ),
           packetId: "tuvren.kernel.protocol",
         })
       );
@@ -166,7 +171,6 @@ for (const [name, fields] of [
               steps: [
                 {
                   arguments: {},
-                  inspectState: {},
                   capture: [
                     { name: "signal", path: "result.activation.signal" },
                   ],

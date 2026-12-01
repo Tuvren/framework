@@ -20,7 +20,6 @@
  * `createStepExecution`). Only portable type evidence remains re-exported here;
  * the engine itself is composed by the driver in `run.ts`.
  */
-// biome-ignore lint/performance/noBarrelFile: compatibility facade re-exporting portable-core types at the stable legacy import path
 export type {
   CheckRecorder,
   StepObservationRecord,

@@ -19,6 +19,7 @@
 import type { AssertionContext } from "./assertion-evaluation.js";
 import { readPath } from "./assertion-path.js";
 import type { ConformancePlanAssertion } from "./plan.js";
+import { canonicalSchemaKey } from "./schema-key.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -30,9 +31,11 @@ export interface SchemaValidatingFunction {
 }
 
 /**
- * Raw schema compiler injected by the host driver. This is the only runtime
- * code-generation edge: the driver compiles with Ajv, while the portable core
- * owns memoization, key canonicalization, and asynchronous-schema rejection.
+ * Schema-validator lookup injected by the host driver. Production composition
+ * resolves checked-in precompiled validators through this seam, while the
+ * portable core owns memoization, key canonicalization, and asynchronous-schema
+ * rejection. Tests may inject a runtime Ajv oracle explicitly; the portable core
+ * itself never compiles schemas.
  */
 export type RawSchemaValidatorCompiler = (
   schema: boolean | Record<string, unknown>
@@ -59,18 +62,9 @@ export type SchemaValidatorCompiler = (
 // an own property instead of vanishing through the inherited setter — with
 // a plain {} two schemas differing only in a "__proto__" member would
 // serialize identically and collide.
-const canonicalSchemaKey = (value: unknown): string =>
-  JSON.stringify(value, (_key, node: unknown) => {
-    if (isRecord(node)) {
-      return Object.fromEntries(
-        Object.keys(node)
-          .toSorted()
-          .map((key) => [key, node[key]])
-      );
-    }
-    return node;
-  });
-
+// The canonical key implementation lives in schema-key.ts so schemaValid,
+// catalog input/observation, and generated-validator registries can never drift
+// onto different content identity semantics.
 /**
  * Wrap a raw driver compiler with the portable memoization and
  * asynchronous-schema rejection semantics. The returned compiler shares one

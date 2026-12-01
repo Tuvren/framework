@@ -20,15 +20,17 @@ import { readFile } from "node:fs/promises";
 import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
 import type { SyncAuthoritySource } from "../harness/core/authority-source.ts";
 import {
-  ADAPTER_PROTOCOL_SCHEMA_PATHS,
-  assertAdapterProtocolContracts,
-  findAdapterManifests,
   MISMATCHED_PARAMETER_FRAMES,
   PINNED_0_1_0_REQUESTS,
   PINNED_0_2_0_MANIFEST,
   PINNED_0_2_0_NOTIFICATIONS,
   PINNED_0_2_0_REQUESTS,
   PINNED_0_2_0_RESULTS,
+} from "./pinned-contracts.ts";
+import {
+  ADAPTER_PROTOCOL_SCHEMA_PATHS,
+  assertAdapterProtocolContracts,
+  findAdapterManifests,
   validateAdapterDefinition,
   validateAdapterFrame,
   validateAdapterManifest,
