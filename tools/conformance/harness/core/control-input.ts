@@ -17,6 +17,8 @@
 /** Portable control-input validation semantics: schema projection and literal unwrapping. */
 
 import type { CatalogOperation } from "./certification-rules.js";
+import { barrierControlArguments } from "./plan-barrier-rules.js";
+import type { ConformancePlanStep } from "./plan.js";
 
 type JsonSchema = boolean | Record<string, unknown>;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -108,7 +110,34 @@ export const controlConsumesInstance = (
   Array.isArray(operation.input.required) &&
   operation.input.required.includes("instance");
 
-const projectedSchema = (schema: JsonSchema, value: unknown): JsonSchema => {
+/** Synthetic instance handle compile-time validation binds for instance-consuming controls. */
+export const COMPILE_TIME_CONTROL_INSTANCE = "runner-instance";
+
+/**
+ * The exact input compile-time certification rules validate for a control
+ * step: barrier and release actions synthesize their control arguments from
+ * step fields rather than `step.arguments`, and instance-consuming controls
+ * receive the synthetic runner instance handle — overwriting any plan-authored
+ * `instance` entry exactly as the compile-time call site does. Both the
+ * certification rules and the validator inventory projection must derive
+ * control-step inputs through this one function: projecting raw step arguments
+ * instead would compile validators for schemas the compiler never uses and
+ * miss the schemas it does.
+ */
+export const compileTimeControlStepInput = (
+  operation: CatalogOperation | undefined,
+  step: ConformancePlanStep
+): unknown => {
+  const argumentsValue = barrierControlArguments(step);
+  return controlConsumesInstance(operation)
+    ? { ...argumentsValue, instance: COMPILE_TIME_CONTROL_INSTANCE }
+    : argumentsValue;
+};
+
+export const projectedSchema = (
+  schema: JsonSchema,
+  value: unknown
+): JsonSchema => {
   if (isRecord(value) && typeof value.$ref === "string") {
     return true;
   }
@@ -125,7 +154,7 @@ const projectedSchema = (schema: JsonSchema, value: unknown): JsonSchema => {
   return { ...schema, properties };
 };
 
-const unwrapLiterals = (value: unknown): unknown => {
+export const unwrapLiterals = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value.map(unwrapLiterals);
   }

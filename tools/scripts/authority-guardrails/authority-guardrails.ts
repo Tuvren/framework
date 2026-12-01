@@ -24,6 +24,7 @@ import {
   collectPlanEvidenceOracleShapeFailures,
   readPlanSteps,
 } from "../../conformance/harness/core/plan-oracle-shape.js";
+import { checkGeneratedValidatorsFresh } from "../../conformance/harness/generate-validators.js";
 import { parseRegenerateCommandArgv } from "../lib/regenerate-command-argv.js";
 
 // biome-ignore lint/performance/noBarrelFile: compatibility re-export of the portable oracle-shape evaluation at the stable guardrails path
@@ -1543,11 +1544,30 @@ const runFixtureSelfTests = async (): Promise<GuardrailFailure[]> => {
   return failures;
 };
 
+/**
+ * The precompiled conformance validators are checked-in generated artifacts,
+ * but no authority packet manifest can declare them: the packet authority in
+ * spec/ must not depend on harness tooling internals, so the manifest-driven
+ * freshness mechanism cannot reach them. The guardrail therefore runs the
+ * generator's read-only freshness proof directly — regenerate everything in
+ * memory and byte-compare checked-in output — so a drift in any source schema,
+ * catalog, or plan fails this gate instead of silently desynchronizing the
+ * validators the harness compiles nothing against at runtime.
+ */
+const checkGeneratedValidatorFreshness = async (): Promise<
+  GuardrailFailure[]
+> =>
+  (await checkGeneratedValidatorsFresh(REPO_ROOT)).map((message) => ({
+    check: "generated-validator-freshness",
+    message,
+  }));
+
 const main = async (): Promise<void> => {
   const manifests = await loadAuthorityPackets();
   const failures = [
     ...checkFreshnessDeclarations(manifests),
     ...(await checkFreshnessDrift(manifests)),
+    ...(await checkGeneratedValidatorFreshness()),
     ...(await checkForbiddenAuthorityEvidence(manifests)),
     ...(await checkRootTypescriptFixtures()),
     ...(await checkTypescriptOwnedConformanceSources()),

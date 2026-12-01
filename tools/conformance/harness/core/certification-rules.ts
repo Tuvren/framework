@@ -19,11 +19,8 @@ import type {
   ControlInputValidation,
   ControlInputValidationFactory,
 } from "./control-input.js";
-import { controlConsumesInstance } from "./control-input.js";
-import {
-  barrierControlArguments,
-  checkBarrierSchedule,
-} from "./plan-barrier-rules.js";
+import { compileTimeControlStepInput } from "./control-input.js";
+import { checkBarrierSchedule } from "./plan-barrier-rules.js";
 import { collectPlanEvidenceOracleShapeFailures } from "./plan-oracle-shape.js";
 import type {
   ConformancePlan,
@@ -1357,10 +1354,7 @@ const checkStep = (
   }
 
   if (operation?.kind === "control" && step.arguments !== undefined) {
-    const argumentsValue = barrierControlArguments(step);
-    const input = controlConsumesInstance(operation)
-      ? { ...argumentsValue, instance: "runner-instance" }
-      : argumentsValue;
+    const input = compileTimeControlStepInput(operation, step);
     const problem = context.controlInput.controlInputProblem(
       operation,
       input,

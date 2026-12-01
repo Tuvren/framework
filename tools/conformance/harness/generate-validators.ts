@@ -104,11 +104,20 @@ const bundle = async (rawPath: string, name: string): Promise<string> => {
   // Bun preserves Ajv runtime metadata assignments such as
   // helper.code = 'require("ajv/dist/runtime/...").default'. Those strings are
   // compile-time metadata only, but checked-in portable output must carry no
-  // require-shaped artifact at all.
-  return bundled.replaceAll(
-    /^\s*[A-Za-z0-9_$]+\.code = ['"]require\(["']ajv\/dist\/runtime\/[^"']+["']\)\.default['"];\n/gmu,
-    ""
-  );
+  // require-shaped artifact at all. Bun also emits per-module path comments
+  // that name the scratch file; the scratch directory is unique per run so
+  // concurrent generations cannot collide, which makes those comments
+  // nondeterministic — normalize the unique suffix back to the stable scratch
+  // name so byte-compared freshness checking stays meaningful.
+  return bundled
+    .replaceAll(
+      /^\s*[A-Za-z0-9_$]+\.code = ['"]require\(["']ajv\/dist\/runtime\/[^"']+["']\)\.default['"];\n/gmu,
+      ""
+    )
+    .replaceAll(
+      /\.cache\/tuvren-validators-generate-[^/\s]+\//gu,
+      ".cache/tuvren-validators-generate/"
+    );
 };
 
 const writeRaw = (
@@ -480,14 +489,13 @@ export const generateValidatorFiles = async (
   // runtime helpers through the repository node_modules tree. Keep the scratch
   // inside the checkout's ignored .cache instead of /tmp so module resolution
   // sees the same dependency layout as every other repository generator.
+  // The scratch must be unique per invocation: a fixed directory makes
+  // concurrent generator runs (or a stale leftover from an interrupted run)
+  // destroy each other's compile inputs mid-generation.
   mkdirSync(nodePath.join(process.cwd(), ".cache"), { recursive: true });
-  const temporaryDirectory = nodePath.join(
-    process.cwd(),
-    ".cache",
-    "tuvren-validators-generate"
+  const temporaryDirectory = mkdtempSync(
+    nodePath.join(process.cwd(), ".cache", "tuvren-validators-generate-")
   );
-  rmSync(temporaryDirectory, { force: true, recursive: true });
-  mkdirSync(temporaryDirectory, { recursive: true });
   try {
     const groups = groupEntries(inventory.entries);
     const modules: GeneratedModule[] = [];
