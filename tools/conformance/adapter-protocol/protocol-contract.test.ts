@@ -95,6 +95,38 @@ test("schema readers diagnose protocol authority before the adapter manifest", a
   expect(() => readAdapterProtocolSchemaDocumentsSync(corrupting)).toThrow(
     `corrupt authority read: ${ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol}`
   );
+
+  // A syntactically valid but shape-invalid protocol schema must still win
+  // over a malformed manifest: both readers validate the protocol shape and
+  // its $id before the manifest document is read or parsed. The malformed
+  // manifest JSON below would throw a SyntaxError if it were reached first,
+  // so these assertions are decisive about diagnostic precedence.
+  const malformedManifest = "{";
+  for (const [label, protocolText, message] of [
+    [
+      "a non-object protocol schema",
+      "null",
+      "protocol.schema.json must contain a JSON Schema object",
+    ],
+    [
+      "a protocol schema object without an $id",
+      "{}",
+      "protocol.schema.json must declare an $id",
+    ],
+  ] as const) {
+    const mixed = createMemoryAuthoritySource({
+      [ADAPTER_PROTOCOL_SCHEMA_PATHS.protocol]: protocolText,
+      [ADAPTER_PROTOCOL_SCHEMA_PATHS.adapterManifest]: malformedManifest,
+    });
+    await expect(
+      readAdapterProtocolSchemaDocuments(mixed),
+      `async reader with ${label}`
+    ).rejects.toThrow(message);
+    expect(
+      () => readAdapterProtocolSchemaDocumentsSync(mixed),
+      `sync reader with ${label}`
+    ).toThrow(message);
+  }
 });
 
 describe("adapter protocol 0.1.0 compatibility", () => {
