@@ -710,7 +710,10 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
       reportPath,
       JSON.stringify({
         reports: forgedReports,
-        controlRun: { ...forgedIdentity, id: controlRunId(forgedIdentity) },
+        controlRun: {
+          ...forgedIdentity,
+          id: await controlRunId(forgedIdentity),
+        },
       })
     );
     const staleBranch = await finishCertificate(
@@ -849,7 +852,7 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
           reports: inProcessReports,
           controlRun: {
             ...inProcessIdentity,
-            id: controlRunId(inProcessIdentity),
+            id: await controlRunId(inProcessIdentity),
           },
         })
       );
@@ -1310,7 +1313,7 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       altered.reports[0] = first;
       const alteredRun = { ...controlRun };
       alteredRun.outcomes = controlOutcomes([first]);
-      alteredRun.id = controlRunId({
+      alteredRun.id = await controlRunId({
         profile: "kernel.memory",
         status: "pass",
         verifierDigests,

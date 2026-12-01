@@ -31,15 +31,10 @@ interface SupervisorOptions {
   validateHandshake?: (capabilities: AdapterCapabilities) => void;
 }
 
-export class ProcessStartError extends Error {
-  constructor(executable: string, cause: unknown) {
-    super(
-      `adapter executable cannot be started: ${executable}: ${cause instanceof Error ? cause.message : String(cause)}`,
-      { cause }
-    );
-    this.name = "ProcessStartError";
-  }
-}
+import { ProcessStartError } from "./core/check-cleanup.js";
+
+// biome-ignore lint/performance/noBarrelFile: compatibility facade at the stable process supervision import path
+export { ProcessStartError } from "./core/check-cleanup.js";
 
 interface ProcessEntry {
   pid: number;

@@ -9,57 +9,14 @@ const SERVER_CLOCK_VALUE = /^\d+$/u;
 
 export type DurableStorageKind = "sqlite-directory" | "postgres-database";
 
-export class StorageResourceError extends Error {
-  constructor(action: string, cause: unknown) {
-    super(`failed to ${action} check storage`, { cause });
-    this.name = "StorageResourceError";
-  }
-}
+import { StorageResourceError, withCleanup } from "./core/check-cleanup.js";
 
-export class CleanupError extends Error {
-  readonly result: unknown;
-  readonly primaryError: unknown;
-  readonly cleanupError: unknown;
-  readonly hasResult: boolean;
-
-  constructor(hasResult: boolean, value: unknown, cleanupError: unknown) {
-    const describe = (error: unknown): string =>
-      error instanceof Error ? error.message : String(error);
-    super(
-      `cleanup failed: ${describe(cleanupError)}${hasResult ? "" : `; check failed: ${describe(value)}`}`
-    );
-    this.name = "CleanupError";
-    this.hasResult = hasResult;
-    this.result = hasResult ? value : undefined;
-    this.primaryError = hasResult ? undefined : value;
-    this.cleanupError = cleanupError;
-  }
-}
-
-export const withCleanup = async <T>(
-  operation: () => Promise<T>,
-  cleanup: () => Promise<void>
-): Promise<T> => {
-  let outcome: { ok: true; value: T } | { ok: false; error: unknown };
-  try {
-    outcome = { ok: true, value: await operation() };
-  } catch (error: unknown) {
-    outcome = { ok: false, error };
-  }
-  try {
-    await cleanup();
-  } catch (error: unknown) {
-    throw new CleanupError(
-      outcome.ok,
-      outcome.ok ? outcome.value : outcome.error,
-      error
-    );
-  }
-  if (!outcome.ok) {
-    throw outcome.error;
-  }
-  return outcome.value;
-};
+// biome-ignore lint/performance/noBarrelFile: compatibility facade at the stable storage-resource import path
+export {
+  CleanupError,
+  StorageResourceError,
+  withCleanup,
+} from "./core/check-cleanup.js";
 
 const storageOperation = async <T>(
   action: string,

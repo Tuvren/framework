@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { ObservationEncodingError as ValidationObservationEncodingError } from "./lossless-frame.js";
 import { structuralValuesEqual } from "./structural-equality.js";
 
 const WHITESPACE = new Set([" ", "\t", "\n", "\r"]);
@@ -280,3 +281,181 @@ class StrictJsonReader {
  */
 export const parseObservationJson = (text: string): unknown =>
   new StrictJsonReader(text).read();
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+type ObservationDomain = "events" | "result" | "state";
+interface ObservationInput {
+  readonly events?: readonly unknown[];
+  readonly result?: unknown;
+  readonly state?: unknown;
+}
+
+/** Compiled schema validator shape required by observation validation. */
+export interface ObservationSchemaValidator {
+  (value: unknown): boolean;
+  errors?: readonly unknown[] | null;
+}
+
+/** Schema compiler injected by the host driver; the portable core never compiles schemas itself. */
+export interface ObservationSchemaCompiler {
+  compile(schema: unknown): ObservationSchemaValidator;
+  errorsText(errors: readonly unknown[] | null | undefined): string;
+}
+
+/** Observation validation surface: validates operation observations against catalog-declared encoding schemas. */
+export interface ObservationEncodingValidation {
+  validateObservation(
+    operation:
+      | {
+          readonly operationId: string;
+          readonly observation: Readonly<
+            Partial<Record<ObservationDomain, unknown>>
+          >;
+        }
+      | undefined,
+    observation: {
+      events?: readonly unknown[];
+      result?: unknown;
+      state?: unknown;
+    },
+    requireResult?: boolean
+  ): void;
+}
+
+/**
+ * Create observation validation from explicit encoding schema authority and an
+ * injected compiler. The compiler must resolve the encoding schema's `$id` the
+ * way the driver's registration does, because catalog observation schemas and
+ * the `#/$defs/record` record validator reference it.
+ */
+export const createObservationEncodingValidationWithCompiler = (
+  encoding: unknown,
+  compiler: ObservationSchemaCompiler
+): ObservationEncodingValidation => {
+  if (!isRecord(encoding)) {
+    throw new Error("invalid observation encoding schema");
+  }
+  const encodingId =
+    typeof encoding.$id === "string"
+      ? encoding.$id
+      : "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json";
+  const validateRecord = compiler.compile({
+    $ref: `${encodingId}#/$defs/record`,
+  });
+  const validators = new Map<string, ObservationSchemaValidator>();
+
+  const assertSchema = (
+    validate: ObservationSchemaValidator,
+    value: unknown,
+    label: string
+  ): void => {
+    if (!validate(value)) {
+      throw new ValidationObservationEncodingError(
+        `${label}: ${compiler.errorsText(validate.errors)}`
+      );
+    }
+  };
+
+  const validateMapKeys = (entries: unknown, label: string): void => {
+    if (Array.isArray(entries)) {
+      const keys = new Set<string>();
+      for (const entry of entries) {
+        if (
+          !Array.isArray(entry) ||
+          typeof entry[0] !== "string" ||
+          keys.has(entry[0])
+        ) {
+          throw new ValidationObservationEncodingError(
+            `${label}: map keys must be unique strings`
+          );
+        }
+        keys.add(entry[0]);
+      }
+    }
+  };
+
+  const validateEncoding = (value: unknown, label: string): void => {
+    if (
+      typeof value === "number" &&
+      (!Number.isSafeInteger(value) || Object.is(value, -0))
+    ) {
+      throw new ValidationObservationEncodingError(
+        `${label}: expected a safe integer without negative zero`
+      );
+    }
+    if (Array.isArray(value)) {
+      for (const [index, entry] of value.entries()) {
+        validateEncoding(entry, `${label}.${index}`);
+      }
+      return;
+    }
+    if (isRecord(value)) {
+      if (Object.hasOwn(value, "$bytes") || Object.hasOwn(value, "$map")) {
+        assertSchema(validateRecord, value, label);
+      }
+      validateMapKeys(value.$map, label);
+      for (const [key, entry] of Object.entries(value)) {
+        validateEncoding(entry, `${label}.${key}`);
+      }
+      return;
+    }
+    assertSchema(validateRecord, value, label);
+  };
+
+  const toleratedUndeclaredObservation = (
+    domain: ObservationDomain,
+    value: unknown
+  ): boolean =>
+    (domain === "events" && Array.isArray(value) && value.length === 0) ||
+    (domain === "state" && value === null);
+
+  const validatorFor = (schema: unknown): ObservationSchemaValidator => {
+    const key = JSON.stringify(schema);
+    const cached = validators.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const compiled = compiler.compile(schema);
+    validators.set(key, compiled);
+    return compiled;
+  };
+
+  const validateDomain = (
+    operation: NonNullable<
+      Parameters<ObservationEncodingValidation["validateObservation"]>[0]
+    >,
+    observation: ObservationInput,
+    domain: ObservationDomain,
+    requireResult: boolean
+  ): void => {
+    const value = observation[domain];
+    if (value === undefined && !(requireResult && domain === "result")) {
+      return;
+    }
+    const schema = operation.observation[domain];
+    if (schema === undefined) {
+      if (toleratedUndeclaredObservation(domain, value)) {
+        return;
+      }
+      throw new ValidationObservationEncodingError(
+        `${operation.operationId} does not declare ${domain}`
+      );
+    }
+    const label = `${operation.operationId}.${domain}`;
+    validateEncoding(value, label);
+    assertSchema(validatorFor(schema), value, label);
+  };
+
+  return {
+    validateObservation: (operation, observation, requireResult = false) => {
+      if (operation === undefined) {
+        return;
+      }
+      for (const domain of ["result", "events", "state"] as const) {
+        validateDomain(operation, observation, domain, requireResult);
+      }
+    },
+  };
+};

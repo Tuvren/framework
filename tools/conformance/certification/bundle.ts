@@ -213,7 +213,10 @@ const controlRun = async (
       return undefined;
     }
     const { implementation, adapterManifest, ...verifierDigests } = digests;
-    return matchesControlRun(value, {
+    // The await must stay inside the try: matchesControlRun digests through
+    // WebCrypto, and a rejection escaping the try bypasses the catch that
+    // treats an unreadable or unverifiable control report as absent.
+    return await matchesControlRun(value, {
       adapter: path.relative(ROOT, path.resolve(ROOT, options.adapter)),
       adapterManifest,
       implementation,

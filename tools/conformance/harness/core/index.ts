@@ -29,6 +29,27 @@
  */
 
 // biome-ignore lint/performance/noBarrelFile: deliberate portable-core entry surface: the core entry point is a curated re-export barrel by design
+export * from "./adapter-manifest.js";
+export * from "./assertion-evaluation.js";
+export * from "./assertion-integrity.js";
+export * from "./assertion-operand-error.js";
+export * from "./assertion-path.js";
+export * from "./assertion-schema.js";
+export * from "./assertion-value-comparison.js";
+export * from "./barrier-steps.js";
+export * from "./certificate.js";
+export * from "./certification-assessment.js";
+export * from "./certification-manifest.js";
+export * from "./check-cleanup.js";
+export * from "./check-selection.js";
+export * from "./collect-steps.js";
+export * from "./fault-activation.js";
+export * from "./observation-comparison.js";
+export * from "./operation-steps.js";
+export * from "./profile.js";
+export * from "./profile-bundles.js";
+export * from "./step-arguments.js";
+export * from "./step-execution.js";
 export * from "./adapter-host-frame.js";
 export * from "./adapter-protocol.js";
 export * from "./assertion-id.js";

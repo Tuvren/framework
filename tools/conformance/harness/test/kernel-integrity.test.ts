@@ -614,6 +614,21 @@ test("portable core closure guard detects every rejected dependency class", () =
         "node-import",
       ],
       [
+        "bad-import-type-node.ts",
+        'export type X = import("node:fs").ReadStream;\n',
+        "node-import",
+      ],
+      [
+        "bad-import-type-bare.ts",
+        'export type X = import("some-package").Y;\n',
+        "bare-import",
+      ],
+      [
+        "bad-import-type-escape.ts",
+        'export type X = import("../outside.js").Y;\n',
+        "parent-escape",
+      ],
+      [
         "bad-bun.ts",
         'import { version } from "bun";\nexport const x = version;\n',
         "bun-import",
@@ -899,3 +914,40 @@ test("conformance harness sources typecheck under the tools project config", () 
   );
   expect(probeFailures, probeFailures.join("\n")).toEqual([]);
 }, 240_000);
+
+const NODE_REQUIRE_PATTERN = /require\(["']node:/u;
+const NODE_IMPORT_PATTERN = /from\s+["']node:/u;
+const BUN_IMPORT_PATTERN = /from\s+["']bun/u;
+const BUN_REQUIRE_PATTERN = /require\(["']bun/u;
+
+test("portable core entry point bundles for a platform-neutral target without host externals", async () => {
+  // P1-2 bundling proof: the portable core entry point must bundle for a
+  // platform-neutral target. `target: "browser"` rejects `node:`/`bun:`
+  // specifiers as unresolvable externals, so a successful bundle proves the
+  // transitive closure carries no host runtime dependency — the same property
+  // the import-closure probe proves statically, verified here through the
+  // module graph a real embedder would consume.
+  // biome-ignore lint/correctness/noUndeclaredVariables: Bun.build is the runtime bundler global under test
+  const result = await Bun.build({
+    entrypoints: [
+      path.join(
+        typecheckProbeRepoRoot,
+        "tools/conformance/harness/core/index.ts"
+      ),
+    ],
+    target: "browser",
+  });
+  const messages = result.logs.map((log) => `${log.level}: ${log.message}`);
+  expect(messages, messages.join("\n")).toEqual([]);
+  expect(result.success).toBe(true);
+  expect(result.outputs.length).toBeGreaterThan(0);
+  for (const output of result.outputs) {
+    const bundled = await output.text();
+    // The emitted bundle must not defer to host builtins at runtime either:
+    // no externalized node:/bun: specifier may survive in the output.
+    expect(bundled).not.toMatch(NODE_REQUIRE_PATTERN);
+    expect(bundled).not.toMatch(NODE_IMPORT_PATTERN);
+    expect(bundled).not.toMatch(BUN_IMPORT_PATTERN);
+    expect(bundled).not.toMatch(BUN_REQUIRE_PATTERN);
+  }
+}, 120_000);
