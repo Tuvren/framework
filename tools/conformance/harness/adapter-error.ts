@@ -14,14 +14,5 @@
  * limitations under the License.
  */
 
-import type { AdapterErrorEnvelope } from "../adapter-protocol/index.js";
-
-export class JsonRpcAdapterError extends Error {
-  readonly envelope: AdapterErrorEnvelope;
-
-  constructor(envelope: AdapterErrorEnvelope) {
-    super(`${envelope.code}: ${envelope.message}`);
-    this.name = "JsonRpcAdapterError";
-    this.envelope = envelope;
-  }
-}
+// biome-ignore lint/performance/noBarrelFile: compatibility facade while the portable session owns the error type
+export { JsonRpcAdapterError } from "./core/json-rpc-error.js";

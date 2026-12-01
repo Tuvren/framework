@@ -6,11 +6,14 @@ import type {
   AuthoritySource,
   SyncAuthoritySource,
 } from "./core/authority-source.js";
+import { ObservationEncodingError } from "./core/lossless-frame.js";
 import { createRepositoryAuthoritySource } from "./node-authority-source.js";
 
-export class ObservationEncodingError extends Error {
-  override name = "ObservationEncodingError";
-}
+// biome-ignore lint/performance/noBarrelFile: stable observation compatibility exports while the lossless codec lives in the portable core
+export {
+  ObservationEncodingError,
+  assertLosslessFrame,
+} from "./core/lossless-frame.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -205,74 +208,3 @@ export const validateObservation = (
   validation: ObservationEncodingValidation = repositoryObservationValidation()
 ): void =>
   validation.validateObservation(operation, observation, requireResult);
-
-const TOKEN =
-  /"(?:[^"\\]|\\[\s\S])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}[\]:,]|true|false|null/gu;
-const NONZERO_DIGIT = /[1-9]/u;
-const NUMBER =
-  /^-?(?<whole>\d+)(?:\.(?<fraction>\d+))?(?:[eE](?<exponent>[+-]?\d+))?$/u;
-
-const assertIntegerToken = (token: string): void => {
-  const number = Number(token);
-  const groups = NUMBER.exec(token)?.groups;
-  if (
-    groups === undefined ||
-    !Number.isSafeInteger(number) ||
-    Object.is(number, -0)
-  ) {
-    throw new ObservationEncodingError(
-      `noncanonical integer in adapter frame: ${token}`
-    );
-  }
-  const fraction = groups.fraction ?? "";
-  const digits = `${groups.whole}${fraction}`;
-  const places = fraction.length - Number(groups.exponent ?? "0");
-  if (places > 0 && NONZERO_DIGIT.test(digits.slice(-places))) {
-    throw new ObservationEncodingError(
-      `fractional integer in adapter frame: ${token}`
-    );
-  }
-};
-
-const recordObjectKey = (
-  keys: Set<string> | null | undefined,
-  token: string
-): void => {
-  if (keys === undefined || keys === null) {
-    return;
-  }
-  const key: unknown = JSON.parse(token);
-  if (typeof key !== "string") {
-    throw new ObservationEncodingError("invalid object key");
-  }
-  if (keys.has(key)) {
-    throw new ObservationEncodingError(
-      `duplicate object key in adapter frame: ${key}`
-    );
-  }
-  keys.add(key);
-};
-
-/** Inspect tokens before JSON.parse discards repeated keys or rounds numbers. */
-export const assertLosslessFrame = (text: string): void => {
-  const stack: (Set<string> | null)[] = [];
-  let previous = "";
-  for (const match of text.matchAll(TOKEN)) {
-    const [token] = match;
-    if (token === "{") {
-      stack.push(new Set());
-    } else if (token === "[") {
-      stack.push(null);
-    } else if (token === "}" || token === "]") {
-      stack.pop();
-    } else if (
-      token.startsWith('"') &&
-      (previous === "{" || previous === ",")
-    ) {
-      recordObjectKey(stack.at(-1), token);
-    } else if (NUMBER.test(token)) {
-      assertIntegerToken(token);
-    }
-    previous = token;
-  }
-};
