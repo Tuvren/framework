@@ -18,6 +18,11 @@ import type {
   SourceCertificateDigests,
   VerifierDigests,
 } from "../harness/core/certification-digests.js";
+import {
+  collectPacketClosureInputs,
+  collectPacketOwnedIds,
+} from "../harness/core/packet-closure.js";
+import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import { readUndetectedRegisterReferences } from "./profile.js";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -159,81 +164,25 @@ const object = (value: unknown, label: string): Record<string, unknown> => {
 const readJson = async (file: string): Promise<Record<string, unknown>> =>
   object(JSON.parse(await readFile(file, "utf8")) as unknown, file);
 
-const reference = (value: unknown, label: string): string => {
-  if (typeof value !== "string" || value.length === 0) {
-    throw new TypeError(`${label} must be a file path`);
-  }
-  return path.resolve(ROOT, value);
-};
-
-const collectPlanFixtureFiles = async (planPath: string): Promise<string[]> => {
-  const planDocument = await readJson(planPath);
-  const files: string[] = [];
-
-  for (const value of [planDocument.fixtures, planDocument.scenarios]) {
-    if (value === undefined) {
-      continue;
-    }
-    for (const fixture of Object.values(object(value, planPath))) {
-      if (typeof fixture !== "string") {
-        throw new TypeError(`${planPath} contains an invalid fixture path`);
-      }
-      files.push(path.resolve(path.dirname(planPath), fixture));
-    }
-  }
-
-  return files;
-};
+// Packet closure resolution is centralized in the portable core
+// (harness/core/packet-closure.ts) so the driver, the generator inventory,
+// and the module-backed authority source share one semantic. The mapping
+// back to host paths is exact: portable identities are normalized
+// repository-relative lexical paths, and every file these functions resolve
+// is inside the worktree. Semantics are unchanged; provenance tests and the
+// checked-in compatibility evidence pin the digest outcomes.
+const closureAuthoritySource = createRepositoryAuthoritySource();
 
 const collectPacketOwnedFiles = async (
   packetPath: string
 ): Promise<Set<string>> => {
-  const packet = await readJson(packetPath);
-  const owned = new Set<string>([path.resolve(ROOT, packetPath)]);
-
-  for (const key of [
-    "operationCatalog",
-    "negativeControlManifest",
-    "certificationProfiles",
-    "identityRecipes",
-  ] as const) {
-    if (typeof packet[key] === "string") {
-      owned.add(reference(packet[key], `${key} path`));
-    }
-  }
-
-  const registers = packet.undetectedRegisters;
-  if (
-    typeof registers === "object" &&
-    registers !== null &&
-    !Array.isArray(registers)
-  ) {
-    for (const file of Object.values(registers)) {
-      if (typeof file === "string") {
-        owned.add(reference(file, "undetected register path"));
-      }
-    }
-  }
-
-  for (const item of Array.isArray(packet.conformancePlans)
-    ? packet.conformancePlans
-    : []) {
-    const plan = object(item, packetPath);
-    const planPath = reference(plan.path, "plan path");
-    owned.add(planPath);
-    for (const fixture of await collectPlanFixtureFiles(planPath)) {
-      owned.add(fixture);
-    }
-  }
-
-  for (const item of Array.isArray(packet.authoritativeSources)
-    ? packet.authoritativeSources
-    : []) {
-    const source = object(item, packetPath);
-    owned.add(reference(source.path, "authoritative source path"));
-  }
-
-  return owned;
+  const ids = await collectPacketOwnedIds(
+    path
+      .relative(ROOT, path.resolve(ROOT, packetPath))
+      .replaceAll(path.sep, "/"),
+    closureAuthoritySource
+  );
+  return new Set([...ids].map((id) => path.resolve(ROOT, id)));
 };
 
 const AUTHORITY_PACKET_FILE_PATTERN = /(?:^|\/)authority-packet\.json$/u;
@@ -293,36 +242,23 @@ interface PacketInputFiles {
 const collectPacketInputFiles = async (
   packetPath: string
 ): Promise<PacketInputFiles> => {
-  const packet = await readJson(packetPath);
-
-  if (!Array.isArray(packet.conformancePlans)) {
-    throw new TypeError(`${packetPath} has no conformance plans`);
-  }
-
+  // The categorized closure shape (mandatory plans and catalog, conditional
+  // profiles and negative controls) is the portable core semantics; only the
+  // host-path mapping happens here.
+  const closure = await collectPacketClosureInputs(
+    [
+      path
+        .relative(ROOT, path.resolve(ROOT, packetPath))
+        .replaceAll(path.sep, "/"),
+    ],
+    closureAuthoritySource
+  );
   const files: PacketInputFiles = {
-    catalogs: [reference(packet.operationCatalog, "operation catalog")],
-    controls: [],
-    plans: [],
-    profiles: [],
+    catalogs: closure.catalogs.map((id) => path.resolve(ROOT, id)),
+    controls: closure.controls.map((id) => path.resolve(ROOT, id)),
+    plans: closure.plans.map((id) => path.resolve(ROOT, id)),
+    profiles: closure.profiles.map((id) => path.resolve(ROOT, id)),
   };
-
-  for (const item of packet.conformancePlans) {
-    const plan = object(item, packetPath);
-    files.plans.push(reference(plan.path, "plan path"));
-  }
-
-  // A temporary report-only packet declares neither certification profiles
-  // nor a negative-control manifest; only a selected packet that declares
-  // them contributes its files.
-  if (typeof packet.certificationProfiles === "string") {
-    files.profiles.push(reference(packet.certificationProfiles, "profiles"));
-  }
-
-  if (typeof packet.negativeControlManifest === "string") {
-    files.controls.push(
-      reference(packet.negativeControlManifest, "negative controls")
-    );
-  }
 
   return files;
 };

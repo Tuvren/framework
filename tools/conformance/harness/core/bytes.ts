@@ -125,3 +125,81 @@ export const bytesToBase64 = (bytes: Uint8Array): string =>
 /** RFC 4648 section 5 base64url without padding, matching Buffer's base64url encoding. */
 export const bytesToBase64Url = (bytes: Uint8Array): string =>
   encodeBase64(bytes, BASE64URL_ALPHABET, false);
+
+const base64Sextet = (character: string): number => {
+  const index = BASE64_ALPHABET.indexOf(character);
+  if (index < 0) {
+    throw new Error("expected RFC 4648 base64 alphabet characters");
+  }
+  return index;
+};
+
+/** Decode strict RFC 4648 base64, accepting canonical zero-to-two-character padding. */
+const BASE64_PADDING_PATTERN = /^=+$/u;
+
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: strict RFC 4648 canonical validation is a linear quartet walk whose branch conditions are independent rejection rules; splitting them would obscure the single-pass decoding invariant.
+export const base64ToBytes = (text: string): Uint8Array => {
+  if (text.length % 4 !== 0) {
+    throw new Error("expected base64 text length to be a multiple of four");
+  }
+  const paddingIndex = text.indexOf("=");
+  let padding = 0;
+  if (paddingIndex >= 0) {
+    padding = text.length - paddingIndex;
+    if (
+      padding > 2 ||
+      !BASE64_PADDING_PATTERN.test(text.slice(paddingIndex)) ||
+      paddingIndex < text.length - 4
+    ) {
+      throw new Error("expected base64 padding only in the final quartet");
+    }
+  }
+
+  const quartets = text.length / 4;
+  const output = new Uint8Array(quartets * 3 - padding);
+  let offset = 0;
+
+  for (let quartet = 0; quartet < quartets; quartet += 1) {
+    const index = quartet * 4;
+    const characters = text.slice(index, index + 4);
+    if (characters.includes("=") && quartet !== quartets - 1) {
+      throw new Error("expected base64 padding only in the final quartet");
+    }
+    const sextets = [...characters].map((character) =>
+      character === "=" ? 0 : base64Sextet(character)
+    );
+    if (
+      quartet === quartets - 1 &&
+      padding === 1 &&
+      (sextets[2] ?? 0) % 4 !== 0
+    ) {
+      throw new Error("expected canonical base64 zero trailing bits");
+    }
+    if (
+      quartet === quartets - 1 &&
+      padding === 2 &&
+      (sextets[1] ?? 0) % 16 !== 0
+    ) {
+      throw new Error("expected canonical base64 zero trailing bits");
+    }
+    const chunk =
+      (sextets[0] ?? 0) * 262_144 +
+      (sextets[1] ?? 0) * 4096 +
+      (sextets[2] ?? 0) * 64 +
+      (sextets[3] ?? 0);
+    if (offset < output.length) {
+      output[offset] = Math.floor(chunk / 65_536) % 256;
+      offset += 1;
+    }
+    if (offset < output.length) {
+      output[offset] = Math.floor(chunk / 256) % 256;
+      offset += 1;
+    }
+    if (offset < output.length) {
+      output[offset] = chunk % 256;
+      offset += 1;
+    }
+  }
+
+  return output;
+};
