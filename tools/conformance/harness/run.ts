@@ -53,10 +53,7 @@ import {
   controlInputProblem,
   operationInputProblem,
 } from "../plan-compiler/control-input.js";
-import type {
-  CompiledConformancePlan,
-  CompiledConformancePlanCheck,
-} from "../plan-compiler/index.js";
+import type { CompiledConformancePlan } from "../plan-compiler/index.js";
 import {
   adapterCommand,
   JsonRpcAdapterClient,
@@ -68,7 +65,11 @@ import type {
   AssertionDiagnosis,
   AssertionEvaluationDependencies,
 } from "./assertion-engine/index.js";
-import { needsServerClock, selectCheck } from "./check-selection.js";
+import { applyShard, selectChecks } from "./core/check-selection.js";
+import type { ScheduledCheck } from "./core/check-selection.js";
+
+// biome-ignore lint/performance/noBarrelFile: compatibility facade preserves the existing import path
+export { selectChecks } from "./core/check-selection.js";
 import type { createFaultActivationTracker } from "./fault-activation.js";
 import { createRepositoryAuthoritySource } from "./node-authority-source.js";
 import { validateObservation } from "./observation-encoding.js";
@@ -101,12 +102,6 @@ interface CliOptions {
     index: number;
   };
   summaryOnly: boolean;
-}
-
-interface ScheduledCheck {
-  compiledCheck: CompiledConformancePlanCheck;
-  index: number;
-  plan: CompiledConformancePlan;
 }
 
 interface RunResult {
@@ -693,115 +688,6 @@ const validateHandshakeForSelectedPlans = async (
   } finally {
     await client.shutdown();
   }
-};
-
-export const selectChecks = (
-  plans: readonly CompiledConformancePlan[],
-  manifest: AdapterManifest,
-  options: CliOptions
-): {
-  applicable: ScheduledCheck[];
-  selection: NonNullable<ConformanceEvidence["selection"]>;
-} => {
-  const adapterCapabilities = new Set(manifest.capabilities);
-  const requestedCapabilities = new Set(options.capabilities);
-  const requestedChecks = new Set(options.checks);
-  const availableCapabilities = new Set<string>();
-  const availableCheckIds = new Set<string>();
-  const applicable: ScheduledCheck[] = [];
-  const selection: { checkId: string; selected: boolean; reason?: string }[] =
-    [];
-  let index = 0;
-
-  for (const plan of [...plans].toSorted((left, right) =>
-    left.plan.planId.localeCompare(right.plan.planId)
-  )) {
-    for (const compiledCheck of [...plan.checks].toSorted((left, right) =>
-      left.check.checkId.localeCompare(right.check.checkId)
-    )) {
-      const { check } = compiledCheck;
-      availableCheckIds.add(check.checkId);
-
-      if (requestedChecks.size > 0 && !requestedChecks.has(check.checkId)) {
-        selection.push({
-          checkId: check.checkId,
-          reason: "not run: outside requested checks",
-          selected: false,
-        });
-        continue;
-      }
-
-      const requiredCapabilities = [
-        ...plan.plan.applicability.capabilities,
-        ...(check.capabilities ?? []),
-        ...(needsServerClock(check.steps) ? ["clock.backend-server"] : []),
-      ];
-
-      for (const capability of requiredCapabilities) {
-        availableCapabilities.add(capability);
-      }
-
-      const entry = selectCheck({
-        adapter: adapterCapabilities,
-        checkId: check.checkId,
-        protocolVersion: manifest.protocol.version,
-        requested: requestedCapabilities,
-        required: requiredCapabilities,
-        steps: check.steps,
-      });
-      selection.push(entry);
-      if (!entry.selected) {
-        continue;
-      }
-
-      applicable.push({
-        compiledCheck,
-        index,
-        plan,
-      });
-      index += 1;
-    }
-  }
-
-  const unknownRequestedChecks = [...requestedChecks].filter(
-    (checkId) => !availableCheckIds.has(checkId)
-  );
-
-  if (unknownRequestedChecks.length > 0) {
-    throw new Error(
-      `unknown --check value(s): ${unknownRequestedChecks.toSorted().join(", ")}`
-    );
-  }
-
-  const unknownRequestedCapabilities = [...requestedCapabilities].filter(
-    (capability) => !availableCapabilities.has(capability)
-  );
-
-  if (unknownRequestedCapabilities.length > 0) {
-    throw new Error(
-      `unknown --capability value(s): ${unknownRequestedCapabilities.toSorted().join(", ")}`
-    );
-  }
-
-  return {
-    applicable,
-    selection,
-  };
-};
-
-const applyShard = (
-  scheduled: readonly ScheduledCheck[],
-  options: CliOptions
-): ScheduledCheck[] => {
-  const { shard } = options;
-
-  if (shard === undefined) {
-    return [...scheduled];
-  }
-
-  return scheduled.filter(
-    (_entry, index) => index % shard.count === shard.index
-  );
 };
 
 interface ProfileFinding {

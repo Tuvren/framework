@@ -16,7 +16,7 @@
 
 /**
  * Driver-side inventory of the complete kernel authority closure for the one
- * generator. The inventory is consciously scoped:
+ * generator. The inventory includes:
  *
  * - every authority packet discovered under `spec/kernel/` — today the
  *   canonical kernel packet and the transitional legacy packet, whose closure
@@ -30,16 +30,19 @@
  *   composition reads them through the same authority port;
  * - the adapter-manifest schema and the adapter protocol schema, because
  *   reading adapter protocol schema documents or an adapter manifest through
- *   an authority source validates against them.
+ *   an authority source validates against them;
+ * - the remaining repository authority inputs already used by the certificate
+ *   digest, with identities from the same inventory as the filesystem driver.
  *
  * The identity-recipes path is never hardcoded here: it is resolved from the
  * packet's own `identityRecipes` reference like every other packet-owned file.
  */
 
 import { createHash } from "node:crypto";
-import { readdir } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import nodePath from "node:path";
 
+import { listRepositoryVerifierAuthorityIds } from "../certification/repository-authority-files.js";
 import {
   normalizeAuthorityId,
   resolveAuthorityReference,
@@ -65,7 +68,8 @@ export type AuthorityInventoryKind =
   | "plan"
   | "profiles"
   | "register"
-  | "schema";
+  | "schema"
+  | "verifier-authority";
 
 export interface AuthorityInventoryEntry {
   readonly byteLength: number;
@@ -81,6 +85,7 @@ export interface AuthorityInventory {
   readonly packetClosures: Readonly<Record<string, readonly string[]>>;
   readonly packetIds: Readonly<Record<string, string>>;
   readonly packets: readonly string[];
+  readonly verifierAuthorityIds: readonly string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -189,6 +194,11 @@ export async function collectAuthorityInventory(
     if (entries.has(normalized)) {
       return;
     }
+    if (!(await lstat(nodePath.resolve(root, normalized))).isFile()) {
+      throw new Error(
+        `generated authority requires a regular file: ${normalized}`
+      );
+    }
     const document = await source.readBytes(normalized);
     entries.set(normalized, {
       byteLength: document.bytes.length,
@@ -256,6 +266,14 @@ export async function collectAuthorityInventory(
   await add(ADAPTER_MANIFEST_SCHEMA_ID, "schema", "certification");
   await add(ADAPTER_PROTOCOL_SCHEMA_ID, "schema", "certification");
 
+  const verifierAuthorityIds = [
+    ...new Set(await listRepositoryVerifierAuthorityIds(root)),
+  ].toSorted();
+  for (const id of verifierAuthorityIds) {
+    const group = id.split("/").slice(0, 2).join("/");
+    await add(id, "verifier-authority", `verifier-${group}`);
+  }
+
   return {
     entries: [...entries.values()].toSorted((left, right) =>
       left.id.localeCompare(right.id)
@@ -263,5 +281,6 @@ export async function collectAuthorityInventory(
     packetClosures,
     packetIds: packetIdsByPath,
     packets: packetIds,
+    verifierAuthorityIds,
   };
 }

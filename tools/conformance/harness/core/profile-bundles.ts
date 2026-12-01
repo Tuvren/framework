@@ -16,7 +16,9 @@
 
 /** Portable profile bundle semantics: per-profile evidence scoping decisions. */
 
-import type { BundleFields } from "./certificate.js";
+import type { BundleFields, CertificateObservations } from "./certificate.js";
+import { assembleCertificate } from "./certificate.js";
+import type { CertificateDigests } from "./certification-digests.js";
 import {
   createConformanceEvidenceSummary,
   deriveConformanceRunStatus,
@@ -88,4 +90,38 @@ export const scopedEvidence = (
     status: deriveConformanceRunStatus(summary),
     summary,
   };
+};
+
+export const assembleProfileBundles = async (
+  observations: CertificateObservations,
+  profiles: readonly CertificationProfile[],
+  plans: readonly CompiledConformancePlan[],
+  evidence: ConformanceEvidence,
+  before: CertificateDigests | undefined
+): Promise<ProfileBundle[]> => {
+  const claimsByProfile = await Promise.all(
+    profiles.map((profile) => observations.readUndetectedClaims(profile))
+  );
+  // All registers are read before the shared final provenance snapshot.
+  const after =
+    before === undefined ? undefined : await observations.captureDigests();
+  const bundles: ProfileBundle[] = [];
+  for (const [index, profile] of profiles.entries()) {
+    const undetectedClaims = claimsByProfile[index];
+    if (undetectedClaims === undefined) {
+      throw new Error(`missing register for ${profile.profileId}`);
+    }
+    const scoped = scopedEvidence(profile, plans, evidence);
+    const fields = await assembleCertificate(
+      observations,
+      profile,
+      plans,
+      scoped.checkResults,
+      scoped.status,
+      before,
+      { digests: after, undetectedClaims }
+    );
+    bundles.push({ fields, evidence: scoped, profileId: profile.profileId });
+  }
+  return bundles;
 };

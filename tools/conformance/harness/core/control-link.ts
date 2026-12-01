@@ -16,8 +16,18 @@
 
 /** Portable certification control-run linkage semantics: control digests, outcome normalization, and run matching. */
 
-import type { VerifierDigests } from "./certification-digests.js";
+import type {
+  CertificateDigests,
+  VerifierDigests,
+} from "./certification-digests.js";
+import {
+  profileConditionalGroups,
+  profileSemanticAssertions,
+} from "./claim-coverage.js";
 import { sha256HexDigest } from "./digest.js";
+import type { ConformanceCheckResult } from "./evidence.js";
+import type { CompiledConformancePlan } from "./plan.js";
+import type { CertificationProfile } from "./profile.js";
 
 export interface ControlAdapterDigest {
   adapter: string;
@@ -326,4 +336,58 @@ export const matchesControlRun = async (
     validOwnReport(document.reports, expected)
     ? run.id
     : undefined;
+};
+
+export interface CertificateControlReport {
+  readonly adapter: string;
+  readonly publishedTestkit: boolean;
+  readonly readReport: () => Promise<unknown>;
+  readonly readScopedControls: (
+    profile: CertificationProfile
+  ) => Promise<readonly string[]>;
+}
+
+/** Link only a readable and verifiable report covering the applied conditional branches. */
+export const linkCertificateControlRun = async (
+  report: CertificateControlReport | undefined,
+  profile: CertificationProfile,
+  plans: readonly CompiledConformancePlan[],
+  digests: CertificateDigests,
+  results: readonly ConformanceCheckResult[]
+): Promise<string | undefined> => {
+  if (report === undefined) {
+    return undefined;
+  }
+  try {
+    const value = await report.readReport();
+    const applied = new Set(
+      results.flatMap((result) =>
+        result.assertionResults
+          .filter(
+            (assertion) =>
+              assertion.when === "applied" && assertion.status === "pass"
+          )
+          .map((assertion) => assertion.assertionId)
+      )
+    );
+    const groups = profileConditionalGroups(profile.claimIds, plans);
+    if (groups.some((group) => !group.some((id) => applied.has(id)))) {
+      return undefined;
+    }
+    const { implementation, adapterManifest, ...verifierDigests } = digests;
+    return await matchesControlRun(value, {
+      adapter: report.adapter,
+      adapterManifest,
+      implementation,
+      negativeControls: profile.negativeControls,
+      scopedControls: await report.readScopedControls(profile),
+      conditionalAssertions: groups.flat().filter((id) => applied.has(id)),
+      publishedTestkit: report.publishedTestkit,
+      semanticAssertions: profileSemanticAssertions(profile.claimIds, plans),
+      profile: profile.profileId,
+      verifierDigests,
+    });
+  } catch {
+    return undefined;
+  }
 };

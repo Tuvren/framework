@@ -23,6 +23,7 @@
  */
 
 import { expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -164,6 +165,7 @@ test("mutating an undetected register on disk fails end-to-end freshness", async
   const baseline = await generateAuthorityFiles(inventory);
   const directory = mkdtempSync(path.join(tmpdir(), "tuvren-authority-tree-"));
   try {
+    execFileSync("git", ["init", "--quiet"], { cwd: directory });
     for (const entry of inventory.entries) {
       const target = path.join(directory, entry.id);
       mkdirSync(path.dirname(target), { recursive: true });

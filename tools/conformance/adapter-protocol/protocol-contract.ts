@@ -106,7 +106,9 @@ export const createAdapterProtocolSchemaValidation = (
   );
   const manifest = adapterManifestValidator;
   const definition = (name: string): GeneratedValidator => {
-    const validate = adapterProtocolDefinitionValidators[name];
+    const validate = Object.hasOwn(adapterProtocolDefinitionValidators, name)
+      ? adapterProtocolDefinitionValidators[name]
+      : undefined;
 
     if (validate === undefined) {
       throw new Error(`adapter protocol schema has no definition ${name}`);

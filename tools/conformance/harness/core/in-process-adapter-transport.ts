@@ -18,9 +18,14 @@ import { AdapterHostFramePipeline } from "./adapter-host-frame.js";
 import type { StdioConformanceAdapter } from "./adapter-host-frame.js";
 import type {
   AdapterDefinitionValidator,
+  AdapterJsonRpcSessionOptions,
   SerializedFrameTransport,
 } from "./json-rpc-session.js";
 import { AdapterJsonRpcSession } from "./json-rpc-session.js";
+import type {
+  AdapterTranscriptMark,
+  StepExecutionClient,
+} from "./step-execution.js";
 
 /**
  * Conformance-internal serialized-frame in-process transport prototype. The
@@ -87,8 +92,40 @@ export class SerializedInProcessAdapterTransport implements SerializedFrameTrans
   }
 }
 
+class InProcessAdapterSession
+  extends AdapterJsonRpcSession
+  implements StepExecutionClient
+{
+  private readonly diagnostics: SerializedInProcessAdapterTransport;
+
+  constructor(
+    options: AdapterJsonRpcSessionOptions & {
+      transport: SerializedInProcessAdapterTransport;
+    }
+  ) {
+    super(options);
+    this.diagnostics = options.transport;
+  }
+
+  override markTranscript(): AdapterTranscriptMark {
+    return {
+      ...super.markTranscript(),
+      stderrOffset: this.diagnostics.stderr().length,
+    };
+  }
+
+  stderrSince(mark: AdapterTranscriptMark): string {
+    return this.diagnostics.stderr().slice(mark.stderrOffset);
+  }
+
+  exitStatus(): Promise<undefined> {
+    // An in-process transport has no operating-system process exit to report.
+    return Promise.resolve(undefined);
+  }
+}
+
 export interface SerializedInProcessAdapterSession {
-  readonly session: AdapterJsonRpcSession;
+  readonly session: AdapterJsonRpcSession & StepExecutionClient;
   readonly transport: SerializedInProcessAdapterTransport;
 }
 
@@ -103,7 +140,7 @@ export const createSerializedInProcessAdapterSession = (options: {
   timeoutMs?: number;
   validateDefinition: AdapterDefinitionValidator;
 }): SerializedInProcessAdapterSession => {
-  let session: AdapterJsonRpcSession | undefined;
+  let session: InProcessAdapterSession | undefined;
   const transport = new SerializedInProcessAdapterTransport(
     options.adapter,
     (line) => {
@@ -115,7 +152,7 @@ export const createSerializedInProcessAdapterSession = (options: {
       session.receiveFrame(line);
     }
   );
-  session = new AdapterJsonRpcSession({
+  session = new InProcessAdapterSession({
     ...(options.onSessionFailure === undefined
       ? {}
       : { onSessionFailure: options.onSessionFailure }),

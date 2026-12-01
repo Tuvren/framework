@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   lstat,
@@ -10,7 +9,6 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { promisify } from "node:util";
 
 import type { AdapterManifest } from "../harness/adapter-client.js";
 import type {
@@ -19,11 +17,13 @@ import type {
   VerifierDigests,
 } from "../harness/core/certification-digests.js";
 import {
-  collectPacketClosureInputs,
-  collectPacketOwnedIds,
-} from "../harness/core/packet-closure.js";
+  computeSourceVerifierDigestsFromAuthority,
+  selectSourceVerifierInputs,
+} from "../harness/core/verifier-authority.js";
+import type { VerifierAuthorityInput } from "../harness/core/verifier-authority.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
-import { readUndetectedRegisterReferences } from "./profile.js";
+import { listRepositoryVerifierAuthorityIds } from "./repository-authority-files.js";
+import { loadCertificationAuthorityInput } from "./schema-validation.js";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const HARNESS_FILE = /\.(?:ts|js|json)$/u;
@@ -154,222 +154,50 @@ const nodeModulesDigest = createDependencyDigestCache(
   path.join(ROOT, "node_modules")
 );
 
-const object = (value: unknown, label: string): Record<string, unknown> => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError(`${label} must be an object`);
-  }
-  return Object.fromEntries(Object.entries(value));
-};
-
-const readJson = async (file: string): Promise<Record<string, unknown>> =>
-  object(JSON.parse(await readFile(file, "utf8")) as unknown, file);
-
-// Packet closure resolution is centralized in the portable core
-// (harness/core/packet-closure.ts) so the driver, the generator inventory,
-// and the module-backed authority source share one semantic. The mapping
-// back to host paths is exact: portable identities are normalized
-// repository-relative lexical paths, and every file these functions resolve
-// is inside the worktree. Semantics are unchanged; provenance tests and the
-// checked-in compatibility evidence pin the digest outcomes.
 const closureAuthoritySource = createRepositoryAuthoritySource();
-
-const collectPacketOwnedFiles = async (
-  packetPath: string
-): Promise<Set<string>> => {
-  const ids = await collectPacketOwnedIds(
-    path
-      .relative(ROOT, path.resolve(ROOT, packetPath))
-      .replaceAll(path.sep, "/"),
-    closureAuthoritySource
-  );
-  return new Set([...ids].map((id) => path.resolve(ROOT, id)));
+const workspaceAuthorityIds = () => listRepositoryVerifierAuthorityIds(ROOT);
+const absolutePaths = (ids: readonly string[]): string[] =>
+  ids.map((id) => path.resolve(ROOT, id));
+const workspaceAuthorityInput: VerifierAuthorityInput = {
+  source: closureAuthoritySource,
+  listAuthorityIds: workspaceAuthorityIds,
+  loadCertificationInput: () =>
+    loadCertificationAuthorityInput(closureAuthoritySource),
+  // The host maps lexical IDs to the existing symlink-aware workspace hashing.
+  digestInputs: (ids) => digestWorkspaceInputs(absolutePaths(ids)),
 };
 
-const AUTHORITY_PACKET_FILE_PATTERN = /(?:^|\/)authority-packet\.json$/u;
-
-const unselectedTransitionalAuthorityFiles = async (
-  authorityFiles: readonly string[],
-  selectedPackets: readonly string[]
-): Promise<Set<string>> => {
-  // Legacy paths are included only when the adapter selects the packet that
-  // owns them (contracts/conformance-certification.md, digests). A packet
-  // that declares `transitionalAdapters` is a temporary packet (today the
-  // legacy kernel packet); when an adapter does not select it, global file
-  // validation must not add the packet's own files - its packet manifest,
-  // catalog, plans, and legacy-only fixtures - to that run's digests.
-  // Files shared with a selected packet stay in.
-  const selected = new Set(
-    selectedPackets.map((file) => path.resolve(ROOT, file))
+const packetIdentities = (packetPaths: readonly string[]): string[] =>
+  absolutePaths(packetPaths).map((file) =>
+    path.relative(ROOT, file).replaceAll(path.sep, "/")
   );
-  const selectedOwned = new Set<string>();
-  for (const packetPath of selected) {
-    for (const file of await collectPacketOwnedFiles(
-      path.relative(ROOT, packetPath)
-    )) {
-      selectedOwned.add(file);
-    }
-  }
-
-  const excluded = new Set<string>();
-  for (const file of authorityFiles) {
-    const relative = path.relative(ROOT, file);
-    if (!AUTHORITY_PACKET_FILE_PATTERN.test(relative)) {
-      continue;
-    }
-    if (selected.has(file)) {
-      continue;
-    }
-    const packet = await readJson(relative);
-    if (!Array.isArray(packet.transitionalAdapters)) {
-      continue;
-    }
-    for (const owned of await collectPacketOwnedFiles(relative)) {
-      if (!selectedOwned.has(owned)) {
-        excluded.add(owned);
-      }
-    }
-  }
-  return excluded;
-};
-
-interface PacketInputFiles {
-  catalogs: string[];
-  controls: string[];
-  plans: string[];
-  profiles: string[];
-}
-
-const collectPacketInputFiles = async (
-  packetPath: string
-): Promise<PacketInputFiles> => {
-  // The categorized closure shape (mandatory plans and catalog, conditional
-  // profiles and negative controls) is the portable core semantics; only the
-  // host-path mapping happens here.
-  const closure = await collectPacketClosureInputs(
-    [
-      path
-        .relative(ROOT, path.resolve(ROOT, packetPath))
-        .replaceAll(path.sep, "/"),
-    ],
-    closureAuthoritySource
-  );
-  const files: PacketInputFiles = {
-    catalogs: closure.catalogs.map((id) => path.resolve(ROOT, id)),
-    controls: closure.controls.map((id) => path.resolve(ROOT, id)),
-    plans: closure.plans.map((id) => path.resolve(ROOT, id)),
-    profiles: closure.profiles.map((id) => path.resolve(ROOT, id)),
-  };
-
-  return files;
-};
 
 export const collectSourceVerifierInputs = async (
   packetPaths: readonly string[]
 ) => {
-  const packets = packetPaths.map((packet) => path.resolve(ROOT, packet));
-  const plans: string[] = [];
-  const catalogs: string[] = [];
-  const profiles: string[] = [];
-  const controls: string[] = [];
-  const registers: string[] = [];
-  for (const packetPath of packets) {
-    registers.push(
-      ...[...(await readUndetectedRegisterReferences(packetPath)).values()].map(
-        (file) => path.resolve(ROOT, file)
-      )
-    );
-    const packetFiles = await collectPacketInputFiles(packetPath);
-    plans.push(...packetFiles.plans);
-    catalogs.push(...packetFiles.catalogs);
-    profiles.push(...packetFiles.profiles);
-    controls.push(...packetFiles.controls);
-  }
-  const fixtures: string[] = [];
-  for (const planPath of new Set(plans)) {
-    const plan = await readJson(planPath);
-    for (const value of [plan.fixtures, plan.scenarios]) {
-      if (value === undefined) {
-        continue;
-      }
-      for (const item of Object.values(object(value, planPath))) {
-        if (typeof item !== "string") {
-          throw new TypeError(`${planPath} contains an invalid fixture path`);
-        }
-        fixtures.push(path.resolve(path.dirname(planPath), item));
-      }
-    }
-  }
-  const { stdout } = await promisify(execFile)(
-    "git",
-    [
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "-z",
-      "--",
-      "spec",
-      "tools/schemas",
-      "tools/conformance/adapter-protocol/*.schema.json",
-      "tools/conformance/certification/certified-projects.json",
-    ],
-    { cwd: ROOT, maxBuffer: 16 * 1024 * 1024 }
+  const inputs = await selectSourceVerifierInputs(
+    packetIdentities(packetPaths),
+    workspaceAuthorityInput
   );
-  const trackedAuthorityFiles = stdout
-    .split("\0")
-    .filter(Boolean)
-    .map((file) => path.join(ROOT, file));
-  const excluded = await unselectedTransitionalAuthorityFiles(
-    trackedAuthorityFiles,
-    packets
-  );
-  const authority = trackedAuthorityFiles.filter((file) => !excluded.has(file));
   return {
-    authority,
-    packets,
-    plans,
-    catalogs,
-    profiles,
-    controls,
-    fixtures,
-    registers,
+    authority: absolutePaths(inputs.authority),
+    packets: absolutePaths(inputs.packets),
+    plans: absolutePaths(inputs.plans),
+    catalogs: absolutePaths(inputs.catalogs),
+    profiles: absolutePaths(inputs.profiles),
+    controls: absolutePaths(inputs.controls),
+    fixtures: absolutePaths(inputs.fixtures),
+    registers: absolutePaths(inputs.registers),
   };
 };
 
 export const computeSourceVerifierDigests = async (
   packetPaths: readonly string[]
-): Promise<Omit<VerifierDigests, "harness">> => {
-  const {
-    authority,
-    packets,
-    plans,
-    catalogs,
-    profiles,
-    controls,
-    fixtures,
-    registers,
-  } = await collectSourceVerifierInputs(packetPaths);
-  return {
-    packet: await digestWorkspaceInputs(packets),
-    plans: await digestWorkspaceInputs(plans),
-    catalogs: await digestWorkspaceInputs(catalogs),
-    fixtures: await digestWorkspaceInputs(fixtures),
-    profiles: await digestWorkspaceInputs(profiles),
-    controls: await digestWorkspaceInputs(controls),
-    verifierAuthority: await digestVerifierAuthority(
-      [
-        ...authority,
-        ...packets,
-        ...plans,
-        ...catalogs,
-        ...profiles,
-        ...controls,
-        ...fixtures,
-      ],
-      registers
-    ),
-  };
-};
+): Promise<Omit<VerifierDigests, "harness">> =>
+  computeSourceVerifierDigestsFromAuthority(
+    packetIdentities(packetPaths),
+    workspaceAuthorityInput
+  );
 
 export const computeVerifierDigests = async (
   packetPaths: readonly string[]

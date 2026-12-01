@@ -18,48 +18,14 @@ import type {
   AuthoritySource,
   SyncAuthoritySource,
 } from "../harness/core/authority-source.js";
-import {
-  CONTROL_INPUT_ENCODING_SCHEMA_PATH,
-  createControlInputValidationWithCompiler,
-} from "../harness/core/control-input.js";
-import type {
-  ControlInputSchemaCompiler,
-  ControlInputValidation,
-} from "../harness/core/control-input.js";
-import { precompiledSchemaKeys } from "../harness/generated/validators/index.js";
+import { CONTROL_INPUT_ENCODING_SCHEMA_PATH } from "../harness/core/control-input.js";
+import type { ControlInputValidation } from "../harness/core/control-input.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
-import {
-  assertPrecompiledAuthoritySchema,
-  precompiledControlInputValidator,
-  precompiledErrorsText,
-} from "../harness/precompiled-validators.js";
+import { createControlInputValidation } from "../harness/precompiled-control-input.js";
 import type { CatalogOperation } from "./certification-rules.js";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Create control-input validation without touching the filesystem. */
-export const createControlInputValidation = (
-  encoding: unknown
-): ControlInputValidation => {
-  if (!isRecord(encoding)) {
-    throw new Error("invalid observation encoding schema");
-  }
-  assertPrecompiledAuthoritySchema(
-    encoding,
-    precompiledSchemaKeys.encodingSchema,
-    "tools/schemas/conformance-observation-encoding.schema.json"
-  );
-
-  const compiler: ControlInputSchemaCompiler = {
-    compile: (schema) => precompiledControlInputValidator(schema),
-    errorsText: (errors) =>
-      precompiledErrorsText(
-        errors as readonly { instancePath?: string; message?: string }[] | null
-      ),
-  };
-  return createControlInputValidationWithCompiler(encoding, compiler);
-};
+// biome-ignore lint/performance/noBarrelFile: compatibility facade preserves the existing import path
+export { createControlInputValidation } from "../harness/precompiled-control-input.js";
 
 /** Load control-input validation through an authority port. */
 export const readControlInputValidation = async (
@@ -110,7 +76,6 @@ export const controlInputProblem = (
     projected
   );
 
-// biome-ignore lint/performance/noBarrelFile: compatibility facade re-exporting portable-core semantics at the stable legacy import path
 export {
   CONTROL_INPUT_ENCODING_SCHEMA_PATH,
   controlConsumesInstance,

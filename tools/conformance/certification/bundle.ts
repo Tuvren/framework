@@ -12,16 +12,12 @@ import type {
   ConformanceRunStatus,
 } from "../../scripts/lib/conformance-contract.js";
 import type { AdapterManifest } from "../harness/adapter-client.js";
+import { linkCertificateControlRun } from "../harness/core/control-link.js";
+import type { CertificateControlReport } from "../harness/core/control-link.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import { readAdapterManifest } from "../harness/run-plans.js";
-import {
-  profileConditionalGroups,
-  profileSemanticAssertions,
-} from "../meta-conformance/claim-coverage.js";
 import type { CompiledConformancePlan } from "../plan-compiler/index.js";
-import { matchesControlRun } from "./control-link.js";
 import {
-  assertUndetectedClaimsMatch,
   readProfileScopedControls,
   readProfileUndetectedClaims,
 } from "./profile.js";
@@ -31,23 +27,21 @@ import type { CertificateDigests } from "./provenance.js";
 import type { CertificationAuthorityInput } from "./schema-validation.js";
 import { loadCertificationAuthorityInput } from "./schema-validation.js";
 
-interface RunOptions {
+export interface CertificateRunOptions extends CertificateSelection {
   adapter: string;
   controlReport?: string;
-  capabilities: readonly string[];
-  checks: readonly string[];
-  packets: readonly string[];
-  plans: readonly string[];
-  shard?: unknown;
   publishedTestkit?: boolean;
 }
 
 import {
   backendKindForStorage,
-  certificateComplete,
+  assembleCertificate,
+  captureCertificateBefore,
 } from "../harness/core/certificate.js";
 import type {
   BundleFields,
+  CertificateObservations,
+  CertificateSelection,
   CertificateSnapshot,
 } from "../harness/core/certificate.js";
 
@@ -65,22 +59,16 @@ const certificationInput = async (
   input ?? (await loadCertificationAuthorityInput(repositoryAuthoritySource));
 
 export const beginCertificate = async (
-  options: RunOptions,
+  options: CertificateRunOptions,
   manifest: AdapterManifest,
   profiles: readonly CertificationProfile[]
-): Promise<CertificateDigests | undefined> => {
-  const unfiltered =
-    options.checks.length === 0 &&
-    options.capabilities.length === 0 &&
-    options.packets.length === 0 &&
-    options.plans.length === 0 &&
-    options.shard === undefined;
-  return options.controlReport !== undefined &&
-    unfiltered &&
-    profiles.length > 0
-    ? await computeCertificateDigests(manifest, options.adapter)
-    : undefined;
-};
+): Promise<CertificateDigests | undefined> =>
+  captureCertificateBefore(
+    options,
+    options.controlReport !== undefined,
+    profiles,
+    () => computeCertificateDigests(manifest, options.adapter)
+  );
 
 const certificationEnvironment = async (
   manifest: AdapterManifest,
@@ -182,63 +170,60 @@ const certificationEnvironment = async (
   };
 };
 
-const controlRun = async (
-  options: RunOptions,
-  profile: CertificationProfile,
-  plans: readonly CompiledConformancePlan[],
-  digests: CertificateDigests,
-  results: readonly ConformanceCheckResult[],
+const repositoryControlReport = (
+  options: CertificateRunOptions,
   authority?: CertificationAuthorityInput
-): Promise<string | undefined> => {
-  if (options.controlReport === undefined) {
+): CertificateControlReport | undefined => {
+  const reportPath = options.controlReport;
+  if (reportPath === undefined) {
     return undefined;
   }
-  try {
-    const input = await certificationInput(authority);
-    const value: unknown = JSON.parse(
-      await readFile(path.resolve(ROOT, options.controlReport), "utf8")
-    );
-    const applied = new Set(
-      results.flatMap((result) =>
-        result.assertionResults
-          .filter(
-            (assertion) =>
-              assertion.when === "applied" && assertion.status === "pass"
-          )
-          .map((assertion) => assertion.assertionId)
-      )
-    );
-    const groups = profileConditionalGroups(profile.claimIds, plans);
-    if (groups.some((group) => !group.some((id) => applied.has(id)))) {
-      return undefined;
-    }
-    const { implementation, adapterManifest, ...verifierDigests } = digests;
-    // The await must stay inside the try: matchesControlRun digests through
-    // WebCrypto, and a rejection escaping the try bypasses the catch that
-    // treats an unreadable or unverifiable control report as absent.
-    return await matchesControlRun(value, {
-      adapter: path.relative(ROOT, path.resolve(ROOT, options.adapter)),
-      adapterManifest,
-      implementation,
-      negativeControls: profile.negativeControls,
-      scopedControls: await readProfileScopedControls(
+  return {
+    adapter: path.relative(ROOT, path.resolve(ROOT, options.adapter)),
+    publishedTestkit: options.publishedTestkit === true,
+    readReport: async () => {
+      await certificationInput(authority);
+      return JSON.parse(
+        await readFile(path.resolve(ROOT, reportPath), "utf8")
+      ) as unknown;
+    },
+    readScopedControls: async (profile) => {
+      const input = await certificationInput(authority);
+      return readProfileScopedControls(
         await readAdapterManifest(options.adapter, input.source),
         profile,
         input
-      ),
-      conditionalAssertions: groups.flat().filter((id) => applied.has(id)),
-      publishedTestkit: options.publishedTestkit === true,
-      semanticAssertions: profileSemanticAssertions(profile.claimIds, plans),
-      profile: profile.profileId,
-      verifierDigests,
-    });
-  } catch {
-    return undefined;
-  }
+      );
+    },
+  };
 };
 
+export const repositoryCertificateObservations = (
+  options: CertificateRunOptions,
+  manifest: AdapterManifest,
+  authority?: CertificationAuthorityInput
+): CertificateObservations => ({
+  captureDigests: () => computeCertificateDigests(manifest, options.adapter),
+  readEnvironment: (results) => certificationEnvironment(manifest, results),
+  readUndetectedClaims: (profile) =>
+    readProfileUndetectedClaims(
+      options.packets.length > 0 ? options.packets : manifest.authorityPackets,
+      profile,
+      authority
+    ),
+  findControlRun: (profile, plans, digests, results) =>
+    linkCertificateControlRun(
+      repositoryControlReport(options, authority),
+      profile,
+      plans,
+      digests,
+      results
+    ),
+  publishedTestkit: options.publishedTestkit === true,
+});
+
 export const finishCertificate = async (
-  options: RunOptions,
+  options: CertificateRunOptions,
   manifest: AdapterManifest,
   profile: CertificationProfile | undefined,
   plans: readonly CompiledConformancePlan[],
@@ -247,75 +232,16 @@ export const finishCertificate = async (
   before: CertificateDigests | undefined,
   snapshotAfter?: CertificateSnapshot,
   authority?: CertificationAuthorityInput
-): Promise<BundleFields> => {
-  if (profile === undefined) {
-    return {};
-  }
-  const undetectedClaims = await readProfileUndetectedClaims(
-    options.packets.length > 0 ? options.packets : manifest.authorityPackets,
-    profile,
-    authority
-  );
-  if (snapshotAfter !== undefined) {
-    assertUndetectedClaimsMatch(
-      snapshotAfter.undetectedClaims,
-      undetectedClaims,
-      profile.profileId
-    );
-  }
-  const incomplete = {
-    undetectedClaims,
-    certificate: {
-      complete: false,
-      profile: profile.profileId,
-      status: "uncertified" as const,
-    },
-  };
-  if (before === undefined) {
-    return incomplete;
-  }
-  const after =
-    snapshotAfter?.digests ??
-    (await computeCertificateDigests(manifest, options.adapter));
-  const environment = await certificationEnvironment(manifest, results);
-  if (JSON.stringify(before) !== JSON.stringify(after)) {
-    return { ...incomplete, environment };
-  }
-  const negativeControlRunId = await controlRun(
-    options,
+): Promise<BundleFields> =>
+  assembleCertificate(
+    repositoryCertificateObservations(options, manifest, authority),
     profile,
     plans,
-    after,
-    results,
-    authority
-  );
-  const complete = certificateComplete({
-    environment,
-    negativeControlRunId,
-    plans,
-    profile,
     results,
     status,
-  });
-  return {
-    undetectedClaims,
-    certificate: {
-      complete,
-      profile: profile.profileId,
-      status: complete ? ("certified" as const) : ("uncertified" as const),
-    },
-    digests: after,
-    environment,
-    ...(negativeControlRunId === undefined
-      ? {}
-      : {
-          negativeControlRunId,
-          ...(options.publishedTestkit === true
-            ? { controlRunExecution: "in-process" as const }
-            : {}),
-        }),
-  };
-};
+    before,
+    snapshotAfter
+  );
 
 export type {
   BundleFields,

@@ -21,7 +21,7 @@
  * adapter lanes: byte-exact canonical data, per-file canonical digests,
  * certificate digest categories computed through both sources and through the
  * pinned driver digest implementation, selected undetected-register digests,
- * aggregate selected-closure digests, plan loading and check selection,
+ * the actual certificate verifierAuthority field, plan loading and check selection,
  * certification profile semantics, negative-control manifest reading,
  * packet-resolved assertion dependency identity, adapter protocol schema
  * reading, sync/async rejection parity, and legacy-packet
@@ -33,19 +33,27 @@
 import { expect, test } from "bun:test";
 import path from "node:path";
 
+import compatibilityMatrix from "../../../reports/compatibility/compatibility-matrix.json";
 import { readAdapterProtocolSchemaDocuments } from "../adapter-protocol/protocol-contract.js";
 import {
   collectSourceVerifierInputs,
   computeSourceVerifierDigests,
   digestWorkspaceInputs,
 } from "../certification/provenance.js";
+import { listRepositoryVerifierAuthorityIds } from "../certification/repository-authority-files.js";
 import { loadCertificationAuthorityInput } from "../certification/schema-validation.js";
 import { loadPacketAssertionDependencies } from "../harness/assertion-dependencies.js";
 import {
   createMemoryAuthoritySource,
   normalizeAuthorityId,
 } from "../harness/core/authority-source.js";
+import type { AuthoritySource } from "../harness/core/authority-source.js";
 import { bytesEqual } from "../harness/core/bytes.js";
+import {
+  assembleCertificate,
+  captureCertificateBefore,
+} from "../harness/core/certificate.js";
+import { selectChecks as selectChecksCore } from "../harness/core/check-selection.js";
 import { sha256HexDigest } from "../harness/core/digest.js";
 import {
   collectPacketClosureInputs,
@@ -54,23 +62,36 @@ import {
   readVerifierInputEntries,
 } from "../harness/core/packet-closure.js";
 import {
+  type CertificationProfile,
   readClaimedProfiles,
   readProfileAuthority,
   readProfileScopedControls,
   readProfileUndetectedClaims,
 } from "../harness/core/profile.js";
+import type { RunPlanSelection } from "../harness/core/run-plans.js";
+import {
+  listAuthorityPackets,
+  readPlansFromAuthority,
+} from "../harness/core/run-plans.js";
+import { computeSourceVerifierDigestsFromAuthority } from "../harness/core/verifier-authority.js";
 import {
   canonicalAuthorityDigests,
   generatedAuthorityDocuments,
   generatedAuthorityInventory,
   transitionalKernelAuthority,
 } from "../harness/generated/authority/index.js";
-import { createModuleAuthoritySource } from "../harness/module-authority-source.js";
+import {
+  createModuleAuthoritySource,
+  createModuleVerifierAuthority,
+} from "../harness/module-authority-source.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
+import { createControlInputValidation } from "../harness/precompiled-control-input.js";
+import { conformancePlanValidatorForAuthority } from "../harness/precompiled-plan.js";
 import { readAdapterManifest, readPlans } from "../harness/run-plans.js";
 import { selectChecks } from "../harness/run.js";
 import { readNegativeControlManifestFromAuthority } from "./negative-controls.js";
 
+const SHA_256 = /^[a-f0-9]{64}$/u;
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const LEGACY_PACKET = "spec/kernel/legacy/authority-packet.json";
 const CANONICAL_PACKET = "spec/kernel/authority-packet.json";
@@ -124,6 +145,78 @@ const filesystemDigest = async (ids: readonly string[]): Promise<string> =>
 const driverDigest = async (ids: readonly string[]): Promise<string> =>
   digestWorkspaceInputs(ids.map((id) => path.resolve(ROOT, id)));
 
+const emptySelection = {
+  capabilities: [],
+  checks: [],
+  packets: [],
+  plans: [],
+} as const;
+
+const readModulePlans = async (
+  manifest: Awaited<ReturnType<typeof readAdapterManifest>>,
+  options: RunPlanSelection = emptySelection,
+  source: AuthoritySource = moduleSource
+) =>
+  readPlansFromAuthority(
+    manifest,
+    options,
+    await loadCertificationAuthorityInput(source),
+    {
+      compileValidator: conformancePlanValidatorForAuthority,
+      createControlInputValidation,
+      findAuthorityPackets: () => listAuthorityPackets(source),
+    }
+  );
+
+const certificateVerifierAuthority = async (
+  packets: readonly string[],
+  profile: CertificationProfile,
+  source: AuthoritySource,
+  digests: () => ReturnType<typeof computeSourceVerifierDigests>
+): Promise<string | undefined> => {
+  const input = await loadCertificationAuthorityInput(source);
+  const observations = {
+    captureDigests: async () => ({
+      harness: "test-harness",
+      ...(await digests()),
+      implementation: "test-implementation",
+      adapterManifest: "test-manifest",
+    }),
+    readUndetectedClaims: (profile: CertificationProfile) =>
+      readProfileUndetectedClaims(packets, profile, input),
+    readEnvironment: async () => undefined,
+    findControlRun: async () => undefined,
+    publishedTestkit: false,
+  };
+  const before = await captureCertificateBefore(
+    emptySelection,
+    true,
+    [profile],
+    observations.captureDigests
+  );
+  const fields = await assembleCertificate(
+    observations,
+    profile,
+    [],
+    [],
+    "pass",
+    before
+  );
+  return fields.digests?.verifierAuthority;
+};
+
+const kernelProfiles = async (): Promise<readonly CertificationProfile[]> => {
+  const authority = await readProfileAuthority(
+    [CANONICAL_PACKET],
+    await loadCertificationAuthorityInput(moduleSource)
+  );
+  const profiles = authority.get("tuvren.kernel.protocol");
+  if (profiles === undefined) {
+    throw new Error("missing canonical kernel profiles");
+  }
+  return profiles;
+};
+
 test("generated authority documents are byte-exact and carry true canonical digests", async () => {
   expect(generatedAuthorityDocuments.length).toBeGreaterThan(0);
   const mismatches: string[] = [];
@@ -148,11 +241,20 @@ test("generated authority documents are byte-exact and carry true canonical dige
     }
   }
   expect(mismatches).toEqual([]);
-  // The inventory is the complete kernel closure: canonical packet closure,
-  // legacy packet closure, certification schemas, and the adapter protocol
-  // and manifest schemas.
-  expect(generatedAuthorityDocuments.length).toBe(89);
-  expect(generatedAuthorityInventory.fileCount).toBe(89);
+  const repositoryIds = sortedIds(
+    await listRepositoryVerifierAuthorityIds(ROOT)
+  );
+  expect(generatedAuthorityInventory.verifierAuthorityIds).toEqual(
+    repositoryIds
+  );
+  const expectedIds = sortedIds([
+    ...repositoryIds,
+    ...Object.values(generatedAuthorityInventory.packetClosures).flat(),
+  ]);
+  expect(
+    sortedIds(generatedAuthorityDocuments.map((document) => document.id))
+  ).toEqual(expectedIds);
+  expect(generatedAuthorityInventory.fileCount).toBe(expectedIds.length);
   // Transitional packet semantic exports expose the legacy catalog and plans
   // for adapters selecting the transitional packet.
   const legacy = transitionalKernelAuthority["tuvren.kernel.legacy"];
@@ -360,30 +462,44 @@ test("digest and input-set equality holds for every kernel lane selection", asyn
       ).toBe(selectsLegacy);
     }
 
-    // Aggregate selected-closure digest equality: the union of every
-    // categorized closure input — authoritative sources, catalog, controls,
-    // fixtures, identity recipes, owned files, packets, plans, profiles, and
-    // the selected undetected registers — frames to the same canonical digest
-    // whether the bytes come from generated modules or the filesystem.
-    const selectedClosureIds = sortedIds([
-      ...moduleClosure.authoritativeSources,
-      ...moduleClosure.catalogs,
-      ...moduleClosure.controls,
-      ...moduleClosure.fixtures,
-      ...moduleClosure.identityRecipes,
-      ...moduleClosure.owned,
-      ...moduleClosure.packets,
-      ...moduleClosure.plans,
-      ...moduleClosure.profiles,
-      ...moduleClosure.registers,
-    ]);
-    expect(selectedClosureIds.length).toBeGreaterThan(0);
-    const moduleClosureDigest = await moduleDigest(selectedClosureIds);
-    const filesystemClosureDigest = await filesystemDigest(selectedClosureIds);
-    expect(
-      moduleClosureDigest,
-      `${manifestPath} aggregate selected-closure digest`
-    ).toBe(filesystemClosureDigest);
+    const moduleDigests = await computeSourceVerifierDigestsFromAuthority(
+      packets,
+      createModuleVerifierAuthority(moduleSource)
+    );
+    expect(moduleDigests).toEqual(digests);
+    const historical = compatibilityMatrix.certificates.find(
+      (entry) => entry.implementationId === "typescript-kernel-memory"
+    )?.digests.verifierAuthority;
+    if (!selectsLegacy) {
+      if (historical === undefined) {
+        throw new Error(
+          "compatibility ledger is missing kernel memory provenance"
+        );
+      }
+      expect(historical).toMatch(SHA_256);
+      expect(moduleDigests.verifierAuthority).toBe(historical);
+    }
+    for (const profile of await kernelProfiles()) {
+      const [fromModule, fromFilesystem] = await Promise.all([
+        certificateVerifierAuthority(
+          packets,
+          profile,
+          moduleSource,
+          async () => moduleDigests
+        ),
+        certificateVerifierAuthority(
+          packets,
+          profile,
+          filesystemSource,
+          async () => digests
+        ),
+      ]);
+      expect(
+        fromModule,
+        `${manifestPath} ${profile.profileId} certificate`
+      ).toBe(digests.verifierAuthority);
+      expect(fromFilesystem).toBe(fromModule);
+    }
 
     perLane[manifestPath] = {
       categories: Object.fromEntries(
@@ -391,7 +507,7 @@ test("digest and input-set equality holds for every kernel lane selection", asyn
       ),
       legacyOnlyFiles: selectsLegacy ? "all-30-present" : "all-30-absent",
       registers: sortedIds(driverIds.registers).length,
-      selectedClosureDigest: moduleClosureDigest,
+      verifierAuthority: moduleDigests.verifierAuthority,
       selectsLegacy,
     };
   }
@@ -476,14 +592,10 @@ test("non-selecting lane digests are invariant to corrupted unselected legacy au
   });
   const corruptedSource = createModuleAuthoritySource(corruptedDocuments);
 
-  const perLane: Record<string, unknown> = {};
   for (const manifestPath of KERNEL_LANES) {
     const manifest = await readAdapterManifest(manifestPath);
     const selectsLegacy = manifest.authorityPackets.includes(LEGACY_PACKET);
 
-    // Input-set construction through the corrupted source is identical for
-    // every lane: closure walks parse the same JSON, so behavioral difference
-    // is exact-byte dependence, not structure.
     const pristineClosure = await collectPacketClosureInputs(
       manifest.authorityPackets,
       moduleSource
@@ -499,30 +611,41 @@ test("non-selecting lane digests are invariant to corrupted unselected legacy au
       sortedIds(pristineClosure.registers)
     );
 
-    const closureIds = sortedIds([
-      ...pristineClosure.owned,
-      ...pristineClosure.registers,
-    ]);
-    const pristineDigest = await moduleDigest(closureIds);
-    const corruptedDigest = await digestVerifierInputEntries(
-      await readVerifierInputEntries(corruptedSource, closureIds)
+    const profile = (await kernelProfiles())[0];
+    if (profile === undefined) {
+      throw new Error("missing kernel profile");
+    }
+    const baseline = await computeSourceVerifierDigests(
+      manifest.authorityPackets
     );
+    const pristineDigest = await certificateVerifierAuthority(
+      manifest.authorityPackets,
+      profile,
+      moduleSource,
+      () =>
+        computeSourceVerifierDigestsFromAuthority(
+          manifest.authorityPackets,
+          createModuleVerifierAuthority(moduleSource)
+        )
+    );
+    const corruptedDigest = await certificateVerifierAuthority(
+      manifest.authorityPackets,
+      profile,
+      corruptedSource,
+      () =>
+        computeSourceVerifierDigestsFromAuthority(
+          manifest.authorityPackets,
+          createModuleVerifierAuthority(corruptedSource)
+        )
+    );
+    expect(pristineDigest).toBe(baseline.verifierAuthority);
+    expect(corruptedDigest).toMatch(SHA_256);
     if (selectsLegacy) {
-      // Selecting lanes frame legacy bytes into their run inputs: corruption
-      // provably moves the aggregate selected-closure digest.
       expect(corruptedDigest).not.toBe(pristineDigest);
     } else {
-      // Non-selecting lanes never read unselected legacy bytes: even total
-      // corruption of all 30 files leaves input construction and the
-      // aggregate selected-closure digest bit-invariant.
       expect(corruptedDigest).toBe(pristineDigest);
     }
-    perLane[manifestPath] = {
-      invariantToCorruptedLegacy: !selectsLegacy,
-      selectsLegacy,
-    };
   }
-  console.log(JSON.stringify({ corruptedLegacyInvariance: perLane }));
 }, 300_000);
 
 test("adapter protocol schema documents read through the module source match the filesystem", async () => {
@@ -680,7 +803,6 @@ test("certification profile semantics agree across sources for every kernel prof
 }, 300_000);
 
 test("plan loading and check selection agree across sources for every lane and kernel profile", async () => {
-  const moduleInput = await loadCertificationAuthorityInput(moduleSource);
   const filesystemInput =
     await loadCertificationAuthorityInput(filesystemSource);
 
@@ -690,7 +812,6 @@ test("plan loading and check selection agree across sources for every lane and k
       fixtures: [...plan.fixtures.keys()].toSorted(),
       packetId: plan.plan.packetId,
       planId: plan.plan.planId,
-      planTextSha256: undefined as unknown,
       planVersion: plan.plan.planVersion,
       scenarios: [...plan.scenarios.keys()].toSorted(),
     }));
@@ -700,7 +821,7 @@ test("plan loading and check selection agree across sources for every lane and k
   ) => {
     const options = { packets: [], plans: [] } as const;
     const [modulePlans, filesystemPlans] = await Promise.all([
-      readPlans(manifest, { ...options }, moduleInput),
+      readModulePlans(manifest),
       readPlans(manifest, { ...options }, filesystemInput),
     ]);
     return { filesystemPlans, modulePlans };
@@ -711,25 +832,18 @@ test("plan loading and check selection agree across sources for every lane and k
     const manifest = await readAdapterManifest(manifestPath);
     const { filesystemPlans, modulePlans } = await loadBoth(manifest);
     expect(planShape(modulePlans)).toEqual(planShape(filesystemPlans));
-    // Plan content equality is byte-level, not just structural: every plan in
-    // the selection closure is inventory data already proven byte-exact, and
-    // the compiled plan document text must parse identically.
     expect(modulePlans.length).toBe(filesystemPlans.length);
     expect(modulePlans.length).toBeGreaterThan(0);
 
-    const cliOptions = {
-      capabilities: [],
-      checks: [],
-    };
-    const moduleSelection = selectChecks(
+    const moduleSelection = selectChecksCore(
       modulePlans,
       manifest,
-      cliOptions as never
+      emptySelection
     );
     const filesystemSelection = selectChecks(
       filesystemPlans,
       manifest,
-      cliOptions as never
+      emptySelection
     );
     expect(moduleSelection.selection).toEqual(filesystemSelection.selection);
     expect(
@@ -768,16 +882,15 @@ test("plan loading and check selection agree across sources for every lane and k
       profiles: [profile.profileId],
     };
     const { filesystemPlans, modulePlans } = await loadBoth(manifest);
-    const cliOptions = { capabilities: [], checks: [] };
-    const moduleSelection = selectChecks(
+    const moduleSelection = selectChecksCore(
       modulePlans,
       manifest,
-      cliOptions as never
+      emptySelection
     );
     const filesystemSelection = selectChecks(
       filesystemPlans,
       manifest,
-      cliOptions as never
+      emptySelection
     );
     expect(moduleSelection.selection).toEqual(filesystemSelection.selection);
     selections[`profile:${profileId}`] = moduleSelection.selection.filter(
@@ -804,4 +917,83 @@ test("a mutated module byte provably changes canonical and framed digests", asyn
     { bytes: mutated, id: document.id },
   ]);
   expect(drifted).not.toBe(original);
+});
+
+test("portable plan admission diagnoses an enforcing syscall when its catalog was not selected", async () => {
+  const planId = "missing-catalog";
+  const packetId = "tuvren.kernel.protocol";
+  const fixturePath = "missing-catalog.json";
+  const plan = {
+    planId,
+    packetId,
+    planVersion: "0.1.0",
+    applicability: { capabilities: ["probe"] },
+    checks: [
+      {
+        checkId: "missing.catalog",
+        operation: "kernel.store.has",
+        steps: [
+          {
+            stepId: "read",
+            operation: "kernel.store.has",
+            arguments: { hash: "0".repeat(64) },
+          },
+        ],
+        assertions: [{ kind: "resultField", field: "$", equals: "ok" }],
+      },
+    ],
+  };
+  const source = createMemoryAuthoritySource({
+    ...Object.fromEntries(
+      generatedAuthorityDocuments.map((document) => [
+        document.id,
+        document.bytes,
+      ])
+    ),
+    [fixturePath]: JSON.stringify(plan),
+  });
+  const manifest = await readAdapterManifest(KERNEL_LANES[0]);
+  await expect(
+    readModulePlans(
+      { ...manifest, authorityPackets: [] },
+      { ...emptySelection, plans: [fixturePath] },
+      source
+    )
+  ).rejects.toThrow(
+    `verification: enforcing plan ${planId} requires the operation catalog for packet ${packetId}; load its authority packet`
+  );
+});
+
+test("a selected undetected-register byte changes the portable certificate verifierAuthority", async () => {
+  const profile = (await kernelProfiles())[0];
+  const register = generatedAuthorityInventory.kernelUndetectedRegisters.at(0);
+  if (profile === undefined || register === undefined) {
+    throw new Error("missing kernel profile or register");
+  }
+  const mutatedSource = createModuleAuthoritySource(
+    generatedAuthorityDocuments.map((document) => {
+      if (document.id !== register) {
+        return document;
+      }
+      const bytes = new Uint8Array(document.bytes.length + 1);
+      bytes.set(document.bytes);
+      bytes[document.bytes.length] = 0x20;
+      return { ...document, bytes };
+    })
+  );
+  const packets = [CANONICAL_PACKET];
+  const fields = await certificateVerifierAuthority(
+    packets,
+    profile,
+    mutatedSource,
+    () =>
+      computeSourceVerifierDigestsFromAuthority(
+        packets,
+        createModuleVerifierAuthority(mutatedSource)
+      )
+  );
+  expect(fields).toMatch(SHA_256);
+  expect(fields).not.toBe(
+    (await computeSourceVerifierDigests(packets)).verifierAuthority
+  );
 });

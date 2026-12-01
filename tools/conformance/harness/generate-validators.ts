@@ -877,7 +877,7 @@ const buildAuthorityIndex = (
 
   return `${HEADER}${imports}
 import { base64ToBytes } from "../../core/bytes.js";
-import { utf8Decode } from "../../core/text.js";
+import { utf8DecodeLexical } from "../../core/text.js";
 
 /** One byte-exact generated authority document with canonical digest metadata. */
 export interface GeneratedAuthorityDocument {
@@ -905,7 +905,7 @@ const decode = (entry: GeneratedAuthorityEntryData): GeneratedAuthorityDocument 
   if (bytes.length !== entry.byteLength) {
     throw new Error(\`generated authority length mismatch for \${entry.id}\`);
   }
-  const text = utf8Decode(bytes);
+  const text = utf8DecodeLexical(bytes);
   return {
     byteLength: entry.byteLength,
     bytes,
@@ -964,6 +964,7 @@ export const generatedAuthorityInventory = ${JSON.stringify(
       kernelUndetectedRegisters: registerIds,
       packetClosures: inventory.packetClosures,
       packets: inventory.packets,
+      verifierAuthorityIds: inventory.verifierAuthorityIds,
       totalBytes: inventory.entries.reduce(
         (total, entry) => total + entry.byteLength,
         0

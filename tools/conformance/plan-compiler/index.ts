@@ -20,7 +20,6 @@ import nodePath from "node:path";
 import type { AuthorityTextDocument } from "../harness/core/authority-source.js";
 import type {
   CompiledConformancePlan,
-  ConformancePlan,
   ConformancePlanSchemaValidator,
   LoadConformancePlanFromAuthorityOptions,
 } from "../harness/core/plan.js";
@@ -28,72 +27,25 @@ import {
   PLAN_SCHEMA_AUTHORITY_ID,
   loadConformancePlanFromAuthority as loadConformancePlanFromAuthorityCore,
 } from "../harness/core/plan.js";
-import {
-  conformancePlanValidator as precompiledConformancePlanValidator,
-  precompiledSchemaKeys,
-} from "../harness/generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
 import {
-  assertPrecompiledAuthoritySchema,
-  precompiledTypeValidator,
-} from "../harness/precompiled-validators.js";
+  conformancePlanValidatorForAuthority,
+  createConformancePlanValidator as createPrecompiledPlanValidator,
+} from "../harness/precompiled-plan.js";
 
 const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
 const SPEC_ROOT = nodePath.resolve(REPO_ROOT, "spec");
 const PLAN_SCHEMA_PATH = nodePath.resolve(REPO_ROOT, PLAN_SCHEMA_AUTHORITY_ID);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const readJsonSchema = (
-  value: unknown,
-  label: string
-): boolean | Record<string, unknown> => {
-  if (typeof value === "boolean" || isRecord(value)) {
-    return value;
-  }
-
-  throw new Error(`${label} must contain a JSON Schema object or boolean`);
-};
-
-// Validators are keyed by exact canonical schema text. Authority bytes remain
-// available on the input document for later digest equality, while parsed JSON
-// is used only for validation semantics.
-const planValidators = new Map<string, ConformancePlanSchemaValidator>();
-
-/** Compile a plan validator from explicitly supplied schema data. */
+/** Preserve the filesystem label for callers of the legacy validator facade. */
 export const createConformancePlanValidator = (
   schemaValue: unknown,
   label = PLAN_SCHEMA_PATH
-): ConformancePlanSchemaValidator => {
-  const schema = readJsonSchema(schemaValue, label);
-  assertPrecompiledAuthoritySchema(
-    schema,
-    precompiledSchemaKeys.conformancePlan,
-    label
-  );
-  return precompiledTypeValidator<ConformancePlan>(
-    precompiledConformancePlanValidator
-  );
-};
+): ConformancePlanSchemaValidator =>
+  createPrecompiledPlanValidator(schemaValue, label);
 
-const conformancePlanValidator = (
-  schemaDocument: AuthorityTextDocument
-): ConformancePlanSchemaValidator => {
-  const cached = planValidators.get(schemaDocument.text);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const created = createConformancePlanValidator(
-    schemaDocument.parseJson(),
-    schemaDocument.id
-  );
-  planValidators.set(schemaDocument.text, created);
-  return created;
-};
-
-/** Memoized plan validator factory for authority-schema documents, stable for driver composition. */
-export const conformancePlanValidatorForAuthority = conformancePlanValidator;
+// biome-ignore lint/performance/noBarrelFile: compatibility facade preserves the existing import path
+export { conformancePlanValidatorForAuthority } from "../harness/precompiled-plan.js";
 
 /** Load one plan, its schema, and its fixture/scenario references through an authority port. */
 export const loadConformancePlanFromAuthority = async (
@@ -102,7 +54,7 @@ export const loadConformancePlanFromAuthority = async (
 ): Promise<CompiledConformancePlan> =>
   loadConformancePlanFromAuthorityCore(planPath, {
     ...options,
-    compileValidator: conformancePlanValidator,
+    compileValidator: conformancePlanValidatorForAuthority,
   });
 
 const repositoryAuthoritySource = createRepositoryAuthoritySource();
@@ -179,7 +131,6 @@ export const findConformancePlans = async (): Promise<string[]> => {
   return paths.map((path) => nodePath.relative(REPO_ROOT, path)).toSorted();
 };
 
-// biome-ignore lint/performance/noBarrelFile: compatibility facade re-exporting portable-core semantics at the stable legacy import path
 export {
   compileConformancePlan,
   PLAN_SCHEMA_AUTHORITY_ID,

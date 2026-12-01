@@ -991,20 +991,21 @@ export async function collectValidatorInventory(
       if (!isRecord(check)) {
         continue;
       }
-      const fixture =
+      const input = isRecord(check.input) ? check.input : {};
+      const fixtureSource =
         typeof check.fixture === "string" ? fixtures[check.fixture] : undefined;
+      const fixture =
+        typeof input.fixturePath === "string"
+          ? readPath(fixtureSource, input.fixturePath)
+          : fixtureSource;
       const scenarioSource =
         typeof check.scenario === "string"
           ? scenarios[check.scenario]
           : undefined;
-      let scenario = scenarioSource;
-      if (
-        scenarioSource !== undefined &&
-        isRecord(check.input) &&
-        typeof check.input.scenarioPath === "string"
-      ) {
-        scenario = readPath(scenarioSource, check.input.scenarioPath);
-      }
+      const scenario =
+        typeof input.scenarioPath === "string"
+          ? readPath(scenarioSource, input.scenarioPath)
+          : scenarioSource;
       const assertions = [
         ...(Array.isArray(check.assertions) ? check.assertions : []),
         ...(Array.isArray(check.steps) ? check.steps : []).flatMap((step) =>
