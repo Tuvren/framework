@@ -390,6 +390,7 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   // conformance tooling is outside Nx project discovery.
   "tools/conformance/harness/test/precompiled-validator-equality.test.ts",
   "tools/conformance/harness/test/generated-validator-freshness.test.ts",
+  "tools/conformance/harness/test/control-input-projection.test.ts",
   "tools/conformance/harness/test/node-no-codegen.test.ts",
   "tools/conformance/harness/test/assertion-operators.test.ts",
   "tools/conformance/harness/test/barrier-steps.test.ts",

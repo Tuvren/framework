@@ -15,34 +15,81 @@
  */
 
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   controlConsumesInstance,
   controlInputProblem,
 } from "../../plan-compiler/control-input.ts";
 import { createFaultActivationTracker } from "../fault-activation.ts";
+import { MissingPrecompiledValidatorError } from "../precompiled-validators.ts";
+
+const root = path.resolve(import.meta.dirname, "../../../..");
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Read one real catalogued operation from checked-in authority. Synthetic
+ * control operations have no precompiled validator: production control-input
+ * validation is intentionally fail-closed over the generated inventory, so
+ * these tests exercise the exact schemas the runner validates.
+ */
+const readCatalogOperation = (operationId: string): unknown => {
+  const catalog: unknown = JSON.parse(
+    readFileSync(
+      path.join(root, "spec/conformance/kernel/operations.json"),
+      "utf8"
+    )
+  );
+  if (!(isRecord(catalog) && Array.isArray(catalog.operations))) {
+    throw new Error("kernel operations catalog is malformed");
+  }
+  const operation = catalog.operations.find(
+    (entry) => isRecord(entry) && entry.operationId === operationId
+  );
+  if (operation === undefined) {
+    throw new Error(`catalog no longer catalogues ${operationId}`);
+  }
+  return operation;
+};
 
 test("shared controls and fault activation use catalog metadata across ports", () => {
-  const operation = {
-    handles: { consumes: ["instance"] },
+  // kernel.fault.arm is the real catalogued arming control whose token outcome
+  // the fault tracker below matches; its input schema is in the precompiled
+  // catalog-input inventory.
+  const operation = readCatalogOperation("kernel.fault.arm") as Parameters<
+    typeof controlInputProblem
+  >[0] & { kind: string };
+  expect(operation?.kind).toBe("control");
+  expect(controlConsumesInstance(operation)).toBe(true);
+  const validInput = {
+    instance: "owned-instance",
+    mode: "throw",
+    occurrence: 1,
+    point: "before-commit",
+    selector: {},
+  };
+  expect(controlInputProblem(operation, validInput)).toBeUndefined();
+  expect(controlInputProblem(operation, {})).toContain("instance");
+  expect(controlConsumesInstance({ ...operation, kind: "syscall" })).toBe(
+    false
+  );
+  // Fail-closed production behavior is meaningful: a schema outside the
+  // checked-in precompiled inventory must throw rather than silently compile.
+  const synthetic = {
+    ...operation,
     input: {
       additionalProperties: false,
       properties: { instance: { type: "string" } },
       required: ["instance"],
       type: "object",
     },
-    kind: "control",
-    observation: {},
-    operationId: "storage.pause.arm",
-  } as const;
-  expect(controlConsumesInstance(operation)).toBe(true);
-  expect(
-    controlInputProblem(operation, { instance: "owned-instance" })
-  ).toBeUndefined();
-  expect(controlInputProblem(operation, {})).toContain("instance");
-  expect(controlConsumesInstance({ ...operation, kind: "syscall" })).toBe(
-    false
-  );
+  };
+  expect(() =>
+    controlInputProblem(synthetic, { instance: "owned-instance" })
+  ).toThrow(MissingPrecompiledValidatorError);
   const faults = createFaultActivationTracker();
   const token = "arming-1";
   const point = "storage-boundary";

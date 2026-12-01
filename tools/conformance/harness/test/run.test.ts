@@ -1785,54 +1785,47 @@ describe("native operation errors", () => {
     ["native_unlisted", "single", false],
   ] as const)(
     "grades %s with %s assertions",
-    async (code, assertionLocation, accepted) => {
+    async (codeKind, assertionLocation, accepted) => {
       const dir = await mkdtemp(
         nodePath.join(tmpdir(), "tuvren-native-error-")
       );
       tempDirs.push(dir);
-      const catalogPath = nodePath.join(dir, "operations.json");
       const packetPath = nodePath.join(dir, "packet.json");
       const planPath = nodePath.join(dir, "plan.json");
       const adapterPath = nodePath.join(dir, "adapter.json");
+      // The precompiled runner intentionally supports checked-in authority
+      // catalogs only, so this probe grades native errors against the real
+      // kernel.codec.decode operation: its result schema is the observation
+      // encoding record, which admits both the null success value and the
+      // error-code string the capture case returns, and its declared errors
+      // include invalid_kernel_record_value. The unlisted probe error stays
+      // deliberately undeclared by that catalog entry.
+      const catalogedOperation = "kernel.codec.decode";
+      const code =
+        codeKind === "native_expected"
+          ? "invalid_kernel_record_value"
+          : "native_unlisted";
+      const operationId =
+        assertionLocation === "uncatalogued"
+          ? "probe.read"
+          : catalogedOperation;
       const errorAssertion = {
         kind: "stateField",
         field: "$.adapterError.code",
         equals: code,
       };
-      const catalog = {
-        catalogId: "probe.errors",
-        catalogVersion: "0.1.0",
-        packetId: "probe.native-errors",
-        operations: [
-          {
-            operationId: "probe.read",
-            binding: "probe.read",
-            kind: "syscall",
-            capability: "probe",
-            input: {},
-            errors: ["native_expected"],
-            observation: {
-              result:
-                assertionLocation === "capture"
-                  ? { type: "string" }
-                  : { type: "null" },
-              state: {
-                type: "object",
-                properties: { source: { type: "string" } },
-                additionalProperties: false,
-              },
-            },
-          },
-        ],
-      };
-      await writeFile(catalogPath, JSON.stringify(catalog));
       await writeFile(
         packetPath,
         JSON.stringify({
-          packetId: "probe.native-errors",
+          packetId: "tuvren.kernel.protocol",
           ...(assertionLocation === "uncatalogued"
             ? {}
-            : { operationCatalog: catalogPath }),
+            : {
+                operationCatalog: nodePath.join(
+                  REPO_ROOT,
+                  "spec/conformance/kernel/operations.json"
+                ),
+              }),
           conformancePlans: [
             { path: planPath, planId: "native-errors", planVersion: "0.1.0" },
           ],
@@ -1840,7 +1833,7 @@ describe("native operation errors", () => {
       );
       const traceCheck = {
         checkId: "probe.errors",
-        operation: "probe.read",
+        operation: operationId,
         assertions: [
           {
             kind: "resultField",
@@ -1874,8 +1867,11 @@ describe("native operation errors", () => {
         steps: [
           {
             stepId: "reject",
-            operation: "probe.read",
-            arguments: { reject: true },
+            operation: operationId,
+            // Schema-valid kernel.codec.decode input: the probe host treats the
+            // non-empty byte string as its reject signal so the arguments stay
+            // inside the catalogued input shape.
+            arguments: { bytes: { $bytes: "ff" } },
             ...(assertionLocation === "capture"
               ? {
                   capture: [
@@ -1897,7 +1893,11 @@ describe("native operation errors", () => {
                 }
               : {}),
           },
-          { stepId: "success", operation: "probe.read", arguments: {} },
+          {
+            stepId: "success",
+            operation: operationId,
+            arguments: { bytes: { $bytes: "" } },
+          },
         ],
       };
       await writeFile(
@@ -1905,14 +1905,14 @@ describe("native operation errors", () => {
         JSON.stringify({
           applicability: { capabilities: ["probe"] },
           planId: "native-errors",
-          packetId: "probe.native-errors",
+          packetId: "tuvren.kernel.protocol",
           planVersion: "0.1.0",
           checks: [
             assertionLocation.startsWith("single")
               ? {
                   checkId: "probe.errors",
-                  operation: "probe.read",
-                  input: { reject: true },
+                  operation: operationId,
+                  input: { bytes: { $bytes: "ff" } },
                   assertions:
                     assertionLocation === "single-none"
                       ? [
@@ -1933,8 +1933,8 @@ describe("native operation errors", () => {
       const params = request.params ?? {};
       const input = params.input?.checkInput ?? params.input;
       const result = request.method === "initialize" ? { adapterId: "probe", capabilities: ["probe"], packetId: params.packetId, planVersion: params.planVersion }
-        : request.method === "dispatch" ? (${JSON.stringify(assertionLocation === "evidence")} ? { kind: "result", value: { result: null, evidence: { unchecked: "claim" } } } : input?.reject ? { kind: "error", error: { code: ${JSON.stringify(code)}, message: "native failure" } } : { kind: "result", value: { result: ${JSON.stringify(assertionLocation === "capture" ? code : null)} } })
-        : request.method === "events" ? [] : request.method === "createInstance" ? "instance" : request.method === "inspectState" ? { source: "inspect" } : null;
+        : request.method === "dispatch" ? (${JSON.stringify(assertionLocation === "evidence")} ? { kind: "result", value: { result: null, evidence: { unchecked: "claim" } } } : input?.bytes?.$bytes === "ff" ? { kind: "error", error: { code: ${JSON.stringify(code)}, message: "native failure" } } : { kind: "result", value: { result: ${JSON.stringify(assertionLocation === "capture" ? code : null)} } })
+        : request.method === "events" ? [] : request.method === "createInstance" ? "instance" : request.method === "inspectState" ? null : null;
       process.stdout.write(JSON.stringify({ id: request.id, jsonrpc: "2.0", result }) + "\\n");
     }`;
       await writeFile(

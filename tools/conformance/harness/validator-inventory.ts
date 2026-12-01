@@ -33,6 +33,11 @@ import {
   META_CONFORMANCE_SCHEMA_VALID_POSITIVE,
   META_CONFORMANCE_SCHEMA_VALID_SCHEMA,
 } from "../meta-conformance/schema-valid-fixture.js";
+import {
+  compileTimeControlStepInput,
+  projectedSchema,
+  unwrapLiterals,
+} from "./core/control-input.js";
 import { canonicalSchemaKey } from "./core/schema-key.js";
 
 export type ValidatorFamily =
@@ -150,21 +155,6 @@ const readPath = (source: unknown, path: string): unknown => {
   return current;
 };
 
-const unwrapLiterals = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map(unwrapLiterals);
-  }
-  if (!isRecord(value)) {
-    return value;
-  }
-  if (Object.hasOwn(value, "$literal")) {
-    return value.$literal;
-  }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [key, unwrapLiterals(child)])
-  );
-};
-
 const hasReference = (value: unknown): boolean => {
   if (Array.isArray(value)) {
     return value.some(hasReference);
@@ -175,23 +165,6 @@ const hasReference = (value: unknown): boolean => {
     );
   }
   return false;
-};
-
-const projectedSchema = (schema: unknown, value: unknown): unknown => {
-  if (isRecord(value) && typeof value.$ref === "string") {
-    return true;
-  }
-  if (!(isRecord(schema) && isRecord(value) && isRecord(schema.properties))) {
-    return schema;
-  }
-  const properties = { ...schema.properties };
-  for (const [key, child] of Object.entries(value)) {
-    const field = properties[key];
-    if (typeof field === "boolean" || isRecord(field)) {
-      properties[key] = projectedSchema(field, child);
-    }
-  }
-  return { ...schema, properties };
 };
 
 class InventoryBuilder {
@@ -925,7 +898,7 @@ export async function collectValidatorInventory(
         if (operation?.input === undefined) {
           return;
         }
-        const schema = projectedSchema(operation.input, input);
+        const schema = projectedSchema(operation.input as never, input);
         const key = canonicalSchemaKey(schema);
         const record = projected.get(key) ?? {
           cases: [],
@@ -944,7 +917,32 @@ export async function collectValidatorInventory(
         work(check.operation, check.input);
       }
       for (const step of Array.isArray(check.steps) ? check.steps : []) {
-        if (isRecord(step) && step.arguments !== undefined) {
+        if (!isRecord(step) || step.arguments === undefined) {
+          continue;
+        }
+        // Control steps must project exactly the input compile-time
+        // certification rules validate: barrier and release actions
+        // synthesize their control arguments from step fields rather than
+        // `step.arguments`, and instance-consuming controls receive the
+        // synthetic runner instance handle — overwriting any plan-authored
+        // `instance` entry. Projecting raw control-step arguments instead
+        // would compile validators for schemas the compiler never uses while
+        // missing the transformed schemas it does use. Non-control step and
+        // check inputs are additionally projected as a superset corpus so the
+        // inventory can never lag behind compile-time validation coverage.
+        const stepOperation =
+          typeof step.operation === "string"
+            ? operationsById.get(String(step.operation))
+            : undefined;
+        if (stepOperation?.kind === "control") {
+          work(
+            step.operation,
+            compileTimeControlStepInput(stepOperation as never, step as never)
+          );
+          if (step.action === "start") {
+            work(step.operation, step.arguments);
+          }
+        } else {
           work(step.operation, step.arguments);
         }
       }
