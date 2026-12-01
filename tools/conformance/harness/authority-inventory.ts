@@ -28,8 +28,9 @@
  * - the eight certification registry schemas under `tools/schemas/` (the
  *   observation-encoding schema among them), because certification input
  *   composition reads them through the same authority port;
- * - the adapter-manifest schema, because reading an adapter manifest through
- *   an authority source validates against it.
+ * - the adapter-manifest schema and the adapter protocol schema, because
+ *   reading adapter protocol schema documents or an adapter manifest through
+ *   an authority source validates against them.
  *
  * The identity-recipes path is never hardcoded here: it is resolved from the
  * packet's own `identityRecipes` reference like every other packet-owned file.
@@ -51,6 +52,8 @@ export const KERNEL_PACKET_ROOT = "spec/kernel";
 export const KERNEL_CANONICAL_PACKET_ID = "spec/kernel/authority-packet.json";
 export const ADAPTER_MANIFEST_SCHEMA_ID =
   "tools/conformance/adapter-protocol/adapter-manifest.schema.json";
+export const ADAPTER_PROTOCOL_SCHEMA_ID =
+  "tools/conformance/adapter-protocol/protocol.schema.json";
 
 export type AuthorityInventoryKind =
   | "authoritative-source"
@@ -251,6 +254,7 @@ export async function collectAuthorityInventory(
     await add(schemaPath, "schema", "certification");
   }
   await add(ADAPTER_MANIFEST_SCHEMA_ID, "schema", "certification");
+  await add(ADAPTER_PROTOCOL_SCHEMA_ID, "schema", "certification");
 
   return {
     entries: [...entries.values()].toSorted((left, right) =>

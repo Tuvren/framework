@@ -161,6 +161,17 @@ const memoryBytes = (entry: MemoryAuthorityEntry): Uint8Array => {
 /**
  * In-memory authority source used by portable tests and, later, generated
  * module-backed authority. It performs no host I/O and preserves exact bytes.
+ *
+ * The asynchronous port methods are honest async wrappers: a missing identity
+ * rejects the returned promise instead of throwing synchronously at the call
+ * site, so consumers of the async port never observe sync/async parity drift.
+ *
+ * Listing is a lexical filter over the flat key set, not directory traversal:
+ * a prefix no document falls under yields an empty list rather than a
+ * host-I/O-style failure, because the memory source has no directory
+ * hierarchy that could be missing. This intentionally differs from the Node
+ * filesystem source, whose `list` rejects for a nonexistent directory; no
+ * semantic consumer depends on listing failure behavior.
  */
 export const createMemoryAuthoritySource = (
   entries: Readonly<Record<string, MemoryAuthorityEntry>>
@@ -197,11 +208,11 @@ export const createMemoryAuthoritySource = (
   };
 
   return {
-    list: (prefix) => Promise.resolve(listSync(prefix)),
+    list: async (prefix) => listSync(prefix),
     listSync,
-    readBytes: (id) => Promise.resolve(bytesSync(id)),
+    readBytes: async (id) => bytesSync(id),
     readBytesSync: bytesSync,
-    readText: (id) => Promise.resolve(textSync(id)),
+    readText: async (id) => textSync(id),
     readTextSync: textSync,
   };
 };

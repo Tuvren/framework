@@ -63,7 +63,7 @@ import {
   previewFrames,
 } from "./adapter-client.js";
 import type { AdapterManifest } from "./adapter-client.js";
-import { loadAssertionDependencies } from "./assertion-dependencies.js";
+import { loadPacketAssertionDependencies } from "./assertion-dependencies.js";
 import type {
   AssertionDiagnosis,
   AssertionEvaluationDependencies,
@@ -559,7 +559,8 @@ export const runScheduledChecks = async (
   assertionDependencies?: AssertionEvaluationDependencies
 ): Promise<RunResult[]> => {
   const dependencies =
-    assertionDependencies ?? (await loadAssertionDependencies());
+    assertionDependencies ??
+    (await loadPacketAssertionDependencies(manifest.authorityPackets));
   const results: RunResult[] = [];
   let nextIndex = 0;
   const workerCount = Math.min(concurrency, scheduled.length);
@@ -983,8 +984,10 @@ const main = async (): Promise<void> => {
   );
   const recordCertification =
     digestsBefore !== undefined || options.captureObservations;
-  const assertionDependencies = await loadAssertionDependencies(
-    undefined,
+  const assertionDependencies = await loadPacketAssertionDependencies(
+    options.packets.length > 0
+      ? options.packets
+      : adapterManifest.authorityPackets,
     authorityInput.source
   );
   const results = await runScheduledChecks(

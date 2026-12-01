@@ -13,7 +13,7 @@ import {
 } from "../../meta-conformance/claim-coverage.ts";
 import type { CoverageControl } from "../../meta-conformance/claim-coverage.ts";
 import { loadConformancePlan } from "../../plan-compiler/index.ts";
-import { loadAssertionDependencies } from "../assertion-dependencies.ts";
+import { loadPacketAssertionDependencies } from "../assertion-dependencies.ts";
 import { readAdapterManifest, readPlans } from "../run-plans.ts";
 
 const expectClaimCoverage = (
@@ -229,7 +229,9 @@ test("pending process-crash node fixture matches the independent identity encode
       "utf8"
     )
   );
-  const { kernelIdentity } = await loadAssertionDependencies();
+  const { kernelIdentity } = await loadPacketAssertionDependencies([
+    "spec/kernel/authority-packet.json",
+  ]);
   if (kernelIdentity === undefined) {
     throw new Error("missing kernel identity dependencies");
   }
