@@ -462,7 +462,7 @@ const main = async (): Promise<void> => {
       )
     )
   );
-  const differences = compareObservations(implementations, catalog);
+  const differences = await compareObservations(implementations, catalog);
   const classifications = ["sanctioned", "disagreement", "coverage"] as const;
   const counts = Object.fromEntries(
     classifications.map((classification) => [

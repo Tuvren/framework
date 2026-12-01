@@ -18,6 +18,7 @@
         "^production",
         "{workspaceRoot}/tools/conformance/adapter-protocol/index.ts",
         "{workspaceRoot}/tools/conformance/adapter-protocol/stdio-host.ts",
+        "{workspaceRoot}/tools/conformance/harness/core/**/*",
         "{workspaceRoot}/Cargo.toml",
         "{workspaceRoot}/Cargo.lock",
         "{workspaceRoot}/rust-toolchain.toml",

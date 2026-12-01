@@ -37,32 +37,8 @@ export {
 export type AdapterFrame = CoreAdapterFrame;
 export type AdapterExit = StdioAdapterExit;
 
-export interface AdapterManifest {
-  adapterId: string;
-  authorityPackets: string[];
-  boundary: string;
-  capabilities: string[];
-  command: string[];
-  executable?: string;
-  implementationId: string;
-  language: string;
-  profiles?: string[];
-  storage?: "none" | "postgres-database" | "sqlite-directory";
-  protocol: {
-    name: "tuvren.conformance-adapter";
-    transport: "json-rpc-2.0-stdio";
-    version: string;
-  };
-  suiteId: string;
-  suiteVersion: string;
-}
-
-export const adapterCommand = (
-  manifest: Pick<AdapterManifest, "command" | "executable">
-): string[] =>
-  manifest.executable === undefined
-    ? manifest.command
-    : [manifest.executable, ...manifest.command.slice(1)];
+export { adapterCommand } from "./core/adapter-manifest.js";
+export type { AdapterManifest } from "./core/adapter-manifest.js";
 
 export interface JsonRpcClientOptions {
   command: readonly string[];
