@@ -22,6 +22,8 @@ import type {
 } from "@tuvren/kernel-protocol";
 
 export interface BackendDecoration {
+  readonly health?: RuntimeBackend["health"];
+  readonly purgeScope?: RuntimeBackend["purgeScope"];
   readonly reclaim?: RuntimeBackend["reclaim"];
   readonly transact?: RuntimeBackend["transact"];
 }
@@ -53,10 +55,10 @@ export const decorateBackend = (
   decoration: BackendDecoration
 ): RuntimeBackend => {
   const reclaim = decoration.reclaim ?? inner.reclaim?.bind(inner);
-  const purgeScope = inner.purgeScope?.bind(inner);
+  const purgeScope = decoration.purgeScope ?? inner.purgeScope?.bind(inner);
   const decorated: RuntimeBackend = {
     capabilities: () => inner.capabilities(),
-    health: async () => await inner.health(),
+    health: decoration.health ?? (async () => await inner.health()),
     transact:
       decoration.transact ??
       (async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) =>

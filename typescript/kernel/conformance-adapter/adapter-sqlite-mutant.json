@@ -44,7 +44,11 @@
     "--capability",
     "kernel.codec",
     "--capability",
-    "kernel.backend-spi"
+    "kernel.backend-spi",
+    "--capability",
+    "kernel.backend-spi.transaction-clock",
+    "--capability",
+    "kernel.backend-spi.scope-purge"
   ],
   "capabilities": [
     "kernel.fault-injection",
@@ -60,7 +64,9 @@
     "kernel-protocol.thread.enumeration",
     "kernel.syscall",
     "kernel.codec",
-    "kernel.backend-spi"
+    "kernel.backend-spi",
+    "kernel.backend-spi.transaction-clock",
+    "kernel.backend-spi.scope-purge"
   ],
   "authorityPackets": ["spec/kernel/authority-packet.json"],
   "suiteId": "tuvren.kernel.protocol",

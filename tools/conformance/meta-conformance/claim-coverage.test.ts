@@ -495,7 +495,7 @@ test("packet registers are checked by the fleet gate against profiles, schemas a
   expect([...references.keys()].toSorted()).toEqual(
     profiles.map((profile) => profile.profileId).toSorted()
   );
-  expect(profiles).toHaveLength(4);
+  expect(profiles).toHaveLength(7);
   const plans = await readPlans(adapter, { packets: [packetPath], plans: [] });
   const manifest = JSON.parse(
     await readFile("spec/conformance/kernel/negative-controls.json", "utf8")

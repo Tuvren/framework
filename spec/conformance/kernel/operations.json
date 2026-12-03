@@ -4018,14 +4018,41 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "outcome": {
-              "enum": ["committed", "aborted"]
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "enum": ["committed", "aborted"]
+                }
+              },
+              "required": ["outcome"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "enum": ["rolledBack", "rejected"]
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
             }
-          },
-          "required": ["outcome"]
+          ]
         }
       },
       "errors": [],
@@ -4086,7 +4113,7 @@
           "additionalProperties": false,
           "properties": {
             "outcome": {
-              "enum": ["returned", "rejected", "unsupported"]
+              "enum": ["returned", "rejected", "unsupported", "blocked"]
             }
           },
           "required": ["outcome"]
@@ -4418,10 +4445,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -4510,10 +4564,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -4608,10 +4689,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -5005,10 +5113,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -5105,10 +5240,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -5265,10 +5427,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -5391,10 +5580,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -5648,10 +5864,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -5829,10 +6072,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -6058,10 +6328,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -6446,10 +6743,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -6477,10 +6801,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],
@@ -6784,10 +7135,37 @@
       },
       "observation": {
         "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {},
-          "required": []
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {},
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "error"],
+              "properties": {
+                "outcome": {
+                  "const": "rejected"
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "errors": [],

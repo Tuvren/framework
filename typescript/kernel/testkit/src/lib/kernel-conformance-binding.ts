@@ -17,11 +17,13 @@ import type { KernelBarrierOperationView } from "./kernel-barrier-control.js";
 import { backendSpiBindings } from "./kernel-binding-backend-operations.js";
 import {
   createBackendTransactions,
+  isBackendRollbackRequest,
   probeBackendReentrancy,
 } from "./kernel-binding-backend-transactions.js";
 import { createOperationHandles } from "./kernel-binding-operation-handles.js";
 import {
   resolveKernelBindingCapabilities,
+  validateBackendSpiMembers,
   validateKernelConformanceBindingConfig,
 } from "./kernel-binding-substrate.js";
 import type {
@@ -245,13 +247,20 @@ const nativeErrorEnvelope = (
       ? Reflect.get(error, "cause")
       : undefined;
   return {
-    ...(cause === undefined
+    ...(cause === undefined || isBackendRollbackRequest(cause)
       ? {}
       : { cause: nativeErrorEnvelope(cause, chain) }),
     code: readErrorCode(error),
     ...(details === undefined ? {} : { details: encode(details) }),
     message: error instanceof Error ? error.message : String(error),
   };
+};
+
+const backendError = (error: unknown): KernelBindingOperationOutcome => {
+  if (error instanceof KernelBindingProtocolError) {
+    throw error;
+  }
+  return { error: nativeErrorEnvelope(error), kind: "error" };
 };
 
 const invokeBinding = async (
@@ -299,10 +308,7 @@ const invokeBinding = async (
     if (binding.protocolErrors === true) {
       throw error;
     }
-    return {
-      error: nativeErrorEnvelope(error),
-      kind: "error",
-    };
+    return backendError(error);
   }
   return {
     kind: "result",
@@ -425,6 +431,16 @@ const isLiveInstance = (
   state.backendClosed !== true &&
   state.backendPurged !== true;
 
+const spiFailure = (
+  outcome: "rejected" | "rolledBack",
+  error: KernelBindingAdapterErrorEnvelope
+): KernelBindingOperationOutcome => ({
+  kind: "result",
+  value: {
+    result: { outcome, error: { code: error.code, message: error.message } },
+  },
+});
+
 const dispatchBackendSpi = async (
   state: InstanceState,
   backend: RuntimeBackend,
@@ -437,36 +453,50 @@ const dispatchBackendSpi = async (
   if (repository !== undefined) {
     const args = readRecord(input, "repository arguments");
     const handle = readString(args.transactionHandle, "transactionHandle");
-    return await transactions.call(handle, async (tx) => {
+    const outcome = await transactions.call(handle, async (tx) => {
       const target: unknown =
         repository === "transaction" ? tx : Reflect.get(tx, repository);
       return await invokeBinding(target, binding, input, method);
     });
+    return binding.repositoryWrite === true && outcome.kind === "error"
+      ? spiFailure("rejected", outcome.error)
+      : outcome;
   }
+  if (binding.method === "commit" || binding.method === "abort") {
+    const args = readRecord(input, "transaction arguments");
+    const handle = readString(args.transactionHandle, "transactionHandle");
+    try {
+      const result = await transactions.finish(handle, binding.method);
+      return result.outcome === "poisoned"
+        ? spiFailure("rolledBack", result.error)
+        : { kind: "result", value: { result } };
+    } catch (error: unknown) {
+      if (
+        binding.method === "commit" &&
+        !(error instanceof KernelBindingProtocolError)
+      ) {
+        return spiFailure("rejected", nativeErrorEnvelope(error));
+      }
+      return backendError(error);
+    }
+  }
+  transactions.requireIdle();
   if (binding.target === "backend") {
-    transactions.requireIdle();
     return await invokeBinding(backend, binding, input, method);
   }
   const purge = backend.purgeScope?.bind(backend);
   const target = {
-    abort: async (handle: string) => await transactions.finish(handle, "abort"),
-    commit: async (handle: string) =>
-      await transactions.finish(handle, "commit"),
     health: async () => {
-      transactions.requireIdle();
       const { ok } = await backend.health();
       return { ok };
     },
     open: async () => await transactions.open(backend),
-    probeReentrancy: async (action: unknown) => {
-      transactions.requireIdle();
-      return await probeBackendReentrancy(backend, action);
-    },
+    probeReentrancy: async (action: unknown) =>
+      await probeBackendReentrancy(backend, action),
     purgeScope:
       purge === undefined
         ? undefined
         : async () => {
-            transactions.requireIdle();
             await purge();
             state.backendPurged = true;
             return { outcome: "purged" };
@@ -562,6 +592,7 @@ export const createKernelSyscallBindings = (
         ...injectedClock,
         backendServer: () => backendServer,
         set: async (domain, nowMs, source) => {
+          state.backendTransactions.requireIdle();
           if (source === "server") {
             if (domain !== "backend" || nowMs !== undefined) {
               throw new TypeError(
@@ -765,6 +796,12 @@ export const createKernelSyscallBindings = (
               : { scope: state.config.scope }),
           }
         );
+        try {
+          await validateBackendSpiMembers(openedBackend.backend, capabilities);
+        } catch (error: unknown) {
+          await config.substrate.close(openedBackend);
+          throw error;
+        }
         const wrappedBackend =
           config.mutant?.wrapBackend(openedBackend.backend, {
             substrate: state.storageLease.storage,
@@ -830,6 +867,7 @@ export const createKernelSyscallBindings = (
         method
       );
     }
+    state.backendTransactions.requireIdle();
     const checkpoint = binding.checkpoint === true;
     const faultBackend =
       "backendForOperation" in opened.fault &&
@@ -880,7 +918,9 @@ export const createKernelSyscallBindings = (
     destroyInstance,
     async (handle) => {
       if (typeof handle === "string") {
-        await instances.get(handle)?.backendTransactions.abortOpen();
+        await Promise.allSettled([
+          instances.get(handle)?.backendTransactions.abortOpen(),
+        ]);
       }
     }
   );

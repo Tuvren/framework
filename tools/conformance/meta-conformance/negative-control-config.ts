@@ -21,6 +21,8 @@ const kernel = {
 
 const kernelSyscallAndCodec = ["kernel.syscall", "kernel.codec"] as const;
 const kernelBackendSpi = ["kernel.backend-spi"] as const;
+const spiTransactionClock = "kernel.backend-spi.transaction-clock";
+const spiScopePurge = "kernel.backend-spi.scope-purge";
 
 const durable = (
   backend: "sqlite" | "postgres",
@@ -143,4 +145,16 @@ export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
   },
   durable("sqlite", "kernel.backend-spi", kernelBackendSpi),
   durable("postgres", "kernel.backend-spi", kernelBackendSpi),
+  ...[spiTransactionClock, spiScopePurge].flatMap((profile) => [
+    {
+      ...kernel,
+      controlAdapter: "typescript/kernel/conformance-adapter/adapter.json",
+      mutantAdapter:
+        "typescript/kernel/conformance-adapter/adapter-mutant.json",
+      capabilities: [profile],
+      profile,
+    },
+    durable("sqlite", profile, [profile]),
+    durable("postgres", profile, [profile]),
+  ]),
 ];

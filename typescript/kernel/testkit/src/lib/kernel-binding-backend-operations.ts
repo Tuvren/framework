@@ -5,6 +5,7 @@ export interface BackendSpiBinding {
   readonly method: string;
   readonly optional?: boolean;
   readonly repository?: keyof RuntimeBackendTx | "transaction";
+  readonly repositoryWrite?: boolean;
   readonly target?: "backend" | "backendSpi";
 }
 
@@ -23,6 +24,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "set",
     repository: "branches",
+    repositoryWrite: true,
   },
   "kernel.backend.health": {
     arguments: [],
@@ -43,6 +45,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "put",
     repository: "objects",
+    repositoryWrite: true,
   },
   "kernel.backend.observeAnnotations.listByRun": {
     arguments: ["runId"],
@@ -53,6 +56,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "set",
     repository: "observeAnnotations",
+    repositoryWrite: true,
   },
   "kernel.backend.orderedPathChunks.get": {
     arguments: ["chunkHash"],
@@ -63,6 +67,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "put",
     repository: "orderedPathChunks",
+    repositoryWrite: true,
   },
   "kernel.backend.purgeScope": {
     arguments: [],
@@ -95,6 +100,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "set",
     repository: "runs",
+    repositoryWrite: true,
   },
   "kernel.backend.schemas.get": {
     arguments: ["schemaId"],
@@ -105,11 +111,13 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "put",
     repository: "schemas",
+    repositoryWrite: true,
   },
   "kernel.backend.stagedResults.clearRun": {
     arguments: ["runId"],
     method: "clearRun",
     repository: "stagedResults",
+    repositoryWrite: true,
   },
   "kernel.backend.stagedResults.get": {
     arguments: ["runId", "taskId"],
@@ -125,6 +133,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "set",
     repository: "stagedResults",
+    repositoryWrite: true,
   },
   "kernel.backend.threads.get": {
     arguments: ["threadId"],
@@ -141,6 +150,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "put",
     repository: "threads",
+    repositoryWrite: true,
   },
   "kernel.backend.transaction.abort": {
     arguments: ["transactionHandle"],
@@ -177,6 +187,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "put",
     repository: "turnNodes",
+    repositoryWrite: true,
   },
   "kernel.backend.turns.get": {
     arguments: ["turnId"],
@@ -192,6 +203,7 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "set",
     repository: "turns",
+    repositoryWrite: true,
   },
   "kernel.backend.turnTreePaths.get": {
     arguments: ["turnTreeHash", "path"],
@@ -207,6 +219,7 @@ export const backendSpiBindings = {
     arguments: ["records"],
     method: "putMany",
     repository: "turnTreePaths",
+    repositoryWrite: true,
   },
   "kernel.backend.turnTrees.get": {
     arguments: ["hash"],
@@ -217,5 +230,6 @@ export const backendSpiBindings = {
     arguments: ["record"],
     method: "put",
     repository: "turnTrees",
+    repositoryWrite: true,
   },
 } as const satisfies Readonly<Record<string, BackendSpiBinding>>;

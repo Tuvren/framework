@@ -58,12 +58,14 @@ export class KernelBindingProtocolError extends Error {
   readonly code:
     | "operation_cancelled_before_entry"
     | "adapter_instance_busy"
+    | "backend_transaction_state"
     | "adapter_method_not_implemented";
 
   constructor(
     code:
       | "operation_cancelled_before_entry"
       | "adapter_instance_busy"
+      | "backend_transaction_state"
       | "adapter_method_not_implemented",
     message: string
   ) {

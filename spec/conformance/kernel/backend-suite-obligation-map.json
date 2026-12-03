@@ -1,0 +1,678 @@
+{
+  "ticket": "KRT-DL003",
+  "status": "complete",
+  "summary": {
+    "existingClaim": 6,
+    "newSyscallCheck": 0,
+    "newSpiCheck": 57,
+    "deletion": 2
+  },
+  "obligations": [
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject initial terminal status on a new run.",
+      "claimId": "kernel.backend-spi.reject.initial-run-status",
+      "assertionId": "kernel.backend-spi.reject.initial-run-status.1.resultField",
+      "reason": "The supplied run is already completed. The rejection happens before the stale-head condition is reached."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a run whose schema differs from its lineage.",
+      "claimId": "kernel.backend-spi.reject.run-schema",
+      "assertionId": "kernel.backend-spi.reject.run-schema.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+      "assertionIndex": 3,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a running run whose start node differs from the live branch head.",
+      "claimId": "kernel.backend-spi.reject.run-start-head",
+      "assertionId": "kernel.backend-spi.reject.run-start-head.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+      "assertionIndex": 4,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a running run whose start node differs from the live branch head.",
+      "claimId": "kernel.backend-spi.reject.run-start-head",
+      "assertionId": "kernel.backend-spi.reject.run-start-head.case-2.1.resultField",
+      "reason": "The supplied run starts behind the live head, so this case fails before its created-node list is checked."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+      "assertionIndex": 5,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a created-node list that includes the run start node.",
+      "claimId": "kernel.backend-spi.reject.run-created-lineage",
+      "assertionId": "kernel.backend-spi.reject.run-created-lineage.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+      "assertionIndex": 6,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a running run whose start node differs from the live branch head.",
+      "claimId": "kernel.backend-spi.reject.run-start-head",
+      "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.1.resultField",
+      "reason": "The first write starts behind the live head. The transaction never reaches the second active-run write."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+      "assertionIndex": 7,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject initial terminal status on a new run.",
+      "claimId": "kernel.backend-spi.reject.initial-run-status",
+      "assertionId": "kernel.backend-spi.reject.initial-run-status.case-2.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects active runs that fall behind branch and turn heads",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject advancing branch and turn heads together while the active run remains at the previous head.",
+      "claimId": "kernel.backend-spi.reject.active-run-head",
+      "assertionId": "kernel.backend-spi.reject.active-run-head.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects staged results for non-running runs and keeps staged results immutable per (runId, taskId)",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject inserting a staged result after its run finishes.",
+      "claimId": "kernel.backend-spi.reject.stage-only-running-runs",
+      "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects staged results for non-running runs and keeps staged results immutable per (runId, taskId)",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject replacing a staged result with the same run and task but a changed creation time.",
+      "claimId": "kernel.backend-spi.reject.immutable-staged-result",
+      "assertionId": "kernel.backend-spi.reject.immutable-staged-result.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+      "testName": "rejects staged results for non-running runs and keeps staged results immutable per (runId, taskId)",
+      "assertionIndex": 3,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject replacing a staged result with the same run and task but a changed status.",
+      "claimId": "kernel.backend-spi.reject.immutable-staged-result",
+      "assertionId": "kernel.backend-spi.reject.immutable-staged-result.case-2.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-archive.ts",
+      "testName": "rejects forged archive branches",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a forged archive pointing at an ancestor of the original branch head.",
+      "claimId": "kernel.backend-spi.reject.archive-copies-head",
+      "assertionId": "kernel.backend-spi.reject.archive-copies-head.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-archive.ts",
+      "testName": "rejects forged archive branches",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a forged archive pointing at the same head as the original branch.",
+      "claimId": "kernel.backend-spi.reject.archive-requires-rewind",
+      "assertionId": "kernel.backend-spi.reject.archive-requires-rewind.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-archive.ts",
+      "testName": "rejects forged archive branches",
+      "assertionIndex": 3,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a forged archive even when it is written and then updated in the same transaction.",
+      "claimId": "kernel.backend-spi.reject.archive-copies-head",
+      "assertionId": "kernel.backend-spi.reject.archive-copies-head.case-2.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-archive.ts",
+      "testName": "rejects stale archival rollback state",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a direct backward branch update that lacks a complete archival rollback.",
+      "claimId": "kernel.backend-spi.reject.rewind-requires-archive",
+      "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "reports healthy status",
+      "assertionIndex": 1,
+      "assertion": "deepStrictEqual",
+      "disposition": "existingClaim",
+      "claimId": "kernel.backend-spi.health",
+      "assertionId": "kernel.backend-spi.health.1.resultField",
+      "obligation": "A healthy backend exposes its native positive health result."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "rolls back failed transactions without partially visible writes",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "deletion",
+      "reason": "The rejected error text comes from the test callback's own throw. The absence check separately covers the observable rollback."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "rolls back failed transactions without partially visible writes",
+      "assertionIndex": 2,
+      "assertion": "strictEqual",
+      "disposition": "existingClaim",
+      "claimId": "kernel.backend-spi.abort",
+      "assertionId": "kernel.backend-spi.abort.15.resultField",
+      "obligation": "A separately opened transaction cannot read an object written by an aborted transaction."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "rolls back failed transactions without partially visible writes",
+      "assertionIndex": 3,
+      "assertion": "strictEqual",
+      "disposition": "existingClaim",
+      "claimId": "kernel.backend-spi.objects",
+      "assertionId": "kernel.backend-spi.objects.1.resultField",
+      "obligation": "The committed object has the original hash."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "rolls back failed transactions without partially visible writes",
+      "assertionIndex": 4,
+      "assertion": "strictEqual",
+      "disposition": "existingClaim",
+      "claimId": "kernel.backend-spi.objects",
+      "assertionId": "kernel.backend-spi.objects.1.resultField",
+      "obligation": "The committed object has the original byte length."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+      "assertionIndex": 1,
+      "assertion": "deepStrictEqual",
+      "disposition": "existingClaim",
+      "claimId": "kernel.backend-spi.turn-nodes",
+      "assertionId": "kernel.backend-spi.turn-nodes.1.resultField",
+      "obligation": "Read a committed turn node with its complete stored fields."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+      "assertionIndex": 2,
+      "assertion": "deepStrictEqual",
+      "disposition": "existingClaim",
+      "claimId": "kernel.backend-spi.threads",
+      "assertionId": "kernel.backend-spi.threads.1.resultField",
+      "obligation": "Read a committed thread with its complete stored fields."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+      "assertionIndex": 3,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Enumerate the exact committed branch records for the requested thread with an unrelated thread as a distractor.",
+      "claimId": "kernel.backend-spi.branches-by-thread",
+      "assertionId": "kernel.backend-spi.branches-by-thread.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+      "assertionIndex": 4,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Enumerate the exact committed run records for the requested branch with an unrelated branch as a distractor.",
+      "claimId": "kernel.backend-spi.runs-by-branch",
+      "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+      "assertionIndex": 5,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Enumerate the exact staged-result records for the requested run with an unrelated run as a distractor.",
+      "claimId": "kernel.backend-spi.staged-results-by-run",
+      "assertionId": "kernel.backend-spi.staged-results-by-run.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+      "assertionIndex": 6,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Remove the requested run's staging while preserving another run's staging.",
+      "claimId": "kernel.backend-spi.clear-run-staging",
+      "assertionId": "kernel.backend-spi.clear-run-staging.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "accepts idempotent object writes",
+      "assertionIndex": 1,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Writing the same complete object twice under the same hash retains the original record.",
+      "claimId": "kernel.backend-spi.objects",
+      "assertionId": "kernel.backend-spi.objects.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "rejects branch heads and archive metadata that cross thread lineage",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a branch whose head is in another thread.",
+      "claimId": "kernel.backend-spi.reject.cross-thread-branch-head",
+      "assertionId": "kernel.backend-spi.reject.cross-thread-branch-head.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+      "testName": "rejects branch heads and archive metadata that cross thread lineage",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a branch whose archived-from reference is in another thread.",
+      "claimId": "kernel.backend-spi.reject.cross-thread-archive-source",
+      "assertionId": "kernel.backend-spi.reject.cross-thread-archive-source.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "preserves deterministic list ordering for branches, runs, and staged results",
+      "assertionIndex": 1,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Order branches by creation time regardless of insertion order.",
+      "claimId": "kernel.backend-spi.branches-by-thread",
+      "assertionId": "kernel.backend-spi.branches-by-thread.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "preserves deterministic list ordering for branches, runs, and staged results",
+      "assertionIndex": 2,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Order runs deterministically within the requested branch regardless of insertion order.",
+      "claimId": "kernel.backend-spi.runs-by-branch",
+      "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "preserves deterministic list ordering for branches, runs, and staged results",
+      "assertionIndex": 3,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Order staged results deterministically within the requested run regardless of insertion order.",
+      "claimId": "kernel.backend-spi.staged-results-by-run",
+      "assertionId": "kernel.backend-spi.staged-results-by-run.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject repeated path keys in one turn-tree path batch after valid schema and tree writes.",
+      "claimId": "kernel.backend-spi.duplicate-path-batch-rolls-back",
+      "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+      "assertionIndex": 2,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Leave the schema absent after the path batch fails.",
+      "claimId": "kernel.backend-spi.duplicate-path-batch-rolls-back",
+      "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.3.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+      "assertionIndex": 3,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Leave the tree absent after the path batch fails.",
+      "claimId": "kernel.backend-spi.duplicate-path-batch-rolls-back",
+      "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.4.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+      "assertionIndex": 4,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Leave the indexed path absent after the path batch fails.",
+      "claimId": "kernel.backend-spi.duplicate-path-batch-rolls-back",
+      "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.5.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rejects thread and turn-node schema mismatches",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a thread whose declared schema differs from the root node schema.",
+      "claimId": "kernel.backend-spi.reject.thread-root-schema",
+      "assertionId": "kernel.backend-spi.reject.thread-root-schema.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rejects thread and turn-node schema mismatches",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a modified turn node whose schema and canonical hash no longer agree.",
+      "claimId": "kernel.backend-spi.reject.turn-node-identity",
+      "assertionId": "kernel.backend-spi.reject.turn-node-identity.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rejects cross-record reference mismatches for branch, turn, and run state",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a turn whose thread or lineage does not agree with the supplied branch.",
+      "claimId": "kernel.backend-spi.reject.turn-branch-thread",
+      "assertionId": "kernel.backend-spi.reject.turn-branch-thread.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+      "testName": "rejects cross-record reference mismatches for branch, turn, and run state",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a run whose branch differs from the branch of its turn.",
+      "claimId": "kernel.backend-spi.reject.run-turn-branch",
+      "assertionId": "kernel.backend-spi.reject.run-turn-branch.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "deletion",
+      "reason": "The rejection checks the injected callback's own error message. The subsequent reads establish the rollback behavior."
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 2,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Leave a checkpoint tree absent after aborting the checkpoint write.",
+      "claimId": "kernel.backend-spi.abort",
+      "assertionId": "kernel.backend-spi.abort-checkpoint.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 3,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Leave a checkpoint node absent after aborting the checkpoint write.",
+      "claimId": "kernel.backend-spi.abort",
+      "assertionId": "kernel.backend-spi.abort-checkpoint.2.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 4,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Keep the original branch record after aborting a pause checkpoint.",
+      "claimId": "kernel.backend-spi.abort",
+      "assertionId": "kernel.backend-spi.abort-checkpoint.3.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 5,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Restore the original turn record after aborting a pause checkpoint.",
+      "claimId": "kernel.backend-spi.abort",
+      "assertionId": "kernel.backend-spi.abort-checkpoint.4.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 6,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Keep the original run record after aborting a pause checkpoint.",
+      "claimId": "kernel.backend-spi.abort",
+      "assertionId": "kernel.backend-spi.abort-checkpoint.5.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 7,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Keep the original staged-result records after aborting a pause checkpoint.",
+      "claimId": "kernel.backend-spi.abort",
+      "assertionId": "kernel.backend-spi.abort-checkpoint.6.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 8,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Persist the exact completed resumed-run record.",
+      "claimId": "kernel.backend-spi.resume-checkpoint",
+      "assertionId": "kernel.backend-spi.resume-checkpoint.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 9,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Persist the exact completed resumed-checkpoint node record.",
+      "claimId": "kernel.backend-spi.resume-checkpoint",
+      "assertionId": "kernel.backend-spi.resume-checkpoint.2.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+      "assertionIndex": 10,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Remove the resumed run's staging on its committed checkpoint.",
+      "claimId": "kernel.backend-spi.resume-checkpoint",
+      "assertionId": "kernel.backend-spi.resume-checkpoint.3.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "rejects lateral branch moves and backward moves without archival rollback",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a direct backward branch update without archive writes.",
+      "claimId": "kernel.backend-spi.reject.rewind-requires-archive",
+      "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.case-2.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "rejects lateral branch moves and backward moves without archival rollback",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a direct lateral branch update to a sibling node.",
+      "claimId": "kernel.backend-spi.reject.lateral-branch-move",
+      "assertionId": "kernel.backend-spi.reject.lateral-branch-move.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "allows backward branch moves when archival rollback semantics are preserved",
+      "assertionIndex": 1,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Persist the exact rewound branch, including its new head and timestamp.",
+      "claimId": "kernel.backend-spi.archival-rewind",
+      "assertionId": "kernel.backend-spi.archival-rewind.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "allows backward branch moves when archival rollback semantics are preserved",
+      "assertionIndex": 2,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Persist the complete archive branch that preserves the previous head.",
+      "claimId": "kernel.backend-spi.archival-rewind",
+      "assertionId": "kernel.backend-spi.archival-rewind.2.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+      "testName": "allows backward branch moves when archival rollback semantics are preserved",
+      "assertionIndex": 3,
+      "assertion": "deepStrictEqual",
+      "disposition": "newSpiCheck",
+      "obligation": "Persist the invalidated run as failed with the archival rollback timestamp.",
+      "claimId": "kernel.backend-spi.archival-rewind",
+      "assertionId": "kernel.backend-spi.archival-rewind.3.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects turns whose parent is not the immediate predecessor and rejects ambiguous null parents",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a null parent when the branch already establishes a predecessor.",
+      "claimId": "kernel.backend-spi.reject.turn-parent-required",
+      "assertionId": "kernel.backend-spi.reject.turn-parent-required.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects turns whose parent is not the immediate predecessor and rejects ambiguous null parents",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a parent turn ID that has no corresponding turn.",
+      "claimId": "kernel.backend-spi.reject.turn-parent-exists",
+      "assertionId": "kernel.backend-spi.reject.turn-parent-exists.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects turns whose parent is not the immediate predecessor and rejects ambiguous null parents",
+      "assertionIndex": 3,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a valid ancestor that is not the immediate predecessor of the new turn.",
+      "claimId": "kernel.backend-spi.reject.turn-parent-predecessor",
+      "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects regressing updatedAtMs on branch, turn, and run updates",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a branch update that regresses its update time.",
+      "claimId": "kernel.backend-spi.reject.branch-time-monotonic",
+      "assertionId": "kernel.backend-spi.reject.branch-time-monotonic.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects regressing updatedAtMs on branch, turn, and run updates",
+      "assertionIndex": 2,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a turn update that regresses its update time.",
+      "claimId": "kernel.backend-spi.reject.turn-time-monotonic",
+      "assertionId": "kernel.backend-spi.reject.turn-time-monotonic.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects regressing updatedAtMs on branch, turn, and run updates",
+      "assertionIndex": 3,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a run update that regresses its update time.",
+      "claimId": "kernel.backend-spi.reject.run-time-monotonic",
+      "assertionId": "kernel.backend-spi.reject.run-time-monotonic.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects threads whose root turn node is not genesis",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a new thread rooted at a non-genesis turn node.",
+      "claimId": "kernel.backend-spi.reject.genesis-thread-root",
+      "assertionId": "kernel.backend-spi.reject.genesis-thread-root.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects turn nodes whose consumed staged results reference missing objects",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject a turn node whose consumed staged result references a missing object.",
+      "claimId": "kernel.backend-spi.reject.consumed-result-object-exists",
+      "assertionId": "kernel.backend-spi.reject.consumed-result-object-exists.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects mismatches between turn tree manifests and indexed path rows",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject an indexed ordered path whose members disagree with the canonical turn-tree manifest.",
+      "claimId": "kernel.backend-spi.reject.tree-manifest-path-agreement",
+      "assertionId": "kernel.backend-spi.reject.tree-manifest-path-agreement.1.resultField"
+    },
+    {
+      "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+      "testName": "rejects chunked path rows that reference missing chunk records",
+      "assertionIndex": 1,
+      "assertion": "rejects",
+      "disposition": "newSpiCheck",
+      "obligation": "Reject chunked encoding with a count below the flat-to-chunked threshold.",
+      "claimId": "kernel.backend-spi.reject.chunked-path-minimum-count",
+      "assertionId": "kernel.backend-spi.reject.chunked-path-minimum-count.1.resultField",
+      "reason": "The legacy fixture declares one member and fails before resolving its missing chunk. The SPI fixture supplies that chunk to isolate the count threshold."
+    }
+  ],
+  "notExpressibleAtSeam": [
+    {
+      "behavior": "Defensive cloning isolates stored bytes from later mutation of both the caller's input object and the repository's returned object.",
+      "reason": "Each operation decodes a fresh native input and serializes the returned value. Later actions have no reference to either native object.",
+      "packageTests": [
+        {
+          "path": "typescript/kernel/backends/memory/test/backend-memory.test.ts",
+          "testName": "rolls back failed transactions and clones stored bytes defensively"
+        },
+        {
+          "path": "typescript/kernel/backends/shared/test/backend-invariant-factory-initialization.test.ts",
+          "testName": "keeps canonical factories, durable clones, and first validation failure"
+        }
+      ]
+    }
+  ]
+}

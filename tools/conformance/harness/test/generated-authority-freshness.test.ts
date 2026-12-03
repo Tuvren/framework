@@ -45,12 +45,21 @@ test("the generated inventory covers the complete kernel closure consciously", a
   const ids = inventory.entries.map((entry) => entry.id).toSorted();
   expect(ids).toContain("spec/kernel/authority-packet.json");
   expect(ids).toContain("spec/conformance/kernel/operations.json");
+  expect(ids).toContain(
+    "spec/conformance/kernel/backend-suite-obligation-map.json"
+  );
   expect(ids).toContain("spec/conformance/kernel/profiles.json");
   expect(ids).toContain(
     "spec/conformance/kernel/plans/kernel-backend-spi.json"
   );
   expect(ids).toContain(
     "spec/conformance/kernel/fixtures/backend-spi/records.json"
+  );
+  expect(ids).toContain(
+    "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json"
+  );
+  expect(ids).toContain(
+    "spec/conformance/kernel/fixtures/backend-spi/invariants.json"
   );
   expect(ids).toContain("spec/kernel/bindings/typescript.md");
   expect(ids).toContain("spec/conformance/kernel/negative-controls.json");
@@ -70,6 +79,8 @@ test("the generated inventory covers the complete kernel closure consciously", a
     generatedAuthorityInventory.kernelUndetectedRegisters.toSorted()
   ).toEqual(
     [
+      "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+      "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-undetected.json",
       "spec/conformance/kernel/kernel-memory-undetected.json",
       "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",

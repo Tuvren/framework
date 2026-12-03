@@ -40,6 +40,8 @@ const BASE_CAPABILITIES = [
   "kernel.syscall",
   "kernel.codec",
   "kernel.backend-spi",
+  "kernel.backend-spi.transaction-clock",
+  "kernel.backend-spi.scope-purge",
   "kernel.protocol",
   "kernel.edge-validation",
   "kernel.logical",
