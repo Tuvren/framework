@@ -406,6 +406,7 @@
         "kernel.backend-spi.reject.run-start-head",
         "kernel.backend-spi.reject.run-created-lineage",
         "kernel.backend-spi.reject.active-run-head",
+        "kernel.backend-spi.reject.multiple-active-runs",
         "kernel.backend-spi.reject.stage-only-running-runs",
         "kernel.backend-spi.reject.immutable-staged-result",
         "kernel.backend-spi.reject.turn-parent-required",
@@ -449,6 +450,7 @@
         "kernel.backend-spi.include-live-lease",
         "kernel.backend-spi.omit-thread-turns",
         "kernel.backend-spi.clear-unrelated-run-staging",
+        "kernel.backend-spi.leave-running-run-staging",
         "kernel.backend-spi.report-healthy-backend-offline",
         "kernel.backend-spi.allow-nested-transaction",
         "kernel.backend-spi.ignore-cross-thread-branch-head-rejection",
@@ -462,6 +464,7 @@
         "kernel.backend-spi.ignore-run-start-head-rejection",
         "kernel.backend-spi.ignore-run-created-lineage-rejection",
         "kernel.backend-spi.ignore-active-run-head-rejection",
+        "kernel.backend-spi.ignore-multiple-active-runs-rejection",
         "kernel.backend-spi.ignore-stage-only-running-runs-rejection",
         "kernel.backend-spi.ignore-immutable-staged-result-rejection",
         "kernel.backend-spi.ignore-turn-parent-required-rejection",
@@ -522,6 +525,7 @@
       "faultPoints": [],
       "negativeControls": [
         "kernel.backend-spi.allow-nested-reclaim",
+        "kernel.backend-spi.reclaim-reachable-objects",
         "kernel.backend-spi.skip-reclaim-sweep"
       ],
       "requiredEvidence": []

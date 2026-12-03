@@ -69,7 +69,7 @@
       "obligation": "Reject a running run whose start node differs from the live branch head.",
       "claimId": "kernel.backend-spi.reject.run-start-head",
       "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.1.resultField",
-      "reason": "The first write starts behind the live head. The transaction never reaches the second active-run write."
+      "reason": "The first write starts behind the live head. The transaction never reaches the second active-run write. The one-active-run-per-branch invariant itself is covered by kernel.backend-spi.reject.multiple-active-runs."
     },
     {
       "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",

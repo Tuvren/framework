@@ -15,6 +15,8 @@ import type { Node, SourceFile } from "typescript/ast";
 import { API } from "typescript/async";
 
 import map from "../../../spec/conformance/kernel/backend-suite-obligation-map.json";
+import { controls } from "../../../spec/conformance/kernel/negative-controls.json";
+import invariantsPlan from "../../../spec/conformance/kernel/plans/kernel-backend-spi-invariants.json";
 import { profiles } from "../../../spec/conformance/kernel/profiles.json";
 import packet from "../../../spec/kernel/authority-packet.json";
 import { claimAssertions } from "../meta-conformance/claim-coverage.ts";
@@ -24,6 +26,54 @@ const SUITES = "typescript/kernel/testkit/src/lib";
 const LEGACY_SUITE =
   /^backend-(?:conformance-suite|recovery-suite|invariant-suite-.+)\.ts$/u;
 const ASSERT_IMPORT = "node:assert/strict";
+
+// existingClaim marks exactly the obligations the pilot plan family (base commit b3d99f5) already asserted.
+const PILOT_OBLIGATIONS = new Set([
+  "reports healthy status#1",
+  "rolls back failed transactions without partially visible writes#2",
+  "rolls back failed transactions without partially visible writes#3",
+  "rolls back failed transactions without partially visible writes#4",
+  "stores lineage and run-state records with deterministic list and clear helpers#1",
+  "stores lineage and run-state records with deterministic list and clear helpers#2",
+]);
+const CORE_SPI_PROFILE = "kernel.backend-spi";
+const PINNED_DELETIONS = 2;
+const REJECTION_OUTCOME = "^(rolledBack|rejected)$";
+const OUTCOME_FIELD = /^\$\.trace\.[^.]+\.result\.outcome$/u;
+
+const spiProfiles = profiles.filter(
+  ({ profileId }) =>
+    profileId === CORE_SPI_PROFILE ||
+    profileId.startsWith(`${CORE_SPI_PROFILE}.`)
+);
+
+const citedAssertions = (): {
+  assertionId: string;
+  claimId: string;
+}[] => [
+  ...map.obligations.flatMap(({ assertionId, claimId }) =>
+    assertionId === undefined || claimId === undefined
+      ? []
+      : [{ assertionId, claimId }]
+  ),
+  ...map.additionalSpiObligations,
+];
+
+const rejectionOutcomeAssertionIds = (): Set<string> => {
+  const ids = new Set<string>();
+  for (const check of invariantsPlan.checks) {
+    for (const [index, assertion] of check.assertions.entries()) {
+      if (
+        "matches" in assertion &&
+        assertion.matches === REJECTION_OUTCOME &&
+        OUTCOME_FIELD.test(assertion.field)
+      ) {
+        ids.add(`${check.checkId}.${index + 1}.${assertion.kind}`);
+      }
+    }
+  }
+  return ids;
+};
 
 interface LegacyAssertion {
   assertion: string;
@@ -208,5 +258,63 @@ test("every mapped assertion belongs to its claim and the audit has no pending e
     expect(
       profiles.find((profile) => profile.profileId === profileId)?.claimIds
     ).toContain(claimId);
+  }
+});
+
+test("every cited assertion is owned by an SPI profile and designated by one of its controls", () => {
+  const cited = citedAssertions();
+  expect(cited.length).toBeGreaterThan(0);
+  const undesignated: string[] = [];
+  for (const { assertionId, claimId } of cited) {
+    const owners = spiProfiles
+      .filter((profile) => profile.claimIds.includes(claimId))
+      .map((profile) => profile.profileId);
+    expect({ claimId, owners: owners.length }).toEqual({ claimId, owners: 1 });
+    const designated = controls.some(
+      (control) =>
+        control.profiles.some((profileId) => owners.includes(profileId)) &&
+        "designatedAssertions" in control &&
+        control.designatedAssertions.includes(assertionId)
+    );
+    if (!designated) {
+      undesignated.push(assertionId);
+    }
+  }
+  expect(undesignated).toEqual([]);
+});
+
+test("legacy rejects entries target the outcome assertion of a rejection check", () => {
+  const outcomes = rejectionOutcomeAssertionIds();
+  const rejects = map.obligations.filter(
+    ({ assertion, disposition }) =>
+      assertion === "rejects" && disposition !== "deletion"
+  );
+  expect(rejects).toHaveLength(34);
+  for (const entry of rejects) {
+    expect(outcomes.has(entry.assertionId ?? "")).toBe(true);
+  }
+});
+
+test("the audit pins its deletions and labels pilot obligations existingClaim", () => {
+  const deletions = map.obligations.filter(
+    ({ disposition }) => disposition === "deletion"
+  );
+  expect(deletions).toHaveLength(PINNED_DELETIONS);
+  expect(map.summary.deletion).toBe(PINNED_DELETIONS);
+  for (const entry of map.obligations) {
+    const pilot = PILOT_OBLIGATIONS.has(
+      `${entry.testName}#${entry.assertionIndex}`
+    );
+    if (entry.disposition === "existingClaim") {
+      expect(pilot).toBe(true);
+      const owners = spiProfiles.filter((profile) =>
+        profile.claimIds.includes(entry.claimId ?? "")
+      );
+      expect(owners.map((profile) => profile.profileId)).toEqual([
+        CORE_SPI_PROFILE,
+      ]);
+    } else if (entry.disposition === "newSpiCheck") {
+      expect(pilot).toBe(false);
+    }
   }
 });

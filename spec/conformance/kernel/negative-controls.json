@@ -1165,13 +1165,19 @@
       "mutantId": "kernel.backend-spi.shift-node-creation",
       "kind": "implementation",
       "rule": "ADR-0082",
-      "claimIds": ["kernel.backend-spi.turn-nodes"],
+      "claimIds": [
+        "kernel.backend-spi.turn-nodes",
+        "kernel.backend-spi.resume-checkpoint"
+      ],
       "activation": {
         "precondition": "Shift node creation at the selected native operation",
         "signal": "mutant.backend-spi.shift-node-creation.entered"
       },
       "profiles": ["kernel.backend-spi"],
-      "designatedAssertions": ["kernel.backend-spi.turn-nodes.1.resultField"]
+      "designatedAssertions": [
+        "kernel.backend-spi.turn-nodes.1.resultField",
+        "kernel.backend-spi.resume-checkpoint.2.resultField"
+      ]
     },
     {
       "mutantId": "kernel.backend-spi.shift-thread-creation",
@@ -1189,13 +1195,20 @@
       "mutantId": "kernel.backend-spi.shift-branch-timestamp",
       "kind": "implementation",
       "rule": "ADR-0082",
-      "claimIds": ["kernel.backend-spi.branches"],
+      "claimIds": [
+        "kernel.backend-spi.branches",
+        "kernel.backend-spi.archival-rewind"
+      ],
       "activation": {
         "precondition": "Shift branch timestamp at the selected native operation",
         "signal": "mutant.backend-spi.shift-branch-timestamp.entered"
       },
       "profiles": ["kernel.backend-spi"],
-      "designatedAssertions": ["kernel.backend-spi.branches.1.resultField"]
+      "designatedAssertions": [
+        "kernel.backend-spi.branches.1.resultField",
+        "kernel.backend-spi.archival-rewind.1.resultField",
+        "kernel.backend-spi.archival-rewind.2.resultField"
+      ]
     },
     {
       "mutantId": "kernel.backend-spi.shift-turn-timestamp",
@@ -1213,13 +1226,19 @@
       "mutantId": "kernel.backend-spi.shift-run-timestamp",
       "kind": "implementation",
       "rule": "ADR-0082",
-      "claimIds": ["kernel.backend-spi.runs"],
+      "claimIds": [
+        "kernel.backend-spi.runs",
+        "kernel.backend-spi.resume-checkpoint"
+      ],
       "activation": {
         "precondition": "Shift run timestamp at the selected native operation",
         "signal": "mutant.backend-spi.shift-run-timestamp.entered"
       },
       "profiles": ["kernel.backend-spi"],
-      "designatedAssertions": ["kernel.backend-spi.runs.1.resultField"]
+      "designatedAssertions": [
+        "kernel.backend-spi.runs.1.resultField",
+        "kernel.backend-spi.resume-checkpoint.1.resultField"
+      ]
     },
     {
       "mutantId": "kernel.backend-spi.shift-staged-creation",
@@ -1273,7 +1292,15 @@
         "signal": "mutant.backend-spi.commit-aborted-transaction.entered"
       },
       "profiles": ["kernel.backend-spi"],
-      "designatedAssertions": ["kernel.backend-spi.abort.15.resultField"]
+      "designatedAssertions": [
+        "kernel.backend-spi.abort.15.resultField",
+        "kernel.backend-spi.abort-checkpoint.1.resultField",
+        "kernel.backend-spi.abort-checkpoint.2.resultField",
+        "kernel.backend-spi.abort-checkpoint.3.resultField",
+        "kernel.backend-spi.abort-checkpoint.4.resultField",
+        "kernel.backend-spi.abort-checkpoint.5.resultField",
+        "kernel.backend-spi.abort-checkpoint.6.resultField"
+      ]
     },
     {
       "mutantId": "kernel.backend-spi.reverse-thread-branches",
@@ -1355,6 +1382,20 @@
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
         "kernel.backend-spi.clear-run-staging.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.leave-running-run-staging",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.clear-run-staging"],
+      "activation": {
+        "precondition": "Clearing staging for a running run leaves its staging entries in storage.",
+        "signal": "mutant.backend-spi.leave-running-run-staging.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.clear-run-staging.1.resultField"
       ]
     },
     {
@@ -1449,6 +1490,20 @@
       "profiles": ["kernel.backend-spi.reclamation"],
       "designatedAssertions": [
         "kernel.backend-spi.reclaim-reachability.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.reclaim-reachable-objects",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reclaim-reachability"],
+      "activation": {
+        "precondition": "After a reclaim sweep, objects reachable from live roots are no longer readable.",
+        "signal": "mutant.backend-spi.reclaim-reachable-objects.entered"
+      },
+      "profiles": ["kernel.backend-spi.reclamation"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reclaim-reachability.1.resultField"
       ]
     },
     {
@@ -1560,7 +1615,8 @@
       },
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
-        "kernel.backend-spi.reject.initial-run-status.1.resultField"
+        "kernel.backend-spi.reject.initial-run-status.1.resultField",
+        "kernel.backend-spi.reject.initial-run-status.case-2.1.resultField"
       ]
     },
     {
@@ -1588,7 +1644,9 @@
       },
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
-        "kernel.backend-spi.reject.run-start-head.1.resultField"
+        "kernel.backend-spi.reject.run-start-head.1.resultField",
+        "kernel.backend-spi.reject.run-start-head.case-2.1.resultField",
+        "kernel.backend-spi.reject.run-start-head.case-3.1.resultField"
       ]
     },
     {
@@ -1620,6 +1678,20 @@
       ]
     },
     {
+      "mutantId": "kernel.backend-spi.ignore-multiple-active-runs-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.multiple-active-runs"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates multiple active runs.",
+        "signal": "mutant.backend-spi.ignore-multiple-active-runs-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.multiple-active-runs.1.resultField"
+      ]
+    },
+    {
       "mutantId": "kernel.backend-spi.ignore-stage-only-running-runs-rejection",
       "kind": "implementation",
       "rule": "ADR-0082",
@@ -1644,7 +1716,8 @@
       },
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
-        "kernel.backend-spi.reject.immutable-staged-result.1.resultField"
+        "kernel.backend-spi.reject.immutable-staged-result.1.resultField",
+        "kernel.backend-spi.reject.immutable-staged-result.case-2.1.resultField"
       ]
     },
     {
@@ -1798,7 +1871,8 @@
       },
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
-        "kernel.backend-spi.reject.archive-copies-head.1.resultField"
+        "kernel.backend-spi.reject.archive-copies-head.1.resultField",
+        "kernel.backend-spi.reject.archive-copies-head.case-2.1.resultField"
       ]
     },
     {
@@ -1826,7 +1900,8 @@
       },
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
-        "kernel.backend-spi.reject.rewind-requires-archive.1.resultField"
+        "kernel.backend-spi.reject.rewind-requires-archive.1.resultField",
+        "kernel.backend-spi.reject.rewind-requires-archive.case-2.1.resultField"
       ]
     },
     {
@@ -1854,7 +1929,10 @@
       },
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
-        "kernel.backend-spi.duplicate-path-batch-rolls-back.1.resultField"
+        "kernel.backend-spi.duplicate-path-batch-rolls-back.1.resultField",
+        "kernel.backend-spi.duplicate-path-batch-rolls-back.3.resultField",
+        "kernel.backend-spi.duplicate-path-batch-rolls-back.4.resultField",
+        "kernel.backend-spi.duplicate-path-batch-rolls-back.5.resultField"
       ]
     },
     {

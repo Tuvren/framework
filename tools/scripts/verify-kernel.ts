@@ -204,6 +204,7 @@ export const createKernelVerificationPhases = (options: {
               "tools/conformance/certification/provenance.test.ts",
               "tools/conformance/certification/profile.test.ts",
               "tools/conformance/plan-compiler/backend-suite-obligation-map.test.ts",
+              "tools/conformance/plan-compiler/backend-spi-rejection-twins.test.ts",
               "tools/conformance/plan-compiler/codec.test.ts",
               "tools/conformance/harness/test/named-instances.test.ts",
               "tools/conformance/meta-conformance/codec.test.ts",

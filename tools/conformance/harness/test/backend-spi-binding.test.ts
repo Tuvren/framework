@@ -464,3 +464,81 @@ test("a backend with no optional SPI members passes normal core profile selectio
       .map(({ checkResult }) => checkResult)
   ).toEqual([]);
 });
+
+const countTransactions = (
+  base: KernelBackendSubstrate,
+  counter: { transactions: number }
+): KernelBackendSubstrate => ({
+  ...base,
+  open: async (storage, options) => {
+    const opened = await base.open(storage, options);
+    return {
+      ...opened,
+      backend: decorateBackend(opened.backend, {
+        transact: async (work) => {
+          counter.transactions += 1;
+          return await opened.backend.transact(work);
+        },
+      }),
+    };
+  },
+});
+
+test("optional members are validated on the first SPI dispatch, not for syscall-only instances", async () => {
+  const undeclared = { transactions: 0 };
+  const declared = { transactions: 0 };
+  const baseline = await createSpiFixture((base) =>
+    countTransactions(omitOptionalMembers(base), undeclared)
+  );
+  const fixture = await createSpiFixture((base) =>
+    countTransactions(base, declared)
+  );
+  try {
+    const hash = "0".repeat(64);
+    await baseline.dispatch("store.has", { hash });
+    await fixture.dispatch("store.has", { hash });
+    expect(declared.transactions).toBe(undeclared.transactions);
+    await fixture.dispatch("backend.health");
+    expect(declared.transactions).toBe(undeclared.transactions + 1);
+    await fixture.dispatch("backend.health");
+    expect(declared.transactions).toBe(undeclared.transactions + 1);
+  } finally {
+    await baseline.destroy();
+    await fixture.destroy();
+  }
+});
+
+test("teardown bounds a substrate close that hangs after a blocked probe", async () => {
+  const teardown: string[] = [];
+  const { promise: neverSettles } = Promise.withResolvers<never>();
+  const { dispatch, destroy } = await createSpiFixture((base) => ({
+    ...base,
+    open: async (storage, options) => {
+      const opened = await base.open(storage, options);
+      return {
+        ...opened,
+        backend: decorateBackend(opened.backend, {
+          reclaim: async () => await neverSettles,
+        }),
+      };
+    },
+    close: async () => {
+      teardown.push("close requested");
+      await neverSettles;
+    },
+    release: async (storage) => {
+      teardown.push("released");
+      await base.release(storage);
+    },
+  }));
+  expect(
+    await dispatch("backend.transaction.probeReentrancy", {
+      action: "reclaim",
+    })
+  ).toEqual({
+    kind: "result",
+    value: { result: { outcome: "blocked" } },
+  });
+  await destroy();
+  expect(teardown).toEqual(["close requested", "released"]);
+});

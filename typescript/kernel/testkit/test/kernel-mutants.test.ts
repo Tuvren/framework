@@ -87,6 +87,7 @@ const EXPECTED_MUTANTS = [
     "ignore-immutable-staged-result-rejection",
     "ignore-initial-run-status-rejection",
     "ignore-lateral-branch-move-rejection",
+    "ignore-multiple-active-runs-rejection",
     "ignore-rewind-requires-archive-rejection",
     "ignore-run-created-lineage-rejection",
     "ignore-run-schema-rejection",
@@ -104,12 +105,14 @@ const EXPECTED_MUTANTS = [
     "ignore-turn-time-monotonic-rejection",
     "include-live-lease",
     "leave-completed-run-staging",
+    "leave-running-run-staging",
     "offset-transaction-clock",
     "omit-first-listed-thread",
     "omit-indexed-paths",
     "omit-observe-annotations",
     "omit-thread-turns",
     "read-archivally-failed-run-as-active",
+    "reclaim-reachable-objects",
     "report-healthy-backend-offline",
     "report-missing-object-present",
     "reverse-branch-runs",
@@ -569,6 +572,9 @@ describe("kernel negative-control manifest", () => {
       ],
       "kernel.backend-spi.omit-first-listed-thread": [
         "kernel.backend-spi.thread-enumeration",
+      ],
+      "kernel.backend-spi.reclaim-reachable-objects": [
+        "kernel.backend-spi.reclamation",
       ],
       "kernel.backend-spi.skip-reclaim-sweep": [
         "kernel.backend-spi.reclamation",

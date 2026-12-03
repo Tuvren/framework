@@ -336,6 +336,7 @@ interface Instance {
   backend: RuntimeBackend;
   spiBackend: RuntimeBackend;
   cleanup: () => Promise<void>;
+  validateSpiMembers: () => Promise<void>;
   kernel: KernelMutantKernel;
   createKernel: (backend?: RuntimeBackend) => KernelMutantKernel;
   checkpointKernel?: KernelMutantKernel;
@@ -402,6 +403,7 @@ interface InstanceConfig {
 
 interface InstanceState {
   backendPurged?: boolean;
+  nestedCallBlocked?: boolean;
   backendTransactions: ReturnType<typeof createBackendTransactions>;
   backendClosed?: boolean;
   leaseDetached?: boolean;
@@ -430,6 +432,33 @@ const isLiveInstance = (
   state.destroying === undefined &&
   state.backendClosed !== true &&
   state.backendPurged !== true;
+
+const DESTRUCTION_DEADLINE_MS = 1000;
+
+const closeWithin = async (
+  close: () => Promise<void>,
+  deadlineMs: number | undefined
+): Promise<void> => {
+  if (deadlineMs === undefined) {
+    await close();
+    return;
+  }
+  const expired = Promise.withResolvers<undefined>();
+  const timer = setTimeout(() => {
+    expired.resolve(undefined);
+  }, deadlineMs);
+  try {
+    const [settled] = await Promise.race([
+      Promise.allSettled([close()]),
+      expired.promise.then(() => []),
+    ]);
+    if (settled?.status === "rejected") {
+      throw settled.reason;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 const spiFailure = (
   outcome: "rejected" | "rolledBack",
@@ -491,8 +520,13 @@ const dispatchBackendSpi = async (
       return { ok };
     },
     open: async () => await transactions.open(backend),
-    probeReentrancy: async (action: unknown) =>
-      await probeBackendReentrancy(backend, action),
+    probeReentrancy: async (action: unknown) => {
+      const observed = await probeBackendReentrancy(backend, action);
+      if (observed.outcome === "blocked") {
+        state.nestedCallBlocked = true;
+      }
+      return observed;
+    },
     purgeScope:
       purge === undefined
         ? undefined
@@ -724,7 +758,7 @@ export const createKernelSyscallBindings = (
           "in-flight dispatch exceeded destruction deadline"
         )
       );
-    }, 1000);
+    }, DESTRUCTION_DEADLINE_MS);
     try {
       await Promise.race([drain(), expired.promise]);
     } finally {
@@ -735,7 +769,12 @@ export const createKernelSyscallBindings = (
         const [settled] = await Promise.allSettled([instance]);
         if (settled?.status === "fulfilled") {
           settled.value.barrier.close();
-          await settled.value.cleanup();
+          await closeWithin(
+            settled.value.cleanup,
+            state.nestedCallBlocked === true
+              ? DESTRUCTION_DEADLINE_MS
+              : undefined
+          );
         }
       }
       state.backendClosed = true;
@@ -796,17 +835,19 @@ export const createKernelSyscallBindings = (
               : { scope: state.config.scope }),
           }
         );
-        try {
-          await validateBackendSpiMembers(openedBackend.backend, capabilities);
-        } catch (error: unknown) {
-          await config.substrate.close(openedBackend);
-          throw error;
-        }
         const wrappedBackend =
           config.mutant?.wrapBackend(openedBackend.backend, {
             substrate: state.storageLease.storage,
           }) ?? openedBackend.backend;
         state.attachBackend?.(wrappedBackend);
+        let memberValidation: Promise<void> | undefined;
+        const validateSpiMembers = async (): Promise<void> => {
+          memberValidation ??= validateBackendSpiMembers(
+            openedBackend.backend,
+            capabilities
+          );
+          await memberValidation;
+        };
         const backend = {
           backend: wrappedBackend,
           cleanup: async () => {
@@ -833,6 +874,7 @@ export const createKernelSyscallBindings = (
             spiBackend: wrappedBackend,
             barrier,
             cleanup: backend.cleanup,
+            validateSpiMembers,
             clock,
             createKernel,
             fault,
@@ -859,6 +901,7 @@ export const createKernelSyscallBindings = (
       throw new Error("syscall requires a live adapter instance");
     }
     if (Object.hasOwn(backendSpiBindings, operation)) {
+      await opened.validateSpiMembers();
       return await dispatchBackendSpi(
         state,
         opened.spiBackend,
