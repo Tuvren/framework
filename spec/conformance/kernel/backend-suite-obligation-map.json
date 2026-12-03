@@ -692,7 +692,7 @@
       "packageTests": [
         {
           "path": "typescript/kernel/backends/memory/test/backend-memory.test.ts",
-          "testName": "rolls back failed transactions and clones stored bytes defensively"
+          "testName": "clones stored bytes defensively"
         },
         {
           "path": "typescript/kernel/backends/shared/test/backend-invariant-factory-initialization.test.ts",
@@ -764,5 +764,376 @@
       "checkId": "kernel.backend-spi.reject.cross-thread-archive-source",
       "reason": "An archive whose head lies in its own thread while it names a source in another thread equals the source head from the other thread, so the head-copy rule and the missing-rewind rule always fire alongside the thread rule; the probe that suppresses one rule at a time on the memory backend shows three rules (thread, head copy, backward move) on this transaction, and no valid transaction differs from it in the thread field alone."
     }
-  ]
+  ],
+  "legacySuiteInventory": {
+    "sourceRevision": "d63951fd71c6e8b1612f87c703ed75fa125eb862",
+    "suites": [
+      {
+        "suiteFile": "typescript/kernel/testkit/src/lib/backend-conformance-suite.ts",
+        "sha256": "99873f71beefb791d075db0ce229876d88293b37961e560a4dd1e1d89a6412bc",
+        "assertions": [
+          {
+            "testName": "reports healthy status",
+            "assertionIndex": 1,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "rolls back failed transactions without partially visible writes",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rolls back failed transactions without partially visible writes",
+            "assertionIndex": 2,
+            "assertion": "strictEqual"
+          },
+          {
+            "testName": "rolls back failed transactions without partially visible writes",
+            "assertionIndex": 3,
+            "assertion": "strictEqual"
+          },
+          {
+            "testName": "rolls back failed transactions without partially visible writes",
+            "assertionIndex": 4,
+            "assertion": "strictEqual"
+          },
+          {
+            "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+            "assertionIndex": 1,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+            "assertionIndex": 2,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+            "assertionIndex": 3,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+            "assertionIndex": 4,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+            "assertionIndex": 5,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "stores lineage and run-state records with deterministic list and clear helpers",
+            "assertionIndex": 6,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "accepts idempotent object writes",
+            "assertionIndex": 1,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "rejects branch heads and archive metadata that cross thread lineage",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects branch heads and archive metadata that cross thread lineage",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          }
+        ]
+      },
+      {
+        "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-archive.ts",
+        "sha256": "15c481c4ded3090496b21865f24fb9ecd4654a4b4edaedee604a840ee02da72b",
+        "assertions": [
+          {
+            "testName": "rejects forged archive branches",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects forged archive branches",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects forged archive branches",
+            "assertionIndex": 3,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects stale archival rollback state",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          }
+        ]
+      },
+      {
+        "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-foundation.ts",
+        "sha256": "fbd41377529186815325fc5ee0c021695000621b825a4e8ea763648072c2c995",
+        "assertions": [
+          {
+            "testName": "preserves deterministic list ordering for branches, runs, and staged results",
+            "assertionIndex": 1,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "preserves deterministic list ordering for branches, runs, and staged results",
+            "assertionIndex": 2,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "preserves deterministic list ordering for branches, runs, and staged results",
+            "assertionIndex": 3,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+            "assertionIndex": 2,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+            "assertionIndex": 3,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "rolls back grouped writes when repository validation fails mid-transaction",
+            "assertionIndex": 4,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "rejects thread and turn-node schema mismatches",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects thread and turn-node schema mismatches",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects cross-record reference mismatches for branch, turn, and run state",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects cross-record reference mismatches for branch, turn, and run state",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          }
+        ]
+      },
+      {
+        "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
+        "sha256": "e337bd3f668deb30bab099f4861f48c745e498e56a6ff7f2e6a12c92df12a212",
+        "assertions": [
+          {
+            "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+            "assertionIndex": 3,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+            "assertionIndex": 4,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+            "assertionIndex": 5,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+            "assertionIndex": 6,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects runs with stale branch heads, schema mismatches, duplicate active runs, and invalid initial statuses",
+            "assertionIndex": 7,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects active runs that fall behind branch and turn heads",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects staged results for non-running runs and keeps staged results immutable per (runId, taskId)",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects staged results for non-running runs and keeps staged results immutable per (runId, taskId)",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects staged results for non-running runs and keeps staged results immutable per (runId, taskId)",
+            "assertionIndex": 3,
+            "assertion": "rejects"
+          }
+        ]
+      },
+      {
+        "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-turns.ts",
+        "sha256": "e3d8d7a5f3bd3502bc0fb61a1fdb022c7529468fc8a33acf3047dbc73ec3c795",
+        "assertions": [
+          {
+            "testName": "rejects turns whose parent is not the immediate predecessor and rejects ambiguous null parents",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects turns whose parent is not the immediate predecessor and rejects ambiguous null parents",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects turns whose parent is not the immediate predecessor and rejects ambiguous null parents",
+            "assertionIndex": 3,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects regressing updatedAtMs on branch, turn, and run updates",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects regressing updatedAtMs on branch, turn, and run updates",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects regressing updatedAtMs on branch, turn, and run updates",
+            "assertionIndex": 3,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects threads whose root turn node is not genesis",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects turn nodes whose consumed staged results reference missing objects",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects mismatches between turn tree manifests and indexed path rows",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects chunked path rows that reference missing chunk records",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          }
+        ]
+      },
+      {
+        "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite.ts",
+        "sha256": "667bf41fcd4f09cb8dab2f1b6962f9845dd12c336d637aa8d1bddcfcb1672d23",
+        "assertions": []
+      },
+      {
+        "suiteFile": "typescript/kernel/testkit/src/lib/backend-recovery-suite.ts",
+        "sha256": "8b4444931a960a8809818f5069dbfed46783ea36e9e63f4df54ce3a26d94b7d8",
+        "assertions": [
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 2,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 3,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 4,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 5,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 6,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 7,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 8,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 9,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "supports rollback-safe pause and resume checkpoint flows on the same turn",
+            "assertionIndex": 10,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "rejects lateral branch moves and backward moves without archival rollback",
+            "assertionIndex": 1,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "rejects lateral branch moves and backward moves without archival rollback",
+            "assertionIndex": 2,
+            "assertion": "rejects"
+          },
+          {
+            "testName": "allows backward branch moves when archival rollback semantics are preserved",
+            "assertionIndex": 1,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "allows backward branch moves when archival rollback semantics are preserved",
+            "assertionIndex": 2,
+            "assertion": "deepStrictEqual"
+          },
+          {
+            "testName": "allows backward branch moves when archival rollback semantics are preserved",
+            "assertionIndex": 3,
+            "assertion": "deepStrictEqual"
+          }
+        ]
+      }
+    ]
+  }
 }

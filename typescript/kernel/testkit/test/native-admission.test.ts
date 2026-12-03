@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import { describe, test } from "bun:test";
-import { deepStrictEqual, strictEqual, throws } from "node:assert/strict";
+import { describe, expect, test } from "bun:test";
 import process from "node:process";
 
 import {
@@ -43,7 +42,7 @@ describe("kernel testkit native admission preservation", () => {
         ["1_000", 1],
       ] as const) {
         process.env.BENCH_SAMPLE_COUNT = raw;
-        strictEqual(readSampleCount(process.env.BENCH_SAMPLE_COUNT), expected);
+        expect(readSampleCount(process.env.BENCH_SAMPLE_COUNT)).toBe(expected);
       }
       for (const raw of [
         "0x20",
@@ -57,14 +56,16 @@ describe("kernel testkit native admission preservation", () => {
         "Infinity",
       ]) {
         process.env.BENCH_SAMPLE_COUNT = raw;
-        throws(() => readSampleCount(process.env.BENCH_SAMPLE_COUNT), {
-          message: `BENCH_SAMPLE_COUNT must be a positive integer, received "${raw}"`,
-        });
+        expect(() => readSampleCount(process.env.BENCH_SAMPLE_COUNT)).toThrow(
+          expect.objectContaining({
+            message: `BENCH_SAMPLE_COUNT must be a positive integer, received "${raw}"`,
+          })
+        );
       }
       process.env.BENCH_SAMPLE_COUNT = "";
-      strictEqual(readSampleCount(process.env.BENCH_SAMPLE_COUNT), undefined);
+      expect(readSampleCount(process.env.BENCH_SAMPLE_COUNT)).toBe(undefined);
       delete process.env.BENCH_SAMPLE_COUNT;
-      strictEqual(readSampleCount(process.env.BENCH_SAMPLE_COUNT), undefined);
+      expect(readSampleCount(process.env.BENCH_SAMPLE_COUNT)).toBe(undefined);
     } finally {
       if (previous === undefined) {
         delete process.env.BENCH_SAMPLE_COUNT;
@@ -82,15 +83,15 @@ describe("kernel testkit native admission preservation", () => {
       { durationNs: 2, phase: "load" },
     ] as const;
     const original = structuredClone(samples);
-    deepStrictEqual(summarizePhases(samples), [
+    expect(summarizePhases(samples)).toStrictEqual([
       { averageNs: 2, bestNs: 1, medianNs: 2, n: 3, p95Ns: 3, phase: "load" },
       { averageNs: 9, bestNs: 9, medianNs: 9, n: 1, p95Ns: 9, phase: "write" },
     ]);
-    deepStrictEqual(samples, original);
-    deepStrictEqual(summarizePhases([]), []);
-    throws(() => percentile([], 0.5), {
-      message: "expected benchmark samples",
-    });
+    expect(samples).toStrictEqual(original);
+    expect(summarizePhases([])).toStrictEqual([]);
+    expect(() => percentile([], 0.5)).toThrow(
+      expect.objectContaining({ message: "expected benchmark samples" })
+    );
   });
 
   test("preserves canonical manifest validation order", () => {
@@ -100,27 +101,27 @@ describe("kernel testkit native admission preservation", () => {
       manifestCbor: new Uint8Array(),
       schemaId: "fixture",
     };
-    throws(
-      () =>
-        createCanonicalTurnTreePaths(tree, {
-          "context.manifest": [],
-          messages: null,
-        }),
-      {
+    expect(() =>
+      createCanonicalTurnTreePaths(tree, {
+        "context.manifest": [],
+        messages: null,
+      })
+    ).toThrow(
+      expect.objectContaining({
         message:
           "manifest.messages must be an ordered hash array for the canonical kernel test schema",
-      }
+      })
     );
-    throws(
-      () =>
-        createCanonicalTurnTreePaths(tree, {
-          "context.manifest": [],
-          messages: [],
-        }),
-      {
+    expect(() =>
+      createCanonicalTurnTreePaths(tree, {
+        "context.manifest": [],
+        messages: [],
+      })
+    ).toThrow(
+      expect.objectContaining({
         message:
           'manifest["context.manifest"] must be a hash string or null for the canonical kernel test schema',
-      }
+      })
     );
   });
 
@@ -139,8 +140,8 @@ describe("kernel testkit native admission preservation", () => {
       checkpoint.resolve(null);
     });
     await checkpoint.promise;
-    deepStrictEqual(calls, ["called"]);
+    expect(calls).toStrictEqual(["called"]);
     await completion;
-    deepStrictEqual(calls, ["called", "completed"]);
+    expect(calls).toStrictEqual(["called", "completed"]);
   });
 });

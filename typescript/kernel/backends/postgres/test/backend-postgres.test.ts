@@ -23,9 +23,6 @@ import {
   createStoredObjectRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-  registerBackendConformanceSuite,
-  registerBackendInvariantSuite,
-  registerBackendRecoverySuite,
 } from "@tuvren/kernel-testkit";
 import type { Sql } from "postgres";
 
@@ -77,27 +74,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await cleanupAllocatedSchemas();
-});
-
-registerBackendConformanceSuite({
-  createBackend: () =>
-    createPostgresBackend(createPostgresTestBackendOptions()),
-  suiteName: "@tuvren/backend-postgres shared conformance",
-  testApi: { describe, test },
-});
-
-registerBackendInvariantSuite({
-  createBackend: () =>
-    createPostgresBackend(createPostgresTestBackendOptions()),
-  suiteName: "@tuvren/backend-postgres shared invariants",
-  testApi: { describe, test },
-});
-
-registerBackendRecoverySuite({
-  createBackend: () =>
-    createPostgresBackend(createPostgresTestBackendOptions()),
-  suiteName: "@tuvren/backend-postgres shared recovery",
-  testApi: { describe, test },
 });
 
 describe("@tuvren/backend-postgres", () => {

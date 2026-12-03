@@ -27,7 +27,6 @@ import type {
   StoredBranch,
   StoredObserveAnnotation,
   StoredRun,
-  StoredStagedResult,
   StoredThread,
   StoredTurn,
   StoredTurnTreePath,
@@ -43,9 +42,6 @@ import {
   createStoredTurnNodeRecord as createStoredTurnNode,
   createStoredTurnTreeRecord as createStoredTurnTree,
   delay,
-  registerBackendConformanceSuite,
-  registerBackendInvariantSuite,
-  registerBackendRecoverySuite,
 } from "@tuvren/kernel-testkit";
 
 import {
@@ -173,24 +169,6 @@ const makeAnnotation = (
   turnNodeHash,
 });
 
-registerBackendConformanceSuite({
-  createBackend: () => createMemoryBackend(),
-  suiteName: "@tuvren/backend-memory shared conformance",
-  testApi: { describe, test },
-});
-
-registerBackendInvariantSuite({
-  createBackend: () => createMemoryBackend(),
-  suiteName: "@tuvren/backend-memory shared invariants",
-  testApi: { describe, test },
-});
-
-registerBackendRecoverySuite({
-  createBackend: () => createMemoryBackend(),
-  suiteName: "@tuvren/backend-memory shared recovery",
-  testApi: { describe, test },
-});
-
 describe("@tuvren/backend-memory capabilities", () => {
   test("advertises non-support for the shared lease clock (single-writer)", () => {
     // The in-process reference backend has no cross-owner contention, so it keeps
@@ -203,21 +181,9 @@ describe("@tuvren/backend-memory capabilities", () => {
 });
 
 describe("@tuvren/backend-memory", () => {
-  test("rolls back failed transactions and clones stored bytes defensively", async () => {
+  test("clones stored bytes defensively", async () => {
     const backend = createMemoryBackend();
     const objectRecord = await createStoredObject(new Uint8Array([1, 2, 3]), 1);
-
-    const rollbackError = await rejectionOf(
-      backend.transact(async (tx) => {
-        await tx.objects.put(objectRecord);
-        throw new Error("boom");
-      })
-    );
-    expect(rollbackError.message).toContain("boom");
-
-    await backend.transact(async (tx) => {
-      expect(await tx.objects.get(objectRecord.hash)).toBeNull();
-    });
 
     await backend.transact(async (tx) => {
       await tx.objects.put(objectRecord);
@@ -449,7 +415,7 @@ describe("@tuvren/backend-memory", () => {
     });
   });
 
-  test("preserves deterministic list ordering for branches, runs, and staged results", async () => {
+  test("orders runs with the same creation time by ID within their branch", async () => {
     const backend = createMemoryBackend({ now: createNowClock(300) });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 300);
@@ -497,14 +463,14 @@ describe("@tuvren/backend-memory", () => {
       threadId: thread.threadId,
       updatedAtMs: 306,
     };
-    const stagedTurn: StoredTurn = {
+    const otherBranchTurn: StoredTurn = {
       branchId: earlyBranch.branchId,
       createdAtMs: 306,
       headTurnNodeHash: turnNode.hash,
       parentTurnId: null,
       startTurnNodeHash: turnNode.hash,
       threadId: thread.threadId,
-      turnId: "turn_ordering_staged",
+      turnId: "turn_ordering_other_branch",
       updatedAtMs: 306,
     };
     const orderedRunsTurn: StoredTurn = {
@@ -517,12 +483,12 @@ describe("@tuvren/backend-memory", () => {
       turnId: "turn_ordering_runs",
       updatedAtMs: 307,
     };
-    const stagedRun: StoredRun = {
+    const otherBranchRun: StoredRun = {
       branchId: earlyBranch.branchId,
       createdAtMs: 307,
       createdTurnNodesCbor: encodeDeterministicKernelRecord([]),
       currentStepIndex: 0,
-      runId: "run_staged",
+      runId: "run_other_branch",
       schemaId: schema.schemaId,
       startTurnNodeHash: turnNode.hash,
       status: "running",
@@ -533,7 +499,7 @@ describe("@tuvren/backend-memory", () => {
           sideEffects: false,
         },
       ]),
-      turnId: stagedTurn.turnId,
+      turnId: otherBranchTurn.turnId,
       updatedAtMs: 308,
     };
     const orderedRunB: StoredRun = {
@@ -559,25 +525,6 @@ describe("@tuvren/backend-memory", () => {
       ...orderedRunB,
       runId: "run_a",
     };
-    const objectA = await createStoredObject(new Uint8Array([1]), 309);
-    const objectB = await createStoredObject(new Uint8Array([2]), 310);
-    const stagedB: StoredStagedResult = {
-      createdAtMs: 311,
-      objectHash: objectB.hash,
-      objectType: "message",
-      runId: stagedRun.runId,
-      status: "completed",
-      taskId: "task_b",
-    };
-    const stagedA: StoredStagedResult = {
-      createdAtMs: 311,
-      objectHash: objectA.hash,
-      objectType: "message",
-      runId: stagedRun.runId,
-      status: "completed",
-      taskId: "task_a",
-    };
-
     await backend.transact(async (tx) => {
       await tx.schemas.put(schemaRecord);
       await tx.turnTrees.put(turnTree);
@@ -589,9 +536,9 @@ describe("@tuvren/backend-memory", () => {
       await tx.threads.put(thread);
       await tx.branches.set(earlyBranch);
       await tx.branches.set(lateBranch);
-      await tx.turns.set(stagedTurn);
+      await tx.turns.set(otherBranchTurn);
       await tx.turns.set(orderedRunsTurn);
-      await tx.runs.set(stagedRun);
+      await tx.runs.set(otherBranchRun);
       await tx.runs.set({
         ...orderedRunB,
         currentStepIndex: 0,
@@ -604,26 +551,11 @@ describe("@tuvren/backend-memory", () => {
         status: "running",
       });
       await tx.runs.set(orderedRunA);
-      await tx.objects.put(objectA);
-      await tx.objects.put(objectB);
-      await tx.stagedResults.set(stagedB);
-      await tx.stagedResults.set(stagedA);
     });
 
     await backend.transact(async (tx) => {
-      const branches = await tx.branches.listByThread(thread.threadId);
       const runs = await tx.runs.listByBranch(lateBranch.branchId);
-      const stagedResults = await tx.stagedResults.listByRun(stagedRun.runId);
-
-      expect(branches.map((branch) => branch.branchId)).toEqual([
-        "branch_b",
-        "branch_a",
-      ]);
       expect(runs.map((run) => run.runId)).toEqual(["run_a", "run_b"]);
-      expect(stagedResults.map((stagedResult) => stagedResult.taskId)).toEqual([
-        "task_a",
-        "task_b",
-      ]);
     });
   });
 });
