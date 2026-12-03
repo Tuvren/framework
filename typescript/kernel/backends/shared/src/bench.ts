@@ -16,7 +16,13 @@
 
 import type { PersistencePhase, PhaseSample } from "./index.js";
 
-/** Best/median/p95/average timing summary over a set of duration samples. */
+/* oxlint-disable jsdoc/check-tag-names -- Preserve the established API documentation tag. */
+/**
+ * Best/median/p95/average timing summary over a set of duration samples.
+ *
+ * @experimental
+ */
+/* oxlint-enable jsdoc/check-tag-names */
 export interface TimingStats {
   averageNs: number;
   bestNs: number;
@@ -25,14 +31,26 @@ export interface TimingStats {
   p95Ns: number;
 }
 
-/** A {@link TimingStats} summary for one named {@link PersistencePhase}. */
+/* oxlint-disable jsdoc/check-tag-names -- Preserve the established API documentation tag. */
+/**
+ * A {@link TimingStats} summary for one named {@link PersistencePhase}.
+ *
+ * @experimental
+ */
+/* oxlint-enable jsdoc/check-tag-names */
 export interface PhaseStats extends TimingStats {
   phase: PersistencePhase;
 }
 
 const DECIMAL_INTEGER_PREFIX = /^[+-]?\d+/u;
 
-/** Reads a benchmark sample-count override value. */
+/* oxlint-disable jsdoc/check-tag-names -- Preserve the established API documentation tag. */
+/**
+ * Reads a benchmark sample-count override value.
+ *
+ * @experimental
+ */
+/* oxlint-enable jsdoc/check-tag-names */
 export const readSampleCount = (
   value: string | undefined
 ): number | undefined => {
@@ -55,10 +73,14 @@ export const readSampleCount = (
   return parsed;
 };
 
+/* oxlint-disable jsdoc/check-tag-names -- Preserve the established API documentation tag. */
 /**
  * The value at `rank` (e.g. `0.5` for median, `0.95` for p95) of
  * `sortedSamples`, which callers must already have sorted ascending.
+ *
+ * @experimental
  */
+/* oxlint-enable jsdoc/check-tag-names */
 export const percentile = (
   sortedSamples: readonly number[],
   rank: number
@@ -80,7 +102,13 @@ export const percentile = (
   return value;
 };
 
-/** Formats a nanosecond duration as the largest whole unit that keeps it readable. */
+/* oxlint-disable jsdoc/check-tag-names -- Preserve the established API documentation tag. */
+/**
+ * Formats a nanosecond duration as the largest whole unit that keeps it readable.
+ *
+ * @experimental
+ */
+/* oxlint-enable jsdoc/check-tag-names */
 export const formatNs = (value: number): string => {
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(3)}s`;
@@ -97,7 +125,13 @@ export const formatNs = (value: number): string => {
   return `${value.toFixed(0)}ns`;
 };
 
-/** Groups recorded phase samples by phase and computes best/median/p95/avg/n per phase. */
+/* oxlint-disable jsdoc/check-tag-names -- Preserve the established API documentation tag. */
+/**
+ * Groups recorded phase samples by phase and computes best/median/p95/avg/n per phase.
+ *
+ * @experimental
+ */
+/* oxlint-enable jsdoc/check-tag-names */
 export const summarizePhases = (
   samples: readonly PhaseSample[]
 ): PhaseStats[] => {
@@ -130,12 +164,16 @@ export const summarizePhases = (
   );
 };
 
+/* oxlint-disable jsdoc/check-tag-names -- Preserve the established API documentation tag. */
 /**
  * Renders a phase-attribution table for stdout, one row per observed phase,
  * each line prefixed with `indent` (callers nesting this under their own
  * header line, e.g. sqlite-load-cost's "health phases:", pass a deeper
  * indent than a top-level table).
+ *
+ * @experimental
  */
+/* oxlint-enable jsdoc/check-tag-names */
 export const formatPhaseTable = (
   phases: readonly PhaseStats[],
   indent = "  "

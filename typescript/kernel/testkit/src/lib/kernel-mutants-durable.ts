@@ -45,7 +45,9 @@ export const DURABLE_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
         }
         return decorateBackend(backend, {
           transact: async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => {
-            await flushPending();
+            if (pending.length > 0) {
+              await flushPending();
+            }
             const deferred: string[] = [];
             const value = await backend.transact(
               async (tx) =>

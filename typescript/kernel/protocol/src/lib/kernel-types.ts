@@ -1010,11 +1010,12 @@ export interface RuntimeBackend {
    * Backends that cannot drop a partition omit it.
    *
    * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
-   * `purgeScope` while another such operation on the same backend is active.
-   * Implementations reject reentrant entry during the synchronous prefix of the
-   * active work; with a host-supplied causal async context they also reject it
-   * after the first await and reject active transaction handles used from an
-   * unrelated task.
+   * `purgeScope` from inside the `work` callback of an active `transact` on the
+   * same backend. Concurrent calls that are not nested in that way are
+   * permitted and are serialized by the backend. Implementations reject nested
+   * entry during the synchronous prefix of the active work; with a host-supplied
+   * causal async context they also reject it after the first await and reject
+   * active transaction handles used from an unrelated task.
    */
   purgeScope?: () => Promise<void>;
   /**
@@ -1027,11 +1028,12 @@ export interface RuntimeBackend {
    * committed lineage or alters a reachable Object.
    *
    * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
-   * `purgeScope` while another such operation on the same backend is active.
-   * Implementations reject reentrant entry during the synchronous prefix of the
-   * active work; with a host-supplied causal async context they also reject it
-   * after the first await and reject active transaction handles used from an
-   * unrelated task.
+   * `purgeScope` from inside the `work` callback of an active `transact` on the
+   * same backend. Concurrent calls that are not nested in that way are
+   * permitted and are serialized by the backend. Implementations reject nested
+   * entry during the synchronous prefix of the active work; with a host-supplied
+   * causal async context they also reject it after the first await and reject
+   * active transaction handles used from an unrelated task.
    */
   reclaim?: (options?: ReclamationOptions) => Promise<ReclamationSummary>;
   /**
@@ -1040,11 +1042,12 @@ export interface RuntimeBackend {
    * commit, or not at all when `work` rejects (kernel spec §8.1).
    *
    * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
-   * `purgeScope` while another such operation on the same backend is active.
-   * Implementations reject reentrant entry during the synchronous prefix of the
-   * active work; with a host-supplied causal async context they also reject it
-   * after the first await and reject active transaction handles used from an
-   * unrelated task.
+   * `purgeScope` from inside the `work` callback of an active `transact` on the
+   * same backend. Concurrent calls that are not nested in that way are
+   * permitted and are serialized by the backend. Implementations reject nested
+   * entry during the synchronous prefix of the active work; with a host-supplied
+   * causal async context they also reject it after the first await and reject
+   * active transaction handles used from an unrelated task.
    */
   transact: <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => Promise<T>;
 }
