@@ -22,62 +22,102 @@ type ToolStreamChunk = Extract<
   { type: "tool_call_start" | "tool_call_args_delta" | "tool_call_done" }
 >;
 
+interface PendingToolBlock {
+  chunks: ToolStreamChunk[];
+  providerCallId: string;
+}
+
+type PendingStreamItem =
+  | PendingToolBlock
+  | Exclude<ProviderStreamChunk, ToolStreamChunk>;
+
 /**
- * Emits each client tool call in first-start order so the live assistant
- * sequence matches the durable message. The first tool's chunks stay live
- * while any later calls wait for it to finish.
+ * Keeps client tool calls contiguous so the live assistant sequence matches
+ * the durable message. The first open call streams live while later calls
+ * and assistant content wait in arrival order.
  */
 const createOrderedToolStream = (): ((
   chunk: ProviderStreamChunk
 ) => ProviderStreamChunk[]) => {
-  const pending = new Map<string, ToolStreamChunk[]>();
+  const pending = new Map<number, PendingStreamItem>();
+  const pendingTools = new Map<string, PendingToolBlock>();
+  let head = 0;
+  let activeToolId: string | undefined;
+
+  const enqueue = (item: PendingStreamItem): void => {
+    // The queue occupies consecutive positions starting at head.
+    pending.set(head + pending.size, item);
+  };
+
+  const completeActiveTool = (
+    chunk: ToolStreamChunk
+  ): ProviderStreamChunk[] => {
+    const ready: ProviderStreamChunk[] = [chunk];
+    activeToolId = undefined;
+
+    let item = pending.get(head);
+    while (item !== undefined) {
+      pending.delete(head);
+      head += 1;
+
+      if ("chunks" in item) {
+        pendingTools.delete(item.providerCallId);
+        for (const buffered of item.chunks) {
+          ready.push(buffered);
+        }
+        if (item.chunks.at(-1)?.type !== "tool_call_done") {
+          activeToolId = item.providerCallId;
+          break;
+        }
+      } else {
+        ready.push(item);
+      }
+
+      item = pending.get(head);
+    }
+    return ready;
+  };
 
   return (chunk) => {
     if (
-      chunk.type !== "tool_call_start" &&
-      chunk.type !== "tool_call_args_delta" &&
-      chunk.type !== "tool_call_done"
+      chunk.type === "error" ||
+      chunk.type === "finish" ||
+      chunk.type === "provider_tool_result"
     ) {
       return [chunk];
     }
 
-    const { providerCallId } = chunk;
-    const first = pending.keys().next();
-    if (first.done === true) {
-      if (chunk.type === "tool_call_start") {
-        pending.set(providerCallId, []);
+    if (!("providerCallId" in chunk)) {
+      if (activeToolId === undefined) {
+        return [chunk];
       }
-      return [chunk];
-    }
-
-    if (first.value !== providerCallId) {
-      const buffered = pending.get(providerCallId);
-      if (buffered === undefined) {
-        pending.set(providerCallId, [chunk]);
-      } else {
-        buffered.push(chunk);
-      }
+      enqueue(chunk);
       return [];
     }
 
-    if (chunk.type !== "tool_call_done") {
+    const { providerCallId } = chunk;
+    if (activeToolId === undefined) {
+      if (chunk.type === "tool_call_start") {
+        activeToolId = providerCallId;
+      }
       return [chunk];
     }
 
-    pending.delete(providerCallId);
-    const ready: ToolStreamChunk[] = [chunk];
-    for (const [id, buffered] of pending) {
-      const finished = buffered.at(-1)?.type === "tool_call_done";
-      for (const item of buffered) {
-        ready.push(item);
-      }
-      if (!finished) {
-        buffered.length = 0;
-        break;
-      }
-      pending.delete(id);
+    if (activeToolId === providerCallId) {
+      return chunk.type === "tool_call_done"
+        ? completeActiveTool(chunk)
+        : [chunk];
     }
-    return ready;
+
+    const pendingTool = pendingTools.get(providerCallId);
+    if (pendingTool === undefined) {
+      const block = { chunks: [chunk], providerCallId };
+      pendingTools.set(providerCallId, block);
+      enqueue(block);
+    } else {
+      pendingTool.chunks.push(chunk);
+    }
+    return [];
   };
 };
 

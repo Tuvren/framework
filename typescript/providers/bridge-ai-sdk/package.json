@@ -22,9 +22,9 @@
     }
   },
   "dependencies": {
-    "@ai-sdk/provider": "4.0.40",
+    "@ai-sdk/provider": "3.0.19",
     "@tuvren/provider-api": "workspace:*",
-    "ai": "7.0.188",
+    "ai": "6.0.342",
     "ajv": "8.20.0"
   },
   "devDependencies": {
