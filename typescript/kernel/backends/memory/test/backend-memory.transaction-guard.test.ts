@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
 import {
   createFaultInjectingBackend,
+  createStoredObjectRecord,
   createKernelBarrierControl,
   selectKernelMutant,
 } from "@tuvren/kernel-testkit";
@@ -146,4 +147,31 @@ test("synchronous-prefix nested rejection surfaces through a mutant operation vi
     operation: "kernel.runLiveness.preemptExpired",
   });
   await expectSynchronousNestedTransactRejected(backend);
+});
+
+test("a released barrier participant still rejects synchronous-prefix nesting while another participant is gated, and the outer transaction commits", async () => {
+  const backend = createMemoryBackend();
+  const control = createKernelBarrierControl(backend);
+  control.arm("barrier", "kernel.persistence.before-transact", ["a", "b"]);
+  const view = control.backendForOperation("a", undefined);
+  const record = await createStoredObjectRecord(new Uint8Array([7, 7]), 1);
+  let nestedCode: unknown;
+  const outer = view.backend.transact(async (tx) => {
+    nestedCode = await captureErrorCode(async () => {
+      await view.backend.transact(async () => {
+        await Promise.resolve();
+      });
+    });
+    await tx.objects.put(record);
+    return "outer-committed";
+  });
+  await control.wait("barrier", "a", 1000);
+  control.release("barrier", ["a"]);
+  expect(await outer).toBe("outer-committed");
+  expect(nestedCode).toBe("memory_backend_nested_transaction");
+  const persisted = await backend.transact(
+    async (tx) => await tx.objects.get(record.hash)
+  );
+  expect(persisted?.hash).toBe(record.hash);
+  control.close();
 });

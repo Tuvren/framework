@@ -57,6 +57,9 @@ export const createKernelBarrierControl = (inner: RuntimeBackend) => {
         const barrier = active;
         if (barrier !== undefined) {
           let entry = barrier.entries.get(operationHandle);
+          if (entry?.released === true && signal?.aborted !== true) {
+            return await backendInner.transact(work);
+          }
           if (entry === undefined) {
             entry = {
               gate: Promise.withResolvers<null>(),

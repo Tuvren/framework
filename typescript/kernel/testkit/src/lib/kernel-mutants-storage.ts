@@ -167,7 +167,9 @@ const promoteStagedBeforeCheckpoint = (
 
   return decorateBackend(inner, {
     transact: async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => {
-      await promotePending();
+      if (pending !== undefined) {
+        await promotePending();
+      }
       const recording: CheckpointRecording = {
         cleared: false,
         nodeWritten: false,
