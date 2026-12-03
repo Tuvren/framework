@@ -133,7 +133,7 @@ export const canonicalAuthorityDigests: Readonly<Record<string, string>> =
 /** Generated authority inventory metadata for freshness and equality evidence. */
 export const generatedAuthorityInventory = {
   encodingSchema: "tools/schemas/conformance-observation-encoding.schema.json",
-  fileCount: 507,
+  fileCount: 509,
   identityRecipes: "spec/conformance/kernel/identity-recipes.json",
   kernelAuthorityPacket: "spec/kernel/authority-packet.json",
   kernelCertificationProfiles: "spec/conformance/kernel/profiles.json",
@@ -186,7 +186,9 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/negative-controls.json",
   kernelOperationCatalog: "spec/conformance/kernel/operations.json",
   kernelUndetectedRegisters: [
+    "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
@@ -226,7 +228,9 @@ export const generatedAuthorityInventory = {
       "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
       "spec/conformance/kernel/fixtures/run-liveness/errors.json",
       "spec/conformance/kernel/identity-recipes.json",
+      "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+      "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-undetected.json",
       "spec/conformance/kernel/kernel-memory-undetected.json",
@@ -371,7 +375,9 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
     "spec/conformance/kernel/fixtures/run-liveness/errors.json",
     "spec/conformance/kernel/identity-recipes.json",
+    "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
@@ -801,7 +807,7 @@ export const generatedAuthorityInventory = {
     "tools/schemas/conformance-plan.schema.json",
     "tools/schemas/negative-control-manifest.schema.json",
   ],
-  totalBytes: 2993790,
+  totalBytes: 2999191,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =
@@ -865,7 +871,9 @@ export const kernelAuthorityFixtures: readonly GeneratedAuthorityDocument[] =
   ]);
 export const kernelUndetectedRegisters: readonly GeneratedAuthorityDocument[] =
   documentsFor([
+    "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",

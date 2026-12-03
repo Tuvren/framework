@@ -6427,7 +6427,8 @@
           "equals": "rejected"
         }
       ],
-      "capabilities": ["kernel.reclamation"]
+      "capabilities": ["kernel.reclamation"],
+      "claimIds": ["kernel.backend-spi.reentrancy.reclaim"]
     },
     {
       "checkId": "kernel.backend-spi.reentrancy.purge-scope",
@@ -6730,7 +6731,8 @@
           "equalsPath": "$.fixture.expected.threads"
         }
       ],
-      "capabilities": ["kernel-protocol.thread.enumeration"]
+      "capabilities": ["kernel-protocol.thread.enumeration"],
+      "claimIds": ["kernel.backend-spi.thread-enumeration"]
     },
     {
       "checkId": "kernel.backend-spi.reclaim-reachability",
@@ -6988,7 +6990,8 @@
           "equals": null
         }
       ],
-      "capabilities": ["kernel.reclamation"]
+      "capabilities": ["kernel.reclamation"],
+      "claimIds": ["kernel.backend-spi.reclaim-reachability"]
     },
     {
       "checkId": "kernel.backend-spi.purge-effect",

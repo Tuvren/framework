@@ -511,6 +511,31 @@
         "kernel.backend-spi.skip-scope-purge"
       ],
       "requiredEvidence": []
+    },
+    {
+      "profileId": "kernel.backend-spi.reclamation",
+      "requiredCapabilities": ["kernel.backend-spi", "kernel.reclamation"],
+      "claimIds": [
+        "kernel.backend-spi.reentrancy.reclaim",
+        "kernel.backend-spi.reclaim-reachability"
+      ],
+      "faultPoints": [],
+      "negativeControls": [
+        "kernel.backend-spi.allow-nested-reclaim",
+        "kernel.backend-spi.skip-reclaim-sweep"
+      ],
+      "requiredEvidence": []
+    },
+    {
+      "profileId": "kernel.backend-spi.thread-enumeration",
+      "requiredCapabilities": [
+        "kernel.backend-spi",
+        "kernel-protocol.thread.enumeration"
+      ],
+      "claimIds": ["kernel.backend-spi.thread-enumeration"],
+      "faultPoints": [],
+      "negativeControls": ["kernel.backend-spi.omit-first-listed-thread"],
+      "requiredEvidence": []
     }
   ]
 }

@@ -472,18 +472,39 @@ const addOwnedClaims = (
   }
 };
 
-const checkClaims = (
+const ownedCheckClaims = (
   check: ConformancePlanCheck,
-  codecPlan: boolean
-): string[] => {
+  planCapabilities: readonly string[],
+  profiles: readonly CertificationProfile[]
+): { claims: string[]; owner: CertificationProfile } | undefined => {
+  const codecPlan = planCapabilities.includes("kernel.codec");
+  const spiPlan = planCapabilities.includes("kernel.backend-spi");
   const claims = [
     ...(check.claimIds ?? []),
     ...(check.steps ?? []).flatMap((step) => step.claimIds ?? []),
   ];
-  if (claims.length === 0 && codecPlan) {
-    throw new Error(`${check.checkId} requires codec claimIds`);
+  if (claims.length === 0) {
+    if (codecPlan || spiPlan) {
+      throw new Error(
+        `${check.checkId} requires ${codecPlan ? "codec" : "SPI"} claimIds`
+      );
+    }
+    return undefined;
   }
-  return claims;
+  const owner = checkOwner(check, planCapabilities, profiles);
+  if (owner !== undefined) {
+    return { claims, owner };
+  }
+  if (spiPlan) {
+    throw new Error(`${check.checkId} has no profile owner`);
+  }
+  const scopePlan = planCapabilities.includes("kernel.scope-isolation");
+  if (codecPlan || scopePlan) {
+    throw new Error(
+      `${check.checkId} has no profile owner; kernel.memory requires ${scopePlan ? "kernel.scope-isolation" : "kernel.codec"}`
+    );
+  }
+  return undefined;
 };
 
 const expectedProfileClaims = (
@@ -499,29 +520,20 @@ const expectedProfileClaims = (
       continue;
     }
     for (const { check } of plan.checks) {
-      const scopePlan = plan.plan.applicability.capabilities.includes(
-        "kernel.scope-isolation"
-      );
-      const codecPlan =
-        plan.plan.applicability.capabilities.includes("kernel.codec");
-      const claims = checkClaims(check, codecPlan);
-      if (claims.length === 0) {
-        continue;
-      }
-      const owner = checkOwner(
+      const ownership = ownedCheckClaims(
         check,
         plan.plan.applicability.capabilities,
         profiles
       );
-      if (owner === undefined && (codecPlan || scopePlan)) {
-        throw new Error(
-          `${check.checkId} has no profile owner; kernel.memory requires ${scopePlan ? "kernel.scope-isolation" : "kernel.codec"}`
+      if (ownership !== undefined) {
+        addOwnedClaims(
+          ownership.claims,
+          ownership.owner,
+          profile.profileId,
+          claimOwners,
+          expected
         );
       }
-      if (owner === undefined) {
-        continue;
-      }
-      addOwnedClaims(claims, owner, profile.profileId, claimOwners, expected);
     }
   }
   return expected;

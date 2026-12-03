@@ -136,25 +136,28 @@ export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
   durable("sqlite", "kernel.process-crash"),
   durable("postgres", "kernel.process-crash"),
   durable("postgres", "kernel.shared-backend"),
-  {
-    ...kernel,
-    controlAdapter: "typescript/kernel/conformance-adapter/adapter.json",
-    mutantAdapter: "typescript/kernel/conformance-adapter/adapter-mutant.json",
-    capabilities: kernelBackendSpi,
-    profile: "kernel.backend-spi",
-  },
-  durable("sqlite", "kernel.backend-spi", kernelBackendSpi),
-  durable("postgres", "kernel.backend-spi", kernelBackendSpi),
-  ...[spiTransactionClock, spiScopePurge].flatMap((profile) => [
+  ...[
+    { profile: "kernel.backend-spi", capabilities: kernelBackendSpi },
+    { profile: spiTransactionClock, capabilities: [spiTransactionClock] },
+    { profile: spiScopePurge, capabilities: [spiScopePurge] },
+    {
+      profile: "kernel.backend-spi.reclamation",
+      capabilities: kernelBackendSpi,
+    },
+    {
+      profile: "kernel.backend-spi.thread-enumeration",
+      capabilities: kernelBackendSpi,
+    },
+  ].flatMap(({ profile, capabilities }) => [
     {
       ...kernel,
       controlAdapter: "typescript/kernel/conformance-adapter/adapter.json",
       mutantAdapter:
         "typescript/kernel/conformance-adapter/adapter-mutant.json",
-      capabilities: [profile],
+      capabilities,
       profile,
     },
-    durable("sqlite", profile, [profile]),
-    durable("postgres", profile, [profile]),
+    durable("sqlite", profile, capabilities),
+    durable("postgres", profile, capabilities),
   ]),
 ];

@@ -136,6 +136,14 @@
       "profile": "kernel.backend-spi.scope-purge"
     },
     {
+      "project": "kernel-typescript-certification",
+      "profile": "kernel.backend-spi.reclamation"
+    },
+    {
+      "project": "kernel-typescript-certification",
+      "profile": "kernel.backend-spi.thread-enumeration"
+    },
+    {
       "project": "kernel-typescript-sqlite-certification",
       "profile": "kernel.backend-spi.transaction-clock"
     },
@@ -144,12 +152,28 @@
       "profile": "kernel.backend-spi.scope-purge"
     },
     {
+      "project": "kernel-typescript-sqlite-certification",
+      "profile": "kernel.backend-spi.reclamation"
+    },
+    {
+      "project": "kernel-typescript-sqlite-certification",
+      "profile": "kernel.backend-spi.thread-enumeration"
+    },
+    {
       "project": "kernel-typescript-postgres-certification",
       "profile": "kernel.backend-spi.transaction-clock"
     },
     {
       "project": "kernel-typescript-postgres-certification",
       "profile": "kernel.backend-spi.scope-purge"
+    },
+    {
+      "project": "kernel-typescript-postgres-certification",
+      "profile": "kernel.backend-spi.reclamation"
+    },
+    {
+      "project": "kernel-typescript-postgres-certification",
+      "profile": "kernel.backend-spi.thread-enumeration"
     }
   ]
 }

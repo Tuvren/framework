@@ -68,6 +68,7 @@ const EXPECTED_MUTANTS = [
   ["kernel.accept-unsorted-map-keys", "implementation"],
   ["kernel.append-phantom-thread-member", "implementation"],
   ...[
+    "allow-nested-reclaim",
     "allow-nested-scope-purge",
     "allow-nested-transaction",
     "clear-unrelated-run-staging",
@@ -104,6 +105,7 @@ const EXPECTED_MUTANTS = [
     "include-live-lease",
     "leave-completed-run-staging",
     "offset-transaction-clock",
+    "omit-first-listed-thread",
     "omit-indexed-paths",
     "omit-observe-annotations",
     "omit-thread-turns",
@@ -121,6 +123,7 @@ const EXPECTED_MUTANTS = [
     "shift-thread-creation",
     "shift-tree-creation",
     "shift-turn-timestamp",
+    "skip-reclaim-sweep",
     "skip-scope-purge",
     "zero-chunk-item-count",
     "zero-path-item-count",
@@ -555,11 +558,20 @@ describe("kernel negative-control manifest", () => {
     );
     const additionalProfiles: Readonly<Record<string, string[]>> = {
       "kernel.accept-stale-shared-writer": ["kernel.shared-backend"],
+      "kernel.backend-spi.allow-nested-reclaim": [
+        "kernel.backend-spi.reclamation",
+      ],
       "kernel.backend-spi.allow-nested-scope-purge": [
         "kernel.backend-spi.scope-purge",
       ],
       "kernel.backend-spi.offset-transaction-clock": [
         "kernel.backend-spi.transaction-clock",
+      ],
+      "kernel.backend-spi.omit-first-listed-thread": [
+        "kernel.backend-spi.thread-enumeration",
+      ],
+      "kernel.backend-spi.skip-reclaim-sweep": [
+        "kernel.backend-spi.reclamation",
       ],
       "kernel.backend-spi.skip-scope-purge": ["kernel.backend-spi.scope-purge"],
       "kernel.drop-uncommitted-staged-result-on-recovery": [

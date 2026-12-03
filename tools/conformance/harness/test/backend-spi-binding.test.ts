@@ -29,11 +29,13 @@ import { runScheduledChecks } from "../run.ts";
 const CORE_SPI = "kernel.backend-spi";
 const TRANSACTION_CLOCK = "kernel.backend-spi.transaction-clock";
 const SCOPE_PURGE = "kernel.backend-spi.scope-purge";
+const RECLAMATION = "kernel.reclamation";
+const THREAD_ENUMERATION = "kernel-protocol.thread.enumeration";
 const optionalCapabilities = new Set([
   TRANSACTION_CLOCK,
   SCOPE_PURGE,
-  "kernel.reclamation",
-  "kernel-protocol.thread.enumeration",
+  RECLAMATION,
+  THREAD_ENUMERATION,
 ]);
 
 const omitOptionalMembers = (
@@ -238,11 +240,13 @@ test("optional backend methods can be absent while core SPI operations remain us
     expect(await dispatch("backend.transaction.now", handle)).toEqual(
       unsupported
     );
+    expect(await dispatch("backend.threads.list", handle)).toEqual(unsupported);
     expect(await dispatch("backend.transaction.commit", handle)).toEqual({
       kind: "result",
       value: { result: { outcome: "committed" } },
     });
     expect(await dispatch("backend.purgeScope")).toEqual(unsupported);
+    expect(await dispatch("backend.reclaim")).toEqual(unsupported);
     expect(
       await dispatch("backend.transaction.probeReentrancy", {
         action: "purgeScope",
@@ -356,7 +360,7 @@ test("commit after a native repository error rolls back and returns the original
   }
 });
 
-for (const capability of [TRANSACTION_CLOCK, SCOPE_PURGE]) {
+for (const capability of optionalCapabilities) {
   test(`an opened backend must implement its ${capability} declaration`, async () => {
     const { dispatch, destroy } = await createSpiFixture((base) =>
       omitOptionalMembers(base, [CORE_SPI, capability])
@@ -453,6 +457,7 @@ test("a backend with no optional SPI members passes normal core profile selectio
         validateDefinition: validateAdapterDefinition,
       }).session
   );
+  expect(results).toHaveLength(applicable.length);
   expect(
     results
       .filter(({ checkResult }) => checkResult.status !== "pass")
