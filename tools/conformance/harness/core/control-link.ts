@@ -203,9 +203,11 @@ const validMutants = (
           mutant.detectionChecks.some(
             (id: unknown) => typeof id === "string" && id.length > 0
           );
-    if (
-      !(mutant.outcome === "killed" && mutant.activated === true && detected)
-    ) {
+    if (!(
+      mutant.outcome === "killed" &&
+      mutant.activated === true &&
+      detected
+    )) {
       return false;
     }
     killed.add(mutant.mutantId);

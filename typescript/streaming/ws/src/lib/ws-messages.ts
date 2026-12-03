@@ -190,13 +190,11 @@ const asHandshakeRequest = (
     return undefined;
   }
 
-  if (
-    !(
-      isOptionalString(candidate.sessionId) &&
-      isOptionalString(candidate.cursor) &&
-      isOptionalString(candidate.authToken)
-    )
-  ) {
+  if (!(
+    isOptionalString(candidate.sessionId) &&
+    isOptionalString(candidate.cursor) &&
+    isOptionalString(candidate.authToken)
+  )) {
     return undefined;
   }
 

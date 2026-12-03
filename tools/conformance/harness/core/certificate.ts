@@ -94,13 +94,11 @@ export const profilePassed = (
   const points = new Set<string>();
   for (const result of results) {
     const fault = result.details?.fault;
-    if (
-      !(
-        isRecord(fault) &&
-        Array.isArray(fault.armed) &&
-        Array.isArray(fault.activations)
-      )
-    ) {
+    if (!(
+      isRecord(fault) &&
+      Array.isArray(fault.armed) &&
+      Array.isArray(fault.activations)
+    )) {
       continue;
     }
     for (const armed of fault.armed) {
@@ -193,13 +191,11 @@ export const completedProcesses = (result: ConformanceCheckResult): boolean => {
   return (
     details.processes.length > 0 &&
     details.processes.every((processRecord: unknown) => {
-      if (
-        !(
-          isRecord(processRecord) &&
-          typeof processRecord.name === "string" &&
-          Array.isArray(schedule)
-        )
-      ) {
+      if (!(
+        isRecord(processRecord) &&
+        typeof processRecord.name === "string" &&
+        Array.isArray(schedule)
+      )) {
         return false;
       }
       const ownSchedule = schedule.filter(

@@ -222,13 +222,11 @@ const captureImplementation = async (adapter: string, options: Options) => {
       const seen = new Set<string>();
       const frames = result.details.traceObservations.flatMap(
         (value: unknown) => {
-          if (
-            !(
-              isRecord(value) &&
-              typeof value.stepId === "string" &&
-              typeof value.operation === "string"
-            )
-          ) {
+          if (!(
+            isRecord(value) &&
+            typeof value.stepId === "string" &&
+            typeof value.operation === "string"
+          )) {
             throw new Error(`${result.checkId}: malformed trace observation`);
           }
           const step = steps.find(

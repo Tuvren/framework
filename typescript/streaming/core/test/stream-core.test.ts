@@ -173,17 +173,22 @@ describe("stream-core", () => {
   });
 
   test("treats a truthy external iterator done value as completion", async () => {
-    const source = {
+    const source: AsyncIterable<TuvrenStreamEvent> = {
       [Symbol.asyncIterator]() {
         return {
           async next() {
             const done = await Promise.resolve(1);
-            return { done };
+            const result: IteratorResult<TuvrenStreamEvent, undefined> = {
+              done: true,
+              value: undefined,
+            };
+            // A foreign iterator can return a truthy non-boolean completion flag.
+            Object.defineProperty(result, "done", { value: done });
+            return result;
           },
         };
       },
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- This external iterator deliberately violates the TypeScript IteratorResult type to exercise ECMAScript ToBoolean completion semantics.
-    } as unknown as AsyncIterable<TuvrenStreamEvent>;
+    };
     const [branch] = teeTuvrenStreamEvents(source, 1);
     const iterator = branch[Symbol.asyncIterator]();
     const result = await iterator.next();

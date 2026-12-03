@@ -500,9 +500,10 @@ test("destroy waits for a legacy dispatch before backend cleanup", async () => {
   try {
     await entered.promise;
     let destroyed = false;
-    const destroy = bridge.destroyInstance(instance).then(() => {
+    const destroy = (async () => {
+      await bridge.destroyInstance(instance);
       destroyed = true;
-    });
+    })();
     await delay(10);
     expect(destroyed).toBe(false);
     expect(cleaned).toBe(false);

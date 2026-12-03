@@ -23,21 +23,19 @@ import type {
 
 type NarrowBytes = Uint8Array & { readonly consumerBrand: unique symbol };
 type NarrowHash = string & { readonly verifiedHashBrand: unique symbol };
-declare const narrowHashValidator: (hash: NarrowHash) => string;
 
 interface NarrowConsumer {
   // oxlint-disable-next-line typescript/method-signature-style -- This fixture proves the historical narrower consumer method specialization.
   areBytesEqual(left: NarrowBytes, right: NarrowBytes): boolean;
 }
 
-const verifyValidationHelpersVariance = (): void => {
-  const validationHelpers: Pick<ValidationHelpers, "validateHashString"> = {
-    // @ts-expect-error Function properties stay contravariant under strictFunctionTypes.
-    validateHashString: narrowHashValidator,
-  };
-  void validationHelpers;
-};
-void verifyValidationHelpersVariance;
+type ValidationHelper<T extends Pick<ValidationHelpers, "validateHashString">> =
+  T;
+
+// @ts-expect-error Function properties stay contravariant under strictFunctionTypes.
+export type NarrowValidatorCannotImplement = ValidationHelper<{
+  validateHashString: (hash: NarrowHash) => string;
+}>;
 
 test("published method signatures preserve narrower consumer specialization", () => {
   const narrowConsumer: NarrowConsumer = {

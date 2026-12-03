@@ -71,12 +71,10 @@ const isSseTraceFixture = (value: unknown): value is SseTraceFixture => {
     return false;
   }
 
-  if (
-    !(
-      isStringKeyedObject(value.traces) &&
-      isStringKeyedObject(value.wireCompliance)
-    )
-  ) {
+  if (!(
+    isStringKeyedObject(value.traces) &&
+    isStringKeyedObject(value.wireCompliance)
+  )) {
     return false;
   }
 

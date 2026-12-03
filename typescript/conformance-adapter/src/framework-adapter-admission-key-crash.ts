@@ -15,7 +15,7 @@
  */
 
 import { mkdtemp, rm, symlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { constants, tmpdir } from "node:os";
 import path from "node:path";
 
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
@@ -82,7 +82,7 @@ export interface NodeChild {
   readonly exitCode: number | null;
   readonly exited: Promise<number>;
   readonly pid: number;
-  readonly signalCode: string | null;
+  readonly signalCode: string | number | null;
   readonly stdout: ReadableStream<Uint8Array>;
   kill: (signal?: NodeJS.Signals | number) => void;
 }
@@ -303,7 +303,8 @@ export const runCrashRecoveryScenario = async (
     );
     writer.process.kill("SIGKILL");
     const writerExitCode = await awaitChildExit(writer.process);
-    if (writer.process.signalCode !== "SIGKILL") {
+    const { signalCode } = writer.process;
+    if (signalCode !== "SIGKILL" && signalCode !== constants.signals.SIGKILL) {
       throw new Error(
         `admission-key writer was not killed by SIGKILL: code=${writerExitCode.toString()}`
       );
@@ -332,7 +333,7 @@ export const runCrashRecoveryScenario = async (
           suppliedSignals: phaseMessage.suppliedSignals,
           writerProcess: {
             exitCode: writerExitCode,
-            signalCode: writer.process.signalCode,
+            signalCode: "SIGKILL",
           },
         },
       },

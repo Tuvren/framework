@@ -284,17 +284,15 @@ export const assertTuvrenMessage: (
  */
 export const isApprovalRequest = (value: unknown): value is ApprovalRequest =>
   safePredicate(() => {
-    if (
-      !(
-        isPlainObject(value) &&
-        hasOnlyAllowedKeys(value, APPROVAL_REQUEST_KEYS) &&
-        Array.isArray(value.toolCalls) &&
-        value.toolCalls.length > 0 &&
-        value.toolCalls.every(isPendingToolCall) &&
-        Array.isArray(value.completedResults) &&
-        value.completedResults.every(isToolResultPart)
-      )
-    ) {
+    if (!(
+      isPlainObject(value) &&
+      hasOnlyAllowedKeys(value, APPROVAL_REQUEST_KEYS) &&
+      Array.isArray(value.toolCalls) &&
+      value.toolCalls.length > 0 &&
+      value.toolCalls.every(isPendingToolCall) &&
+      Array.isArray(value.completedResults) &&
+      value.completedResults.every(isToolResultPart)
+    )) {
       return false;
     }
 
@@ -649,13 +647,11 @@ export const isTuvrenStreamEvent = (
   value: unknown
 ): value is TuvrenStreamEvent =>
   safePredicate(() => {
-    if (
-      !(
-        isPlainObject(value) &&
-        isStringProperty(value, "type") &&
-        STREAM_EVENT_TYPES.has(value.type)
-      )
-    ) {
+    if (!(
+      isPlainObject(value) &&
+      isStringProperty(value, "type") &&
+      STREAM_EVENT_TYPES.has(value.type)
+    )) {
       return false;
     }
 
@@ -800,19 +796,17 @@ const isOptionalApprovalRequest = (
  */
 export const isExecutionStatus = (value: unknown): value is ExecutionStatus =>
   safePredicate(() => {
-    if (
-      !(
-        isPlainObject(value) &&
-        hasOnlyAllowedKeys(value, EXECUTION_STATUS_KEYS) &&
-        isStringProperty(value, "phase") &&
-        EXECUTION_PHASES.has(value.phase) &&
-        isNonNegativeSafeIntegerProperty(value, "iterationCount") &&
-        isOptionalApprovalRequest(value, "approval") &&
-        isOptionalNonEmptyStringProperty(value, "activeAgent") &&
-        isOptionalContextManifestProperty(value, "manifest") &&
-        isOptionalNonEmptyStringProperty(value, "pauseReason")
-      )
-    ) {
+    if (!(
+      isPlainObject(value) &&
+      hasOnlyAllowedKeys(value, EXECUTION_STATUS_KEYS) &&
+      isStringProperty(value, "phase") &&
+      EXECUTION_PHASES.has(value.phase) &&
+      isNonNegativeSafeIntegerProperty(value, "iterationCount") &&
+      isOptionalApprovalRequest(value, "approval") &&
+      isOptionalNonEmptyStringProperty(value, "activeAgent") &&
+      isOptionalContextManifestProperty(value, "manifest") &&
+      isOptionalNonEmptyStringProperty(value, "pauseReason")
+    )) {
       return false;
     }
 

@@ -30,7 +30,6 @@ import type {
   StoredTurnTreePath,
   TurnTreeSchema,
 } from "@tuvren/kernel-protocol";
-import type { ParameterOrJSON } from "postgres";
 
 import { persistenceError } from "./postgres-errors.js";
 import {
@@ -65,7 +64,7 @@ import type {
   PostgresTurnTreeRow,
   TurnNodeLineageMetadata,
 } from "./postgres-records.js";
-import type { DbSql } from "./postgres-sql.js";
+import type { DbSql, SqlParameter } from "./postgres-sql.js";
 import { qualifyIdentifier } from "./postgres-sql.js";
 
 // Row-level lookup helpers over a connection/transaction. `select*` functions
@@ -78,7 +77,7 @@ import { qualifyIdentifier } from "./postgres-sql.js";
 const selectOne = async <T>(
   sql: DbSql,
   query: string,
-  params: ParameterOrJSON<never>[]
+  params: SqlParameter[]
 ): Promise<T | undefined> => {
   const rows = await sql.unsafe<T[]>(query, params);
   return rows[0];
@@ -87,7 +86,7 @@ const selectOne = async <T>(
 const selectMany = async <T>(
   sql: DbSql,
   query: string,
-  params: ParameterOrJSON<never>[]
+  params: SqlParameter[]
 ): Promise<T[]> => await sql.unsafe<T[]>(query, params);
 
 /** Fetches one object by content hash, or `null`. */

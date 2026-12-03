@@ -4,7 +4,6 @@ import type {
   LanguageModelV3FunctionTool,
   LanguageModelV3GenerateResult,
   LanguageModelV3ProviderTool,
-  LanguageModelV3StreamPart,
   ProviderV3,
   SharedV3ProviderOptions,
 } from "@ai-sdk/provider";
@@ -32,6 +31,7 @@ import {
   createStreamMappingState,
   mapStreamPart,
 } from "./ai-sdk-provider-bridge-stream.js";
+import { readProviderStream } from "./ai-sdk-provider-bridge-tool-stream-order.js";
 import {
   bridgeError,
   captureStreamPartMetadata,
@@ -1073,7 +1073,6 @@ class AiSdkProviderBridge implements TuvrenProvider {
       prompt,
     });
     const streamResult = await loadStreamResult(this.model, callOptions);
-    const reader = streamResult.stream.getReader();
     const providerToolClassLookup = buildProviderToolClassLookup(prompt);
     const state = createStreamMappingState({
       model: this.model,
@@ -1083,45 +1082,20 @@ class AiSdkProviderBridge implements TuvrenProvider {
       responseFormat: prompt.responseFormat,
       streamResult,
     });
-    let readerDone = false;
-
     try {
-      const streamParts: AsyncIterable<LanguageModelV3StreamPart> = {
-        [Symbol.asyncIterator]() {
-          return {
-            next: async () => {
-              const nextPart = await reader.read();
-              readerDone = nextPart.done;
-              return nextPart.done
-                ? { done: true, value: undefined }
-                : { done: false, value: nextPart.value };
-            },
-          };
-        },
-      };
-
-      for await (const part of streamParts) {
+      yield* readProviderStream(streamResult.stream.getReader(), (part) => {
         captureStreamPartMetadata(state.streamPartMetadata, part);
-
-        for (const chunk of mapStreamPart(part, state, {
+        return mapStreamPart(part, state, {
           mapFinishReason,
           mapUsage,
           parseStructuredOutput,
-        })) {
-          yield chunk;
-        }
-      }
+        });
+      });
     } catch (error: unknown) {
       throw normalizeBridgeError(error, "ai_sdk_stream_failed", {
         modelId: this.model.modelId,
         provider: this.model.provider,
       });
-    } finally {
-      if (!readerDone) {
-        await reader.cancel().catch(() => null);
-      }
-
-      reader.releaseLock();
     }
   }
 }

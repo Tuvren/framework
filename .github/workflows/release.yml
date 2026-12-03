@@ -57,17 +57,17 @@ jobs:
 
       # Same toolchain-parity approach as ci.yml: the publishable set includes
       # @tuvren/kernel-grpc-client, whose build regenerates the gitignored
-      # kernel-interop bindings (buf + protoc-gen-es, both devenv-provided).
+      # kernel-interop bindings (Buf from devenv and protoc-gen-es from bun.lock).
       # Running inside `devenv shell` publishes with exactly the toolchain the
       # local `bun run verify` release gate was proven against, instead of
       # hand-mirroring individual tools onto the runner.
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v22
+        uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Install devenv
         run: |
-          nix profile install github:NixOS/nixpkgs/1c0fc59a961424afd95e00966e6b6021b65ef605#devenv
-          devenv version | grep -F "devenv 2.1.2"
+          nix profile install github:NixOS/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd#devenv
+          devenv version | grep -F "devenv 2.4.0"
 
       # No npm auth step on purpose: the devenv-provided npm exchanges the job's
       # OIDC token (`id-token: write`) with the registry for a short-lived

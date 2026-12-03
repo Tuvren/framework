@@ -53,7 +53,7 @@ from typing import Any
 # their existing `operations.<name>` import surface; the definitions live in
 # the `operations_common` leaf module to keep the module graph acyclic.
 from tuvren_kernel_adapter.operations_common import (
-    OperationInputError as OperationInputError,
+    OperationInputError as OperationInputError,  # noqa: PLC0414 - preserve the adapter re-export
 )
 from tuvren_kernel_adapter.operations_liveness import (
     run_crash_recovery_in_process,

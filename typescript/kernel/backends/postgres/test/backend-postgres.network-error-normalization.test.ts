@@ -36,7 +36,7 @@ describe("@tuvren/backend-postgres connection error normalization", () => {
 
     expect(normalized).toBeInstanceOf(TuvrenPersistenceError);
     if (!(normalized instanceof TuvrenPersistenceError)) {
-      throw new Error("expected a TuvrenPersistenceError");
+      throw new TypeError("expected a TuvrenPersistenceError");
     }
 
     expect(normalized.code).toBe("postgres_backend_connection_error");
@@ -56,7 +56,7 @@ describe("@tuvren/backend-postgres connection error normalization", () => {
 
     expect(normalized).toBeInstanceOf(TuvrenPersistenceError);
     if (!(normalized instanceof TuvrenPersistenceError)) {
-      throw new Error("expected a TuvrenPersistenceError");
+      throw new TypeError("expected a TuvrenPersistenceError");
     }
     expect(normalized.code).toBe("postgres_backend_connection_error");
     expect(normalized.details).toEqual({
@@ -86,7 +86,7 @@ describe("@tuvren/backend-postgres connection error normalization", () => {
 
       expect(caughtError).toBeInstanceOf(TuvrenPersistenceError);
       if (!(caughtError instanceof TuvrenPersistenceError)) {
-        throw new Error("expected a TuvrenPersistenceError");
+        throw new TypeError("expected a TuvrenPersistenceError");
       }
 
       expect(caughtError.code).toBe("postgres_backend_connection_error");

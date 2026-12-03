@@ -30,6 +30,64 @@ import {
 } from "./ai-sdk-provider-bridge-test-helpers.ts";
 
 describe("provider-bridge-ai-sdk tool-call normalization", () => {
+  test("keeps call-start order when a later streamed tool call finishes first", async () => {
+    const bridge = createAiSdkProviderBridge({
+      model: createMockModel({
+        async doStream() {
+          await Promise.resolve();
+          return {
+            stream: streamFromParts([
+              { id: "first", toolName: "search", type: "tool-input-start" },
+              { id: "second", toolName: "lookup", type: "tool-input-start" },
+              { delta: '{"id":"two"}', id: "second", type: "tool-input-delta" },
+              { id: "second", type: "tool-input-end" },
+              {
+                input: '{"id":"two"}',
+                toolCallId: "second",
+                toolName: "lookup",
+                type: "tool-call",
+              },
+              {
+                delta: '{"query":"one"}',
+                id: "first",
+                type: "tool-input-delta",
+              },
+              { id: "first", type: "tool-input-end" },
+              {
+                input: '{"query":"one"}',
+                toolCallId: "first",
+                toolName: "search",
+                type: "tool-call",
+              },
+              {
+                finishReason: { raw: "tool-calls", unified: "tool-calls" },
+                type: "finish",
+                usage: createUsage(4, 2),
+              },
+            ]),
+          };
+        },
+      }),
+    });
+
+    const chunks = await collectAsyncIterable(bridge.stream({ messages: [] }));
+
+    expect(
+      chunks.map((chunk) => [
+        chunk.type,
+        "providerCallId" in chunk ? chunk.providerCallId : undefined,
+      ])
+    ).toEqual([
+      ["tool_call_start", "first"],
+      ["tool_call_args_delta", "first"],
+      ["tool_call_done", "first"],
+      ["tool_call_start", "second"],
+      ["tool_call_args_delta", "second"],
+      ["tool_call_done", "second"],
+      ["finish", undefined],
+    ]);
+  });
+
   test("allows tool-call-only generate turns when structured output is requested", async () => {
     const bridge = createAiSdkProviderBridge({
       model: createMockModel({

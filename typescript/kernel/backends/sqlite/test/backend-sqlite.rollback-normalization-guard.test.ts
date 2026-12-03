@@ -67,7 +67,7 @@ describe("@tuvren/backend-sqlite transact rollback normalization call-count guar
 
     let callCount = 0;
     const mockContext = mock.module(sqliteErrorsUrl, {
-      namedExports: {
+      exports: {
         getErrorMessage: real.getErrorMessage,
         normalizeBackendError: (error: unknown) => {
           callCount += 1;

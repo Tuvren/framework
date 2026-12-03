@@ -22,7 +22,7 @@ var __commonJS = (cb, mod) => () => (
   mod.exports
 );
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   function ucs2length(str) {
@@ -158,17 +158,15 @@ function validate20(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "boundary" ||
-          key0 === "checks" ||
-          key0 === "fixtureSchemaPath" ||
-          key0 === "fixtures" ||
-          key0 === "scenarios" ||
-          key0 === "suiteId" ||
-          key0 === "suiteVersion"
-        )
-      ) {
+      if (!(
+        key0 === "boundary" ||
+        key0 === "checks" ||
+        key0 === "fixtureSchemaPath" ||
+        key0 === "fixtures" ||
+        key0 === "scenarios" ||
+        key0 === "suiteId" ||
+        key0 === "suiteVersion"
+      )) {
         const err6 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -352,17 +350,15 @@ function validate20(
               errors++;
             }
             for (const key1 in data2) {
-              if (
-                !(
-                  key1 === "assertions" ||
-                  key1 === "checkId" ||
-                  key1 === "description" ||
-                  key1 === "expectedEvidence" ||
-                  key1 === "fixtureIds" ||
-                  key1 === "implementations" ||
-                  key1 === "scenarioIds"
-                )
-              ) {
+              if (!(
+                key1 === "assertions" ||
+                key1 === "checkId" ||
+                key1 === "description" ||
+                key1 === "expectedEvidence" ||
+                key1 === "fixtureIds" ||
+                key1 === "implementations" ||
+                key1 === "scenarioIds"
+              )) {
                 const err16 = {
                   instancePath: instancePath + "/checks/" + i0,
                   schemaPath: "#/$defs/check/additionalProperties",

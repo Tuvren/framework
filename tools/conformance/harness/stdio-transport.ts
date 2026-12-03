@@ -207,9 +207,11 @@ export class StdioAdapterTransport implements SerializedFrameTransport {
     try {
       process.kill(-this.child.pid, signal);
     } catch (error: unknown) {
-      if (
-        !(error instanceof Error && "code" in error && error.code === "ESRCH")
-      ) {
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ESRCH"
+      )) {
         throw error;
       }
     }
@@ -226,9 +228,11 @@ export class StdioAdapterTransport implements SerializedFrameTransport {
         process.kill(-pid, signal);
         this.supervisorTerminated = true;
       } catch (error: unknown) {
-        if (
-          !(error instanceof Error && "code" in error && error.code === "ESRCH")
-        ) {
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ESRCH"
+        )) {
           throw error;
         }
       }

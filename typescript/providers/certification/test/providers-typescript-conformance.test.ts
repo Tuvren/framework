@@ -77,15 +77,13 @@ const assertProviderTestkitFixtureSet: (
   value: unknown,
   label: string
 ): asserts value is ProviderTestkitFixtureSet => {
-  if (
-    !(
-      isRecord(value) &&
-      isRecord(value.prompt) &&
-      isRecord(value.response) &&
-      isRecord(value.structuredPrompt) &&
-      isRecord(value.toolPrompt)
-    )
-  ) {
+  if (!(
+    isRecord(value) &&
+    isRecord(value.prompt) &&
+    isRecord(value.response) &&
+    isRecord(value.structuredPrompt) &&
+    isRecord(value.toolPrompt)
+  )) {
     throw new Error(`${label} must contain provider prompt/response fixtures`);
   }
 };

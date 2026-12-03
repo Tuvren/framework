@@ -369,15 +369,13 @@ const extractSettleableClientResultCallId = (
     return undefined;
   }
   const { result } = raw;
-  if (
-    !(
-      isRecord(result) &&
-      isNonEmptyString(result.callId) &&
-      isNonEmptyString(result.leaseToken) &&
-      "content" in result &&
-      (result.isError === undefined || typeof result.isError === "boolean")
-    )
-  ) {
+  if (!(
+    isRecord(result) &&
+    isNonEmptyString(result.callId) &&
+    isNonEmptyString(result.leaseToken) &&
+    "content" in result &&
+    (result.isError === undefined || typeof result.isError === "boolean")
+  )) {
     return undefined;
   }
   return result.callId;

@@ -59,7 +59,18 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import ts from "typescript";
+import {
+  SyntaxKind,
+  isCallExpression,
+  isExportDeclaration,
+  isExternalModuleReference,
+  isIdentifier,
+  isImportDeclaration,
+  isImportEqualsDeclaration,
+  isStringLiteralLikeNode,
+} from "typescript/ast";
+import type { Expression, Node } from "typescript/ast";
+import { API } from "typescript/async";
 
 interface HostBoundaryViolation {
   line: number;
@@ -117,19 +128,16 @@ const forEachSequential = async <T>(
 };
 
 const staticSpecifier = (
-  node: ts.Expression | undefined
-): { node: ts.Node; text: string } | undefined => {
-  // `isStringLiteralLike` accepts both quoted strings ("x"/'x') and
+  node: Expression | undefined
+): { node: Node; text: string } | undefined => {
+  // `isStringLiteralLikeNode` accepts both quoted strings ("x"/'x') and
   // no-substitution templates (`x`); a TemplateExpression with substitutions is
   // deliberately excluded because its value is not statically resolvable.
-  if (node !== undefined && ts.isStringLiteralLike(node)) {
+  if (node !== undefined && isStringLiteralLikeNode(node)) {
     return { node, text: node.text };
   }
   return undefined;
 };
-
-const scriptKindFor = (fileName: string): ts.ScriptKind =>
-  fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
 
 const isForbidden = (specifier: string): boolean =>
   FORBIDDEN_SPECIFIERS.some(
@@ -144,25 +152,25 @@ const isScannable = (fileName: string): boolean =>
 // not an import position (or its specifier is not statically known — e.g. a
 // `${...}` template, which cannot be a compile-time module specifier).
 const moduleSpecifierOf = (
-  node: ts.Node
-): { node: ts.Node; text: string } | undefined => {
+  node: Node
+): { node: Node; text: string } | undefined => {
   // Static `import ... from "x"`, `export ... from "x"`, and side-effect
   // `import "x"`. `export { x }` with no `from` has no moduleSpecifier.
-  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+  if (isImportDeclaration(node) || isExportDeclaration(node)) {
     return staticSpecifier(node.moduleSpecifier);
   }
   // `import x = require("x")`
   if (
-    ts.isImportEqualsDeclaration(node) &&
-    ts.isExternalModuleReference(node.moduleReference)
+    isImportEqualsDeclaration(node) &&
+    isExternalModuleReference(node.moduleReference)
   ) {
     return staticSpecifier(node.moduleReference.expression);
   }
   // Dynamic `import("x")` and `require("x")`.
-  if (ts.isCallExpression(node)) {
+  if (isCallExpression(node)) {
     const callee = node.expression;
-    const isImportCall = callee.kind === ts.SyntaxKind.ImportKeyword;
-    const isRequireCall = ts.isIdentifier(callee) && callee.text === "require";
+    const isImportCall = callee.kind === SyntaxKind.ImportKeyword;
+    const isRequireCall = isIdentifier(callee) && callee.text === "require";
     if (isImportCall || isRequireCall) {
       return staticSpecifier(node.arguments[0]);
     }
@@ -196,23 +204,16 @@ const findScannableFiles = async (directory: string): Promise<string[]> => {
   return paths.toSorted();
 };
 
-const extractForbiddenImports = (
+const extractForbiddenImports = async (
+  api: API,
   content: string,
   fileName: string
-): FoundSpecifier[] => {
-  // Parse with parent nodes populated so `getStart` resolves leading trivia;
-  // the ScriptKind only distinguishes JSX so import extraction is unaffected by
-  // .mts/.cts/.d.ts variants.
-  const sourceFile = ts.createSourceFile(
-    fileName,
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-    scriptKindFor(fileName)
-  );
+): Promise<FoundSpecifier[]> => {
+  await using file = await api.createSourceFile(fileName, content);
+  const { sourceFile } = file;
   const results: FoundSpecifier[] = [];
 
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     const specifier = moduleSpecifierOf(node);
     if (specifier !== undefined && isForbidden(specifier.text)) {
       const { line } = sourceFile.getLineAndCharacterOfPosition(
@@ -220,7 +221,7 @@ const extractForbiddenImports = (
       );
       results.push({ line: line + 1, specifier: specifier.text });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(sourceFile);
@@ -246,13 +247,14 @@ const main = async (): Promise<void> => {
     return;
   }
 
+  await using api = new API();
   const violations: HostBoundaryViolation[] = [];
 
   await forEachSequential(files, async (filePath) => {
     const content = await readFile(filePath, "utf-8");
     const relativePath = path.relative(REPO_ROOT, filePath);
 
-    for (const found of extractForbiddenImports(content, filePath)) {
+    for (const found of await extractForbiddenImports(api, content, filePath)) {
       violations.push({
         line: found.line,
         relativePath,

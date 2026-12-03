@@ -17,17 +17,17 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  BasicTracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+  TracerProvider,
+} from "@opentelemetry/sdk-trace";
 import { createOtelTelemetrySink } from "@tuvren/telemetry-otel";
 
 describe("createOtelTelemetrySink", () => {
   test("projects telemetry spans into OpenTelemetry spans", () => {
     const exporter = new InMemorySpanExporter();
-    const provider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(exporter)],
+    const provider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter })],
     });
     const sink = createOtelTelemetrySink({
       tracer: provider.getTracer("test"),
@@ -62,8 +62,8 @@ describe("createOtelTelemetrySink", () => {
 
   test("projects standalone telemetry events into short OpenTelemetry spans", () => {
     const exporter = new InMemorySpanExporter();
-    const provider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(exporter)],
+    const provider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter })],
     });
     const sink = createOtelTelemetrySink({
       tracer: provider.getTracer("test"),
@@ -93,8 +93,8 @@ describe("createOtelTelemetrySink", () => {
 
   test("projects telemetry errors through authored semconv attributes", () => {
     const exporter = new InMemorySpanExporter();
-    const provider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(exporter)],
+    const provider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter })],
     });
     const sink = createOtelTelemetrySink({
       tracer: provider.getTracer("test"),

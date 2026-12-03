@@ -115,13 +115,15 @@ describe("@tuvren/backend-postgres pool contention (KRT-BK011)", () => {
         // pending no matter how long, so this has no false-failure risk -- it
         // only fails if the lock is broken, which is exactly the regression
         // this test exists to catch.
-        const yStatusWhileXHolds = await Promise.race([
-          yPromise.then(
-            () => "settled" as const,
-            () => "settled" as const
-          ),
-          delay(300).then(() => "pending" as const),
-        ]);
+        const settlement = (async () => {
+          await Promise.allSettled([yPromise]);
+          return "settled";
+        })();
+        const timeout = (async () => {
+          await delay(300);
+          return "pending";
+        })();
+        const yStatusWhileXHolds = await Promise.race([settlement, timeout]);
         expect(yStatusWhileXHolds).toBe("pending");
       } finally {
         // Always release X's held-open transaction, even if the assertion

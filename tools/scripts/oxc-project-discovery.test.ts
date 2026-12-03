@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import ts from "typescript";
+import { API, formatDiagnostics } from "typescript/async";
 
 import { loadNxProjectFiles, targetCommandStrings } from "./lib/nx-projects.js";
 
@@ -166,35 +166,18 @@ const compilerFlag = (
 };
 
 // The membership proof must read the compiler's parsed file set, including the
-// inherited `include`/`exclude` rules, rather than the raw include strings. The
-// host is `ts.sys` plus the one method the API requires for unrecoverable
-// config diagnostics.
-const parseProjectFiles = (relativeConfigPath: string): ParsedProject => {
+// inherited `include`/`exclude` rules.
+const parseProjectFiles = async (
+  api: API,
+  relativeConfigPath: string
+): Promise<ParsedProject> => {
   const configPath = path.join(REPO_ROOT, relativeConfigPath);
-  const host: ts.ParseConfigFileHost = {
-    ...ts.sys,
-    onUnRecoverableConfigFileDiagnostic: (diagnostic): void => {
-      throw new Error(
-        `${relativeConfigPath}: ${ts.flattenDiagnosticMessageText(
-          diagnostic.messageText,
-          " "
-        )}`
-      );
-    },
-  };
-  const parsed = ts.getParsedCommandLineOfConfigFile(configPath, {}, host);
-  if (parsed === undefined) {
-    throw new Error(`${relativeConfigPath} did not parse`);
-  }
+  const parsed = await api.parseConfigFile(configPath);
   const fileNames = new Set(
     parsed.fileNames.map((fileName) => path.normalize(fileName))
   );
-  const errors = parsed.errors.map(
-    (diagnostic) =>
-      `TS${diagnostic.code} ${ts.flattenDiagnosticMessageText(
-        diagnostic.messageText,
-        " "
-      )}`
+  const errors = parsed.errors.map((diagnostic) =>
+    formatDiagnostics([diagnostic], api).trim()
   );
   return { errors, fileNames };
 };
@@ -347,7 +330,8 @@ describe("type-aware project discovery", () => {
   // src/test/bench/smoke file to appear in the compiler-parsed file set. This
   // catches inherited include/exclude rules a string check would miss and stops
   // files from being dropped to manufacture zero resolution errors.
-  test("every intended package source file resolves through the parsed typecheck project", () => {
+  test("every intended package source file resolves through the parsed typecheck project", async () => {
+    await using api = new API();
     for (const root of PACKAGE_ROOTS) {
       const rootConfig = readConfigDocument(path.join(root, "tsconfig.json"));
       expect(
@@ -355,7 +339,8 @@ describe("type-aware project discovery", () => {
         `${root} typecheck reference`
       ).toContain("./tsconfig.typecheck.json");
 
-      const parsed = parseProjectFiles(
+      const parsed = await parseProjectFiles(
+        api,
         path.join(root, "tsconfig.typecheck.json")
       );
       expect(parsed.errors, `${root} config errors`).toEqual([]);
@@ -375,8 +360,9 @@ describe("type-aware project discovery", () => {
     }
   });
 
-  test("the tools discovery config covers its actual TypeScript inventory", () => {
-    const parsed = parseProjectFiles("tools/tsconfig.json");
+  test("the tools discovery config covers its actual TypeScript inventory", async () => {
+    await using api = new API();
+    const parsed = await parseProjectFiles(api, "tools/tsconfig.json");
     expect(parsed.errors, "tools/tsconfig.json errors").toEqual([]);
     for (const directory of ["scripts", "conformance"] as const) {
       const absolute = path.join(REPO_ROOT, "tools", directory);

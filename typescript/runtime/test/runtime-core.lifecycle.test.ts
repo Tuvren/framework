@@ -492,15 +492,15 @@ describe("framework-runtime-core", () => {
       runnerRegistry: createRunnerRegistry(),
     });
 
-    const createThreadError = await runtime
-      .createThread({ schemaId: "invalid.custom.agent.v1" })
-      .then(
-        () => null,
-        (error: unknown) => error
-      );
+    let createThreadError: unknown;
+    try {
+      await runtime.createThread({ schemaId: "invalid.custom.agent.v1" });
+    } catch (error: unknown) {
+      createThreadError = error;
+    }
     expect(createThreadError).toBeInstanceOf(Error);
     if (!(createThreadError instanceof Error)) {
-      throw new Error("expected schema validation to reject with an Error");
+      throw new TypeError("expected schema validation to reject with an Error");
     }
     expect(createThreadError.message).toContain(
       'must define single path "turn.lineage"'

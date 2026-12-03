@@ -22,7 +22,7 @@ var __commonJS = (cb, mod) => () => (
   mod.exports
 );
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   function ucs2length(str) {
@@ -77,7 +77,7 @@ var require_fast_deep_equal = __commonJS(function (exports, module) {
   };
 });
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/equal.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var equal = require_fast_deep_equal();
@@ -251,14 +251,12 @@ function validate24(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "input" ||
-          key0 === "storageRef" ||
-          key0 === "scope" ||
-          key0 === "clock"
-        )
-      ) {
+      if (!(
+        key0 === "input" ||
+        key0 === "storageRef" ||
+        key0 === "scope" ||
+        key0 === "clock"
+      )) {
         const err1 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -404,13 +402,11 @@ function validate27(
   }
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "cancel" ||
-          key0 === "cancelAfterEvent" ||
-          key0 === "deadlineMs"
-        )
-      ) {
+      if (!(
+        key0 === "cancel" ||
+        key0 === "cancelAfterEvent" ||
+        key0 === "deadlineMs"
+      )) {
         const err0 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -670,14 +666,12 @@ function validate26(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "operation" ||
-          key0 === "input" ||
-          key0 === "controls" ||
-          key0 === "instance"
-        )
-      ) {
+      if (!(
+        key0 === "operation" ||
+        key0 === "input" ||
+        key0 === "controls" ||
+        key0 === "instance"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -1126,9 +1120,11 @@ function validate36(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(key0 === "operation" || key0 === "arguments" || key0 === "instance")
-      ) {
+      if (!(
+        key0 === "operation" ||
+        key0 === "arguments" ||
+        key0 === "instance"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -1519,13 +1515,11 @@ function validate42(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "instance" ||
-          key0 === "channel" ||
-          key0 === "operationHandle"
-        )
-      ) {
+      if (!(
+        key0 === "instance" ||
+        key0 === "channel" ||
+        key0 === "operationHandle"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -1914,15 +1908,13 @@ function validate46(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "instance" ||
-          key0 === "point" ||
-          key0 === "selector" ||
-          key0 === "occurrence" ||
-          key0 === "mode"
-        )
-      ) {
+      if (!(
+        key0 === "instance" ||
+        key0 === "point" ||
+        key0 === "selector" ||
+        key0 === "occurrence" ||
+        key0 === "mode"
+      )) {
         const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -2278,14 +2270,12 @@ function validate48(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "instance" ||
-          key0 === "domain" ||
-          key0 === "source" ||
-          key0 === "nowMs"
-        )
-      ) {
+      if (!(
+        key0 === "instance" ||
+        key0 === "domain" ||
+        key0 === "source" ||
+        key0 === "nowMs"
+      )) {
         const err9 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -3880,14 +3870,12 @@ function validate70(
       errors++;
     }
     for (const key2 in data) {
-      if (
-        !(
-          key2 === "jsonrpc" ||
-          key2 === "id" ||
-          key2 === "method" ||
-          key2 === "params"
-        )
-      ) {
+      if (!(
+        key2 === "jsonrpc" ||
+        key2 === "id" ||
+        key2 === "method" ||
+        key2 === "params"
+      )) {
         const err54 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -3958,25 +3946,23 @@ function validate70(
         }
         errors++;
       }
-      if (
-        !(
-          data32 === "initialize" ||
-          data32 === "createInstance" ||
-          data32 === "dispatch" ||
-          data32 === "events" ||
-          data32 === "inspectState" ||
-          data32 === "destroyInstance" ||
-          data32 === "shutdown" ||
-          data32 === "openInstance" ||
-          data32 === "startOperation" ||
-          data32 === "awaitOperation" ||
-          data32 === "cancelOperation" ||
-          data32 === "subscribe" ||
-          data32 === "pull" ||
-          data32 === "armFault" ||
-          data32 === "setClock"
-        )
-      ) {
+      if (!(
+        data32 === "initialize" ||
+        data32 === "createInstance" ||
+        data32 === "dispatch" ||
+        data32 === "events" ||
+        data32 === "inspectState" ||
+        data32 === "destroyInstance" ||
+        data32 === "shutdown" ||
+        data32 === "openInstance" ||
+        data32 === "startOperation" ||
+        data32 === "awaitOperation" ||
+        data32 === "cancelOperation" ||
+        data32 === "subscribe" ||
+        data32 === "pull" ||
+        data32 === "armFault" ||
+        data32 === "setClock"
+      )) {
         const err58 = {
           instancePath: instancePath + "/method",
           schemaPath: "#/properties/method/enum",
@@ -4114,9 +4100,11 @@ function validate56(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(key0 === "subscription" || key0 === "sequence" || key0 === "event")
-      ) {
+      if (!(
+        key0 === "subscription" ||
+        key0 === "sequence" ||
+        key0 === "event"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -4910,13 +4898,11 @@ function validate83(
     }
     if (data.method !== undefined) {
       let data7 = data.method;
-      if (
-        !(
-          data7 === "event" ||
-          data7 === "eventsEnd" ||
-          data7 === "faultReached"
-        )
-      ) {
+      if (!(
+        data7 === "event" ||
+        data7 === "eventsEnd" ||
+        data7 === "faultReached"
+      )) {
         const err11 = {
           instancePath: instancePath + "/method",
           schemaPath: "#/properties/method/enum",
@@ -5023,14 +5009,12 @@ function validate52(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "cause" ||
-          key0 === "code" ||
-          key0 === "details" ||
-          key0 === "message"
-        )
-      ) {
+      if (!(
+        key0 === "cause" ||
+        key0 === "code" ||
+        key0 === "details" ||
+        key0 === "message"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -5344,14 +5328,12 @@ function validate87(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "jsonrpc" ||
-          key0 === "id" ||
-          key0 === "result" ||
-          key0 === "error"
-        )
-      ) {
+      if (!(
+        key0 === "jsonrpc" ||
+        key0 === "id" ||
+        key0 === "result" ||
+        key0 === "error"
+      )) {
         const err9 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -5531,17 +5513,15 @@ function validate89(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "adapterId" ||
-          key0 === "capabilities" ||
-          key0 === "packetId" ||
-          key0 === "planVersion" ||
-          key0 === "protocolVersion" ||
-          key0 === "profiles" ||
-          key0 === "storageKinds"
-        )
-      ) {
+      if (!(
+        key0 === "adapterId" ||
+        key0 === "capabilities" ||
+        key0 === "packetId" ||
+        key0 === "planVersion" ||
+        key0 === "protocolVersion" ||
+        key0 === "profiles" ||
+        key0 === "storageKinds"
+      )) {
         const err4 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -5825,13 +5805,11 @@ function validate89(
         const len2 = data8.length;
         for (let i3 = 0; i3 < len2; i3++) {
           let data9 = data8[i3];
-          if (
-            !(
-              data9 === "none" ||
-              data9 === "sqlite-directory" ||
-              data9 === "postgres-database"
-            )
-          ) {
+          if (!(
+            data9 === "none" ||
+            data9 === "sqlite-directory" ||
+            data9 === "postgres-database"
+          )) {
             const err19 = {
               instancePath: instancePath + "/storageKinds/" + i3,
               schemaPath: "#/$defs/StorageKind/enum",
@@ -6667,13 +6645,11 @@ function validate96(
   }
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "cancel" ||
-          key0 === "cancelAfterEvent" ||
-          key0 === "deadlineMs"
-        )
-      ) {
+      if (!(
+        key0 === "cancel" ||
+        key0 === "cancelAfterEvent" ||
+        key0 === "deadlineMs"
+      )) {
         const err0 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -6919,14 +6895,12 @@ function validate97(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "cause" ||
-          key0 === "code" ||
-          key0 === "details" ||
-          key0 === "message"
-        )
-      ) {
+      if (!(
+        key0 === "cause" ||
+        key0 === "code" ||
+        key0 === "details" ||
+        key0 === "message"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -7130,15 +7104,13 @@ function validate99(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "instance" ||
-          key0 === "point" ||
-          key0 === "selector" ||
-          key0 === "occurrence" ||
-          key0 === "mode"
-        )
-      ) {
+      if (!(
+        key0 === "instance" ||
+        key0 === "point" ||
+        key0 === "selector" ||
+        key0 === "occurrence" ||
+        key0 === "mode"
+      )) {
         const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -7585,14 +7557,12 @@ function validate102(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "input" ||
-          key0 === "storageRef" ||
-          key0 === "scope" ||
-          key0 === "clock"
-        )
-      ) {
+      if (!(
+        key0 === "input" ||
+        key0 === "storageRef" ||
+        key0 === "scope" ||
+        key0 === "clock"
+      )) {
         const err1 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -7860,14 +7830,12 @@ function validate104(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "operation" ||
-          key0 === "input" ||
-          key0 === "controls" ||
-          key0 === "instance"
-        )
-      ) {
+      if (!(
+        key0 === "operation" ||
+        key0 === "input" ||
+        key0 === "controls" ||
+        key0 === "instance"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -8024,9 +7992,11 @@ function validate106(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(key0 === "subscription" || key0 === "sequence" || key0 === "event")
-      ) {
+      if (!(
+        key0 === "subscription" ||
+        key0 === "sequence" ||
+        key0 === "event"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -9209,13 +9179,11 @@ function validate117(
   if (evaluated0.dynamicItems) {
     evaluated0.items = undefined;
   }
-  if (
-    !(
-      data === "operation_cancelled_before_entry" ||
-      data === "adapter_instance_busy" ||
-      data === "adapter_method_not_implemented"
-    )
-  ) {
+  if (!(
+    data === "operation_cancelled_before_entry" ||
+    data === "adapter_instance_busy" ||
+    data === "adapter_method_not_implemented"
+  )) {
     const err0 = {
       instancePath,
       schemaPath: "#/enum",
@@ -9714,14 +9682,12 @@ function validate121(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "instance" ||
-          key0 === "domain" ||
-          key0 === "source" ||
-          key0 === "nowMs"
-        )
-      ) {
+      if (!(
+        key0 === "instance" ||
+        key0 === "domain" ||
+        key0 === "source" ||
+        key0 === "nowMs"
+      )) {
         const err9 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -9972,9 +9938,11 @@ function validate123(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(key0 === "operation" || key0 === "arguments" || key0 === "instance")
-      ) {
+      if (!(
+        key0 === "operation" ||
+        key0 === "arguments" ||
+        key0 === "instance"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -10067,13 +10035,11 @@ function validate124(
   if (evaluated0.dynamicItems) {
     evaluated0.items = undefined;
   }
-  if (
-    !(
-      data === "none" ||
-      data === "sqlite-directory" ||
-      data === "postgres-database"
-    )
-  ) {
+  if (!(
+    data === "none" ||
+    data === "sqlite-directory" ||
+    data === "postgres-database"
+  )) {
     const err0 = {
       instancePath,
       schemaPath: "#/enum",
@@ -10144,13 +10110,11 @@ function validate125(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "instance" ||
-          key0 === "channel" ||
-          key0 === "operationHandle"
-        )
-      ) {
+      if (!(
+        key0 === "instance" ||
+        key0 === "channel" ||
+        key0 === "operationHandle"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",

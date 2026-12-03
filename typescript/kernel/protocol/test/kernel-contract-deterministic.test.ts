@@ -49,7 +49,7 @@ const invokeHashTurnTreeIdentity = async (
     schema,
   ]);
   if (!(result instanceof Promise)) {
-    throw new Error("Expected a hashing Promise");
+    throw new TypeError("Expected a hashing Promise");
   }
   return await result;
 };
@@ -59,7 +59,7 @@ const invokeHashTurnNodeIdentity = async (value: unknown): Promise<unknown> => {
     value,
   ]);
   if (!(result instanceof Promise)) {
-    throw new Error("Expected a hashing Promise");
+    throw new TypeError("Expected a hashing Promise");
   }
   return await result;
 };
@@ -168,7 +168,7 @@ describe("deterministic identity", () => {
     expect(caughtError).toBeInstanceOf(TuvrenValidationError);
     expect(caughtError).toBeInstanceOf(Error);
     if (!(caughtError instanceof Error)) {
-      throw new Error("Expected a validation Error");
+      throw new TypeError("Expected a validation Error");
     }
     expect(caughtError.message).toContain(
       "must contain valid deterministic CBOR"
@@ -539,7 +539,7 @@ describe("deterministic identity", () => {
 
     expect(caught).toBeInstanceOf(TuvrenValidationError);
     if (!(caught instanceof TuvrenValidationError)) {
-      throw new Error("Expected TuvrenValidationError");
+      throw new TypeError("Expected TuvrenValidationError");
     }
     expect(caught.code).toBe("invalid_turn_tree_hash");
     expect(caught.message).toBe("schemaId must be a non-empty string");

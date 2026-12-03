@@ -28,12 +28,10 @@ const object = (value: unknown): Record<string, unknown> => {
   return value;
 };
 const strings = (value: unknown): string[] => {
-  if (
-    !(
-      Array.isArray(value) &&
-      value.every((entry: unknown) => typeof entry === "string")
-    )
-  ) {
+  if (!(
+    Array.isArray(value) &&
+    value.every((entry: unknown) => typeof entry === "string")
+  )) {
     throw new Error("expected identity projection fields");
   }
   return value;

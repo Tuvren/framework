@@ -278,14 +278,14 @@ export const entriesDataVerifierSpecTelemetryTs = [
   },
   {
     base64:
-      "bmFtZTogdHV2cmVuLXJ1bnRpbWUKZGVzY3JpcHRpb246IFNlbWFudGljIGNvbnZlbnRpb25zIGZvciBUdXZyZW4gUnVudGlt" +
-      "ZSBjb3JyZWxhdGlvbiBhdHRyaWJ1dGVzLgpzY2hlbWFfdXJsOiBodHRwczovL3R1dnJlbi5kZXYvc2NoZW1hcy90ZWxlbWV0" +
-      "cnkvMC4xLjAKZGVwZW5kZW5jaWVzOiBbXQo=",
-    byteLength: 170,
+      "ZmlsZV9mb3JtYXQ6IGRlZmluaXRpb25fbWFuaWZlc3QvMi4wCm5hbWU6IHR1dnJlbi1ydW50aW1lCmRlc2NyaXB0aW9uOiBT" +
+      "ZW1hbnRpYyBjb252ZW50aW9ucyBmb3IgVHV2cmVuIFJ1bnRpbWUgY29ycmVsYXRpb24gYXR0cmlidXRlcy4Kc2NoZW1hX3Vy" +
+      "bDogaHR0cHM6Ly90dXZyZW4uZGV2L3NjaGVtYXMvdGVsZW1ldHJ5LzAuMS4wCmRlcGVuZGVuY2llczogW10K",
+    byteLength: 207,
     id: "spec/telemetry/semconv/manifest.yaml",
     kind: "verifier-authority",
     owner: "verifier-spec/telemetry",
-    sha256: "d0981090df5c8aecadd98931706cbcad74e8cdb80d373ef2dfeee5a10868bb91",
+    sha256: "80f42ae612ee38e815662de47ad194620a2fcc882b2f43afb32967eb148a17c8",
   },
   {
     base64:

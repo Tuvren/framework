@@ -380,12 +380,10 @@ const validateStructuredAssistantDeltaEvent = (
     return createAssistantDeltaValidationError();
   }
 
-  if (
-    !(
-      state.sawDelta &&
-      doesSerializedDeltaMatchValue(state.deltaBuffer, part.data)
-    )
-  ) {
+  if (!(
+    state.sawDelta &&
+    doesSerializedDeltaMatchValue(state.deltaBuffer, part.data)
+  )) {
     return createAssistantDeltaValidationError();
   }
 

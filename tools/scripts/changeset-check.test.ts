@@ -439,13 +439,11 @@ const releaseVersion = (
     (entry) => isObject(entry) && entry.name === packageName
   );
 
-  if (
-    !(
-      isObject(release) &&
-      typeof release.oldVersion === "string" &&
-      typeof release.newVersion === "string"
-    )
-  ) {
+  if (!(
+    isObject(release) &&
+    typeof release.oldVersion === "string" &&
+    typeof release.newVersion === "string"
+  )) {
     throw new Error(
       `Changesets status did not produce versions for ${JSON.stringify(packageName)}`
     );

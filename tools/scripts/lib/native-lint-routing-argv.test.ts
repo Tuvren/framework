@@ -149,10 +149,10 @@ const runNxFixtureTarget = (
 };
 
 describe("native lint routing argument isolation", () => {
-  test("pins forwarding and checker failures against Nx 22.7.12", () => {
+  test("pins forwarding and checker failures against Nx 24.1.0", () => {
     const root = mkdtempSync(path.join(tmpdir(), "nx-forwarding-fixture-"));
     try {
-      expect(installedNxVersion()).toBe("22.7.12");
+      expect(installedNxVersion()).toBe("24.1.0");
       writeNxArgvFixture(root);
       const command = "bun ./argv-recorder.ts argv 0";
       const isolated = { command, cwd: ".", forwardAllArgs: false };

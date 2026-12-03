@@ -174,9 +174,8 @@ describe("mutant adapter manifest", () => {
     ).filter((name) => name.startsWith("adapter") && name.endsWith(".json"))) {
       const manifestPath = `${ADAPTER_DIRECTORY}/${file}`;
       const manifest = readManifest(manifestPath);
-      const launchedCapabilities = manifest.command.flatMap(
-        (argument, index) =>
-          argument === "--capability" ? [manifest.command[index + 1]] : []
+      const launchedCapabilities = manifest.command.flatMap((argument, index) =>
+        argument === "--capability" ? [manifest.command[index + 1]] : []
       );
       expect({
         capabilities: launchedCapabilities.toSorted(),

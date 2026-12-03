@@ -261,13 +261,11 @@ export const isProviderStreamChunk = (
   value: unknown
 ): value is ProviderStreamChunk =>
   safePredicate(() => {
-    if (
-      !(
-        isPlainObject(value) &&
-        isStringProperty(value, "type") &&
-        PROVIDER_STREAM_CHUNK_TYPES.has(value.type)
-      )
-    ) {
+    if (!(
+      isPlainObject(value) &&
+      isStringProperty(value, "type") &&
+      PROVIDER_STREAM_CHUNK_TYPES.has(value.type)
+    )) {
       return false;
     }
 

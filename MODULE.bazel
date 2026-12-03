@@ -20,13 +20,13 @@ module(
     version = "0.1.0",
 )
 
-bazel_dep(name = "rules_rust", version = "0.71.2")
-bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "rules_rust", version = "0.75.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 rust.toolchain(
     edition = "2024",
-    versions = ["1.95.0"],
+    versions = ["1.100.1"],
 )
 use_repo(rust, "rust_toolchains")
 

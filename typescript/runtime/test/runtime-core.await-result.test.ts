@@ -34,6 +34,18 @@ import {
 
 const createRunnerRegistry = (runners: RuntimeRunner[] = []) =>
   createBaseRunnerRegistry(runners);
+
+const captureCancellation = async (
+  result: Promise<unknown>
+): Promise<unknown> => {
+  try {
+    await result;
+  } catch (error: unknown) {
+    return error;
+  }
+  throw new Error("Expected the cancelled turn to reject");
+};
+
 describe("framework-runtime-core awaitResult", () => {
   test("resolves with status=completed and the final assistant message on a successful turn", async () => {
     const harness = createFakeKernelHarness();
@@ -168,11 +180,7 @@ describe("framework-runtime-core awaitResult", () => {
     await waitFor(() => runnerStarted);
     handle.cancel();
 
-    const cancellationError = await resultPromise.then(
-      () => null,
-      (error: unknown) => error
-    );
-    expect(cancellationError).toMatchObject({
+    expect(await captureCancellation(resultPromise)).toMatchObject({
       code: "execution_cancelled",
     });
     expect(handle.status().phase).toBe("failed");
@@ -208,11 +216,7 @@ describe("framework-runtime-core awaitResult", () => {
     handle.cancel();
     const resultPromise = handle.awaitResult();
 
-    const cancellationError = await resultPromise.then(
-      () => null,
-      (error: unknown) => error
-    );
-    expect(cancellationError).toMatchObject({
+    expect(await captureCancellation(resultPromise)).toMatchObject({
       code: "execution_cancelled",
     });
     expect(handle.status().phase).toBe("failed");

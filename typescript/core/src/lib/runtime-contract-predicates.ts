@@ -179,13 +179,11 @@ export const isNonEmptyStringProperty = <TKey extends string>(
  * strings, and no other keys.
  */
 export const isEventSource = (value: unknown): value is EventSource => {
-  if (
-    !(
-      isPlainObject(value) &&
-      hasOnlyAllowedKeys(value, EVENT_SOURCE_KEYS) &&
-      isNonEmptyStringProperty(value, "agent")
-    )
-  ) {
+  if (!(
+    isPlainObject(value) &&
+    hasOnlyAllowedKeys(value, EVENT_SOURCE_KEYS) &&
+    isNonEmptyStringProperty(value, "agent")
+  )) {
     return false;
   }
 

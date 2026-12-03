@@ -130,19 +130,17 @@ const assertKernelProtocolDeterministicFixtureSet: (
   value: unknown,
   label: string
 ): asserts value is KernelProtocolDeterministicFixtureSet => {
-  if (
-    !(
-      isRecord(value) &&
-      Array.isArray(value.rawOpaqueBytes) &&
-      typeof value.rawOpaqueBytesSha256Hex === "string" &&
-      isRecord(value.turnNodeIdentityRecord) &&
-      typeof value.turnNodeIdentityRecordCborHex === "string" &&
-      typeof value.turnNodeIdentityRecordSha256Hex === "string" &&
-      isRecord(value.turnTreeSchemaRecord) &&
-      typeof value.turnTreeSchemaRecordCborHex === "string" &&
-      typeof value.turnTreeSchemaRecordSha256Hex === "string"
-    )
-  ) {
+  if (!(
+    isRecord(value) &&
+    Array.isArray(value.rawOpaqueBytes) &&
+    typeof value.rawOpaqueBytesSha256Hex === "string" &&
+    isRecord(value.turnNodeIdentityRecord) &&
+    typeof value.turnNodeIdentityRecordCborHex === "string" &&
+    typeof value.turnNodeIdentityRecordSha256Hex === "string" &&
+    isRecord(value.turnTreeSchemaRecord) &&
+    typeof value.turnTreeSchemaRecordCborHex === "string" &&
+    typeof value.turnTreeSchemaRecordSha256Hex === "string"
+  )) {
     throw new Error(`${label} must contain deterministic kernel fixtures`);
   }
 };
@@ -154,14 +152,12 @@ const assertKernelProtocolLogicalFixtureSet: (
   value: unknown,
   label: string
 ): asserts value is KernelProtocolLogicalFixtureSet => {
-  if (
-    !(
-      isRecord(value) &&
-      Array.isArray(value.branchHeadListEntry) &&
-      isRecord(value.recoveryState) &&
-      isRecord(value.turnTreeChangeSet)
-    )
-  ) {
+  if (!(
+    isRecord(value) &&
+    Array.isArray(value.branchHeadListEntry) &&
+    isRecord(value.recoveryState) &&
+    isRecord(value.turnTreeChangeSet)
+  )) {
     throw new Error(`${label} must contain logical kernel fixtures`);
   }
 };

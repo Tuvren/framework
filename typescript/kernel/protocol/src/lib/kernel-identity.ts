@@ -348,12 +348,10 @@ const assertStagedResultStatusOrThrow: (
   value: unknown,
   label: string
 ) => asserts value is StagedResult["status"] = (value, label) => {
-  if (
-    !(
-      typeof value === "string" &&
-      (STAGED_RESULT_STATUSES as readonly string[]).includes(value)
-    )
-  ) {
+  if (!(
+    typeof value === "string" &&
+    (STAGED_RESULT_STATUSES as readonly string[]).includes(value)
+  )) {
     throw turnNodeIdentityError(
       `${label} must be one of ${STAGED_RESULT_STATUSES.join(", ")}`,
       { value }

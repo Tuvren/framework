@@ -33,7 +33,35 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import ts from "typescript";
+import {
+  SyntaxKind,
+  isCallExpression,
+  isEnumMember,
+  isExportDeclaration,
+  isExternalModuleReference,
+  isIdentifier,
+  isImportDeclaration,
+  isImportEqualsDeclaration,
+  isImportTypeNode,
+  isLiteralTypeNode,
+  isMethodSignatureDeclaration,
+  isNewExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isPropertySignatureDeclaration,
+  isStringLiteral,
+} from "typescript/ast";
+import type {
+  CallExpression,
+  ExportDeclaration,
+  Identifier,
+  ImportDeclaration,
+  ImportTypeNode,
+  NewExpression,
+  Node,
+  SourceFile,
+} from "typescript/ast";
+import { API } from "typescript/async";
 
 export type PortableCoreRule =
   | "bare-import"
@@ -159,24 +187,26 @@ const nonRelativeRule = (specifier: string): PortableCoreRule => {
  * bare `process` expression is the host global. The one exception is a
  * `globalThis` escape hatch, where the property name IS the host global.
  */
-const isNonReferencePosition = (node: ts.Identifier): boolean => {
+const isNonReferencePosition = (node: Identifier): boolean => {
   const { parent } = node;
-  if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
+  if (parent === undefined) {
+    return false;
+  }
+  if (isPropertyAccessExpression(parent) && parent.name === node) {
     return !(
-      ts.isIdentifier(parent.expression) &&
-      parent.expression.text === "globalThis"
+      isIdentifier(parent.expression) && parent.expression.text === "globalThis"
     );
   }
-  if (ts.isPropertyAssignment(parent) && parent.name === node) {
+  if (isPropertyAssignment(parent) && parent.name === node) {
     return true;
   }
-  if (ts.isPropertySignature(parent) && parent.name === node) {
+  if (isPropertySignatureDeclaration(parent) && parent.name === node) {
     return true;
   }
-  if (ts.isMethodSignature(parent) && parent.name === node) {
+  if (isMethodSignatureDeclaration(parent) && parent.name === node) {
     return true;
   }
-  if (ts.isEnumMember(parent) && parent.name === node) {
+  if (isEnumMember(parent) && parent.name === node) {
     return true;
   }
   return false;
@@ -191,8 +221,8 @@ interface CoreScanState {
 
 const record = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.Node,
+  sourceFile: SourceFile,
+  node: Node,
   rule: PortableCoreRule,
   detail: string
 ): void => {
@@ -208,10 +238,10 @@ const record = (
 };
 
 const staticSpecifierText = (
-  node: ts.ImportDeclaration | ts.ExportDeclaration
+  node: ImportDeclaration | ExportDeclaration
 ): string | undefined => {
   const { moduleSpecifier } = node;
-  if (moduleSpecifier === undefined || !ts.isStringLiteral(moduleSpecifier)) {
+  if (moduleSpecifier === undefined || !isStringLiteral(moduleSpecifier)) {
     return undefined;
   }
   return moduleSpecifier.text;
@@ -219,8 +249,8 @@ const staticSpecifierText = (
 
 const classifySpecifier = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.Node,
+  sourceFile: SourceFile,
+  node: Node,
   specifier: string
 ): void => {
   if (!isRelativeSpecifier(specifier)) {
@@ -262,8 +292,8 @@ const classifySpecifier = (
 
 const scanImportDeclaration = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.ImportDeclaration
+  sourceFile: SourceFile,
+  node: ImportDeclaration
 ): void => {
   if (node.importClause === undefined) {
     record(
@@ -282,10 +312,10 @@ const scanImportDeclaration = (
 
 const scanCallExpression = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.CallExpression
+  sourceFile: SourceFile,
+  node: CallExpression
 ): void => {
-  if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+  if (node.expression.kind === SyntaxKind.ImportKeyword) {
     record(
       state,
       sourceFile,
@@ -298,10 +328,10 @@ const scanCallExpression = (
 
 const scanNewExpression = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.NewExpression
+  sourceFile: SourceFile,
+  node: NewExpression
 ): void => {
-  if (ts.isIdentifier(node.expression) && node.expression.text === "Function") {
+  if (isIdentifier(node.expression) && node.expression.text === "Function") {
     record(
       state,
       sourceFile,
@@ -314,8 +344,8 @@ const scanNewExpression = (
 
 const scanIdentifierReference = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.Identifier
+  sourceFile: SourceFile,
+  node: Identifier
 ): void => {
   const hostGlobal = HOST_GLOBAL_RULES[node.text];
   if (hostGlobal !== undefined && !isNonReferencePosition(node)) {
@@ -330,11 +360,11 @@ const scanIdentifierReference = (
 // inside a type annotation.
 const scanImportTypeNode = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.ImportTypeNode
+  sourceFile: SourceFile,
+  node: ImportTypeNode
 ): void => {
   const { argument } = node;
-  if (ts.isLiteralTypeNode(argument) && ts.isStringLiteral(argument.literal)) {
+  if (isLiteralTypeNode(argument) && isStringLiteral(argument.literal)) {
     classifySpecifier(state, sourceFile, node, argument.literal.text);
     return;
   }
@@ -349,14 +379,14 @@ const scanImportTypeNode = (
 
 const scanNode = (
   state: CoreScanState,
-  sourceFile: ts.SourceFile,
-  node: ts.Node
+  sourceFile: SourceFile,
+  node: Node
 ): void => {
-  if (ts.isImportDeclaration(node)) {
+  if (isImportDeclaration(node)) {
     scanImportDeclaration(state, sourceFile, node);
     return;
   }
-  if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
+  if (isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
     const specifier = staticSpecifierText(node);
     if (specifier !== undefined) {
       classifySpecifier(state, sourceFile, node, specifier);
@@ -364,8 +394,8 @@ const scanNode = (
     return;
   }
   if (
-    ts.isImportEqualsDeclaration(node) &&
-    ts.isExternalModuleReference(node.moduleReference)
+    isImportEqualsDeclaration(node) &&
+    isExternalModuleReference(node.moduleReference)
   ) {
     record(
       state,
@@ -376,36 +406,35 @@ const scanNode = (
     );
     return;
   }
-  if (ts.isImportTypeNode(node)) {
+  if (isImportTypeNode(node)) {
     scanImportTypeNode(state, sourceFile, node);
     return;
   }
-  if (ts.isCallExpression(node)) {
+  if (isCallExpression(node)) {
     scanCallExpression(state, sourceFile, node);
     return;
   }
-  if (ts.isNewExpression(node)) {
+  if (isNewExpression(node)) {
     scanNewExpression(state, sourceFile, node);
     return;
   }
-  if (ts.isIdentifier(node)) {
+  if (isIdentifier(node)) {
     scanIdentifierReference(state, sourceFile, node);
   }
 };
 
-const scanModule = (state: CoreScanState, filePath: string): void => {
+const scanModule = async (
+  api: API,
+  state: CoreScanState,
+  filePath: string
+): Promise<void> => {
   const source = readFileSync(filePath, "utf-8");
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS
-  );
+  await using file = await api.createSourceFile(filePath, source);
+  const { sourceFile } = file;
 
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     scanNode(state, sourceFile, node);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(sourceFile);
@@ -417,9 +446,10 @@ const scanModule = (state: CoreScanState, filePath: string): void => {
  * relative imports so the walked graph and the tree agree; violations are
  * sorted by file and line for stable assertions.
  */
-export const collectPortableCoreViolations = (
+export const collectPortableCoreViolations = async (
   coreRoot: string
-): PortableCoreViolation[] => {
+): Promise<PortableCoreViolation[]> => {
+  await using api = new API();
   const state: CoreScanState = {
     coreRoot,
     queue: [...listTypeScriptFiles(coreRoot)],
@@ -432,7 +462,7 @@ export const collectPortableCoreViolations = (
       continue;
     }
     state.visited.add(filePath);
-    scanModule(state, filePath);
+    await scanModule(api, state, filePath);
   }
   return state.violations.toSorted(
     (left, right) =>

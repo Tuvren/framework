@@ -16,7 +16,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { create } from "@bufbuild/protobuf";
+import { create, fromJson } from "@bufbuild/protobuf";
 import { TuvrenRuntimeError, TuvrenValidationError } from "@tuvren/core";
 import type {
   PathValue,
@@ -137,11 +137,9 @@ describe("grpc kernel client codec — converter validation order", () => {
   });
 
   test("an unknown collection enum fails before malformed path metadata", () => {
-    const unknownCollection = Number.MAX_SAFE_INTEGER;
-    const schema = create(TurnTreeSchemaSchema, {
-      paths: [
-        { collection: unknownCollection, metadataCbor: new Uint8Array() },
-      ],
+    const unknownCollection = 2_147_483_647;
+    const schema = fromJson(TurnTreeSchemaSchema, {
+      paths: [{ collection: unknownCollection, metadataCbor: "" }],
     });
     expect(() => requireTurnTreeSchema(schema, "schema")).toThrow(
       createInvalidTransportResponseError("schema.paths[0].collection")
@@ -293,11 +291,11 @@ describe("grpc kernel client codec — enum and error helpers", () => {
 });
 
 describe("grpc kernel client codec — foundation validation", () => {
-  for (const value of [0, Number.MAX_SAFE_INTEGER]) {
+  for (const value of [0, 2_147_483_647]) {
     test(`run enum ${value} fails before malformed step metadata`, () => {
-      const run = create(RunRecordSchema, {
+      const run = fromJson(RunRecordSchema, {
         status: value,
-        stepSequence: [{ metadataCbor: new Uint8Array() }],
+        stepSequence: [{ metadataCbor: "" }],
       });
       expect(() => requireRunRecord(run, "run")).toThrow(
         createInvalidTransportResponseError("run.status")
@@ -305,8 +303,8 @@ describe("grpc kernel client codec — foundation validation", () => {
     });
 
     test(`collection enum ${value} fails before malformed metadata`, () => {
-      const schema = create(TurnTreeSchemaSchema, {
-        paths: [{ collection: value, metadataCbor: new Uint8Array() }],
+      const schema = fromJson(TurnTreeSchemaSchema, {
+        paths: [{ collection: value, metadataCbor: "" }],
       });
       expect(() => requireTurnTreeSchema(schema, "schema")).toThrow(
         createInvalidTransportResponseError("schema.paths[0].collection")
@@ -314,8 +312,8 @@ describe("grpc kernel client codec — foundation validation", () => {
     });
 
     test(`abort disposition ${value} fails before invalid reason`, () => {
-      const verdict = create(VerdictSchema, {
-        verdict: { case: "abort", value: { disposition: value } },
+      const verdict = fromJson(VerdictSchema, {
+        abort: { disposition: value },
       });
       expect(() => requireVerdict(verdict, "verdict")).toThrow(
         createInvalidTransportResponseError("verdict.disposition")
@@ -323,8 +321,8 @@ describe("grpc kernel client codec — foundation validation", () => {
     });
 
     test(`settled status ${value} fails before invalid staged fields`, () => {
-      const staged = create(StagedResultSchema, {
-        outcome: { case: "settled", value: { status: value } },
+      const staged = fromJson(StagedResultSchema, {
+        settled: { status: value },
       });
       expect(() => requireStagedResult(staged, "staged")).toThrow(
         createInvalidTransportResponseError("staged.status")

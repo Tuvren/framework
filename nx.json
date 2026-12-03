@@ -1,6 +1,9 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
-  "plugins": ["@nx/js/typescript"],
+  "affected": { "legacy": true },
+  "pluginsConfig": {
+    "@nx/js": { "analyzeSourceFiles": true }
+  },
   "namedInputs": {
     "default": [
       "{projectRoot}/**/*",

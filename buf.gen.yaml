@@ -1,7 +1,7 @@
 version: v2
 clean: true
 plugins:
-  - local: protoc-gen-es
+  - local: [bun, x, --no-install, protoc-gen-es]
     out: typescript/kernel/grpc-client/src/lib/generated/kernel-interop
     opt:
       - target=ts

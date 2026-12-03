@@ -136,7 +136,7 @@
       },
       "Metadata": {
         "type": "object",
-        "unevaluatedProperties": {},
+        "additionalProperties": {},
         "description": "Opaque serializable metadata projected across framework tool boundaries."
       },
       "NonEmptyString": {
@@ -253,7 +253,7 @@
       },
       "TuvrenJsonSchemaObject": {
         "type": "object",
-        "unevaluatedProperties": {},
+        "additionalProperties": {},
         "description": "Opaque JSON Schema accepted by the Tuvren tool contract surface."
       },
       "TuvrenToolResultBatch": {

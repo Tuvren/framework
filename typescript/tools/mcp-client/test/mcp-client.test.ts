@@ -572,7 +572,7 @@ describe("@tuvren/mcp-client", () => {
 
     expect(rejection).toBeInstanceOf(TuvrenProviderError);
     if (!(rejection instanceof TuvrenProviderError)) {
-      throw new Error("expected TuvrenProviderError rejection");
+      throw new TypeError("expected TuvrenProviderError rejection");
     }
     expect(rejection.code).toBe("mcp_tool_list_failed");
     expect(rejection.name).toBe("TuvrenProviderError");

@@ -790,12 +790,10 @@ const validateStandingExceptions = (
       continue;
     }
 
-    if (
-      !(
-        Array.isArray(entry.forbiddenSurfaceNames) &&
-        entry.forbiddenSurfaceNames.every((name) => typeof name === "string")
-      )
-    ) {
+    if (!(
+      Array.isArray(entry.forbiddenSurfaceNames) &&
+      entry.forbiddenSurfaceNames.every((name) => typeof name === "string")
+    )) {
       failures.push({
         message: `standingExceptions[${index}].forbiddenSurfaceNames must be a non-empty array of strings`,
         rule: "inventory-manifest",

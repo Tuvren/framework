@@ -2273,13 +2273,11 @@ const parseInteropScenarioReportCandidate = (
     return undefined;
   }
 
-  if (
-    !(
-      isRecord(parsed) &&
-      Array.isArray(parsed.reports) &&
-      Array.isArray(parsed.scenarios)
-    )
-  ) {
+  if (!(
+    isRecord(parsed) &&
+    Array.isArray(parsed.reports) &&
+    Array.isArray(parsed.scenarios)
+  )) {
     return undefined;
   }
 

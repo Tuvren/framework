@@ -185,9 +185,11 @@ export const runCommand = async (
           child.kill(signal)
         );
       } catch (error: unknown) {
-        if (
-          !(error instanceof Error && "code" in error && error.code === "ESRCH")
-        ) {
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ESRCH"
+        )) {
           failure = error instanceof Error ? error : new Error(String(error));
         }
         return false;

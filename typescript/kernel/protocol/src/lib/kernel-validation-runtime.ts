@@ -145,13 +145,11 @@ export const assertPathValueForCollectionKind: (
     return;
   }
 
-  if (
-    !(
-      tryAssert(value, (candidate, candidateLabel = "value") => {
-        assertHashString(candidate, candidateLabel);
-      }) || value === null
-    )
-  ) {
+  if (!(
+    tryAssert(value, (candidate, candidateLabel = "value") => {
+      assertHashString(candidate, candidateLabel);
+    }) || value === null
+  )) {
     throw validationError(
       `${label} must be a HashString or null for a single path`,
       "invalid_path_value_kind",

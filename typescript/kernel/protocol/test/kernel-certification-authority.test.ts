@@ -21,7 +21,20 @@ import path from "node:path";
 
 import { assertKernelRecord } from "@tuvren/core";
 import Ajv2020 from "ajv/dist/2020.js";
-import ts from "typescript";
+import {
+  SyntaxKind,
+  isArrowFunction,
+  isBlock,
+  isFunctionTypeNode,
+  isInterfaceDeclaration,
+  isObjectLiteralExpression,
+  isPropertySignatureDeclaration,
+  isReturnStatement,
+  isTypeLiteralNode,
+  isVariableStatement,
+} from "typescript/ast";
+import type { SourceFile, VariableDeclaration } from "typescript/ast";
+import { API } from "typescript/async";
 
 import {
   collectCertificationIntegrityFailures,
@@ -167,54 +180,57 @@ const SYSCALLS = [
 ];
 
 const factoryReturnMethods = (
-  declaration: ts.VariableDeclaration,
-  source: ts.SourceFile,
+  declaration: VariableDeclaration,
+  source: SourceFile,
   name: string
 ): string[] => {
   const factory = declaration.initializer;
   if (
     declaration.name.getText(source) !== name ||
     factory === undefined ||
-    !ts.isArrowFunction(factory) ||
-    !ts.isBlock(factory.body)
+    !isArrowFunction(factory) ||
+    !isBlock(factory.body)
   ) {
     return [];
   }
-  const returned = factory.body.statements.find(
-    ts.isReturnStatement
-  )?.expression;
-  if (returned === undefined || !ts.isObjectLiteralExpression(returned)) {
+  const returned = factory.body.statements.find(isReturnStatement)?.expression;
+  if (returned === undefined || !isObjectLiteralExpression(returned)) {
     return [];
   }
   return returned.properties.flatMap((property) =>
-    property.name === undefined ? [] : [property.name.getText(source)]
+    "name" in property && property.name !== undefined
+      ? [property.name.getText(source)]
+      : []
   );
 };
 
-const interfaceMethods = (source: ts.SourceFile, name: string): string[] => {
+const interfaceMethods = (source: SourceFile, name: string): string[] => {
   const result: string[] = [];
   for (const statement of source.statements) {
-    if (ts.isVariableStatement(statement)) {
+    if (isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         result.push(...factoryReturnMethods(declaration, source, name));
       }
     }
-    if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== name) {
+    if (!isInterfaceDeclaration(statement) || statement.name.text !== name) {
       continue;
     }
     for (const group of statement.members) {
-      if (!ts.isPropertySignature(group) || group.type === undefined) {
+      if (!isPropertySignatureDeclaration(group) || group.type === undefined) {
         continue;
       }
-      if (ts.isFunctionTypeNode(group.type)) {
+      if (isFunctionTypeNode(group.type)) {
         result.push(group.name.getText(source));
         continue;
       }
-      if (!ts.isTypeLiteralNode(group.type)) {
+      if (!isTypeLiteralNode(group.type)) {
         continue;
       }
       for (const method of group.type.members) {
-        if (ts.isPropertySignature(method) && method.name !== undefined) {
+        if (
+          isPropertySignatureDeclaration(method) &&
+          method.name !== undefined
+        ) {
           result.push(
             `${group.name.getText(source)}.${method.name.getText(source)}`
           );
@@ -251,7 +267,8 @@ describe("kernel certification catalog", () => {
     expect(legacyCatalog().packetId).toBe("tuvren.kernel.legacy");
   });
 
-  test("covers the specification and resolves every current binding through packet projections", () => {
+  test("covers the specification and resolves every current binding through packet projections", async () => {
+    await using api = new API();
     const current = operations().filter(
       (operation) => operation.deprecated !== true
     );
@@ -285,68 +302,68 @@ describe("kernel certification catalog", () => {
         "src/lib/kernel-barrier-control.ts",
       ],
     ]);
-    for (const operation of current) {
-      const [projection, symbol] = string(operation.binding).split("#");
-      expect(projections).toContain(projection);
-      if (string(projection).endsWith(".json")) {
-        let target: unknown = readJson(string(projection));
-        for (const segment of string(symbol).slice(1).split("/")) {
-          target = object(target)[segment];
+    await Promise.all(
+      current.map(async (operation) => {
+        const [projection, symbol] = string(operation.binding).split("#");
+        expect(projections).toContain(projection);
+        if (string(projection).endsWith(".json")) {
+          let target: unknown = readJson(string(projection));
+          for (const segment of string(symbol).slice(1).split("/")) {
+            target = object(target)[segment];
+          }
+          expect(target).toBeDefined();
+          return;
         }
-        expect(target).toBeDefined();
-        continue;
-      }
-      const codec = CODEC_BINDINGS.get(string(operation.operationId));
-      if (codec !== undefined) {
-        expect(symbol).toBe(codec.symbol);
-        expect(operation.capability).toBe("kernel.codec");
-        expect(operation.kind).toBe("syscall");
-        expect(operation.handles).toEqual({ consumes: ["instance"] });
-        const file = path.join(string(projection), codec.file);
-        const source = ts.createSourceFile(
-          file,
-          readFileSync(path.join(ROOT, file), "utf-8"),
-          ts.ScriptTarget.Latest,
-          true
+        const codec = CODEC_BINDINGS.get(string(operation.operationId));
+        if (codec !== undefined) {
+          expect(symbol).toBe(codec.symbol);
+          expect(operation.capability).toBe("kernel.codec");
+          expect(operation.kind).toBe("syscall");
+          expect(operation.handles).toEqual({ consumes: ["instance"] });
+          const file = path.join(string(projection), codec.file);
+          await using parsed = await api.createSourceFileFromFile(
+            path.join(ROOT, file)
+          );
+          const source = parsed.sourceFile;
+          expect(
+            source.statements.some(
+              (statement) =>
+                isVariableStatement(statement) &&
+                statement.modifiers?.some(
+                  (modifier) => modifier.kind === SyntaxKind.ExportKeyword
+                ) === true &&
+                statement.declarationList.declarations.some(
+                  (declaration) =>
+                    declaration.name.getText(source) === codec.symbol
+                )
+            )
+          ).toBe(true);
+          return;
+        }
+        const [type, ...method] = string(symbol).split(".");
+        const file = `${string(projection)}/${string(bindingSources.get(`${string(projection)}#${string(type)}`) ?? bindingSources.get(string(projection)))}`;
+        await using parsed = await api.createSourceFileFromFile(
+          path.join(ROOT, file)
         );
-        expect(
-          source.statements.some(
-            (statement) =>
-              ts.isVariableStatement(statement) &&
-              statement.modifiers?.some(
-                (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword
-              ) === true &&
-              statement.declarationList.declarations.some(
-                (declaration) =>
-                  declaration.name.getText(source) === codec.symbol
-              )
-          )
-        ).toBe(true);
-        continue;
-      }
-      const [type, ...method] = string(symbol).split(".");
-      const file = `${string(projection)}/${string(bindingSources.get(`${string(projection)}#${string(type)}`) ?? bindingSources.get(string(projection)))}`;
-      const source = ts.createSourceFile(
-        file,
-        readFileSync(path.join(ROOT, file), "utf-8"),
-        ts.ScriptTarget.Latest,
-        true
-      );
-      expect(interfaceMethods(source, string(type))).toContain(
-        method.join(".")
-      );
-      if (operation.kind === "syscall") {
-        const namespace = type === "RuntimeBackend" ? "backend." : "";
-        expect(operation.operationId).toBe(
-          `kernel.${namespace}${method.join(".")}`
+        const source = parsed.sourceFile;
+        expect(interfaceMethods(source, string(type))).toContain(
+          method.join(".")
         );
-      }
-      if (operation.kind === "syscall") {
-        expect(operation.handles).toEqual({ consumes: ["instance"] });
-      } else {
-        expect(array(object(operation.handles).consumes)).toContain("instance");
-      }
-    }
+        if (operation.kind === "syscall") {
+          const namespace = type === "RuntimeBackend" ? "backend." : "";
+          expect(operation.operationId).toBe(
+            `kernel.${namespace}${method.join(".")}`
+          );
+        }
+        if (operation.kind === "syscall") {
+          expect(operation.handles).toEqual({ consumes: ["instance"] });
+        } else {
+          expect(array(object(operation.handles).consumes)).toContain(
+            "instance"
+          );
+        }
+      })
+    );
   });
 
   test("lists every current composite as deprecated and every asserted error code", () => {

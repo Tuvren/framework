@@ -204,16 +204,14 @@ describe("provider-api", () => {
 
     const { prompt, response, structuredPrompt, toolPrompt } = fixture;
 
-    if (
-      !(
-        isRecord(prompt) &&
-        isRecord(response) &&
-        isRecord(structuredPrompt) &&
-        isRecord(structuredPrompt.responseFormat) &&
-        isRecord(toolPrompt) &&
-        Array.isArray(toolPrompt.tools)
-      )
-    ) {
+    if (!(
+      isRecord(prompt) &&
+      isRecord(response) &&
+      isRecord(structuredPrompt) &&
+      isRecord(structuredPrompt.responseFormat) &&
+      isRecord(toolPrompt) &&
+      Array.isArray(toolPrompt.tools)
+    )) {
       throw new Error(
         "provider fixture must contain the expected prompt and response objects"
       );

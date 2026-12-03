@@ -76,7 +76,7 @@ describe("sdk module resolution", () => {
     expect(repeated).toBeInstanceOf(TuvrenRuntimeError);
 
     if (!(thrown instanceof TuvrenRuntimeError)) {
-      throw new Error(
+      throw new TypeError(
         "expected maintenance.purgeScope() to reject with TuvrenRuntimeError"
       );
     }
@@ -105,7 +105,7 @@ describe("sdk module resolution", () => {
     expect(repeated).toBeInstanceOf(TuvrenRuntimeError);
 
     if (!(thrown instanceof TuvrenRuntimeError)) {
-      throw new Error(
+      throw new TypeError(
         "expected maintenance.purgeScope() to reject with TuvrenRuntimeError"
       );
     }

@@ -45,11 +45,12 @@ pub(crate) fn decode_bytes(value: &Value) -> EncodingResult<Vec<u8>> {
     {
         return Err(invalid("invalid byte tag"));
     }
-    text.as_bytes()
-        .chunks_exact(2)
-        .map(|pair| {
+    let (pairs, _) = text.as_bytes().as_chunks::<2>();
+    pairs
+        .iter()
+        .map(|&[high, low]| {
             let digit = |b: u8| if b <= b'9' { b - b'0' } else { b - b'a' + 10 };
-            Ok(digit(pair[0]) * 16 + digit(pair[1]))
+            Ok(digit(high) * 16 + digit(low))
         })
         .collect()
 }

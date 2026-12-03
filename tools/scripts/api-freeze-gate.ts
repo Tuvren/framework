@@ -59,8 +59,8 @@ import path from "node:path";
 import process from "node:process";
 import { isDeepStrictEqual } from "node:util";
 
-import ts from "typescript";
-
+import { extractSurface } from "./lib/api-freeze-extractor.js";
+import type { EntrypointTarget } from "./lib/api-freeze-extractor.js";
 import {
   classifySurfaceDiff,
   runDiffTableSelfTest,
@@ -68,7 +68,6 @@ import {
 import type {
   ApiSurface,
   DiffFinding,
-  EntrypointSurface,
   ExportRecord,
   SurfaceDiff,
 } from "./lib/api-freeze-model.js";
@@ -103,9 +102,6 @@ const AUTHORITY_DECLARATION_MARKER =
   "the /capabilities subpath is declared wholly experimental";
 const DIST_PREFIX_PATTERN = /^\.\/dist\//u;
 const DECLARATION_SUFFIX_PATTERN = /\.d\.ts$/u;
-const WHITESPACE_RUN_PATTERN = /\s+/gu;
-const WELL_KNOWN_SYMBOL_ID_PATTERN = /^(?<name>__@[^@]+)@\d+$/u;
-
 export interface SnapshotFile {
   $description: string;
   authority: string[];
@@ -161,17 +157,8 @@ interface WriteSnapshotOptions {
   snapshotPath: string;
 }
 
-interface EntrypointTarget {
-  sourceFile: string;
-  specifier: string;
-}
-
 const isUnknownRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-
-const hasSymbolFlag = (symbol: ts.Symbol, flag: ts.SymbolFlags): boolean =>
-  // biome-ignore lint/suspicious/noBitwiseOperators: ts.SymbolFlags is a bitflag enum; masking is the API's membership test.
-  (symbol.flags & flag) !== 0;
 
 const assertAuthorityDeclaration = async (): Promise<void> => {
   const packet = await readFile(CORE_AUTHORITY_PACKET, "utf-8");
@@ -236,245 +223,6 @@ const resolveEntrypointTargets = async (): Promise<EntrypointTarget[]> => {
   });
 
   return targets;
-};
-
-/**
- * Read the `@experimental` TSDoc release tag wherever it is placed: on the
- * declaration itself, or on the enclosing statement (the barrel re-export
- * placement KRT-BJ006 landed — an `@experimental` doc comment ahead of an
- * `export type { X } from ...` statement attaches to the ExportDeclaration,
- * while the symbol's declaration node is the inner ExportSpecifier).
- */
-const symbolCarriesExperimentalTag = (symbol: ts.Symbol): boolean => {
-  for (const declaration of symbol.getDeclarations() ?? []) {
-    let node: ts.Node | undefined = declaration;
-
-    while (node !== undefined && !ts.isSourceFile(node)) {
-      if (
-        ts.getJSDocTags(node).some((tag) => tag.tagName.text === "experimental")
-      ) {
-        return true;
-      }
-
-      node = node.parent;
-    }
-  }
-
-  return false;
-};
-
-const hasTypeFlag = (type: ts.Type, flag: ts.TypeFlags): boolean =>
-  // biome-ignore lint/suspicious/noBitwiseOperators: ts.TypeFlags is a bitflag enum; masking is the API's membership test.
-  (type.flags & flag) !== 0;
-
-/**
- * True when the type is an object type whose symbol has a declaration inside
- * this repository (not lib.d.ts / node_modules). Non-object types (primitives,
- * unique symbols) always print via `typeToString`, never member expansion —
- * their apparent members are lib.d.ts surface, not ours.
- */
-const typeIsDeclaredInRepo = (type: ts.Type): boolean => {
-  if (!hasTypeFlag(type, ts.TypeFlags.Object)) {
-    return false;
-  }
-
-  const symbol = type.getSymbol() ?? type.aliasSymbol;
-
-  return (symbol?.getDeclarations() ?? []).some((declaration) => {
-    const { fileName } = declaration.getSourceFile();
-
-    return fileName.startsWith(REPO_ROOT) && !fileName.includes("node_modules");
-  });
-};
-
-/**
- * Strip the TS-internal symbol-ID counter from escaped well-known-symbol
- * member names (`__@toStringTag@715` → `__@toStringTag`); the counter is a
- * checker allocation order, not API surface.
- */
-const normalizeMemberName = (name: string): string =>
-  name.replace(WELL_KNOWN_SYMBOL_ID_PATTERN, "$<name>");
-
-/**
- * Deterministic structural text for a value export's type: every call and
- * construct signature, plus — ONLY for types declared inside this repo — each
- * property with its checker-resolved type text. Types declared outside the
- * repo (primitives, lib.d.ts shapes like RegExp/Uint8Array) print via
- * `typeToString` instead of member expansion: expanding lib members embeds
- * TS-internal symbol-ID counters in well-known-symbol names (`__@iterator@49`)
- * that shift on unrelated source edits, corrupting the snapshot with false
- * blocked findings (M2 review P1). Residual well-known-symbol names from
- * in-repo types are ID-normalized for the same reason. Referenced named types
- * print by name; their own shape changes are caught at their own snapshot
- * entries (see the known limitation in the module header).
- */
-const structuralTypeText = (
-  type: ts.Type,
-  location: ts.Node,
-  checker: ts.TypeChecker
-): string => {
-  const parts: string[] = [];
-
-  for (const callSignature of type.getCallSignatures()) {
-    parts.push(
-      `call ${checker.signatureToString(callSignature, location, ts.TypeFormatFlags.NoTruncation)}`
-    );
-  }
-
-  for (const constructSignature of type.getConstructSignatures()) {
-    parts.push(
-      `new ${checker.signatureToString(constructSignature, location, ts.TypeFormatFlags.NoTruncation)}`
-    );
-  }
-
-  if (typeIsDeclaredInRepo(type)) {
-    const properties = checker
-      .getPropertiesOfType(type)
-      .map(
-        (property) =>
-          `${normalizeMemberName(property.getName())}: ${checker.typeToString(
-            checker.getTypeOfSymbolAtLocation(property, location),
-            location,
-            ts.TypeFormatFlags.NoTruncation
-          )}`
-      )
-      .toSorted();
-
-    parts.push(...properties);
-  }
-
-  return parts.length > 0
-    ? parts.join("; ")
-    : checker.typeToString(type, location, ts.TypeFormatFlags.NoTruncation);
-};
-
-const describeExport = (
-  exportSymbol: ts.Symbol,
-  checker: ts.TypeChecker,
-  printer: ts.Printer
-): ExportRecord => {
-  const resolved = hasSymbolFlag(exportSymbol, ts.SymbolFlags.Alias)
-    ? checker.getAliasedSymbol(exportSymbol)
-    : exportSymbol;
-
-  const experimental =
-    symbolCarriesExperimentalTag(exportSymbol) ||
-    symbolCarriesExperimentalTag(resolved);
-
-  const declarations = resolved.getDeclarations() ?? [];
-  const isValue = hasSymbolFlag(resolved, ts.SymbolFlags.Value);
-  const [location] = declarations;
-
-  let signature: string;
-
-  if (isValue && location !== undefined) {
-    // Value exports (functions, consts, classes): derive the signature from
-    // the CHECKER, not the printed source declaration — printing source nodes
-    // would embed function/class bodies, so an internal body edit would
-    // falsely trip the freeze. The checker text captures call/construct
-    // signatures and typed members with inferred types resolved.
-    const parts = [
-      structuralTypeText(
-        checker.getTypeOfSymbolAtLocation(resolved, location),
-        location,
-        checker
-      ),
-    ];
-
-    if (hasSymbolFlag(resolved, ts.SymbolFlags.Class)) {
-      parts.push(
-        `instance: ${structuralTypeText(
-          checker.getDeclaredTypeOfSymbol(resolved),
-          location,
-          checker
-        )}`
-      );
-    }
-
-    signature = parts.join(" ");
-  } else {
-    // Type exports (interfaces, type aliases): printed declaration text is
-    // body-free and captures the full structural shape, including generics
-    // and heritage clauses that a type-reference string would elide.
-    signature = declarations
-      .map((declaration) =>
-        printer
-          .printNode(
-            ts.EmitHint.Unspecified,
-            declaration,
-            declaration.getSourceFile()
-          )
-          .replace(WHITESPACE_RUN_PATTERN, " ")
-          .trim()
-      )
-      .toSorted()
-      .join(" | ");
-  }
-
-  return {
-    kind: isValue ? "value" : "type",
-    signature,
-    stability: experimental ? "experimental" : "stable",
-  };
-};
-
-const sortRecord = <T>(record: Record<string, T>): Record<string, T> =>
-  // Codepoint order, not localeCompare: the canonical snapshot order must not
-  // depend on the regenerating machine's system locale.
-  Object.fromEntries(
-    Object.entries(record).toSorted(([a], [b]) => (a < b ? -1 : 1))
-  );
-
-const extractSurface = (
-  targets: EntrypointTarget[],
-  workspacePaths: Record<string, string[]>
-): ApiSurface => {
-  const program = ts.createProgram(
-    targets.map((target) => target.sourceFile),
-    {
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      paths: workspacePaths,
-      skipLibCheck: true,
-      strict: true,
-      target: ts.ScriptTarget.ES2022,
-    }
-  );
-  const checker = program.getTypeChecker();
-  const printer = ts.createPrinter({ removeComments: true });
-  const surface: ApiSurface = {};
-
-  for (const target of targets) {
-    const sourceFile = program.getSourceFile(target.sourceFile);
-
-    if (sourceFile === undefined) {
-      throw new Error(
-        `[api-freeze-gate] entrypoint source missing: ${target.sourceFile}`
-      );
-    }
-
-    const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
-
-    if (moduleSymbol === undefined) {
-      throw new Error(
-        `[api-freeze-gate] entrypoint has no module symbol (no exports?): ${target.sourceFile}`
-      );
-    }
-
-    const entrySurface: EntrypointSurface = {};
-
-    for (const exportSymbol of checker.getExportsOfModule(moduleSymbol)) {
-      entrySurface[exportSymbol.getName()] = describeExport(
-        exportSymbol,
-        checker,
-        printer
-      );
-    }
-
-    surface[target.specifier] = sortRecord(entrySurface);
-  }
-
-  return sortRecord(surface);
 };
 
 /**
@@ -869,7 +617,7 @@ const main = async (): Promise<void> => {
   await assertAuthorityDeclaration();
 
   const targets = await resolveEntrypointTargets();
-  const live = extractSurface(targets, await buildWorkspaceSourcePaths());
+  const live = await extractSurface(targets, await buildWorkspaceSourcePaths());
   const snapshot = await readSnapshot(SNAPSHOT_PATH);
 
   if (snapshot === undefined) {

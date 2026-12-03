@@ -51,12 +51,10 @@ const readJsonObject = (filePath: string): Record<string, unknown> => {
 };
 
 const rootManifest = readJsonObject("package.json");
-if (
-  !(
-    Array.isArray(rootManifest.workspaces) &&
-    rootManifest.workspaces.every((workspace) => typeof workspace === "string")
-  )
-) {
+if (!(
+  Array.isArray(rootManifest.workspaces) &&
+  rootManifest.workspaces.every((workspace) => typeof workspace === "string")
+)) {
   throw new Error(
     "kraken-surface-gate: package.json must declare a string workspaces array"
   );

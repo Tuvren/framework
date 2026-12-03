@@ -49,14 +49,14 @@ const runTypeScript = async (
 ): Promise<number> => {
   const result = await runCommand(
     [
-      "bunx",
-      "--bun",
-      "tsc",
+      process.execPath,
+      "check",
+      "--no-script",
+      "--no-pretty",
+      "--threads",
+      "2",
       "--project",
       path.resolve(REPO_ROOT, projectRootPath, config),
-      "--noEmit",
-      "--pretty",
-      "false",
     ],
     {
       cwd: REPO_ROOT,

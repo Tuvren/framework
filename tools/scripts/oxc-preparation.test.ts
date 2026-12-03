@@ -14,7 +14,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import ts from "typescript";
+import { ScriptTarget } from "typescript/ast";
+import { API, formatDiagnostics } from "typescript/async";
 
 import {
   BUILT_ADAPTER_ACCEPTANCE_TESTS,
@@ -39,10 +40,10 @@ const TSGOLINT_BIN = path.join(
 
 // ADR-0070 / KRT-BP001. The exact resolved versions installed by M3. The pins
 // are asserted so an unpinned range or an unexpected bump fails the contract.
-const OXLINT_PIN = "1.86.0";
-const OXFMT_PIN = "0.71.0";
-const OXLINT_TSGOLINT_PIN = "7.0.2003";
-const ULTRACITE_PIN = "7.12.2";
+const OXLINT_PIN = "1.96.0";
+const OXFMT_PIN = "0.81.0";
+const OXLINT_TSGOLINT_PIN = "7.0.2009";
+const ULTRACITE_PIN = "8.3.2";
 const ULTRACITE_BIOME_ALIAS = "npm:ultracite@7.4.2";
 
 // The repository-only additions KRT-BP001 layers on top of the shipped presets.
@@ -91,27 +92,31 @@ interface OxlintJsonReport {
   [key: string]: unknown;
 }
 
-function readonlyArrayGrammarDiagnostics(): GrammarDiagnostic[] {
-  const program = ts.createProgram([GAP_PLAN_SCRIPT_PATH], {
-    noLib: true,
-    skipLibCheck: true,
-    target: ts.ScriptTarget.ESNext,
+async function readonlyArrayGrammarDiagnostics(): Promise<GrammarDiagnostic[]> {
+  await using api = new API();
+  await using snapshot = await api.createSnapshot({
+    createPrograms: [
+      {
+        compilerOptions: {
+          noLib: true,
+          skipLibCheck: true,
+          target: ScriptTarget.ESNext,
+        },
+        rootFiles: [GAP_PLAN_SCRIPT_PATH],
+      },
+    ],
   });
-
-  return program
-    .getSemanticDiagnostics()
+  const [program] = snapshot.operation.createdPrograms;
+  return (await program.getSemanticDiagnostics())
     .filter((diagnostic) => diagnostic.code === READONLY_ARRAY_GRAMMAR_ERROR)
     .map((diagnostic) => {
-      const position =
-        diagnostic.start !== undefined && diagnostic.file !== undefined
-          ? diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start)
-          : undefined;
+      const position = diagnostic.startPosition;
 
       return {
         code: diagnostic.code,
         line: (position?.line ?? -1) + 1,
         column: (position?.character ?? -1) + 1,
-        message: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+        message: formatDiagnostics([diagnostic], api).trim(),
       };
     });
 }
@@ -453,8 +458,8 @@ export default { ...config, ignorePatterns: config.ignorePatterns.filter(pattern
 });
 
 describe("oxc preparation grammar contract", () => {
-  test("the gap-plan script has no readonly-array grammar error", () => {
-    expect(readonlyArrayGrammarDiagnostics()).toEqual([]);
+  test("the gap-plan script has no readonly-array grammar error", async () => {
+    expect(await readonlyArrayGrammarDiagnostics()).toEqual([]);
   });
 
   test("the gap-plan freshness check succeeds", () => {
