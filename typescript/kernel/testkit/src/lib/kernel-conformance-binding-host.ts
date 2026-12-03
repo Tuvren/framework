@@ -16,6 +16,7 @@
 
 import {
   deriveKernelSubstrateProfiles,
+  resolveKernelBindingCapabilities,
   validateKernelConformanceBindingConfig,
 } from "./kernel-binding-substrate.js";
 import type { KernelConformanceBindingConfig } from "./kernel-binding-substrate.js";
@@ -41,7 +42,7 @@ export const createKernelConformanceBinding = (
   config: KernelConformanceBindingConfig
 ) => {
   validateKernelConformanceBindingConfig(config);
-  const capabilities = config.capabilities ?? config.substrate.capabilities;
+  const capabilities = resolveKernelBindingCapabilities(config);
   const adapterId = config.adapterId ?? config.substrate.implementationId;
   let notificationSink:
     | ((

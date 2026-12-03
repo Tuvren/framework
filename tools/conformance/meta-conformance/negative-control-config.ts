@@ -19,20 +19,26 @@ const kernel = {
   port: "kernel",
 };
 
+const kernelSyscallAndCodec = ["kernel.syscall", "kernel.codec"] as const;
+const kernelBackendSpi = ["kernel.backend-spi"] as const;
+
 const durable = (
   backend: "sqlite" | "postgres",
-  profile: string
+  profile: string,
+  capabilities: readonly string[] = kernelSyscallAndCodec
 ): NegativeControlPortConfig => ({
   ...kernel,
   controlAdapter: `typescript/kernel/conformance-adapter/adapter-${backend}.json`,
   mutantAdapter: `typescript/kernel/conformance-adapter/adapter-${backend}-mutant.json`,
   unsupportedReasons: {},
+  capabilities,
   profile,
 });
 
 export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
   {
     ...kernel,
+    capabilities: kernelSyscallAndCodec,
     branchAdapters: [
       "typescript/kernel/conformance-adapter/adapter-postgres.json",
     ],
@@ -128,4 +134,13 @@ export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
   durable("sqlite", "kernel.process-crash"),
   durable("postgres", "kernel.process-crash"),
   durable("postgres", "kernel.shared-backend"),
+  {
+    ...kernel,
+    controlAdapter: "typescript/kernel/conformance-adapter/adapter.json",
+    mutantAdapter: "typescript/kernel/conformance-adapter/adapter-mutant.json",
+    capabilities: kernelBackendSpi,
+    profile: "kernel.backend-spi",
+  },
+  durable("sqlite", "kernel.backend-spi", kernelBackendSpi),
+  durable("postgres", "kernel.backend-spi", kernelBackendSpi),
 ];

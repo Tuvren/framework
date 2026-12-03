@@ -14,12 +14,22 @@ import { createDurableFaultControl } from "./durable-fault-control.js";
 import { createFaultInjectingBackend } from "./fault-injecting-backend.js";
 import { createKernelBarrierControl } from "./kernel-barrier-control.js";
 import type { KernelBarrierOperationView } from "./kernel-barrier-control.js";
+import { backendSpiBindings } from "./kernel-binding-backend-operations.js";
+import {
+  createBackendTransactions,
+  probeBackendReentrancy,
+} from "./kernel-binding-backend-transactions.js";
 import { createOperationHandles } from "./kernel-binding-operation-handles.js";
-import { validateKernelConformanceBindingConfig } from "./kernel-binding-substrate.js";
+import {
+  resolveKernelBindingCapabilities,
+  validateKernelConformanceBindingConfig,
+} from "./kernel-binding-substrate.js";
 import type {
   KernelConformanceBindingConfig,
   KernelSubstrateStorage,
 } from "./kernel-binding-substrate.js";
+import { syscallBindings } from "./kernel-binding-syscall-operations.js";
+import type { SyscallBinding } from "./kernel-binding-syscall-operations.js";
 import { KernelBindingProtocolError } from "./kernel-conformance-binding-types.js";
 import type {
   KernelBindingAdapterErrorEnvelope,
@@ -67,172 +77,6 @@ const readString = (value: unknown, label: string): string => {
   }
   return value;
 };
-
-interface SyscallBinding {
-  arguments: readonly unknown[];
-  checkpoint?: boolean;
-  method?: string;
-  protocolMethod?: string;
-  recordResult?: boolean;
-  protocolErrors?: boolean;
-  target?: string;
-}
-
-const parameters = {
-  "kernel.backend.capabilities": {
-    arguments: [],
-    method: "capabilities",
-    target: "backend",
-  },
-  "kernel.barrier.arm": {
-    arguments: ["barrierId", "seam", "participants"],
-    method: "arm",
-    protocolErrors: true,
-    target: "barrier",
-  },
-  "kernel.barrier.release": {
-    arguments: ["barrierId", "operationHandles"],
-    method: "release",
-    protocolErrors: true,
-    target: "barrier",
-  },
-  "kernel.barrier.wait": {
-    arguments: ["barrierId", "operationHandle", "timeoutMs"],
-    method: "wait",
-    protocolErrors: true,
-    target: "barrier",
-  },
-  "kernel.branch.create": {
-    arguments: ["branchId", "threadId", "fromTurnNodeHash"],
-  },
-  "kernel.branch.get": { arguments: ["branchId"] },
-  "kernel.branch.list": { arguments: ["threadId"] },
-  "kernel.branch.setHead": {
-    arguments: ["branchId", "turnNodeHash"],
-  },
-  "kernel.clock.set": {
-    arguments: ["domain", "nowMs", "source"],
-    method: "set",
-    protocolMethod: "setClock",
-    target: "clock",
-  },
-  "kernel.codec.decode": {
-    arguments: ["bytes"],
-    method: "decodeDeterministicKernelRecord",
-    recordResult: true,
-    target: "codec",
-  },
-  "kernel.codec.encode": {
-    arguments: ["record"],
-    method: "encodeDeterministicKernelRecord",
-    target: "codec",
-  },
-  "kernel.codec.hashOpaque": {
-    arguments: ["bytes"],
-    method: "hashOpaqueObjectBytes",
-    target: "codec",
-  },
-  "kernel.codec.hashRecord": {
-    arguments: ["record"],
-    method: "hashKernelRecord",
-    target: "codec",
-  },
-  "kernel.codec.hashTurnNode": {
-    arguments: ["node"],
-    method: "hashTurnNodeIdentity",
-    target: "codec",
-  },
-  "kernel.codec.hashTurnTree": {
-    arguments: ["schemaId", "manifest", "schema"],
-    method: "hashTurnTreeIdentity",
-    target: "codec",
-  },
-  "kernel.fault.arm": {
-    arguments: ["point", "selector", "occurrence", "mode"],
-    method: "arm",
-    protocolMethod: "armFault",
-    target: "fault",
-  },
-  "kernel.maintenance.reclaim": { arguments: ["options"] },
-  "kernel.node.get": { arguments: ["hash"] },
-  "kernel.node.walkBack": { arguments: [{ name: "fromHash", type: "string" }] },
-  "kernel.run.beginStep": { arguments: ["runId", "stepId"] },
-  "kernel.run.complete": {
-    arguments: ["runId", "status", "eventHash"],
-    checkpoint: true,
-  },
-  "kernel.run.completeStep": {
-    arguments: ["runId", "stepId", "eventHash", "observeResults", "treeHash"],
-    checkpoint: true,
-  },
-  "kernel.run.create": {
-    arguments: [
-      "runId",
-      "turnId",
-      "branchId",
-      "schemaId",
-      "startTurnNodeHash",
-      "steps",
-    ],
-  },
-  "kernel.run.recover": { arguments: ["runId"] },
-  "kernel.runLiveness.createLeasedRun": { arguments: ["input"] },
-  "kernel.runLiveness.listExpired": { arguments: ["nowMs"] },
-  "kernel.runLiveness.preemptExpired": {
-    arguments: ["runId", "preemptingOwnerId", "nowMs", "reason"],
-    checkpoint: true,
-  },
-  "kernel.runLiveness.renewLease": {
-    arguments: [
-      "runId",
-      "executionOwnerId",
-      "fencingToken",
-      "nextLeaseExpiresAtMs",
-    ],
-  },
-  "kernel.schema.get": { arguments: ["schemaId"] },
-  "kernel.schema.register": { arguments: ["schema"] },
-  "kernel.staging.current": { arguments: ["runId"] },
-  "kernel.staging.stage": {
-    arguments: [
-      "runId",
-      "blob",
-      "taskId",
-      "objectType",
-      "status",
-      "interruptPayload",
-    ],
-  },
-  "kernel.store.get": { arguments: ["hash"] },
-  "kernel.store.has": { arguments: ["hash"] },
-  "kernel.store.put": { arguments: ["blob", "mediaType"] },
-  "kernel.thread.create": {
-    arguments: ["threadId", "schemaId", "initialBranchId"],
-  },
-  "kernel.thread.get": { arguments: ["threadId"] },
-  "kernel.thread.list": { arguments: ["options"] },
-  "kernel.tree.create": {
-    arguments: ["schemaId", "changes", "baseTurnTreeHash"],
-  },
-  "kernel.tree.diff": { arguments: ["treeHashA", "treeHashB"] },
-  "kernel.tree.incorporate": {
-    arguments: ["baseTurnTreeHash", "stagedResults"],
-  },
-  "kernel.tree.manifest": { arguments: ["treeHash"], recordResult: true },
-  "kernel.tree.resolve": { arguments: ["treeHash", "path"] },
-  "kernel.turn.create": {
-    arguments: [
-      "turnId",
-      "threadId",
-      "branchId",
-      "parentTurnId",
-      "startTurnNodeHash",
-    ],
-  },
-  "kernel.turn.get": { arguments: ["turnId"] },
-  "kernel.turn.updateHead": { arguments: ["turnId", "headTurnNodeHash"] },
-  "kernel.verdicts.compose": { arguments: ["verdicts"] },
-} as const satisfies Readonly<Record<string, SyscallBinding>>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -423,6 +267,9 @@ const invokeBinding = async (
   const invoke: unknown =
     target[typeof binding.method === "string" ? binding.method : method];
   if (typeof invoke !== "function") {
+    if (binding.optional === true && invoke === undefined) {
+      return { kind: "result", value: { result: { outcome: "unsupported" } } };
+    }
     throw new TypeError("missing native syscall method");
   }
   const callArguments = binding.arguments.map((parameter: unknown) => {
@@ -481,6 +328,7 @@ const requireOperationEntry = (signal: AbortSignal | undefined): void => {
 
 interface Instance {
   backend: RuntimeBackend;
+  spiBackend: RuntimeBackend;
   cleanup: () => Promise<void>;
   kernel: KernelMutantKernel;
   createKernel: (backend?: RuntimeBackend) => KernelMutantKernel;
@@ -547,6 +395,8 @@ interface InstanceConfig {
 }
 
 interface InstanceState {
+  backendPurged?: boolean;
+  backendTransactions: ReturnType<typeof createBackendTransactions>;
   backendClosed?: boolean;
   leaseDetached?: boolean;
   storageLease?: StorageLease;
@@ -567,6 +417,64 @@ interface InstanceState {
   inFlight: Set<Promise<KernelBindingOperationOutcome>>;
 }
 
+const isLiveInstance = (
+  state: InstanceState | undefined
+): state is InstanceState =>
+  state !== undefined &&
+  state.destroying === undefined &&
+  state.backendClosed !== true &&
+  state.backendPurged !== true;
+
+const dispatchBackendSpi = async (
+  state: InstanceState,
+  backend: RuntimeBackend,
+  binding: SyscallBinding,
+  input: unknown,
+  method: string
+): Promise<KernelBindingOperationOutcome> => {
+  const { backendTransactions: transactions } = state;
+  const { repository } = binding;
+  if (repository !== undefined) {
+    const args = readRecord(input, "repository arguments");
+    const handle = readString(args.transactionHandle, "transactionHandle");
+    return await transactions.call(handle, async (tx) => {
+      const target: unknown =
+        repository === "transaction" ? tx : Reflect.get(tx, repository);
+      return await invokeBinding(target, binding, input, method);
+    });
+  }
+  if (binding.target === "backend") {
+    transactions.requireIdle();
+    return await invokeBinding(backend, binding, input, method);
+  }
+  const purge = backend.purgeScope?.bind(backend);
+  const target = {
+    abort: async (handle: string) => await transactions.finish(handle, "abort"),
+    commit: async (handle: string) =>
+      await transactions.finish(handle, "commit"),
+    health: async () => {
+      transactions.requireIdle();
+      const { ok } = await backend.health();
+      return { ok };
+    },
+    open: async () => await transactions.open(backend),
+    probeReentrancy: async (action: unknown) => {
+      transactions.requireIdle();
+      return await probeBackendReentrancy(backend, action);
+    },
+    purgeScope:
+      purge === undefined
+        ? undefined
+        : async () => {
+            transactions.requireIdle();
+            await purge();
+            state.backendPurged = true;
+            return { outcome: "purged" };
+          },
+  };
+  return await invokeBinding(target, binding, input, method);
+};
+
 export const createKernelSyscallBindings = (
   config: KernelConformanceBindingConfig,
   reached: (receipt: {
@@ -582,7 +490,7 @@ export const createKernelSyscallBindings = (
   validateKernelConformanceBindingConfig(config);
   const storageLeases = new Map<string, StorageLease>();
   const released = new Set<string>();
-  const capabilities = config.capabilities ?? config.substrate.capabilities;
+  const capabilities = resolveKernelBindingCapabilities(config);
   const provisionLease = async (): Promise<StorageLease> => {
     if (
       config.substrate.durability === "durable" &&
@@ -700,6 +608,7 @@ export const createKernelSyscallBindings = (
           wrappedCodec.hashTurnTreeIdentity ?? hashTurnTreeIdentity,
       },
       config: { ...options },
+      backendTransactions: createBackendTransactions(),
       inFlight: new Set(),
       storageLease,
     };
@@ -821,14 +730,10 @@ export const createKernelSyscallBindings = (
   ): Promise<KernelBindingOperationOutcome> => {
     const state =
       typeof handle === "string" ? instances.get(handle) : undefined;
-    if (
-      state === undefined ||
-      state.destroying !== undefined ||
-      state.backendClosed === true
-    ) {
+    if (!isLiveInstance(state)) {
       throw new Error("syscall requires a live adapter instance");
     }
-    const binding: unknown = Reflect.get(parameters, operation);
+    const binding: unknown = Reflect.get(syscallBindings, operation);
     if (!isSyscallBinding(binding)) {
       throw new TypeError(`unsupported syscall ${operation}`);
     }
@@ -888,6 +793,7 @@ export const createKernelSyscallBindings = (
         try {
           return {
             backend: barrier.backend,
+            spiBackend: wrappedBackend,
             barrier,
             cleanup: backend.cleanup,
             clock,
@@ -912,6 +818,18 @@ export const createKernelSyscallBindings = (
       throw error;
     }
     requireOperationEntry(signal);
+    if (!isLiveInstance(state)) {
+      throw new Error("syscall requires a live adapter instance");
+    }
+    if (Object.hasOwn(backendSpiBindings, operation)) {
+      return await dispatchBackendSpi(
+        state,
+        opened.spiBackend,
+        binding,
+        input,
+        method
+      );
+    }
     const checkpoint = binding.checkpoint === true;
     const faultBackend =
       "backendForOperation" in opened.fault &&
@@ -957,7 +875,15 @@ export const createKernelSyscallBindings = (
       state?.inFlight.delete(pending);
     }
   };
-  const handles = createOperationHandles(trackedDispatch, destroyInstance);
+  const handles = createOperationHandles(
+    trackedDispatch,
+    destroyInstance,
+    async (handle) => {
+      if (typeof handle === "string") {
+        await instances.get(handle)?.backendTransactions.abortOpen();
+      }
+    }
+  );
   const closeInstance = async (handle: unknown): Promise<void> => {
     const state =
       typeof handle === "string" ? instances.get(handle) : undefined;
@@ -978,7 +904,8 @@ export const createKernelSyscallBindings = (
     createInstance,
     destroyInstance: closeInstance,
     dispatch: trackedDispatch,
-    has: (operation: string): boolean => Object.hasOwn(parameters, operation),
+    has: (operation: string): boolean =>
+      Object.hasOwn(syscallBindings, operation),
     instanceConfig: (_handle: unknown): KernelConformanceBindingConfig =>
       config,
     openInstance: async (options: {
@@ -997,7 +924,7 @@ export const createKernelSyscallBindings = (
       method: string,
       input: Record<string, unknown>
     ): Promise<KernelBindingOperationOutcome> => {
-      const entry = Object.entries(parameters).find(
+      const entry = Object.entries(syscallBindings).find(
         ([, binding]) =>
           "protocolMethod" in binding && binding.protocolMethod === method
       );
@@ -1018,16 +945,12 @@ export const createKernelSyscallBindings = (
       input: unknown,
       instance: unknown
     ) => {
-      if (!Object.hasOwn(parameters, operation)) {
+      if (!Object.hasOwn(syscallBindings, operation)) {
         throw new Error(`unsupported syscall ${operation}`);
       }
       const state =
         typeof instance === "string" ? instances.get(instance) : undefined;
-      if (
-        state === undefined ||
-        state.destroying !== undefined ||
-        state.backendClosed === true
-      ) {
+      if (!isLiveInstance(state)) {
         throw new Error("syscall requires a live adapter instance");
       }
       return await handles.startOperation(operation, input, instance);

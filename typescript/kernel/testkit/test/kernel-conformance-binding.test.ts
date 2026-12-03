@@ -167,3 +167,14 @@ test("durable createInstance requires a storage reference unless managed provisi
   expect(provisioned).toEqual(["one"]);
   await managed.destroyInstance(handle);
 });
+
+test("advertises the backend SPI profile by default", () => {
+  const candidate = substrate([]);
+  expect(profilesFor({ substrate: candidate })).toEqual([
+    "kernel.memory",
+    "kernel.backend-spi",
+  ]);
+  expect(profilesFor({ substrate: candidate, capabilities: [] })).toEqual([
+    "kernel.memory",
+  ]);
+});

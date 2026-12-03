@@ -41,7 +41,9 @@
     "--capability",
     "kernel.syscall",
     "--capability",
-    "kernel.codec"
+    "kernel.codec",
+    "--capability",
+    "kernel.backend-spi"
   ],
   "capabilities": [
     "kernel.fault-injection",
@@ -56,7 +58,8 @@
     "kernel.reclamation",
     "kernel-protocol.thread.enumeration",
     "kernel.syscall",
-    "kernel.codec"
+    "kernel.codec",
+    "kernel.backend-spi"
   ],
   "authorityPackets": ["spec/kernel/authority-packet.json"],
   "suiteId": "tuvren.kernel.protocol",
@@ -64,6 +67,7 @@
   "profiles": [
     "kernel.persistent-reopen",
     "kernel.process-crash",
-    "kernel.memory"
+    "kernel.memory",
+    "kernel.backend-spi"
   ]
 }

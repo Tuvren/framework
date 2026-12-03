@@ -1,6 +1,6 @@
 {
   "packetId": "tuvren.kernel.protocol",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "boundary": "kernel",
   "surface": "protocol",
   "humanAuthorityRefs": [
@@ -65,6 +65,10 @@
     {
       "path": "spec/conformance/kernel/scope-isolation-obligation-map.json",
       "format": "fixture-set"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-backend-spi.json",
+      "format": "conformance-plan"
     }
   ],
   "conformancePlans": [
@@ -127,6 +131,11 @@
       "planId": "tuvren.kernel.codec",
       "planVersion": "0.1.0",
       "path": "spec/conformance/kernel/plans/kernel-codec.json"
+    },
+    {
+      "planId": "tuvren.kernel.backend-spi",
+      "planVersion": "0.1.0",
+      "path": "spec/conformance/kernel/plans/kernel-backend-spi.json"
     }
   ],
   "negativeControlManifest": "spec/conformance/kernel/negative-controls.json",
@@ -135,7 +144,8 @@
     "kernel.memory": "spec/conformance/kernel/kernel-memory-undetected.json",
     "kernel.persistent-reopen": "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
     "kernel.process-crash": "spec/conformance/kernel/kernel-process-crash-undetected.json",
-    "kernel.shared-backend": "spec/conformance/kernel/kernel-shared-backend-undetected.json"
+    "kernel.shared-backend": "spec/conformance/kernel/kernel-shared-backend-undetected.json",
+    "kernel.backend-spi": "spec/conformance/kernel/kernel-backend-spi-undetected.json"
   },
   "bindingProjections": {
     "typescript": "typescript/kernel/protocol",
@@ -231,8 +241,18 @@
     {
       "kind": "conformance-plan",
       "target": "spec/conformance/kernel/plans/kernel-codec.json"
+    },
+    {
+      "kind": "conformance-plan",
+      "target": "spec/conformance/kernel/plans/kernel-backend-spi.json"
     }
   ],
   "operationCatalog": "spec/conformance/kernel/operations.json",
-  "identityRecipes": "spec/conformance/kernel/identity-recipes.json"
+  "identityRecipes": "spec/conformance/kernel/identity-recipes.json",
+  "bindingAppendices": [
+    {
+      "language": "typescript",
+      "path": "spec/kernel/bindings/typescript.md"
+    }
+  ]
 }
