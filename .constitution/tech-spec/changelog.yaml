@@ -1,4 +1,52 @@
 entries:
+  - version: v0.50.5
+    date: 2026-12-02
+    by: stage
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+    changed:
+      - "Refresh the development environment and native lockfiles with Bun 1.4.5, Node 26, Rust 1.100.1, Nx 24.1, Bazel 9.3 and the current pinned generators."
+      - "Use the Bun checker for source-only Nx targets and the asynchronous TypeScript 7.1 compiler API for compiler-backed authority tooling. Nx retains source-import analysis and its affected project selection."
+      - "Keep the Biome pair through EPIC-CB per the owner ruling. The supported pre-upgrade consumer ranges and the V3 provider bridge remain available."
+  - version: v0.50.4
+    date: 2026-12-02
+    changed:
+      - "stack.yaml: typescript 6.0.2 -> 7.1.0-beta (from the lockfile)"
+      - "stack.yaml: ai 6.0.142 -> 7.0.188 (from the lockfile)"
+      - "stack.yaml: @ai-sdk/provider 3.0.8 -> 4.0.40 (from the lockfile)"
+      - "stack.yaml: @ag-ui/core 0.0.52 -> 1.0.5 (from the lockfile)"
+      - "stack.yaml: ajv 8.18.0 -> 8.20.0 (from the lockfile)"
+      - "stack.yaml: cbor-x 1.6.4 -> 1.6.9 (from the lockfile)"
+      - "stack.yaml: ultracite 7.12.2 -> 8.3.2 (from the lockfile)"
+      - "stack.yaml: @changesets/cli 3.0.3 -> 3.1.0 (from the lockfile)"
+      - "stack.yaml: tsup 8.5.1 -> 9.0.0 (from the lockfile)"
+      - "stack.yaml: @typespec/compiler 1.11.0 -> 1.18.0 (from the lockfile)"
+      - "stack.yaml: @typespec/json-schema 1.11.0 -> 1.18.0 (from the lockfile)"
+      - "stack.yaml: @typespec/openapi3 1.11.0 -> 1.18.0 (from the lockfile)"
+      - "stack.yaml: cddl 0.20.1 -> 0.23.0 (from the lockfile)"
+      - "stack.yaml: @modelcontextprotocol/sdk 1.29.0 -> 1.32.2 (from the lockfile)"
+      - "stack.yaml: zod 4.4.3 -> 4.6.7 (from the lockfile)"
+      - "stack.yaml: @bufbuild/protobuf 2.11.0 -> 2.17.0 (from the lockfile)"
+      - "stack.yaml: nx 22.7.12 -> 24.1.0 (from the lockfile)"
+      - "stack.yaml: oxlint 1.86.0 -> 1.96.0 (from the lockfile)"
+      - "stack.yaml: oxfmt 0.71.0 -> 0.81.0 (from the lockfile)"
+      - "stack.yaml: oxlint-tsgolint 7.0.2003 -> 7.0.2009 (from the lockfile)"
+      - "stack.yaml: @copilotkit/aimock 1.43.0 -> 1.49.0 (from the lockfile)"
+      - "stack.yaml: @ai-sdk/openai 3.0.53 -> 3.0.147 (from the lockfile)"
+      - "stack.yaml: @ai-sdk/anthropic 3.0.66 -> 3.0.146 (from the lockfile)"
+      - "stack.yaml: @ai-sdk/google 3.0.64 -> 3.0.152 (from the lockfile)"
+      - "stack.yaml: tonic 0.14.6 -> 0.14.9 (from the lockfile)"
+      - "stack.yaml: tonic-prost 0.14.6 -> 0.14.9 (from the lockfile)"
+      - "stack.yaml: tonic-prost-build 0.14.6 -> 0.14.9 (from the lockfile)"
+      - "stack.yaml: prost 0.14.4 -> 0.14.6 (from the lockfile)"
+      - "stack.yaml: tokio 1.53.1 -> 1.54.1 (from the lockfile)"
+      - "stack.yaml: better-sqlite3 12.8.0 -> 13.2.0 (from the lockfile)"
+      - "stack.yaml: postgres 3.4.9 -> 4.2.0 (from the lockfile)"
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+    by: derive
   - version: v0.50.3
     date: 2026-11-24
     by: stage
