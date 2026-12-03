@@ -59,6 +59,10 @@
       "format": "conformance-plan"
     },
     {
+      "path": "spec/conformance/kernel/backend-suite-obligation-map.json",
+      "format": "fixture-set"
+    },
+    {
       "path": "spec/conformance/kernel/codec-obligation-map.json",
       "format": "fixture-set"
     },
@@ -68,6 +72,10 @@
     },
     {
       "path": "spec/conformance/kernel/plans/kernel-backend-spi.json",
+      "format": "conformance-plan"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
       "format": "conformance-plan"
     }
   ],
@@ -136,6 +144,11 @@
       "planId": "tuvren.kernel.backend-spi",
       "planVersion": "0.1.0",
       "path": "spec/conformance/kernel/plans/kernel-backend-spi.json"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
+      "planId": "tuvren.kernel.backend-spi.invariants",
+      "planVersion": "0.1.0"
     }
   ],
   "negativeControlManifest": "spec/conformance/kernel/negative-controls.json",
@@ -145,7 +158,9 @@
     "kernel.persistent-reopen": "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
     "kernel.process-crash": "spec/conformance/kernel/kernel-process-crash-undetected.json",
     "kernel.shared-backend": "spec/conformance/kernel/kernel-shared-backend-undetected.json",
-    "kernel.backend-spi": "spec/conformance/kernel/kernel-backend-spi-undetected.json"
+    "kernel.backend-spi": "spec/conformance/kernel/kernel-backend-spi-undetected.json",
+    "kernel.backend-spi.transaction-clock": "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
+    "kernel.backend-spi.scope-purge": "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json"
   },
   "bindingProjections": {
     "typescript": "typescript/kernel/protocol",
@@ -245,6 +260,10 @@
     {
       "kind": "conformance-plan",
       "target": "spec/conformance/kernel/plans/kernel-backend-spi.json"
+    },
+    {
+      "kind": "conformance-plan",
+      "target": "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json"
     }
   ],
   "operationCatalog": "spec/conformance/kernel/operations.json",

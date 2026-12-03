@@ -1082,6 +1082,766 @@
         "kernel.syscall.scope-isolation.own_content.2.digest",
         "kernel.syscall.scope-isolation.own_content.sameScopeGet.1.resultField"
       ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.erase-object-media-type",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.objects"],
+      "activation": {
+        "precondition": "Erase object media type at the selected native operation",
+        "signal": "mutant.backend-spi.erase-object-media-type.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.objects.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-schema-creation",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.schemas"],
+      "activation": {
+        "precondition": "Shift schema creation at the selected native operation",
+        "signal": "mutant.backend-spi.shift-schema-creation.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.schemas.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-tree-creation",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.turn-trees"],
+      "activation": {
+        "precondition": "Shift tree creation at the selected native operation",
+        "signal": "mutant.backend-spi.shift-tree-creation.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.turn-trees.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.zero-chunk-item-count",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.ordered-path-chunks"],
+      "activation": {
+        "precondition": "Zero chunk item count at the selected native operation",
+        "signal": "mutant.backend-spi.zero-chunk-item-count.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.ordered-path-chunks.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.zero-path-item-count",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.turn-tree-paths"],
+      "activation": {
+        "precondition": "Zero path item count at the selected native operation",
+        "signal": "mutant.backend-spi.zero-path-item-count.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.turn-tree-paths.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.omit-indexed-paths",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.turn-tree-path-index"],
+      "activation": {
+        "precondition": "Omit indexed paths at the selected native operation",
+        "signal": "mutant.backend-spi.omit-indexed-paths.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.turn-tree-path-index.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-node-creation",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.turn-nodes"],
+      "activation": {
+        "precondition": "Shift node creation at the selected native operation",
+        "signal": "mutant.backend-spi.shift-node-creation.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.turn-nodes.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-thread-creation",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.threads"],
+      "activation": {
+        "precondition": "Shift thread creation at the selected native operation",
+        "signal": "mutant.backend-spi.shift-thread-creation.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.threads.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-branch-timestamp",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.branches"],
+      "activation": {
+        "precondition": "Shift branch timestamp at the selected native operation",
+        "signal": "mutant.backend-spi.shift-branch-timestamp.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.branches.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-turn-timestamp",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.turns"],
+      "activation": {
+        "precondition": "Shift turn timestamp at the selected native operation",
+        "signal": "mutant.backend-spi.shift-turn-timestamp.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.turns.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-run-timestamp",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.runs"],
+      "activation": {
+        "precondition": "Shift run timestamp at the selected native operation",
+        "signal": "mutant.backend-spi.shift-run-timestamp.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.runs.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.shift-staged-creation",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.staged-results"],
+      "activation": {
+        "precondition": "Shift staged creation at the selected native operation",
+        "signal": "mutant.backend-spi.shift-staged-creation.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.staged-results.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.omit-observe-annotations",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.observe-annotations"],
+      "activation": {
+        "precondition": "Omit observe annotations at the selected native operation",
+        "signal": "mutant.backend-spi.omit-observe-annotations.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.observe-annotations.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.report-missing-object-present",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.object-membership"],
+      "activation": {
+        "precondition": "Report missing object present at the selected native operation",
+        "signal": "mutant.backend-spi.report-missing-object-present.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.object-membership.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.commit-aborted-transaction",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.abort"],
+      "activation": {
+        "precondition": "Commit aborted transaction at the selected native operation",
+        "signal": "mutant.backend-spi.commit-aborted-transaction.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.abort.15.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.reverse-thread-branches",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.branches-by-thread"],
+      "activation": {
+        "precondition": "Reverse thread branches at the selected native operation",
+        "signal": "mutant.backend-spi.reverse-thread-branches.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.branches-by-thread.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.reverse-branch-runs",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.runs-by-branch"],
+      "activation": {
+        "precondition": "Reverse branch runs at the selected native operation",
+        "signal": "mutant.backend-spi.reverse-branch-runs.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.runs-by-branch.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.reverse-run-staging",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.staged-results-by-run"],
+      "activation": {
+        "precondition": "Reverse run staging at the selected native operation",
+        "signal": "mutant.backend-spi.reverse-run-staging.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.staged-results-by-run.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.include-live-lease",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.expired-runs"],
+      "activation": {
+        "precondition": "Include live lease at the selected native operation",
+        "signal": "mutant.backend-spi.include-live-lease.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.expired-runs.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.omit-thread-turns",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.turns-by-thread"],
+      "activation": {
+        "precondition": "Omit thread turns at the selected native operation",
+        "signal": "mutant.backend-spi.omit-thread-turns.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.turns-by-thread.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.clear-unrelated-run-staging",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.clear-run-staging"],
+      "activation": {
+        "precondition": "Clear unrelated run staging at the selected native operation",
+        "signal": "mutant.backend-spi.clear-unrelated-run-staging.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.clear-run-staging.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.report-healthy-backend-offline",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.health"],
+      "activation": {
+        "precondition": "Report healthy backend offline at the selected native operation",
+        "signal": "mutant.backend-spi.report-healthy-backend-offline.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": ["kernel.backend-spi.health.1.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.allow-nested-transaction",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reentrancy.transact"],
+      "activation": {
+        "precondition": "Allow nested transaction at the selected native operation",
+        "signal": "mutant.backend-spi.allow-nested-transaction.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reentrancy.transact.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.allow-nested-scope-purge",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reentrancy.purge-scope"],
+      "activation": {
+        "precondition": "Allow nested scope purge at the selected native operation",
+        "signal": "mutant.backend-spi.allow-nested-scope-purge.entered"
+      },
+      "profiles": ["kernel.backend-spi.scope-purge"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reentrancy.purge-scope.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.offset-transaction-clock",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.transaction-now"],
+      "activation": {
+        "precondition": "Offset transaction clock at the selected native operation",
+        "signal": "mutant.backend-spi.offset-transaction-clock.entered"
+      },
+      "profiles": ["kernel.backend-spi.transaction-clock"],
+      "designatedAssertions": [
+        "kernel.backend-spi.transaction-now.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.skip-scope-purge",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.purge-effect"],
+      "activation": {
+        "precondition": "Skip scope purge at the selected native operation",
+        "signal": "mutant.backend-spi.skip-scope-purge.entered"
+      },
+      "profiles": ["kernel.backend-spi.scope-purge"],
+      "designatedAssertions": ["kernel.backend-spi.purge-effect.3.resultField"]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-cross-thread-branch-head-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.cross-thread-branch-head"],
+      "activation": {
+        "precondition": "The branches.set operation receives a record that violates cross thread branch head.",
+        "signal": "mutant.backend-spi.ignore-cross-thread-branch-head-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.cross-thread-branch-head.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-cross-thread-archive-source-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.cross-thread-archive-source"],
+      "activation": {
+        "precondition": "The branches.set operation receives a record that violates cross thread archive source.",
+        "signal": "mutant.backend-spi.ignore-cross-thread-archive-source-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.cross-thread-archive-source.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-thread-root-schema-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.thread-root-schema"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates thread root schema.",
+        "signal": "mutant.backend-spi.ignore-thread-root-schema-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.thread-root-schema.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-turn-node-identity-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.turn-node-identity"],
+      "activation": {
+        "precondition": "The turnNodes.put operation receives a record that violates turn node identity.",
+        "signal": "mutant.backend-spi.ignore-turn-node-identity-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.turn-node-identity.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-turn-branch-thread-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.turn-branch-thread"],
+      "activation": {
+        "precondition": "The turns.set operation receives a record that violates turn branch thread.",
+        "signal": "mutant.backend-spi.ignore-turn-branch-thread-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.turn-branch-thread.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-run-turn-branch-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.run-turn-branch"],
+      "activation": {
+        "precondition": "The runs.set operation receives a record that violates run turn branch.",
+        "signal": "mutant.backend-spi.ignore-run-turn-branch-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.run-turn-branch.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-initial-run-status-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.initial-run-status"],
+      "activation": {
+        "precondition": "The runs.set operation receives a record that violates initial run status.",
+        "signal": "mutant.backend-spi.ignore-initial-run-status-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.initial-run-status.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-run-schema-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.run-schema"],
+      "activation": {
+        "precondition": "The runs.set operation receives a record that violates run schema.",
+        "signal": "mutant.backend-spi.ignore-run-schema-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.run-schema.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-run-start-head-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.run-start-head"],
+      "activation": {
+        "precondition": "The runs.set operation receives a record that violates run start head.",
+        "signal": "mutant.backend-spi.ignore-run-start-head-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.run-start-head.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-run-created-lineage-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.run-created-lineage"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates run created lineage.",
+        "signal": "mutant.backend-spi.ignore-run-created-lineage-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.run-created-lineage.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-active-run-head-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.active-run-head"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates active run head.",
+        "signal": "mutant.backend-spi.ignore-active-run-head-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.active-run-head.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-stage-only-running-runs-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.stage-only-running-runs"],
+      "activation": {
+        "precondition": "The stagedResults.set operation receives a record that violates stage only running runs.",
+        "signal": "mutant.backend-spi.ignore-stage-only-running-runs-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.stage-only-running-runs.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-immutable-staged-result-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.immutable-staged-result"],
+      "activation": {
+        "precondition": "The stagedResults.set operation receives a record that violates immutable staged result.",
+        "signal": "mutant.backend-spi.ignore-immutable-staged-result-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.immutable-staged-result.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-turn-parent-required-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.turn-parent-required"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates turn parent required.",
+        "signal": "mutant.backend-spi.ignore-turn-parent-required-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.turn-parent-required.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-turn-parent-exists-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.turn-parent-exists"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates turn parent exists.",
+        "signal": "mutant.backend-spi.ignore-turn-parent-exists-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.turn-parent-exists.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-turn-parent-predecessor-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.turn-parent-predecessor"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates turn parent predecessor.",
+        "signal": "mutant.backend-spi.ignore-turn-parent-predecessor-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.turn-parent-predecessor.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-branch-time-monotonic-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.branch-time-monotonic"],
+      "activation": {
+        "precondition": "The branches.set operation receives a record that violates branch time monotonic.",
+        "signal": "mutant.backend-spi.ignore-branch-time-monotonic-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.branch-time-monotonic.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-turn-time-monotonic-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.turn-time-monotonic"],
+      "activation": {
+        "precondition": "The turns.set operation receives a record that violates turn time monotonic.",
+        "signal": "mutant.backend-spi.ignore-turn-time-monotonic-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.turn-time-monotonic.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-run-time-monotonic-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.run-time-monotonic"],
+      "activation": {
+        "precondition": "The runs.set operation receives a record that violates run time monotonic.",
+        "signal": "mutant.backend-spi.ignore-run-time-monotonic-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.run-time-monotonic.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-genesis-thread-root-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.genesis-thread-root"],
+      "activation": {
+        "precondition": "The threads.put operation receives a record that violates genesis thread root.",
+        "signal": "mutant.backend-spi.ignore-genesis-thread-root-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.genesis-thread-root.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-consumed-result-object-exists-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.consumed-result-object-exists"],
+      "activation": {
+        "precondition": "The turnNodes.put operation receives a record that violates consumed result object exists.",
+        "signal": "mutant.backend-spi.ignore-consumed-result-object-exists-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.consumed-result-object-exists.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-tree-manifest-path-agreement-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.tree-manifest-path-agreement"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates tree manifest path agreement.",
+        "signal": "mutant.backend-spi.ignore-tree-manifest-path-agreement-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.tree-manifest-path-agreement.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.flatten-undersized-chunked-path",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.chunked-path-minimum-count"],
+      "activation": {
+        "precondition": "An ordered path writer converts a valid but undersized chunk reference to flat encoding instead of rejecting it.",
+        "signal": "mutant.backend-spi.flatten-undersized-chunked-path.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.chunked-path-minimum-count.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-archive-copies-head-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.archive-copies-head"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates archive copies head.",
+        "signal": "mutant.backend-spi.ignore-archive-copies-head-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.archive-copies-head.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-archive-requires-rewind-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.archive-requires-rewind"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates archive requires rewind.",
+        "signal": "mutant.backend-spi.ignore-archive-requires-rewind-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.archive-requires-rewind.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-rewind-requires-archive-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.rewind-requires-archive"],
+      "activation": {
+        "precondition": "The transaction.commit operation receives a record that violates rewind requires archive.",
+        "signal": "mutant.backend-spi.ignore-rewind-requires-archive-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.rewind-requires-archive.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.ignore-lateral-branch-move-rejection",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reject.lateral-branch-move"],
+      "activation": {
+        "precondition": "The branches.set operation receives a record that violates reject lateral branch move.",
+        "signal": "mutant.backend-spi.ignore-lateral-branch-move-rejection.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reject.lateral-branch-move.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.deduplicate-invalid-path-batch",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.duplicate-path-batch-rolls-back"],
+      "activation": {
+        "precondition": "The path writer silently coalesces duplicate entries within the batch.",
+        "signal": "mutant.backend-spi.deduplicate-invalid-path-batch.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.duplicate-path-batch-rolls-back.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.leave-completed-run-staging",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.resume-checkpoint"],
+      "activation": {
+        "precondition": "Clearing staging for a completed run leaves its staging entries in storage.",
+        "signal": "mutant.backend-spi.leave-completed-run-staging.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.resume-checkpoint.3.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.read-archivally-failed-run-as-active",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.archival-rewind"],
+      "activation": {
+        "precondition": "The run reader loses the failure status written by an archival rewind.",
+        "signal": "mutant.backend-spi.read-archivally-failed-run-as-active.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.archival-rewind.3.resultField"
+      ]
     }
   ]
 }

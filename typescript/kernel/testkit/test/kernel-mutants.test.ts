@@ -67,6 +67,64 @@ const EXPECTED_MUTANTS = [
   ["kernel.accept-unsafe-uint", "implementation"],
   ["kernel.accept-unsorted-map-keys", "implementation"],
   ["kernel.append-phantom-thread-member", "implementation"],
+  ...[
+    "allow-nested-scope-purge",
+    "allow-nested-transaction",
+    "clear-unrelated-run-staging",
+    "commit-aborted-transaction",
+    "deduplicate-invalid-path-batch",
+    "erase-object-media-type",
+    "flatten-undersized-chunked-path",
+    "ignore-active-run-head-rejection",
+    "ignore-archive-copies-head-rejection",
+    "ignore-archive-requires-rewind-rejection",
+    "ignore-branch-time-monotonic-rejection",
+    "ignore-consumed-result-object-exists-rejection",
+    "ignore-cross-thread-archive-source-rejection",
+    "ignore-cross-thread-branch-head-rejection",
+    "ignore-genesis-thread-root-rejection",
+    "ignore-immutable-staged-result-rejection",
+    "ignore-initial-run-status-rejection",
+    "ignore-lateral-branch-move-rejection",
+    "ignore-rewind-requires-archive-rejection",
+    "ignore-run-created-lineage-rejection",
+    "ignore-run-schema-rejection",
+    "ignore-run-start-head-rejection",
+    "ignore-run-time-monotonic-rejection",
+    "ignore-run-turn-branch-rejection",
+    "ignore-stage-only-running-runs-rejection",
+    "ignore-thread-root-schema-rejection",
+    "ignore-tree-manifest-path-agreement-rejection",
+    "ignore-turn-branch-thread-rejection",
+    "ignore-turn-node-identity-rejection",
+    "ignore-turn-parent-exists-rejection",
+    "ignore-turn-parent-predecessor-rejection",
+    "ignore-turn-parent-required-rejection",
+    "ignore-turn-time-monotonic-rejection",
+    "include-live-lease",
+    "leave-completed-run-staging",
+    "offset-transaction-clock",
+    "omit-indexed-paths",
+    "omit-observe-annotations",
+    "omit-thread-turns",
+    "read-archivally-failed-run-as-active",
+    "report-healthy-backend-offline",
+    "report-missing-object-present",
+    "reverse-branch-runs",
+    "reverse-run-staging",
+    "reverse-thread-branches",
+    "shift-branch-timestamp",
+    "shift-node-creation",
+    "shift-run-timestamp",
+    "shift-schema-creation",
+    "shift-staged-creation",
+    "shift-thread-creation",
+    "shift-tree-creation",
+    "shift-turn-timestamp",
+    "skip-scope-purge",
+    "zero-chunk-item-count",
+    "zero-path-item-count",
+  ].map((name) => [`kernel.backend-spi.${name}`, "implementation"] as const),
   ["kernel.corrupt-branch-head-list", "implementation"],
   ["kernel.corrupt-node-walk-lineage", "implementation"],
   ["kernel.corrupt-own-scope-store-read", "implementation"],
@@ -264,6 +322,7 @@ const unreachable = (): never => {
 const fakeBackend: RuntimeBackend = {
   capabilities: () => ({ "thread.enumeration": false }),
   health: unreachable,
+  purgeScope: unreachable,
   transact: unreachable,
 };
 
@@ -496,6 +555,13 @@ describe("kernel negative-control manifest", () => {
     );
     const additionalProfiles: Readonly<Record<string, string[]>> = {
       "kernel.accept-stale-shared-writer": ["kernel.shared-backend"],
+      "kernel.backend-spi.allow-nested-scope-purge": [
+        "kernel.backend-spi.scope-purge",
+      ],
+      "kernel.backend-spi.offset-transaction-clock": [
+        "kernel.backend-spi.transaction-clock",
+      ],
+      "kernel.backend-spi.skip-scope-purge": ["kernel.backend-spi.scope-purge"],
       "kernel.drop-uncommitted-staged-result-on-recovery": [
         "kernel.memory",
         "kernel.persistent-reopen",
@@ -515,7 +581,10 @@ describe("kernel negative-control manifest", () => {
       expect(control.activation.signal).toBe(mutant?.signal ?? "unregistered");
       expect(control.activation.precondition.length).toBeGreaterThan(0);
       expect(control.profiles).toEqual(
-        additionalProfiles[control.mutantId] ?? ["kernel.memory"]
+        additionalProfiles[control.mutantId] ??
+          (control.mutantId.startsWith("kernel.backend-spi.")
+            ? ["kernel.backend-spi"]
+            : ["kernel.memory"])
       );
     }
   });

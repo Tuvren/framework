@@ -115,6 +115,37 @@ type KernelProfileInputs = Pick<
 >;
 
 const BACKEND_SPI_CAPABILITY = "kernel.backend-spi";
+const BACKEND_SPI_TRANSACTION_CLOCK = "kernel.backend-spi.transaction-clock";
+const BACKEND_SPI_SCOPE_PURGE = "kernel.backend-spi.scope-purge";
+
+const optionalSpiCapabilities = [
+  BACKEND_SPI_TRANSACTION_CLOCK,
+  BACKEND_SPI_SCOPE_PURGE,
+] as const;
+
+export const validateBackendSpiMembers = async (
+  backend: RuntimeBackend,
+  declared: readonly string[]
+): Promise<void> => {
+  if (
+    declared.includes(BACKEND_SPI_SCOPE_PURGE) &&
+    typeof backend.purgeScope !== "function"
+  ) {
+    throw new KernelBindingConfigurationError(
+      "kernel.backend-spi.scope-purge requires RuntimeBackend.purgeScope"
+    );
+  }
+  if (declared.includes(BACKEND_SPI_TRANSACTION_CLOCK)) {
+    const hasClock = await backend.transact(
+      async (tx) => await Promise.resolve(typeof tx.now === "function")
+    );
+    if (!hasClock) {
+      throw new KernelBindingConfigurationError(
+        "kernel.backend-spi.transaction-clock requires RuntimeBackendTx.now"
+      );
+    }
+  }
+};
 
 export const resolveKernelBindingCapabilities = (
   config: KernelProfileInputs
@@ -134,10 +165,14 @@ const supportsSharedBackend = (config: KernelProfileInputs): boolean =>
 export const deriveKernelSubstrateProfiles = (
   config: KernelProfileInputs
 ): readonly string[] => {
-  const backendSpi = resolveKernelBindingCapabilities(config).includes(
-    BACKEND_SPI_CAPABILITY
-  )
-    ? ["kernel.backend-spi"]
+  const capabilities = resolveKernelBindingCapabilities(config);
+  const backendSpi = capabilities.includes(BACKEND_SPI_CAPABILITY)
+    ? [
+        BACKEND_SPI_CAPABILITY,
+        ...optionalSpiCapabilities.filter((capability) =>
+          capabilities.includes(capability)
+        ),
+      ]
     : [];
   if (config.substrate.durability === "process") {
     return ["kernel.memory", ...backendSpi];
@@ -156,6 +191,18 @@ export const validateKernelConformanceBindingConfig = (
 ): void => {
   const capabilities = resolveKernelBindingCapabilities(config);
   const profiles = config.profiles ?? deriveKernelSubstrateProfiles(config);
+  for (const capability of optionalSpiCapabilities) {
+    if (
+      (capabilities.includes(capability) &&
+        (!config.substrate.capabilities.includes(capability) ||
+          !capabilities.includes(BACKEND_SPI_CAPABILITY))) ||
+      (profiles.includes(capability) && !capabilities.includes(capability))
+    ) {
+      throw new KernelBindingConfigurationError(
+        `${capability} requires a matching substrate declaration and kernel.backend-spi`
+      );
+    }
+  }
   const claimsServerClock =
     capabilities.includes("clock.backend-server") ||
     profiles.includes("kernel.shared-backend");

@@ -46,6 +46,7 @@ interface ManifestControl {
   designatedAssertions?: string[];
   kind: string;
   mutantId: string;
+  profiles: string[];
 }
 
 interface RpcResponse {
@@ -94,6 +95,7 @@ const readControls = (): ManifestControl[] => {
       : { designatedAssertions: readStrings(control.designatedAssertions) }),
     kind: String(control.kind),
     mutantId: String(control.mutantId),
+    profiles: readStrings(control.profiles),
   }));
 };
 
@@ -254,6 +256,7 @@ describe("mutant activation control", () => {
 
   for (const control of readControls().filter(
     (entry) =>
+      entry.profiles.includes("kernel.memory") &&
       !entry.claimIds.some((claim) => claim.startsWith("kernel.syscall."))
   )) {
     test(`${control.mutantId} activates and fails its canonical detecting assertions on memory`, async () => {
@@ -262,7 +265,9 @@ describe("mutant activation control", () => {
       const { NEGATIVE_CONTROL_PORTS } =
         await import("../../../../tools/conformance/meta-conformance/negative-control-config.ts");
       const config = NEGATIVE_CONTROL_PORTS.find(
-        (entry) => entry.controlAdapter === `${ADAPTER_DIRECTORY}/adapter.json`
+        (entry) =>
+          entry.controlAdapter === `${ADAPTER_DIRECTORY}/adapter.json` &&
+          entry.profile === "kernel.memory"
       );
       if (config === undefined) {
         throw new Error("missing memory control configuration");

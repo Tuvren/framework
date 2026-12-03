@@ -126,6 +126,30 @@
     {
       "project": "providers-typescript-certification",
       "profile": "tuvren.providers.provider-api"
+    },
+    {
+      "project": "kernel-typescript-certification",
+      "profile": "kernel.backend-spi.transaction-clock"
+    },
+    {
+      "project": "kernel-typescript-certification",
+      "profile": "kernel.backend-spi.scope-purge"
+    },
+    {
+      "project": "kernel-typescript-sqlite-certification",
+      "profile": "kernel.backend-spi.transaction-clock"
+    },
+    {
+      "project": "kernel-typescript-sqlite-certification",
+      "profile": "kernel.backend-spi.scope-purge"
+    },
+    {
+      "project": "kernel-typescript-postgres-certification",
+      "profile": "kernel.backend-spi.transaction-clock"
+    },
+    {
+      "project": "kernel-typescript-postgres-certification",
+      "profile": "kernel.backend-spi.scope-purge"
     }
   ]
 }

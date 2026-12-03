@@ -368,7 +368,7 @@ describe("kernel certification catalog", () => {
     );
   });
 
-  test("registers every backend SPI operation through the TypeScript appendix and exercises it in the pilot", () => {
+  test("registers every backend SPI operation through the TypeScript appendix and exercises it in the plan family", () => {
     const appendix = "spec/kernel/bindings/typescript.md";
     expect(packet.bindingAppendices).toContainEqual({
       language: "typescript",

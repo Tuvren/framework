@@ -22,6 +22,8 @@ import type {
   KernelMutantSummary,
   SelectedKernelMutant,
 } from "./kernel-mutant-types.js";
+import { BACKEND_SPI_INVARIANT_MUTANTS } from "./kernel-mutants-backend-spi-invariants.js";
+import { BACKEND_SPI_KERNEL_MUTANTS } from "./kernel-mutants-backend-spi.js";
 import { CLOCK_KERNEL_MUTANTS } from "./kernel-mutants-clock.js";
 import { CODEC_KERNEL_MUTANTS } from "./kernel-mutants-codec.js";
 import { DURABLE_KERNEL_MUTANTS } from "./kernel-mutants-durable.js";
@@ -33,6 +35,8 @@ import { REOPEN_KERNEL_MUTANTS } from "./kernel-mutants-reopen.js";
 import { STORAGE_KERNEL_MUTANTS } from "./kernel-mutants-storage.js";
 
 const KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
+  ...BACKEND_SPI_KERNEL_MUTANTS,
+  ...BACKEND_SPI_INVARIANT_MUTANTS,
   ...CLOCK_KERNEL_MUTANTS,
   ...CODEC_KERNEL_MUTANTS,
   ...PROTOCOL_KERNEL_MUTANTS,

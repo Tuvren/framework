@@ -326,12 +326,17 @@ test("TypeScript backend controls select their SPI or syscall and codec plans by
     const plans = await readPlans(adapter, { packets: [], plans: [] });
     const select = (capabilities: readonly string[]) =>
       selectChecks(plans, adapter, { capabilities, checks: [] }).applicable;
-    const belongsToSpi = config.profile === "kernel.backend-spi";
-    const expected = select([]).filter(
-      ({ plan }) =>
-        plan.plan.applicability.capabilities.includes("kernel.backend-spi") ===
-        belongsToSpi
-    );
+    const belongsToSpi = config.profile.startsWith("kernel.backend-spi");
+    const expected = select([]).filter(({ compiledCheck, plan }) => {
+      const spiPlan =
+        plan.plan.applicability.capabilities.includes("kernel.backend-spi");
+      if (belongsToSpi && config.profile !== "kernel.backend-spi") {
+        return (
+          spiPlan && compiledCheck.check.capabilities?.includes(config.profile)
+        );
+      }
+      return spiPlan === belongsToSpi;
+    });
     expect(expected.length).toBeGreaterThan(0);
     const ids = (checks: typeof expected) =>
       checks.map(({ compiledCheck }) => compiledCheck.check.checkId);
@@ -351,7 +356,7 @@ test("packet overrides resolve claimed profiles and their authority together", a
   const profiles = await readClaimedProfiles(overridden, packets);
   const authority = await readProfileAuthority(packets);
   const plans = await readPlans(overridden, { packets, plans: [] });
-  expect(profiles).toHaveLength(2);
+  expect(profiles).toHaveLength(4);
   for (const profile of profiles) {
     expect(() =>
       assertProfileClaimInventory(profile, plans, authority)
@@ -395,7 +400,9 @@ test("each kernel profile has an exact two-way claim inventory", async () => {
     ["kernel.persistent-reopen", 6],
     ["kernel.process-crash", 4],
     ["kernel.shared-backend", 3],
-    ["kernel.backend-spi", 6],
+    ["kernel.backend-spi", 53],
+    ["kernel.backend-spi.transaction-clock", 1],
+    ["kernel.backend-spi.scope-purge", 2],
   ]);
   const plans = await readPlans(adapter, { packets: [], plans: [] });
   for (const profile of profiles) {

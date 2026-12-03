@@ -1,0 +1,461 @@
+import { expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
+import {
+  createKernelConformanceBinding,
+  KernelBindingConfigurationError,
+  KernelBindingProtocolError,
+} from "@tuvren/kernel-testkit";
+import type { KernelBackendSubstrate } from "@tuvren/kernel-testkit";
+
+import { createMemoryKernelSubstrate } from "../../../../typescript/kernel/conformance-adapter/src/host-substrates.ts";
+import {
+  decorateBackend,
+  decorateTransactions,
+} from "../../../../typescript/kernel/testkit/src/lib/kernel-mutant-backend.ts";
+import { validateAdapterDefinition } from "../../adapter-protocol/protocol-contract.ts";
+import {
+  readClaimedProfiles,
+  readProfileAuthority,
+} from "../../certification/profile.ts";
+import { selectChecks } from "../core/check-selection.ts";
+import { createSerializedInProcessAdapterSession } from "../core/in-process-adapter-transport.ts";
+import { assertProfileClaimInventory } from "../core/profile.ts";
+import { readAdapterManifest, readPlans } from "../run-plans.ts";
+import { runScheduledChecks } from "../run.ts";
+
+const CORE_SPI = "kernel.backend-spi";
+const TRANSACTION_CLOCK = "kernel.backend-spi.transaction-clock";
+const SCOPE_PURGE = "kernel.backend-spi.scope-purge";
+const optionalCapabilities = new Set([
+  TRANSACTION_CLOCK,
+  SCOPE_PURGE,
+  "kernel.reclamation",
+  "kernel-protocol.thread.enumeration",
+]);
+
+const omitOptionalMembers = (
+  base: KernelBackendSubstrate,
+  capabilities = base.capabilities.filter(
+    (capability) => !optionalCapabilities.has(capability)
+  )
+): KernelBackendSubstrate => ({
+  ...base,
+  capabilities,
+  open: async (storage, options) => {
+    const opened = await base.open(storage, options);
+    const wrapped = decorateTransactions(
+      opened.backend,
+      ({ now: _now, threads, ...tx }) => {
+        const { list: _list, ...requiredThreads } = threads;
+        return { ...tx, threads: requiredThreads };
+      }
+    );
+    const { purgeScope: _purgeScope, reclaim: _reclaim, ...backend } = wrapped;
+    return {
+      ...opened,
+      backend: {
+        ...backend,
+        capabilities: () => ({ "thread.enumeration": false }),
+      },
+    };
+  },
+});
+
+const createSpiFixture = async (
+  customize: (base: KernelBackendSubstrate) => KernelBackendSubstrate = (
+    base
+  ) => base
+) => {
+  const binding = createKernelConformanceBinding({
+    createKernel: createRuntimeKernel,
+    substrate: customize(createMemoryKernelSubstrate()),
+  });
+  const instance = await binding.createInstance();
+  const dispatch = async (operation: string, input: object = {}) =>
+    await binding.dispatch(`kernel.${operation}`, input, undefined, instance);
+  return {
+    binding,
+    instance,
+    dispatch,
+    destroy: async () => {
+      await binding.destroyInstance(instance);
+    },
+    open: async () => {
+      const opened = await dispatch("backend.transaction.open");
+      if (
+        opened.kind !== "result" ||
+        typeof opened.value !== "object" ||
+        opened.value === null ||
+        !("result" in opened.value)
+      ) {
+        throw new TypeError("expected a backend transaction open observation");
+      }
+      const { result } = opened.value;
+      if (
+        typeof result !== "object" ||
+        result === null ||
+        !("transactionHandle" in result) ||
+        typeof result.transactionHandle !== "string"
+      ) {
+        throw new TypeError("expected a backend transaction handle");
+      }
+      return { transactionHandle: result.transactionHandle };
+    },
+  };
+};
+
+test("double open, stale handles, and backend calls in a transaction are protocol errors", async () => {
+  const { dispatch, destroy, open } = await createSpiFixture();
+  try {
+    const handle = await open();
+    const missing = { transactionHandle: "missing" };
+    const attempts = [
+      dispatch("backend.transaction.open"),
+      dispatch("backend.transaction.commit", missing),
+      dispatch("backend.transaction.abort", missing),
+      dispatch("backend.objects.get", { ...missing, hash: "0".repeat(64) }),
+      dispatch("backend.health"),
+      dispatch("backend.reclaim"),
+      dispatch("backend.purgeScope"),
+      dispatch("backend.transaction.probeReentrancy", { action: "transact" }),
+    ];
+    await Promise.all(
+      attempts.map(async (attempt) => {
+        await rejects(attempt, KernelBindingProtocolError);
+      })
+    );
+    await dispatch("backend.transaction.abort", handle);
+    await rejects(dispatch("backend.transaction.commit", handle), {
+      code: "backend_transaction_state",
+    });
+  } finally {
+    await destroy();
+  }
+});
+
+test("wrapped rollback requests produce a closed abort result", async () => {
+  const { dispatch, destroy, open } = await createSpiFixture((base) => ({
+    ...base,
+    open: async (storage, options) => {
+      const opened = await base.open(storage, options);
+      return {
+        ...opened,
+        backend: decorateBackend(opened.backend, {
+          transact: async (work) => {
+            try {
+              return await opened.backend.transact(work);
+            } catch (error: unknown) {
+              throw new Error("transaction rolled back", { cause: error });
+            }
+          },
+        }),
+      };
+    },
+  }));
+  try {
+    expect(await dispatch("backend.transaction.abort", await open())).toEqual({
+      kind: "result",
+      value: { result: { outcome: "aborted" } },
+    });
+  } finally {
+    await destroy();
+  }
+});
+
+test("kernel syscalls and a server-clock switch reject while the backend transaction is open", async () => {
+  const { binding, dispatch, destroy, instance, open } = await createSpiFixture(
+    (base) => ({
+      ...base,
+      capabilities: [...base.capabilities, "clock.backend-server"],
+      readServerClockMs: async () => await Promise.resolve(100),
+    })
+  );
+  try {
+    await open();
+    await rejects(
+      dispatch("store.has", { hash: "0".repeat(64) }),
+      KernelBindingProtocolError
+    );
+    await rejects(
+      binding.setClock({
+        domain: "backend",
+        instance,
+        source: "server",
+      }),
+      KernelBindingProtocolError
+    );
+  } finally {
+    await destroy();
+  }
+});
+
+test("a failed rollback still closes the backend and releases owned storage", async () => {
+  const teardown: string[] = [];
+  const { destroy, open } = await createSpiFixture((base) => ({
+    ...base,
+    open: async (storage, options) => {
+      const opened = await base.open(storage, options);
+      return {
+        ...opened,
+        backend: decorateBackend(opened.backend, {
+          transact: async (work) => {
+            try {
+              return await opened.backend.transact(work);
+            } catch {
+              teardown.push("rollback failed");
+              throw new Error("backend rollback failure");
+            }
+          },
+        }),
+      };
+    },
+    close: async (instance) => {
+      teardown.push("closed");
+      await base.close(instance);
+    },
+    release: async (storage) => {
+      teardown.push("released");
+      await base.release(storage);
+    },
+  }));
+  await open();
+  await destroy();
+  expect(teardown).toEqual(["rollback failed", "closed", "released"]);
+});
+
+test("optional backend methods can be absent while core SPI operations remain usable", async () => {
+  const { dispatch, destroy, open } =
+    await createSpiFixture(omitOptionalMembers);
+  try {
+    const handle = await open();
+    const unsupported = {
+      kind: "result",
+      value: { result: { outcome: "unsupported" } },
+    };
+    expect(await dispatch("backend.transaction.now", handle)).toEqual(
+      unsupported
+    );
+    expect(await dispatch("backend.transaction.commit", handle)).toEqual({
+      kind: "result",
+      value: { result: { outcome: "committed" } },
+    });
+    expect(await dispatch("backend.purgeScope")).toEqual(unsupported);
+    expect(
+      await dispatch("backend.transaction.probeReentrancy", {
+        action: "purgeScope",
+      })
+    ).toEqual(unsupported);
+    expect(await dispatch("backend.health")).toEqual({
+      kind: "result",
+      value: { result: { ok: true } },
+    });
+  } finally {
+    await destroy();
+  }
+});
+
+test("the probe reports a rejection from the selected native action", async () => {
+  const entries: string[] = [];
+  const { dispatch, destroy } = await createSpiFixture((base) => ({
+    ...base,
+    open: async (storage, options) => {
+      const opened = await base.open(storage, options);
+      return {
+        ...opened,
+        backend: decorateBackend(opened.backend, {
+          reclaim: async () => {
+            entries.push("reclaim");
+            return await Promise.reject(
+              new Error("native rejection without a nested-transaction code")
+            );
+          },
+        }),
+      };
+    },
+  }));
+  try {
+    const outcome = await dispatch("backend.transaction.probeReentrancy", {
+      action: "reclaim",
+    });
+    expect({ entries, outcome }).toEqual({
+      entries: ["reclaim"],
+      outcome: { kind: "result", value: { result: { outcome: "rejected" } } },
+    });
+  } finally {
+    await destroy();
+  }
+});
+
+const readSpiFailure = (outcome: { kind: string; value?: unknown }): object => {
+  if (
+    outcome.kind !== "result" ||
+    typeof outcome.value !== "object" ||
+    outcome.value === null ||
+    !("result" in outcome.value) ||
+    typeof outcome.value.result !== "object" ||
+    outcome.value.result === null ||
+    !("error" in outcome.value.result)
+  ) {
+    throw new TypeError("expected a native repository failure");
+  }
+  return outcome.value.result;
+};
+
+test("commit after a native repository error rolls back and returns the original error", async () => {
+  const { dispatch, destroy, open } = await createSpiFixture();
+  const bytes = "00ff80";
+  const hash = createHash("sha256").update(bytes, "hex").digest("hex");
+  const record = {
+    byteLength: 3,
+    bytes: { $bytes: bytes },
+    createdAtMs: 1,
+    hash,
+    mediaType: "application/octet-stream",
+  };
+  try {
+    const handle = await open();
+    expect(
+      await dispatch("backend.objects.put", { ...handle, record })
+    ).toMatchObject({ kind: "result" });
+    const rejected = await dispatch("backend.objects.put", {
+      ...handle,
+      record: { ...record, byteLength: 5 },
+    });
+    expect(rejected).toMatchObject({
+      kind: "result",
+      value: {
+        result: {
+          outcome: "rejected",
+          error: { code: "invalid_stored_object_byte_length" },
+        },
+      },
+    });
+    await rejects(dispatch("backend.objects.has", { ...handle, hash }), {
+      code: "backend_transaction_state",
+    });
+    expect(await dispatch("backend.transaction.commit", handle)).toEqual({
+      kind: "result",
+      value: {
+        result: {
+          ...readSpiFailure(rejected),
+          outcome: "rolledBack",
+        },
+      },
+    });
+    const next = await open();
+    expect(await dispatch("backend.objects.has", { ...next, hash })).toEqual({
+      kind: "result",
+      value: { result: false },
+    });
+    await dispatch("backend.transaction.commit", next);
+  } finally {
+    await destroy();
+  }
+});
+
+for (const capability of [TRANSACTION_CLOCK, SCOPE_PURGE]) {
+  test(`an opened backend must implement its ${capability} declaration`, async () => {
+    const { dispatch, destroy } = await createSpiFixture((base) =>
+      omitOptionalMembers(base, [CORE_SPI, capability])
+    );
+    try {
+      await rejects(
+        dispatch("backend.health"),
+        KernelBindingConfigurationError
+      );
+    } finally {
+      await destroy();
+    }
+  });
+}
+
+test("a nested call pending at the probe deadline reports blocked", async () => {
+  const { promise: pendingReclaim } = Promise.withResolvers<never>();
+  const { dispatch, destroy } = await createSpiFixture((base) => ({
+    ...base,
+    open: async (storage, options) => {
+      const opened = await base.open(storage, options);
+      return {
+        ...opened,
+        backend: decorateBackend(opened.backend, {
+          reclaim: async () => await pendingReclaim,
+        }),
+      };
+    },
+  }));
+  try {
+    expect(
+      await dispatch("backend.transaction.probeReentrancy", {
+        action: "reclaim",
+      })
+    ).toEqual({
+      kind: "result",
+      value: { result: { outcome: "blocked" } },
+    });
+  } finally {
+    await destroy();
+  }
+});
+
+test("a backend with no optional SPI members passes normal core profile selection", async () => {
+  const base = await readAdapterManifest(
+    "typescript/kernel/conformance-adapter/adapter.json"
+  );
+  const substrate = omitOptionalMembers(createMemoryKernelSubstrate());
+  const manifest = {
+    ...base,
+    capabilities: substrate.capabilities,
+    profiles: [CORE_SPI],
+  };
+  const plans = await readPlans(manifest, { packets: [], plans: [] });
+  const profiles = await readClaimedProfiles(
+    manifest,
+    manifest.authorityPackets
+  );
+  const authority = await readProfileAuthority(manifest.authorityPackets);
+  const [profile] = profiles;
+  if (profile?.profileId !== CORE_SPI) {
+    throw new Error("expected the core SPI profile");
+  }
+  assertProfileClaimInventory(profile, plans, authority);
+  const { applicable } = selectChecks(plans, manifest, {
+    capabilities: [CORE_SPI],
+    checks: [],
+  });
+  expect(
+    [
+      ...new Set(
+        applicable.flatMap(
+          ({ compiledCheck }) => compiledCheck.check.claimIds ?? []
+        )
+      ),
+    ].toSorted()
+  ).toEqual([...profile.claimIds].toSorted());
+  const results = await runScheduledChecks(
+    manifest,
+    applicable,
+    1,
+    (id) => `core-spi:${id}`,
+    true,
+    undefined,
+    () =>
+      createSerializedInProcessAdapterSession({
+        adapter: createKernelConformanceBinding({
+          adapterId: manifest.adapterId,
+          createKernel: createRuntimeKernel,
+          profiles: manifest.profiles,
+          substrate,
+        }),
+        timeoutMs: 30_000,
+        validateDefinition: validateAdapterDefinition,
+      }).session
+  );
+  expect(
+    results
+      .filter(({ checkResult }) => checkResult.status !== "pass")
+      .map(({ checkResult }) => checkResult)
+  ).toEqual([]);
+});

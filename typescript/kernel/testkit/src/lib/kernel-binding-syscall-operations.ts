@@ -9,6 +9,7 @@ export interface SyscallBinding {
   protocolErrors?: boolean;
   optional?: boolean;
   repository?: string;
+  repositoryWrite?: boolean;
   target?: string;
 }
 

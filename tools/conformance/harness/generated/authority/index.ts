@@ -133,11 +133,12 @@ export const canonicalAuthorityDigests: Readonly<Record<string, string>> =
 /** Generated authority inventory metadata for freshness and equality evidence. */
 export const generatedAuthorityInventory = {
   encodingSchema: "tools/schemas/conformance-observation-encoding.schema.json",
-  fileCount: 502,
+  fileCount: 507,
   identityRecipes: "spec/conformance/kernel/identity-recipes.json",
   kernelAuthorityPacket: "spec/kernel/authority-packet.json",
   kernelCertificationProfiles: "spec/conformance/kernel/profiles.json",
   kernelConformancePlans: [
+    "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
     "spec/conformance/kernel/plans/kernel-backend-spi.json",
     "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
     "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
@@ -153,6 +154,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/plans/kernel-shared-writer-syscall.json",
   ],
   kernelFixtures: [
+    "spec/conformance/kernel/fixtures/backend-spi/invariants.json",
     "spec/conformance/kernel/fixtures/backend-spi/records.json",
     "spec/conformance/kernel/fixtures/codec/vectors.json",
     "spec/conformance/kernel/fixtures/concurrent-writer/errors.json",
@@ -184,6 +186,8 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/negative-controls.json",
   kernelOperationCatalog: "spec/conformance/kernel/operations.json",
   kernelUndetectedRegisters: [
+    "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
     "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
@@ -192,7 +196,9 @@ export const generatedAuthorityInventory = {
   ],
   packetClosures: {
     "spec/kernel/authority-packet.json": [
+      "spec/conformance/kernel/backend-suite-obligation-map.json",
       "spec/conformance/kernel/codec-obligation-map.json",
+      "spec/conformance/kernel/fixtures/backend-spi/invariants.json",
       "spec/conformance/kernel/fixtures/backend-spi/records.json",
       "spec/conformance/kernel/fixtures/codec/vectors.json",
       "spec/conformance/kernel/fixtures/concurrent-writer/errors.json",
@@ -220,6 +226,8 @@ export const generatedAuthorityInventory = {
       "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
       "spec/conformance/kernel/fixtures/run-liveness/errors.json",
       "spec/conformance/kernel/identity-recipes.json",
+      "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+      "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-undetected.json",
       "spec/conformance/kernel/kernel-memory-undetected.json",
       "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
@@ -227,6 +235,7 @@ export const generatedAuthorityInventory = {
       "spec/conformance/kernel/kernel-shared-backend-undetected.json",
       "spec/conformance/kernel/negative-controls.json",
       "spec/conformance/kernel/operations.json",
+      "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
       "spec/conformance/kernel/plans/kernel-backend-spi.json",
       "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
       "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
@@ -298,8 +307,10 @@ export const generatedAuthorityInventory = {
     "spec/conformance/interop/rust-kernel/scenarios/suite-manifest.json",
     "spec/conformance/interop/rust-kernel/schemas/suite-manifest.schema.json",
     "spec/conformance/interop/rust-kernel/spec/authority-packet.json",
+    "spec/conformance/kernel/backend-suite-obligation-map.json",
     "spec/conformance/kernel/codec-obligation-map.json",
     "spec/conformance/kernel/fixtures/BUILD.bazel",
+    "spec/conformance/kernel/fixtures/backend-spi/invariants.json",
     "spec/conformance/kernel/fixtures/backend-spi/records.json",
     "spec/conformance/kernel/fixtures/canonical-turn-tree-schema.bytes.json",
     "spec/conformance/kernel/fixtures/canonical-turn-tree-schema.json",
@@ -360,6 +371,8 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
     "spec/conformance/kernel/fixtures/run-liveness/errors.json",
     "spec/conformance/kernel/identity-recipes.json",
+    "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
     "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
@@ -368,6 +381,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/legacy-operations.json",
     "spec/conformance/kernel/negative-controls.json",
     "spec/conformance/kernel/operations.json",
+    "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
     "spec/conformance/kernel/plans/kernel-backend-spi.json",
     "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
     "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
@@ -787,7 +801,7 @@ export const generatedAuthorityInventory = {
     "tools/schemas/conformance-plan.schema.json",
     "tools/schemas/negative-control-manifest.schema.json",
   ],
-  totalBytes: 2463966,
+  totalBytes: 2993790,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =
@@ -804,6 +818,7 @@ export const observationEncodingSchema: GeneratedAuthorityDocument =
   requireDocument("tools/schemas/conformance-observation-encoding.schema.json");
 export const kernelConformancePlans: readonly GeneratedAuthorityDocument[] =
   documentsFor([
+    "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
     "spec/conformance/kernel/plans/kernel-backend-spi.json",
     "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
     "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
@@ -820,6 +835,7 @@ export const kernelConformancePlans: readonly GeneratedAuthorityDocument[] =
   ]);
 export const kernelAuthorityFixtures: readonly GeneratedAuthorityDocument[] =
   documentsFor([
+    "spec/conformance/kernel/fixtures/backend-spi/invariants.json",
     "spec/conformance/kernel/fixtures/backend-spi/records.json",
     "spec/conformance/kernel/fixtures/codec/vectors.json",
     "spec/conformance/kernel/fixtures/concurrent-writer/errors.json",
@@ -849,6 +865,8 @@ export const kernelAuthorityFixtures: readonly GeneratedAuthorityDocument[] =
   ]);
 export const kernelUndetectedRegisters: readonly GeneratedAuthorityDocument[] =
   documentsFor([
+    "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
     "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
