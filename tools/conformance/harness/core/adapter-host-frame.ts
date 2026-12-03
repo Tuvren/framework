@@ -150,29 +150,50 @@ const adapterHostErrorResponse = (
   jsonrpc: "2.0",
 });
 
+const PROTOCOL_ERROR_BRAND = Symbol.for(
+  "tuvren.conformance.adapter-protocol-error"
+);
+const PROTOCOL_ERROR_CODES: ReadonlySet<unknown> = new Set([
+  "operation_cancelled_before_entry",
+  "adapter_instance_busy",
+  "adapter_method_not_implemented",
+]);
+
+const readOwnDataValue = (target: object, key: PropertyKey): unknown =>
+  Object.getOwnPropertyDescriptor(target, key)?.value;
+
+const readProtocolErrorCode = (error: Error): string | undefined => {
+  if (error instanceof AdapterProtocolError) {
+    return error.code;
+  }
+  if (readOwnDataValue(error, PROTOCOL_ERROR_BRAND) !== true) {
+    return undefined;
+  }
+  const code = readOwnDataValue(error, "code");
+  return typeof code === "string" && PROTOCOL_ERROR_CODES.has(code)
+    ? code
+    : undefined;
+};
+
+const readErrorMessage = (error: unknown): string => {
+  try {
+    return error instanceof Error ? error.message : String(error);
+  } catch {
+    return "adapter host failed with an unreadable error";
+  }
+};
+
 const createAdapterHostErrorEnvelope = (
   error: unknown
 ): AdapterErrorEnvelope => {
   if (error instanceof AdapterControlError) {
     return error.envelope;
   }
-  if (error instanceof Error) {
-    const code = Reflect.get(error, "code");
-    return {
-      code:
-        error instanceof AdapterProtocolError ||
-        code === "operation_cancelled_before_entry" ||
-        code === "adapter_instance_busy" ||
-        code === "adapter_method_not_implemented"
-          ? code
-          : "adapter_host_error",
-      message: error.message,
-    };
-  }
-
   return {
-    code: "adapter_host_error",
-    message: String(error),
+    code:
+      (error instanceof Error ? readProtocolErrorCode(error) : undefined) ??
+      "adapter_host_error",
+    message: readErrorMessage(error),
   };
 };
 

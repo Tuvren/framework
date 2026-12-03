@@ -536,6 +536,8 @@ interface AdapterClock {
 interface StorageLease {
   readonly storage: KernelSubstrateStorage;
   readonly owned: boolean;
+  releasing?: Promise<void>;
+  retiring?: boolean;
   users: number;
 }
 
@@ -545,6 +547,8 @@ interface InstanceConfig {
 }
 
 interface InstanceState {
+  backendClosed?: boolean;
+  leaseDetached?: boolean;
   storageLease?: StorageLease;
   codec: {
     decodeDeterministicKernelRecord: typeof decodeDeterministicKernelRecord;
@@ -579,6 +583,45 @@ export const createKernelSyscallBindings = (
   const storageLeases = new Map<string, StorageLease>();
   const released = new Set<string>();
   const capabilities = config.capabilities ?? config.substrate.capabilities;
+  const provisionLease = async (): Promise<StorageLease> => {
+    if (
+      config.substrate.durability === "durable" &&
+      config.managedStorageProvisioning !== true
+    ) {
+      throw new Error("durable storageRef is required");
+    }
+    const lease: StorageLease = {
+      owned: true,
+      storage: await config.substrate.provision(),
+      users: 0,
+    };
+    if (storageLeases.has(lease.storage.storageRef)) {
+      throw new Error("substrate provisioned a duplicate storage reference");
+    }
+    storageLeases.set(lease.storage.storageRef, lease);
+    return lease;
+  };
+  const attachLease = (storageRef: string): StorageLease => {
+    if (config.substrate.durability === "process" && released.has(storageRef)) {
+      throw new Error("cannot reuse a released substrate");
+    }
+    const existing = storageLeases.get(storageRef);
+    if (existing?.retiring === true) {
+      throw new Error("storage reference is being released");
+    }
+    const lease: StorageLease = existing ?? {
+      owned: false,
+      storage: { storageRef },
+      users: 0,
+    };
+    if (config.substrate.concurrentAttachment !== true && lease.users > 0) {
+      throw new Error("substrate does not support concurrent attachment");
+    }
+    storageLeases.set(storageRef, lease);
+    return lease;
+  };
+  const acquireLease = async (storageRef?: string): Promise<StorageLease> =>
+    storageRef === undefined ? await provisionLease() : attachLease(storageRef);
   const createInstance = async (
     _input?: unknown,
     options: {
@@ -593,40 +636,7 @@ export const createKernelSyscallBindings = (
         "initial clock configuration is not specified; set each clock domain explicitly"
       );
     }
-    let storageLease: StorageLease | undefined;
-    if (options.storageRef === undefined) {
-      storageLease = {
-        owned: true,
-        storage: await config.substrate.provision(),
-        users: 0,
-      };
-      if (storageLeases.has(storageLease.storage.storageRef)) {
-        throw new Error("substrate provisioned a duplicate storage reference");
-      }
-      storageLeases.set(storageLease.storage.storageRef, storageLease);
-    } else {
-      if (
-        config.substrate.durability === "process" &&
-        released.has(options.storageRef)
-      ) {
-        throw new Error("cannot reuse a released substrate");
-      }
-      storageLease = storageLeases.get(options.storageRef);
-      if (storageLease === undefined) {
-        storageLease = {
-          owned: false,
-          storage: { storageRef: options.storageRef },
-          users: 0,
-        };
-        storageLeases.set(options.storageRef, storageLease);
-      }
-      if (
-        config.substrate.concurrentAttachment !== true &&
-        storageLease.users > 0
-      ) {
-        throw new Error("substrate does not support concurrent attachment");
-      }
-    }
+    const storageLease = await acquireLease(options.storageRef);
     storageLease.users += 1;
     const handle = crypto.randomUUID();
     const injectedClock = createKernelTestClock();
@@ -732,6 +742,22 @@ export const createKernelSyscallBindings = (
     instances.set(handle, state);
     return await Promise.resolve(handle);
   };
+  const retireLease = async (lease: StorageLease): Promise<void> => {
+    lease.retiring = true;
+    if (lease.owned) {
+      lease.releasing ??= config.substrate.release(lease.storage);
+      try {
+        await lease.releasing;
+      } catch (error: unknown) {
+        delete lease.releasing;
+        throw error;
+      }
+    }
+    storageLeases.delete(lease.storage.storageRef);
+    if (config.substrate.durability === "process") {
+      released.add(lease.storage.storageRef);
+    }
+  };
   const destroyInstance = async (handle: unknown): Promise<void> => {
     if (typeof handle !== "string") {
       return;
@@ -764,24 +790,27 @@ export const createKernelSyscallBindings = (
     } finally {
       clearTimeout(timer);
     }
-    if (instance !== undefined) {
-      const [settled] = await Promise.allSettled([instance]);
-      if (settled?.status === "fulfilled") {
-        settled.value.barrier.close();
-        await settled.value.cleanup();
+    if (state.backendClosed !== true) {
+      if (instance !== undefined) {
+        const [settled] = await Promise.allSettled([instance]);
+        if (settled?.status === "fulfilled") {
+          settled.value.barrier.close();
+          await settled.value.cleanup();
+        }
+      }
+      state.backendClosed = true;
+    }
+    const { storageLease: lease } = state;
+    if (lease !== undefined) {
+      if (state.leaseDetached !== true) {
+        lease.users -= 1;
+        state.leaseDetached = true;
+      }
+      if (lease.users === 0) {
+        await retireLease(lease);
       }
     }
     instances.delete(handle);
-    if (state.storageLease !== undefined) {
-      state.storageLease.users -= 1;
-      if (state.storageLease.users === 0) {
-        storageLeases.delete(state.storageLease.storage.storageRef);
-        await config.substrate.release(state.storageLease.storage);
-        if (config.substrate.durability === "process") {
-          released.add(state.storageLease.storage.storageRef);
-        }
-      }
-    }
   };
   const dispatch = async (
     operation: string,
@@ -792,7 +821,11 @@ export const createKernelSyscallBindings = (
   ): Promise<KernelBindingOperationOutcome> => {
     const state =
       typeof handle === "string" ? instances.get(handle) : undefined;
-    if (state === undefined || state.destroying !== undefined) {
+    if (
+      state === undefined ||
+      state.destroying !== undefined ||
+      state.backendClosed === true
+    ) {
       throw new Error("syscall requires a live adapter instance");
     }
     const binding: unknown = Reflect.get(parameters, operation);
@@ -990,7 +1023,11 @@ export const createKernelSyscallBindings = (
       }
       const state =
         typeof instance === "string" ? instances.get(instance) : undefined;
-      if (state === undefined || state.destroying !== undefined) {
+      if (
+        state === undefined ||
+        state.destroying !== undefined ||
+        state.backendClosed === true
+      ) {
         throw new Error("syscall requires a live adapter instance");
       }
       return await handles.startOperation(operation, input, instance);

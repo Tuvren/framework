@@ -115,10 +115,7 @@ export const createKernelConformanceBinding = (
       planVersion,
       profiles:
         config.mutant === undefined
-          ? [
-              ...(config.profiles ??
-                deriveKernelSubstrateProfiles(config.substrate)),
-            ]
+          ? [...(config.profiles ?? deriveKernelSubstrateProfiles(config))]
           : [],
       protocolVersion: "0.2.0",
       storageKinds: [config.substrate.storageKind],

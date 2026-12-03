@@ -51,6 +51,15 @@ export interface KernelSubstrateProcessBoundary {
   ) => Promise<{ epoch: number; signal: string | null }>;
 }
 
+/** Declares that a host supervisor can terminate the process hosting the binding. */
+export interface KernelSupervisedProcessBoundary {
+  readonly kind: "supervised";
+}
+
+export type KernelProcessBoundary =
+  | KernelSubstrateProcessBoundary
+  | KernelSupervisedProcessBoundary;
+
 /**
  * Host-supplied storage substrate behind the transport-neutral kernel binding.
  * The binding never sees plans, fixtures, check identifiers, or expectations.
@@ -61,7 +70,7 @@ export interface KernelBackendSubstrate {
   readonly storageKind: KernelSubstrateStorageKind;
   readonly capabilities: readonly string[];
   readonly concurrentAttachment?: boolean;
-  readonly processBoundary?: KernelSubstrateProcessBoundary;
+  readonly processBoundary?: KernelProcessBoundary;
   readonly provision: () => Promise<KernelSubstrateStorage>;
   readonly open: (
     storage: KernelSubstrateStorage,
@@ -86,6 +95,8 @@ export interface KernelConformanceBindingConfig {
   readonly capabilities?: readonly string[];
   readonly profiles?: readonly string[];
   readonly mutant?: SelectedKernelMutant;
+  readonly processBoundary?: KernelProcessBoundary;
+  readonly managedStorageProvisioning?: boolean;
   readonly processEpoch?: () => number;
 }
 
@@ -98,18 +109,32 @@ export class KernelBindingConfigurationError extends Error {
   }
 }
 
+type KernelProfileInputs = Pick<
+  KernelConformanceBindingConfig,
+  "capabilities" | "processBoundary" | "substrate"
+>;
+
+const resolveCapabilities = (config: KernelProfileInputs): readonly string[] =>
+  config.capabilities ?? config.substrate.capabilities;
+
+const supportsProcessCrash = (config: KernelProfileInputs): boolean =>
+  (config.processBoundary ?? config.substrate.processBoundary) !== undefined;
+
+const supportsSharedBackend = (config: KernelProfileInputs): boolean =>
+  config.substrate.readServerClockMs !== undefined &&
+  config.substrate.concurrentAttachment === true &&
+  resolveCapabilities(config).includes("clock.backend-server");
+
 export const deriveKernelSubstrateProfiles = (
-  substrate: Pick<KernelBackendSubstrate, "durability" | "readServerClockMs">
+  config: KernelProfileInputs
 ): readonly string[] => {
-  if (substrate.durability === "process") {
+  if (config.substrate.durability === "process") {
     return ["kernel.memory"];
   }
   return [
     "kernel.persistent-reopen",
-    "kernel.process-crash",
-    ...(substrate.readServerClockMs === undefined
-      ? []
-      : (["kernel.shared-backend"] as const)),
+    ...(supportsProcessCrash(config) ? ["kernel.process-crash"] : []),
+    ...(supportsSharedBackend(config) ? ["kernel.shared-backend"] : []),
     "kernel.memory",
   ];
 };
@@ -117,9 +142,8 @@ export const deriveKernelSubstrateProfiles = (
 export const validateKernelConformanceBindingConfig = (
   config: KernelConformanceBindingConfig
 ): void => {
-  const capabilities = config.capabilities ?? config.substrate.capabilities;
-  const profiles =
-    config.profiles ?? deriveKernelSubstrateProfiles(config.substrate);
+  const capabilities = resolveCapabilities(config);
+  const profiles = config.profiles ?? deriveKernelSubstrateProfiles(config);
   const claimsServerClock =
     capabilities.includes("clock.backend-server") ||
     profiles.includes("kernel.shared-backend");
@@ -127,6 +151,22 @@ export const validateKernelConformanceBindingConfig = (
   if (claimsServerClock && config.substrate.readServerClockMs === undefined) {
     throw new KernelBindingConfigurationError(
       "clock.backend-server and kernel.shared-backend require a substrate server-clock reader"
+    );
+  }
+  if (
+    profiles.includes("kernel.process-crash") &&
+    !supportsProcessCrash(config)
+  ) {
+    throw new KernelBindingConfigurationError(
+      "kernel.process-crash requires a killable process boundary"
+    );
+  }
+  if (
+    profiles.includes("kernel.shared-backend") &&
+    !supportsSharedBackend(config)
+  ) {
+    throw new KernelBindingConfigurationError(
+      "kernel.shared-backend requires a server-clock reader, concurrent attachment, and the clock.backend-server capability"
     );
   }
 };

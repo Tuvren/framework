@@ -99,6 +99,7 @@ const binding = createKernelConformanceBinding({
     : { capabilities: ADAPTER_CONFIG.capabilities }),
   createKernel: createRuntimeKernel,
   mutant: ADAPTER_CONFIG.mutant,
+  processBoundary: { kind: "supervised" },
   processEpoch: () => Number(process.env.TUVREN_CONFORMANCE_PROCESS_EPOCH),
   substrate: createFirstPartyKernelSubstrate(ADAPTER_CONFIG.backend),
 });

@@ -28,36 +28,60 @@ import { createSerializedInProcessAdapterSession } from "../core/in-process-adap
 import { readAdapterManifest, readPlans } from "../run-plans.ts";
 import { runScheduledChecks } from "../run.ts";
 
-const OPAQUE_HANDLE =
-  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu;
+const OPAQUE_HANDLE_FIELDS: ReadonlySet<string> = new Set([
+  "fencingToken",
+  "operationHandle",
+  "operationHandles",
+]);
 
-const canonicalize = (value: unknown): unknown => {
+type HandleOrdinals = Map<string, number>;
+
+const ordinalFor = (handles: HandleOrdinals, handle: string): string => {
+  let ordinal = handles.get(handle);
+  if (ordinal === undefined) {
+    ordinal = handles.size + 1;
+    handles.set(handle, ordinal);
+  }
+  return `<opaque-handle:${ordinal}>`;
+};
+
+const canonicalize = (
+  value: unknown,
+  handles: HandleOrdinals,
+  handleField = false
+): unknown => {
   if (typeof value === "string") {
-    return value.replaceAll(OPAQUE_HANDLE, "<opaque-handle>");
+    return handleField ? ordinalFor(handles, value) : value;
   }
   if (Array.isArray(value)) {
-    return value.map(canonicalize);
+    return value.map((entry) => canonicalize(entry, handles, handleField));
   }
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
-      Object.entries(value)
-        .toSorted(([left], [right]) => left.localeCompare(right))
-        .map(([key, entry]) => [key, canonicalize(entry)])
+      Object.entries(value).map(([key, entry]) => [
+        key,
+        canonicalize(entry, handles, OPAQUE_HANDLE_FIELDS.has(key)),
+      ])
     );
   }
   return value;
 };
 
+const observationTrace = (result: ConformanceCheckResult): unknown[] => {
+  const trace = result.details?.traceObservations;
+  if (!Array.isArray(trace) || trace.length === 0) {
+    throw new Error(`${result.checkId} produced no observation trace`);
+  }
+  return trace;
+};
+
 const observationDigest = (result: ConformanceCheckResult): string =>
   createHash("sha256")
-    .update(
-      JSON.stringify(
-        canonicalize(
-          result.details?.traceObservations ?? result.details?.observation ?? []
-        )
-      )
-    )
+    .update(JSON.stringify(canonicalize(observationTrace(result), new Map())))
     .digest("hex");
+
+const maskHandles = (value: unknown): string =>
+  JSON.stringify(canonicalize(value, new Map()));
 
 const readMemoryProfile = async () => {
   const manifest = await readAdapterManifest(
@@ -108,6 +132,22 @@ test("kernel.memory verdicts and observation digests match across stdio and seri
     results.toSorted((left, right) => left.index - right.index);
   const left = byIndex(stdio);
   const right = byIndex(inProcess);
+  const scheduledIndexes = scheduled
+    .map(({ index }) => index)
+    .toSorted((left, right) => left - right);
+  expect(left.map(({ index }) => index)).toEqual(scheduledIndexes);
+  expect(right.map(({ index }) => index)).toEqual(scheduledIndexes);
+  const scheduledIds = new Map(
+    scheduled.map(({ compiledCheck, index }) => [
+      index,
+      compiledCheck.check.checkId,
+    ])
+  );
+  for (const side of [left, right]) {
+    for (const { checkResult, index } of side) {
+      expect(checkResult.checkId).toBe(scheduledIds.get(index) ?? "");
+    }
+  }
   expect(right.map(({ index }) => index)).toEqual(
     left.map(({ index }) => index)
   );
@@ -126,13 +166,6 @@ test("kernel.memory verdicts and observation digests match across stdio and seri
     true
   );
   expect(
-    left.reduce(
-      (count, { checkResult }) =>
-        count + (checkResult.details?.traceObservations?.length ?? 0),
-      0
-    )
-  ).toBeGreaterThan(0);
-  expect(
     left.map(({ checkResult }) => ({
       checkId: checkResult.checkId,
       digest: observationDigest(checkResult),
@@ -144,3 +177,24 @@ test("kernel.memory verdicts and observation digests match across stdio and seri
     }))
   );
 }, 180_000);
+
+test("handle normalization keeps identity, order and repetition and leaves other values alone", () => {
+  const uuid = (n: number): string =>
+    `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const receipt = (handles: readonly string[]) => [
+    {
+      outcome: { value: { result: { operationHandles: handles } } },
+      operation: "kernel.barrier.release",
+    },
+  ];
+  const digest = (handles: readonly string[]) => maskHandles(receipt(handles));
+  const [a, b] = [uuid(1), uuid(2)];
+
+  expect(digest([a, b])).toBe(digest([uuid(7), uuid(9)]));
+  expect(digest([a, b])).not.toBe(digest([b, b]));
+  expect(digest([a, a])).not.toBe(digest([a, b]));
+  expect(digest([a, b, a])).not.toBe(digest([a, b, b]));
+  expect(
+    maskHandles({ value: { result: { threadId: a }, message: a } })
+  ).toContain(a);
+});
