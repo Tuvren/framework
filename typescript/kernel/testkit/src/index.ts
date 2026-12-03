@@ -94,3 +94,22 @@ export {
 } from "./lib/kernel-test-controls.js";
 
 export { createKernelBarrierControl } from "./lib/kernel-barrier-control.js";
+export type {
+  CreateKernelConformanceRuntime,
+  KernelBackendSubstrate,
+  KernelConformanceBindingConfig,
+  KernelSubstrateInstance,
+  KernelSubstrateOpenOptions,
+  KernelSubstrateProcessBoundary,
+  KernelSubstrateStorage,
+  KernelSubstrateStorageKind,
+  KernelSubstrateDurability,
+} from "./lib/kernel-binding-substrate.js";
+export {
+  deriveKernelSubstrateProfiles,
+  KernelBindingConfigurationError,
+  validateKernelConformanceBindingConfig,
+} from "./lib/kernel-binding-substrate.js";
+export { KernelBindingProtocolError } from "./lib/kernel-conformance-binding-types.js";
+export { createKernelConformanceBinding } from "./lib/kernel-conformance-binding-host.js";
+export { createKernelSyscallBindings } from "./lib/kernel-conformance-binding.js";

@@ -14,93 +14,18 @@
  * limitations under the License.
  */
 
-import { selectKernelMutant } from "@tuvren/kernel-testkit";
-import type { SelectedKernelMutant } from "@tuvren/kernel-testkit";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
+import {
+  createKernelConformanceBinding,
+  selectKernelMutant,
+} from "@tuvren/kernel-testkit";
 
-import type {
-  AdapterCapabilities,
-  AdapterControls,
-  OperationOutcome,
-} from "../../../../tools/conformance/adapter-protocol/index.js";
-import { createAdapterErrorEnvelope } from "../../../../tools/conformance/adapter-protocol/index.js";
-import type { StdioConformanceAdapter } from "../../../../tools/conformance/adapter-protocol/stdio-host.js";
 import { serveStdioAdapter } from "../../../../tools/conformance/adapter-protocol/stdio-host.js";
-import type {
-  KernelAdapterConfig,
-  KernelOperation,
-} from "./host-scenario-support.js";
-import { createProjection } from "./host-scenario-support.js";
-import { result } from "./host-support.js";
-import { createSyscallBindings } from "./host-syscalls.js";
+import type { StdioConformanceAdapter } from "../../../../tools/conformance/adapter-protocol/stdio-host.js";
+import type { KernelAdapterConfig } from "./host-scenario-support.js";
+import { createFirstPartyKernelSubstrate } from "./host-substrates.js";
 
 const MUTANT_ENV = "TUVREN_KERNEL_MUTANT";
-const MUTANT_ACTIVATION_OPERATION = "kernel.mutant.activation";
-const STORAGE_KIND = {
-  memory: "none",
-  postgres: "postgres-database",
-  sqlite: "sqlite-directory",
-} as const;
-
-const defaultCapabilities = (
-  backend: KernelAdapterConfig["backend"]
-): readonly string[] => {
-  if (backend === "postgres") {
-    return [
-      "kernel.fault-injection",
-      "kernel.syscall",
-      "kernel.codec",
-      "kernel.protocol",
-      "kernel.edge-validation",
-      "kernel.logical",
-      "kernel.run-liveness",
-      // Shared multi-owner rendezvous: PostgreSQL is the only backend that
-      // advertises an authoritative shared lease clock (ADR-0050, BackendCapability
-      // shared-lease-clock). The clock-skew preemption check is gated on this
-      // capability so it runs only where backend-time lease judgment applies;
-      // single-writer embedded backends keep the in-process clock and are excluded.
-      "kernel.shared-lease-clock",
-      "clock.backend-server",
-      "kernel.barrier",
-      "kernel.persistence.durable",
-      "kernel.restart-recovery",
-      "kernel.scope-isolation",
-      "kernel.reclamation",
-      "kernel-protocol.thread.enumeration",
-    ];
-  }
-
-  if (backend === "sqlite") {
-    return [
-      "kernel.fault-injection",
-      "kernel.syscall",
-      "kernel.codec",
-      "kernel.protocol",
-      "kernel.edge-validation",
-      "kernel.logical",
-      "kernel.run-liveness",
-      "kernel.barrier",
-      "kernel.persistence.durable",
-      "kernel.restart-recovery",
-      "kernel.scope-isolation",
-      "kernel.reclamation",
-      "kernel-protocol.thread.enumeration",
-    ];
-  }
-
-  return [
-    "kernel.fault-injection",
-    "kernel.syscall",
-    "kernel.codec",
-    "kernel.protocol",
-    "kernel.edge-validation",
-    "kernel.logical",
-    "kernel.run-liveness",
-    "kernel.restart-recovery",
-    "kernel.scope-isolation",
-    "kernel.reclamation",
-    "kernel-protocol.thread.enumeration",
-  ];
-};
 
 const readAdapterConfig = (args: readonly string[]): KernelAdapterConfig => {
   const capabilities: string[] = [];
@@ -161,140 +86,21 @@ const readAdapterConfig = (args: readonly string[]): KernelAdapterConfig => {
   return Object.freeze({
     adapterId,
     backend,
-    capabilities: Object.freeze(
-      capabilities.length > 0 ? capabilities : defaultCapabilities(backend)
-    ),
+    capabilities: Object.freeze(capabilities),
     ...(mutantId === undefined ? {} : { mutant: selectKernelMutant(mutantId) }),
   });
 };
 
-const createMutantActivationOperation =
-  (mutant: SelectedKernelMutant): KernelOperation =>
-  () =>
-    createProjection({ activation: mutant.readActivation() });
-
 const ADAPTER_CONFIG = readAdapterConfig(process.argv.slice(2));
-const CERTIFIED_PROFILES: Readonly<
-  Record<KernelAdapterConfig["backend"], readonly string[]>
-> = {
-  memory: ["kernel.memory"],
-  postgres: [
-    "kernel.persistent-reopen",
-    "kernel.process-crash",
-    "kernel.shared-backend",
-    "kernel.memory",
-  ],
-  sqlite: ["kernel.persistent-reopen", "kernel.process-crash", "kernel.memory"],
-};
-
-let notificationSink:
-  | ((
-      method: "faultReached",
-      params: { token: string; processEpoch: number; phase: string }
-    ) => Promise<void>)
-  | undefined;
-const syscallBindings = createSyscallBindings(
-  ADAPTER_CONFIG,
-  async (receipt) => {
-    const epoch = Number(process.env.TUVREN_CONFORMANCE_PROCESS_EPOCH);
-    if (
-      !Number.isSafeInteger(epoch) ||
-      epoch < 1 ||
-      notificationSink === undefined
-    ) {
-      throw new Error(
-        "supervisor process epoch and notification transport are required for blocking faults"
-      );
-    }
-    await notificationSink("faultReached", { ...receipt, processEpoch: epoch });
-  }
-);
-
-const createControlOperations = (
-  config: KernelAdapterConfig
-): Map<string, KernelOperation> =>
-  new Map<string, KernelOperation>(
-    config.mutant === undefined
-      ? []
-      : ([
-          [
-            MUTANT_ACTIVATION_OPERATION,
-            createMutantActivationOperation(config.mutant),
-          ],
-        ] as const)
-  );
-
-const initialize = (
-  packetId: string,
-  planVersion: string
-): AdapterCapabilities => ({
+const binding = createKernelConformanceBinding({
   adapterId: ADAPTER_CONFIG.adapterId,
-  capabilities: ADAPTER_CONFIG.capabilities,
-  packetId,
-  planVersion,
-  profiles:
-    ADAPTER_CONFIG.mutant === undefined
-      ? [...CERTIFIED_PROFILES[ADAPTER_CONFIG.backend]]
-      : [],
-  protocolVersion: "0.2.0",
-  storageKinds: [STORAGE_KIND[ADAPTER_CONFIG.backend]],
+  ...(ADAPTER_CONFIG.capabilities.length === 0
+    ? {}
+    : { capabilities: ADAPTER_CONFIG.capabilities }),
+  createKernel: createRuntimeKernel,
+  mutant: ADAPTER_CONFIG.mutant,
+  processEpoch: () => Number(process.env.TUVREN_CONFORMANCE_PROCESS_EPOCH),
+  substrate: createFirstPartyKernelSubstrate(ADAPTER_CONFIG.backend),
 });
 
-const dispatch = async (
-  operation: string,
-  input: unknown,
-  _controls: AdapterControls,
-  instance?: unknown
-): Promise<OperationOutcome> => {
-  if (syscallBindings.has(operation)) {
-    return await syscallBindings.dispatch(operation, input, instance);
-  }
-  const operationHandler = createControlOperations(
-    syscallBindings.instanceConfig(instance)
-  ).get(operation);
-  if (operationHandler === undefined) {
-    return {
-      error: {
-        code: "adapter_operation_not_implemented",
-        message: `${ADAPTER_CONFIG.adapterId} does not implement ${operation}`,
-      },
-      kind: "error",
-    };
-  }
-
-  try {
-    const operationResult = await operationHandler(input);
-    return result(operationResult);
-  } catch (error: unknown) {
-    return {
-      error: createAdapterErrorEnvelope(error),
-      kind: "error",
-    };
-  }
-};
-
-await serveStdioAdapter({
-  armFault: async (params) =>
-    await syscallBindings.protocolControl("armFault", params),
-  awaitOperation: syscallBindings.awaitOperation,
-  cancelOperation: syscallBindings.cancelOperation,
-  createInstance: syscallBindings.createInstance,
-  destroyInstance: syscallBindings.destroyInstance,
-  dispatch,
-  initialize,
-  isLosslessRequest: (method, params) =>
-    method === "awaitOperation" ||
-    (typeof params === "object" &&
-      params !== null &&
-      "operation" in params &&
-      typeof params.operation === "string" &&
-      syscallBindings.has(params.operation)),
-  openInstance: syscallBindings.openInstance,
-  setClock: async (params) =>
-    await syscallBindings.protocolControl("setClock", params),
-  setNotificationSink: (sink) => {
-    notificationSink = sink;
-  },
-  shutdown: syscallBindings.shutdown,
-  startOperation: syscallBindings.startOperation,
-} satisfies StdioConformanceAdapter);
+await serveStdioAdapter(binding satisfies StdioConformanceAdapter);

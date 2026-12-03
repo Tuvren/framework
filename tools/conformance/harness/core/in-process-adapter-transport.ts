@@ -28,11 +28,11 @@ import type {
 } from "./step-execution.js";
 
 /**
- * Conformance-internal serialized-frame in-process transport prototype. The
+ * Serialized-frame in-process adapter transport. The
  * client side writes exact frame text; this endpoint line-splits that text and
  * feeds it to the same portable host frame pipeline used by stdio. It is not
- * the future public backend-testkit API and it never invokes adapter methods
- * on behalf of a caller directly.
+ * a public backend-testkit API and it never invokes adapter methods on behalf
+ * of a caller directly.
  */
 export class SerializedInProcessAdapterTransport implements SerializedFrameTransport {
   private inputBuffer = "";
@@ -122,10 +122,37 @@ class InProcessAdapterSession
     // An in-process transport has no operating-system process exit to report.
     return Promise.resolve(undefined);
   }
+
+  async shutdown(): Promise<void> {
+    try {
+      await this.request("shutdown", {}, 5000);
+    } catch {
+      // Shutdown is best-effort; close still drains already accepted frames.
+    }
+    await this.diagnostics.close();
+  }
+
+  terminationStatus(): Promise<undefined> {
+    return Promise.resolve(undefined);
+  }
+
+  processId(): undefined {
+    return undefined;
+  }
+
+  wasTerminatedBySupervisor(): boolean {
+    return false;
+  }
 }
 
 export interface SerializedInProcessAdapterSession {
-  readonly session: AdapterJsonRpcSession & StepExecutionClient;
+  readonly session: AdapterJsonRpcSession &
+    StepExecutionClient & {
+      shutdown(): Promise<void>;
+      terminationStatus(): Promise<undefined>;
+      processId(): undefined;
+      wasTerminatedBySupervisor(): boolean;
+    };
   readonly transport: SerializedInProcessAdapterTransport;
 }
 

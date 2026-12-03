@@ -384,6 +384,7 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/conformance/certification/profile.test.ts",
   "tools/conformance/certification/provenance.test.ts",
   "tools/conformance/harness/test/adapter-client.test.ts",
+  "tools/conformance/harness/test/cross-transport-kernel-memory.test.ts",
   "tools/conformance/harness/test/assertion-engine.test.ts",
   // EPIC-DK/M6 (KRT-DK003): precompiled-validator equality, deterministic
   // freshness, and the narrow Node no-codegen lane. Registered here because

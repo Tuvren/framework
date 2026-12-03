@@ -189,8 +189,9 @@ export const createKernelVerificationPhases = (options: {
               "bun",
               "test",
               "tools/conformance/harness/test/shared-backend.test.ts",
+              "tools/conformance/harness/test/cross-transport-kernel-memory.test.ts",
             ],
-            id: "shared-backend process and clock contracts",
+            id: "shared-backend process, clock, and cross-transport contracts",
           },
           {
             command: [

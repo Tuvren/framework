@@ -157,10 +157,14 @@ const createAdapterHostErrorEnvelope = (
     return error.envelope;
   }
   if (error instanceof Error) {
+    const code = Reflect.get(error, "code");
     return {
       code:
-        error instanceof AdapterProtocolError
-          ? error.code
+        error instanceof AdapterProtocolError ||
+        code === "operation_cancelled_before_entry" ||
+        code === "adapter_instance_busy" ||
+        code === "adapter_method_not_implemented"
+          ? code
           : "adapter_host_error",
       message: error.message,
     };
