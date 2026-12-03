@@ -415,6 +415,36 @@
           }
         },
         {
+          "stepId": "putA",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.a"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "putB",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.b"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "createTree",
+          "operation": "kernel.tree.create",
+          "arguments": {
+            "schemaId": "persist_schema",
+            "changes": {
+              "$ref": "fixture.input.changes"
+            }
+          }
+        },
+        {
           "stepId": "createThread",
           "operation": "kernel.thread.create",
           "arguments": {
@@ -442,10 +472,80 @@
           }
         },
         {
+          "stepId": "createRun",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "persist_run",
+            "turnId": "persist_turn",
+            "branchId": "persist_branch",
+            "schemaId": "persist_schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            },
+            "steps": [
+              {
+                "id": "first",
+                "deterministic": false,
+                "sideEffects": true
+              },
+              {
+                "id": "second",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "begin",
+          "operation": "kernel.run.beginStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "first"
+          }
+        },
+        {
+          "stepId": "checkpoint",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "first",
+            "eventHash": "ea12be13d864287b9f033331e61045312d7f190a24b231282f71b2d2863a02f4",
+            "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3"
+          },
+          "capture": [
+            {
+              "name": "node",
+              "path": "result.turnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "complete",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "persist_run",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "createChild",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "persist_child",
+            "threadId": "persist_thread",
+            "branchId": "persist_branch",
+            "parentTurnId": "persist_turn",
+            "startTurnNodeHash": {
+              "$ref": "capture.node"
+            }
+          }
+        },
+        {
           "stepId": "record",
           "operation": "kernel.turn.get",
           "arguments": {
-            "turnId": "persist_turn"
+            "turnId": "persist_child"
           }
         }
       ],
@@ -744,7 +844,7 @@
           "operation": "kernel.staging.stage",
           "arguments": {
             "runId": "persist_run",
-            "taskId": "completed",
+            "taskId": "task_done",
             "objectType": "message",
             "blob": {
               "$ref": "fixture.input.a"
@@ -757,7 +857,7 @@
           "operation": "kernel.staging.stage",
           "arguments": {
             "runId": "persist_run",
-            "taskId": "interrupted",
+            "taskId": "task_halted",
             "objectType": "message",
             "blob": {
               "$ref": "fixture.input.b"

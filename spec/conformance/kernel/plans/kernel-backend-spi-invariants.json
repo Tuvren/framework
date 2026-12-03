@@ -360,13 +360,13 @@
         },
         {
           "stepId": "transaction1Call8",
-          "operation": "kernel.backend.threads.put",
+          "operation": "kernel.backend.turnNodes.put",
           "arguments": {
             "transactionHandle": {
               "$ref": "capture.transaction1"
             },
             "record": {
-              "$ref": "fixture.input.value8"
+              "$ref": "fixture.input.crossArchiveSourceNode"
             }
           }
         },
@@ -378,19 +378,31 @@
               "$ref": "capture.transaction1"
             },
             "record": {
-              "$ref": "fixture.input.value9"
+              "$ref": "fixture.input.value8"
             }
           }
         },
         {
           "stepId": "transaction1Call10",
+          "operation": "kernel.backend.threads.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value9"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call11",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
               "$ref": "capture.transaction1"
             },
             "record": {
-              "$ref": "fixture.input.value10"
+              "$ref": "fixture.input.crossArchiveSourceAhead"
             }
           }
         },
@@ -416,6 +428,30 @@
         },
         {
           "stepId": "transaction3Call1",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction3"
+            },
+            "record": {
+              "$ref": "fixture.input.crossArchiveSourceRewound"
+            }
+          }
+        },
+        {
+          "stepId": "transaction3Call2",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction3"
+            },
+            "record": {
+              "$ref": "fixture.input.crossArchivePreserved"
+            }
+          }
+        },
+        {
+          "stepId": "transaction3Call3",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
@@ -448,6 +484,30 @@
         },
         {
           "stepId": "twinCall1",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.twinTransaction"
+            },
+            "record": {
+              "$ref": "fixture.input.crossArchiveSourceRewound"
+            }
+          }
+        },
+        {
+          "stepId": "twinCall2",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.twinTransaction"
+            },
+            "record": {
+              "$ref": "fixture.input.crossArchivePreserved"
+            }
+          }
+        },
+        {
+          "stepId": "twinCall3",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
@@ -3295,7 +3355,7 @@
       ]
     },
     {
-      "checkId": "kernel.backend-spi.reject.active-run-head",
+      "checkId": "kernel.backend-spi.reject.active-run-head.branch",
       "claimIds": ["kernel.backend-spi.reject.active-run-head"],
       "operation": "kernel.backend.transaction.open",
       "fixture": "invariants",
@@ -3461,18 +3521,6 @@
           }
         },
         {
-          "stepId": "transaction2Call2",
-          "operation": "kernel.backend.turns.set",
-          "arguments": {
-            "transactionHandle": {
-              "$ref": "capture.transaction2"
-            },
-            "record": {
-              "$ref": "fixture.input.value47"
-            }
-          }
-        },
-        {
           "stepId": "transaction2Finish",
           "operation": "kernel.backend.transaction.commit",
           "arguments": {
@@ -3505,7 +3553,221 @@
           }
         },
         {
-          "stepId": "twinCall2",
+          "stepId": "twinFinish",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.twinTransaction"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.transaction2Finish.result.outcome",
+          "matches": "^(rolledBack|rejected)$"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.transaction1Finish.result.outcome",
+          "equals": "committed"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.twinFinish.result.outcome",
+          "equals": "committed"
+        }
+      ]
+    },
+    {
+      "checkId": "kernel.backend-spi.reject.active-run-head.turn",
+      "claimIds": ["kernel.backend-spi.reject.active-run-head"],
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "invariants",
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "transaction1",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "transaction1",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "transaction1Call1",
+          "operation": "kernel.backend.schemas.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value1"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call2",
+          "operation": "kernel.backend.turnTrees.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value2"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call3",
+          "operation": "kernel.backend.turnTreePaths.putMany",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "records": {
+              "$ref": "fixture.input.value4"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call4",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value40"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call5",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value41"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call6",
+          "operation": "kernel.backend.threads.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value42"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call7",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value43"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call8",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value44"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call9",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value45"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Finish",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "transaction2",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "transaction2Call1",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            },
+            "record": {
+              "$ref": "fixture.input.value47"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2Finish",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            }
+          }
+        },
+        {
+          "stepId": "twinTransaction",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "twinTransaction",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "twinCall1",
           "operation": "kernel.backend.turns.set",
           "arguments": {
             "transactionHandle": {
@@ -3711,6 +3973,18 @@
           }
         },
         {
+          "stepId": "transaction2Call2",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            },
+            "record": {
+              "$ref": "fixture.input.twinStagingRun"
+            }
+          }
+        },
+        {
           "stepId": "transaction2Finish",
           "operation": "kernel.backend.transaction.commit",
           "arguments": {
@@ -3764,18 +4038,6 @@
         },
         {
           "stepId": "twinCall1",
-          "operation": "kernel.backend.runs.set",
-          "arguments": {
-            "transactionHandle": {
-              "$ref": "capture.twinTransaction"
-            },
-            "record": {
-              "$ref": "fixture.input.twinStagingRun"
-            }
-          }
-        },
-        {
-          "stepId": "twinCall2",
           "operation": "kernel.backend.stagedResults.set",
           "arguments": {
             "transactionHandle": {
@@ -6187,7 +6449,7 @@
               "$ref": "capture.transaction1"
             },
             "record": {
-              "$ref": "fixture.input.value79"
+              "$ref": "fixture.input.twinConsumedNode"
             }
           }
         },
@@ -6555,6 +6817,18 @@
         },
         {
           "stepId": "twinCall3",
+          "operation": "kernel.backend.orderedPathChunks.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.twinTransaction"
+            },
+            "record": {
+              "$ref": "fixture.input.undersizedChunk"
+            }
+          }
+        },
+        {
+          "stepId": "twinCall4",
           "operation": "kernel.backend.turnTreePaths.putMany",
           "arguments": {
             "transactionHandle": {
@@ -8010,6 +8284,18 @@
           }
         },
         {
+          "stepId": "transaction1Call10",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value29"
+            }
+          }
+        },
+        {
           "stepId": "transaction1Finish",
           "operation": "kernel.backend.transaction.commit",
           "arguments": {
@@ -8063,18 +8349,6 @@
         },
         {
           "stepId": "twinCall1",
-          "operation": "kernel.backend.turnNodes.put",
-          "arguments": {
-            "transactionHandle": {
-              "$ref": "capture.twinTransaction"
-            },
-            "record": {
-              "$ref": "fixture.input.value29"
-            }
-          }
-        },
-        {
-          "stepId": "twinCall2",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {

@@ -192,10 +192,10 @@
       "headTurnNodeHash": "ff5a79e9d8c7f8001ce97fe5dcbf459d41aef030bac213c5576b7cc7a26dee4a"
     },
     "turn": {
-      "turnId": "persist_turn",
+      "turnId": "persist_child",
       "threadId": "persist_thread",
       "branchId": "persist_branch",
-      "parentTurnId": null,
+      "parentTurnId": "persist_turn",
       "startTurnNodeHash": "ff5a79e9d8c7f8001ce97fe5dcbf459d41aef030bac213c5576b7cc7a26dee4a",
       "headTurnNodeHash": "ff5a79e9d8c7f8001ce97fe5dcbf459d41aef030bac213c5576b7cc7a26dee4a"
     },
@@ -210,14 +210,14 @@
     "staged": [
       {
         "objectHash": "ea12be13d864287b9f033331e61045312d7f190a24b231282f71b2d2863a02f4",
-        "taskId": "completed",
+        "taskId": "task_done",
         "objectType": "message",
         "timestamp": 500,
         "status": "completed"
       },
       {
         "objectHash": "660b93db13fe023e835fdf36a09a8f578f56bc92723c5157c7f1e8bf4a719dc4",
-        "taskId": "interrupted",
+        "taskId": "task_halted",
         "objectType": "message",
         "timestamp": 500,
         "status": "interrupted",

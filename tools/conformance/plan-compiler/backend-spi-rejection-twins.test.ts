@@ -23,12 +23,20 @@ interface PlanCheck {
 }
 
 interface Write {
+  args: unknown;
   fields: Map<string, string>;
   operation: string;
 }
 
+type Difference =
+  | { kind: "added-write"; operation: string }
+  | { kind: "changed-fields"; fields: string[]; write: number }
+  | { kind: "removed-record"; operation: string; record: number }
+  | { kind: "removed-write"; operation: string };
+
 interface Exemption {
   checkId: string;
+  difference?: Difference;
   reason: string;
 }
 
@@ -108,8 +116,9 @@ const writesBefore = (
     if (WRITE_OPERATION.test(step.operation)) {
       const { [HANDLE_ARGUMENT]: _handle, ...rest } = step.arguments;
       const fields = new Map<string, string>();
-      flatten(resolveReferences(rest, fixtures), "", fields);
-      writes.unshift({ fields, operation: step.operation });
+      const args = resolveReferences(rest, fixtures);
+      flatten(args, "", fields);
+      writes.unshift({ args, fields, operation: step.operation });
     }
   }
   return writes;
@@ -140,6 +149,101 @@ const differingFields = (rejected: Write[], twin: Write[]): string[] | null => {
     }
   }
   return differences;
+};
+
+const sameWrite = (left: Write, right: Write | undefined): boolean =>
+  right !== undefined &&
+  left.operation === right.operation &&
+  JSON.stringify([...left.fields].toSorted()) ===
+    JSON.stringify([...right.fields].toSorted());
+
+const sameWrites = (left: Write[], right: Write[]): boolean =>
+  left.length === right.length &&
+  left.every((write, index) => sameWrite(write, right[index]));
+
+const withoutWrite = (writes: Write[], index: number): Write[] =>
+  writes.filter((_write, position) => position !== index);
+
+const matchesAddedWrite = (
+  smaller: Write[],
+  larger: Write[],
+  operation: string
+): boolean =>
+  larger.length === smaller.length + 1 &&
+  larger.some(
+    (write, index) =>
+      write.operation === operation &&
+      sameWrites(withoutWrite(larger, index), smaller)
+  );
+
+const matchesRemovedRecord = (
+  rejected: Write[],
+  twin: Write[],
+  operation: string,
+  record: number
+): boolean => {
+  if (
+    rejected.length !== twin.length ||
+    rejected.some((write, index) => write.operation !== twin[index]?.operation)
+  ) {
+    return false;
+  }
+  const changed = rejected
+    .map((write, index) => [write, twin[index]] as const)
+    .filter(([write, other]) => !sameWrite(write, other));
+  const [pair] = changed;
+  if (changed.length !== 1 || pair === undefined) {
+    return false;
+  }
+  const [write, other] = pair;
+  const before = isRecord(write.args) ? write.args.records : undefined;
+  const after = isRecord(other?.args) ? other.args.records : undefined;
+  return (
+    write.operation === operation &&
+    Array.isArray(before) &&
+    Array.isArray(after) &&
+    before.length === after.length + 1 &&
+    JSON.stringify(before.filter((_item, index) => index !== record)) ===
+      JSON.stringify(after)
+  );
+};
+
+const matchesDifference = (
+  rejected: Write[],
+  twin: Write[],
+  difference: Difference
+): boolean => {
+  switch (difference.kind) {
+    case "added-write": {
+      return matchesAddedWrite(rejected, twin, difference.operation);
+    }
+    case "removed-write": {
+      return matchesAddedWrite(twin, rejected, difference.operation);
+    }
+    case "removed-record": {
+      return matchesRemovedRecord(
+        rejected,
+        twin,
+        difference.operation,
+        difference.record
+      );
+    }
+    case "changed-fields": {
+      const differing = differingFields(rejected, twin);
+      return (
+        differing !== null &&
+        JSON.stringify(differing.toSorted()) ===
+          JSON.stringify(
+            difference.fields
+              .map((field) => `${difference.write}:${field}`)
+              .toSorted()
+          )
+      );
+    }
+    default: {
+      return false;
+    }
+  }
 };
 
 const findTwinWrites = (
@@ -173,12 +277,19 @@ const findTwinWrites = (
 
 type TwinKind = "single-field" | "structural";
 
+interface TwinClassification {
+  kind: TwinKind | "missing";
+  problem?: string;
+  rejected: Write[];
+  twins: Write[][];
+}
+
 const classifyTwins = (
   check: PlanCheck,
   fixtures: Record<string, unknown>
-): { kind: TwinKind | "missing"; problem?: string }[] => {
+): TwinClassification[] => {
   const stepIds = check.steps.map((step) => step.stepId);
-  const results: { kind: TwinKind | "missing"; problem?: string }[] = [];
+  const results: TwinClassification[] = [];
   for (const assertion of check.assertions) {
     const rejected = outcomeStep(assertion);
     if (assertion.matches !== REJECTION_OUTCOME || rejected === undefined) {
@@ -196,13 +307,19 @@ const classifyTwins = (
       results.push({
         kind: "missing",
         problem: `${check.checkId}: rejection at ${rejected} has no later committed transaction that repeats one of its write operations`,
+        rejected: rejectedWrites,
+        twins,
       });
       continue;
     }
     const isSingleField = twins.some(
       (twin) => differingFields(rejectedWrites, twin)?.length === 1
     );
-    results.push({ kind: isSingleField ? "single-field" : "structural" });
+    results.push({
+      kind: isSingleField ? "single-field" : "structural",
+      rejected: rejectedWrites,
+      twins,
+    });
   }
   return results;
 };
@@ -221,6 +338,21 @@ const findTwinProblems = (
       problems.push(
         `${check.checkId}: the twin is not a single-field difference of one write and the check has no structural-twin exemption`
       );
+    } else if (result.kind === "structural" && exemption !== undefined) {
+      const { difference } = exemption;
+      if (difference === undefined) {
+        problems.push(
+          `${check.checkId}: the structural-twin exemption declares no difference`
+        );
+      } else if (
+        !result.twins.some((twin) =>
+          matchesDifference(result.rejected, twin, difference)
+        )
+      ) {
+        problems.push(
+          `${check.checkId}: no twin differs from the violating transaction only by the declared ${difference.kind}`
+        );
+      }
     } else if (result.kind === "single-field" && exemption !== undefined) {
       problems.push(
         `${check.checkId}: the structural-twin exemption is unnecessary because the twin differs in one field of one write`
@@ -315,6 +447,9 @@ test("the structural-twin exemptions and not-isolable records name rejection che
       seen.add(checkId);
     }
   }
+  for (const { checkId, difference } of exemptions()) {
+    expect(difference, checkId).toBeDefined();
+  }
   expect(notIsolable().map(({ checkId }) => checkId)).toContain(
     "kernel.backend-spi.reject.cross-thread-archive-source"
   );
@@ -347,8 +482,150 @@ test("the twin audit requires one field of one write and an exemption for anythi
         : step
     ),
   };
-  const entry = { checkId: "synthetic", reason: "structural by construction" };
+  const entry: Exemption = {
+    checkId: "synthetic",
+    difference: {
+      fields: ["record.a", "record.b.c"],
+      kind: "changed-fields",
+      write: 0,
+    },
+    reason: "structural by construction",
+  };
   expect(findTwinProblems(wide, fixtures, [])).toHaveLength(1);
   expect(findTwinProblems(wide, fixtures, [entry])).toEqual([]);
   expect(findTwinProblems(oneField, fixtures, [entry])).toHaveLength(1);
+  expect(
+    findTwinProblems(wide, fixtures, [
+      { checkId: "synthetic", reason: "no declared difference" },
+    ])
+  ).toHaveLength(1);
+  expect(
+    findTwinProblems(wide, fixtures, [
+      {
+        ...entry,
+        difference: {
+          fields: ["record.a"],
+          kind: "changed-fields",
+          write: 0,
+        },
+      },
+    ])
+  ).toHaveLength(1);
+});
+
+interface SyntheticWrite {
+  key?: "record" | "records";
+  operation: string;
+  record: string;
+}
+
+const syntheticTransaction = (
+  prefix: string,
+  writes: SyntheticWrite[]
+): PlanStep[] => [
+  { arguments: {}, operation: OPEN_OPERATION, stepId: `${prefix}Open` },
+  ...writes.map(({ key = "record", operation, record }, index) => ({
+    arguments: { [key]: { $ref: `fixture.input.${record}` } },
+    operation,
+    stepId: `${prefix}Write${index}`,
+  })),
+  { arguments: {}, operation: COMMIT_OPERATION, stepId: `${prefix}Finish` },
+];
+
+const syntheticCheck = (
+  violating: SyntheticWrite[],
+  twin: SyntheticWrite[]
+): PlanCheck => ({
+  assertions: [
+    {
+      field: "$.trace.violateFinish.result.outcome",
+      matches: REJECTION_OUTCOME,
+    },
+    { equals: "committed", field: "$.trace.twinFinish.result.outcome" },
+  ],
+  checkId: "synthetic",
+  steps: [
+    ...syntheticTransaction("violate", violating),
+    ...syntheticTransaction("twin", twin),
+  ],
+});
+
+const RUN = "kernel.backend.runs.set";
+const OBJECT = "kernel.backend.objects.put";
+const PATHS = "kernel.backend.turnTreePaths.putMany";
+const syntheticFixtures = {
+  base: { id: "a", parent: "p" },
+  baseAndChange: { id: "b", parent: "q" },
+  batch: [{ n: 1 }, { n: 2 }, { n: 3 }],
+  batchWithoutSecond: [{ n: 1 }, { n: 3 }],
+  object: { bytes: "01" },
+  other: { id: "c", parent: "p" },
+};
+
+test("the twin audit checks an added, removed or shortened write against the declared difference", () => {
+  const added: Exemption = {
+    checkId: "synthetic",
+    difference: { kind: "added-write", operation: OBJECT },
+    reason: "adds the missing write",
+  };
+  const withObject = syntheticCheck(
+    [{ operation: RUN, record: "base" }],
+    [
+      { operation: OBJECT, record: "object" },
+      { operation: RUN, record: "base" },
+    ]
+  );
+  expect(findTwinProblems(withObject, syntheticFixtures, [added])).toEqual([]);
+  const withObjectAndChange = syntheticCheck(
+    [{ operation: RUN, record: "base" }],
+    [
+      { operation: OBJECT, record: "object" },
+      { operation: RUN, record: "baseAndChange" },
+    ]
+  );
+  expect(
+    findTwinProblems(withObjectAndChange, syntheticFixtures, [added])
+  ).toHaveLength(1);
+
+  const removed: Exemption = {
+    checkId: "synthetic",
+    difference: { kind: "removed-write", operation: RUN },
+    reason: "drops the extra write",
+  };
+  const droppedRun = syntheticCheck(
+    [
+      { operation: RUN, record: "base" },
+      { operation: RUN, record: "other" },
+    ],
+    [{ operation: RUN, record: "base" }]
+  );
+  expect(findTwinProblems(droppedRun, syntheticFixtures, [removed])).toEqual(
+    []
+  );
+  const droppedAndChanged = syntheticCheck(
+    [
+      { operation: RUN, record: "base" },
+      { operation: RUN, record: "other" },
+    ],
+    [{ operation: RUN, record: "baseAndChange" }]
+  );
+  expect(
+    findTwinProblems(droppedAndChanged, syntheticFixtures, [removed])
+  ).toHaveLength(1);
+
+  const shortened: Exemption = {
+    checkId: "synthetic",
+    difference: { kind: "removed-record", operation: PATHS, record: 1 },
+    reason: "drops one batch entry",
+  };
+  const batch = syntheticCheck(
+    [{ key: "records", operation: PATHS, record: "batch" }],
+    [{ key: "records", operation: PATHS, record: "batchWithoutSecond" }]
+  );
+  expect(findTwinProblems(batch, syntheticFixtures, [shortened])).toEqual([]);
+  expect(
+    findTwinProblems(batch, syntheticFixtures, [
+      { ...shortened, difference: { ...shortened.difference, record: 0 } },
+    ] as Exemption[])
+  ).toHaveLength(1);
 });

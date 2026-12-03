@@ -87,9 +87,9 @@
       "assertionIndex": 1,
       "assertion": "rejects",
       "disposition": "newSpiCheck",
-      "obligation": "Reject advancing branch and turn heads together while the active run remains at the previous head.",
+      "obligation": "Reject advancing the branch head while the active run remains at the previous head.",
       "claimId": "kernel.backend-spi.reject.active-run-head",
-      "assertionId": "kernel.backend-spi.reject.active-run-head.1.resultField"
+      "assertionId": "kernel.backend-spi.reject.active-run-head.branch.1.resultField"
     },
     {
       "suiteFile": "typescript/kernel/testkit/src/lib/backend-invariant-suite-run-state.ts",
@@ -683,6 +683,12 @@
       "profileId": "kernel.backend-spi.thread-enumeration",
       "claimId": "kernel.backend-spi.thread-enumeration",
       "assertionId": "kernel.backend-spi.thread-enumeration.1.resultField"
+    },
+    {
+      "obligation": "Reject advancing the turn head while the active run remains at the previous head.",
+      "profileId": "kernel.backend-spi",
+      "claimId": "kernel.backend-spi.reject.active-run-head",
+      "assertionId": "kernel.backend-spi.reject.active-run-head.turn.1.resultField"
     }
   ],
   "notExpressibleAtSeam": [
@@ -704,65 +710,107 @@
   "structuralTwinExemptions": [
     {
       "checkId": "kernel.backend-spi.reject.run-start-head",
-      "reason": "The run must start at the live branch head, so the twin must change the start node, and keeping the run aligned with the active-run head rule while it starts behind the head means the violating run lists created nodes up to the head. Starting at the head with created nodes still listed breaks created-lineage, so the twin also clears the created nodes: two fields of one write."
+      "reason": "The run must start at the live branch head, so the twin must change the start node, and keeping the run aligned with the active-run head rule while it starts behind the head means the violating run lists created nodes up to the head. Starting at the head with created nodes still listed breaks created-lineage, so the twin also clears the created nodes: two fields of one write.",
+      "difference": {
+        "kind": "changed-fields",
+        "write": 0,
+        "fields": ["record.createdTurnNodesCbor", "record.startTurnNodeHash"]
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.run-start-head.case-2",
-      "reason": "The run must start at the live branch head, so the twin must change the start node, and keeping the run aligned with the active-run head rule while it starts behind the head means the violating run lists created nodes up to the head. Starting at the head with created nodes still listed breaks created-lineage, so the twin also clears the created nodes: two fields of one write."
+      "reason": "The run must start at the live branch head, so the twin must change the start node, and keeping the run aligned with the active-run head rule while it starts behind the head means the violating run lists created nodes up to the head. Starting at the head with created nodes still listed breaks created-lineage, so the twin also clears the created nodes: two fields of one write.",
+      "difference": {
+        "kind": "changed-fields",
+        "write": 0,
+        "fields": ["record.createdTurnNodesCbor", "record.startTurnNodeHash"]
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.run-start-head.case-3",
-      "reason": "The run must start at the live branch head, so the twin must change the start node, and keeping the run aligned with the active-run head rule while it starts behind the head means the violating run lists created nodes up to the head. Starting at the head with created nodes still listed breaks created-lineage, so the twin also clears the created nodes: two fields of one write."
+      "reason": "The run must start at the live branch head, so the twin must change the start node, and keeping the run aligned with the active-run head rule while it starts behind the head means the violating run lists created nodes up to the head. Starting at the head with created nodes still listed breaks created-lineage, so the twin also clears the created nodes: two fields of one write.",
+      "difference": {
+        "kind": "changed-fields",
+        "write": 0,
+        "fields": ["record.createdTurnNodesCbor", "record.startTurnNodeHash"]
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.multiple-active-runs",
-      "reason": "The rule counts active runs on a branch, so the violating transaction writes two running runs and the twin writes only one; no single field turns the second running run into a legal state in the same transaction."
-    },
-    {
-      "checkId": "kernel.backend-spi.reject.active-run-head",
-      "reason": "An active run is checked against both the branch head and the turn head, so the twin has to realign the branch record and the turn record: one field in each of two writes."
-    },
-    {
-      "checkId": "kernel.backend-spi.reject.stage-only-running-runs",
-      "reason": "The violating transaction stages a result for a run an earlier transaction left terminal, and the twin stages the result for a running run written in the same transaction: an added write for the run."
+      "reason": "The rule counts active runs on a branch, so the violating transaction writes two running runs and the twin writes only one; no single field turns the second running run into a legal state in the same transaction.",
+      "difference": {
+        "kind": "removed-write",
+        "operation": "kernel.backend.runs.set"
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.consumed-result-object-exists",
-      "reason": "The violating turn node consumes a staged result whose object does not exist, and the twin must add the object write before the turn node so the consumed hash resolves: an added write."
+      "reason": "The violating turn node consumes a staged result whose object was never stored, and the twin writes that object before the identical turn node so the consumed hash resolves: one added write and nothing else.",
+      "difference": {
+        "kind": "added-write",
+        "operation": "kernel.backend.objects.put"
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.tree-manifest-path-agreement",
-      "reason": "The path row carries both an ordered count and its inline bytes, which must agree with each other as well as with the manifest, so the twin changes the count and the inline bytes together: two fields of one write."
+      "reason": "The path row carries both an ordered count and its inline bytes, which must agree with each other as well as with the manifest, so the twin changes the count and the inline bytes together: two fields of one write.",
+      "difference": {
+        "kind": "changed-fields",
+        "write": 2,
+        "fields": ["records.0.orderedCount", "records.0.orderedInlineCbor"]
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.chunked-path-minimum-count",
-      "reason": "The violating transaction writes an ordered path chunk for a path below the chunking threshold, and the twin drops the chunk write and keeps the path inline: a removed write."
+      "reason": "The violating transaction writes a chunked path row below the promotion threshold, and the twin keeps the same chunk write and switches the path row to the flat layout: the three fields that distinguish the chunked layout from the flat one change together in one write.",
+      "difference": {
+        "kind": "changed-fields",
+        "write": 3,
+        "fields": [
+          "records.0.orderedChunkListCbor",
+          "records.0.orderedEncoding",
+          "records.0.orderedInlineCbor"
+        ]
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.archive-requires-rewind",
-      "reason": "The violating transaction writes an archive of a source that never moved, and the twin must add the backward move of the source so the archive has a rewind to pair with: an added write."
+      "reason": "The violating transaction writes an archive of a source that never moved, and the twin must add the backward move of the source so the archive has a rewind to pair with: an added write.",
+      "difference": {
+        "kind": "added-write",
+        "operation": "kernel.backend.branches.set"
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.rewind-requires-archive",
-      "reason": "The violating transaction moves the source backward without an archive, and the twin must add the archive branch that preserves the abandoned head: an added write."
+      "reason": "The violating transaction moves the source backward without an archive, and the twin must add the archive branch that preserves the abandoned head: an added write.",
+      "difference": {
+        "kind": "added-write",
+        "operation": "kernel.backend.branches.set"
+      }
     },
     {
       "checkId": "kernel.backend-spi.reject.rewind-requires-archive.case-2",
-      "reason": "The violating transaction rewinds the source branch backward with no archive branch, and the twin repeats the rewind and adds the archive branch that preserves the abandoned head: an added write."
-    },
-    {
-      "checkId": "kernel.backend-spi.reject.lateral-branch-move",
-      "reason": "The violating transaction moves the head laterally onto an existing node on a divergent lineage, and the twin makes a forward move, which needs one more turn node write to move onto: an added write."
+      "reason": "The violating transaction rewinds the source branch backward with no archive branch, and the twin repeats the rewind and adds the archive branch that preserves the abandoned head: an added write.",
+      "difference": {
+        "kind": "added-write",
+        "operation": "kernel.backend.branches.set"
+      }
     },
     {
       "checkId": "kernel.backend-spi.duplicate-path-batch-rolls-back",
-      "reason": "The violating batch contains a duplicated path entry, and the twin removes the duplicate entry: a batch with a different number of records rather than a changed field."
+      "reason": "The violating batch contains a duplicated path entry, and the twin removes the duplicate entry: a batch with a different number of records rather than a changed field.",
+      "difference": {
+        "kind": "removed-record",
+        "operation": "kernel.backend.turnTreePaths.putMany",
+        "record": 2
+      }
     }
   ],
   "notIsolable": [
     {
       "checkId": "kernel.backend-spi.reject.cross-thread-archive-source",
-      "reason": "An archive whose head lies in its own thread while it names a source in another thread equals the source head from the other thread, so the head-copy rule and the missing-rewind rule always fire alongside the thread rule; the probe that suppresses one rule at a time on the memory backend shows three rules (thread, head copy, backward move) on this transaction, and no valid transaction differs from it in the thread field alone."
+      "reason": "An archive branch must copy the abandoned head of its source and that head must lie on the archive's own thread. With the archive on one thread and its source on another, no head satisfies both: choosing the source's head puts a foreign node on the archive's thread, and choosing a node of the archive's own thread breaks the head copy. The violating transaction rewinds the source and writes a valid same-thread archive in the same transaction, so the missing-rewind and missing-archive rules stay quiet; the probe that suppresses one rule at a time on the memory backend shows exactly two rules firing (the archive thread rule and the archive head-copy rule), and no valid transaction differs from it in the thread field alone."
     }
   ],
   "legacySuiteInventory": {

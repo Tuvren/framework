@@ -961,12 +961,12 @@ export const controlInputValidatorEntries: readonly GeneratedValidatorEntry[] =
       gen_control_input_ts.v13,
     ],
     [
-      '{"additionalProperties":false,"properties":{"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["turnId"],"type":"object"}',
-      gen_control_input_ts.v24,
-    ],
-    [
       '{"additionalProperties":false,"properties":{"branchId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"startTurnNodeHash":true,"steps":{"items":{"additionalProperties":false,"properties":{"deterministic":{"type":"boolean"},"id":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"metadata":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"},"sideEffects":{"type":"boolean"}},"required":["id","deterministic","sideEffects"],"type":"object"},"type":"array"},"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","turnId","branchId","schemaId","startTurnNodeHash","steps"],"type":"object"}',
       gen_control_input_ts.v111,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["turnId"],"type":"object"}',
+      gen_control_input_ts.v24,
     ],
     [
       '{"additionalProperties":false,"properties":{"blob":true,"interruptPayload":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"},"objectType":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"status":{"enum":["completed","failed","interrupted"]},"taskId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","blob","taskId","objectType","status"],"type":"object"}',
