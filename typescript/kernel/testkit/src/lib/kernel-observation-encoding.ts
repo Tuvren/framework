@@ -6,7 +6,7 @@ export interface EncodedBytes {
 }
 
 export const encodeObservationBytes = (bytes: Uint8Array): EncodedBytes => ({
-  $bytes: Buffer.from(bytes).toString("hex"),
+  $bytes: [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
 });
 
 export const encodeObservationInteger = (value: number): number => {

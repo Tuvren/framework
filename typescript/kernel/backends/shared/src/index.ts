@@ -87,6 +87,11 @@ export type {
 export { createBackendInvariantRunSpan } from "./lib/backend-invariant-run-span.js";
 export type { BackendState } from "./lib/backend-invariant-state.js";
 export type {
+  BackendTransactionAsyncContext,
+  BackendTransactionGuard,
+} from "./lib/backend-transaction-guard.js";
+export { createBackendTransactionGuard } from "./lib/backend-transaction-guard.js";
+export type {
   BackendInvariantStateValidation,
   BackendInvariantStateValidationConfig,
   ValidationHelpers,

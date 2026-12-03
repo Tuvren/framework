@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import { randomUUID } from "node:crypto";
-
 import { TuvrenPersistenceError } from "@tuvren/core";
 import type { TuvrenError } from "@tuvren/core";
 import type {
@@ -331,7 +329,10 @@ export const createFaultInjectingBackend = (
   inner: RuntimeBackend,
   requestedPlan: FaultPlan
 ): RuntimeBackend => {
-  const plan = { ...requestedPlan, token: requestedPlan.token ?? randomUUID() };
+  const plan = {
+    ...requestedPlan,
+    token: requestedPlan.token ?? crypto.randomUUID(),
+  };
   if (
     plan.point !== "before-commit" &&
     plan.point !== "after-commit-before-ack"

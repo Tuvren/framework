@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import process from "node:process";
-
 /**
  * Named phases of the row-per-record persistence paths (issues #108/#110)
  * that a backend can attribute cost to. The SQLite and PostgreSQL backends
@@ -116,7 +114,7 @@ export interface PhaseSample {
 
 /**
  * A {@link PhaseObserver} that accumulates every phase it observes as a
- * {@link PhaseSample}, timed with `process.hrtime.bigint()`. Intended for
+ * {@link PhaseSample}, timed with `performance.now()`. Intended for
  * benches and tests; production callers use {@link NOOP_PHASE_OBSERVER}.
  */
 export interface RecordingPhaseObserver extends PhaseObserver {
@@ -130,7 +128,7 @@ export interface RecordingPhaseObserver extends PhaseObserver {
 
 /**
  * Creates a fresh {@link RecordingPhaseObserver}. Each call to `startPhase`
- * captures `process.hrtime.bigint()` immediately and records the elapsed
+ * captures `performance.now()` immediately and records the elapsed
  * nanoseconds the first time the returned end-callback is invoked; later
  * calls to the same end-callback are no-ops so a caller that defensively
  * invokes it more than once (e.g. success and `finally` paths) never
@@ -145,7 +143,7 @@ export const createRecordingPhaseObserver = (): RecordingPhaseObserver => {
     },
     samples,
     startPhase(phase: PersistencePhase): () => void {
-      const startedAtNs = process.hrtime.bigint();
+      const startedAtNs = performance.now() * 1_000_000;
       let ended = false;
 
       return () => {
@@ -155,7 +153,7 @@ export const createRecordingPhaseObserver = (): RecordingPhaseObserver => {
 
         ended = true;
         samples.push({
-          durationNs: Number(process.hrtime.bigint() - startedAtNs),
+          durationNs: performance.now() * 1_000_000 - startedAtNs,
           phase,
         });
       };

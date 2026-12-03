@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import {
   assertRecoveryState,
   assertStagedResult,
@@ -30,8 +26,12 @@ import type {
   TurnTreeChangeSet,
   TurnTreeSchema,
 } from "@tuvren/kernel-protocol";
-import type { AnySchema } from "ajv";
-import Ajv2020 from "ajv/dist/2020.js";
+
+import {
+  canonicalTurnTreeSchemaFixtureData,
+  kernelProtocolDeterministicFixtureData,
+  kernelProtocolLogicalFixtureData,
+} from "../generated/kernel-conformance-fixtures.js";
 
 /**
  * Deterministic-encoding fixtures loaded from the checked-in kernel
@@ -67,163 +67,13 @@ export interface KernelProtocolLogicalFixtureSet {
   turnTreeChangeSet: TurnTreeChangeSet;
 }
 
-interface KernelConformanceFixtureIndex {
-  canonicalSchemaPath: string;
-  deterministicFixturePath: string;
-  logicalFixturePath: string;
-}
-
-const MANIFEST_PATH_SEGMENTS = [
-  "spec",
-  "conformance",
-  "kernel",
-  "scenarios",
-  "suite-manifest.json",
-];
-const MANIFEST_SCHEMA_RELATIVE_PATH = "../schemas/suite-manifest.schema.json";
 const LOWERCASE_HEX_PATTERN = /^[0-9a-f]+$/u;
-
-const resolveFixturePath = (
-  metaUrl: string,
-  pathSegments: readonly string[]
-): string => {
-  const currentFilePath = fileURLToPath(metaUrl);
-  let currentDirectory = path.dirname(currentFilePath);
-
-  for (let index = 0; index < 8; index += 1) {
-    const candidatePath = path.join(currentDirectory, ...pathSegments);
-
-    if (existsSync(candidatePath)) {
-      return candidatePath;
-    }
-
-    currentDirectory = path.dirname(currentDirectory);
-  }
-
-  throw new Error(
-    `unable to locate kernel conformance fixture ${pathSegments.join("/")}`
-  );
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const readJsonSchema = (value: unknown): AnySchema => {
-  if (typeof value === "boolean" || isRecord(value)) {
-    return value;
-  }
-
-  throw new Error("kernel conformance schema must be an object or boolean");
-};
-const ajv = new Ajv2020({ allErrors: true, strict: false });
-
-const readKernelFixtureIndex = (
-  fixtures: readonly unknown[]
-): KernelConformanceFixtureIndex => {
-  const pathById = new Map<string, string>();
-
-  for (const fixture of fixtures) {
-    if (
-      !isRecord(fixture) ||
-      typeof fixture.id !== "string" ||
-      typeof fixture.path !== "string"
-    ) {
-      throw new Error("kernel conformance manifest fixture entry is invalid");
-    }
-
-    pathById.set(fixture.id, fixture.path);
-  }
-
-  const canonicalSchemaPath = pathById.get("canonical-turn-tree-schema");
-  const deterministicFixturePath = pathById.get(
-    "kernel-protocol-deterministic"
-  );
-  const logicalFixturePath = pathById.get("kernel-protocol-logical");
-
-  if (
-    canonicalSchemaPath === undefined ||
-    deterministicFixturePath === undefined ||
-    logicalFixturePath === undefined
-  ) {
-    throw new Error("kernel conformance manifest is missing required fixtures");
-  }
-
-  return {
-    canonicalSchemaPath,
-    deterministicFixturePath,
-    logicalFixturePath,
-  };
-};
-
-const loadKernelConformanceFixtureIndex = (): KernelConformanceFixtureIndex => {
-  const manifestPath = resolveFixturePath(
-    import.meta.url,
-    MANIFEST_PATH_SEGMENTS
-  );
-  const manifestText = readFileSync(manifestPath, "utf-8");
-  const manifestSchemaText = readFileSync(
-    path.join(path.dirname(manifestPath), MANIFEST_SCHEMA_RELATIVE_PATH),
-    "utf-8"
-  );
-  const parsedManifest: unknown = JSON.parse(manifestText);
-  const parsedManifestSchema = readJsonSchema(JSON.parse(manifestSchemaText));
-  const validateManifest = ajv.compile(parsedManifestSchema);
-
-  if (validateManifest(parsedManifest) === false) {
-    throw new Error(
-      `kernel conformance manifest failed JSON Schema validation: ${ajv.errorsText(validateManifest.errors)}`
-    );
-  }
-
-  if (
-    !isRecord(parsedManifest) ||
-    typeof parsedManifest.fixtureSchemaPath !== "string" ||
-    !Array.isArray(parsedManifest.fixtures)
-  ) {
-    throw new Error("kernel conformance manifest is invalid");
-  }
-
-  const relativeFixtureIndex = readKernelFixtureIndex(parsedManifest.fixtures);
-  const schemaPath = path.join(
-    path.dirname(manifestPath),
-    parsedManifest.fixtureSchemaPath
-  );
-  const schemaText = readFileSync(schemaPath, "utf-8");
-  const parsedSchema = readJsonSchema(JSON.parse(schemaText));
-  const validate = ajv.compile(parsedSchema);
-
-  // The boundary-owned manifest is the kernel suite's file-path authority too.
-  // The JSON Schema validates the multi-file fixture index, and the typed
-  // assertions below still verify each decoded payload in detail.
-  if (validate(relativeFixtureIndex) === false) {
-    throw new Error(
-      `kernel conformance fixture index failed JSON Schema validation: ${ajv.errorsText(validate.errors)}`
-    );
-  }
-
-  return {
-    canonicalSchemaPath: path.join(
-      path.dirname(manifestPath),
-      relativeFixtureIndex.canonicalSchemaPath
-    ),
-    deterministicFixturePath: path.join(
-      path.dirname(manifestPath),
-      relativeFixtureIndex.deterministicFixturePath
-    ),
-    logicalFixturePath: path.join(
-      path.dirname(manifestPath),
-      relativeFixtureIndex.logicalFixturePath
-    ),
-  };
-};
-const kernelConformanceFixtureIndex = loadKernelConformanceFixtureIndex();
-
 const loadCanonicalKernelTestSchema = (): TurnTreeSchema => {
-  const fixtureText = readFileSync(
-    kernelConformanceFixtureIndex.canonicalSchemaPath,
-    "utf-8"
-  );
-  const parsedFixture: unknown = JSON.parse(fixtureText);
+  const parsedFixture: unknown = canonicalTurnTreeSchemaFixtureData;
   assertTurnTreeSchema(parsedFixture, "canonicalKernelTestSchemaFixture");
   return parsedFixture;
 };
@@ -360,11 +210,7 @@ const assertKernelProtocolDeterministicFixtureSet: (
 
 const loadKernelProtocolDeterministicFixtures =
   (): KernelProtocolDeterministicFixtureSet => {
-    const fixtureText = readFileSync(
-      kernelConformanceFixtureIndex.deterministicFixturePath,
-      "utf-8"
-    );
-    const parsedFixture: unknown = JSON.parse(fixtureText);
+    const parsedFixture: unknown = kernelProtocolDeterministicFixtureData;
     assertKernelProtocolDeterministicFixtureSet(parsedFixture);
     return parsedFixture;
   };
@@ -417,11 +263,7 @@ const assertKernelProtocolLogicalFixtureSet: (
 
 const loadKernelProtocolLogicalFixtures =
   (): KernelProtocolLogicalFixtureSet => {
-    const fixtureText = readFileSync(
-      kernelConformanceFixtureIndex.logicalFixturePath,
-      "utf-8"
-    );
-    const parsedFixture: unknown = JSON.parse(fixtureText);
+    const parsedFixture: unknown = kernelProtocolLogicalFixtureData;
     assertKernelProtocolLogicalFixtureSet(parsedFixture);
     return parsedFixture;
   };

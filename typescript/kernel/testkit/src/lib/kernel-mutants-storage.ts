@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
-
 import { createBackendInvariantRecordUtils } from "@tuvren/backend-shared";
 import type { HashString } from "@tuvren/core";
 import { decodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
@@ -37,7 +35,6 @@ import {
 import type {
   KernelMutantActivate,
   KernelMutantDefinition,
-  KernelMutantKernel,
 } from "./kernel-mutant-types.js";
 
 type RecordedWrite = (tx: RuntimeBackendTx) => Promise<void>;
@@ -223,7 +220,7 @@ const acceptStaleHeadUpdate = (
   }));
 
 const createNonAtomicHeadUpdateSeams = () => {
-  const headUpdate = new AsyncLocalStorage<boolean>();
+  const splitSources = new WeakMap<RuntimeBackend, RuntimeBackend>();
   return {
     backend: (
       backend: RuntimeBackend,
@@ -231,15 +228,24 @@ const createNonAtomicHeadUpdateSeams = () => {
       activate: KernelMutantActivate
     ): RuntimeBackend => {
       const staleWrites = acceptStaleHeadUpdate(backend, activate);
-      return decorateBackend(staleWrites, {
+      splitSources.set(staleWrites, backend);
+      return staleWrites;
+    },
+    operationBackend: (
+      backend: RuntimeBackend,
+      operationContext: { operation: string },
+      activate: KernelMutantActivate
+    ): RuntimeBackend => {
+      if (operationContext.operation !== "kernel.branch.setHead") {
+        return backend;
+      }
+      const original = splitSources.get(backend) ?? backend;
+      return decorateBackend(backend, {
         transact: async <T>(
           work: (tx: RuntimeBackendTx) => Promise<T>
         ): Promise<T> => {
-          if (headUpdate.getStore() !== true) {
-            return await staleWrites.transact(work);
-          }
           const writes: RecordedWrite[] = [];
-          const result = await backend.transact(
+          const result = await original.transact(
             async (tx) =>
               await work({
                 ...tx,
@@ -256,7 +262,7 @@ const createNonAtomicHeadUpdateSeams = () => {
           );
           if (writes.length > 0) {
             activate();
-            await staleWrites.transact(async (tx) => {
+            await backend.transact(async (tx) => {
               await applyWrites(tx, writes);
             });
           }
@@ -264,17 +270,6 @@ const createNonAtomicHeadUpdateSeams = () => {
         },
       });
     },
-    kernel: (kernel: KernelMutantKernel): KernelMutantKernel => ({
-      ...kernel,
-      branch: {
-        ...kernel.branch,
-        setHead: async (branchId, turnNodeHash) =>
-          await headUpdate.run(
-            true,
-            async () => await kernel.branch.setHead(branchId, turnNodeHash)
-          ),
-      },
-    }),
   };
 };
 

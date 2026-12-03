@@ -20,7 +20,10 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { NOOP_PHASE_OBSERVER } from "@tuvren/backend-shared";
+import {
+  createBackendTransactionGuard,
+  NOOP_PHASE_OBSERVER,
+} from "@tuvren/backend-shared";
 import type { PhaseObserver } from "@tuvren/backend-shared";
 import { assertScope, DEFAULT_SCOPE } from "@tuvren/core";
 import type { EpochMs, Scope } from "@tuvren/core";
@@ -942,7 +945,9 @@ class SqliteBackend implements KrakenBackend {
    * removing exactly this Scope's file and its WAL/SHM sidecars.
    */
   private readonly scopedDatabasePath: string;
-  private readonly transactionContext = new AsyncLocalStorage<boolean>();
+  private readonly transactionGuard = createBackendTransactionGuard(
+    new AsyncLocalStorage<object>()
+  );
   private transactionQueue: Promise<null> = Promise.resolve(null);
 
   constructor(options: SqliteBackendOptions) {
@@ -1088,7 +1093,7 @@ class SqliteBackend implements KrakenBackend {
    *   called from inside a transaction.
    */
   purgeScope(): Promise<void> {
-    if (this.transactionContext.getStore() === true) {
+    if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
         "sqlite backend scope purge must not run inside a transaction",
         "sqlite_backend_nested_transaction"
@@ -1125,7 +1130,7 @@ class SqliteBackend implements KrakenBackend {
    *   called from inside another transaction on this backend.
    */
   transact<T>(work: (tx: KrakenBackendTx) => Promise<T>): Promise<T> {
-    if (this.transactionContext.getStore() === true) {
+    if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
         "sqlite backend transactions must not be nested",
         "sqlite_backend_nested_transaction"
@@ -1141,12 +1146,12 @@ class SqliteBackend implements KrakenBackend {
         const repositories = createRepositories(
           this.db,
           this.now,
-          () => active && this.transactionContext.getStore() === true,
+          () => active && this.transactionGuard.isWithinTransactionContext(),
           writeTracker
         );
 
-        const result = await this.transactionContext.run(true, () =>
-          work(repositories)
+        const result = await this.transactionGuard.runWork(
+          async () => await work(repositories)
         );
         active = false;
         const endValidateWriteSet =
@@ -1212,7 +1217,7 @@ class SqliteBackend implements KrakenBackend {
    *   called from inside a transaction.
    */
   reclaim(options?: ReclamationOptions): Promise<ReclamationSummary> {
-    if (this.transactionContext.getStore() === true) {
+    if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
         "sqlite backend reclamation must not run inside a transaction",
         "sqlite_backend_nested_transaction"

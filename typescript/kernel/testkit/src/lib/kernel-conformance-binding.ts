@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { TuvrenPersistenceError } from "@tuvren/core";
 import type { KernelRecord } from "@tuvren/core";
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
@@ -15,6 +13,7 @@ import {
 import { createDurableFaultControl } from "./durable-fault-control.js";
 import { createFaultInjectingBackend } from "./fault-injecting-backend.js";
 import { createKernelBarrierControl } from "./kernel-barrier-control.js";
+import type { KernelBarrierOperationView } from "./kernel-barrier-control.js";
 import { createOperationHandles } from "./kernel-binding-operation-handles.js";
 import { validateKernelConformanceBindingConfig } from "./kernel-binding-substrate.js";
 import type {
@@ -290,7 +289,11 @@ const decode = (value: unknown): KernelRecord => {
     if (!HEX_BYTES.test(value.$bytes)) {
       throw new TypeError("invalid syscall byte string");
     }
-    return new Uint8Array(Buffer.from(value.$bytes, "hex"));
+    return Uint8Array.from(
+      (value.$bytes.match(/[0-9a-f]{2}/gu) ?? []).map((byte) =>
+        Number.parseInt(byte, 16)
+      )
+    );
   }
   if (Object.hasOwn(value, "$map")) {
     requireSingleTag(value);
@@ -362,7 +365,11 @@ const encode = (value: unknown, record = false): unknown => {
     return encodeObservationRecord(decodeNativeRecord(value));
   }
   if (value instanceof Uint8Array) {
-    return { $bytes: Buffer.from(value).toString("hex") };
+    return {
+      $bytes: [...value]
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join(""),
+    };
   }
   if (Array.isArray(value)) {
     return value.map((entry) => encode(entry));
@@ -476,13 +483,48 @@ interface Instance {
   backend: RuntimeBackend;
   cleanup: () => Promise<void>;
   kernel: KernelMutantKernel;
-  createKernel: () => KernelMutantKernel;
+  createKernel: (backend?: RuntimeBackend) => KernelMutantKernel;
+  checkpointKernel?: KernelMutantKernel;
   clock: AdapterClock;
   fault:
     | ReturnType<typeof createKernelFaultControl>
     | ReturnType<typeof createDurableFaultControl>;
   barrier: ReturnType<typeof createKernelBarrierControl>;
 }
+
+interface KernelOperationSelection {
+  readonly barrierView?: KernelBarrierOperationView;
+  readonly kernel: KernelMutantKernel;
+}
+
+const selectKernelForOperation = (
+  opened: Instance,
+  faultBackend: RuntimeBackend,
+  operationBackend: RuntimeBackend,
+  checkpoint: boolean,
+  operationHandle: string | undefined,
+  signal: AbortSignal | undefined
+): KernelOperationSelection => {
+  if (operationHandle !== undefined) {
+    const barrierView = opened.barrier.backendForOperation(
+      operationHandle,
+      signal,
+      operationBackend
+    );
+    return {
+      barrierView,
+      kernel: opened.createKernel(barrierView.backend),
+    };
+  }
+  if (operationBackend !== faultBackend) {
+    return { kernel: opened.createKernel(operationBackend) };
+  }
+  if (checkpoint && faultBackend !== opened.fault.backend) {
+    opened.checkpointKernel ??= opened.createKernel(faultBackend);
+    return { kernel: opened.checkpointKernel };
+  }
+  return { kernel: opened.kernel };
+};
 
 interface AdapterClock {
   backendNow: () => number;
@@ -586,7 +628,7 @@ export const createKernelSyscallBindings = (
       }
     }
     storageLease.users += 1;
-    const handle = randomUUID();
+    const handle = crypto.randomUUID();
     const injectedClock = createKernelTestClock();
     let backendServer = false;
     const codec = {
@@ -803,12 +845,12 @@ export const createKernelSyscallBindings = (
             config.mutant?.wrapFaultInjection(createFaultInjectingBackend)
           );
         const barrier = createKernelBarrierControl(fault.backend);
-        const createKernel = () => {
+        const createKernel = (kernelBackend = barrier.backend) => {
           const kernel = config.createKernel({
-            backend: barrier.backend,
+            backend: kernelBackend,
             now: clock.workerNow,
           });
-          return config.mutant?.wrapKernel(kernel, barrier.backend) ?? kernel;
+          return config.mutant?.wrapKernel(kernel, kernelBackend) ?? kernel;
         };
         try {
           return {
@@ -837,22 +879,33 @@ export const createKernelSyscallBindings = (
       throw error;
     }
     requireOperationEntry(signal);
-    const kernel =
-      operationHandle === undefined ? opened.kernel : opened.createKernel();
+    const checkpoint = binding.checkpoint === true;
+    const faultBackend =
+      "backendForOperation" in opened.fault &&
+      typeof opened.fault.backendForOperation === "function"
+        ? opened.fault.backendForOperation({ checkpoint })
+        : opened.fault.backend;
+    const operationBackend =
+      config.mutant?.wrapOperationBackend(faultBackend, {
+        input,
+        operation,
+        substrate: state.storageLease?.storage,
+      }) ?? faultBackend;
+    const { barrierView, kernel } = selectKernelForOperation(
+      opened,
+      faultBackend,
+      operationBackend,
+      checkpoint,
+      operationHandle,
+      signal
+    );
     const target: unknown =
       typeof binding.target === "string"
         ? Reflect.get(opened, binding.target)
         : Reflect.get(kernel, group);
-    const invoke = async () => {
-      const work = async () =>
-        await invokeBinding(target, binding, input, method);
-      return binding.checkpoint === true && "runCheckpoint" in opened.fault
-        ? await opened.fault.runCheckpoint(work)
-        : await work();
-    };
-    return operationHandle === undefined
-      ? await invoke()
-      : await opened.barrier.run(operationHandle, signal, invoke);
+    const outcome = await invokeBinding(target, binding, input, method);
+    barrierView?.throwIfInterrupted();
+    return outcome;
   };
   const trackedDispatch = async (
     operation: string,

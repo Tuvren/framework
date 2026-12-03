@@ -54,6 +54,12 @@ export interface KernelMutantBackendContext {
   readonly substrate?: object;
 }
 
+/** Dispatch data the binding already knows before it invokes one operation. */
+export interface KernelMutantOperationContext {
+  readonly input: unknown;
+  readonly operation: string;
+}
+
 export type FaultInjectingBackendFactory = (
   inner: RuntimeBackend,
   plan: FaultPlan
@@ -80,6 +86,11 @@ export interface KernelMutantSeams {
     backend: RuntimeBackend,
     activate: KernelMutantActivate
   ) => KernelMutantKernel;
+  readonly operationBackend?: (
+    backend: RuntimeBackend,
+    context: KernelMutantBackendContext & KernelMutantOperationContext,
+    activate: KernelMutantActivate
+  ) => RuntimeBackend;
 }
 
 export type KernelMutantSeamName = keyof KernelMutantSeams;
@@ -124,4 +135,8 @@ export interface SelectedKernelMutant extends KernelMutantSummary {
     kernel: KernelMutantKernel,
     backend: RuntimeBackend
   ) => KernelMutantKernel;
+  readonly wrapOperationBackend: (
+    backend: RuntimeBackend,
+    context: KernelMutantBackendContext & KernelMutantOperationContext
+  ) => RuntimeBackend;
 }

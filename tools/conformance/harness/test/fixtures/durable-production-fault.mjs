@@ -54,23 +54,16 @@ try {
       { id: "second", deterministic: false, sideEffects: false },
     ]
   );
-  const first = await control.runCheckpoint(
-    async () => await production.run.completeStep("run", "first")
-  );
+  const first = await production.run.completeStep("run", "first");
   assert.equal(first.checkpointed, true);
   const instrumented = createRuntimeKernel({
-    backend: control.backend,
+    backend: control.backendForOperation({ checkpoint: true }),
     now: () => 200,
   });
-  await assert.rejects(
-    control.runCheckpoint(
-      async () => await instrumented.run.completeStep("run", "second")
-    ),
-    {
-      code: "kernel_persistence_fault_injected",
-      details: { point: "before-commit", token },
-    }
-  );
+  await assert.rejects(instrumented.run.completeStep("run", "second"), {
+    code: "kernel_persistence_fault_injected",
+    details: { point: "before-commit", token },
+  });
 } finally {
   await backend.close();
 }

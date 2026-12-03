@@ -16,7 +16,10 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { NOOP_PHASE_OBSERVER } from "@tuvren/backend-shared";
+import {
+  createBackendTransactionGuard,
+  NOOP_PHASE_OBSERVER,
+} from "@tuvren/backend-shared";
 import type { PhaseObserver } from "@tuvren/backend-shared";
 import { assertScope, DEFAULT_SCOPE } from "@tuvren/core";
 import type { Scope } from "@tuvren/core";
@@ -835,7 +838,9 @@ class PostgresBackend implements KrakenBackend {
   private readonly schemaName: string;
   private readonly scope: Scope;
   private readonly sql: Sql;
-  private readonly transactionContext = new AsyncLocalStorage<boolean>();
+  private readonly transactionGuard = createBackendTransactionGuard(
+    new AsyncLocalStorage<object>()
+  );
   private transactionQueue: Promise<void> = Promise.resolve();
   private readonly now: () => number;
   private readonly injectedNow: (() => number) | undefined;
@@ -1052,7 +1057,7 @@ class PostgresBackend implements KrakenBackend {
    *   called from inside another transaction on this instance.
    */
   async transact<T>(work: (tx: KrakenBackendTx) => Promise<T>): Promise<T> {
-    if (this.transactionContext.getStore() === true) {
+    if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
         "postgres backend transactions must not be nested",
         "postgres_backend_nested_transaction"
@@ -1085,12 +1090,11 @@ class PostgresBackend implements KrakenBackend {
           this.schemaName,
           this.scope,
           () => txNow,
-          () => active && this.transactionContext.getStore() === true,
+          () => active && this.transactionGuard.isWithinTransactionContext(),
           writeTracker
         );
 
-        const result = await this.transactionContext.run(
-          true,
+        const result = await this.transactionGuard.runWork(
           async () => await work(repositories)
         );
         active = false;
@@ -1143,7 +1147,7 @@ class PostgresBackend implements KrakenBackend {
    *   called from inside a transaction on this instance.
    */
   async reclaim(options?: ReclamationOptions): Promise<ReclamationSummary> {
-    if (this.transactionContext.getStore() === true) {
+    if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
         "postgres backend reclamation must not run inside a transaction",
         "postgres_backend_nested_transaction"
@@ -1234,7 +1238,7 @@ class PostgresBackend implements KrakenBackend {
    *   called from inside a transaction on this instance.
    */
   async purgeScope(): Promise<void> {
-    if (this.transactionContext.getStore() === true) {
+    if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
         "postgres backend scope purge must not run inside a transaction",
         "postgres_backend_nested_transaction"

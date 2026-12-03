@@ -28,12 +28,12 @@ import { randomUUID } from "node:crypto";
 import process from "node:process";
 
 import {
-  createStoredObjectRecord,
   formatNs,
   percentile,
-  readSampleCountFromEnv,
-} from "@tuvren/kernel-testkit";
-import type { TimingStats } from "@tuvren/kernel-testkit";
+  readSampleCount,
+} from "@tuvren/backend-shared/bench";
+import type { TimingStats } from "@tuvren/backend-shared/bench";
+import { createStoredObjectRecord } from "@tuvren/kernel-testkit";
 
 import { createPostgresBackend, destroyPostgresBackend } from "../src/index.js";
 import type { PostgresBackendOptions } from "../src/index.js";
@@ -65,7 +65,7 @@ const closeBackend = async (
 // WRITES_PER_SCOPE-write legs (same total 80 writes, same per-scope 0-20
 // growth profile as each concurrent leg), so the only variable the
 // concurrent/serial ratio can reflect is serialization itself.
-const SAMPLE_COUNT = readSampleCountFromEnv(5);
+const SAMPLE_COUNT = readSampleCount(process.env.BENCH_SAMPLE_COUNT) ?? 5;
 const SCOPE_COUNT = 4;
 const WRITES_PER_SCOPE = 20;
 const DEVENV_DATABASE_NAME = "tuvren_runtime";

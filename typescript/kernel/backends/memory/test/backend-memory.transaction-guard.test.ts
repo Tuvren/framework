@@ -1,0 +1,149 @@
+import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
+import {
+  createFaultInjectingBackend,
+  createKernelBarrierControl,
+  selectKernelMutant,
+} from "@tuvren/kernel-testkit";
+
+import { createMemoryBackend } from "../src/index.ts";
+
+const errorCode = (error: unknown): unknown =>
+  typeof error === "object" && error !== null
+    ? Reflect.get(error, "code")
+    : null;
+
+const captureErrorCode = async (
+  operation: () => Promise<unknown>
+): Promise<unknown> => {
+  try {
+    await operation();
+    return null;
+  } catch (error: unknown) {
+    return errorCode(error);
+  }
+};
+
+const expectSynchronousNestedTransactRejected = async (
+  backend: RuntimeBackend
+): Promise<void> => {
+  let nestedCode: unknown;
+  const result = await backend.transact(async () => {
+    nestedCode = await captureErrorCode(async () => {
+      await backend.transact(async () => {
+        await Promise.resolve();
+      });
+    });
+    return await Promise.resolve("outer-committed");
+  });
+  expect(nestedCode).toBe("memory_backend_nested_transaction");
+  expect(result).toBe("outer-committed");
+};
+
+test("default memory backend rejects nested transact in the synchronous prefix and the outer transaction can continue", async () => {
+  await expectSynchronousNestedTransactRejected(createMemoryBackend());
+});
+
+test("default memory backend pins the post-await portable floor: nested work is accepted", async () => {
+  const backend = createMemoryBackend();
+  let nested: Promise<string> | undefined;
+  const outer = await backend.transact(async () => {
+    await Promise.resolve();
+    nested = backend.transact(async () => await Promise.resolve("nested"));
+    return await Promise.resolve("outer");
+  });
+  expect(outer).toBe("outer");
+  if (nested === undefined) {
+    throw new Error("expected post-await nested transaction promise");
+  }
+  expect(await nested).toBe("nested");
+});
+
+test("memory backend rejects nested maintenance in the synchronous prefix", async () => {
+  const backend = createMemoryBackend();
+  const codes = await backend.transact(async () => {
+    const reclaim = captureErrorCode(async () => await backend.reclaim?.());
+    const purge = captureErrorCode(async () => await backend.purgeScope?.());
+    return await Promise.all([reclaim, purge]);
+  });
+  expect(codes).toEqual([
+    "memory_backend_nested_transaction",
+    "memory_backend_nested_transaction",
+  ]);
+});
+
+test("injected async context rejects post-await nesting and unrelated active-handle use", async () => {
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
+  const nestedCode = await backend.transact(async () => {
+    await Promise.resolve();
+    return await captureErrorCode(async () => {
+      await backend.transact(async () => {
+        await Promise.resolve();
+      });
+    });
+  });
+  expect(nestedCode).toBe("memory_backend_nested_transaction");
+
+  const gate = Promise.withResolvers<null>();
+  const started = Promise.withResolvers<null>();
+  let captured: RuntimeBackendTx | undefined;
+  const outer = backend.transact(async (tx) => {
+    captured = tx;
+    started.resolve(null);
+    await gate.promise;
+    return "outer";
+  });
+  await started.promise;
+  if (captured === undefined) {
+    throw new Error("expected an active transaction handle");
+  }
+  const activeTransaction = captured;
+  const handleCode = await captureErrorCode(
+    async () => await activeTransaction.threads.get("missing")
+  );
+  expect(handleCode).toBe("memory_backend_inactive_transaction_handle");
+  gate.resolve(null);
+  expect(await outer).toBe("outer");
+});
+
+test("synchronous-prefix nested rejection surfaces through the fault-injecting backend", async () => {
+  const backend = createFaultInjectingBackend(createMemoryBackend(), {
+    match: { branchId: "branch-never-touched" },
+    point: "before-commit",
+    policy: "always",
+  });
+  await expectSynchronousNestedTransactRejected(backend);
+});
+
+test("synchronous-prefix nested rejection surfaces through a barrier operation view", async () => {
+  const control = createKernelBarrierControl(createMemoryBackend());
+  control.arm("barrier", "kernel.persistence.before-transact", ["operation"]);
+  const view = control.backendForOperation("operation", undefined);
+  let nestedCode: unknown;
+  const outer = view.backend.transact(async () => {
+    nestedCode = await captureErrorCode(async () => {
+      await view.backend.transact(async () => {
+        await Promise.resolve();
+      });
+    });
+    return await Promise.resolve("outer-committed");
+  });
+  await control.wait("barrier", "operation", 1000);
+  control.release("barrier", ["operation"]);
+  expect(await outer).toBe("outer-committed");
+  expect(nestedCode).toBe("memory_backend_nested_transaction");
+  control.close();
+});
+
+test("synchronous-prefix nested rejection surfaces through a mutant operation view", async () => {
+  const mutant = selectKernelMutant("kernel.worker-clock-expiry");
+  const backend = mutant.wrapOperationBackend(createMemoryBackend(), {
+    input: { nowMs: 1 },
+    operation: "kernel.runLiveness.preemptExpired",
+  });
+  await expectSynchronousNestedTransactRejected(backend);
+});

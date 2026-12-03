@@ -164,8 +164,8 @@ test("a process can arm and release its one local participant", async () => {
   const writer = barrier.run(
     "handle-a",
     undefined,
-    async () =>
-      await barrier.backend.transact(async () => await Promise.resolve(1))
+    async (backend) =>
+      await backend.transact(async () => await Promise.resolve(1))
   );
   try {
     await barrier.wait("writers", "handle-a", 1000);
@@ -189,14 +189,14 @@ test("barrier holds all started operations entering the seam and clears after re
   const a = barrier.run(
     "handle-a",
     undefined,
-    async () =>
-      await barrier.backend.transact(async () => await Promise.resolve(1))
+    async (backend) =>
+      await backend.transact(async () => await Promise.resolve(1))
   );
   const b = barrier.run(
     "handle-b",
     undefined,
-    async () =>
-      await barrier.backend.transact(async () => await Promise.resolve(2))
+    async (backend) =>
+      await backend.transact(async () => await Promise.resolve(2))
   );
   try {
     await barrier.wait("writers", "handle-a", 100);
@@ -204,8 +204,8 @@ test("barrier holds all started operations entering the seam and clears after re
     const third = barrier.run(
       "handle-third",
       undefined,
-      async () =>
-        await barrier.backend.transact(async () => await Promise.resolve(3))
+      async (backend) =>
+        await backend.transact(async () => await Promise.resolve(3))
     );
     await barrier.wait("writers", "handle-third", 100);
     barrier.release("writers", ["handle-a", "handle-b", "handle-third"]);
@@ -226,8 +226,8 @@ test("closing a barrier rejects held writers before they enter storage", async (
   const barrier = createKernelBarrierControl(createMemoryBackend());
   barrier.arm("writers", "kernel.persistence.before-transact", ["a", "b"]);
   let entered = false;
-  const writer = barrier.run("a", undefined, async () => {
-    await barrier.backend.transact(async () => {
+  const writer = barrier.run("a", undefined, async (backend) => {
+    await backend.transact(async () => {
       entered = true;
       await Promise.resolve();
     });
@@ -356,6 +356,15 @@ test("stale-read setHead splits transactions without harness barriers", async ()
     })
   );
   const kernel = createConformanceRuntimeKernel({ mutant }, { backend });
+  const operationKernel = createConformanceRuntimeKernel(
+    { mutant },
+    {
+      backend: mutant.wrapOperationBackend(backend, {
+        input: {},
+        operation: "kernel.branch.setHead",
+      }),
+    }
+  );
   const schemaId = await kernel.schema.register({
     incorporationRules: [{ objectType: "message", targetPath: "messages" }],
     paths: [{ collection: "ordered", path: "messages" }],
@@ -384,7 +393,10 @@ test("stale-read setHead splits transactions without harness barriers", async ()
   }
   await kernel.branch.create("target", "thread", thread.rootTurnNodeHash);
   transactions = 0;
-  const result = await kernel.branch.setHead("target", checkpoint.turnNodeHash);
+  const result = await operationKernel.branch.setHead(
+    "target",
+    checkpoint.turnNodeHash
+  );
   expect(result.branch.headTurnNodeHash).toBe(checkpoint.turnNodeHash);
   expect(transactions).toBe(2);
   expect(mutant.readActivation()).toMatchObject({ activated: true });
