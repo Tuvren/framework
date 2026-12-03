@@ -79,7 +79,9 @@ test("the generated inventory covers the complete kernel closure consciously", a
     generatedAuthorityInventory.kernelUndetectedRegisters.toSorted()
   ).toEqual(
     [
+      "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+      "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-undetected.json",
       "spec/conformance/kernel/kernel-memory-undetected.json",

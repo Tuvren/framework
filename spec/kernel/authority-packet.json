@@ -160,7 +160,9 @@
     "kernel.shared-backend": "spec/conformance/kernel/kernel-shared-backend-undetected.json",
     "kernel.backend-spi": "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "kernel.backend-spi.transaction-clock": "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
-    "kernel.backend-spi.scope-purge": "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json"
+    "kernel.backend-spi.scope-purge": "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "kernel.backend-spi.reclamation": "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
+    "kernel.backend-spi.thread-enumeration": "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json"
   },
   "bindingProjections": {
     "typescript": "typescript/kernel/protocol",

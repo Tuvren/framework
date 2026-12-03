@@ -110,6 +110,8 @@ const KERNEL_PROFILES = [
   "kernel.backend-spi",
   "kernel.backend-spi.transaction-clock",
   "kernel.backend-spi.scope-purge",
+  "kernel.backend-spi.reclamation",
+  "kernel.backend-spi.thread-enumeration",
   "kernel.memory",
   "kernel.persistent-reopen",
   "kernel.process-crash",

@@ -15,6 +15,7 @@ import type { Node, SourceFile } from "typescript/ast";
 import { API } from "typescript/async";
 
 import map from "../../../spec/conformance/kernel/backend-suite-obligation-map.json";
+import { profiles } from "../../../spec/conformance/kernel/profiles.json";
 import packet from "../../../spec/kernel/authority-packet.json";
 import { claimAssertions } from "../meta-conformance/claim-coverage.ts";
 import { loadConformancePlan } from "./index.ts";
@@ -192,5 +193,20 @@ test("every mapped assertion belongs to its claim and the audit has no pending e
       }
       expect(claimsByAssertion.get(entry.assertionId)).toContain(entry.claimId);
     }
+  }
+  const additionalAssertions = new Set<string>();
+  for (const {
+    assertionId,
+    claimId,
+    obligation,
+    profileId,
+  } of map.additionalSpiObligations) {
+    expect(obligation.trim()).toBeTruthy();
+    expect(additionalAssertions.has(assertionId)).toBe(false);
+    additionalAssertions.add(assertionId);
+    expect(claimsByAssertion.get(assertionId)).toContain(claimId);
+    expect(
+      profiles.find((profile) => profile.profileId === profileId)?.claimIds
+    ).toContain(claimId);
   }
 });

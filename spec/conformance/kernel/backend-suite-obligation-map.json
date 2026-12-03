@@ -659,6 +659,32 @@
       "reason": "The legacy fixture declares one member and fails before resolving its missing chunk. The SPI fixture supplies that chunk to isolate the count threshold."
     }
   ],
+  "additionalSpiObligations": [
+    {
+      "obligation": "Reject reclaim during the synchronous prefix of a native transaction callback.",
+      "profileId": "kernel.backend-spi.reclamation",
+      "claimId": "kernel.backend-spi.reentrancy.reclaim",
+      "assertionId": "kernel.backend-spi.reentrancy.reclaim.1.resultField"
+    },
+    {
+      "obligation": "Keep the object reachable from a live root after a reclaim sweep.",
+      "profileId": "kernel.backend-spi.reclamation",
+      "claimId": "kernel.backend-spi.reclaim-reachability",
+      "assertionId": "kernel.backend-spi.reclaim-reachability.1.resultField"
+    },
+    {
+      "obligation": "Release the unreachable object during a reclaim sweep.",
+      "profileId": "kernel.backend-spi.reclamation",
+      "claimId": "kernel.backend-spi.reclaim-reachability",
+      "assertionId": "kernel.backend-spi.reclaim-reachability.2.resultField"
+    },
+    {
+      "obligation": "Return the exact thread records committed to the scope.",
+      "profileId": "kernel.backend-spi.thread-enumeration",
+      "claimId": "kernel.backend-spi.thread-enumeration",
+      "assertionId": "kernel.backend-spi.thread-enumeration.1.resultField"
+    }
+  ],
   "notExpressibleAtSeam": [
     {
       "behavior": "Defensive cloning isolates stored bytes from later mutation of both the caller's input object and the repository's returned object.",

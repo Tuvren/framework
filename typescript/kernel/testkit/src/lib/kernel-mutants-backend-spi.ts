@@ -78,43 +78,53 @@ const acceptNestedTransaction: BackendMutation = (backend, activate) => {
   });
 };
 
-const queueNestedPurge: BackendMutation = (backend, activate) => {
-  const purge = backend.purgeScope?.bind(backend);
-  if (purge === undefined) {
-    return backend;
-  }
-  let entering: Promise<undefined> | undefined;
-  return decorateBackend(backend, {
-    transact: async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => {
-      const released = Promise.withResolvers<undefined>();
-      try {
-        return await backend.transact(async (tx) => {
-          entering = released.promise;
-          let result: Promise<T>;
-          try {
-            result = work(tx);
-          } finally {
-            entering = undefined;
-          }
-          return await result;
-        });
-      } finally {
-        released.resolve(undefined);
-      }
-    },
-    purgeScope: async () => {
-      if (entering !== undefined) {
-        activate();
-        await entering;
-      }
-      await purge();
-    },
-  });
-};
+const queueNestedMaintenance =
+  (member: "purgeScope" | "reclaim"): BackendMutation =>
+  (backend, activate) => {
+    let entering: Promise<undefined> | undefined;
+    const defer = <Args extends unknown[], Result>(
+      method: ((...args: Args) => Promise<Result>) | undefined
+    ) =>
+      method === undefined
+        ? undefined
+        : async (...args: Args): Promise<Result> => {
+            if (entering !== undefined) {
+              activate();
+              await entering;
+            }
+            return await method(...args);
+          };
+    return decorateBackend(backend, {
+      transact: async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => {
+        const released = Promise.withResolvers<undefined>();
+        try {
+          return await backend.transact(async (tx) => {
+            entering = released.promise;
+            let result: Promise<T>;
+            try {
+              result = work(tx);
+            } finally {
+              entering = undefined;
+            }
+            return await result;
+          });
+        } finally {
+          released.resolve(undefined);
+        }
+      },
+      ...(member === "purgeScope"
+        ? { purgeScope: defer(backend.purgeScope?.bind(backend)) }
+        : { reclaim: defer(backend.reclaim?.bind(backend)) }),
+    });
+  };
 
 export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
   backendMutant("allow-nested-transaction", acceptNestedTransaction),
-  backendMutant("allow-nested-scope-purge", queueNestedPurge),
+  backendMutant(
+    "allow-nested-scope-purge",
+    queueNestedMaintenance("purgeScope")
+  ),
+  backendMutant("allow-nested-reclaim", queueNestedMaintenance("reclaim")),
   backendMutant("commit-aborted-transaction", (backend, activate) =>
     decorateBackend(backend, {
       transact: async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => {
@@ -156,6 +166,43 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
       },
     })
   ),
+  backendMutant("skip-reclaim-sweep", (backend, activate) =>
+    decorateBackend(backend, {
+      reclaim: async () => {
+        activate();
+        return await Promise.resolve({
+          releasedArchivedBranchCount: 0,
+          releasedObjectCount: 0,
+          releasedOrderedPathChunkCount: 0,
+          releasedRunCount: 0,
+          releasedTurnCount: 0,
+          releasedTurnNodeCount: 0,
+          releasedTurnTreeCount: 0,
+          retainedObjectCount: 0,
+        });
+      },
+    })
+  ),
+  transactionMutant("omit-first-listed-thread", (tx, activate) => {
+    const list = tx.threads.list?.bind(tx.threads);
+    if (list === undefined) {
+      return tx;
+    }
+    return {
+      ...tx,
+      threads: {
+        ...tx.threads,
+        list: async (options) => {
+          const page = await list(options);
+          if (page.threads.length === 0) {
+            return page;
+          }
+          activate();
+          return { ...page, threads: page.threads.slice(1) };
+        },
+      },
+    };
+  }),
   transactionMutant("offset-transaction-clock", (tx, activate) => {
     const { now } = tx;
     if (now === undefined) {

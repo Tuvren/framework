@@ -1424,6 +1424,48 @@
       "designatedAssertions": ["kernel.backend-spi.purge-effect.3.resultField"]
     },
     {
+      "mutantId": "kernel.backend-spi.allow-nested-reclaim",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reentrancy.reclaim"],
+      "activation": {
+        "precondition": "Queue a reclaim call made during the transaction callback's synchronous prefix.",
+        "signal": "mutant.backend-spi.allow-nested-reclaim.entered"
+      },
+      "profiles": ["kernel.backend-spi.reclamation"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reentrancy.reclaim.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.skip-reclaim-sweep",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.reclaim-reachability"],
+      "activation": {
+        "precondition": "Return an empty sweep summary without releasing unreachable state.",
+        "signal": "mutant.backend-spi.skip-reclaim-sweep.entered"
+      },
+      "profiles": ["kernel.backend-spi.reclamation"],
+      "designatedAssertions": [
+        "kernel.backend-spi.reclaim-reachability.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.omit-first-listed-thread",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.thread-enumeration"],
+      "activation": {
+        "precondition": "Skip the first record of a nonempty thread page.",
+        "signal": "mutant.backend-spi.omit-first-listed-thread.entered"
+      },
+      "profiles": ["kernel.backend-spi.thread-enumeration"],
+      "designatedAssertions": [
+        "kernel.backend-spi.thread-enumeration.1.resultField"
+      ]
+    },
+    {
       "mutantId": "kernel.backend-spi.ignore-cross-thread-branch-head-rejection",
       "kind": "implementation",
       "rule": "ADR-0082",

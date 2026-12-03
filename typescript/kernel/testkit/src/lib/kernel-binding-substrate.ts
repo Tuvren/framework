@@ -118,9 +118,20 @@ const BACKEND_SPI_CAPABILITY = "kernel.backend-spi";
 const BACKEND_SPI_TRANSACTION_CLOCK = "kernel.backend-spi.transaction-clock";
 const BACKEND_SPI_SCOPE_PURGE = "kernel.backend-spi.scope-purge";
 
-const optionalSpiCapabilities = [
-  BACKEND_SPI_TRANSACTION_CLOCK,
-  BACKEND_SPI_SCOPE_PURGE,
+const RECLAMATION = "kernel.reclamation";
+const THREAD_ENUMERATION = "kernel-protocol.thread.enumeration";
+
+const optionalSpiProfiles = [
+  {
+    capability: BACKEND_SPI_TRANSACTION_CLOCK,
+    profileId: BACKEND_SPI_TRANSACTION_CLOCK,
+  },
+  { capability: BACKEND_SPI_SCOPE_PURGE, profileId: BACKEND_SPI_SCOPE_PURGE },
+  { capability: RECLAMATION, profileId: "kernel.backend-spi.reclamation" },
+  {
+    capability: THREAD_ENUMERATION,
+    profileId: "kernel.backend-spi.thread-enumeration",
+  },
 ] as const;
 
 export const validateBackendSpiMembers = async (
@@ -135,13 +146,30 @@ export const validateBackendSpiMembers = async (
       "kernel.backend-spi.scope-purge requires RuntimeBackend.purgeScope"
     );
   }
-  if (declared.includes(BACKEND_SPI_TRANSACTION_CLOCK)) {
-    const hasClock = await backend.transact(
-      async (tx) => await Promise.resolve(typeof tx.now === "function")
+  if (declared.includes(RECLAMATION) && typeof backend.reclaim !== "function") {
+    throw new KernelBindingConfigurationError(
+      "kernel.reclamation requires RuntimeBackend.reclaim"
     );
-    if (!hasClock) {
+  }
+
+  const checkClock = declared.includes(BACKEND_SPI_TRANSACTION_CLOCK);
+  const checkThreadList = declared.includes(THREAD_ENUMERATION);
+  if (checkClock || checkThreadList) {
+    const { hasClock, hasThreadList } = await backend.transact(
+      async (tx) =>
+        await Promise.resolve({
+          hasClock: typeof tx.now === "function",
+          hasThreadList: typeof tx.threads.list === "function",
+        })
+    );
+    if (checkClock && !hasClock) {
       throw new KernelBindingConfigurationError(
         "kernel.backend-spi.transaction-clock requires RuntimeBackendTx.now"
+      );
+    }
+    if (checkThreadList && !hasThreadList) {
+      throw new KernelBindingConfigurationError(
+        "kernel-protocol.thread.enumeration requires ThreadRepository.list"
       );
     }
   }
@@ -169,9 +197,9 @@ export const deriveKernelSubstrateProfiles = (
   const backendSpi = capabilities.includes(BACKEND_SPI_CAPABILITY)
     ? [
         BACKEND_SPI_CAPABILITY,
-        ...optionalSpiCapabilities.filter((capability) =>
-          capabilities.includes(capability)
-        ),
+        ...optionalSpiProfiles
+          .filter(({ capability }) => capabilities.includes(capability))
+          .map(({ profileId }) => profileId),
       ]
     : [];
   if (config.substrate.durability === "process") {
@@ -191,15 +219,21 @@ export const validateKernelConformanceBindingConfig = (
 ): void => {
   const capabilities = resolveKernelBindingCapabilities(config);
   const profiles = config.profiles ?? deriveKernelSubstrateProfiles(config);
-  for (const capability of optionalSpiCapabilities) {
+  const hasSpi = capabilities.includes(BACKEND_SPI_CAPABILITY);
+  for (const { capability, profileId } of optionalSpiProfiles) {
+    const advertised = capabilities.includes(capability);
+    if (profiles.includes(profileId) && (!hasSpi || !advertised)) {
+      throw new KernelBindingConfigurationError(
+        `${profileId} requires ${BACKEND_SPI_CAPABILITY} and ${capability}`
+      );
+    }
     if (
-      (capabilities.includes(capability) &&
-        (!config.substrate.capabilities.includes(capability) ||
-          !capabilities.includes(BACKEND_SPI_CAPABILITY))) ||
-      (profiles.includes(capability) && !capabilities.includes(capability))
+      advertised &&
+      (!config.substrate.capabilities.includes(capability) ||
+        (profileId === capability && !hasSpi))
     ) {
       throw new KernelBindingConfigurationError(
-        `${capability} requires a matching substrate declaration and kernel.backend-spi`
+        `${capability} requires a matching substrate declaration${profileId === capability ? " and kernel.backend-spi" : ""}`
       );
     }
   }

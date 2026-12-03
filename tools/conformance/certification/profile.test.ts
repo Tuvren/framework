@@ -318,29 +318,41 @@ test("legacy composite checks load and select only through the legacy packet", a
 });
 
 test("TypeScript backend controls select their SPI or syscall and codec plans by capability", async () => {
-  for (const config of NEGATIVE_CONTROL_PORTS) {
-    if (!config.controlAdapter.startsWith("typescript/kernel/")) {
-      continue;
-    }
-    const adapter = await readAdapterManifest(config.controlAdapter);
+  const configs = NEGATIVE_CONTROL_PORTS.filter(({ controlAdapter }) =>
+    controlAdapter.startsWith("typescript/kernel/")
+  );
+  const adapterPaths = new Set(
+    configs.map(({ controlAdapter }) => controlAdapter)
+  );
+  for (const adapterPath of adapterPaths) {
+    const adapter = await readAdapterManifest(adapterPath);
     const plans = await readPlans(adapter, { packets: [], plans: [] });
     const select = (capabilities: readonly string[]) =>
       selectChecks(plans, adapter, { capabilities, checks: [] }).applicable;
-    const belongsToSpi = config.profile.startsWith("kernel.backend-spi");
-    const expected = select([]).filter(({ compiledCheck, plan }) => {
-      const spiPlan =
-        plan.plan.applicability.capabilities.includes("kernel.backend-spi");
-      if (belongsToSpi && config.profile !== "kernel.backend-spi") {
-        return (
-          spiPlan && compiledCheck.check.capabilities?.includes(config.profile)
-        );
-      }
-      return spiPlan === belongsToSpi;
-    });
-    expect(expected.length).toBeGreaterThan(0);
-    const ids = (checks: typeof expected) =>
-      checks.map(({ compiledCheck }) => compiledCheck.check.checkId);
-    expect(ids(select(config.capabilities ?? []))).toEqual(ids(expected));
+    const allChecks = select([]);
+    for (const config of configs.filter(
+      ({ controlAdapter }) => controlAdapter === adapterPath
+    )) {
+      const belongsToSpi = config.profile.startsWith("kernel.backend-spi");
+      const expected = allChecks.filter(({ compiledCheck, plan }) => {
+        const spiPlan =
+          plan.plan.applicability.capabilities.includes("kernel.backend-spi");
+        if (
+          config.profile === "kernel.backend-spi.transaction-clock" ||
+          config.profile === "kernel.backend-spi.scope-purge"
+        ) {
+          return (
+            spiPlan &&
+            compiledCheck.check.capabilities?.includes(config.profile)
+          );
+        }
+        return spiPlan === belongsToSpi;
+      });
+      expect(expected.length).toBeGreaterThan(0);
+      const ids = (checks: typeof expected) =>
+        checks.map(({ compiledCheck }) => compiledCheck.check.checkId);
+      expect(ids(select(config.capabilities ?? []))).toEqual(ids(expected));
+    }
   }
 });
 
@@ -356,7 +368,7 @@ test("packet overrides resolve claimed profiles and their authority together", a
   const profiles = await readClaimedProfiles(overridden, packets);
   const authority = await readProfileAuthority(packets);
   const plans = await readPlans(overridden, { packets, plans: [] });
-  expect(profiles).toHaveLength(4);
+  expect(profiles).toHaveLength(6);
   for (const profile of profiles) {
     expect(() =>
       assertProfileClaimInventory(profile, plans, authority)
@@ -403,6 +415,8 @@ test("each kernel profile has an exact two-way claim inventory", async () => {
     ["kernel.backend-spi", 53],
     ["kernel.backend-spi.transaction-clock", 1],
     ["kernel.backend-spi.scope-purge", 2],
+    ["kernel.backend-spi.reclamation", 2],
+    ["kernel.backend-spi.thread-enumeration", 1],
   ]);
   const plans = await readPlans(adapter, { packets: [], plans: [] });
   for (const profile of profiles) {
@@ -432,6 +446,33 @@ test("each kernel profile has an exact two-way claim inventory", async () => {
       )
     ).toThrow("kernel.syscall.invented");
   }
+});
+
+test("the kernel claim inventory rejects a backend SPI check without an owner", async () => {
+  const adapter = await readAdapterManifest(
+    "typescript/kernel/conformance-adapter/adapter.json"
+  );
+  const authority = new Map(
+    await readProfileAuthority(adapter.authorityPackets)
+  );
+  const packetId = "tuvren.kernel.protocol";
+  const profiles = authority.get(packetId);
+  const core = profiles?.find(
+    ({ profileId }) => profileId === "kernel.backend-spi"
+  );
+  if (profiles === undefined || core === undefined) {
+    throw new Error("missing kernel SPI profile authority");
+  }
+  const plans = await readPlans(adapter, { packets: [], plans: [] });
+  authority.set(
+    packetId,
+    profiles.filter(
+      ({ profileId }) => profileId !== "kernel.backend-spi.reclamation"
+    )
+  );
+  expect(() => assertProfileClaimInventory(core, plans, authority)).toThrow(
+    "kernel.backend-spi.reentrancy.reclaim has no profile owner"
+  );
 });
 
 test("a complete harness run rejects a changed durable inventory before launching the adapter", async () => {
