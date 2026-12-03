@@ -1962,6 +1962,360 @@
       "designatedAssertions": [
         "kernel.backend-spi.archival-rewind.3.resultField"
       ]
+    },
+    {
+      "mutantId": "kernel.round-trip.truncate-large-object",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.object"],
+      "activation": {
+        "precondition": "reading an object larger than 8192 bytes returns only its inline prefix",
+        "signal": "mutant.round-trip.truncate-large-object.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.object.1.digest"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.discard-schema-paths",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.schema"],
+      "activation": {
+        "precondition": "reading a schema loses its path declarations and incorporation rules",
+        "signal": "mutant.round-trip.discard-schema-paths.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.schema.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.rotate-manifest-segments",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.ordered-path"],
+      "activation": {
+        "precondition": "reading a long ordered path concatenates the first block after the remaining items",
+        "signal": "mutant.round-trip.rotate-manifest-segments.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.ordered-path.1.resultField",
+        "kernel.syscall.round-trip.same-instance.ordered-path.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.shift-thread-schema",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.thread"],
+      "activation": {
+        "precondition": "reading a thread incorrectly returns its thread identifier as the schema identifier",
+        "signal": "mutant.round-trip.shift-thread-schema.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.thread.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.shift-branch-thread",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.branch"],
+      "activation": {
+        "precondition": "reading a branch incorrectly returns the branch identifier as its thread identifier",
+        "signal": "mutant.round-trip.shift-branch-thread.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.branch.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.invent-parent-turn",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.turn"],
+      "activation": {
+        "precondition": "reading a parentless turn reports the turn itself as its parent",
+        "signal": "mutant.round-trip.invent-parent-turn.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.turn.4.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.drop-node-event",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.node"],
+      "activation": {
+        "precondition": "reading an event-bearing TurnNode loses its event link",
+        "signal": "mutant.round-trip.drop-node-event.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.node.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.discard-interrupt-detail",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.staging"],
+      "activation": {
+        "precondition": "reading an interrupted staged result returns an empty interrupt payload",
+        "signal": "mutant.round-trip.discard-interrupt-detail.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.staging.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.leased-run"],
+      "activation": {
+        "precondition": "reading an expired leased run returns the run identifier as the owner identifier",
+        "signal": "mutant.round-trip.shift-lease-owner.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.leased-run.8.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.rewind-run-step-index",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.same-instance.run-recovery"],
+      "activation": {
+        "precondition": "reading a progressed run restores its execution index to the first step",
+        "signal": "mutant.round-trip.rewind-run-step-index.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.same-instance.run-recovery.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.truncate-large-object",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.object"],
+      "activation": {
+        "precondition": "reading an object larger than 8192 bytes returns only its inline prefix",
+        "signal": "mutant.round-trip.reopen.truncate-large-object.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.object.1.digest"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.discard-schema-paths",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.schema"],
+      "activation": {
+        "precondition": "reading a schema loses its path declarations and incorporation rules",
+        "signal": "mutant.round-trip.reopen.discard-schema-paths.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.schema.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.rotate-manifest-segments",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.ordered-path"],
+      "activation": {
+        "precondition": "reading a long ordered path concatenates the first block after the remaining items",
+        "signal": "mutant.round-trip.reopen.rotate-manifest-segments.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.ordered-path.1.resultField",
+        "kernel.syscall.round-trip.reopen.ordered-path.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.shift-thread-schema",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.thread"],
+      "activation": {
+        "precondition": "reading a thread incorrectly returns its thread identifier as the schema identifier",
+        "signal": "mutant.round-trip.reopen.shift-thread-schema.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.thread.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.shift-branch-thread",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.branch"],
+      "activation": {
+        "precondition": "reading a branch incorrectly returns the branch identifier as its thread identifier",
+        "signal": "mutant.round-trip.reopen.shift-branch-thread.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.branch.2.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.turn"],
+      "activation": {
+        "precondition": "reading a parentless turn reports the turn itself as its parent",
+        "signal": "mutant.round-trip.reopen.invent-parent-turn.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.turn.4.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.drop-node-event",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.node"],
+      "activation": {
+        "precondition": "reading an event-bearing TurnNode loses its event link",
+        "signal": "mutant.round-trip.reopen.drop-node-event.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.node.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.discard-interrupt-detail",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.staging"],
+      "activation": {
+        "precondition": "reading an interrupted staged result returns an empty interrupt payload",
+        "signal": "mutant.round-trip.reopen.discard-interrupt-detail.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.staging.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.round-trip.reopen.rewind-run-step-index",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.syscall.round-trip.reopen.run-recovery"],
+      "activation": {
+        "precondition": "reading a progressed run restores its execution index to the first step",
+        "signal": "mutant.round-trip.reopen.rewind-run-step-index.entered"
+      },
+      "profiles": ["kernel.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.syscall.round-trip.reopen.run-recovery.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.round-trip.swap-path-chunks",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.round-trip.same-instance.path-layouts"],
+      "activation": {
+        "precondition": "reading a multi-chunk path rotates the ordered chunk references",
+        "signal": "mutant.backend-spi.round-trip.swap-path-chunks.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.same-instance.path-layouts.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.round-trip.drop-preemption-reason",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.round-trip.same-instance.run-optionals"],
+      "activation": {
+        "precondition": "reading a failed run drops its stored preemption reason",
+        "signal": "mutant.backend-spi.round-trip.drop-preemption-reason.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.same-instance.run-optionals.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.round-trip.reopen.path-layouts"],
+      "activation": {
+        "precondition": "reading a multi-chunk path rotates the ordered chunk references",
+        "signal": "mutant.backend-spi.round-trip.reopen.swap-path-chunks.entered"
+      },
+      "profiles": ["kernel.backend-spi.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.reopen.path-layouts.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.round-trip.reopen.drop-preemption-reason",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.round-trip.reopen.run-optionals"],
+      "activation": {
+        "precondition": "reading a failed run drops its stored preemption reason",
+        "signal": "mutant.backend-spi.round-trip.reopen.drop-preemption-reason.entered"
+      },
+      "profiles": ["kernel.backend-spi.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.reopen.run-optionals.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.round-trip.reopen.record-metadata"],
+      "activation": {
+        "precondition": "reloading an object replaces its stored media type",
+        "signal": "mutant.backend-spi.round-trip.reopen.replace-object-media-type.entered"
+      },
+      "profiles": ["kernel.backend-spi.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.reopen.record-metadata.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.round-trip.reopen.drop-archive-source",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": [
+        "kernel.backend-spi.round-trip.reopen.branch-archive-source"
+      ],
+      "activation": {
+        "precondition": "reloading an archive branch drops the source branch identifier",
+        "signal": "mutant.backend-spi.round-trip.reopen.drop-archive-source.entered"
+      },
+      "profiles": ["kernel.backend-spi.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.reopen.branch-archive-source.1.resultField"
+      ]
     }
   ]
 }

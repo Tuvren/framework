@@ -66,13 +66,13 @@ export const generatedValidatorInventory = {
     "catalog-observation": 159,
     "certification-evidence-contract": 1,
     "certification-registry": 8,
-    "conformance-plan": 50,
+    "conformance-plan": 54,
     "encoding-record": 1,
     "fixture-manifest": 5,
-    "projected-input": 75,
+    "projected-input": 84,
     schemaValid: 6,
   },
-  validatorCount: 271,
+  validatorCount: 280,
 };
 
 export const certificationRegistryValidators: Readonly<
@@ -921,16 +921,64 @@ export const controlInputValidatorEntries: readonly GeneratedValidatorEntry[] =
       gen_control_input_ts.v33,
     ],
     [
-      '{"additionalProperties":false,"properties":{"blob":true,"mediaType":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["blob"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"chunkHash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"},"transactionHandle":true},"required":["transactionHandle","chunkHash"],"type":"object"}',
       gen_control_input_ts.v106,
     ],
     [
-      '{"additionalProperties":false,"properties":{"schema":true},"required":["schema"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"taskId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"transactionHandle":true},"required":["transactionHandle","runId","taskId"],"type":"object"}',
       gen_control_input_ts.v107,
     ],
     [
-      '{"additionalProperties":false,"properties":{"schemaId":true},"required":["schemaId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"blob":true,"mediaType":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["blob"],"type":"object"}',
       gen_control_input_ts.v108,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"hash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"}},"required":["hash"],"type":"object"}',
+      gen_control_input_ts.v2,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"schema":true},"required":["schema"],"type":"object"}',
+      gen_control_input_ts.v109,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["schemaId"],"type":"object"}',
+      gen_control_input_ts.v4,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"baseTurnTreeHash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"},"changes":true,"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["schemaId","changes"],"type":"object"}',
+      gen_control_input_ts.v110,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"path":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"treeHash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"}},"required":["treeHash","path"],"type":"object"}',
+      gen_control_input_ts.v8,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"treeHash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"}},"required":["treeHash"],"type":"object"}',
+      gen_control_input_ts.v9,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"threadId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["threadId"],"type":"object"}',
+      gen_control_input_ts.v13,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["turnId"],"type":"object"}',
+      gen_control_input_ts.v24,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"branchId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"startTurnNodeHash":true,"steps":{"items":{"additionalProperties":false,"properties":{"deterministic":{"type":"boolean"},"id":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"metadata":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"},"sideEffects":{"type":"boolean"}},"required":["id","deterministic","sideEffects"],"type":"object"},"type":"array"},"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","turnId","branchId","schemaId","startTurnNodeHash","steps"],"type":"object"}',
+      gen_control_input_ts.v111,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"blob":true,"interruptPayload":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"},"objectType":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"status":{"enum":["completed","failed","interrupted"]},"taskId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","blob","taskId","objectType","status"],"type":"object"}',
+      gen_control_input_ts.v112,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"nowMs":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"}},"required":["nowMs"],"type":"object"}',
+      gen_control_input_ts.v29,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"schemaId":true},"required":["schemaId"],"type":"object"}',
+      gen_control_input_ts.v113,
     ],
     [
       '{"additionalProperties":false,"properties":{"verdicts":{"items":{"oneOf":[{"additionalProperties":false,"properties":{"kind":{"const":"proceed"}},"required":["kind"],"type":"object"},{"additionalProperties":false,"properties":{"disposition":{"enum":["HardFail","SoftFail","EndTurn"]},"kind":{"const":"abort"},"reason":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["kind","disposition","reason"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"modify"},"transform":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"}},"required":["kind","transform"],"type":"object"},{"additionalProperties":false,"properties":{"kind":{"const":"pause"},"reason":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"resumptionSchema":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"}},"required":["kind","reason","resumptionSchema"],"type":"object"},{"additionalProperties":false,"properties":{"adjustment":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"},"kind":{"const":"retry"}},"required":["kind","adjustment"],"type":"object"}]},"type":"array"}},"required":["verdicts"],"type":"object"}',
@@ -938,27 +986,19 @@ export const controlInputValidatorEntries: readonly GeneratedValidatorEntry[] =
     ],
     [
       '{"additionalProperties":false,"properties":{"baseTurnTreeHash":true,"changes":true,"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["schemaId","changes"],"type":"object"}',
-      gen_control_input_ts.v109,
+      gen_control_input_ts.v114,
     ],
     [
       '{"additionalProperties":false,"properties":{"treeHashA":true,"treeHashB":true},"required":["treeHashA","treeHashB"],"type":"object"}',
-      gen_control_input_ts.v110,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"threadId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["threadId"],"type":"object"}',
-      gen_control_input_ts.v13,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"branchId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"startTurnNodeHash":true,"steps":{"items":{"additionalProperties":false,"properties":{"deterministic":{"type":"boolean"},"id":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"metadata":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"},"sideEffects":{"type":"boolean"}},"required":["id","deterministic","sideEffects"],"type":"object"},"type":"array"},"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","turnId","branchId","schemaId","startTurnNodeHash","steps"],"type":"object"}',
-      gen_control_input_ts.v111,
+      gen_control_input_ts.v115,
     ],
     [
       '{"additionalProperties":false,"properties":{"treeHash":true},"required":["treeHash"],"type":"object"}',
-      gen_control_input_ts.v112,
+      gen_control_input_ts.v116,
     ],
     [
       '{"additionalProperties":false,"properties":{"baseTurnTreeHash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"},"changes":true,"schemaId":true},"required":["schemaId","changes"],"type":"object"}',
-      gen_control_input_ts.v113,
+      gen_control_input_ts.v117,
     ],
     [
       '{"additionalProperties":false,"properties":{"baseTurnTreeHash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"},"changes":{"additionalProperties":false,"properties":{"$map":{"items":{"items":false,"maxItems":2,"minItems":2,"prefixItems":[{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},{"anyOf":[{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"},{"items":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"},"type":"array"},{"type":"null"}]}],"type":"array"},"type":"array"}},"required":["$map"],"type":"object"},"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["schemaId","changes"],"type":"object"}',
@@ -970,31 +1010,27 @@ export const controlInputValidatorEntries: readonly GeneratedValidatorEntry[] =
     ],
     [
       '{"additionalProperties":false,"properties":{"eventHash":true,"observeResults":{"items":{"additionalProperties":false,"properties":{"annotations":{"items":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/map"},"type":"array"},"signals":{"items":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/record"},"type":"array"}},"required":["annotations","signals"],"type":"object"},"type":"array"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"stepId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"treeHash":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"}},"required":["runId","stepId"],"type":"object"}',
-      gen_control_input_ts.v114,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"options":{"additionalProperties":false,"properties":{"cursor":true,"filter":{"additionalProperties":false,"properties":{"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":[],"type":"object"},"limit":{"maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":[],"type":"object"}},"required":[],"type":"object"}',
-      gen_control_input_ts.v115,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"verdicts":true},"required":["verdicts"],"type":"object"}',
-      gen_control_input_ts.v116,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"branchId":true},"required":["branchId"],"type":"object"}',
-      gen_control_input_ts.v117,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"baseTurnTreeHash":true,"stagedResults":true},"required":["baseTurnTreeHash","stagedResults"],"type":"object"}',
       gen_control_input_ts.v118,
     ],
     [
-      '{"additionalProperties":false,"properties":{"executionOwnerId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"fencingToken":true,"nextLeaseExpiresAtMs":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","executionOwnerId","fencingToken","nextLeaseExpiresAtMs"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"options":{"additionalProperties":false,"properties":{"cursor":true,"filter":{"additionalProperties":false,"properties":{"schemaId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":[],"type":"object"},"limit":{"maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":[],"type":"object"}},"required":[],"type":"object"}',
       gen_control_input_ts.v119,
     ],
     [
-      '{"additionalProperties":false,"properties":{"nowMs":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"}},"required":["nowMs"],"type":"object"}',
-      gen_control_input_ts.v29,
+      '{"additionalProperties":false,"properties":{"verdicts":true},"required":["verdicts"],"type":"object"}',
+      gen_control_input_ts.v120,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"branchId":true},"required":["branchId"],"type":"object"}',
+      gen_control_input_ts.v121,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"baseTurnTreeHash":true,"stagedResults":true},"required":["baseTurnTreeHash","stagedResults"],"type":"object"}',
+      gen_control_input_ts.v122,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"executionOwnerId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"fencingToken":true,"nextLeaseExpiresAtMs":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","executionOwnerId","fencingToken","nextLeaseExpiresAtMs"],"type":"object"}',
+      gen_control_input_ts.v123,
     ],
     [
       '{"additionalProperties":false,"properties":{"nowMs":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"},"preemptingOwnerId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"reason":{"type":"string"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","preemptingOwnerId","nowMs","reason"],"type":"object"}',

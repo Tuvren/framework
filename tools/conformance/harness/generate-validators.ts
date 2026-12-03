@@ -696,7 +696,7 @@ const authoritySlug = (id: string): string =>
  * module per additional kernel packet owner (today the legacy packet), and
  * the certification schema family.
  */
-export const generateAuthorityFiles = (
+export const renderAuthorityFiles = (
   inventory: AuthorityInventory
 ): ReadonlyMap<string, string> => {
   const entries: AuthorityEntryData[] = inventory.entries.map((entry) => ({
@@ -742,14 +742,17 @@ export const generateAuthorityFiles = (
 
   candidates.set("index.ts", buildAuthorityIndex(inventory, moduleBindings));
 
-  // Authority modules carry no Ajv output, but they share the one generator's
-  // formatter-clean checked-in contract: run the same oxfmt pipeline.
-  return formatGeneratedFiles(
-    candidates,
+  return candidates;
+};
+
+export const generateAuthorityFiles = (
+  inventory: AuthorityInventory
+): ReadonlyMap<string, string> =>
+  formatGeneratedFiles(
+    renderAuthorityFiles(inventory),
     "tuvren-authority-format-",
     "authority"
   );
-};
 
 // ---------------------------------------------------------------------------
 // Generated kernel testkit conformance fixtures.

@@ -113,11 +113,15 @@ export const entriesDataVerifierToolsConformanceTs = [
       "c2NvcGUtcHVyZ2UiCiAgICB9LAogICAgewogICAgICAicHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1wb3N0Z3Jlcy1j" +
       "ZXJ0aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQtc3BpLnJlY2xhbWF0aW9uIgogICAgfSwK" +
       "ICAgIHsKICAgICAgInByb2plY3QiOiAia2VybmVsLXR5cGVzY3JpcHQtcG9zdGdyZXMtY2VydGlmaWNhdGlvbiIsCiAgICAg" +
-      "ICJwcm9maWxlIjogImtlcm5lbC5iYWNrZW5kLXNwaS50aHJlYWQtZW51bWVyYXRpb24iCiAgICB9CiAgXQp9Cg==",
-    byteLength: 6688,
+      "ICJwcm9maWxlIjogImtlcm5lbC5iYWNrZW5kLXNwaS50aHJlYWQtZW51bWVyYXRpb24iCiAgICB9LAogICAgewogICAgICAi" +
+      "cHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1zcWxpdGUtY2VydGlmaWNhdGlvbiIsCiAgICAgICJwcm9maWxlIjogImtl" +
+      "cm5lbC5iYWNrZW5kLXNwaS5wZXJzaXN0ZW50LXJlb3BlbiIKICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5l" +
+      "bC10eXBlc2NyaXB0LXBvc3RncmVzLWNlcnRpZmljYXRpb24iLAogICAgICAicHJvZmlsZSI6ICJrZXJuZWwuYmFja2VuZC1z" +
+      "cGkucGVyc2lzdGVudC1yZW9wZW4iCiAgICB9CiAgXQp9Cg==",
+    byteLength: 6946,
     id: "tools/conformance/certification/certified-projects.json",
     kind: "verifier-authority",
     owner: "verifier-tools/conformance",
-    sha256: "d37d283d767ece412b940a5d5ed023e28183998fc6dc1d4e85742b348ab32f8f",
+    sha256: "c888c2ed54b1ee8c9b603befcdda713315c47c8f3054e44d22831ef8b6a2c1e2",
   },
 ];

@@ -68,3 +68,9 @@ The table maps each operation to its TypeScript action. Each operation ID has th
 | `turnTreePaths.putMany` | `RuntimeBackendTx.turnTreePaths.putMany(records)` |
 | `turnTrees.get` | `RuntimeBackendTx.turnTrees.get(hash)` |
 | `turnTrees.put` | `RuntimeBackendTx.turnTrees.put(record)` |
+
+## Persisted field round trips
+
+The persisted field inventory links the TypeScript stored record declarations to their plan assertions. Syscall plans compare portable record projections under `kernel.memory` and `kernel.persistent-reopen`. The SPI plans compare repository records, including representations hidden by those projections. The `kernel.backend-spi.persistent-reopen` profile requires `kernel.backend-spi` and `kernel.persistence.durable`. It commits the setup transaction and reads through a fresh attachment to the same storage after a supervised restart. SQLite and PostgreSQL claim the profile.
+
+The opaque object fixture contains 16,384 bytes. The layout fixture uses a 34-item ordered path with two distinct chunks spanning 32 and two items. The syscall reads the ordered value through the tree manifest. The SPI reads the ordered chunk references and verifies each chunk against its content address.

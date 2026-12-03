@@ -115,6 +115,8 @@ type KernelProfileInputs = Pick<
 >;
 
 const BACKEND_SPI_CAPABILITY = "kernel.backend-spi";
+const BACKEND_SPI_REOPEN = "kernel.backend-spi.persistent-reopen";
+const DURABLE_PERSISTENCE = "kernel.persistence.durable";
 const BACKEND_SPI_TRANSACTION_CLOCK = "kernel.backend-spi.transaction-clock";
 const BACKEND_SPI_SCOPE_PURGE = "kernel.backend-spi.scope-purge";
 
@@ -190,6 +192,14 @@ const supportsSharedBackend = (config: KernelProfileInputs): boolean =>
   config.substrate.concurrentAttachment === true &&
   resolveKernelBindingCapabilities(config).includes("clock.backend-server");
 
+const supportsBackendSpiReopen = (
+  config: KernelProfileInputs,
+  capabilities: readonly string[]
+): boolean =>
+  config.substrate.durability === "durable" &&
+  capabilities.includes(BACKEND_SPI_CAPABILITY) &&
+  capabilities.includes(DURABLE_PERSISTENCE);
+
 export const deriveKernelSubstrateProfiles = (
   config: KernelProfileInputs
 ): readonly string[] => {
@@ -207,6 +217,9 @@ export const deriveKernelSubstrateProfiles = (
   }
   return [
     "kernel.persistent-reopen",
+    ...(supportsBackendSpiReopen(config, capabilities)
+      ? [BACKEND_SPI_REOPEN]
+      : []),
     ...(supportsProcessCrash(config) ? ["kernel.process-crash"] : []),
     ...(supportsSharedBackend(config) ? ["kernel.shared-backend"] : []),
     "kernel.memory",
@@ -236,6 +249,14 @@ export const validateKernelConformanceBindingConfig = (
         `${capability} requires a matching substrate declaration${profileId === capability ? " and kernel.backend-spi" : ""}`
       );
     }
+  }
+  if (
+    profiles.includes(BACKEND_SPI_REOPEN) &&
+    !supportsBackendSpiReopen(config, capabilities)
+  ) {
+    throw new KernelBindingConfigurationError(
+      `${BACKEND_SPI_REOPEN} requires ${BACKEND_SPI_CAPABILITY} and ${DURABLE_PERSISTENCE} on a durable substrate`
+    );
   }
   const claimsServerClock =
     capabilities.includes("clock.backend-server") ||

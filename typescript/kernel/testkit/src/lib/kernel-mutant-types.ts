@@ -50,6 +50,7 @@ export interface KernelMutantCodec {
 export type KernelMutantKernel = RuntimeKernel & RuntimeKernelRunLiveness;
 
 export interface KernelMutantBackendContext {
+  readonly instance?: object;
   /** Identity shared by every backend bound to one storage substrate. */
   readonly substrate?: object;
 }
