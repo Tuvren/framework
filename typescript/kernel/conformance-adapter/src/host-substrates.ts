@@ -39,6 +39,7 @@ const BASE_CAPABILITIES = [
   "kernel.fault-injection",
   "kernel.syscall",
   "kernel.codec",
+  "kernel.backend-spi",
   "kernel.protocol",
   "kernel.edge-validation",
   "kernel.logical",

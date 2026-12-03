@@ -32,6 +32,7 @@ const OPAQUE_HANDLE_FIELDS: ReadonlySet<string> = new Set([
   "fencingToken",
   "operationHandle",
   "operationHandles",
+  "transactionHandle",
 ]);
 
 type HandleOrdinals = Map<string, number>;
@@ -98,7 +99,7 @@ const readMemoryProfile = async () => {
   return { manifest, scheduled: selected.applicable };
 };
 
-test("kernel.memory verdicts and observation digests match across stdio and serialized in-process transports", async () => {
+test("memory backend verdicts and observation digests match across stdio and serialized in-process transports", async () => {
   const { manifest, scheduled } = await readMemoryProfile();
   const replayFor = (checkId: string) => `cross-transport:${checkId}`;
   const stdio = await runScheduledChecks(
@@ -197,4 +198,78 @@ test("handle normalization keeps identity, order and repetition and leaves other
   expect(
     maskHandles({ value: { result: { threadId: a }, message: a } })
   ).toContain(a);
+});
+
+test("destroying an instance rolls back its open backend transaction before closing the substrate", async () => {
+  const substrate = createMemoryKernelSubstrate();
+  const bytes = "00ff80";
+  const hash = createHash("sha256").update(bytes, "hex").digest("hex");
+  let presentAtClose: boolean | undefined;
+  const binding = createKernelConformanceBinding({
+    createKernel: createRuntimeKernel,
+    substrate: {
+      ...substrate,
+      close: async (instance) => {
+        presentAtClose = await instance.backend.transact(
+          async (tx) => await tx.objects.has(hash)
+        );
+        await substrate.close(instance);
+      },
+    },
+  });
+  const instance = await binding.createInstance();
+  try {
+    const opened = await binding.dispatch(
+      "kernel.backend.transaction.open",
+      {},
+      undefined,
+      instance
+    );
+    if (
+      opened.kind !== "result" ||
+      typeof opened.value !== "object" ||
+      opened.value === null ||
+      !("result" in opened.value)
+    ) {
+      throw new TypeError("expected a transaction open observation");
+    }
+    const { result } = opened.value;
+    if (
+      typeof result !== "object" ||
+      result === null ||
+      !("transactionHandle" in result) ||
+      typeof result.transactionHandle !== "string"
+    ) {
+      throw new TypeError("expected a transaction handle");
+    }
+    const { transactionHandle } = result;
+    expect(
+      await binding.dispatch(
+        "kernel.backend.objects.put",
+        {
+          transactionHandle,
+          record: {
+            byteLength: 3,
+            bytes: { $bytes: bytes },
+            createdAtMs: 1,
+            hash,
+            mediaType: "application/octet-stream",
+          },
+        },
+        undefined,
+        instance
+      )
+    ).toEqual({ kind: "result", value: { result: {} } });
+    expect(
+      await binding.dispatch(
+        "kernel.backend.objects.has",
+        { hash, transactionHandle },
+        undefined,
+        instance
+      )
+    ).toEqual({ kind: "result", value: { result: true } });
+  } finally {
+    await binding.destroyInstance(instance);
+  }
+  expect(presentAtClose).toBe(false);
 });

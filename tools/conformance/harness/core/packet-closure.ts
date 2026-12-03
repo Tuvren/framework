@@ -118,6 +118,15 @@ export async function collectPacketOwnedIds(
     }
   }
 
+  for (const appendix of Array.isArray(packet.bindingAppendices)
+    ? packet.bindingAppendices
+    : []) {
+    if (!isRecord(appendix)) {
+      throw new TypeError(`${packetPath} contains an invalid binding appendix`);
+    }
+    owned.add(referenceId(appendix.path, "binding appendix path"));
+  }
+
   const registers = packet.undetectedRegisters;
   if (isRecord(registers)) {
     for (const file of Object.values(registers)) {

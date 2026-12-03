@@ -1,6 +1,6 @@
 {
   "catalogId": "tuvren.kernel.operations",
-  "catalogVersion": "1.0.0",
+  "catalogVersion": "1.1.0",
   "packetId": "tuvren.kernel.protocol",
   "operations": [
     {
@@ -3973,6 +3973,2828 @@
       "handles": {
         "consumes": ["instance"]
       }
+    },
+    {
+      "operationId": "kernel.backend.transaction.open",
+      "kind": "control",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "transactionHandle": {
+              "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+            }
+          },
+          "required": ["transactionHandle"]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.transaction.commit",
+      "kind": "control",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          }
+        },
+        "required": ["transactionHandle"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": ["committed", "aborted"]
+            }
+          },
+          "required": ["outcome"]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.transaction.abort",
+      "kind": "control",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          }
+        },
+        "required": ["transactionHandle"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": ["committed", "aborted"]
+            }
+          },
+          "required": ["outcome"]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.transaction.probeReentrancy",
+      "kind": "control",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": ["transact", "reclaim", "purgeScope"]
+          }
+        },
+        "required": ["action"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": ["returned", "rejected", "unsupported"]
+            }
+          },
+          "required": ["outcome"]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.transaction.now",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          }
+        },
+        "required": ["transactionHandle"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "const": "unsupported"
+                }
+              },
+              "required": ["outcome"]
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.health",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": ["ok"]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.reclaim",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "nowMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": []
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "releasedArchivedBranchCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "releasedObjectCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "releasedOrderedPathChunkCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "releasedRunCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "releasedTurnCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "releasedTurnNodeCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "releasedTurnTreeCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "retainedObjectCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "releasedArchivedBranchCount",
+                "releasedObjectCount",
+                "releasedOrderedPathChunkCount",
+                "releasedRunCount",
+                "releasedTurnCount",
+                "releasedTurnNodeCount",
+                "releasedTurnTreeCount",
+                "retainedObjectCount"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "const": "unsupported"
+                }
+              },
+              "required": ["outcome"]
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.purgeScope",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": ["purged", "unsupported"]
+            }
+          },
+          "required": ["outcome"]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.objects.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "hash": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+          }
+        },
+        "required": ["transactionHandle", "hash"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "byteLength": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "bytes": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                },
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "hash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "mediaType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "byteLength",
+                "bytes",
+                "createdAtMs",
+                "hash",
+                "mediaType"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.objects.has",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "hash": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+          }
+        },
+        "required": ["transactionHandle", "hash"]
+      },
+      "observation": {
+        "result": {
+          "type": "boolean"
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.objects.put",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "byteLength": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                "minimum": 0
+              },
+              "bytes": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "hash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "mediaType": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "byteLength",
+              "bytes",
+              "createdAtMs",
+              "hash",
+              "mediaType"
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.schemas.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "schemaId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "schemaId"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "schemaCbor": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                },
+                "schemaId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                }
+              },
+              "required": ["createdAtMs", "schemaCbor", "schemaId"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.schemas.put",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "schemaCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "schemaId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              }
+            },
+            "required": ["createdAtMs", "schemaCbor", "schemaId"]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turnTrees.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "hash": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+          }
+        },
+        "required": ["transactionHandle", "hash"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "hash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "manifestCbor": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                },
+                "schemaId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                }
+              },
+              "required": ["createdAtMs", "hash", "manifestCbor", "schemaId"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turnTrees.put",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "hash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "manifestCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "schemaId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              }
+            },
+            "required": ["createdAtMs", "hash", "manifestCbor", "schemaId"]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turnTreePaths.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "turnTreeHash": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+          },
+          "path": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "turnTreeHash", "path"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "turnTreeHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "collectionKind": {
+                      "const": "single"
+                    },
+                    "singleHash": {
+                      "anyOf": [
+                        {
+                          "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "turnTreeHash",
+                    "collectionKind",
+                    "singleHash"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "turnTreeHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "collectionKind": {
+                      "const": "ordered"
+                    },
+                    "orderedEncoding": {
+                      "const": "flat"
+                    },
+                    "orderedCount": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                      "minimum": 0
+                    },
+                    "orderedInlineCbor": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "turnTreeHash",
+                    "collectionKind",
+                    "orderedEncoding",
+                    "orderedCount",
+                    "orderedInlineCbor"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "turnTreeHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "collectionKind": {
+                      "const": "ordered"
+                    },
+                    "orderedEncoding": {
+                      "const": "chunked"
+                    },
+                    "orderedCount": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                      "minimum": 0
+                    },
+                    "orderedChunkListCbor": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "turnTreeHash",
+                    "collectionKind",
+                    "orderedEncoding",
+                    "orderedCount",
+                    "orderedChunkListCbor"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turnTreePaths.listByTurnTree",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "turnTreeHash": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+          }
+        },
+        "required": ["transactionHandle", "turnTreeHash"]
+      },
+      "observation": {
+        "result": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "turnTreeHash": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  "collectionKind": {
+                    "const": "single"
+                  },
+                  "singleHash": {
+                    "anyOf": [
+                      {
+                        "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "path",
+                  "turnTreeHash",
+                  "collectionKind",
+                  "singleHash"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "turnTreeHash": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  "collectionKind": {
+                    "const": "ordered"
+                  },
+                  "orderedEncoding": {
+                    "const": "flat"
+                  },
+                  "orderedCount": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                    "minimum": 0
+                  },
+                  "orderedInlineCbor": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                  }
+                },
+                "required": [
+                  "path",
+                  "turnTreeHash",
+                  "collectionKind",
+                  "orderedEncoding",
+                  "orderedCount",
+                  "orderedInlineCbor"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "turnTreeHash": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  "collectionKind": {
+                    "const": "ordered"
+                  },
+                  "orderedEncoding": {
+                    "const": "chunked"
+                  },
+                  "orderedCount": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                    "minimum": 0
+                  },
+                  "orderedChunkListCbor": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                  }
+                },
+                "required": [
+                  "path",
+                  "turnTreeHash",
+                  "collectionKind",
+                  "orderedEncoding",
+                  "orderedCount",
+                  "orderedChunkListCbor"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turnTreePaths.putMany",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "turnTreeHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "collectionKind": {
+                      "const": "single"
+                    },
+                    "singleHash": {
+                      "anyOf": [
+                        {
+                          "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "turnTreeHash",
+                    "collectionKind",
+                    "singleHash"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "turnTreeHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "collectionKind": {
+                      "const": "ordered"
+                    },
+                    "orderedEncoding": {
+                      "const": "flat"
+                    },
+                    "orderedCount": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                      "minimum": 0
+                    },
+                    "orderedInlineCbor": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "turnTreeHash",
+                    "collectionKind",
+                    "orderedEncoding",
+                    "orderedCount",
+                    "orderedInlineCbor"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "turnTreeHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "collectionKind": {
+                      "const": "ordered"
+                    },
+                    "orderedEncoding": {
+                      "const": "chunked"
+                    },
+                    "orderedCount": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                      "minimum": 0
+                    },
+                    "orderedChunkListCbor": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "turnTreeHash",
+                    "collectionKind",
+                    "orderedEncoding",
+                    "orderedCount",
+                    "orderedChunkListCbor"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "required": ["transactionHandle", "records"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.orderedPathChunks.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "chunkHash": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+          }
+        },
+        "required": ["transactionHandle", "chunkHash"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chunkHash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "itemCount": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "itemsCbor": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                }
+              },
+              "required": ["chunkHash", "createdAtMs", "itemCount", "itemsCbor"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.orderedPathChunks.put",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "chunkHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "itemCount": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                "minimum": 0
+              },
+              "itemsCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              }
+            },
+            "required": ["chunkHash", "createdAtMs", "itemCount", "itemsCbor"]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turnNodes.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "hash": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+          }
+        },
+        "required": ["transactionHandle", "hash"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "consumedStagedResultsCbor": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                },
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "eventHash": {
+                  "anyOf": [
+                    {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "previousTurnNodeHash": {
+                  "anyOf": [
+                    {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "schemaId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "turnTreeHash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                }
+              },
+              "required": [
+                "consumedStagedResultsCbor",
+                "createdAtMs",
+                "eventHash",
+                "hash",
+                "previousTurnNodeHash",
+                "schemaId",
+                "turnTreeHash"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turnNodes.put",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "consumedStagedResultsCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "eventHash": {
+                "anyOf": [
+                  {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "previousTurnNodeHash": {
+                "anyOf": [
+                  {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "schemaId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "turnTreeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              }
+            },
+            "required": [
+              "consumedStagedResultsCbor",
+              "createdAtMs",
+              "eventHash",
+              "hash",
+              "previousTurnNodeHash",
+              "schemaId",
+              "turnTreeHash"
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.observeAnnotations.listByRun",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "runId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "runId"]
+      },
+      "observation": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "annotationCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "annotationHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "runId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "turnNodeHash": {
+                "anyOf": [
+                  {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "annotationCbor",
+              "annotationHash",
+              "createdAtMs",
+              "runId",
+              "turnNodeHash"
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.observeAnnotations.set",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "annotationCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "annotationHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "runId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "turnNodeHash": {
+                "anyOf": [
+                  {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "annotationCbor",
+              "annotationHash",
+              "createdAtMs",
+              "runId",
+              "turnNodeHash"
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.threads.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "threadId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "threadId"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "rootTurnNodeHash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "schemaId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "threadId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                }
+              },
+              "required": [
+                "createdAtMs",
+                "rootTurnNodeHash",
+                "schemaId",
+                "threadId"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.threads.list",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                "minimum": 0
+              },
+              "cursor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schemaId": {
+                        "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                      }
+                    },
+                    "required": []
+                  },
+                  "kind": {
+                    "const": "list-threads"
+                  },
+                  "lastCreatedAtMs": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                  },
+                  "lastThreadId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "v": {
+                    "const": 1
+                  }
+                },
+                "required": ["kind", "lastCreatedAtMs", "lastThreadId", "v"]
+              },
+              "filter": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "schemaId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  }
+                },
+                "required": []
+              }
+            },
+            "required": []
+          }
+        },
+        "required": ["transactionHandle"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "threads": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "createdAtMs": {
+                        "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                      },
+                      "rootTurnNodeHash": {
+                        "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                      },
+                      "schemaId": {
+                        "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                      },
+                      "threadId": {
+                        "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                      }
+                    },
+                    "required": [
+                      "createdAtMs",
+                      "rootTurnNodeHash",
+                      "schemaId",
+                      "threadId"
+                    ]
+                  }
+                },
+                "nextCursor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "filter": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "schemaId": {
+                          "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                        }
+                      },
+                      "required": []
+                    },
+                    "kind": {
+                      "const": "list-threads"
+                    },
+                    "lastCreatedAtMs": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                    },
+                    "lastThreadId": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "v": {
+                      "const": 1
+                    }
+                  },
+                  "required": ["kind", "lastCreatedAtMs", "lastThreadId", "v"]
+                }
+              },
+              "required": ["threads"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "const": "unsupported"
+                }
+              },
+              "required": ["outcome"]
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.threads.put",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "rootTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "schemaId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "threadId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              }
+            },
+            "required": [
+              "createdAtMs",
+              "rootTurnNodeHash",
+              "schemaId",
+              "threadId"
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.branches.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "branchId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "branchId"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "archivedFromBranchId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "branchId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "headTurnNodeHash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "threadId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "updatedAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                }
+              },
+              "required": [
+                "branchId",
+                "createdAtMs",
+                "headTurnNodeHash",
+                "threadId",
+                "updatedAtMs"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.branches.listByThread",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "threadId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "threadId"]
+      },
+      "observation": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "archivedFromBranchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "branchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "headTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "threadId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "updatedAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": [
+              "branchId",
+              "createdAtMs",
+              "headTurnNodeHash",
+              "threadId",
+              "updatedAtMs"
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.branches.set",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "archivedFromBranchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "branchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "headTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "threadId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "updatedAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": [
+              "branchId",
+              "createdAtMs",
+              "headTurnNodeHash",
+              "threadId",
+              "updatedAtMs"
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turns.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "turnId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "turnId"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "branchId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "headTurnNodeHash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "parentTurnId": {
+                  "anyOf": [
+                    {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startTurnNodeHash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "threadId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "turnId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "updatedAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                }
+              },
+              "required": [
+                "branchId",
+                "createdAtMs",
+                "headTurnNodeHash",
+                "parentTurnId",
+                "startTurnNodeHash",
+                "threadId",
+                "turnId",
+                "updatedAtMs"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turns.listByThread",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "threadId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "threadId"]
+      },
+      "observation": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "branchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "headTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "parentTurnId": {
+                "anyOf": [
+                  {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "threadId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "turnId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "updatedAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": [
+              "branchId",
+              "createdAtMs",
+              "headTurnNodeHash",
+              "parentTurnId",
+              "startTurnNodeHash",
+              "threadId",
+              "turnId",
+              "updatedAtMs"
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.turns.set",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "branchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "headTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "parentTurnId": {
+                "anyOf": [
+                  {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "threadId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "turnId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "updatedAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": [
+              "branchId",
+              "createdAtMs",
+              "headTurnNodeHash",
+              "parentTurnId",
+              "startTurnNodeHash",
+              "threadId",
+              "turnId",
+              "updatedAtMs"
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.runs.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "runId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "runId"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "branchId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "createdAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "createdTurnNodesCbor": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                },
+                "currentStepIndex": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                  "minimum": 0
+                },
+                "executionOwnerId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "fencingToken": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "leaseExpiresAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                },
+                "pendingSignalsCbor": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                },
+                "preemptionReason": {
+                  "type": "string"
+                },
+                "runId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "schemaId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "startTurnNodeHash": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                },
+                "status": {
+                  "enum": ["running", "paused", "completed", "failed"]
+                },
+                "stepSequenceCbor": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                },
+                "turnId": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                },
+                "updatedAtMs": {
+                  "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                }
+              },
+              "required": [
+                "branchId",
+                "createdAtMs",
+                "createdTurnNodesCbor",
+                "currentStepIndex",
+                "runId",
+                "schemaId",
+                "startTurnNodeHash",
+                "status",
+                "stepSequenceCbor",
+                "turnId",
+                "updatedAtMs"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.runs.listByBranch",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "branchId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "branchId"]
+      },
+      "observation": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "branchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "createdTurnNodesCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "currentStepIndex": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                "minimum": 0
+              },
+              "executionOwnerId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "fencingToken": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "leaseExpiresAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "pendingSignalsCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "preemptionReason": {
+                "type": "string"
+              },
+              "runId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "schemaId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "startTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "status": {
+                "enum": ["running", "paused", "completed", "failed"]
+              },
+              "stepSequenceCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "turnId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "updatedAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": [
+              "branchId",
+              "createdAtMs",
+              "createdTurnNodesCbor",
+              "currentStepIndex",
+              "runId",
+              "schemaId",
+              "startTurnNodeHash",
+              "status",
+              "stepSequenceCbor",
+              "turnId",
+              "updatedAtMs"
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.runs.listExpired",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "nowMs": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+          }
+        },
+        "required": ["transactionHandle", "nowMs"]
+      },
+      "observation": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "branchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "createdTurnNodesCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "currentStepIndex": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                "minimum": 0
+              },
+              "executionOwnerId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "fencingToken": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "leaseExpiresAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "pendingSignalsCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "preemptionReason": {
+                "type": "string"
+              },
+              "runId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "schemaId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "startTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "status": {
+                "enum": ["running", "paused", "completed", "failed"]
+              },
+              "stepSequenceCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "turnId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "updatedAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": [
+              "branchId",
+              "createdAtMs",
+              "createdTurnNodesCbor",
+              "currentStepIndex",
+              "runId",
+              "schemaId",
+              "startTurnNodeHash",
+              "status",
+              "stepSequenceCbor",
+              "turnId",
+              "updatedAtMs"
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.runs.set",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "branchId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "createdAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "createdTurnNodesCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "currentStepIndex": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+                "minimum": 0
+              },
+              "executionOwnerId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "fencingToken": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "leaseExpiresAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              },
+              "pendingSignalsCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "preemptionReason": {
+                "type": "string"
+              },
+              "runId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "schemaId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "startTurnNodeHash": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+              },
+              "status": {
+                "enum": ["running", "paused", "completed", "failed"]
+              },
+              "stepSequenceCbor": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+              },
+              "turnId": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+              },
+              "updatedAtMs": {
+                "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+              }
+            },
+            "required": [
+              "branchId",
+              "createdAtMs",
+              "createdTurnNodesCbor",
+              "currentStepIndex",
+              "runId",
+              "schemaId",
+              "startTurnNodeHash",
+              "status",
+              "stepSequenceCbor",
+              "turnId",
+              "updatedAtMs"
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.stagedResults.clearRun",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "runId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "runId"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.stagedResults.get",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "runId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          },
+          "taskId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "runId", "taskId"]
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAtMs": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                    },
+                    "objectHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "objectType": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "runId": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "taskId": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "status": {
+                      "enum": ["completed", "failed"]
+                    }
+                  },
+                  "required": [
+                    "createdAtMs",
+                    "objectHash",
+                    "objectType",
+                    "runId",
+                    "taskId",
+                    "status"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAtMs": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                    },
+                    "objectHash": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                    },
+                    "objectType": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "runId": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "taskId": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                    },
+                    "interruptPayloadCbor": {
+                      "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                    },
+                    "status": {
+                      "const": "interrupted"
+                    }
+                  },
+                  "required": [
+                    "createdAtMs",
+                    "objectHash",
+                    "objectType",
+                    "runId",
+                    "taskId",
+                    "interruptPayloadCbor",
+                    "status"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.stagedResults.listByRun",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "runId": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["transactionHandle", "runId"]
+      },
+      "observation": {
+        "result": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "createdAtMs": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                  },
+                  "objectHash": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  "objectType": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "runId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "taskId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "status": {
+                    "enum": ["completed", "failed"]
+                  }
+                },
+                "required": [
+                  "createdAtMs",
+                  "objectHash",
+                  "objectType",
+                  "runId",
+                  "taskId",
+                  "status"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "createdAtMs": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                  },
+                  "objectHash": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  "objectType": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "runId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "taskId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "interruptPayloadCbor": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                  },
+                  "status": {
+                    "const": "interrupted"
+                  }
+                },
+                "required": [
+                  "createdAtMs",
+                  "objectHash",
+                  "objectType",
+                  "runId",
+                  "taskId",
+                  "interruptPayloadCbor",
+                  "status"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.stagedResults.set",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transactionHandle": {
+            "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "createdAtMs": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                  },
+                  "objectHash": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  "objectType": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "runId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "taskId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "status": {
+                    "enum": ["completed", "failed"]
+                  }
+                },
+                "required": [
+                  "createdAtMs",
+                  "objectHash",
+                  "objectType",
+                  "runId",
+                  "taskId",
+                  "status"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "createdAtMs": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"
+                  },
+                  "objectHash": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash"
+                  },
+                  "objectType": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "runId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "taskId": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"
+                  },
+                  "interruptPayloadCbor": {
+                    "$ref": "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes"
+                  },
+                  "status": {
+                    "const": "interrupted"
+                  }
+                },
+                "required": [
+                  "createdAtMs",
+                  "objectHash",
+                  "objectType",
+                  "runId",
+                  "taskId",
+                  "interruptPayloadCbor",
+                  "status"
+                ]
+              }
+            ]
+          }
+        },
+        "required": ["transactionHandle", "record"]
+      },
+      "observation": {
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
     }
   ],
   "seams": [

@@ -23780,8 +23780,124 @@ validate134.evaluated = {
   dynamicItems: false,
 };
 var v40 = validate135;
-var wrapper4 = { validate: validate136 };
-var pattern68 = new RegExp(".*", "u");
+function validate135(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate135.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.transactionHandle === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "transactionHandle" },
+        message: "must have required property '" + "transactionHandle" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "transactionHandle")) {
+        const err1 = {
+          instancePath,
+          schemaPath: "#/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.transactionHandle !== undefined) {
+      let data0 = data.transactionHandle;
+      if (typeof data0 === "string") {
+        if (func1(data0) < 1) {
+          const err2 = {
+            instancePath: instancePath + "/transactionHandle",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+      } else {
+        const err3 = {
+          instancePath: instancePath + "/transactionHandle",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/handle/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err3];
+        } else {
+          vErrors.push(err3);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err4 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err4];
+    } else {
+      vErrors.push(err4);
+    }
+    errors++;
+  }
+  validate135.errors = vErrors;
+  return errors === 0;
+}
+validate135.evaluated = {
+  props: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v41 = validate136;
+var schema276 = {
+  type: "object",
+  additionalProperties: false,
+  properties: { outcome: { enum: ["committed", "aborted"] } },
+  required: ["outcome"],
+};
 function validate136(
   data,
   {
@@ -23795,6 +23911,13824 @@ function validate136(
   let vErrors = null;
   let errors = 0;
   const evaluated0 = validate136.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.outcome === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "outcome" },
+        message: "must have required property '" + "outcome" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "outcome")) {
+        const err1 = {
+          instancePath,
+          schemaPath: "#/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.outcome !== undefined) {
+      let data0 = data.outcome;
+      if (!(data0 === "committed" || data0 === "aborted")) {
+        const err2 = {
+          instancePath: instancePath + "/outcome",
+          schemaPath: "#/properties/outcome/enum",
+          keyword: "enum",
+          params: { allowedValues: schema276.properties.outcome.enum },
+          message: "must be equal to one of the allowed values",
+        };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err3 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err3];
+    } else {
+      vErrors.push(err3);
+    }
+    errors++;
+  }
+  validate136.errors = vErrors;
+  return errors === 0;
+}
+validate136.evaluated = {
+  props: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v42 = validate137;
+var schema277 = {
+  type: "object",
+  additionalProperties: false,
+  properties: { outcome: { enum: ["returned", "rejected", "unsupported"] } },
+  required: ["outcome"],
+};
+function validate137(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate137.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.outcome === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "outcome" },
+        message: "must have required property '" + "outcome" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "outcome")) {
+        const err1 = {
+          instancePath,
+          schemaPath: "#/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.outcome !== undefined) {
+      let data0 = data.outcome;
+      if (!(
+        data0 === "returned" ||
+        data0 === "rejected" ||
+        data0 === "unsupported"
+      )) {
+        const err2 = {
+          instancePath: instancePath + "/outcome",
+          schemaPath: "#/properties/outcome/enum",
+          keyword: "enum",
+          params: { allowedValues: schema277.properties.outcome.enum },
+          message: "must be equal to one of the allowed values",
+        };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err3 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err3];
+    } else {
+      vErrors.push(err3);
+    }
+    errors++;
+  }
+  validate137.errors = vErrors;
+  return errors === 0;
+}
+validate137.evaluated = {
+  props: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v43 = validate138;
+function validate138(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate138.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (!(typeof data == "number" && !(data % 1) && !isNaN(data))) {
+    const err0 = {
+      instancePath,
+      schemaPath:
+        "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+      keyword: "type",
+      params: { type: "integer" },
+      message: "must be integer",
+    };
+    if (vErrors === null) {
+      vErrors = [err0];
+    } else {
+      vErrors.push(err0);
+    }
+    errors++;
+  }
+  if (typeof data == "number") {
+    if (data > 9007199254740991 || isNaN(data)) {
+      const err1 = {
+        instancePath,
+        schemaPath:
+          "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+        keyword: "maximum",
+        params: { comparison: "<=", limit: 9007199254740991 },
+        message: "must be <= 9007199254740991",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data < -9007199254740991 || isNaN(data)) {
+      const err2 = {
+        instancePath,
+        schemaPath:
+          "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+        keyword: "minimum",
+        params: { comparison: ">=", limit: -9007199254740991 },
+        message: "must be >= -9007199254740991",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  const _errs4 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.outcome === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "outcome" },
+        message: "must have required property '" + "outcome" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "outcome")) {
+        const err4 = {
+          instancePath,
+          schemaPath: "#/anyOf/1/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.outcome !== undefined) {
+      if (data.outcome !== "unsupported") {
+        const err5 = {
+          instancePath: instancePath + "/outcome",
+          schemaPath: "#/anyOf/1/properties/outcome/const",
+          keyword: "const",
+          params: { allowedValue: "unsupported" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err6 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err6];
+    } else {
+      vErrors.push(err6);
+    }
+    errors++;
+  }
+  var _valid0 = _errs4 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  if (!valid0) {
+    const err7 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err7];
+    } else {
+      vErrors.push(err7);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate138.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate138.evaluated = { dynamicProps: true, dynamicItems: false };
+var v44 = validate139;
+function validate139(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate139.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.ok === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "ok" },
+        message: "must have required property '" + "ok" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "ok")) {
+        const err1 = {
+          instancePath,
+          schemaPath: "#/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.ok !== undefined) {
+      if (typeof data.ok !== "boolean") {
+        const err2 = {
+          instancePath: instancePath + "/ok",
+          schemaPath: "#/properties/ok/type",
+          keyword: "type",
+          params: { type: "boolean" },
+          message: "must be boolean",
+        };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err3 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err3];
+    } else {
+      vErrors.push(err3);
+    }
+    errors++;
+  }
+  validate139.errors = vErrors;
+  return errors === 0;
+}
+validate139.evaluated = {
+  props: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v45 = validate140;
+function validate140(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate140.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.releasedArchivedBranchCount === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "releasedArchivedBranchCount" },
+        message:
+          "must have required property '" + "releasedArchivedBranchCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.releasedObjectCount === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "releasedObjectCount" },
+        message: "must have required property '" + "releasedObjectCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.releasedOrderedPathChunkCount === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "releasedOrderedPathChunkCount" },
+        message:
+          "must have required property '" +
+          "releasedOrderedPathChunkCount" +
+          "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.releasedRunCount === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "releasedRunCount" },
+        message: "must have required property '" + "releasedRunCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.releasedTurnCount === undefined) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "releasedTurnCount" },
+        message: "must have required property '" + "releasedTurnCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
+    if (data.releasedTurnNodeCount === undefined) {
+      const err5 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "releasedTurnNodeCount" },
+        message:
+          "must have required property '" + "releasedTurnNodeCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err5];
+      } else {
+        vErrors.push(err5);
+      }
+      errors++;
+    }
+    if (data.releasedTurnTreeCount === undefined) {
+      const err6 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "releasedTurnTreeCount" },
+        message:
+          "must have required property '" + "releasedTurnTreeCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err6];
+      } else {
+        vErrors.push(err6);
+      }
+      errors++;
+    }
+    if (data.retainedObjectCount === undefined) {
+      const err7 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "retainedObjectCount" },
+        message: "must have required property '" + "retainedObjectCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err7];
+      } else {
+        vErrors.push(err7);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "releasedArchivedBranchCount" ||
+        key0 === "releasedObjectCount" ||
+        key0 === "releasedOrderedPathChunkCount" ||
+        key0 === "releasedRunCount" ||
+        key0 === "releasedTurnCount" ||
+        key0 === "releasedTurnNodeCount" ||
+        key0 === "releasedTurnTreeCount" ||
+        key0 === "retainedObjectCount"
+      )) {
+        const err8 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+    }
+    if (data.releasedArchivedBranchCount !== undefined) {
+      let data0 = data.releasedArchivedBranchCount;
+      if (!(typeof data0 == "number" && !(data0 % 1) && !isNaN(data0))) {
+        const err9 = {
+          instancePath: instancePath + "/releasedArchivedBranchCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err9];
+        } else {
+          vErrors.push(err9);
+        }
+        errors++;
+      }
+      if (typeof data0 == "number") {
+        if (data0 > 9007199254740991 || isNaN(data0)) {
+          const err10 = {
+            instancePath: instancePath + "/releasedArchivedBranchCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err10];
+          } else {
+            vErrors.push(err10);
+          }
+          errors++;
+        }
+        if (data0 < -9007199254740991 || isNaN(data0)) {
+          const err11 = {
+            instancePath: instancePath + "/releasedArchivedBranchCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err11];
+          } else {
+            vErrors.push(err11);
+          }
+          errors++;
+        }
+      }
+      if (typeof data0 == "number") {
+        if (data0 < 0 || isNaN(data0)) {
+          const err12 = {
+            instancePath: instancePath + "/releasedArchivedBranchCount",
+            schemaPath:
+              "#/anyOf/0/properties/releasedArchivedBranchCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.releasedObjectCount !== undefined) {
+      let data1 = data.releasedObjectCount;
+      if (!(typeof data1 == "number" && !(data1 % 1) && !isNaN(data1))) {
+        const err13 = {
+          instancePath: instancePath + "/releasedObjectCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err13];
+        } else {
+          vErrors.push(err13);
+        }
+        errors++;
+      }
+      if (typeof data1 == "number") {
+        if (data1 > 9007199254740991 || isNaN(data1)) {
+          const err14 = {
+            instancePath: instancePath + "/releasedObjectCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err14];
+          } else {
+            vErrors.push(err14);
+          }
+          errors++;
+        }
+        if (data1 < -9007199254740991 || isNaN(data1)) {
+          const err15 = {
+            instancePath: instancePath + "/releasedObjectCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err15];
+          } else {
+            vErrors.push(err15);
+          }
+          errors++;
+        }
+      }
+      if (typeof data1 == "number") {
+        if (data1 < 0 || isNaN(data1)) {
+          const err16 = {
+            instancePath: instancePath + "/releasedObjectCount",
+            schemaPath: "#/anyOf/0/properties/releasedObjectCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err16];
+          } else {
+            vErrors.push(err16);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.releasedOrderedPathChunkCount !== undefined) {
+      let data2 = data.releasedOrderedPathChunkCount;
+      if (!(typeof data2 == "number" && !(data2 % 1) && !isNaN(data2))) {
+        const err17 = {
+          instancePath: instancePath + "/releasedOrderedPathChunkCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err17];
+        } else {
+          vErrors.push(err17);
+        }
+        errors++;
+      }
+      if (typeof data2 == "number") {
+        if (data2 > 9007199254740991 || isNaN(data2)) {
+          const err18 = {
+            instancePath: instancePath + "/releasedOrderedPathChunkCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err18];
+          } else {
+            vErrors.push(err18);
+          }
+          errors++;
+        }
+        if (data2 < -9007199254740991 || isNaN(data2)) {
+          const err19 = {
+            instancePath: instancePath + "/releasedOrderedPathChunkCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err19];
+          } else {
+            vErrors.push(err19);
+          }
+          errors++;
+        }
+      }
+      if (typeof data2 == "number") {
+        if (data2 < 0 || isNaN(data2)) {
+          const err20 = {
+            instancePath: instancePath + "/releasedOrderedPathChunkCount",
+            schemaPath:
+              "#/anyOf/0/properties/releasedOrderedPathChunkCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err20];
+          } else {
+            vErrors.push(err20);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.releasedRunCount !== undefined) {
+      let data3 = data.releasedRunCount;
+      if (!(typeof data3 == "number" && !(data3 % 1) && !isNaN(data3))) {
+        const err21 = {
+          instancePath: instancePath + "/releasedRunCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err21];
+        } else {
+          vErrors.push(err21);
+        }
+        errors++;
+      }
+      if (typeof data3 == "number") {
+        if (data3 > 9007199254740991 || isNaN(data3)) {
+          const err22 = {
+            instancePath: instancePath + "/releasedRunCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err22];
+          } else {
+            vErrors.push(err22);
+          }
+          errors++;
+        }
+        if (data3 < -9007199254740991 || isNaN(data3)) {
+          const err23 = {
+            instancePath: instancePath + "/releasedRunCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err23];
+          } else {
+            vErrors.push(err23);
+          }
+          errors++;
+        }
+      }
+      if (typeof data3 == "number") {
+        if (data3 < 0 || isNaN(data3)) {
+          const err24 = {
+            instancePath: instancePath + "/releasedRunCount",
+            schemaPath: "#/anyOf/0/properties/releasedRunCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err24];
+          } else {
+            vErrors.push(err24);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.releasedTurnCount !== undefined) {
+      let data4 = data.releasedTurnCount;
+      if (!(typeof data4 == "number" && !(data4 % 1) && !isNaN(data4))) {
+        const err25 = {
+          instancePath: instancePath + "/releasedTurnCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err25];
+        } else {
+          vErrors.push(err25);
+        }
+        errors++;
+      }
+      if (typeof data4 == "number") {
+        if (data4 > 9007199254740991 || isNaN(data4)) {
+          const err26 = {
+            instancePath: instancePath + "/releasedTurnCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err26];
+          } else {
+            vErrors.push(err26);
+          }
+          errors++;
+        }
+        if (data4 < -9007199254740991 || isNaN(data4)) {
+          const err27 = {
+            instancePath: instancePath + "/releasedTurnCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err27];
+          } else {
+            vErrors.push(err27);
+          }
+          errors++;
+        }
+      }
+      if (typeof data4 == "number") {
+        if (data4 < 0 || isNaN(data4)) {
+          const err28 = {
+            instancePath: instancePath + "/releasedTurnCount",
+            schemaPath: "#/anyOf/0/properties/releasedTurnCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err28];
+          } else {
+            vErrors.push(err28);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.releasedTurnNodeCount !== undefined) {
+      let data5 = data.releasedTurnNodeCount;
+      if (!(typeof data5 == "number" && !(data5 % 1) && !isNaN(data5))) {
+        const err29 = {
+          instancePath: instancePath + "/releasedTurnNodeCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err29];
+        } else {
+          vErrors.push(err29);
+        }
+        errors++;
+      }
+      if (typeof data5 == "number") {
+        if (data5 > 9007199254740991 || isNaN(data5)) {
+          const err30 = {
+            instancePath: instancePath + "/releasedTurnNodeCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err30];
+          } else {
+            vErrors.push(err30);
+          }
+          errors++;
+        }
+        if (data5 < -9007199254740991 || isNaN(data5)) {
+          const err31 = {
+            instancePath: instancePath + "/releasedTurnNodeCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err31];
+          } else {
+            vErrors.push(err31);
+          }
+          errors++;
+        }
+      }
+      if (typeof data5 == "number") {
+        if (data5 < 0 || isNaN(data5)) {
+          const err32 = {
+            instancePath: instancePath + "/releasedTurnNodeCount",
+            schemaPath: "#/anyOf/0/properties/releasedTurnNodeCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err32];
+          } else {
+            vErrors.push(err32);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.releasedTurnTreeCount !== undefined) {
+      let data6 = data.releasedTurnTreeCount;
+      if (!(typeof data6 == "number" && !(data6 % 1) && !isNaN(data6))) {
+        const err33 = {
+          instancePath: instancePath + "/releasedTurnTreeCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err33];
+        } else {
+          vErrors.push(err33);
+        }
+        errors++;
+      }
+      if (typeof data6 == "number") {
+        if (data6 > 9007199254740991 || isNaN(data6)) {
+          const err34 = {
+            instancePath: instancePath + "/releasedTurnTreeCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err34];
+          } else {
+            vErrors.push(err34);
+          }
+          errors++;
+        }
+        if (data6 < -9007199254740991 || isNaN(data6)) {
+          const err35 = {
+            instancePath: instancePath + "/releasedTurnTreeCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err35];
+          } else {
+            vErrors.push(err35);
+          }
+          errors++;
+        }
+      }
+      if (typeof data6 == "number") {
+        if (data6 < 0 || isNaN(data6)) {
+          const err36 = {
+            instancePath: instancePath + "/releasedTurnTreeCount",
+            schemaPath: "#/anyOf/0/properties/releasedTurnTreeCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err36];
+          } else {
+            vErrors.push(err36);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.retainedObjectCount !== undefined) {
+      let data7 = data.retainedObjectCount;
+      if (!(typeof data7 == "number" && !(data7 % 1) && !isNaN(data7))) {
+        const err37 = {
+          instancePath: instancePath + "/retainedObjectCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err37];
+        } else {
+          vErrors.push(err37);
+        }
+        errors++;
+      }
+      if (typeof data7 == "number") {
+        if (data7 > 9007199254740991 || isNaN(data7)) {
+          const err38 = {
+            instancePath: instancePath + "/retainedObjectCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err38];
+          } else {
+            vErrors.push(err38);
+          }
+          errors++;
+        }
+        if (data7 < -9007199254740991 || isNaN(data7)) {
+          const err39 = {
+            instancePath: instancePath + "/retainedObjectCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err39];
+          } else {
+            vErrors.push(err39);
+          }
+          errors++;
+        }
+      }
+      if (typeof data7 == "number") {
+        if (data7 < 0 || isNaN(data7)) {
+          const err40 = {
+            instancePath: instancePath + "/retainedObjectCount",
+            schemaPath: "#/anyOf/0/properties/retainedObjectCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err40];
+          } else {
+            vErrors.push(err40);
+          }
+          errors++;
+        }
+      }
+    }
+  } else {
+    const err41 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err41];
+    } else {
+      vErrors.push(err41);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs28 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.outcome === undefined) {
+      const err42 = {
+        instancePath,
+        schemaPath: "#/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "outcome" },
+        message: "must have required property '" + "outcome" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err42];
+      } else {
+        vErrors.push(err42);
+      }
+      errors++;
+    }
+    for (const key1 in data) {
+      if (!(key1 === "outcome")) {
+        const err43 = {
+          instancePath,
+          schemaPath: "#/anyOf/1/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key1 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err43];
+        } else {
+          vErrors.push(err43);
+        }
+        errors++;
+      }
+    }
+    if (data.outcome !== undefined) {
+      if (data.outcome !== "unsupported") {
+        const err44 = {
+          instancePath: instancePath + "/outcome",
+          schemaPath: "#/anyOf/1/properties/outcome/const",
+          keyword: "const",
+          params: { allowedValue: "unsupported" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err44];
+        } else {
+          vErrors.push(err44);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err45 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err45];
+    } else {
+      vErrors.push(err45);
+    }
+    errors++;
+  }
+  var _valid0 = _errs28 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    if (props0 !== true) {
+      props0 = true;
+    }
+  }
+  if (!valid0) {
+    const err46 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err46];
+    } else {
+      vErrors.push(err46);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate140.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate140.evaluated = { dynamicProps: true, dynamicItems: false };
+var v46 = validate141;
+var schema290 = {
+  type: "object",
+  additionalProperties: false,
+  properties: { outcome: { enum: ["purged", "unsupported"] } },
+  required: ["outcome"],
+};
+function validate141(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate141.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.outcome === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "outcome" },
+        message: "must have required property '" + "outcome" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "outcome")) {
+        const err1 = {
+          instancePath,
+          schemaPath: "#/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.outcome !== undefined) {
+      let data0 = data.outcome;
+      if (!(data0 === "purged" || data0 === "unsupported")) {
+        const err2 = {
+          instancePath: instancePath + "/outcome",
+          schemaPath: "#/properties/outcome/enum",
+          keyword: "enum",
+          params: { allowedValues: schema290.properties.outcome.enum },
+          message: "must be equal to one of the allowed values",
+        };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err3 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err3];
+    } else {
+      vErrors.push(err3);
+    }
+    errors++;
+  }
+  validate141.errors = vErrors;
+  return errors === 0;
+}
+validate141.evaluated = {
+  props: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v47 = validate142;
+function validate142(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate142.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.byteLength === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "byteLength" },
+        message: "must have required property '" + "byteLength" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.bytes === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "bytes" },
+        message: "must have required property '" + "bytes" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.createdAtMs === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.hash === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "hash" },
+        message: "must have required property '" + "hash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.mediaType === undefined) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "mediaType" },
+        message: "must have required property '" + "mediaType" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "byteLength" ||
+        key0 === "bytes" ||
+        key0 === "createdAtMs" ||
+        key0 === "hash" ||
+        key0 === "mediaType"
+      )) {
+        const err5 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+    }
+    if (data.byteLength !== undefined) {
+      let data0 = data.byteLength;
+      if (!(typeof data0 == "number" && !(data0 % 1) && !isNaN(data0))) {
+        const err6 = {
+          instancePath: instancePath + "/byteLength",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      }
+      if (typeof data0 == "number") {
+        if (data0 > 9007199254740991 || isNaN(data0)) {
+          const err7 = {
+            instancePath: instancePath + "/byteLength",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err7];
+          } else {
+            vErrors.push(err7);
+          }
+          errors++;
+        }
+        if (data0 < -9007199254740991 || isNaN(data0)) {
+          const err8 = {
+            instancePath: instancePath + "/byteLength",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+      }
+      if (typeof data0 == "number") {
+        if (data0 < 0 || isNaN(data0)) {
+          const err9 = {
+            instancePath: instancePath + "/byteLength",
+            schemaPath: "#/anyOf/0/properties/byteLength/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err9];
+          } else {
+            vErrors.push(err9);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.bytes !== undefined) {
+      let data1 = data.bytes;
+      if (data1 && typeof data1 == "object" && !Array.isArray(data1)) {
+        if (data1.$bytes === undefined) {
+          const err10 = {
+            instancePath: instancePath + "/bytes",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err10];
+          } else {
+            vErrors.push(err10);
+          }
+          errors++;
+        }
+        for (const key1 in data1) {
+          if (!(key1 === "$bytes")) {
+            const err11 = {
+              instancePath: instancePath + "/bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err11];
+            } else {
+              vErrors.push(err11);
+            }
+            errors++;
+          }
+        }
+        if (data1.$bytes !== undefined) {
+          let data2 = data1.$bytes;
+          if (typeof data2 === "string") {
+            if (!pattern4.test(data2)) {
+              const err12 = {
+                instancePath: instancePath + "/bytes/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+          } else {
+            const err13 = {
+              instancePath: instancePath + "/bytes/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err13];
+            } else {
+              vErrors.push(err13);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err14 = {
+          instancePath: instancePath + "/bytes",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err14];
+        } else {
+          vErrors.push(err14);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data3 = data.createdAtMs;
+      if (!(typeof data3 == "number" && !(data3 % 1) && !isNaN(data3))) {
+        const err15 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err15];
+        } else {
+          vErrors.push(err15);
+        }
+        errors++;
+      }
+      if (typeof data3 == "number") {
+        if (data3 > 9007199254740991 || isNaN(data3)) {
+          const err16 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err16];
+          } else {
+            vErrors.push(err16);
+          }
+          errors++;
+        }
+        if (data3 < -9007199254740991 || isNaN(data3)) {
+          const err17 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err17];
+          } else {
+            vErrors.push(err17);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.hash !== undefined) {
+      let data4 = data.hash;
+      if (typeof data4 === "string") {
+        if (!pattern6.test(data4)) {
+          const err18 = {
+            instancePath: instancePath + "/hash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err18];
+          } else {
+            vErrors.push(err18);
+          }
+          errors++;
+        }
+      } else {
+        const err19 = {
+          instancePath: instancePath + "/hash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err19];
+        } else {
+          vErrors.push(err19);
+        }
+        errors++;
+      }
+    }
+    if (data.mediaType !== undefined) {
+      if (typeof data.mediaType !== "string") {
+        const err20 = {
+          instancePath: instancePath + "/mediaType",
+          schemaPath: "#/anyOf/0/properties/mediaType/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err20];
+        } else {
+          vErrors.push(err20);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err21 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err21];
+    } else {
+      vErrors.push(err21);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs21 = errors;
+  if (data !== null) {
+    const err22 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err22];
+    } else {
+      vErrors.push(err22);
+    }
+    errors++;
+  }
+  var _valid0 = _errs21 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err23 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err23];
+    } else {
+      vErrors.push(err23);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate142.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate142.evaluated = { dynamicProps: true, dynamicItems: false };
+var v48 = validate143;
+function validate143(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate143.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.createdAtMs === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.schemaCbor === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "schemaCbor" },
+        message: "must have required property '" + "schemaCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.schemaId === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "schemaId" },
+        message: "must have required property '" + "schemaId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "createdAtMs" ||
+        key0 === "schemaCbor" ||
+        key0 === "schemaId"
+      )) {
+        const err3 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err3];
+        } else {
+          vErrors.push(err3);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data0 = data.createdAtMs;
+      if (!(typeof data0 == "number" && !(data0 % 1) && !isNaN(data0))) {
+        const err4 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+      if (typeof data0 == "number") {
+        if (data0 > 9007199254740991 || isNaN(data0)) {
+          const err5 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err5];
+          } else {
+            vErrors.push(err5);
+          }
+          errors++;
+        }
+        if (data0 < -9007199254740991 || isNaN(data0)) {
+          const err6 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.schemaCbor !== undefined) {
+      let data1 = data.schemaCbor;
+      if (data1 && typeof data1 == "object" && !Array.isArray(data1)) {
+        if (data1.$bytes === undefined) {
+          const err7 = {
+            instancePath: instancePath + "/schemaCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err7];
+          } else {
+            vErrors.push(err7);
+          }
+          errors++;
+        }
+        for (const key1 in data1) {
+          if (!(key1 === "$bytes")) {
+            const err8 = {
+              instancePath: instancePath + "/schemaCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err8];
+            } else {
+              vErrors.push(err8);
+            }
+            errors++;
+          }
+        }
+        if (data1.$bytes !== undefined) {
+          let data2 = data1.$bytes;
+          if (typeof data2 === "string") {
+            if (!pattern4.test(data2)) {
+              const err9 = {
+                instancePath: instancePath + "/schemaCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err9];
+              } else {
+                vErrors.push(err9);
+              }
+              errors++;
+            }
+          } else {
+            const err10 = {
+              instancePath: instancePath + "/schemaCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err10];
+            } else {
+              vErrors.push(err10);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err11 = {
+          instancePath: instancePath + "/schemaCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+    }
+    if (data.schemaId !== undefined) {
+      let data3 = data.schemaId;
+      if (typeof data3 === "string") {
+        if (func1(data3) < 1) {
+          const err12 = {
+            instancePath: instancePath + "/schemaId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+      } else {
+        const err13 = {
+          instancePath: instancePath + "/schemaId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err13];
+        } else {
+          vErrors.push(err13);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err14 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err14];
+    } else {
+      vErrors.push(err14);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs16 = errors;
+  if (data !== null) {
+    const err15 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err15];
+    } else {
+      vErrors.push(err15);
+    }
+    errors++;
+  }
+  var _valid0 = _errs16 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err16 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err16];
+    } else {
+      vErrors.push(err16);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate143.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate143.evaluated = { dynamicProps: true, dynamicItems: false };
+var v49 = validate144;
+function validate144(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate144.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.createdAtMs === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.hash === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "hash" },
+        message: "must have required property '" + "hash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.manifestCbor === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "manifestCbor" },
+        message: "must have required property '" + "manifestCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.schemaId === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "schemaId" },
+        message: "must have required property '" + "schemaId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "createdAtMs" ||
+        key0 === "hash" ||
+        key0 === "manifestCbor" ||
+        key0 === "schemaId"
+      )) {
+        const err4 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data0 = data.createdAtMs;
+      if (!(typeof data0 == "number" && !(data0 % 1) && !isNaN(data0))) {
+        const err5 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+      if (typeof data0 == "number") {
+        if (data0 > 9007199254740991 || isNaN(data0)) {
+          const err6 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        if (data0 < -9007199254740991 || isNaN(data0)) {
+          const err7 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err7];
+          } else {
+            vErrors.push(err7);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.hash !== undefined) {
+      let data1 = data.hash;
+      if (typeof data1 === "string") {
+        if (!pattern6.test(data1)) {
+          const err8 = {
+            instancePath: instancePath + "/hash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+      } else {
+        const err9 = {
+          instancePath: instancePath + "/hash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err9];
+        } else {
+          vErrors.push(err9);
+        }
+        errors++;
+      }
+    }
+    if (data.manifestCbor !== undefined) {
+      let data2 = data.manifestCbor;
+      if (data2 && typeof data2 == "object" && !Array.isArray(data2)) {
+        if (data2.$bytes === undefined) {
+          const err10 = {
+            instancePath: instancePath + "/manifestCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err10];
+          } else {
+            vErrors.push(err10);
+          }
+          errors++;
+        }
+        for (const key1 in data2) {
+          if (!(key1 === "$bytes")) {
+            const err11 = {
+              instancePath: instancePath + "/manifestCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err11];
+            } else {
+              vErrors.push(err11);
+            }
+            errors++;
+          }
+        }
+        if (data2.$bytes !== undefined) {
+          let data3 = data2.$bytes;
+          if (typeof data3 === "string") {
+            if (!pattern4.test(data3)) {
+              const err12 = {
+                instancePath: instancePath + "/manifestCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+          } else {
+            const err13 = {
+              instancePath: instancePath + "/manifestCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err13];
+            } else {
+              vErrors.push(err13);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err14 = {
+          instancePath: instancePath + "/manifestCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err14];
+        } else {
+          vErrors.push(err14);
+        }
+        errors++;
+      }
+    }
+    if (data.schemaId !== undefined) {
+      let data4 = data.schemaId;
+      if (typeof data4 === "string") {
+        if (func1(data4) < 1) {
+          const err15 = {
+            instancePath: instancePath + "/schemaId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err15];
+          } else {
+            vErrors.push(err15);
+          }
+          errors++;
+        }
+      } else {
+        const err16 = {
+          instancePath: instancePath + "/schemaId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err16];
+        } else {
+          vErrors.push(err16);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err17 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err17];
+    } else {
+      vErrors.push(err17);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs19 = errors;
+  if (data !== null) {
+    const err18 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err18];
+    } else {
+      vErrors.push(err18);
+    }
+    errors++;
+  }
+  var _valid0 = _errs19 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err19 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err19];
+    } else {
+      vErrors.push(err19);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate144.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate144.evaluated = { dynamicProps: true, dynamicItems: false };
+var v50 = validate145;
+function validate145(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate145.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  const _errs2 = errors;
+  let valid1 = false;
+  const _errs3 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.path === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "path" },
+        message: "must have required property '" + "path" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.turnTreeHash === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "turnTreeHash" },
+        message: "must have required property '" + "turnTreeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.collectionKind === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "collectionKind" },
+        message: "must have required property '" + "collectionKind" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.singleHash === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "singleHash" },
+        message: "must have required property '" + "singleHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "path" ||
+        key0 === "turnTreeHash" ||
+        key0 === "collectionKind" ||
+        key0 === "singleHash"
+      )) {
+        const err4 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.path !== undefined) {
+      let data0 = data.path;
+      if (typeof data0 === "string") {
+        if (func1(data0) < 1) {
+          const err5 = {
+            instancePath: instancePath + "/path",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err5];
+          } else {
+            vErrors.push(err5);
+          }
+          errors++;
+        }
+      } else {
+        const err6 = {
+          instancePath: instancePath + "/path",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      }
+    }
+    if (data.turnTreeHash !== undefined) {
+      let data1 = data.turnTreeHash;
+      if (typeof data1 === "string") {
+        if (!pattern6.test(data1)) {
+          const err7 = {
+            instancePath: instancePath + "/turnTreeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err7];
+          } else {
+            vErrors.push(err7);
+          }
+          errors++;
+        }
+      } else {
+        const err8 = {
+          instancePath: instancePath + "/turnTreeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+    }
+    if (data.collectionKind !== undefined) {
+      if (data.collectionKind !== "single") {
+        const err9 = {
+          instancePath: instancePath + "/collectionKind",
+          schemaPath: "#/anyOf/0/anyOf/0/properties/collectionKind/const",
+          keyword: "const",
+          params: { allowedValue: "single" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err9];
+        } else {
+          vErrors.push(err9);
+        }
+        errors++;
+      }
+    }
+    if (data.singleHash !== undefined) {
+      let data3 = data.singleHash;
+      const _errs14 = errors;
+      let valid5 = false;
+      const _errs15 = errors;
+      if (typeof data3 === "string") {
+        if (!pattern6.test(data3)) {
+          const err10 = {
+            instancePath: instancePath + "/singleHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err10];
+          } else {
+            vErrors.push(err10);
+          }
+          errors++;
+        }
+      } else {
+        const err11 = {
+          instancePath: instancePath + "/singleHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+      var _valid2 = _errs15 === errors;
+      valid5 = valid5 || _valid2;
+      const _errs18 = errors;
+      if (data3 !== null) {
+        const err12 = {
+          instancePath: instancePath + "/singleHash",
+          schemaPath: "#/anyOf/0/anyOf/0/properties/singleHash/anyOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null",
+        };
+        if (vErrors === null) {
+          vErrors = [err12];
+        } else {
+          vErrors.push(err12);
+        }
+        errors++;
+      }
+      var _valid2 = _errs18 === errors;
+      valid5 = valid5 || _valid2;
+      if (!valid5) {
+        const err13 = {
+          instancePath: instancePath + "/singleHash",
+          schemaPath: "#/anyOf/0/anyOf/0/properties/singleHash/anyOf",
+          keyword: "anyOf",
+          params: {},
+          message: "must match a schema in anyOf",
+        };
+        if (vErrors === null) {
+          vErrors = [err13];
+        } else {
+          vErrors.push(err13);
+        }
+        errors++;
+      } else {
+        errors = _errs14;
+        if (vErrors !== null) {
+          if (_errs14) {
+            vErrors.length = _errs14;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+  } else {
+    const err14 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err14];
+    } else {
+      vErrors.push(err14);
+    }
+    errors++;
+  }
+  var _valid1 = _errs3 === errors;
+  valid1 = valid1 || _valid1;
+  if (_valid1) {
+    var props0 = true;
+  }
+  const _errs20 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.path === undefined) {
+      const err15 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "path" },
+        message: "must have required property '" + "path" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err15];
+      } else {
+        vErrors.push(err15);
+      }
+      errors++;
+    }
+    if (data.turnTreeHash === undefined) {
+      const err16 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "turnTreeHash" },
+        message: "must have required property '" + "turnTreeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err16];
+      } else {
+        vErrors.push(err16);
+      }
+      errors++;
+    }
+    if (data.collectionKind === undefined) {
+      const err17 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "collectionKind" },
+        message: "must have required property '" + "collectionKind" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err17];
+      } else {
+        vErrors.push(err17);
+      }
+      errors++;
+    }
+    if (data.orderedEncoding === undefined) {
+      const err18 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "orderedEncoding" },
+        message: "must have required property '" + "orderedEncoding" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err18];
+      } else {
+        vErrors.push(err18);
+      }
+      errors++;
+    }
+    if (data.orderedCount === undefined) {
+      const err19 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "orderedCount" },
+        message: "must have required property '" + "orderedCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err19];
+      } else {
+        vErrors.push(err19);
+      }
+      errors++;
+    }
+    if (data.orderedInlineCbor === undefined) {
+      const err20 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "orderedInlineCbor" },
+        message: "must have required property '" + "orderedInlineCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err20];
+      } else {
+        vErrors.push(err20);
+      }
+      errors++;
+    }
+    for (const key1 in data) {
+      if (!(
+        key1 === "path" ||
+        key1 === "turnTreeHash" ||
+        key1 === "collectionKind" ||
+        key1 === "orderedEncoding" ||
+        key1 === "orderedCount" ||
+        key1 === "orderedInlineCbor"
+      )) {
+        const err21 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/anyOf/1/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key1 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err21];
+        } else {
+          vErrors.push(err21);
+        }
+        errors++;
+      }
+    }
+    if (data.path !== undefined) {
+      let data4 = data.path;
+      if (typeof data4 === "string") {
+        if (func1(data4) < 1) {
+          const err22 = {
+            instancePath: instancePath + "/path",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err22];
+          } else {
+            vErrors.push(err22);
+          }
+          errors++;
+        }
+      } else {
+        const err23 = {
+          instancePath: instancePath + "/path",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err23];
+        } else {
+          vErrors.push(err23);
+        }
+        errors++;
+      }
+    }
+    if (data.turnTreeHash !== undefined) {
+      let data5 = data.turnTreeHash;
+      if (typeof data5 === "string") {
+        if (!pattern6.test(data5)) {
+          const err24 = {
+            instancePath: instancePath + "/turnTreeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err24];
+          } else {
+            vErrors.push(err24);
+          }
+          errors++;
+        }
+      } else {
+        const err25 = {
+          instancePath: instancePath + "/turnTreeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err25];
+        } else {
+          vErrors.push(err25);
+        }
+        errors++;
+      }
+    }
+    if (data.collectionKind !== undefined) {
+      if (data.collectionKind !== "ordered") {
+        const err26 = {
+          instancePath: instancePath + "/collectionKind",
+          schemaPath: "#/anyOf/0/anyOf/1/properties/collectionKind/const",
+          keyword: "const",
+          params: { allowedValue: "ordered" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err26];
+        } else {
+          vErrors.push(err26);
+        }
+        errors++;
+      }
+    }
+    if (data.orderedEncoding !== undefined) {
+      if (data.orderedEncoding !== "flat") {
+        const err27 = {
+          instancePath: instancePath + "/orderedEncoding",
+          schemaPath: "#/anyOf/0/anyOf/1/properties/orderedEncoding/const",
+          keyword: "const",
+          params: { allowedValue: "flat" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err27];
+        } else {
+          vErrors.push(err27);
+        }
+        errors++;
+      }
+    }
+    if (data.orderedCount !== undefined) {
+      let data8 = data.orderedCount;
+      if (!(typeof data8 == "number" && !(data8 % 1) && !isNaN(data8))) {
+        const err28 = {
+          instancePath: instancePath + "/orderedCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err28];
+        } else {
+          vErrors.push(err28);
+        }
+        errors++;
+      }
+      if (typeof data8 == "number") {
+        if (data8 > 9007199254740991 || isNaN(data8)) {
+          const err29 = {
+            instancePath: instancePath + "/orderedCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err29];
+          } else {
+            vErrors.push(err29);
+          }
+          errors++;
+        }
+        if (data8 < -9007199254740991 || isNaN(data8)) {
+          const err30 = {
+            instancePath: instancePath + "/orderedCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err30];
+          } else {
+            vErrors.push(err30);
+          }
+          errors++;
+        }
+      }
+      if (typeof data8 == "number") {
+        if (data8 < 0 || isNaN(data8)) {
+          const err31 = {
+            instancePath: instancePath + "/orderedCount",
+            schemaPath: "#/anyOf/0/anyOf/1/properties/orderedCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err31];
+          } else {
+            vErrors.push(err31);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.orderedInlineCbor !== undefined) {
+      let data9 = data.orderedInlineCbor;
+      if (data9 && typeof data9 == "object" && !Array.isArray(data9)) {
+        if (data9.$bytes === undefined) {
+          const err32 = {
+            instancePath: instancePath + "/orderedInlineCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err32];
+          } else {
+            vErrors.push(err32);
+          }
+          errors++;
+        }
+        for (const key2 in data9) {
+          if (!(key2 === "$bytes")) {
+            const err33 = {
+              instancePath: instancePath + "/orderedInlineCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key2 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err33];
+            } else {
+              vErrors.push(err33);
+            }
+            errors++;
+          }
+        }
+        if (data9.$bytes !== undefined) {
+          let data10 = data9.$bytes;
+          if (typeof data10 === "string") {
+            if (!pattern4.test(data10)) {
+              const err34 = {
+                instancePath: instancePath + "/orderedInlineCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err34];
+              } else {
+                vErrors.push(err34);
+              }
+              errors++;
+            }
+          } else {
+            const err35 = {
+              instancePath: instancePath + "/orderedInlineCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err35];
+            } else {
+              vErrors.push(err35);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err36 = {
+          instancePath: instancePath + "/orderedInlineCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err36];
+        } else {
+          vErrors.push(err36);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err37 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/anyOf/1/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err37];
+    } else {
+      vErrors.push(err37);
+    }
+    errors++;
+  }
+  var _valid1 = _errs20 === errors;
+  valid1 = valid1 || _valid1;
+  if (_valid1) {
+    if (props0 !== true) {
+      props0 = true;
+    }
+  }
+  const _errs40 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.path === undefined) {
+      const err38 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/2/required",
+        keyword: "required",
+        params: { missingProperty: "path" },
+        message: "must have required property '" + "path" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err38];
+      } else {
+        vErrors.push(err38);
+      }
+      errors++;
+    }
+    if (data.turnTreeHash === undefined) {
+      const err39 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/2/required",
+        keyword: "required",
+        params: { missingProperty: "turnTreeHash" },
+        message: "must have required property '" + "turnTreeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err39];
+      } else {
+        vErrors.push(err39);
+      }
+      errors++;
+    }
+    if (data.collectionKind === undefined) {
+      const err40 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/2/required",
+        keyword: "required",
+        params: { missingProperty: "collectionKind" },
+        message: "must have required property '" + "collectionKind" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err40];
+      } else {
+        vErrors.push(err40);
+      }
+      errors++;
+    }
+    if (data.orderedEncoding === undefined) {
+      const err41 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/2/required",
+        keyword: "required",
+        params: { missingProperty: "orderedEncoding" },
+        message: "must have required property '" + "orderedEncoding" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err41];
+      } else {
+        vErrors.push(err41);
+      }
+      errors++;
+    }
+    if (data.orderedCount === undefined) {
+      const err42 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/2/required",
+        keyword: "required",
+        params: { missingProperty: "orderedCount" },
+        message: "must have required property '" + "orderedCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err42];
+      } else {
+        vErrors.push(err42);
+      }
+      errors++;
+    }
+    if (data.orderedChunkListCbor === undefined) {
+      const err43 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/2/required",
+        keyword: "required",
+        params: { missingProperty: "orderedChunkListCbor" },
+        message: "must have required property '" + "orderedChunkListCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err43];
+      } else {
+        vErrors.push(err43);
+      }
+      errors++;
+    }
+    for (const key3 in data) {
+      if (!(
+        key3 === "path" ||
+        key3 === "turnTreeHash" ||
+        key3 === "collectionKind" ||
+        key3 === "orderedEncoding" ||
+        key3 === "orderedCount" ||
+        key3 === "orderedChunkListCbor"
+      )) {
+        const err44 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/anyOf/2/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key3 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err44];
+        } else {
+          vErrors.push(err44);
+        }
+        errors++;
+      }
+    }
+    if (data.path !== undefined) {
+      let data11 = data.path;
+      if (typeof data11 === "string") {
+        if (func1(data11) < 1) {
+          const err45 = {
+            instancePath: instancePath + "/path",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err45];
+          } else {
+            vErrors.push(err45);
+          }
+          errors++;
+        }
+      } else {
+        const err46 = {
+          instancePath: instancePath + "/path",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err46];
+        } else {
+          vErrors.push(err46);
+        }
+        errors++;
+      }
+    }
+    if (data.turnTreeHash !== undefined) {
+      let data12 = data.turnTreeHash;
+      if (typeof data12 === "string") {
+        if (!pattern6.test(data12)) {
+          const err47 = {
+            instancePath: instancePath + "/turnTreeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err47];
+          } else {
+            vErrors.push(err47);
+          }
+          errors++;
+        }
+      } else {
+        const err48 = {
+          instancePath: instancePath + "/turnTreeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err48];
+        } else {
+          vErrors.push(err48);
+        }
+        errors++;
+      }
+    }
+    if (data.collectionKind !== undefined) {
+      if (data.collectionKind !== "ordered") {
+        const err49 = {
+          instancePath: instancePath + "/collectionKind",
+          schemaPath: "#/anyOf/0/anyOf/2/properties/collectionKind/const",
+          keyword: "const",
+          params: { allowedValue: "ordered" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err49];
+        } else {
+          vErrors.push(err49);
+        }
+        errors++;
+      }
+    }
+    if (data.orderedEncoding !== undefined) {
+      if (data.orderedEncoding !== "chunked") {
+        const err50 = {
+          instancePath: instancePath + "/orderedEncoding",
+          schemaPath: "#/anyOf/0/anyOf/2/properties/orderedEncoding/const",
+          keyword: "const",
+          params: { allowedValue: "chunked" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err50];
+        } else {
+          vErrors.push(err50);
+        }
+        errors++;
+      }
+    }
+    if (data.orderedCount !== undefined) {
+      let data15 = data.orderedCount;
+      if (!(typeof data15 == "number" && !(data15 % 1) && !isNaN(data15))) {
+        const err51 = {
+          instancePath: instancePath + "/orderedCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err51];
+        } else {
+          vErrors.push(err51);
+        }
+        errors++;
+      }
+      if (typeof data15 == "number") {
+        if (data15 > 9007199254740991 || isNaN(data15)) {
+          const err52 = {
+            instancePath: instancePath + "/orderedCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err52];
+          } else {
+            vErrors.push(err52);
+          }
+          errors++;
+        }
+        if (data15 < -9007199254740991 || isNaN(data15)) {
+          const err53 = {
+            instancePath: instancePath + "/orderedCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err53];
+          } else {
+            vErrors.push(err53);
+          }
+          errors++;
+        }
+      }
+      if (typeof data15 == "number") {
+        if (data15 < 0 || isNaN(data15)) {
+          const err54 = {
+            instancePath: instancePath + "/orderedCount",
+            schemaPath: "#/anyOf/0/anyOf/2/properties/orderedCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err54];
+          } else {
+            vErrors.push(err54);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.orderedChunkListCbor !== undefined) {
+      let data16 = data.orderedChunkListCbor;
+      if (data16 && typeof data16 == "object" && !Array.isArray(data16)) {
+        if (data16.$bytes === undefined) {
+          const err55 = {
+            instancePath: instancePath + "/orderedChunkListCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err55];
+          } else {
+            vErrors.push(err55);
+          }
+          errors++;
+        }
+        for (const key4 in data16) {
+          if (!(key4 === "$bytes")) {
+            const err56 = {
+              instancePath: instancePath + "/orderedChunkListCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key4 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err56];
+            } else {
+              vErrors.push(err56);
+            }
+            errors++;
+          }
+        }
+        if (data16.$bytes !== undefined) {
+          let data17 = data16.$bytes;
+          if (typeof data17 === "string") {
+            if (!pattern4.test(data17)) {
+              const err57 = {
+                instancePath: instancePath + "/orderedChunkListCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err57];
+              } else {
+                vErrors.push(err57);
+              }
+              errors++;
+            }
+          } else {
+            const err58 = {
+              instancePath: instancePath + "/orderedChunkListCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err58];
+            } else {
+              vErrors.push(err58);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err59 = {
+          instancePath: instancePath + "/orderedChunkListCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err59];
+        } else {
+          vErrors.push(err59);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err60 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/anyOf/2/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err60];
+    } else {
+      vErrors.push(err60);
+    }
+    errors++;
+  }
+  var _valid1 = _errs40 === errors;
+  valid1 = valid1 || _valid1;
+  if (_valid1) {
+    if (props0 !== true) {
+      props0 = true;
+    }
+  }
+  if (!valid1) {
+    const err61 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err61];
+    } else {
+      vErrors.push(err61);
+    }
+    errors++;
+  } else {
+    errors = _errs2;
+    if (vErrors !== null) {
+      if (_errs2) {
+        vErrors.length = _errs2;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  const _errs60 = errors;
+  if (data !== null) {
+    const err62 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err62];
+    } else {
+      vErrors.push(err62);
+    }
+    errors++;
+  }
+  var _valid0 = _errs60 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err63 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err63];
+    } else {
+      vErrors.push(err63);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate145.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate145.evaluated = { dynamicProps: true, dynamicItems: false };
+var v51 = validate146;
+function validate146(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate146.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (Array.isArray(data)) {
+    const len0 = data.length;
+    for (let i0 = 0; i0 < len0; i0++) {
+      let data0 = data[i0];
+      const _errs2 = errors;
+      let valid2 = false;
+      const _errs3 = errors;
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.path === undefined) {
+          const err0 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "path" },
+            message: "must have required property '" + "path" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data0.turnTreeHash === undefined) {
+          const err1 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "turnTreeHash" },
+            message: "must have required property '" + "turnTreeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data0.collectionKind === undefined) {
+          const err2 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "collectionKind" },
+            message: "must have required property '" + "collectionKind" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data0.singleHash === undefined) {
+          const err3 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "singleHash" },
+            message: "must have required property '" + "singleHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err3];
+          } else {
+            vErrors.push(err3);
+          }
+          errors++;
+        }
+        for (const key0 in data0) {
+          if (!(
+            key0 === "path" ||
+            key0 === "turnTreeHash" ||
+            key0 === "collectionKind" ||
+            key0 === "singleHash"
+          )) {
+            const err4 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/anyOf/0/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key0 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err4];
+            } else {
+              vErrors.push(err4);
+            }
+            errors++;
+          }
+        }
+        if (data0.path !== undefined) {
+          let data1 = data0.path;
+          if (typeof data1 === "string") {
+            if (func1(data1) < 1) {
+              const err5 = {
+                instancePath: instancePath + "/" + i0 + "/path",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err5];
+              } else {
+                vErrors.push(err5);
+              }
+              errors++;
+            }
+          } else {
+            const err6 = {
+              instancePath: instancePath + "/" + i0 + "/path",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err6];
+            } else {
+              vErrors.push(err6);
+            }
+            errors++;
+          }
+        }
+        if (data0.turnTreeHash !== undefined) {
+          let data2 = data0.turnTreeHash;
+          if (typeof data2 === "string") {
+            if (!pattern6.test(data2)) {
+              const err7 = {
+                instancePath: instancePath + "/" + i0 + "/turnTreeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err7];
+              } else {
+                vErrors.push(err7);
+              }
+              errors++;
+            }
+          } else {
+            const err8 = {
+              instancePath: instancePath + "/" + i0 + "/turnTreeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err8];
+            } else {
+              vErrors.push(err8);
+            }
+            errors++;
+          }
+        }
+        if (data0.collectionKind !== undefined) {
+          if (data0.collectionKind !== "single") {
+            const err9 = {
+              instancePath: instancePath + "/" + i0 + "/collectionKind",
+              schemaPath: "#/items/anyOf/0/properties/collectionKind/const",
+              keyword: "const",
+              params: { allowedValue: "single" },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err9];
+            } else {
+              vErrors.push(err9);
+            }
+            errors++;
+          }
+        }
+        if (data0.singleHash !== undefined) {
+          let data4 = data0.singleHash;
+          const _errs14 = errors;
+          let valid6 = false;
+          const _errs15 = errors;
+          if (typeof data4 === "string") {
+            if (!pattern6.test(data4)) {
+              const err10 = {
+                instancePath: instancePath + "/" + i0 + "/singleHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err10];
+              } else {
+                vErrors.push(err10);
+              }
+              errors++;
+            }
+          } else {
+            const err11 = {
+              instancePath: instancePath + "/" + i0 + "/singleHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err11];
+            } else {
+              vErrors.push(err11);
+            }
+            errors++;
+          }
+          var _valid1 = _errs15 === errors;
+          valid6 = valid6 || _valid1;
+          const _errs18 = errors;
+          if (data4 !== null) {
+            const err12 = {
+              instancePath: instancePath + "/" + i0 + "/singleHash",
+              schemaPath: "#/items/anyOf/0/properties/singleHash/anyOf/1/type",
+              keyword: "type",
+              params: { type: "null" },
+              message: "must be null",
+            };
+            if (vErrors === null) {
+              vErrors = [err12];
+            } else {
+              vErrors.push(err12);
+            }
+            errors++;
+          }
+          var _valid1 = _errs18 === errors;
+          valid6 = valid6 || _valid1;
+          if (!valid6) {
+            const err13 = {
+              instancePath: instancePath + "/" + i0 + "/singleHash",
+              schemaPath: "#/items/anyOf/0/properties/singleHash/anyOf",
+              keyword: "anyOf",
+              params: {},
+              message: "must match a schema in anyOf",
+            };
+            if (vErrors === null) {
+              vErrors = [err13];
+            } else {
+              vErrors.push(err13);
+            }
+            errors++;
+          } else {
+            errors = _errs14;
+            if (vErrors !== null) {
+              if (_errs14) {
+                vErrors.length = _errs14;
+              } else {
+                vErrors = null;
+              }
+            }
+          }
+        }
+      } else {
+        const err14 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/anyOf/0/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err14];
+        } else {
+          vErrors.push(err14);
+        }
+        errors++;
+      }
+      var _valid0 = _errs3 === errors;
+      valid2 = valid2 || _valid0;
+      if (_valid0) {
+        var props0 = true;
+      }
+      const _errs20 = errors;
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.path === undefined) {
+          const err15 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "path" },
+            message: "must have required property '" + "path" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err15];
+          } else {
+            vErrors.push(err15);
+          }
+          errors++;
+        }
+        if (data0.turnTreeHash === undefined) {
+          const err16 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "turnTreeHash" },
+            message: "must have required property '" + "turnTreeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err16];
+          } else {
+            vErrors.push(err16);
+          }
+          errors++;
+        }
+        if (data0.collectionKind === undefined) {
+          const err17 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "collectionKind" },
+            message: "must have required property '" + "collectionKind" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err17];
+          } else {
+            vErrors.push(err17);
+          }
+          errors++;
+        }
+        if (data0.orderedEncoding === undefined) {
+          const err18 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "orderedEncoding" },
+            message: "must have required property '" + "orderedEncoding" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err18];
+          } else {
+            vErrors.push(err18);
+          }
+          errors++;
+        }
+        if (data0.orderedCount === undefined) {
+          const err19 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "orderedCount" },
+            message: "must have required property '" + "orderedCount" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err19];
+          } else {
+            vErrors.push(err19);
+          }
+          errors++;
+        }
+        if (data0.orderedInlineCbor === undefined) {
+          const err20 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "orderedInlineCbor" },
+            message:
+              "must have required property '" + "orderedInlineCbor" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err20];
+          } else {
+            vErrors.push(err20);
+          }
+          errors++;
+        }
+        for (const key1 in data0) {
+          if (!(
+            key1 === "path" ||
+            key1 === "turnTreeHash" ||
+            key1 === "collectionKind" ||
+            key1 === "orderedEncoding" ||
+            key1 === "orderedCount" ||
+            key1 === "orderedInlineCbor"
+          )) {
+            const err21 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/anyOf/1/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err21];
+            } else {
+              vErrors.push(err21);
+            }
+            errors++;
+          }
+        }
+        if (data0.path !== undefined) {
+          let data5 = data0.path;
+          if (typeof data5 === "string") {
+            if (func1(data5) < 1) {
+              const err22 = {
+                instancePath: instancePath + "/" + i0 + "/path",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err22];
+              } else {
+                vErrors.push(err22);
+              }
+              errors++;
+            }
+          } else {
+            const err23 = {
+              instancePath: instancePath + "/" + i0 + "/path",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err23];
+            } else {
+              vErrors.push(err23);
+            }
+            errors++;
+          }
+        }
+        if (data0.turnTreeHash !== undefined) {
+          let data6 = data0.turnTreeHash;
+          if (typeof data6 === "string") {
+            if (!pattern6.test(data6)) {
+              const err24 = {
+                instancePath: instancePath + "/" + i0 + "/turnTreeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err24];
+              } else {
+                vErrors.push(err24);
+              }
+              errors++;
+            }
+          } else {
+            const err25 = {
+              instancePath: instancePath + "/" + i0 + "/turnTreeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err25];
+            } else {
+              vErrors.push(err25);
+            }
+            errors++;
+          }
+        }
+        if (data0.collectionKind !== undefined) {
+          if (data0.collectionKind !== "ordered") {
+            const err26 = {
+              instancePath: instancePath + "/" + i0 + "/collectionKind",
+              schemaPath: "#/items/anyOf/1/properties/collectionKind/const",
+              keyword: "const",
+              params: { allowedValue: "ordered" },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err26];
+            } else {
+              vErrors.push(err26);
+            }
+            errors++;
+          }
+        }
+        if (data0.orderedEncoding !== undefined) {
+          if (data0.orderedEncoding !== "flat") {
+            const err27 = {
+              instancePath: instancePath + "/" + i0 + "/orderedEncoding",
+              schemaPath: "#/items/anyOf/1/properties/orderedEncoding/const",
+              keyword: "const",
+              params: { allowedValue: "flat" },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err27];
+            } else {
+              vErrors.push(err27);
+            }
+            errors++;
+          }
+        }
+        if (data0.orderedCount !== undefined) {
+          let data9 = data0.orderedCount;
+          if (!(typeof data9 == "number" && !(data9 % 1) && !isNaN(data9))) {
+            const err28 = {
+              instancePath: instancePath + "/" + i0 + "/orderedCount",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err28];
+            } else {
+              vErrors.push(err28);
+            }
+            errors++;
+          }
+          if (typeof data9 == "number") {
+            if (data9 > 9007199254740991 || isNaN(data9)) {
+              const err29 = {
+                instancePath: instancePath + "/" + i0 + "/orderedCount",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err29];
+              } else {
+                vErrors.push(err29);
+              }
+              errors++;
+            }
+            if (data9 < -9007199254740991 || isNaN(data9)) {
+              const err30 = {
+                instancePath: instancePath + "/" + i0 + "/orderedCount",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err30];
+              } else {
+                vErrors.push(err30);
+              }
+              errors++;
+            }
+          }
+          if (typeof data9 == "number") {
+            if (data9 < 0 || isNaN(data9)) {
+              const err31 = {
+                instancePath: instancePath + "/" + i0 + "/orderedCount",
+                schemaPath: "#/items/anyOf/1/properties/orderedCount/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: 0 },
+                message: "must be >= 0",
+              };
+              if (vErrors === null) {
+                vErrors = [err31];
+              } else {
+                vErrors.push(err31);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.orderedInlineCbor !== undefined) {
+          let data10 = data0.orderedInlineCbor;
+          if (data10 && typeof data10 == "object" && !Array.isArray(data10)) {
+            if (data10.$bytes === undefined) {
+              const err32 = {
+                instancePath: instancePath + "/" + i0 + "/orderedInlineCbor",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+                keyword: "required",
+                params: { missingProperty: "$bytes" },
+                message: "must have required property '" + "$bytes" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err32];
+              } else {
+                vErrors.push(err32);
+              }
+              errors++;
+            }
+            for (const key2 in data10) {
+              if (!(key2 === "$bytes")) {
+                const err33 = {
+                  instancePath: instancePath + "/" + i0 + "/orderedInlineCbor",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key2 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err33];
+                } else {
+                  vErrors.push(err33);
+                }
+                errors++;
+              }
+            }
+            if (data10.$bytes !== undefined) {
+              let data11 = data10.$bytes;
+              if (typeof data11 === "string") {
+                if (!pattern4.test(data11)) {
+                  const err34 = {
+                    instancePath:
+                      instancePath + "/" + i0 + "/orderedInlineCbor/$bytes",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                    message:
+                      'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err34];
+                  } else {
+                    vErrors.push(err34);
+                  }
+                  errors++;
+                }
+              } else {
+                const err35 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/orderedInlineCbor/$bytes",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err35];
+                } else {
+                  vErrors.push(err35);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err36 = {
+              instancePath: instancePath + "/" + i0 + "/orderedInlineCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err36];
+            } else {
+              vErrors.push(err36);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err37 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/anyOf/1/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err37];
+        } else {
+          vErrors.push(err37);
+        }
+        errors++;
+      }
+      var _valid0 = _errs20 === errors;
+      valid2 = valid2 || _valid0;
+      if (_valid0) {
+        if (props0 !== true) {
+          props0 = true;
+        }
+      }
+      const _errs40 = errors;
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.path === undefined) {
+          const err38 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/2/required",
+            keyword: "required",
+            params: { missingProperty: "path" },
+            message: "must have required property '" + "path" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err38];
+          } else {
+            vErrors.push(err38);
+          }
+          errors++;
+        }
+        if (data0.turnTreeHash === undefined) {
+          const err39 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/2/required",
+            keyword: "required",
+            params: { missingProperty: "turnTreeHash" },
+            message: "must have required property '" + "turnTreeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err39];
+          } else {
+            vErrors.push(err39);
+          }
+          errors++;
+        }
+        if (data0.collectionKind === undefined) {
+          const err40 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/2/required",
+            keyword: "required",
+            params: { missingProperty: "collectionKind" },
+            message: "must have required property '" + "collectionKind" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err40];
+          } else {
+            vErrors.push(err40);
+          }
+          errors++;
+        }
+        if (data0.orderedEncoding === undefined) {
+          const err41 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/2/required",
+            keyword: "required",
+            params: { missingProperty: "orderedEncoding" },
+            message: "must have required property '" + "orderedEncoding" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err41];
+          } else {
+            vErrors.push(err41);
+          }
+          errors++;
+        }
+        if (data0.orderedCount === undefined) {
+          const err42 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/2/required",
+            keyword: "required",
+            params: { missingProperty: "orderedCount" },
+            message: "must have required property '" + "orderedCount" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err42];
+          } else {
+            vErrors.push(err42);
+          }
+          errors++;
+        }
+        if (data0.orderedChunkListCbor === undefined) {
+          const err43 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/2/required",
+            keyword: "required",
+            params: { missingProperty: "orderedChunkListCbor" },
+            message:
+              "must have required property '" + "orderedChunkListCbor" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err43];
+          } else {
+            vErrors.push(err43);
+          }
+          errors++;
+        }
+        for (const key3 in data0) {
+          if (!(
+            key3 === "path" ||
+            key3 === "turnTreeHash" ||
+            key3 === "collectionKind" ||
+            key3 === "orderedEncoding" ||
+            key3 === "orderedCount" ||
+            key3 === "orderedChunkListCbor"
+          )) {
+            const err44 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/anyOf/2/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key3 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err44];
+            } else {
+              vErrors.push(err44);
+            }
+            errors++;
+          }
+        }
+        if (data0.path !== undefined) {
+          let data12 = data0.path;
+          if (typeof data12 === "string") {
+            if (func1(data12) < 1) {
+              const err45 = {
+                instancePath: instancePath + "/" + i0 + "/path",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err45];
+              } else {
+                vErrors.push(err45);
+              }
+              errors++;
+            }
+          } else {
+            const err46 = {
+              instancePath: instancePath + "/" + i0 + "/path",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err46];
+            } else {
+              vErrors.push(err46);
+            }
+            errors++;
+          }
+        }
+        if (data0.turnTreeHash !== undefined) {
+          let data13 = data0.turnTreeHash;
+          if (typeof data13 === "string") {
+            if (!pattern6.test(data13)) {
+              const err47 = {
+                instancePath: instancePath + "/" + i0 + "/turnTreeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err47];
+              } else {
+                vErrors.push(err47);
+              }
+              errors++;
+            }
+          } else {
+            const err48 = {
+              instancePath: instancePath + "/" + i0 + "/turnTreeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err48];
+            } else {
+              vErrors.push(err48);
+            }
+            errors++;
+          }
+        }
+        if (data0.collectionKind !== undefined) {
+          if (data0.collectionKind !== "ordered") {
+            const err49 = {
+              instancePath: instancePath + "/" + i0 + "/collectionKind",
+              schemaPath: "#/items/anyOf/2/properties/collectionKind/const",
+              keyword: "const",
+              params: { allowedValue: "ordered" },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err49];
+            } else {
+              vErrors.push(err49);
+            }
+            errors++;
+          }
+        }
+        if (data0.orderedEncoding !== undefined) {
+          if (data0.orderedEncoding !== "chunked") {
+            const err50 = {
+              instancePath: instancePath + "/" + i0 + "/orderedEncoding",
+              schemaPath: "#/items/anyOf/2/properties/orderedEncoding/const",
+              keyword: "const",
+              params: { allowedValue: "chunked" },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err50];
+            } else {
+              vErrors.push(err50);
+            }
+            errors++;
+          }
+        }
+        if (data0.orderedCount !== undefined) {
+          let data16 = data0.orderedCount;
+          if (!(typeof data16 == "number" && !(data16 % 1) && !isNaN(data16))) {
+            const err51 = {
+              instancePath: instancePath + "/" + i0 + "/orderedCount",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err51];
+            } else {
+              vErrors.push(err51);
+            }
+            errors++;
+          }
+          if (typeof data16 == "number") {
+            if (data16 > 9007199254740991 || isNaN(data16)) {
+              const err52 = {
+                instancePath: instancePath + "/" + i0 + "/orderedCount",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err52];
+              } else {
+                vErrors.push(err52);
+              }
+              errors++;
+            }
+            if (data16 < -9007199254740991 || isNaN(data16)) {
+              const err53 = {
+                instancePath: instancePath + "/" + i0 + "/orderedCount",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err53];
+              } else {
+                vErrors.push(err53);
+              }
+              errors++;
+            }
+          }
+          if (typeof data16 == "number") {
+            if (data16 < 0 || isNaN(data16)) {
+              const err54 = {
+                instancePath: instancePath + "/" + i0 + "/orderedCount",
+                schemaPath: "#/items/anyOf/2/properties/orderedCount/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: 0 },
+                message: "must be >= 0",
+              };
+              if (vErrors === null) {
+                vErrors = [err54];
+              } else {
+                vErrors.push(err54);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.orderedChunkListCbor !== undefined) {
+          let data17 = data0.orderedChunkListCbor;
+          if (data17 && typeof data17 == "object" && !Array.isArray(data17)) {
+            if (data17.$bytes === undefined) {
+              const err55 = {
+                instancePath: instancePath + "/" + i0 + "/orderedChunkListCbor",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+                keyword: "required",
+                params: { missingProperty: "$bytes" },
+                message: "must have required property '" + "$bytes" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err55];
+              } else {
+                vErrors.push(err55);
+              }
+              errors++;
+            }
+            for (const key4 in data17) {
+              if (!(key4 === "$bytes")) {
+                const err56 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/orderedChunkListCbor",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key4 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err56];
+                } else {
+                  vErrors.push(err56);
+                }
+                errors++;
+              }
+            }
+            if (data17.$bytes !== undefined) {
+              let data18 = data17.$bytes;
+              if (typeof data18 === "string") {
+                if (!pattern4.test(data18)) {
+                  const err57 = {
+                    instancePath:
+                      instancePath + "/" + i0 + "/orderedChunkListCbor/$bytes",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                    message:
+                      'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err57];
+                  } else {
+                    vErrors.push(err57);
+                  }
+                  errors++;
+                }
+              } else {
+                const err58 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/orderedChunkListCbor/$bytes",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err58];
+                } else {
+                  vErrors.push(err58);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err59 = {
+              instancePath: instancePath + "/" + i0 + "/orderedChunkListCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err59];
+            } else {
+              vErrors.push(err59);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err60 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/anyOf/2/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err60];
+        } else {
+          vErrors.push(err60);
+        }
+        errors++;
+      }
+      var _valid0 = _errs40 === errors;
+      valid2 = valid2 || _valid0;
+      if (_valid0) {
+        if (props0 !== true) {
+          props0 = true;
+        }
+      }
+      if (!valid2) {
+        const err61 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/anyOf",
+          keyword: "anyOf",
+          params: {},
+          message: "must match a schema in anyOf",
+        };
+        if (vErrors === null) {
+          vErrors = [err61];
+        } else {
+          vErrors.push(err61);
+        }
+        errors++;
+      } else {
+        errors = _errs2;
+        if (vErrors !== null) {
+          if (_errs2) {
+            vErrors.length = _errs2;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+  } else {
+    const err62 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "array" },
+      message: "must be array",
+    };
+    if (vErrors === null) {
+      vErrors = [err62];
+    } else {
+      vErrors.push(err62);
+    }
+    errors++;
+  }
+  validate146.errors = vErrors;
+  return errors === 0;
+}
+validate146.evaluated = {
+  items: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v52 = validate147;
+function validate147(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate147.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.chunkHash === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "chunkHash" },
+        message: "must have required property '" + "chunkHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.createdAtMs === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.itemCount === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "itemCount" },
+        message: "must have required property '" + "itemCount" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.itemsCbor === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "itemsCbor" },
+        message: "must have required property '" + "itemsCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "chunkHash" ||
+        key0 === "createdAtMs" ||
+        key0 === "itemCount" ||
+        key0 === "itemsCbor"
+      )) {
+        const err4 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.chunkHash !== undefined) {
+      let data0 = data.chunkHash;
+      if (typeof data0 === "string") {
+        if (!pattern6.test(data0)) {
+          const err5 = {
+            instancePath: instancePath + "/chunkHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err5];
+          } else {
+            vErrors.push(err5);
+          }
+          errors++;
+        }
+      } else {
+        const err6 = {
+          instancePath: instancePath + "/chunkHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data1 = data.createdAtMs;
+      if (!(typeof data1 == "number" && !(data1 % 1) && !isNaN(data1))) {
+        const err7 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err7];
+        } else {
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+      if (typeof data1 == "number") {
+        if (data1 > 9007199254740991 || isNaN(data1)) {
+          const err8 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+        if (data1 < -9007199254740991 || isNaN(data1)) {
+          const err9 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err9];
+          } else {
+            vErrors.push(err9);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.itemCount !== undefined) {
+      let data2 = data.itemCount;
+      if (!(typeof data2 == "number" && !(data2 % 1) && !isNaN(data2))) {
+        const err10 = {
+          instancePath: instancePath + "/itemCount",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
+        }
+        errors++;
+      }
+      if (typeof data2 == "number") {
+        if (data2 > 9007199254740991 || isNaN(data2)) {
+          const err11 = {
+            instancePath: instancePath + "/itemCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err11];
+          } else {
+            vErrors.push(err11);
+          }
+          errors++;
+        }
+        if (data2 < -9007199254740991 || isNaN(data2)) {
+          const err12 = {
+            instancePath: instancePath + "/itemCount",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+      }
+      if (typeof data2 == "number") {
+        if (data2 < 0 || isNaN(data2)) {
+          const err13 = {
+            instancePath: instancePath + "/itemCount",
+            schemaPath: "#/anyOf/0/properties/itemCount/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err13];
+          } else {
+            vErrors.push(err13);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.itemsCbor !== undefined) {
+      let data3 = data.itemsCbor;
+      if (data3 && typeof data3 == "object" && !Array.isArray(data3)) {
+        if (data3.$bytes === undefined) {
+          const err14 = {
+            instancePath: instancePath + "/itemsCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err14];
+          } else {
+            vErrors.push(err14);
+          }
+          errors++;
+        }
+        for (const key1 in data3) {
+          if (!(key1 === "$bytes")) {
+            const err15 = {
+              instancePath: instancePath + "/itemsCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err15];
+            } else {
+              vErrors.push(err15);
+            }
+            errors++;
+          }
+        }
+        if (data3.$bytes !== undefined) {
+          let data4 = data3.$bytes;
+          if (typeof data4 === "string") {
+            if (!pattern4.test(data4)) {
+              const err16 = {
+                instancePath: instancePath + "/itemsCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err16];
+              } else {
+                vErrors.push(err16);
+              }
+              errors++;
+            }
+          } else {
+            const err17 = {
+              instancePath: instancePath + "/itemsCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err17];
+            } else {
+              vErrors.push(err17);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err18 = {
+          instancePath: instancePath + "/itemsCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err18];
+        } else {
+          vErrors.push(err18);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err19 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err19];
+    } else {
+      vErrors.push(err19);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs19 = errors;
+  if (data !== null) {
+    const err20 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err20];
+    } else {
+      vErrors.push(err20);
+    }
+    errors++;
+  }
+  var _valid0 = _errs19 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err21 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err21];
+    } else {
+      vErrors.push(err21);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate147.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate147.evaluated = { dynamicProps: true, dynamicItems: false };
+var v53 = validate148;
+function validate148(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate148.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.consumedStagedResultsCbor === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "consumedStagedResultsCbor" },
+        message:
+          "must have required property '" + "consumedStagedResultsCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.createdAtMs === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.eventHash === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "eventHash" },
+        message: "must have required property '" + "eventHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.hash === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "hash" },
+        message: "must have required property '" + "hash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.previousTurnNodeHash === undefined) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "previousTurnNodeHash" },
+        message: "must have required property '" + "previousTurnNodeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
+    if (data.schemaId === undefined) {
+      const err5 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "schemaId" },
+        message: "must have required property '" + "schemaId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err5];
+      } else {
+        vErrors.push(err5);
+      }
+      errors++;
+    }
+    if (data.turnTreeHash === undefined) {
+      const err6 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "turnTreeHash" },
+        message: "must have required property '" + "turnTreeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err6];
+      } else {
+        vErrors.push(err6);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "consumedStagedResultsCbor" ||
+        key0 === "createdAtMs" ||
+        key0 === "eventHash" ||
+        key0 === "hash" ||
+        key0 === "previousTurnNodeHash" ||
+        key0 === "schemaId" ||
+        key0 === "turnTreeHash"
+      )) {
+        const err7 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err7];
+        } else {
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+    }
+    if (data.consumedStagedResultsCbor !== undefined) {
+      let data0 = data.consumedStagedResultsCbor;
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.$bytes === undefined) {
+          const err8 = {
+            instancePath: instancePath + "/consumedStagedResultsCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+        for (const key1 in data0) {
+          if (!(key1 === "$bytes")) {
+            const err9 = {
+              instancePath: instancePath + "/consumedStagedResultsCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err9];
+            } else {
+              vErrors.push(err9);
+            }
+            errors++;
+          }
+        }
+        if (data0.$bytes !== undefined) {
+          let data1 = data0.$bytes;
+          if (typeof data1 === "string") {
+            if (!pattern4.test(data1)) {
+              const err10 = {
+                instancePath:
+                  instancePath + "/consumedStagedResultsCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err10];
+              } else {
+                vErrors.push(err10);
+              }
+              errors++;
+            }
+          } else {
+            const err11 = {
+              instancePath: instancePath + "/consumedStagedResultsCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err11];
+            } else {
+              vErrors.push(err11);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err12 = {
+          instancePath: instancePath + "/consumedStagedResultsCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err12];
+        } else {
+          vErrors.push(err12);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data2 = data.createdAtMs;
+      if (!(typeof data2 == "number" && !(data2 % 1) && !isNaN(data2))) {
+        const err13 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err13];
+        } else {
+          vErrors.push(err13);
+        }
+        errors++;
+      }
+      if (typeof data2 == "number") {
+        if (data2 > 9007199254740991 || isNaN(data2)) {
+          const err14 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err14];
+          } else {
+            vErrors.push(err14);
+          }
+          errors++;
+        }
+        if (data2 < -9007199254740991 || isNaN(data2)) {
+          const err15 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err15];
+          } else {
+            vErrors.push(err15);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.eventHash !== undefined) {
+      let data3 = data.eventHash;
+      const _errs14 = errors;
+      let valid5 = false;
+      const _errs15 = errors;
+      if (typeof data3 === "string") {
+        if (!pattern6.test(data3)) {
+          const err16 = {
+            instancePath: instancePath + "/eventHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err16];
+          } else {
+            vErrors.push(err16);
+          }
+          errors++;
+        }
+      } else {
+        const err17 = {
+          instancePath: instancePath + "/eventHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err17];
+        } else {
+          vErrors.push(err17);
+        }
+        errors++;
+      }
+      var _valid1 = _errs15 === errors;
+      valid5 = valid5 || _valid1;
+      const _errs18 = errors;
+      if (data3 !== null) {
+        const err18 = {
+          instancePath: instancePath + "/eventHash",
+          schemaPath: "#/anyOf/0/properties/eventHash/anyOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null",
+        };
+        if (vErrors === null) {
+          vErrors = [err18];
+        } else {
+          vErrors.push(err18);
+        }
+        errors++;
+      }
+      var _valid1 = _errs18 === errors;
+      valid5 = valid5 || _valid1;
+      if (!valid5) {
+        const err19 = {
+          instancePath: instancePath + "/eventHash",
+          schemaPath: "#/anyOf/0/properties/eventHash/anyOf",
+          keyword: "anyOf",
+          params: {},
+          message: "must match a schema in anyOf",
+        };
+        if (vErrors === null) {
+          vErrors = [err19];
+        } else {
+          vErrors.push(err19);
+        }
+        errors++;
+      } else {
+        errors = _errs14;
+        if (vErrors !== null) {
+          if (_errs14) {
+            vErrors.length = _errs14;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+    if (data.hash !== undefined) {
+      let data4 = data.hash;
+      if (typeof data4 === "string") {
+        if (!pattern6.test(data4)) {
+          const err20 = {
+            instancePath: instancePath + "/hash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err20];
+          } else {
+            vErrors.push(err20);
+          }
+          errors++;
+        }
+      } else {
+        const err21 = {
+          instancePath: instancePath + "/hash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err21];
+        } else {
+          vErrors.push(err21);
+        }
+        errors++;
+      }
+    }
+    if (data.previousTurnNodeHash !== undefined) {
+      let data5 = data.previousTurnNodeHash;
+      const _errs24 = errors;
+      let valid8 = false;
+      const _errs25 = errors;
+      if (typeof data5 === "string") {
+        if (!pattern6.test(data5)) {
+          const err22 = {
+            instancePath: instancePath + "/previousTurnNodeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err22];
+          } else {
+            vErrors.push(err22);
+          }
+          errors++;
+        }
+      } else {
+        const err23 = {
+          instancePath: instancePath + "/previousTurnNodeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err23];
+        } else {
+          vErrors.push(err23);
+        }
+        errors++;
+      }
+      var _valid2 = _errs25 === errors;
+      valid8 = valid8 || _valid2;
+      const _errs28 = errors;
+      if (data5 !== null) {
+        const err24 = {
+          instancePath: instancePath + "/previousTurnNodeHash",
+          schemaPath: "#/anyOf/0/properties/previousTurnNodeHash/anyOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null",
+        };
+        if (vErrors === null) {
+          vErrors = [err24];
+        } else {
+          vErrors.push(err24);
+        }
+        errors++;
+      }
+      var _valid2 = _errs28 === errors;
+      valid8 = valid8 || _valid2;
+      if (!valid8) {
+        const err25 = {
+          instancePath: instancePath + "/previousTurnNodeHash",
+          schemaPath: "#/anyOf/0/properties/previousTurnNodeHash/anyOf",
+          keyword: "anyOf",
+          params: {},
+          message: "must match a schema in anyOf",
+        };
+        if (vErrors === null) {
+          vErrors = [err25];
+        } else {
+          vErrors.push(err25);
+        }
+        errors++;
+      } else {
+        errors = _errs24;
+        if (vErrors !== null) {
+          if (_errs24) {
+            vErrors.length = _errs24;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+    if (data.schemaId !== undefined) {
+      let data6 = data.schemaId;
+      if (typeof data6 === "string") {
+        if (func1(data6) < 1) {
+          const err26 = {
+            instancePath: instancePath + "/schemaId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err26];
+          } else {
+            vErrors.push(err26);
+          }
+          errors++;
+        }
+      } else {
+        const err27 = {
+          instancePath: instancePath + "/schemaId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err27];
+        } else {
+          vErrors.push(err27);
+        }
+        errors++;
+      }
+    }
+    if (data.turnTreeHash !== undefined) {
+      let data7 = data.turnTreeHash;
+      if (typeof data7 === "string") {
+        if (!pattern6.test(data7)) {
+          const err28 = {
+            instancePath: instancePath + "/turnTreeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err28];
+          } else {
+            vErrors.push(err28);
+          }
+          errors++;
+        }
+      } else {
+        const err29 = {
+          instancePath: instancePath + "/turnTreeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err29];
+        } else {
+          vErrors.push(err29);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err30 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err30];
+    } else {
+      vErrors.push(err30);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs36 = errors;
+  if (data !== null) {
+    const err31 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err31];
+    } else {
+      vErrors.push(err31);
+    }
+    errors++;
+  }
+  var _valid0 = _errs36 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err32 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err32];
+    } else {
+      vErrors.push(err32);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate148.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate148.evaluated = { dynamicProps: true, dynamicItems: false };
+var v54 = validate149;
+function validate149(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate149.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (Array.isArray(data)) {
+    const len0 = data.length;
+    for (let i0 = 0; i0 < len0; i0++) {
+      let data0 = data[i0];
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.annotationCbor === undefined) {
+          const err0 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "annotationCbor" },
+            message: "must have required property '" + "annotationCbor" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data0.annotationHash === undefined) {
+          const err1 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "annotationHash" },
+            message: "must have required property '" + "annotationHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data0.createdAtMs === undefined) {
+          const err2 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "createdAtMs" },
+            message: "must have required property '" + "createdAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data0.runId === undefined) {
+          const err3 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "runId" },
+            message: "must have required property '" + "runId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err3];
+          } else {
+            vErrors.push(err3);
+          }
+          errors++;
+        }
+        if (data0.turnNodeHash === undefined) {
+          const err4 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "turnNodeHash" },
+            message: "must have required property '" + "turnNodeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err4];
+          } else {
+            vErrors.push(err4);
+          }
+          errors++;
+        }
+        for (const key0 in data0) {
+          if (!(
+            key0 === "annotationCbor" ||
+            key0 === "annotationHash" ||
+            key0 === "createdAtMs" ||
+            key0 === "runId" ||
+            key0 === "turnNodeHash"
+          )) {
+            const err5 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key0 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err5];
+            } else {
+              vErrors.push(err5);
+            }
+            errors++;
+          }
+        }
+        if (data0.annotationCbor !== undefined) {
+          let data1 = data0.annotationCbor;
+          if (data1 && typeof data1 == "object" && !Array.isArray(data1)) {
+            if (data1.$bytes === undefined) {
+              const err6 = {
+                instancePath: instancePath + "/" + i0 + "/annotationCbor",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+                keyword: "required",
+                params: { missingProperty: "$bytes" },
+                message: "must have required property '" + "$bytes" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err6];
+              } else {
+                vErrors.push(err6);
+              }
+              errors++;
+            }
+            for (const key1 in data1) {
+              if (!(key1 === "$bytes")) {
+                const err7 = {
+                  instancePath: instancePath + "/" + i0 + "/annotationCbor",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key1 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err7];
+                } else {
+                  vErrors.push(err7);
+                }
+                errors++;
+              }
+            }
+            if (data1.$bytes !== undefined) {
+              let data2 = data1.$bytes;
+              if (typeof data2 === "string") {
+                if (!pattern4.test(data2)) {
+                  const err8 = {
+                    instancePath:
+                      instancePath + "/" + i0 + "/annotationCbor/$bytes",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                    message:
+                      'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err8];
+                  } else {
+                    vErrors.push(err8);
+                  }
+                  errors++;
+                }
+              } else {
+                const err9 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/annotationCbor/$bytes",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err9];
+                } else {
+                  vErrors.push(err9);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err10 = {
+              instancePath: instancePath + "/" + i0 + "/annotationCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err10];
+            } else {
+              vErrors.push(err10);
+            }
+            errors++;
+          }
+        }
+        if (data0.annotationHash !== undefined) {
+          let data3 = data0.annotationHash;
+          if (typeof data3 === "string") {
+            if (!pattern6.test(data3)) {
+              const err11 = {
+                instancePath: instancePath + "/" + i0 + "/annotationHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err11];
+              } else {
+                vErrors.push(err11);
+              }
+              errors++;
+            }
+          } else {
+            const err12 = {
+              instancePath: instancePath + "/" + i0 + "/annotationHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err12];
+            } else {
+              vErrors.push(err12);
+            }
+            errors++;
+          }
+        }
+        if (data0.createdAtMs !== undefined) {
+          let data4 = data0.createdAtMs;
+          if (!(typeof data4 == "number" && !(data4 % 1) && !isNaN(data4))) {
+            const err13 = {
+              instancePath: instancePath + "/" + i0 + "/createdAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err13];
+            } else {
+              vErrors.push(err13);
+            }
+            errors++;
+          }
+          if (typeof data4 == "number") {
+            if (data4 > 9007199254740991 || isNaN(data4)) {
+              const err14 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err14];
+              } else {
+                vErrors.push(err14);
+              }
+              errors++;
+            }
+            if (data4 < -9007199254740991 || isNaN(data4)) {
+              const err15 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err15];
+              } else {
+                vErrors.push(err15);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.runId !== undefined) {
+          let data5 = data0.runId;
+          if (typeof data5 === "string") {
+            if (func1(data5) < 1) {
+              const err16 = {
+                instancePath: instancePath + "/" + i0 + "/runId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err16];
+              } else {
+                vErrors.push(err16);
+              }
+              errors++;
+            }
+          } else {
+            const err17 = {
+              instancePath: instancePath + "/" + i0 + "/runId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err17];
+            } else {
+              vErrors.push(err17);
+            }
+            errors++;
+          }
+        }
+        if (data0.turnNodeHash !== undefined) {
+          let data6 = data0.turnNodeHash;
+          const _errs20 = errors;
+          let valid8 = false;
+          const _errs21 = errors;
+          if (typeof data6 === "string") {
+            if (!pattern6.test(data6)) {
+              const err18 = {
+                instancePath: instancePath + "/" + i0 + "/turnNodeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err18];
+              } else {
+                vErrors.push(err18);
+              }
+              errors++;
+            }
+          } else {
+            const err19 = {
+              instancePath: instancePath + "/" + i0 + "/turnNodeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err19];
+            } else {
+              vErrors.push(err19);
+            }
+            errors++;
+          }
+          var _valid0 = _errs21 === errors;
+          valid8 = valid8 || _valid0;
+          const _errs24 = errors;
+          if (data6 !== null) {
+            const err20 = {
+              instancePath: instancePath + "/" + i0 + "/turnNodeHash",
+              schemaPath: "#/items/properties/turnNodeHash/anyOf/1/type",
+              keyword: "type",
+              params: { type: "null" },
+              message: "must be null",
+            };
+            if (vErrors === null) {
+              vErrors = [err20];
+            } else {
+              vErrors.push(err20);
+            }
+            errors++;
+          }
+          var _valid0 = _errs24 === errors;
+          valid8 = valid8 || _valid0;
+          if (!valid8) {
+            const err21 = {
+              instancePath: instancePath + "/" + i0 + "/turnNodeHash",
+              schemaPath: "#/items/properties/turnNodeHash/anyOf",
+              keyword: "anyOf",
+              params: {},
+              message: "must match a schema in anyOf",
+            };
+            if (vErrors === null) {
+              vErrors = [err21];
+            } else {
+              vErrors.push(err21);
+            }
+            errors++;
+          } else {
+            errors = _errs20;
+            if (vErrors !== null) {
+              if (_errs20) {
+                vErrors.length = _errs20;
+              } else {
+                vErrors = null;
+              }
+            }
+          }
+        }
+      } else {
+        const err22 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err22];
+        } else {
+          vErrors.push(err22);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err23 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "array" },
+      message: "must be array",
+    };
+    if (vErrors === null) {
+      vErrors = [err23];
+    } else {
+      vErrors.push(err23);
+    }
+    errors++;
+  }
+  validate149.errors = vErrors;
+  return errors === 0;
+}
+validate149.evaluated = {
+  items: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v55 = validate150;
+function validate150(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate150.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.createdAtMs === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.rootTurnNodeHash === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "rootTurnNodeHash" },
+        message: "must have required property '" + "rootTurnNodeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.schemaId === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "schemaId" },
+        message: "must have required property '" + "schemaId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.threadId === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "threadId" },
+        message: "must have required property '" + "threadId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "createdAtMs" ||
+        key0 === "rootTurnNodeHash" ||
+        key0 === "schemaId" ||
+        key0 === "threadId"
+      )) {
+        const err4 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data0 = data.createdAtMs;
+      if (!(typeof data0 == "number" && !(data0 % 1) && !isNaN(data0))) {
+        const err5 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+      if (typeof data0 == "number") {
+        if (data0 > 9007199254740991 || isNaN(data0)) {
+          const err6 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        if (data0 < -9007199254740991 || isNaN(data0)) {
+          const err7 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err7];
+          } else {
+            vErrors.push(err7);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.rootTurnNodeHash !== undefined) {
+      let data1 = data.rootTurnNodeHash;
+      if (typeof data1 === "string") {
+        if (!pattern6.test(data1)) {
+          const err8 = {
+            instancePath: instancePath + "/rootTurnNodeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+      } else {
+        const err9 = {
+          instancePath: instancePath + "/rootTurnNodeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err9];
+        } else {
+          vErrors.push(err9);
+        }
+        errors++;
+      }
+    }
+    if (data.schemaId !== undefined) {
+      let data2 = data.schemaId;
+      if (typeof data2 === "string") {
+        if (func1(data2) < 1) {
+          const err10 = {
+            instancePath: instancePath + "/schemaId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err10];
+          } else {
+            vErrors.push(err10);
+          }
+          errors++;
+        }
+      } else {
+        const err11 = {
+          instancePath: instancePath + "/schemaId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+    }
+    if (data.threadId !== undefined) {
+      let data3 = data.threadId;
+      if (typeof data3 === "string") {
+        if (func1(data3) < 1) {
+          const err12 = {
+            instancePath: instancePath + "/threadId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+      } else {
+        const err13 = {
+          instancePath: instancePath + "/threadId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err13];
+        } else {
+          vErrors.push(err13);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err14 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err14];
+    } else {
+      vErrors.push(err14);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs16 = errors;
+  if (data !== null) {
+    const err15 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err15];
+    } else {
+      vErrors.push(err15);
+    }
+    errors++;
+  }
+  var _valid0 = _errs16 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err16 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err16];
+    } else {
+      vErrors.push(err16);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate150.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate150.evaluated = { dynamicProps: true, dynamicItems: false };
+var v56 = validate151;
+function validate151(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate151.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.threads === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "threads" },
+        message: "must have required property '" + "threads" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "threads" || key0 === "nextCursor")) {
+        const err1 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.threads !== undefined) {
+      let data0 = data.threads;
+      if (Array.isArray(data0)) {
+        const len0 = data0.length;
+        for (let i0 = 0; i0 < len0; i0++) {
+          let data1 = data0[i0];
+          if (data1 && typeof data1 == "object" && !Array.isArray(data1)) {
+            if (data1.createdAtMs === undefined) {
+              const err2 = {
+                instancePath: instancePath + "/threads/" + i0,
+                schemaPath: "#/anyOf/0/properties/threads/items/required",
+                keyword: "required",
+                params: { missingProperty: "createdAtMs" },
+                message: "must have required property '" + "createdAtMs" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err2];
+              } else {
+                vErrors.push(err2);
+              }
+              errors++;
+            }
+            if (data1.rootTurnNodeHash === undefined) {
+              const err3 = {
+                instancePath: instancePath + "/threads/" + i0,
+                schemaPath: "#/anyOf/0/properties/threads/items/required",
+                keyword: "required",
+                params: { missingProperty: "rootTurnNodeHash" },
+                message:
+                  "must have required property '" + "rootTurnNodeHash" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err3];
+              } else {
+                vErrors.push(err3);
+              }
+              errors++;
+            }
+            if (data1.schemaId === undefined) {
+              const err4 = {
+                instancePath: instancePath + "/threads/" + i0,
+                schemaPath: "#/anyOf/0/properties/threads/items/required",
+                keyword: "required",
+                params: { missingProperty: "schemaId" },
+                message: "must have required property '" + "schemaId" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err4];
+              } else {
+                vErrors.push(err4);
+              }
+              errors++;
+            }
+            if (data1.threadId === undefined) {
+              const err5 = {
+                instancePath: instancePath + "/threads/" + i0,
+                schemaPath: "#/anyOf/0/properties/threads/items/required",
+                keyword: "required",
+                params: { missingProperty: "threadId" },
+                message: "must have required property '" + "threadId" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err5];
+              } else {
+                vErrors.push(err5);
+              }
+              errors++;
+            }
+            for (const key1 in data1) {
+              if (!(
+                key1 === "createdAtMs" ||
+                key1 === "rootTurnNodeHash" ||
+                key1 === "schemaId" ||
+                key1 === "threadId"
+              )) {
+                const err6 = {
+                  instancePath: instancePath + "/threads/" + i0,
+                  schemaPath:
+                    "#/anyOf/0/properties/threads/items/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key1 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err6];
+                } else {
+                  vErrors.push(err6);
+                }
+                errors++;
+              }
+            }
+            if (data1.createdAtMs !== undefined) {
+              let data2 = data1.createdAtMs;
+              if (!(
+                typeof data2 == "number" &&
+                !(data2 % 1) &&
+                !isNaN(data2)
+              )) {
+                const err7 = {
+                  instancePath:
+                    instancePath + "/threads/" + i0 + "/createdAtMs",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+                  keyword: "type",
+                  params: { type: "integer" },
+                  message: "must be integer",
+                };
+                if (vErrors === null) {
+                  vErrors = [err7];
+                } else {
+                  vErrors.push(err7);
+                }
+                errors++;
+              }
+              if (typeof data2 == "number") {
+                if (data2 > 9007199254740991 || isNaN(data2)) {
+                  const err8 = {
+                    instancePath:
+                      instancePath + "/threads/" + i0 + "/createdAtMs",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                    keyword: "maximum",
+                    params: { comparison: "<=", limit: 9007199254740991 },
+                    message: "must be <= 9007199254740991",
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err8];
+                  } else {
+                    vErrors.push(err8);
+                  }
+                  errors++;
+                }
+                if (data2 < -9007199254740991 || isNaN(data2)) {
+                  const err9 = {
+                    instancePath:
+                      instancePath + "/threads/" + i0 + "/createdAtMs",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                    keyword: "minimum",
+                    params: { comparison: ">=", limit: -9007199254740991 },
+                    message: "must be >= -9007199254740991",
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err9];
+                  } else {
+                    vErrors.push(err9);
+                  }
+                  errors++;
+                }
+              }
+            }
+            if (data1.rootTurnNodeHash !== undefined) {
+              let data3 = data1.rootTurnNodeHash;
+              if (typeof data3 === "string") {
+                if (!pattern6.test(data3)) {
+                  const err10 = {
+                    instancePath:
+                      instancePath + "/threads/" + i0 + "/rootTurnNodeHash",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^[0-9a-f]{64}$" },
+                    message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err10];
+                  } else {
+                    vErrors.push(err10);
+                  }
+                  errors++;
+                }
+              } else {
+                const err11 = {
+                  instancePath:
+                    instancePath + "/threads/" + i0 + "/rootTurnNodeHash",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err11];
+                } else {
+                  vErrors.push(err11);
+                }
+                errors++;
+              }
+            }
+            if (data1.schemaId !== undefined) {
+              let data4 = data1.schemaId;
+              if (typeof data4 === "string") {
+                if (func1(data4) < 1) {
+                  const err12 = {
+                    instancePath: instancePath + "/threads/" + i0 + "/schemaId",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                    keyword: "minLength",
+                    params: { limit: 1 },
+                    message: "must NOT have fewer than 1 characters",
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err12];
+                  } else {
+                    vErrors.push(err12);
+                  }
+                  errors++;
+                }
+              } else {
+                const err13 = {
+                  instancePath: instancePath + "/threads/" + i0 + "/schemaId",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err13];
+                } else {
+                  vErrors.push(err13);
+                }
+                errors++;
+              }
+            }
+            if (data1.threadId !== undefined) {
+              let data5 = data1.threadId;
+              if (typeof data5 === "string") {
+                if (func1(data5) < 1) {
+                  const err14 = {
+                    instancePath: instancePath + "/threads/" + i0 + "/threadId",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                    keyword: "minLength",
+                    params: { limit: 1 },
+                    message: "must NOT have fewer than 1 characters",
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err14];
+                  } else {
+                    vErrors.push(err14);
+                  }
+                  errors++;
+                }
+              } else {
+                const err15 = {
+                  instancePath: instancePath + "/threads/" + i0 + "/threadId",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err15];
+                } else {
+                  vErrors.push(err15);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err16 = {
+              instancePath: instancePath + "/threads/" + i0,
+              schemaPath: "#/anyOf/0/properties/threads/items/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err16];
+            } else {
+              vErrors.push(err16);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err17 = {
+          instancePath: instancePath + "/threads",
+          schemaPath: "#/anyOf/0/properties/threads/type",
+          keyword: "type",
+          params: { type: "array" },
+          message: "must be array",
+        };
+        if (vErrors === null) {
+          vErrors = [err17];
+        } else {
+          vErrors.push(err17);
+        }
+        errors++;
+      }
+    }
+    if (data.nextCursor !== undefined) {
+      let data6 = data.nextCursor;
+      if (data6 && typeof data6 == "object" && !Array.isArray(data6)) {
+        if (data6.kind === undefined) {
+          const err18 = {
+            instancePath: instancePath + "/nextCursor",
+            schemaPath: "#/anyOf/0/properties/nextCursor/required",
+            keyword: "required",
+            params: { missingProperty: "kind" },
+            message: "must have required property '" + "kind" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err18];
+          } else {
+            vErrors.push(err18);
+          }
+          errors++;
+        }
+        if (data6.lastCreatedAtMs === undefined) {
+          const err19 = {
+            instancePath: instancePath + "/nextCursor",
+            schemaPath: "#/anyOf/0/properties/nextCursor/required",
+            keyword: "required",
+            params: { missingProperty: "lastCreatedAtMs" },
+            message: "must have required property '" + "lastCreatedAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err19];
+          } else {
+            vErrors.push(err19);
+          }
+          errors++;
+        }
+        if (data6.lastThreadId === undefined) {
+          const err20 = {
+            instancePath: instancePath + "/nextCursor",
+            schemaPath: "#/anyOf/0/properties/nextCursor/required",
+            keyword: "required",
+            params: { missingProperty: "lastThreadId" },
+            message: "must have required property '" + "lastThreadId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err20];
+          } else {
+            vErrors.push(err20);
+          }
+          errors++;
+        }
+        if (data6.v === undefined) {
+          const err21 = {
+            instancePath: instancePath + "/nextCursor",
+            schemaPath: "#/anyOf/0/properties/nextCursor/required",
+            keyword: "required",
+            params: { missingProperty: "v" },
+            message: "must have required property '" + "v" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err21];
+          } else {
+            vErrors.push(err21);
+          }
+          errors++;
+        }
+        for (const key2 in data6) {
+          if (!(
+            key2 === "filter" ||
+            key2 === "kind" ||
+            key2 === "lastCreatedAtMs" ||
+            key2 === "lastThreadId" ||
+            key2 === "v"
+          )) {
+            const err22 = {
+              instancePath: instancePath + "/nextCursor",
+              schemaPath:
+                "#/anyOf/0/properties/nextCursor/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key2 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err22];
+            } else {
+              vErrors.push(err22);
+            }
+            errors++;
+          }
+        }
+        if (data6.filter !== undefined) {
+          let data7 = data6.filter;
+          if (data7 && typeof data7 == "object" && !Array.isArray(data7)) {
+            for (const key3 in data7) {
+              if (!(key3 === "schemaId")) {
+                const err23 = {
+                  instancePath: instancePath + "/nextCursor/filter",
+                  schemaPath:
+                    "#/anyOf/0/properties/nextCursor/properties/filter/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key3 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err23];
+                } else {
+                  vErrors.push(err23);
+                }
+                errors++;
+              }
+            }
+            if (data7.schemaId !== undefined) {
+              let data8 = data7.schemaId;
+              if (typeof data8 === "string") {
+                if (func1(data8) < 1) {
+                  const err24 = {
+                    instancePath: instancePath + "/nextCursor/filter/schemaId",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                    keyword: "minLength",
+                    params: { limit: 1 },
+                    message: "must NOT have fewer than 1 characters",
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err24];
+                  } else {
+                    vErrors.push(err24);
+                  }
+                  errors++;
+                }
+              } else {
+                const err25 = {
+                  instancePath: instancePath + "/nextCursor/filter/schemaId",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err25];
+                } else {
+                  vErrors.push(err25);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err26 = {
+              instancePath: instancePath + "/nextCursor/filter",
+              schemaPath:
+                "#/anyOf/0/properties/nextCursor/properties/filter/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err26];
+            } else {
+              vErrors.push(err26);
+            }
+            errors++;
+          }
+        }
+        if (data6.kind !== undefined) {
+          if (data6.kind !== "list-threads") {
+            const err27 = {
+              instancePath: instancePath + "/nextCursor/kind",
+              schemaPath:
+                "#/anyOf/0/properties/nextCursor/properties/kind/const",
+              keyword: "const",
+              params: { allowedValue: "list-threads" },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err27];
+            } else {
+              vErrors.push(err27);
+            }
+            errors++;
+          }
+        }
+        if (data6.lastCreatedAtMs !== undefined) {
+          let data10 = data6.lastCreatedAtMs;
+          if (!(typeof data10 == "number" && !(data10 % 1) && !isNaN(data10))) {
+            const err28 = {
+              instancePath: instancePath + "/nextCursor/lastCreatedAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err28];
+            } else {
+              vErrors.push(err28);
+            }
+            errors++;
+          }
+          if (typeof data10 == "number") {
+            if (data10 > 9007199254740991 || isNaN(data10)) {
+              const err29 = {
+                instancePath: instancePath + "/nextCursor/lastCreatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err29];
+              } else {
+                vErrors.push(err29);
+              }
+              errors++;
+            }
+            if (data10 < -9007199254740991 || isNaN(data10)) {
+              const err30 = {
+                instancePath: instancePath + "/nextCursor/lastCreatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err30];
+              } else {
+                vErrors.push(err30);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data6.lastThreadId !== undefined) {
+          let data11 = data6.lastThreadId;
+          if (typeof data11 === "string") {
+            if (func1(data11) < 1) {
+              const err31 = {
+                instancePath: instancePath + "/nextCursor/lastThreadId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err31];
+              } else {
+                vErrors.push(err31);
+              }
+              errors++;
+            }
+          } else {
+            const err32 = {
+              instancePath: instancePath + "/nextCursor/lastThreadId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err32];
+            } else {
+              vErrors.push(err32);
+            }
+            errors++;
+          }
+        }
+        if (data6.v !== undefined) {
+          if (data6.v !== 1) {
+            const err33 = {
+              instancePath: instancePath + "/nextCursor/v",
+              schemaPath: "#/anyOf/0/properties/nextCursor/properties/v/const",
+              keyword: "const",
+              params: { allowedValue: 1 },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err33];
+            } else {
+              vErrors.push(err33);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err34 = {
+          instancePath: instancePath + "/nextCursor",
+          schemaPath: "#/anyOf/0/properties/nextCursor/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err34];
+        } else {
+          vErrors.push(err34);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err35 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err35];
+    } else {
+      vErrors.push(err35);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs38 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.outcome === undefined) {
+      const err36 = {
+        instancePath,
+        schemaPath: "#/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "outcome" },
+        message: "must have required property '" + "outcome" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err36];
+      } else {
+        vErrors.push(err36);
+      }
+      errors++;
+    }
+    for (const key4 in data) {
+      if (!(key4 === "outcome")) {
+        const err37 = {
+          instancePath,
+          schemaPath: "#/anyOf/1/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key4 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err37];
+        } else {
+          vErrors.push(err37);
+        }
+        errors++;
+      }
+    }
+    if (data.outcome !== undefined) {
+      if (data.outcome !== "unsupported") {
+        const err38 = {
+          instancePath: instancePath + "/outcome",
+          schemaPath: "#/anyOf/1/properties/outcome/const",
+          keyword: "const",
+          params: { allowedValue: "unsupported" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err38];
+        } else {
+          vErrors.push(err38);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err39 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err39];
+    } else {
+      vErrors.push(err39);
+    }
+    errors++;
+  }
+  var _valid0 = _errs38 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    if (props0 !== true) {
+      props0 = true;
+    }
+  }
+  if (!valid0) {
+    const err40 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err40];
+    } else {
+      vErrors.push(err40);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate151.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate151.evaluated = { dynamicProps: true, dynamicItems: false };
+var v57 = validate152;
+function validate152(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate152.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.branchId === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "branchId" },
+        message: "must have required property '" + "branchId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.createdAtMs === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.headTurnNodeHash === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "headTurnNodeHash" },
+        message: "must have required property '" + "headTurnNodeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.threadId === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "threadId" },
+        message: "must have required property '" + "threadId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.updatedAtMs === undefined) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "updatedAtMs" },
+        message: "must have required property '" + "updatedAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "archivedFromBranchId" ||
+        key0 === "branchId" ||
+        key0 === "createdAtMs" ||
+        key0 === "headTurnNodeHash" ||
+        key0 === "threadId" ||
+        key0 === "updatedAtMs"
+      )) {
+        const err5 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+    }
+    if (data.archivedFromBranchId !== undefined) {
+      let data0 = data.archivedFromBranchId;
+      if (typeof data0 === "string") {
+        if (func1(data0) < 1) {
+          const err6 = {
+            instancePath: instancePath + "/archivedFromBranchId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+      } else {
+        const err7 = {
+          instancePath: instancePath + "/archivedFromBranchId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err7];
+        } else {
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+    }
+    if (data.branchId !== undefined) {
+      let data1 = data.branchId;
+      if (typeof data1 === "string") {
+        if (func1(data1) < 1) {
+          const err8 = {
+            instancePath: instancePath + "/branchId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+      } else {
+        const err9 = {
+          instancePath: instancePath + "/branchId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err9];
+        } else {
+          vErrors.push(err9);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data2 = data.createdAtMs;
+      if (!(typeof data2 == "number" && !(data2 % 1) && !isNaN(data2))) {
+        const err10 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
+        }
+        errors++;
+      }
+      if (typeof data2 == "number") {
+        if (data2 > 9007199254740991 || isNaN(data2)) {
+          const err11 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err11];
+          } else {
+            vErrors.push(err11);
+          }
+          errors++;
+        }
+        if (data2 < -9007199254740991 || isNaN(data2)) {
+          const err12 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.headTurnNodeHash !== undefined) {
+      let data3 = data.headTurnNodeHash;
+      if (typeof data3 === "string") {
+        if (!pattern6.test(data3)) {
+          const err13 = {
+            instancePath: instancePath + "/headTurnNodeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err13];
+          } else {
+            vErrors.push(err13);
+          }
+          errors++;
+        }
+      } else {
+        const err14 = {
+          instancePath: instancePath + "/headTurnNodeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err14];
+        } else {
+          vErrors.push(err14);
+        }
+        errors++;
+      }
+    }
+    if (data.threadId !== undefined) {
+      let data4 = data.threadId;
+      if (typeof data4 === "string") {
+        if (func1(data4) < 1) {
+          const err15 = {
+            instancePath: instancePath + "/threadId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err15];
+          } else {
+            vErrors.push(err15);
+          }
+          errors++;
+        }
+      } else {
+        const err16 = {
+          instancePath: instancePath + "/threadId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err16];
+        } else {
+          vErrors.push(err16);
+        }
+        errors++;
+      }
+    }
+    if (data.updatedAtMs !== undefined) {
+      let data5 = data.updatedAtMs;
+      if (!(typeof data5 == "number" && !(data5 % 1) && !isNaN(data5))) {
+        const err17 = {
+          instancePath: instancePath + "/updatedAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err17];
+        } else {
+          vErrors.push(err17);
+        }
+        errors++;
+      }
+      if (typeof data5 == "number") {
+        if (data5 > 9007199254740991 || isNaN(data5)) {
+          const err18 = {
+            instancePath: instancePath + "/updatedAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err18];
+          } else {
+            vErrors.push(err18);
+          }
+          errors++;
+        }
+        if (data5 < -9007199254740991 || isNaN(data5)) {
+          const err19 = {
+            instancePath: instancePath + "/updatedAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err19];
+          } else {
+            vErrors.push(err19);
+          }
+          errors++;
+        }
+      }
+    }
+  } else {
+    const err20 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err20];
+    } else {
+      vErrors.push(err20);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs22 = errors;
+  if (data !== null) {
+    const err21 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err21];
+    } else {
+      vErrors.push(err21);
+    }
+    errors++;
+  }
+  var _valid0 = _errs22 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err22 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err22];
+    } else {
+      vErrors.push(err22);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate152.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate152.evaluated = { dynamicProps: true, dynamicItems: false };
+var v58 = validate153;
+function validate153(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate153.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (Array.isArray(data)) {
+    const len0 = data.length;
+    for (let i0 = 0; i0 < len0; i0++) {
+      let data0 = data[i0];
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.branchId === undefined) {
+          const err0 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "branchId" },
+            message: "must have required property '" + "branchId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data0.createdAtMs === undefined) {
+          const err1 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "createdAtMs" },
+            message: "must have required property '" + "createdAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data0.headTurnNodeHash === undefined) {
+          const err2 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "headTurnNodeHash" },
+            message: "must have required property '" + "headTurnNodeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data0.threadId === undefined) {
+          const err3 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "threadId" },
+            message: "must have required property '" + "threadId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err3];
+          } else {
+            vErrors.push(err3);
+          }
+          errors++;
+        }
+        if (data0.updatedAtMs === undefined) {
+          const err4 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "updatedAtMs" },
+            message: "must have required property '" + "updatedAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err4];
+          } else {
+            vErrors.push(err4);
+          }
+          errors++;
+        }
+        for (const key0 in data0) {
+          if (!(
+            key0 === "archivedFromBranchId" ||
+            key0 === "branchId" ||
+            key0 === "createdAtMs" ||
+            key0 === "headTurnNodeHash" ||
+            key0 === "threadId" ||
+            key0 === "updatedAtMs"
+          )) {
+            const err5 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key0 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err5];
+            } else {
+              vErrors.push(err5);
+            }
+            errors++;
+          }
+        }
+        if (data0.archivedFromBranchId !== undefined) {
+          let data1 = data0.archivedFromBranchId;
+          if (typeof data1 === "string") {
+            if (func1(data1) < 1) {
+              const err6 = {
+                instancePath: instancePath + "/" + i0 + "/archivedFromBranchId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err6];
+              } else {
+                vErrors.push(err6);
+              }
+              errors++;
+            }
+          } else {
+            const err7 = {
+              instancePath: instancePath + "/" + i0 + "/archivedFromBranchId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err7];
+            } else {
+              vErrors.push(err7);
+            }
+            errors++;
+          }
+        }
+        if (data0.branchId !== undefined) {
+          let data2 = data0.branchId;
+          if (typeof data2 === "string") {
+            if (func1(data2) < 1) {
+              const err8 = {
+                instancePath: instancePath + "/" + i0 + "/branchId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err8];
+              } else {
+                vErrors.push(err8);
+              }
+              errors++;
+            }
+          } else {
+            const err9 = {
+              instancePath: instancePath + "/" + i0 + "/branchId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err9];
+            } else {
+              vErrors.push(err9);
+            }
+            errors++;
+          }
+        }
+        if (data0.createdAtMs !== undefined) {
+          let data3 = data0.createdAtMs;
+          if (!(typeof data3 == "number" && !(data3 % 1) && !isNaN(data3))) {
+            const err10 = {
+              instancePath: instancePath + "/" + i0 + "/createdAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err10];
+            } else {
+              vErrors.push(err10);
+            }
+            errors++;
+          }
+          if (typeof data3 == "number") {
+            if (data3 > 9007199254740991 || isNaN(data3)) {
+              const err11 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err11];
+              } else {
+                vErrors.push(err11);
+              }
+              errors++;
+            }
+            if (data3 < -9007199254740991 || isNaN(data3)) {
+              const err12 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.headTurnNodeHash !== undefined) {
+          let data4 = data0.headTurnNodeHash;
+          if (typeof data4 === "string") {
+            if (!pattern6.test(data4)) {
+              const err13 = {
+                instancePath: instancePath + "/" + i0 + "/headTurnNodeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err13];
+              } else {
+                vErrors.push(err13);
+              }
+              errors++;
+            }
+          } else {
+            const err14 = {
+              instancePath: instancePath + "/" + i0 + "/headTurnNodeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err14];
+            } else {
+              vErrors.push(err14);
+            }
+            errors++;
+          }
+        }
+        if (data0.threadId !== undefined) {
+          let data5 = data0.threadId;
+          if (typeof data5 === "string") {
+            if (func1(data5) < 1) {
+              const err15 = {
+                instancePath: instancePath + "/" + i0 + "/threadId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err15];
+              } else {
+                vErrors.push(err15);
+              }
+              errors++;
+            }
+          } else {
+            const err16 = {
+              instancePath: instancePath + "/" + i0 + "/threadId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err16];
+            } else {
+              vErrors.push(err16);
+            }
+            errors++;
+          }
+        }
+        if (data0.updatedAtMs !== undefined) {
+          let data6 = data0.updatedAtMs;
+          if (!(typeof data6 == "number" && !(data6 % 1) && !isNaN(data6))) {
+            const err17 = {
+              instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err17];
+            } else {
+              vErrors.push(err17);
+            }
+            errors++;
+          }
+          if (typeof data6 == "number") {
+            if (data6 > 9007199254740991 || isNaN(data6)) {
+              const err18 = {
+                instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err18];
+              } else {
+                vErrors.push(err18);
+              }
+              errors++;
+            }
+            if (data6 < -9007199254740991 || isNaN(data6)) {
+              const err19 = {
+                instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err19];
+              } else {
+                vErrors.push(err19);
+              }
+              errors++;
+            }
+          }
+        }
+      } else {
+        const err20 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err20];
+        } else {
+          vErrors.push(err20);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err21 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "array" },
+      message: "must be array",
+    };
+    if (vErrors === null) {
+      vErrors = [err21];
+    } else {
+      vErrors.push(err21);
+    }
+    errors++;
+  }
+  validate153.errors = vErrors;
+  return errors === 0;
+}
+validate153.evaluated = {
+  items: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v59 = validate154;
+function validate154(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate154.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.branchId === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "branchId" },
+        message: "must have required property '" + "branchId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.createdAtMs === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.headTurnNodeHash === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "headTurnNodeHash" },
+        message: "must have required property '" + "headTurnNodeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.parentTurnId === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "parentTurnId" },
+        message: "must have required property '" + "parentTurnId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.startTurnNodeHash === undefined) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "startTurnNodeHash" },
+        message: "must have required property '" + "startTurnNodeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
+    if (data.threadId === undefined) {
+      const err5 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "threadId" },
+        message: "must have required property '" + "threadId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err5];
+      } else {
+        vErrors.push(err5);
+      }
+      errors++;
+    }
+    if (data.turnId === undefined) {
+      const err6 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "turnId" },
+        message: "must have required property '" + "turnId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err6];
+      } else {
+        vErrors.push(err6);
+      }
+      errors++;
+    }
+    if (data.updatedAtMs === undefined) {
+      const err7 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "updatedAtMs" },
+        message: "must have required property '" + "updatedAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err7];
+      } else {
+        vErrors.push(err7);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "branchId" ||
+        key0 === "createdAtMs" ||
+        key0 === "headTurnNodeHash" ||
+        key0 === "parentTurnId" ||
+        key0 === "startTurnNodeHash" ||
+        key0 === "threadId" ||
+        key0 === "turnId" ||
+        key0 === "updatedAtMs"
+      )) {
+        const err8 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+    }
+    if (data.branchId !== undefined) {
+      let data0 = data.branchId;
+      if (typeof data0 === "string") {
+        if (func1(data0) < 1) {
+          const err9 = {
+            instancePath: instancePath + "/branchId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err9];
+          } else {
+            vErrors.push(err9);
+          }
+          errors++;
+        }
+      } else {
+        const err10 = {
+          instancePath: instancePath + "/branchId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data1 = data.createdAtMs;
+      if (!(typeof data1 == "number" && !(data1 % 1) && !isNaN(data1))) {
+        const err11 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+      if (typeof data1 == "number") {
+        if (data1 > 9007199254740991 || isNaN(data1)) {
+          const err12 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+        if (data1 < -9007199254740991 || isNaN(data1)) {
+          const err13 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err13];
+          } else {
+            vErrors.push(err13);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.headTurnNodeHash !== undefined) {
+      let data2 = data.headTurnNodeHash;
+      if (typeof data2 === "string") {
+        if (!pattern6.test(data2)) {
+          const err14 = {
+            instancePath: instancePath + "/headTurnNodeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err14];
+          } else {
+            vErrors.push(err14);
+          }
+          errors++;
+        }
+      } else {
+        const err15 = {
+          instancePath: instancePath + "/headTurnNodeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err15];
+        } else {
+          vErrors.push(err15);
+        }
+        errors++;
+      }
+    }
+    if (data.parentTurnId !== undefined) {
+      let data3 = data.parentTurnId;
+      const _errs14 = errors;
+      let valid5 = false;
+      const _errs15 = errors;
+      if (typeof data3 === "string") {
+        if (func1(data3) < 1) {
+          const err16 = {
+            instancePath: instancePath + "/parentTurnId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err16];
+          } else {
+            vErrors.push(err16);
+          }
+          errors++;
+        }
+      } else {
+        const err17 = {
+          instancePath: instancePath + "/parentTurnId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err17];
+        } else {
+          vErrors.push(err17);
+        }
+        errors++;
+      }
+      var _valid1 = _errs15 === errors;
+      valid5 = valid5 || _valid1;
+      const _errs18 = errors;
+      if (data3 !== null) {
+        const err18 = {
+          instancePath: instancePath + "/parentTurnId",
+          schemaPath: "#/anyOf/0/properties/parentTurnId/anyOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null",
+        };
+        if (vErrors === null) {
+          vErrors = [err18];
+        } else {
+          vErrors.push(err18);
+        }
+        errors++;
+      }
+      var _valid1 = _errs18 === errors;
+      valid5 = valid5 || _valid1;
+      if (!valid5) {
+        const err19 = {
+          instancePath: instancePath + "/parentTurnId",
+          schemaPath: "#/anyOf/0/properties/parentTurnId/anyOf",
+          keyword: "anyOf",
+          params: {},
+          message: "must match a schema in anyOf",
+        };
+        if (vErrors === null) {
+          vErrors = [err19];
+        } else {
+          vErrors.push(err19);
+        }
+        errors++;
+      } else {
+        errors = _errs14;
+        if (vErrors !== null) {
+          if (_errs14) {
+            vErrors.length = _errs14;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+    if (data.startTurnNodeHash !== undefined) {
+      let data4 = data.startTurnNodeHash;
+      if (typeof data4 === "string") {
+        if (!pattern6.test(data4)) {
+          const err20 = {
+            instancePath: instancePath + "/startTurnNodeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err20];
+          } else {
+            vErrors.push(err20);
+          }
+          errors++;
+        }
+      } else {
+        const err21 = {
+          instancePath: instancePath + "/startTurnNodeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err21];
+        } else {
+          vErrors.push(err21);
+        }
+        errors++;
+      }
+    }
+    if (data.threadId !== undefined) {
+      let data5 = data.threadId;
+      if (typeof data5 === "string") {
+        if (func1(data5) < 1) {
+          const err22 = {
+            instancePath: instancePath + "/threadId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err22];
+          } else {
+            vErrors.push(err22);
+          }
+          errors++;
+        }
+      } else {
+        const err23 = {
+          instancePath: instancePath + "/threadId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err23];
+        } else {
+          vErrors.push(err23);
+        }
+        errors++;
+      }
+    }
+    if (data.turnId !== undefined) {
+      let data6 = data.turnId;
+      if (typeof data6 === "string") {
+        if (func1(data6) < 1) {
+          const err24 = {
+            instancePath: instancePath + "/turnId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err24];
+          } else {
+            vErrors.push(err24);
+          }
+          errors++;
+        }
+      } else {
+        const err25 = {
+          instancePath: instancePath + "/turnId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err25];
+        } else {
+          vErrors.push(err25);
+        }
+        errors++;
+      }
+    }
+    if (data.updatedAtMs !== undefined) {
+      let data7 = data.updatedAtMs;
+      if (!(typeof data7 == "number" && !(data7 % 1) && !isNaN(data7))) {
+        const err26 = {
+          instancePath: instancePath + "/updatedAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err26];
+        } else {
+          vErrors.push(err26);
+        }
+        errors++;
+      }
+      if (typeof data7 == "number") {
+        if (data7 > 9007199254740991 || isNaN(data7)) {
+          const err27 = {
+            instancePath: instancePath + "/updatedAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err27];
+          } else {
+            vErrors.push(err27);
+          }
+          errors++;
+        }
+        if (data7 < -9007199254740991 || isNaN(data7)) {
+          const err28 = {
+            instancePath: instancePath + "/updatedAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err28];
+          } else {
+            vErrors.push(err28);
+          }
+          errors++;
+        }
+      }
+    }
+  } else {
+    const err29 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err29];
+    } else {
+      vErrors.push(err29);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs32 = errors;
+  if (data !== null) {
+    const err30 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err30];
+    } else {
+      vErrors.push(err30);
+    }
+    errors++;
+  }
+  var _valid0 = _errs32 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err31 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err31];
+    } else {
+      vErrors.push(err31);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate154.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate154.evaluated = { dynamicProps: true, dynamicItems: false };
+var v60 = validate155;
+function validate155(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate155.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (Array.isArray(data)) {
+    const len0 = data.length;
+    for (let i0 = 0; i0 < len0; i0++) {
+      let data0 = data[i0];
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.branchId === undefined) {
+          const err0 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "branchId" },
+            message: "must have required property '" + "branchId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data0.createdAtMs === undefined) {
+          const err1 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "createdAtMs" },
+            message: "must have required property '" + "createdAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data0.headTurnNodeHash === undefined) {
+          const err2 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "headTurnNodeHash" },
+            message: "must have required property '" + "headTurnNodeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data0.parentTurnId === undefined) {
+          const err3 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "parentTurnId" },
+            message: "must have required property '" + "parentTurnId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err3];
+          } else {
+            vErrors.push(err3);
+          }
+          errors++;
+        }
+        if (data0.startTurnNodeHash === undefined) {
+          const err4 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "startTurnNodeHash" },
+            message:
+              "must have required property '" + "startTurnNodeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err4];
+          } else {
+            vErrors.push(err4);
+          }
+          errors++;
+        }
+        if (data0.threadId === undefined) {
+          const err5 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "threadId" },
+            message: "must have required property '" + "threadId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err5];
+          } else {
+            vErrors.push(err5);
+          }
+          errors++;
+        }
+        if (data0.turnId === undefined) {
+          const err6 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "turnId" },
+            message: "must have required property '" + "turnId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        if (data0.updatedAtMs === undefined) {
+          const err7 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "updatedAtMs" },
+            message: "must have required property '" + "updatedAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err7];
+          } else {
+            vErrors.push(err7);
+          }
+          errors++;
+        }
+        for (const key0 in data0) {
+          if (!(
+            key0 === "branchId" ||
+            key0 === "createdAtMs" ||
+            key0 === "headTurnNodeHash" ||
+            key0 === "parentTurnId" ||
+            key0 === "startTurnNodeHash" ||
+            key0 === "threadId" ||
+            key0 === "turnId" ||
+            key0 === "updatedAtMs"
+          )) {
+            const err8 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key0 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err8];
+            } else {
+              vErrors.push(err8);
+            }
+            errors++;
+          }
+        }
+        if (data0.branchId !== undefined) {
+          let data1 = data0.branchId;
+          if (typeof data1 === "string") {
+            if (func1(data1) < 1) {
+              const err9 = {
+                instancePath: instancePath + "/" + i0 + "/branchId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err9];
+              } else {
+                vErrors.push(err9);
+              }
+              errors++;
+            }
+          } else {
+            const err10 = {
+              instancePath: instancePath + "/" + i0 + "/branchId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err10];
+            } else {
+              vErrors.push(err10);
+            }
+            errors++;
+          }
+        }
+        if (data0.createdAtMs !== undefined) {
+          let data2 = data0.createdAtMs;
+          if (!(typeof data2 == "number" && !(data2 % 1) && !isNaN(data2))) {
+            const err11 = {
+              instancePath: instancePath + "/" + i0 + "/createdAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err11];
+            } else {
+              vErrors.push(err11);
+            }
+            errors++;
+          }
+          if (typeof data2 == "number") {
+            if (data2 > 9007199254740991 || isNaN(data2)) {
+              const err12 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+            if (data2 < -9007199254740991 || isNaN(data2)) {
+              const err13 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err13];
+              } else {
+                vErrors.push(err13);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.headTurnNodeHash !== undefined) {
+          let data3 = data0.headTurnNodeHash;
+          if (typeof data3 === "string") {
+            if (!pattern6.test(data3)) {
+              const err14 = {
+                instancePath: instancePath + "/" + i0 + "/headTurnNodeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err14];
+              } else {
+                vErrors.push(err14);
+              }
+              errors++;
+            }
+          } else {
+            const err15 = {
+              instancePath: instancePath + "/" + i0 + "/headTurnNodeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err15];
+            } else {
+              vErrors.push(err15);
+            }
+            errors++;
+          }
+        }
+        if (data0.parentTurnId !== undefined) {
+          let data4 = data0.parentTurnId;
+          const _errs14 = errors;
+          let valid6 = false;
+          const _errs15 = errors;
+          if (typeof data4 === "string") {
+            if (func1(data4) < 1) {
+              const err16 = {
+                instancePath: instancePath + "/" + i0 + "/parentTurnId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err16];
+              } else {
+                vErrors.push(err16);
+              }
+              errors++;
+            }
+          } else {
+            const err17 = {
+              instancePath: instancePath + "/" + i0 + "/parentTurnId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err17];
+            } else {
+              vErrors.push(err17);
+            }
+            errors++;
+          }
+          var _valid0 = _errs15 === errors;
+          valid6 = valid6 || _valid0;
+          const _errs18 = errors;
+          if (data4 !== null) {
+            const err18 = {
+              instancePath: instancePath + "/" + i0 + "/parentTurnId",
+              schemaPath: "#/items/properties/parentTurnId/anyOf/1/type",
+              keyword: "type",
+              params: { type: "null" },
+              message: "must be null",
+            };
+            if (vErrors === null) {
+              vErrors = [err18];
+            } else {
+              vErrors.push(err18);
+            }
+            errors++;
+          }
+          var _valid0 = _errs18 === errors;
+          valid6 = valid6 || _valid0;
+          if (!valid6) {
+            const err19 = {
+              instancePath: instancePath + "/" + i0 + "/parentTurnId",
+              schemaPath: "#/items/properties/parentTurnId/anyOf",
+              keyword: "anyOf",
+              params: {},
+              message: "must match a schema in anyOf",
+            };
+            if (vErrors === null) {
+              vErrors = [err19];
+            } else {
+              vErrors.push(err19);
+            }
+            errors++;
+          } else {
+            errors = _errs14;
+            if (vErrors !== null) {
+              if (_errs14) {
+                vErrors.length = _errs14;
+              } else {
+                vErrors = null;
+              }
+            }
+          }
+        }
+        if (data0.startTurnNodeHash !== undefined) {
+          let data5 = data0.startTurnNodeHash;
+          if (typeof data5 === "string") {
+            if (!pattern6.test(data5)) {
+              const err20 = {
+                instancePath: instancePath + "/" + i0 + "/startTurnNodeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err20];
+              } else {
+                vErrors.push(err20);
+              }
+              errors++;
+            }
+          } else {
+            const err21 = {
+              instancePath: instancePath + "/" + i0 + "/startTurnNodeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err21];
+            } else {
+              vErrors.push(err21);
+            }
+            errors++;
+          }
+        }
+        if (data0.threadId !== undefined) {
+          let data6 = data0.threadId;
+          if (typeof data6 === "string") {
+            if (func1(data6) < 1) {
+              const err22 = {
+                instancePath: instancePath + "/" + i0 + "/threadId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err22];
+              } else {
+                vErrors.push(err22);
+              }
+              errors++;
+            }
+          } else {
+            const err23 = {
+              instancePath: instancePath + "/" + i0 + "/threadId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err23];
+            } else {
+              vErrors.push(err23);
+            }
+            errors++;
+          }
+        }
+        if (data0.turnId !== undefined) {
+          let data7 = data0.turnId;
+          if (typeof data7 === "string") {
+            if (func1(data7) < 1) {
+              const err24 = {
+                instancePath: instancePath + "/" + i0 + "/turnId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err24];
+              } else {
+                vErrors.push(err24);
+              }
+              errors++;
+            }
+          } else {
+            const err25 = {
+              instancePath: instancePath + "/" + i0 + "/turnId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err25];
+            } else {
+              vErrors.push(err25);
+            }
+            errors++;
+          }
+        }
+        if (data0.updatedAtMs !== undefined) {
+          let data8 = data0.updatedAtMs;
+          if (!(typeof data8 == "number" && !(data8 % 1) && !isNaN(data8))) {
+            const err26 = {
+              instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err26];
+            } else {
+              vErrors.push(err26);
+            }
+            errors++;
+          }
+          if (typeof data8 == "number") {
+            if (data8 > 9007199254740991 || isNaN(data8)) {
+              const err27 = {
+                instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err27];
+              } else {
+                vErrors.push(err27);
+              }
+              errors++;
+            }
+            if (data8 < -9007199254740991 || isNaN(data8)) {
+              const err28 = {
+                instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err28];
+              } else {
+                vErrors.push(err28);
+              }
+              errors++;
+            }
+          }
+        }
+      } else {
+        const err29 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err29];
+        } else {
+          vErrors.push(err29);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err30 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "array" },
+      message: "must be array",
+    };
+    if (vErrors === null) {
+      vErrors = [err30];
+    } else {
+      vErrors.push(err30);
+    }
+    errors++;
+  }
+  validate155.errors = vErrors;
+  return errors === 0;
+}
+validate155.evaluated = {
+  items: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v61 = validate156;
+var schema393 = {
+  anyOf: [
+    {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        branchId: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+        },
+        createdAtMs: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+        },
+        createdTurnNodesCbor: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+        },
+        currentStepIndex: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+          minimum: 0,
+        },
+        executionOwnerId: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+        },
+        fencingToken: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+        },
+        leaseExpiresAtMs: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+        },
+        pendingSignalsCbor: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+        },
+        preemptionReason: { type: "string" },
+        runId: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+        },
+        schemaId: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+        },
+        startTurnNodeHash: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash",
+        },
+        status: { enum: ["running", "paused", "completed", "failed"] },
+        stepSequenceCbor: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+        },
+        turnId: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+        },
+        updatedAtMs: {
+          $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+        },
+      },
+      required: [
+        "branchId",
+        "createdAtMs",
+        "createdTurnNodesCbor",
+        "currentStepIndex",
+        "runId",
+        "schemaId",
+        "startTurnNodeHash",
+        "status",
+        "stepSequenceCbor",
+        "turnId",
+        "updatedAtMs",
+      ],
+    },
+    { type: "null" },
+  ],
+};
+function validate156(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate156.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.branchId === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "branchId" },
+        message: "must have required property '" + "branchId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.createdAtMs === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.createdTurnNodesCbor === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdTurnNodesCbor" },
+        message: "must have required property '" + "createdTurnNodesCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.currentStepIndex === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "currentStepIndex" },
+        message: "must have required property '" + "currentStepIndex" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.runId === undefined) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "runId" },
+        message: "must have required property '" + "runId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
+    if (data.schemaId === undefined) {
+      const err5 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "schemaId" },
+        message: "must have required property '" + "schemaId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err5];
+      } else {
+        vErrors.push(err5);
+      }
+      errors++;
+    }
+    if (data.startTurnNodeHash === undefined) {
+      const err6 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "startTurnNodeHash" },
+        message: "must have required property '" + "startTurnNodeHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err6];
+      } else {
+        vErrors.push(err6);
+      }
+      errors++;
+    }
+    if (data.status === undefined) {
+      const err7 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "status" },
+        message: "must have required property '" + "status" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err7];
+      } else {
+        vErrors.push(err7);
+      }
+      errors++;
+    }
+    if (data.stepSequenceCbor === undefined) {
+      const err8 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "stepSequenceCbor" },
+        message: "must have required property '" + "stepSequenceCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err8];
+      } else {
+        vErrors.push(err8);
+      }
+      errors++;
+    }
+    if (data.turnId === undefined) {
+      const err9 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "turnId" },
+        message: "must have required property '" + "turnId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err9];
+      } else {
+        vErrors.push(err9);
+      }
+      errors++;
+    }
+    if (data.updatedAtMs === undefined) {
+      const err10 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "updatedAtMs" },
+        message: "must have required property '" + "updatedAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err10];
+      } else {
+        vErrors.push(err10);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!func43.call(schema393.anyOf[0].properties, key0)) {
+        const err11 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+    }
+    if (data.branchId !== undefined) {
+      let data0 = data.branchId;
+      if (typeof data0 === "string") {
+        if (func1(data0) < 1) {
+          const err12 = {
+            instancePath: instancePath + "/branchId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+      } else {
+        const err13 = {
+          instancePath: instancePath + "/branchId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err13];
+        } else {
+          vErrors.push(err13);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data1 = data.createdAtMs;
+      if (!(typeof data1 == "number" && !(data1 % 1) && !isNaN(data1))) {
+        const err14 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err14];
+        } else {
+          vErrors.push(err14);
+        }
+        errors++;
+      }
+      if (typeof data1 == "number") {
+        if (data1 > 9007199254740991 || isNaN(data1)) {
+          const err15 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err15];
+          } else {
+            vErrors.push(err15);
+          }
+          errors++;
+        }
+        if (data1 < -9007199254740991 || isNaN(data1)) {
+          const err16 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err16];
+          } else {
+            vErrors.push(err16);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.createdTurnNodesCbor !== undefined) {
+      let data2 = data.createdTurnNodesCbor;
+      if (data2 && typeof data2 == "object" && !Array.isArray(data2)) {
+        if (data2.$bytes === undefined) {
+          const err17 = {
+            instancePath: instancePath + "/createdTurnNodesCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err17];
+          } else {
+            vErrors.push(err17);
+          }
+          errors++;
+        }
+        for (const key1 in data2) {
+          if (!(key1 === "$bytes")) {
+            const err18 = {
+              instancePath: instancePath + "/createdTurnNodesCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err18];
+            } else {
+              vErrors.push(err18);
+            }
+            errors++;
+          }
+        }
+        if (data2.$bytes !== undefined) {
+          let data3 = data2.$bytes;
+          if (typeof data3 === "string") {
+            if (!pattern4.test(data3)) {
+              const err19 = {
+                instancePath: instancePath + "/createdTurnNodesCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err19];
+              } else {
+                vErrors.push(err19);
+              }
+              errors++;
+            }
+          } else {
+            const err20 = {
+              instancePath: instancePath + "/createdTurnNodesCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err20];
+            } else {
+              vErrors.push(err20);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err21 = {
+          instancePath: instancePath + "/createdTurnNodesCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err21];
+        } else {
+          vErrors.push(err21);
+        }
+        errors++;
+      }
+    }
+    if (data.currentStepIndex !== undefined) {
+      let data4 = data.currentStepIndex;
+      if (!(typeof data4 == "number" && !(data4 % 1) && !isNaN(data4))) {
+        const err22 = {
+          instancePath: instancePath + "/currentStepIndex",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err22];
+        } else {
+          vErrors.push(err22);
+        }
+        errors++;
+      }
+      if (typeof data4 == "number") {
+        if (data4 > 9007199254740991 || isNaN(data4)) {
+          const err23 = {
+            instancePath: instancePath + "/currentStepIndex",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err23];
+          } else {
+            vErrors.push(err23);
+          }
+          errors++;
+        }
+        if (data4 < -9007199254740991 || isNaN(data4)) {
+          const err24 = {
+            instancePath: instancePath + "/currentStepIndex",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err24];
+          } else {
+            vErrors.push(err24);
+          }
+          errors++;
+        }
+      }
+      if (typeof data4 == "number") {
+        if (data4 < 0 || isNaN(data4)) {
+          const err25 = {
+            instancePath: instancePath + "/currentStepIndex",
+            schemaPath: "#/anyOf/0/properties/currentStepIndex/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: 0 },
+            message: "must be >= 0",
+          };
+          if (vErrors === null) {
+            vErrors = [err25];
+          } else {
+            vErrors.push(err25);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.executionOwnerId !== undefined) {
+      let data5 = data.executionOwnerId;
+      if (typeof data5 === "string") {
+        if (func1(data5) < 1) {
+          const err26 = {
+            instancePath: instancePath + "/executionOwnerId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err26];
+          } else {
+            vErrors.push(err26);
+          }
+          errors++;
+        }
+      } else {
+        const err27 = {
+          instancePath: instancePath + "/executionOwnerId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err27];
+        } else {
+          vErrors.push(err27);
+        }
+        errors++;
+      }
+    }
+    if (data.fencingToken !== undefined) {
+      let data6 = data.fencingToken;
+      if (typeof data6 === "string") {
+        if (func1(data6) < 1) {
+          const err28 = {
+            instancePath: instancePath + "/fencingToken",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err28];
+          } else {
+            vErrors.push(err28);
+          }
+          errors++;
+        }
+      } else {
+        const err29 = {
+          instancePath: instancePath + "/fencingToken",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err29];
+        } else {
+          vErrors.push(err29);
+        }
+        errors++;
+      }
+    }
+    if (data.leaseExpiresAtMs !== undefined) {
+      let data7 = data.leaseExpiresAtMs;
+      if (!(typeof data7 == "number" && !(data7 % 1) && !isNaN(data7))) {
+        const err30 = {
+          instancePath: instancePath + "/leaseExpiresAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err30];
+        } else {
+          vErrors.push(err30);
+        }
+        errors++;
+      }
+      if (typeof data7 == "number") {
+        if (data7 > 9007199254740991 || isNaN(data7)) {
+          const err31 = {
+            instancePath: instancePath + "/leaseExpiresAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err31];
+          } else {
+            vErrors.push(err31);
+          }
+          errors++;
+        }
+        if (data7 < -9007199254740991 || isNaN(data7)) {
+          const err32 = {
+            instancePath: instancePath + "/leaseExpiresAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err32];
+          } else {
+            vErrors.push(err32);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.pendingSignalsCbor !== undefined) {
+      let data8 = data.pendingSignalsCbor;
+      if (data8 && typeof data8 == "object" && !Array.isArray(data8)) {
+        if (data8.$bytes === undefined) {
+          const err33 = {
+            instancePath: instancePath + "/pendingSignalsCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err33];
+          } else {
+            vErrors.push(err33);
+          }
+          errors++;
+        }
+        for (const key2 in data8) {
+          if (!(key2 === "$bytes")) {
+            const err34 = {
+              instancePath: instancePath + "/pendingSignalsCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key2 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err34];
+            } else {
+              vErrors.push(err34);
+            }
+            errors++;
+          }
+        }
+        if (data8.$bytes !== undefined) {
+          let data9 = data8.$bytes;
+          if (typeof data9 === "string") {
+            if (!pattern4.test(data9)) {
+              const err35 = {
+                instancePath: instancePath + "/pendingSignalsCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err35];
+              } else {
+                vErrors.push(err35);
+              }
+              errors++;
+            }
+          } else {
+            const err36 = {
+              instancePath: instancePath + "/pendingSignalsCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err36];
+            } else {
+              vErrors.push(err36);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err37 = {
+          instancePath: instancePath + "/pendingSignalsCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err37];
+        } else {
+          vErrors.push(err37);
+        }
+        errors++;
+      }
+    }
+    if (data.preemptionReason !== undefined) {
+      if (typeof data.preemptionReason !== "string") {
+        const err38 = {
+          instancePath: instancePath + "/preemptionReason",
+          schemaPath: "#/anyOf/0/properties/preemptionReason/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err38];
+        } else {
+          vErrors.push(err38);
+        }
+        errors++;
+      }
+    }
+    if (data.runId !== undefined) {
+      let data11 = data.runId;
+      if (typeof data11 === "string") {
+        if (func1(data11) < 1) {
+          const err39 = {
+            instancePath: instancePath + "/runId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err39];
+          } else {
+            vErrors.push(err39);
+          }
+          errors++;
+        }
+      } else {
+        const err40 = {
+          instancePath: instancePath + "/runId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err40];
+        } else {
+          vErrors.push(err40);
+        }
+        errors++;
+      }
+    }
+    if (data.schemaId !== undefined) {
+      let data12 = data.schemaId;
+      if (typeof data12 === "string") {
+        if (func1(data12) < 1) {
+          const err41 = {
+            instancePath: instancePath + "/schemaId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err41];
+          } else {
+            vErrors.push(err41);
+          }
+          errors++;
+        }
+      } else {
+        const err42 = {
+          instancePath: instancePath + "/schemaId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err42];
+        } else {
+          vErrors.push(err42);
+        }
+        errors++;
+      }
+    }
+    if (data.startTurnNodeHash !== undefined) {
+      let data13 = data.startTurnNodeHash;
+      if (typeof data13 === "string") {
+        if (!pattern6.test(data13)) {
+          const err43 = {
+            instancePath: instancePath + "/startTurnNodeHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err43];
+          } else {
+            vErrors.push(err43);
+          }
+          errors++;
+        }
+      } else {
+        const err44 = {
+          instancePath: instancePath + "/startTurnNodeHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err44];
+        } else {
+          vErrors.push(err44);
+        }
+        errors++;
+      }
+    }
+    if (data.status !== undefined) {
+      let data14 = data.status;
+      if (!(
+        data14 === "running" ||
+        data14 === "paused" ||
+        data14 === "completed" ||
+        data14 === "failed"
+      )) {
+        const err45 = {
+          instancePath: instancePath + "/status",
+          schemaPath: "#/anyOf/0/properties/status/enum",
+          keyword: "enum",
+          params: { allowedValues: schema393.anyOf[0].properties.status.enum },
+          message: "must be equal to one of the allowed values",
+        };
+        if (vErrors === null) {
+          vErrors = [err45];
+        } else {
+          vErrors.push(err45);
+        }
+        errors++;
+      }
+    }
+    if (data.stepSequenceCbor !== undefined) {
+      let data15 = data.stepSequenceCbor;
+      if (data15 && typeof data15 == "object" && !Array.isArray(data15)) {
+        if (data15.$bytes === undefined) {
+          const err46 = {
+            instancePath: instancePath + "/stepSequenceCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err46];
+          } else {
+            vErrors.push(err46);
+          }
+          errors++;
+        }
+        for (const key3 in data15) {
+          if (!(key3 === "$bytes")) {
+            const err47 = {
+              instancePath: instancePath + "/stepSequenceCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key3 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err47];
+            } else {
+              vErrors.push(err47);
+            }
+            errors++;
+          }
+        }
+        if (data15.$bytes !== undefined) {
+          let data16 = data15.$bytes;
+          if (typeof data16 === "string") {
+            if (!pattern4.test(data16)) {
+              const err48 = {
+                instancePath: instancePath + "/stepSequenceCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err48];
+              } else {
+                vErrors.push(err48);
+              }
+              errors++;
+            }
+          } else {
+            const err49 = {
+              instancePath: instancePath + "/stepSequenceCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err49];
+            } else {
+              vErrors.push(err49);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err50 = {
+          instancePath: instancePath + "/stepSequenceCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err50];
+        } else {
+          vErrors.push(err50);
+        }
+        errors++;
+      }
+    }
+    if (data.turnId !== undefined) {
+      let data17 = data.turnId;
+      if (typeof data17 === "string") {
+        if (func1(data17) < 1) {
+          const err51 = {
+            instancePath: instancePath + "/turnId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err51];
+          } else {
+            vErrors.push(err51);
+          }
+          errors++;
+        }
+      } else {
+        const err52 = {
+          instancePath: instancePath + "/turnId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err52];
+        } else {
+          vErrors.push(err52);
+        }
+        errors++;
+      }
+    }
+    if (data.updatedAtMs !== undefined) {
+      let data18 = data.updatedAtMs;
+      if (!(typeof data18 == "number" && !(data18 % 1) && !isNaN(data18))) {
+        const err53 = {
+          instancePath: instancePath + "/updatedAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err53];
+        } else {
+          vErrors.push(err53);
+        }
+        errors++;
+      }
+      if (typeof data18 == "number") {
+        if (data18 > 9007199254740991 || isNaN(data18)) {
+          const err54 = {
+            instancePath: instancePath + "/updatedAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err54];
+          } else {
+            vErrors.push(err54);
+          }
+          errors++;
+        }
+        if (data18 < -9007199254740991 || isNaN(data18)) {
+          const err55 = {
+            instancePath: instancePath + "/updatedAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err55];
+          } else {
+            vErrors.push(err55);
+          }
+          errors++;
+        }
+      }
+    }
+  } else {
+    const err56 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err56];
+    } else {
+      vErrors.push(err56);
+    }
+    errors++;
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  if (_valid0) {
+    var props0 = true;
+  }
+  const _errs58 = errors;
+  if (data !== null) {
+    const err57 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err57];
+    } else {
+      vErrors.push(err57);
+    }
+    errors++;
+  }
+  var _valid0 = _errs58 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err58 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err58];
+    } else {
+      vErrors.push(err58);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate156.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate156.evaluated = { dynamicProps: true, dynamicItems: false };
+var v62 = validate157;
+var schema408 = {
+  type: "array",
+  items: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      branchId: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+      },
+      createdAtMs: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+      },
+      createdTurnNodesCbor: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+      },
+      currentStepIndex: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+        minimum: 0,
+      },
+      executionOwnerId: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+      },
+      fencingToken: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+      },
+      leaseExpiresAtMs: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+      },
+      pendingSignalsCbor: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+      },
+      preemptionReason: { type: "string" },
+      runId: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+      },
+      schemaId: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+      },
+      startTurnNodeHash: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash",
+      },
+      status: { enum: ["running", "paused", "completed", "failed"] },
+      stepSequenceCbor: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+      },
+      turnId: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+      },
+      updatedAtMs: {
+        $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+      },
+    },
+    required: [
+      "branchId",
+      "createdAtMs",
+      "createdTurnNodesCbor",
+      "currentStepIndex",
+      "runId",
+      "schemaId",
+      "startTurnNodeHash",
+      "status",
+      "stepSequenceCbor",
+      "turnId",
+      "updatedAtMs",
+    ],
+  },
+};
+function validate157(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate157.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (Array.isArray(data)) {
+    const len0 = data.length;
+    for (let i0 = 0; i0 < len0; i0++) {
+      let data0 = data[i0];
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.branchId === undefined) {
+          const err0 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "branchId" },
+            message: "must have required property '" + "branchId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data0.createdAtMs === undefined) {
+          const err1 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "createdAtMs" },
+            message: "must have required property '" + "createdAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data0.createdTurnNodesCbor === undefined) {
+          const err2 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "createdTurnNodesCbor" },
+            message:
+              "must have required property '" + "createdTurnNodesCbor" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data0.currentStepIndex === undefined) {
+          const err3 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "currentStepIndex" },
+            message: "must have required property '" + "currentStepIndex" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err3];
+          } else {
+            vErrors.push(err3);
+          }
+          errors++;
+        }
+        if (data0.runId === undefined) {
+          const err4 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "runId" },
+            message: "must have required property '" + "runId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err4];
+          } else {
+            vErrors.push(err4);
+          }
+          errors++;
+        }
+        if (data0.schemaId === undefined) {
+          const err5 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "schemaId" },
+            message: "must have required property '" + "schemaId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err5];
+          } else {
+            vErrors.push(err5);
+          }
+          errors++;
+        }
+        if (data0.startTurnNodeHash === undefined) {
+          const err6 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "startTurnNodeHash" },
+            message:
+              "must have required property '" + "startTurnNodeHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        if (data0.status === undefined) {
+          const err7 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "status" },
+            message: "must have required property '" + "status" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err7];
+          } else {
+            vErrors.push(err7);
+          }
+          errors++;
+        }
+        if (data0.stepSequenceCbor === undefined) {
+          const err8 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "stepSequenceCbor" },
+            message: "must have required property '" + "stepSequenceCbor" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+        if (data0.turnId === undefined) {
+          const err9 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "turnId" },
+            message: "must have required property '" + "turnId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err9];
+          } else {
+            vErrors.push(err9);
+          }
+          errors++;
+        }
+        if (data0.updatedAtMs === undefined) {
+          const err10 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/required",
+            keyword: "required",
+            params: { missingProperty: "updatedAtMs" },
+            message: "must have required property '" + "updatedAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err10];
+          } else {
+            vErrors.push(err10);
+          }
+          errors++;
+        }
+        for (const key0 in data0) {
+          if (!func43.call(schema408.items.properties, key0)) {
+            const err11 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key0 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err11];
+            } else {
+              vErrors.push(err11);
+            }
+            errors++;
+          }
+        }
+        if (data0.branchId !== undefined) {
+          let data1 = data0.branchId;
+          if (typeof data1 === "string") {
+            if (func1(data1) < 1) {
+              const err12 = {
+                instancePath: instancePath + "/" + i0 + "/branchId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+          } else {
+            const err13 = {
+              instancePath: instancePath + "/" + i0 + "/branchId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err13];
+            } else {
+              vErrors.push(err13);
+            }
+            errors++;
+          }
+        }
+        if (data0.createdAtMs !== undefined) {
+          let data2 = data0.createdAtMs;
+          if (!(typeof data2 == "number" && !(data2 % 1) && !isNaN(data2))) {
+            const err14 = {
+              instancePath: instancePath + "/" + i0 + "/createdAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err14];
+            } else {
+              vErrors.push(err14);
+            }
+            errors++;
+          }
+          if (typeof data2 == "number") {
+            if (data2 > 9007199254740991 || isNaN(data2)) {
+              const err15 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err15];
+              } else {
+                vErrors.push(err15);
+              }
+              errors++;
+            }
+            if (data2 < -9007199254740991 || isNaN(data2)) {
+              const err16 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err16];
+              } else {
+                vErrors.push(err16);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.createdTurnNodesCbor !== undefined) {
+          let data3 = data0.createdTurnNodesCbor;
+          if (data3 && typeof data3 == "object" && !Array.isArray(data3)) {
+            if (data3.$bytes === undefined) {
+              const err17 = {
+                instancePath: instancePath + "/" + i0 + "/createdTurnNodesCbor",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+                keyword: "required",
+                params: { missingProperty: "$bytes" },
+                message: "must have required property '" + "$bytes" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err17];
+              } else {
+                vErrors.push(err17);
+              }
+              errors++;
+            }
+            for (const key1 in data3) {
+              if (!(key1 === "$bytes")) {
+                const err18 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/createdTurnNodesCbor",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key1 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err18];
+                } else {
+                  vErrors.push(err18);
+                }
+                errors++;
+              }
+            }
+            if (data3.$bytes !== undefined) {
+              let data4 = data3.$bytes;
+              if (typeof data4 === "string") {
+                if (!pattern4.test(data4)) {
+                  const err19 = {
+                    instancePath:
+                      instancePath + "/" + i0 + "/createdTurnNodesCbor/$bytes",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                    message:
+                      'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err19];
+                  } else {
+                    vErrors.push(err19);
+                  }
+                  errors++;
+                }
+              } else {
+                const err20 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/createdTurnNodesCbor/$bytes",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err20];
+                } else {
+                  vErrors.push(err20);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err21 = {
+              instancePath: instancePath + "/" + i0 + "/createdTurnNodesCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err21];
+            } else {
+              vErrors.push(err21);
+            }
+            errors++;
+          }
+        }
+        if (data0.currentStepIndex !== undefined) {
+          let data5 = data0.currentStepIndex;
+          if (!(typeof data5 == "number" && !(data5 % 1) && !isNaN(data5))) {
+            const err22 = {
+              instancePath: instancePath + "/" + i0 + "/currentStepIndex",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err22];
+            } else {
+              vErrors.push(err22);
+            }
+            errors++;
+          }
+          if (typeof data5 == "number") {
+            if (data5 > 9007199254740991 || isNaN(data5)) {
+              const err23 = {
+                instancePath: instancePath + "/" + i0 + "/currentStepIndex",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err23];
+              } else {
+                vErrors.push(err23);
+              }
+              errors++;
+            }
+            if (data5 < -9007199254740991 || isNaN(data5)) {
+              const err24 = {
+                instancePath: instancePath + "/" + i0 + "/currentStepIndex",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err24];
+              } else {
+                vErrors.push(err24);
+              }
+              errors++;
+            }
+          }
+          if (typeof data5 == "number") {
+            if (data5 < 0 || isNaN(data5)) {
+              const err25 = {
+                instancePath: instancePath + "/" + i0 + "/currentStepIndex",
+                schemaPath: "#/items/properties/currentStepIndex/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: 0 },
+                message: "must be >= 0",
+              };
+              if (vErrors === null) {
+                vErrors = [err25];
+              } else {
+                vErrors.push(err25);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.executionOwnerId !== undefined) {
+          let data6 = data0.executionOwnerId;
+          if (typeof data6 === "string") {
+            if (func1(data6) < 1) {
+              const err26 = {
+                instancePath: instancePath + "/" + i0 + "/executionOwnerId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err26];
+              } else {
+                vErrors.push(err26);
+              }
+              errors++;
+            }
+          } else {
+            const err27 = {
+              instancePath: instancePath + "/" + i0 + "/executionOwnerId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err27];
+            } else {
+              vErrors.push(err27);
+            }
+            errors++;
+          }
+        }
+        if (data0.fencingToken !== undefined) {
+          let data7 = data0.fencingToken;
+          if (typeof data7 === "string") {
+            if (func1(data7) < 1) {
+              const err28 = {
+                instancePath: instancePath + "/" + i0 + "/fencingToken",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err28];
+              } else {
+                vErrors.push(err28);
+              }
+              errors++;
+            }
+          } else {
+            const err29 = {
+              instancePath: instancePath + "/" + i0 + "/fencingToken",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err29];
+            } else {
+              vErrors.push(err29);
+            }
+            errors++;
+          }
+        }
+        if (data0.leaseExpiresAtMs !== undefined) {
+          let data8 = data0.leaseExpiresAtMs;
+          if (!(typeof data8 == "number" && !(data8 % 1) && !isNaN(data8))) {
+            const err30 = {
+              instancePath: instancePath + "/" + i0 + "/leaseExpiresAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err30];
+            } else {
+              vErrors.push(err30);
+            }
+            errors++;
+          }
+          if (typeof data8 == "number") {
+            if (data8 > 9007199254740991 || isNaN(data8)) {
+              const err31 = {
+                instancePath: instancePath + "/" + i0 + "/leaseExpiresAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err31];
+              } else {
+                vErrors.push(err31);
+              }
+              errors++;
+            }
+            if (data8 < -9007199254740991 || isNaN(data8)) {
+              const err32 = {
+                instancePath: instancePath + "/" + i0 + "/leaseExpiresAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err32];
+              } else {
+                vErrors.push(err32);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.pendingSignalsCbor !== undefined) {
+          let data9 = data0.pendingSignalsCbor;
+          if (data9 && typeof data9 == "object" && !Array.isArray(data9)) {
+            if (data9.$bytes === undefined) {
+              const err33 = {
+                instancePath: instancePath + "/" + i0 + "/pendingSignalsCbor",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+                keyword: "required",
+                params: { missingProperty: "$bytes" },
+                message: "must have required property '" + "$bytes" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err33];
+              } else {
+                vErrors.push(err33);
+              }
+              errors++;
+            }
+            for (const key2 in data9) {
+              if (!(key2 === "$bytes")) {
+                const err34 = {
+                  instancePath: instancePath + "/" + i0 + "/pendingSignalsCbor",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key2 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err34];
+                } else {
+                  vErrors.push(err34);
+                }
+                errors++;
+              }
+            }
+            if (data9.$bytes !== undefined) {
+              let data10 = data9.$bytes;
+              if (typeof data10 === "string") {
+                if (!pattern4.test(data10)) {
+                  const err35 = {
+                    instancePath:
+                      instancePath + "/" + i0 + "/pendingSignalsCbor/$bytes",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                    message:
+                      'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err35];
+                  } else {
+                    vErrors.push(err35);
+                  }
+                  errors++;
+                }
+              } else {
+                const err36 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/pendingSignalsCbor/$bytes",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err36];
+                } else {
+                  vErrors.push(err36);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err37 = {
+              instancePath: instancePath + "/" + i0 + "/pendingSignalsCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err37];
+            } else {
+              vErrors.push(err37);
+            }
+            errors++;
+          }
+        }
+        if (data0.preemptionReason !== undefined) {
+          if (typeof data0.preemptionReason !== "string") {
+            const err38 = {
+              instancePath: instancePath + "/" + i0 + "/preemptionReason",
+              schemaPath: "#/items/properties/preemptionReason/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err38];
+            } else {
+              vErrors.push(err38);
+            }
+            errors++;
+          }
+        }
+        if (data0.runId !== undefined) {
+          let data12 = data0.runId;
+          if (typeof data12 === "string") {
+            if (func1(data12) < 1) {
+              const err39 = {
+                instancePath: instancePath + "/" + i0 + "/runId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err39];
+              } else {
+                vErrors.push(err39);
+              }
+              errors++;
+            }
+          } else {
+            const err40 = {
+              instancePath: instancePath + "/" + i0 + "/runId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err40];
+            } else {
+              vErrors.push(err40);
+            }
+            errors++;
+          }
+        }
+        if (data0.schemaId !== undefined) {
+          let data13 = data0.schemaId;
+          if (typeof data13 === "string") {
+            if (func1(data13) < 1) {
+              const err41 = {
+                instancePath: instancePath + "/" + i0 + "/schemaId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err41];
+              } else {
+                vErrors.push(err41);
+              }
+              errors++;
+            }
+          } else {
+            const err42 = {
+              instancePath: instancePath + "/" + i0 + "/schemaId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err42];
+            } else {
+              vErrors.push(err42);
+            }
+            errors++;
+          }
+        }
+        if (data0.startTurnNodeHash !== undefined) {
+          let data14 = data0.startTurnNodeHash;
+          if (typeof data14 === "string") {
+            if (!pattern6.test(data14)) {
+              const err43 = {
+                instancePath: instancePath + "/" + i0 + "/startTurnNodeHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err43];
+              } else {
+                vErrors.push(err43);
+              }
+              errors++;
+            }
+          } else {
+            const err44 = {
+              instancePath: instancePath + "/" + i0 + "/startTurnNodeHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err44];
+            } else {
+              vErrors.push(err44);
+            }
+            errors++;
+          }
+        }
+        if (data0.status !== undefined) {
+          let data15 = data0.status;
+          if (!(
+            data15 === "running" ||
+            data15 === "paused" ||
+            data15 === "completed" ||
+            data15 === "failed"
+          )) {
+            const err45 = {
+              instancePath: instancePath + "/" + i0 + "/status",
+              schemaPath: "#/items/properties/status/enum",
+              keyword: "enum",
+              params: { allowedValues: schema408.items.properties.status.enum },
+              message: "must be equal to one of the allowed values",
+            };
+            if (vErrors === null) {
+              vErrors = [err45];
+            } else {
+              vErrors.push(err45);
+            }
+            errors++;
+          }
+        }
+        if (data0.stepSequenceCbor !== undefined) {
+          let data16 = data0.stepSequenceCbor;
+          if (data16 && typeof data16 == "object" && !Array.isArray(data16)) {
+            if (data16.$bytes === undefined) {
+              const err46 = {
+                instancePath: instancePath + "/" + i0 + "/stepSequenceCbor",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+                keyword: "required",
+                params: { missingProperty: "$bytes" },
+                message: "must have required property '" + "$bytes" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err46];
+              } else {
+                vErrors.push(err46);
+              }
+              errors++;
+            }
+            for (const key3 in data16) {
+              if (!(key3 === "$bytes")) {
+                const err47 = {
+                  instancePath: instancePath + "/" + i0 + "/stepSequenceCbor",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key3 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err47];
+                } else {
+                  vErrors.push(err47);
+                }
+                errors++;
+              }
+            }
+            if (data16.$bytes !== undefined) {
+              let data17 = data16.$bytes;
+              if (typeof data17 === "string") {
+                if (!pattern4.test(data17)) {
+                  const err48 = {
+                    instancePath:
+                      instancePath + "/" + i0 + "/stepSequenceCbor/$bytes",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                    message:
+                      'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err48];
+                  } else {
+                    vErrors.push(err48);
+                  }
+                  errors++;
+                }
+              } else {
+                const err49 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/stepSequenceCbor/$bytes",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err49];
+                } else {
+                  vErrors.push(err49);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err50 = {
+              instancePath: instancePath + "/" + i0 + "/stepSequenceCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err50];
+            } else {
+              vErrors.push(err50);
+            }
+            errors++;
+          }
+        }
+        if (data0.turnId !== undefined) {
+          let data18 = data0.turnId;
+          if (typeof data18 === "string") {
+            if (func1(data18) < 1) {
+              const err51 = {
+                instancePath: instancePath + "/" + i0 + "/turnId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err51];
+              } else {
+                vErrors.push(err51);
+              }
+              errors++;
+            }
+          } else {
+            const err52 = {
+              instancePath: instancePath + "/" + i0 + "/turnId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err52];
+            } else {
+              vErrors.push(err52);
+            }
+            errors++;
+          }
+        }
+        if (data0.updatedAtMs !== undefined) {
+          let data19 = data0.updatedAtMs;
+          if (!(typeof data19 == "number" && !(data19 % 1) && !isNaN(data19))) {
+            const err53 = {
+              instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err53];
+            } else {
+              vErrors.push(err53);
+            }
+            errors++;
+          }
+          if (typeof data19 == "number") {
+            if (data19 > 9007199254740991 || isNaN(data19)) {
+              const err54 = {
+                instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err54];
+              } else {
+                vErrors.push(err54);
+              }
+              errors++;
+            }
+            if (data19 < -9007199254740991 || isNaN(data19)) {
+              const err55 = {
+                instancePath: instancePath + "/" + i0 + "/updatedAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err55];
+              } else {
+                vErrors.push(err55);
+              }
+              errors++;
+            }
+          }
+        }
+      } else {
+        const err56 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err56];
+        } else {
+          vErrors.push(err56);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err57 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "array" },
+      message: "must be array",
+    };
+    if (vErrors === null) {
+      vErrors = [err57];
+    } else {
+      vErrors.push(err57);
+    }
+    errors++;
+  }
+  validate157.errors = vErrors;
+  return errors === 0;
+}
+validate157.evaluated = {
+  items: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v63 = validate158;
+var schema423 = {
+  anyOf: [
+    {
+      anyOf: [
+        {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            createdAtMs: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+            },
+            objectHash: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash",
+            },
+            objectType: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+            },
+            runId: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+            },
+            taskId: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+            },
+            status: { enum: ["completed", "failed"] },
+          },
+          required: [
+            "createdAtMs",
+            "objectHash",
+            "objectType",
+            "runId",
+            "taskId",
+            "status",
+          ],
+        },
+        {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            createdAtMs: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+            },
+            objectHash: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash",
+            },
+            objectType: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+            },
+            runId: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+            },
+            taskId: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+            },
+            interruptPayloadCbor: {
+              $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+            },
+            status: { const: "interrupted" },
+          },
+          required: [
+            "createdAtMs",
+            "objectHash",
+            "objectType",
+            "runId",
+            "taskId",
+            "interruptPayloadCbor",
+            "status",
+          ],
+        },
+      ],
+    },
+    { type: "null" },
+  ],
+};
+function validate158(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate158.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  const _errs0 = errors;
+  let valid0 = false;
+  const _errs1 = errors;
+  const _errs2 = errors;
+  let valid1 = false;
+  const _errs3 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.createdAtMs === undefined) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.objectHash === undefined) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "objectHash" },
+        message: "must have required property '" + "objectHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.objectType === undefined) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "objectType" },
+        message: "must have required property '" + "objectType" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.runId === undefined) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "runId" },
+        message: "must have required property '" + "runId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    if (data.taskId === undefined) {
+      const err4 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "taskId" },
+        message: "must have required property '" + "taskId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err4];
+      } else {
+        vErrors.push(err4);
+      }
+      errors++;
+    }
+    if (data.status === undefined) {
+      const err5 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/0/required",
+        keyword: "required",
+        params: { missingProperty: "status" },
+        message: "must have required property '" + "status" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err5];
+      } else {
+        vErrors.push(err5);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(
+        key0 === "createdAtMs" ||
+        key0 === "objectHash" ||
+        key0 === "objectType" ||
+        key0 === "runId" ||
+        key0 === "taskId" ||
+        key0 === "status"
+      )) {
+        const err6 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/anyOf/0/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data0 = data.createdAtMs;
+      if (!(typeof data0 == "number" && !(data0 % 1) && !isNaN(data0))) {
+        const err7 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err7];
+        } else {
+          vErrors.push(err7);
+        }
+        errors++;
+      }
+      if (typeof data0 == "number") {
+        if (data0 > 9007199254740991 || isNaN(data0)) {
+          const err8 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err8];
+          } else {
+            vErrors.push(err8);
+          }
+          errors++;
+        }
+        if (data0 < -9007199254740991 || isNaN(data0)) {
+          const err9 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err9];
+          } else {
+            vErrors.push(err9);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.objectHash !== undefined) {
+      let data1 = data.objectHash;
+      if (typeof data1 === "string") {
+        if (!pattern6.test(data1)) {
+          const err10 = {
+            instancePath: instancePath + "/objectHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err10];
+          } else {
+            vErrors.push(err10);
+          }
+          errors++;
+        }
+      } else {
+        const err11 = {
+          instancePath: instancePath + "/objectHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+    }
+    if (data.objectType !== undefined) {
+      let data2 = data.objectType;
+      if (typeof data2 === "string") {
+        if (func1(data2) < 1) {
+          const err12 = {
+            instancePath: instancePath + "/objectType",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err12];
+          } else {
+            vErrors.push(err12);
+          }
+          errors++;
+        }
+      } else {
+        const err13 = {
+          instancePath: instancePath + "/objectType",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err13];
+        } else {
+          vErrors.push(err13);
+        }
+        errors++;
+      }
+    }
+    if (data.runId !== undefined) {
+      let data3 = data.runId;
+      if (typeof data3 === "string") {
+        if (func1(data3) < 1) {
+          const err14 = {
+            instancePath: instancePath + "/runId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err14];
+          } else {
+            vErrors.push(err14);
+          }
+          errors++;
+        }
+      } else {
+        const err15 = {
+          instancePath: instancePath + "/runId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err15];
+        } else {
+          vErrors.push(err15);
+        }
+        errors++;
+      }
+    }
+    if (data.taskId !== undefined) {
+      let data4 = data.taskId;
+      if (typeof data4 === "string") {
+        if (func1(data4) < 1) {
+          const err16 = {
+            instancePath: instancePath + "/taskId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err16];
+          } else {
+            vErrors.push(err16);
+          }
+          errors++;
+        }
+      } else {
+        const err17 = {
+          instancePath: instancePath + "/taskId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err17];
+        } else {
+          vErrors.push(err17);
+        }
+        errors++;
+      }
+    }
+    if (data.status !== undefined) {
+      let data5 = data.status;
+      if (!(data5 === "completed" || data5 === "failed")) {
+        const err18 = {
+          instancePath: instancePath + "/status",
+          schemaPath: "#/anyOf/0/anyOf/0/properties/status/enum",
+          keyword: "enum",
+          params: {
+            allowedValues: schema423.anyOf[0].anyOf[0].properties.status.enum,
+          },
+          message: "must be equal to one of the allowed values",
+        };
+        if (vErrors === null) {
+          vErrors = [err18];
+        } else {
+          vErrors.push(err18);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err19 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/anyOf/0/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err19];
+    } else {
+      vErrors.push(err19);
+    }
+    errors++;
+  }
+  var _valid1 = _errs3 === errors;
+  valid1 = valid1 || _valid1;
+  if (_valid1) {
+    var props0 = true;
+  }
+  const _errs22 = errors;
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.createdAtMs === undefined) {
+      const err20 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "createdAtMs" },
+        message: "must have required property '" + "createdAtMs" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err20];
+      } else {
+        vErrors.push(err20);
+      }
+      errors++;
+    }
+    if (data.objectHash === undefined) {
+      const err21 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "objectHash" },
+        message: "must have required property '" + "objectHash" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err21];
+      } else {
+        vErrors.push(err21);
+      }
+      errors++;
+    }
+    if (data.objectType === undefined) {
+      const err22 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "objectType" },
+        message: "must have required property '" + "objectType" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err22];
+      } else {
+        vErrors.push(err22);
+      }
+      errors++;
+    }
+    if (data.runId === undefined) {
+      const err23 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "runId" },
+        message: "must have required property '" + "runId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err23];
+      } else {
+        vErrors.push(err23);
+      }
+      errors++;
+    }
+    if (data.taskId === undefined) {
+      const err24 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "taskId" },
+        message: "must have required property '" + "taskId" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err24];
+      } else {
+        vErrors.push(err24);
+      }
+      errors++;
+    }
+    if (data.interruptPayloadCbor === undefined) {
+      const err25 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "interruptPayloadCbor" },
+        message: "must have required property '" + "interruptPayloadCbor" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err25];
+      } else {
+        vErrors.push(err25);
+      }
+      errors++;
+    }
+    if (data.status === undefined) {
+      const err26 = {
+        instancePath,
+        schemaPath: "#/anyOf/0/anyOf/1/required",
+        keyword: "required",
+        params: { missingProperty: "status" },
+        message: "must have required property '" + "status" + "'",
+      };
+      if (vErrors === null) {
+        vErrors = [err26];
+      } else {
+        vErrors.push(err26);
+      }
+      errors++;
+    }
+    for (const key1 in data) {
+      if (!(
+        key1 === "createdAtMs" ||
+        key1 === "objectHash" ||
+        key1 === "objectType" ||
+        key1 === "runId" ||
+        key1 === "taskId" ||
+        key1 === "interruptPayloadCbor" ||
+        key1 === "status"
+      )) {
+        const err27 = {
+          instancePath,
+          schemaPath: "#/anyOf/0/anyOf/1/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key1 },
+          message: "must NOT have additional properties",
+        };
+        if (vErrors === null) {
+          vErrors = [err27];
+        } else {
+          vErrors.push(err27);
+        }
+        errors++;
+      }
+    }
+    if (data.createdAtMs !== undefined) {
+      let data6 = data.createdAtMs;
+      if (!(typeof data6 == "number" && !(data6 % 1) && !isNaN(data6))) {
+        const err28 = {
+          instancePath: instancePath + "/createdAtMs",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+          keyword: "type",
+          params: { type: "integer" },
+          message: "must be integer",
+        };
+        if (vErrors === null) {
+          vErrors = [err28];
+        } else {
+          vErrors.push(err28);
+        }
+        errors++;
+      }
+      if (typeof data6 == "number") {
+        if (data6 > 9007199254740991 || isNaN(data6)) {
+          const err29 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+            keyword: "maximum",
+            params: { comparison: "<=", limit: 9007199254740991 },
+            message: "must be <= 9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err29];
+          } else {
+            vErrors.push(err29);
+          }
+          errors++;
+        }
+        if (data6 < -9007199254740991 || isNaN(data6)) {
+          const err30 = {
+            instancePath: instancePath + "/createdAtMs",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+            keyword: "minimum",
+            params: { comparison: ">=", limit: -9007199254740991 },
+            message: "must be >= -9007199254740991",
+          };
+          if (vErrors === null) {
+            vErrors = [err30];
+          } else {
+            vErrors.push(err30);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.objectHash !== undefined) {
+      let data7 = data.objectHash;
+      if (typeof data7 === "string") {
+        if (!pattern6.test(data7)) {
+          const err31 = {
+            instancePath: instancePath + "/objectHash",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+            keyword: "pattern",
+            params: { pattern: "^[0-9a-f]{64}$" },
+            message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+          };
+          if (vErrors === null) {
+            vErrors = [err31];
+          } else {
+            vErrors.push(err31);
+          }
+          errors++;
+        }
+      } else {
+        const err32 = {
+          instancePath: instancePath + "/objectHash",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err32];
+        } else {
+          vErrors.push(err32);
+        }
+        errors++;
+      }
+    }
+    if (data.objectType !== undefined) {
+      let data8 = data.objectType;
+      if (typeof data8 === "string") {
+        if (func1(data8) < 1) {
+          const err33 = {
+            instancePath: instancePath + "/objectType",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err33];
+          } else {
+            vErrors.push(err33);
+          }
+          errors++;
+        }
+      } else {
+        const err34 = {
+          instancePath: instancePath + "/objectType",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err34];
+        } else {
+          vErrors.push(err34);
+        }
+        errors++;
+      }
+    }
+    if (data.runId !== undefined) {
+      let data9 = data.runId;
+      if (typeof data9 === "string") {
+        if (func1(data9) < 1) {
+          const err35 = {
+            instancePath: instancePath + "/runId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err35];
+          } else {
+            vErrors.push(err35);
+          }
+          errors++;
+        }
+      } else {
+        const err36 = {
+          instancePath: instancePath + "/runId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err36];
+        } else {
+          vErrors.push(err36);
+        }
+        errors++;
+      }
+    }
+    if (data.taskId !== undefined) {
+      let data10 = data.taskId;
+      if (typeof data10 === "string") {
+        if (func1(data10) < 1) {
+          const err37 = {
+            instancePath: instancePath + "/taskId",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+            keyword: "minLength",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 characters",
+          };
+          if (vErrors === null) {
+            vErrors = [err37];
+          } else {
+            vErrors.push(err37);
+          }
+          errors++;
+        }
+      } else {
+        const err38 = {
+          instancePath: instancePath + "/taskId",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string",
+        };
+        if (vErrors === null) {
+          vErrors = [err38];
+        } else {
+          vErrors.push(err38);
+        }
+        errors++;
+      }
+    }
+    if (data.interruptPayloadCbor !== undefined) {
+      let data11 = data.interruptPayloadCbor;
+      if (data11 && typeof data11 == "object" && !Array.isArray(data11)) {
+        if (data11.$bytes === undefined) {
+          const err39 = {
+            instancePath: instancePath + "/interruptPayloadCbor",
+            schemaPath:
+              "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+            keyword: "required",
+            params: { missingProperty: "$bytes" },
+            message: "must have required property '" + "$bytes" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err39];
+          } else {
+            vErrors.push(err39);
+          }
+          errors++;
+        }
+        for (const key2 in data11) {
+          if (!(key2 === "$bytes")) {
+            const err40 = {
+              instancePath: instancePath + "/interruptPayloadCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key2 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err40];
+            } else {
+              vErrors.push(err40);
+            }
+            errors++;
+          }
+        }
+        if (data11.$bytes !== undefined) {
+          let data12 = data11.$bytes;
+          if (typeof data12 === "string") {
+            if (!pattern4.test(data12)) {
+              const err41 = {
+                instancePath: instancePath + "/interruptPayloadCbor/$bytes",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                keyword: "pattern",
+                params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                message: 'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err41];
+              } else {
+                vErrors.push(err41);
+              }
+              errors++;
+            }
+          } else {
+            const err42 = {
+              instancePath: instancePath + "/interruptPayloadCbor/$bytes",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err42];
+            } else {
+              vErrors.push(err42);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err43 = {
+          instancePath: instancePath + "/interruptPayloadCbor",
+          schemaPath:
+            "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err43];
+        } else {
+          vErrors.push(err43);
+        }
+        errors++;
+      }
+    }
+    if (data.status !== undefined) {
+      if (data.status !== "interrupted") {
+        const err44 = {
+          instancePath: instancePath + "/status",
+          schemaPath: "#/anyOf/0/anyOf/1/properties/status/const",
+          keyword: "const",
+          params: { allowedValue: "interrupted" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err44];
+        } else {
+          vErrors.push(err44);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err45 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/anyOf/1/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object",
+    };
+    if (vErrors === null) {
+      vErrors = [err45];
+    } else {
+      vErrors.push(err45);
+    }
+    errors++;
+  }
+  var _valid1 = _errs22 === errors;
+  valid1 = valid1 || _valid1;
+  if (_valid1) {
+    if (props0 !== true) {
+      props0 = true;
+    }
+  }
+  if (!valid1) {
+    const err46 = {
+      instancePath,
+      schemaPath: "#/anyOf/0/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err46];
+    } else {
+      vErrors.push(err46);
+    }
+    errors++;
+  } else {
+    errors = _errs2;
+    if (vErrors !== null) {
+      if (_errs2) {
+        vErrors.length = _errs2;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  var _valid0 = _errs1 === errors;
+  valid0 = valid0 || _valid0;
+  const _errs47 = errors;
+  if (data !== null) {
+    const err47 = {
+      instancePath,
+      schemaPath: "#/anyOf/1/type",
+      keyword: "type",
+      params: { type: "null" },
+      message: "must be null",
+    };
+    if (vErrors === null) {
+      vErrors = [err47];
+    } else {
+      vErrors.push(err47);
+    }
+    errors++;
+  }
+  var _valid0 = _errs47 === errors;
+  valid0 = valid0 || _valid0;
+  if (!valid0) {
+    const err48 = {
+      instancePath,
+      schemaPath: "#/anyOf",
+      keyword: "anyOf",
+      params: {},
+      message: "must match a schema in anyOf",
+    };
+    if (vErrors === null) {
+      vErrors = [err48];
+    } else {
+      vErrors.push(err48);
+    }
+    errors++;
+  } else {
+    errors = _errs0;
+    if (vErrors !== null) {
+      if (_errs0) {
+        vErrors.length = _errs0;
+      } else {
+        vErrors = null;
+      }
+    }
+  }
+  validate158.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate158.evaluated = { dynamicProps: true, dynamicItems: false };
+var v64 = validate159;
+var schema435 = {
+  type: "array",
+  items: {
+    anyOf: [
+      {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          createdAtMs: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+          },
+          objectHash: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash",
+          },
+          objectType: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+          },
+          runId: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+          },
+          taskId: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+          },
+          status: { enum: ["completed", "failed"] },
+        },
+        required: [
+          "createdAtMs",
+          "objectHash",
+          "objectType",
+          "runId",
+          "taskId",
+          "status",
+        ],
+      },
+      {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          createdAtMs: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger",
+          },
+          objectHash: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash",
+          },
+          objectType: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+          },
+          runId: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+          },
+          taskId: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier",
+          },
+          interruptPayloadCbor: {
+            $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",
+          },
+          status: { const: "interrupted" },
+        },
+        required: [
+          "createdAtMs",
+          "objectHash",
+          "objectType",
+          "runId",
+          "taskId",
+          "interruptPayloadCbor",
+          "status",
+        ],
+      },
+    ],
+  },
+};
+function validate159(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate159.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = undefined;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = undefined;
+  }
+  if (Array.isArray(data)) {
+    const len0 = data.length;
+    for (let i0 = 0; i0 < len0; i0++) {
+      let data0 = data[i0];
+      const _errs2 = errors;
+      let valid2 = false;
+      const _errs3 = errors;
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.createdAtMs === undefined) {
+          const err0 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "createdAtMs" },
+            message: "must have required property '" + "createdAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data0.objectHash === undefined) {
+          const err1 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "objectHash" },
+            message: "must have required property '" + "objectHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data0.objectType === undefined) {
+          const err2 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "objectType" },
+            message: "must have required property '" + "objectType" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data0.runId === undefined) {
+          const err3 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "runId" },
+            message: "must have required property '" + "runId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err3];
+          } else {
+            vErrors.push(err3);
+          }
+          errors++;
+        }
+        if (data0.taskId === undefined) {
+          const err4 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "taskId" },
+            message: "must have required property '" + "taskId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err4];
+          } else {
+            vErrors.push(err4);
+          }
+          errors++;
+        }
+        if (data0.status === undefined) {
+          const err5 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/0/required",
+            keyword: "required",
+            params: { missingProperty: "status" },
+            message: "must have required property '" + "status" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err5];
+          } else {
+            vErrors.push(err5);
+          }
+          errors++;
+        }
+        for (const key0 in data0) {
+          if (!(
+            key0 === "createdAtMs" ||
+            key0 === "objectHash" ||
+            key0 === "objectType" ||
+            key0 === "runId" ||
+            key0 === "taskId" ||
+            key0 === "status"
+          )) {
+            const err6 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/anyOf/0/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key0 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err6];
+            } else {
+              vErrors.push(err6);
+            }
+            errors++;
+          }
+        }
+        if (data0.createdAtMs !== undefined) {
+          let data1 = data0.createdAtMs;
+          if (!(typeof data1 == "number" && !(data1 % 1) && !isNaN(data1))) {
+            const err7 = {
+              instancePath: instancePath + "/" + i0 + "/createdAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err7];
+            } else {
+              vErrors.push(err7);
+            }
+            errors++;
+          }
+          if (typeof data1 == "number") {
+            if (data1 > 9007199254740991 || isNaN(data1)) {
+              const err8 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err8];
+              } else {
+                vErrors.push(err8);
+              }
+              errors++;
+            }
+            if (data1 < -9007199254740991 || isNaN(data1)) {
+              const err9 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err9];
+              } else {
+                vErrors.push(err9);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.objectHash !== undefined) {
+          let data2 = data0.objectHash;
+          if (typeof data2 === "string") {
+            if (!pattern6.test(data2)) {
+              const err10 = {
+                instancePath: instancePath + "/" + i0 + "/objectHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err10];
+              } else {
+                vErrors.push(err10);
+              }
+              errors++;
+            }
+          } else {
+            const err11 = {
+              instancePath: instancePath + "/" + i0 + "/objectHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err11];
+            } else {
+              vErrors.push(err11);
+            }
+            errors++;
+          }
+        }
+        if (data0.objectType !== undefined) {
+          let data3 = data0.objectType;
+          if (typeof data3 === "string") {
+            if (func1(data3) < 1) {
+              const err12 = {
+                instancePath: instancePath + "/" + i0 + "/objectType",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+          } else {
+            const err13 = {
+              instancePath: instancePath + "/" + i0 + "/objectType",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err13];
+            } else {
+              vErrors.push(err13);
+            }
+            errors++;
+          }
+        }
+        if (data0.runId !== undefined) {
+          let data4 = data0.runId;
+          if (typeof data4 === "string") {
+            if (func1(data4) < 1) {
+              const err14 = {
+                instancePath: instancePath + "/" + i0 + "/runId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err14];
+              } else {
+                vErrors.push(err14);
+              }
+              errors++;
+            }
+          } else {
+            const err15 = {
+              instancePath: instancePath + "/" + i0 + "/runId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err15];
+            } else {
+              vErrors.push(err15);
+            }
+            errors++;
+          }
+        }
+        if (data0.taskId !== undefined) {
+          let data5 = data0.taskId;
+          if (typeof data5 === "string") {
+            if (func1(data5) < 1) {
+              const err16 = {
+                instancePath: instancePath + "/" + i0 + "/taskId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err16];
+              } else {
+                vErrors.push(err16);
+              }
+              errors++;
+            }
+          } else {
+            const err17 = {
+              instancePath: instancePath + "/" + i0 + "/taskId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err17];
+            } else {
+              vErrors.push(err17);
+            }
+            errors++;
+          }
+        }
+        if (data0.status !== undefined) {
+          let data6 = data0.status;
+          if (!(data6 === "completed" || data6 === "failed")) {
+            const err18 = {
+              instancePath: instancePath + "/" + i0 + "/status",
+              schemaPath: "#/items/anyOf/0/properties/status/enum",
+              keyword: "enum",
+              params: {
+                allowedValues: schema435.items.anyOf[0].properties.status.enum,
+              },
+              message: "must be equal to one of the allowed values",
+            };
+            if (vErrors === null) {
+              vErrors = [err18];
+            } else {
+              vErrors.push(err18);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err19 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/anyOf/0/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err19];
+        } else {
+          vErrors.push(err19);
+        }
+        errors++;
+      }
+      var _valid0 = _errs3 === errors;
+      valid2 = valid2 || _valid0;
+      if (_valid0) {
+        var props0 = true;
+      }
+      const _errs22 = errors;
+      if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+        if (data0.createdAtMs === undefined) {
+          const err20 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "createdAtMs" },
+            message: "must have required property '" + "createdAtMs" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err20];
+          } else {
+            vErrors.push(err20);
+          }
+          errors++;
+        }
+        if (data0.objectHash === undefined) {
+          const err21 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "objectHash" },
+            message: "must have required property '" + "objectHash" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err21];
+          } else {
+            vErrors.push(err21);
+          }
+          errors++;
+        }
+        if (data0.objectType === undefined) {
+          const err22 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "objectType" },
+            message: "must have required property '" + "objectType" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err22];
+          } else {
+            vErrors.push(err22);
+          }
+          errors++;
+        }
+        if (data0.runId === undefined) {
+          const err23 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "runId" },
+            message: "must have required property '" + "runId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err23];
+          } else {
+            vErrors.push(err23);
+          }
+          errors++;
+        }
+        if (data0.taskId === undefined) {
+          const err24 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "taskId" },
+            message: "must have required property '" + "taskId" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err24];
+          } else {
+            vErrors.push(err24);
+          }
+          errors++;
+        }
+        if (data0.interruptPayloadCbor === undefined) {
+          const err25 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "interruptPayloadCbor" },
+            message:
+              "must have required property '" + "interruptPayloadCbor" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err25];
+          } else {
+            vErrors.push(err25);
+          }
+          errors++;
+        }
+        if (data0.status === undefined) {
+          const err26 = {
+            instancePath: instancePath + "/" + i0,
+            schemaPath: "#/items/anyOf/1/required",
+            keyword: "required",
+            params: { missingProperty: "status" },
+            message: "must have required property '" + "status" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err26];
+          } else {
+            vErrors.push(err26);
+          }
+          errors++;
+        }
+        for (const key1 in data0) {
+          if (!(
+            key1 === "createdAtMs" ||
+            key1 === "objectHash" ||
+            key1 === "objectType" ||
+            key1 === "runId" ||
+            key1 === "taskId" ||
+            key1 === "interruptPayloadCbor" ||
+            key1 === "status"
+          )) {
+            const err27 = {
+              instancePath: instancePath + "/" + i0,
+              schemaPath: "#/items/anyOf/1/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key1 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err27];
+            } else {
+              vErrors.push(err27);
+            }
+            errors++;
+          }
+        }
+        if (data0.createdAtMs !== undefined) {
+          let data7 = data0.createdAtMs;
+          if (!(typeof data7 == "number" && !(data7 % 1) && !isNaN(data7))) {
+            const err28 = {
+              instancePath: instancePath + "/" + i0 + "/createdAtMs",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/type",
+              keyword: "type",
+              params: { type: "integer" },
+              message: "must be integer",
+            };
+            if (vErrors === null) {
+              vErrors = [err28];
+            } else {
+              vErrors.push(err28);
+            }
+            errors++;
+          }
+          if (typeof data7 == "number") {
+            if (data7 > 9007199254740991 || isNaN(data7)) {
+              const err29 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/maximum",
+                keyword: "maximum",
+                params: { comparison: "<=", limit: 9007199254740991 },
+                message: "must be <= 9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err29];
+              } else {
+                vErrors.push(err29);
+              }
+              errors++;
+            }
+            if (data7 < -9007199254740991 || isNaN(data7)) {
+              const err30 = {
+                instancePath: instancePath + "/" + i0 + "/createdAtMs",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger/minimum",
+                keyword: "minimum",
+                params: { comparison: ">=", limit: -9007199254740991 },
+                message: "must be >= -9007199254740991",
+              };
+              if (vErrors === null) {
+                vErrors = [err30];
+              } else {
+                vErrors.push(err30);
+              }
+              errors++;
+            }
+          }
+        }
+        if (data0.objectHash !== undefined) {
+          let data8 = data0.objectHash;
+          if (typeof data8 === "string") {
+            if (!pattern6.test(data8)) {
+              const err31 = {
+                instancePath: instancePath + "/" + i0 + "/objectHash",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/pattern",
+                keyword: "pattern",
+                params: { pattern: "^[0-9a-f]{64}$" },
+                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+              };
+              if (vErrors === null) {
+                vErrors = [err31];
+              } else {
+                vErrors.push(err31);
+              }
+              errors++;
+            }
+          } else {
+            const err32 = {
+              instancePath: instancePath + "/" + i0 + "/objectHash",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/hash/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err32];
+            } else {
+              vErrors.push(err32);
+            }
+            errors++;
+          }
+        }
+        if (data0.objectType !== undefined) {
+          let data9 = data0.objectType;
+          if (typeof data9 === "string") {
+            if (func1(data9) < 1) {
+              const err33 = {
+                instancePath: instancePath + "/" + i0 + "/objectType",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err33];
+              } else {
+                vErrors.push(err33);
+              }
+              errors++;
+            }
+          } else {
+            const err34 = {
+              instancePath: instancePath + "/" + i0 + "/objectType",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err34];
+            } else {
+              vErrors.push(err34);
+            }
+            errors++;
+          }
+        }
+        if (data0.runId !== undefined) {
+          let data10 = data0.runId;
+          if (typeof data10 === "string") {
+            if (func1(data10) < 1) {
+              const err35 = {
+                instancePath: instancePath + "/" + i0 + "/runId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err35];
+              } else {
+                vErrors.push(err35);
+              }
+              errors++;
+            }
+          } else {
+            const err36 = {
+              instancePath: instancePath + "/" + i0 + "/runId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err36];
+            } else {
+              vErrors.push(err36);
+            }
+            errors++;
+          }
+        }
+        if (data0.taskId !== undefined) {
+          let data11 = data0.taskId;
+          if (typeof data11 === "string") {
+            if (func1(data11) < 1) {
+              const err37 = {
+                instancePath: instancePath + "/" + i0 + "/taskId",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err37];
+              } else {
+                vErrors.push(err37);
+              }
+              errors++;
+            }
+          } else {
+            const err38 = {
+              instancePath: instancePath + "/" + i0 + "/taskId",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err38];
+            } else {
+              vErrors.push(err38);
+            }
+            errors++;
+          }
+        }
+        if (data0.interruptPayloadCbor !== undefined) {
+          let data12 = data0.interruptPayloadCbor;
+          if (data12 && typeof data12 == "object" && !Array.isArray(data12)) {
+            if (data12.$bytes === undefined) {
+              const err39 = {
+                instancePath: instancePath + "/" + i0 + "/interruptPayloadCbor",
+                schemaPath:
+                  "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/required",
+                keyword: "required",
+                params: { missingProperty: "$bytes" },
+                message: "must have required property '" + "$bytes" + "'",
+              };
+              if (vErrors === null) {
+                vErrors = [err39];
+              } else {
+                vErrors.push(err39);
+              }
+              errors++;
+            }
+            for (const key2 in data12) {
+              if (!(key2 === "$bytes")) {
+                const err40 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/interruptPayloadCbor",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/additionalProperties",
+                  keyword: "additionalProperties",
+                  params: { additionalProperty: key2 },
+                  message: "must NOT have additional properties",
+                };
+                if (vErrors === null) {
+                  vErrors = [err40];
+                } else {
+                  vErrors.push(err40);
+                }
+                errors++;
+              }
+            }
+            if (data12.$bytes !== undefined) {
+              let data13 = data12.$bytes;
+              if (typeof data13 === "string") {
+                if (!pattern4.test(data13)) {
+                  const err41 = {
+                    instancePath:
+                      instancePath + "/" + i0 + "/interruptPayloadCbor/$bytes",
+                    schemaPath:
+                      "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^(?:[0-9a-f]{2})*$" },
+                    message:
+                      'must match pattern "' + "^(?:[0-9a-f]{2})*$" + '"',
+                  };
+                  if (vErrors === null) {
+                    vErrors = [err41];
+                  } else {
+                    vErrors.push(err41);
+                  }
+                  errors++;
+                }
+              } else {
+                const err42 = {
+                  instancePath:
+                    instancePath + "/" + i0 + "/interruptPayloadCbor/$bytes",
+                  schemaPath:
+                    "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/properties/%24bytes/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                if (vErrors === null) {
+                  vErrors = [err42];
+                } else {
+                  vErrors.push(err42);
+                }
+                errors++;
+              }
+            }
+          } else {
+            const err43 = {
+              instancePath: instancePath + "/" + i0 + "/interruptPayloadCbor",
+              schemaPath:
+                "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes/type",
+              keyword: "type",
+              params: { type: "object" },
+              message: "must be object",
+            };
+            if (vErrors === null) {
+              vErrors = [err43];
+            } else {
+              vErrors.push(err43);
+            }
+            errors++;
+          }
+        }
+        if (data0.status !== undefined) {
+          if (data0.status !== "interrupted") {
+            const err44 = {
+              instancePath: instancePath + "/" + i0 + "/status",
+              schemaPath: "#/items/anyOf/1/properties/status/const",
+              keyword: "const",
+              params: { allowedValue: "interrupted" },
+              message: "must be equal to constant",
+            };
+            if (vErrors === null) {
+              vErrors = [err44];
+            } else {
+              vErrors.push(err44);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err45 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/anyOf/1/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err45];
+        } else {
+          vErrors.push(err45);
+        }
+        errors++;
+      }
+      var _valid0 = _errs22 === errors;
+      valid2 = valid2 || _valid0;
+      if (_valid0) {
+        if (props0 !== true) {
+          props0 = true;
+        }
+      }
+      if (!valid2) {
+        const err46 = {
+          instancePath: instancePath + "/" + i0,
+          schemaPath: "#/items/anyOf",
+          keyword: "anyOf",
+          params: {},
+          message: "must match a schema in anyOf",
+        };
+        if (vErrors === null) {
+          vErrors = [err46];
+        } else {
+          vErrors.push(err46);
+        }
+        errors++;
+      } else {
+        errors = _errs2;
+        if (vErrors !== null) {
+          if (_errs2) {
+            vErrors.length = _errs2;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+  } else {
+    const err47 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "array" },
+      message: "must be array",
+    };
+    if (vErrors === null) {
+      vErrors = [err47];
+    } else {
+      vErrors.push(err47);
+    }
+    errors++;
+  }
+  validate159.errors = vErrors;
+  return errors === 0;
+}
+validate159.evaluated = {
+  items: true,
+  dynamicProps: false,
+  dynamicItems: false,
+};
+var v65 = validate160;
+var wrapper4 = { validate: validate161 };
+var pattern117 = new RegExp(".*", "u");
+function validate161(
+  data,
+  {
+    instancePath = "",
+    parentData,
+    parentDataProperty,
+    rootData = data,
+    dynamicAnchors = {},
+  } = {}
+) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate161.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = undefined;
   }
@@ -23953,7 +37887,7 @@ function validate136(
   const _errs13 = errors;
   if (data && typeof data == "object" && !Array.isArray(data)) {
     for (const key0 in data) {
-      if (!pattern68.test(key0)) {
+      if (!pattern117.test(key0)) {
         const err7 = {
           instancePath,
           schemaPath: "#/anyOf/5/additionalProperties",
@@ -23970,7 +37904,7 @@ function validate136(
       }
     }
     for (const key1 in data) {
-      if (pattern68.test(key1)) {
+      if (pattern117.test(key1)) {
         if (
           !wrapper4.validate(data[key1], {
             instancePath:
@@ -24035,13 +37969,13 @@ function validate136(
       }
     }
   }
-  validate136.errors = vErrors;
+  validate161.errors = vErrors;
   evaluated0.props = props2;
   evaluated0.items = items1;
   return errors === 0;
 }
-validate136.evaluated = { dynamicProps: true, dynamicItems: true };
-function validate135(
+validate161.evaluated = { dynamicProps: true, dynamicItems: true };
+function validate160(
   data,
   {
     instancePath = "",
@@ -24053,7 +37987,7 @@ function validate135(
 ) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate135.evaluated;
+  const evaluated0 = validate160.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = undefined;
   }
@@ -24061,7 +37995,7 @@ function validate135(
     evaluated0.items = undefined;
   }
   if (
-    !validate136(data, {
+    !validate161(data, {
       instancePath,
       parentData,
       parentDataProperty,
@@ -24071,19 +38005,19 @@ function validate135(
   ) {
     vErrors =
       vErrors === null
-        ? validate136.errors
-        : vErrors.concat(validate136.errors);
+        ? validate161.errors
+        : vErrors.concat(validate161.errors);
     errors = vErrors.length;
   } else {
-    var props0 = validate136.evaluated.props;
-    var items0 = validate136.evaluated.items;
+    var props0 = validate161.evaluated.props;
+    var items0 = validate161.evaluated.items;
   }
-  validate135.errors = vErrors;
+  validate160.errors = vErrors;
   evaluated0.props = props0;
   evaluated0.items = items0;
   return errors === 0;
 }
-validate135.evaluated = { dynamicProps: true, dynamicItems: true };
+validate160.evaluated = { dynamicProps: true, dynamicItems: true };
 export {
   v0,
   v1,
@@ -24121,8 +38055,33 @@ export {
   v39,
   v4,
   v40,
+  v41,
+  v42,
+  v43,
+  v44,
+  v45,
+  v46,
+  v47,
+  v48,
+  v49,
   v5,
+  v50,
+  v51,
+  v52,
+  v53,
+  v54,
+  v55,
+  v56,
+  v57,
+  v58,
+  v59,
   v6,
+  v60,
+  v61,
+  v62,
+  v63,
+  v64,
+  v65,
   v7,
   v8,
   v9,

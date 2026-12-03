@@ -9,7 +9,8 @@ export const createOperationHandles = (
     signal: AbortSignal,
     operationHandle: string
   ) => Promise<KernelBindingOperationOutcome>,
-  destroy: (instance: unknown) => Promise<void>
+  destroy: (instance: unknown) => Promise<void>,
+  prepareDestroy: (instance: unknown) => Promise<void>
 ) => {
   const operations = new Map<
     string,
@@ -92,7 +93,10 @@ export const createOperationHandles = (
       );
     }, 1000);
     try {
-      await Promise.race([Promise.all(pending), expired.promise]);
+      await Promise.race([
+        Promise.all([prepareDestroy(handle), ...pending]),
+        expired.promise,
+      ]);
     } finally {
       clearTimeout(timer);
     }

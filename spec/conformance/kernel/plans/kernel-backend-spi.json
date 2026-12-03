@@ -1,0 +1,1036 @@
+{
+  "planId": "tuvren.kernel.backend-spi",
+  "planVersion": "0.1.0",
+  "packetId": "tuvren.kernel.protocol",
+  "certificationRules": "enforcing",
+  "applicability": {
+    "capabilities": ["kernel.backend-spi"]
+  },
+  "fixtures": {
+    "records": "../fixtures/backend-spi/records.json"
+  },
+  "checks": [
+    {
+      "checkId": "kernel.backend-spi.repositories",
+      "claimIds": ["kernel.backend-spi.repositories"],
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "records",
+      "steps": [
+        {
+          "stepId": "backendClock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "writeTx",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "writeTx",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "putObject",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          }
+        },
+        {
+          "stepId": "putSchema",
+          "operation": "kernel.backend.schemas.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "putTree",
+          "operation": "kernel.backend.turnTrees.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.tree"
+            }
+          }
+        },
+        {
+          "stepId": "putChunk",
+          "operation": "kernel.backend.orderedPathChunks.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.chunk"
+            }
+          }
+        },
+        {
+          "stepId": "putPaths",
+          "operation": "kernel.backend.turnTreePaths.putMany",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "records": {
+              "$ref": "fixture.input.paths"
+            }
+          }
+        },
+        {
+          "stepId": "putNode",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.node"
+            }
+          }
+        },
+        {
+          "stepId": "putThread",
+          "operation": "kernel.backend.threads.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.thread"
+            }
+          }
+        },
+        {
+          "stepId": "setBranch",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.branch"
+            }
+          }
+        },
+        {
+          "stepId": "setTurn",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.turn"
+            }
+          }
+        },
+        {
+          "stepId": "setRun",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.run"
+            }
+          }
+        },
+        {
+          "stepId": "setStaged",
+          "operation": "kernel.backend.stagedResults.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.staged"
+            }
+          }
+        },
+        {
+          "stepId": "setAnnotation",
+          "operation": "kernel.backend.observeAnnotations.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.annotation"
+            }
+          }
+        },
+        {
+          "stepId": "commitWrites",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            }
+          }
+        },
+        {
+          "stepId": "readTx",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "readTx",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "readClock",
+          "operation": "kernel.backend.transaction.now",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            }
+          }
+        },
+        {
+          "stepId": "getObject",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          }
+        },
+        {
+          "stepId": "hasObject",
+          "operation": "kernel.backend.objects.has",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          }
+        },
+        {
+          "stepId": "getSchema",
+          "operation": "kernel.backend.schemas.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "schemaId": {
+              "$ref": "fixture.input.schema.schemaId"
+            }
+          }
+        },
+        {
+          "stepId": "getTree",
+          "operation": "kernel.backend.turnTrees.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.tree.hash"
+            }
+          }
+        },
+        {
+          "stepId": "getPath",
+          "operation": "kernel.backend.turnTreePaths.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "turnTreeHash": {
+              "$ref": "fixture.input.tree.hash"
+            },
+            "path": "messages"
+          }
+        },
+        {
+          "stepId": "listPaths",
+          "operation": "kernel.backend.turnTreePaths.listByTurnTree",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "turnTreeHash": {
+              "$ref": "fixture.input.tree.hash"
+            }
+          }
+        },
+        {
+          "stepId": "getChunk",
+          "operation": "kernel.backend.orderedPathChunks.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "chunkHash": {
+              "$ref": "fixture.input.chunk.chunkHash"
+            }
+          }
+        },
+        {
+          "stepId": "getNode",
+          "operation": "kernel.backend.turnNodes.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.node.hash"
+            }
+          }
+        },
+        {
+          "stepId": "getThread",
+          "operation": "kernel.backend.threads.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "threadId": {
+              "$ref": "fixture.input.thread.threadId"
+            }
+          }
+        },
+        {
+          "stepId": "listThreads",
+          "operation": "kernel.backend.threads.list",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            }
+          }
+        },
+        {
+          "stepId": "getBranch",
+          "operation": "kernel.backend.branches.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "branchId": {
+              "$ref": "fixture.input.branch.branchId"
+            }
+          }
+        },
+        {
+          "stepId": "listBranches",
+          "operation": "kernel.backend.branches.listByThread",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "threadId": {
+              "$ref": "fixture.input.thread.threadId"
+            }
+          }
+        },
+        {
+          "stepId": "getTurn",
+          "operation": "kernel.backend.turns.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "turnId": {
+              "$ref": "fixture.input.turn.turnId"
+            }
+          }
+        },
+        {
+          "stepId": "listTurns",
+          "operation": "kernel.backend.turns.listByThread",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "threadId": {
+              "$ref": "fixture.input.thread.threadId"
+            }
+          }
+        },
+        {
+          "stepId": "getRun",
+          "operation": "kernel.backend.runs.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            }
+          }
+        },
+        {
+          "stepId": "listRuns",
+          "operation": "kernel.backend.runs.listByBranch",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "branchId": {
+              "$ref": "fixture.input.branch.branchId"
+            }
+          }
+        },
+        {
+          "stepId": "listExpired",
+          "operation": "kernel.backend.runs.listExpired",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "getStaged",
+          "operation": "kernel.backend.stagedResults.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            },
+            "taskId": {
+              "$ref": "fixture.input.staged.taskId"
+            }
+          }
+        },
+        {
+          "stepId": "listStaged",
+          "operation": "kernel.backend.stagedResults.listByRun",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            }
+          }
+        },
+        {
+          "stepId": "listAnnotations",
+          "operation": "kernel.backend.observeAnnotations.listByRun",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            }
+          }
+        },
+        {
+          "stepId": "clearStaged",
+          "operation": "kernel.backend.stagedResults.clearRun",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            }
+          }
+        },
+        {
+          "stepId": "afterClear",
+          "operation": "kernel.backend.stagedResults.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            },
+            "taskId": {
+              "$ref": "fixture.input.staged.taskId"
+            }
+          }
+        },
+        {
+          "stepId": "commitRead",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.putObject.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.putSchema.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.putTree.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.putChunk.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.putPaths.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.putNode.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.putThread.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.setBranch.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.setTurn.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.setRun.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.setStaged.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.setAnnotation.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.commitWrites.result.outcome",
+          "equals": "committed"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.readClock.result",
+          "equals": 500
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getObject.result",
+          "equalsPath": "$.fixture.expected.object"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.hasObject.result",
+          "equals": true
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getSchema.result",
+          "equalsPath": "$.fixture.expected.schema"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getTree.result",
+          "equalsPath": "$.fixture.expected.tree"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getPath.result",
+          "equalsPath": "$.fixture.expected.path"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listPaths.result",
+          "equalsPath": "$.fixture.expected.paths"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getChunk.result",
+          "equalsPath": "$.fixture.expected.chunk"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getNode.result",
+          "equalsPath": "$.fixture.expected.node"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getThread.result",
+          "equalsPath": "$.fixture.expected.thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listThreads.result",
+          "equalsPath": "$.fixture.expected.threads"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getBranch.result",
+          "equalsPath": "$.fixture.expected.branch"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listBranches.result",
+          "equalsPath": "$.fixture.expected.branches"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getTurn.result",
+          "equalsPath": "$.fixture.expected.turn"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listTurns.result",
+          "equalsPath": "$.fixture.expected.turns"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getRun.result",
+          "equalsPath": "$.fixture.expected.run"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listRuns.result",
+          "equalsPath": "$.fixture.expected.runs"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listExpired.result",
+          "equalsPath": "$.fixture.expected.runs"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.getStaged.result",
+          "equalsPath": "$.fixture.expected.staged"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listStaged.result",
+          "equalsPath": "$.fixture.expected.stagedResults"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.listAnnotations.result",
+          "equalsPath": "$.fixture.expected.annotations"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.clearStaged.result",
+          "equals": {}
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.afterClear.result",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.commitRead.result.outcome",
+          "equals": "committed"
+        }
+      ]
+    },
+    {
+      "checkId": "kernel.backend-spi.abort",
+      "claimIds": ["kernel.backend-spi.abort"],
+      "operation": "kernel.backend.transaction.abort",
+      "fixture": "records",
+      "steps": [
+        {
+          "stepId": "backendClock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "writeTx",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "writeTx",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "putObject",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          }
+        },
+        {
+          "stepId": "beforeAbort",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          }
+        },
+        {
+          "stepId": "abortWrite",
+          "operation": "kernel.backend.transaction.abort",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            }
+          }
+        },
+        {
+          "stepId": "readTx",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "readTx",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "afterAbort",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          }
+        },
+        {
+          "stepId": "commitRead",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readTx"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.beforeAbort.result",
+          "equalsPath": "$.fixture.expected.object"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.abortWrite.result.outcome",
+          "equals": "aborted"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.afterAbort.result",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.commitRead.result.outcome",
+          "equals": "committed"
+        }
+      ]
+    },
+    {
+      "checkId": "kernel.backend-spi.maintenance",
+      "claimIds": ["kernel.backend-spi.maintenance"],
+      "operation": "kernel.backend.reclaim",
+      "fixture": "records",
+      "steps": [
+        {
+          "stepId": "backendClock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "health",
+          "operation": "kernel.backend.health",
+          "arguments": {}
+        },
+        {
+          "stepId": "writeTx",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "writeTx",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "putObject",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          }
+        },
+        {
+          "stepId": "commitWrite",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.writeTx"
+            }
+          }
+        },
+        {
+          "stepId": "beforeTx",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "beforeTx",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "beforeSweep",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.beforeTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          }
+        },
+        {
+          "stepId": "commitBefore",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.beforeTx"
+            }
+          }
+        },
+        {
+          "stepId": "reclaim",
+          "operation": "kernel.backend.reclaim",
+          "arguments": {
+            "options": {
+              "nowMs": 500
+            }
+          }
+        },
+        {
+          "stepId": "afterTx",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "afterTx",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "afterSweep",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.afterTx"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          }
+        },
+        {
+          "stepId": "commitRead",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.afterTx"
+            }
+          }
+        },
+        {
+          "stepId": "purge",
+          "operation": "kernel.backend.purgeScope",
+          "arguments": {}
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.health.result.ok",
+          "equals": true
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.beforeSweep.result",
+          "equalsPath": "$.fixture.expected.object"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.afterSweep.result",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.purge.result.outcome",
+          "equals": "purged"
+        }
+      ]
+    },
+    {
+      "checkId": "kernel.backend-spi.reentrancy.transact",
+      "claimIds": ["kernel.backend-spi.reentrancy.transact"],
+      "operation": "kernel.backend.transaction.probeReentrancy",
+      "steps": [
+        {
+          "stepId": "backendClock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "probe",
+          "operation": "kernel.backend.transaction.probeReentrancy",
+          "arguments": {
+            "action": "transact"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.probe.result.outcome",
+          "equals": "rejected"
+        }
+      ]
+    },
+    {
+      "checkId": "kernel.backend-spi.reentrancy.reclaim",
+      "claimIds": ["kernel.backend-spi.reentrancy.reclaim"],
+      "operation": "kernel.backend.transaction.probeReentrancy",
+      "steps": [
+        {
+          "stepId": "backendClock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "probe",
+          "operation": "kernel.backend.transaction.probeReentrancy",
+          "arguments": {
+            "action": "reclaim"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.probe.result.outcome",
+          "equals": "rejected"
+        }
+      ]
+    },
+    {
+      "checkId": "kernel.backend-spi.reentrancy.purge-scope",
+      "claimIds": ["kernel.backend-spi.reentrancy.purge-scope"],
+      "operation": "kernel.backend.transaction.probeReentrancy",
+      "steps": [
+        {
+          "stepId": "backendClock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "probe",
+          "operation": "kernel.backend.transaction.probeReentrancy",
+          "arguments": {
+            "action": "purgeScope"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.probe.result.outcome",
+          "equals": "rejected"
+        }
+      ]
+    }
+  ]
+}

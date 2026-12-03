@@ -367,6 +367,21 @@
         "trace.head.result",
         "trace.secondReceipt.result"
       ]
+    },
+    {
+      "profileId": "kernel.backend-spi",
+      "requiredCapabilities": ["kernel.backend-spi"],
+      "claimIds": [
+        "kernel.backend-spi.repositories",
+        "kernel.backend-spi.abort",
+        "kernel.backend-spi.maintenance",
+        "kernel.backend-spi.reentrancy.transact",
+        "kernel.backend-spi.reentrancy.reclaim",
+        "kernel.backend-spi.reentrancy.purge-scope"
+      ],
+      "faultPoints": [],
+      "negativeControls": [],
+      "requiredEvidence": []
     }
   ]
 }

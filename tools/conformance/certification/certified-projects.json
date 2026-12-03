@@ -84,6 +84,10 @@
       "profile": "kernel.memory"
     },
     {
+      "project": "kernel-typescript-certification",
+      "profile": "kernel.backend-spi"
+    },
+    {
       "project": "kernel-typescript-postgres-certification",
       "profile": "kernel.persistent-reopen"
     },
@@ -100,6 +104,10 @@
       "profile": "kernel.memory"
     },
     {
+      "project": "kernel-typescript-postgres-certification",
+      "profile": "kernel.backend-spi"
+    },
+    {
       "project": "kernel-typescript-sqlite-certification",
       "profile": "kernel.persistent-reopen"
     },
@@ -110,6 +118,10 @@
     {
       "project": "kernel-typescript-sqlite-certification",
       "profile": "kernel.memory"
+    },
+    {
+      "project": "kernel-typescript-sqlite-certification",
+      "profile": "kernel.backend-spi"
     },
     {
       "project": "providers-typescript-certification",

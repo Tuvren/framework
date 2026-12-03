@@ -133,11 +133,12 @@ export const canonicalAuthorityDigests: Readonly<Record<string, string>> =
 /** Generated authority inventory metadata for freshness and equality evidence. */
 export const generatedAuthorityInventory = {
   encodingSchema: "tools/schemas/conformance-observation-encoding.schema.json",
-  fileCount: 498,
+  fileCount: 502,
   identityRecipes: "spec/conformance/kernel/identity-recipes.json",
   kernelAuthorityPacket: "spec/kernel/authority-packet.json",
   kernelCertificationProfiles: "spec/conformance/kernel/profiles.json",
   kernelConformancePlans: [
+    "spec/conformance/kernel/plans/kernel-backend-spi.json",
     "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
     "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
     "spec/conformance/kernel/plans/kernel-codec.json",
@@ -152,6 +153,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/plans/kernel-shared-writer-syscall.json",
   ],
   kernelFixtures: [
+    "spec/conformance/kernel/fixtures/backend-spi/records.json",
     "spec/conformance/kernel/fixtures/codec/vectors.json",
     "spec/conformance/kernel/fixtures/concurrent-writer/errors.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-all-ones-bytes.bytes.json",
@@ -182,6 +184,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/negative-controls.json",
   kernelOperationCatalog: "spec/conformance/kernel/operations.json",
   kernelUndetectedRegisters: [
+    "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
     "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
     "spec/conformance/kernel/kernel-process-crash-undetected.json",
@@ -190,6 +193,7 @@ export const generatedAuthorityInventory = {
   packetClosures: {
     "spec/kernel/authority-packet.json": [
       "spec/conformance/kernel/codec-obligation-map.json",
+      "spec/conformance/kernel/fixtures/backend-spi/records.json",
       "spec/conformance/kernel/fixtures/codec/vectors.json",
       "spec/conformance/kernel/fixtures/concurrent-writer/errors.json",
       "spec/conformance/kernel/fixtures/kernel-protocol-all-ones-bytes.bytes.json",
@@ -216,12 +220,14 @@ export const generatedAuthorityInventory = {
       "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
       "spec/conformance/kernel/fixtures/run-liveness/errors.json",
       "spec/conformance/kernel/identity-recipes.json",
+      "spec/conformance/kernel/kernel-backend-spi-undetected.json",
       "spec/conformance/kernel/kernel-memory-undetected.json",
       "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
       "spec/conformance/kernel/kernel-process-crash-undetected.json",
       "spec/conformance/kernel/kernel-shared-backend-undetected.json",
       "spec/conformance/kernel/negative-controls.json",
       "spec/conformance/kernel/operations.json",
+      "spec/conformance/kernel/plans/kernel-backend-spi.json",
       "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
       "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
       "spec/conformance/kernel/plans/kernel-codec.json",
@@ -237,6 +243,7 @@ export const generatedAuthorityInventory = {
       "spec/conformance/kernel/profiles.json",
       "spec/conformance/kernel/scope-isolation-obligation-map.json",
       "spec/kernel/authority-packet.json",
+      "spec/kernel/bindings/typescript.md",
       "spec/kernel/cddl/kernel-records.cddl",
     ],
     "spec/kernel/legacy/authority-packet.json": [
@@ -293,6 +300,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/interop/rust-kernel/spec/authority-packet.json",
     "spec/conformance/kernel/codec-obligation-map.json",
     "spec/conformance/kernel/fixtures/BUILD.bazel",
+    "spec/conformance/kernel/fixtures/backend-spi/records.json",
     "spec/conformance/kernel/fixtures/canonical-turn-tree-schema.bytes.json",
     "spec/conformance/kernel/fixtures/canonical-turn-tree-schema.json",
     "spec/conformance/kernel/fixtures/codec/vectors.json",
@@ -352,6 +360,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
     "spec/conformance/kernel/fixtures/run-liveness/errors.json",
     "spec/conformance/kernel/identity-recipes.json",
+    "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
     "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
     "spec/conformance/kernel/kernel-process-crash-undetected.json",
@@ -359,6 +368,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/legacy-operations.json",
     "spec/conformance/kernel/negative-controls.json",
     "spec/conformance/kernel/operations.json",
+    "spec/conformance/kernel/plans/kernel-backend-spi.json",
     "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
     "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
     "spec/conformance/kernel/plans/kernel-codec.json",
@@ -552,6 +562,7 @@ export const generatedAuthorityInventory = {
     "spec/kernel/README.md",
     "spec/kernel/artifacts/README.md",
     "spec/kernel/authority-packet.json",
+    "spec/kernel/bindings/typescript.md",
     "spec/kernel/cddl/kernel-records.cddl",
     "spec/kernel/legacy/authority-packet.json",
     "spec/providers/README.md",
@@ -776,7 +787,7 @@ export const generatedAuthorityInventory = {
     "tools/schemas/conformance-plan.schema.json",
     "tools/schemas/negative-control-manifest.schema.json",
   ],
-  totalBytes: 2317494,
+  totalBytes: 2463966,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =
@@ -793,6 +804,7 @@ export const observationEncodingSchema: GeneratedAuthorityDocument =
   requireDocument("tools/schemas/conformance-observation-encoding.schema.json");
 export const kernelConformancePlans: readonly GeneratedAuthorityDocument[] =
   documentsFor([
+    "spec/conformance/kernel/plans/kernel-backend-spi.json",
     "spec/conformance/kernel/plans/kernel-clock-skew-syscall.json",
     "spec/conformance/kernel/plans/kernel-close-reopen-syscall.json",
     "spec/conformance/kernel/plans/kernel-codec.json",
@@ -808,6 +820,7 @@ export const kernelConformancePlans: readonly GeneratedAuthorityDocument[] =
   ]);
 export const kernelAuthorityFixtures: readonly GeneratedAuthorityDocument[] =
   documentsFor([
+    "spec/conformance/kernel/fixtures/backend-spi/records.json",
     "spec/conformance/kernel/fixtures/codec/vectors.json",
     "spec/conformance/kernel/fixtures/concurrent-writer/errors.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-all-ones-bytes.bytes.json",
@@ -836,6 +849,7 @@ export const kernelAuthorityFixtures: readonly GeneratedAuthorityDocument[] =
   ]);
 export const kernelUndetectedRegisters: readonly GeneratedAuthorityDocument[] =
   documentsFor([
+    "spec/conformance/kernel/kernel-backend-spi-undetected.json",
     "spec/conformance/kernel/kernel-memory-undetected.json",
     "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
     "spec/conformance/kernel/kernel-process-crash-undetected.json",

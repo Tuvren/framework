@@ -38,7 +38,9 @@
     "--capability",
     "kernel.barrier",
     "--capability",
-    "kernel.codec"
+    "kernel.codec",
+    "--capability",
+    "kernel.backend-spi"
   ],
   "capabilities": [
     "kernel.protocol",
@@ -52,10 +54,11 @@
     "kernel.syscall",
     "kernel.fault-injection",
     "kernel.barrier",
-    "kernel.codec"
+    "kernel.codec",
+    "kernel.backend-spi"
   ],
   "authorityPackets": ["spec/kernel/authority-packet.json"],
-  "profiles": ["kernel.memory"],
+  "profiles": ["kernel.memory", "kernel.backend-spi"],
   "storage": "none",
   "suiteId": "tuvren.kernel.protocol",
   "suiteVersion": "0.1.0"

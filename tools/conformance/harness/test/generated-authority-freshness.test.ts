@@ -43,12 +43,16 @@ test("checked-in generated authority modules are fresh for current authority", a
 test("the generated inventory covers the complete kernel closure consciously", async () => {
   const inventory = await collectAuthorityInventory(process.cwd());
   const ids = inventory.entries.map((entry) => entry.id).toSorted();
-  // Canonical closure: packet, 12 plans, fixtures, catalog, profiles,
-  // negative controls, identity recipes, 4 undetected registers, cddl and
-  // obligation-map authoritative sources.
   expect(ids).toContain("spec/kernel/authority-packet.json");
   expect(ids).toContain("spec/conformance/kernel/operations.json");
   expect(ids).toContain("spec/conformance/kernel/profiles.json");
+  expect(ids).toContain(
+    "spec/conformance/kernel/plans/kernel-backend-spi.json"
+  );
+  expect(ids).toContain(
+    "spec/conformance/kernel/fixtures/backend-spi/records.json"
+  );
+  expect(ids).toContain("spec/kernel/bindings/typescript.md");
   expect(ids).toContain("spec/conformance/kernel/negative-controls.json");
   expect(ids).toContain("spec/conformance/kernel/identity-recipes.json");
   expect(ids).toContain("spec/kernel/cddl/kernel-records.cddl");
@@ -66,6 +70,7 @@ test("the generated inventory covers the complete kernel closure consciously", a
     generatedAuthorityInventory.kernelUndetectedRegisters.toSorted()
   ).toEqual(
     [
+      "spec/conformance/kernel/kernel-backend-spi-undetected.json",
       "spec/conformance/kernel/kernel-memory-undetected.json",
       "spec/conformance/kernel/kernel-persistent-reopen-undetected.json",
       "spec/conformance/kernel/kernel-process-crash-undetected.json",

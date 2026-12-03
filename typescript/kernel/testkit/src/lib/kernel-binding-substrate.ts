@@ -114,8 +114,14 @@ type KernelProfileInputs = Pick<
   "capabilities" | "processBoundary" | "substrate"
 >;
 
-const resolveCapabilities = (config: KernelProfileInputs): readonly string[] =>
-  config.capabilities ?? config.substrate.capabilities;
+const BACKEND_SPI_CAPABILITY = "kernel.backend-spi";
+
+export const resolveKernelBindingCapabilities = (
+  config: KernelProfileInputs
+): readonly string[] =>
+  config.capabilities ?? [
+    ...new Set([...config.substrate.capabilities, BACKEND_SPI_CAPABILITY]),
+  ];
 
 const supportsProcessCrash = (config: KernelProfileInputs): boolean =>
   (config.processBoundary ?? config.substrate.processBoundary) !== undefined;
@@ -123,26 +129,32 @@ const supportsProcessCrash = (config: KernelProfileInputs): boolean =>
 const supportsSharedBackend = (config: KernelProfileInputs): boolean =>
   config.substrate.readServerClockMs !== undefined &&
   config.substrate.concurrentAttachment === true &&
-  resolveCapabilities(config).includes("clock.backend-server");
+  resolveKernelBindingCapabilities(config).includes("clock.backend-server");
 
 export const deriveKernelSubstrateProfiles = (
   config: KernelProfileInputs
 ): readonly string[] => {
+  const backendSpi = resolveKernelBindingCapabilities(config).includes(
+    BACKEND_SPI_CAPABILITY
+  )
+    ? ["kernel.backend-spi"]
+    : [];
   if (config.substrate.durability === "process") {
-    return ["kernel.memory"];
+    return ["kernel.memory", ...backendSpi];
   }
   return [
     "kernel.persistent-reopen",
     ...(supportsProcessCrash(config) ? ["kernel.process-crash"] : []),
     ...(supportsSharedBackend(config) ? ["kernel.shared-backend"] : []),
     "kernel.memory",
+    ...backendSpi,
   ];
 };
 
 export const validateKernelConformanceBindingConfig = (
   config: KernelConformanceBindingConfig
 ): void => {
-  const capabilities = resolveCapabilities(config);
+  const capabilities = resolveKernelBindingCapabilities(config);
   const profiles = config.profiles ?? deriveKernelSubstrateProfiles(config);
   const claimsServerClock =
     capabilities.includes("clock.backend-server") ||

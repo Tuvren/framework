@@ -270,7 +270,9 @@ describe("kernel certification catalog", () => {
   test("covers the specification and resolves every current binding through packet projections", async () => {
     await using api = new API();
     const current = operations().filter(
-      (operation) => operation.deprecated !== true
+      (operation) =>
+        operation.deprecated !== true &&
+        operation.capability !== "kernel.backend-spi"
     );
     expect(
       current
@@ -366,9 +368,38 @@ describe("kernel certification catalog", () => {
     );
   });
 
+  test("registers every backend SPI operation through the TypeScript appendix and exercises it in the pilot", () => {
+    const appendix = "spec/kernel/bindings/typescript.md";
+    expect(packet.bindingAppendices).toContainEqual({
+      language: "typescript",
+      path: appendix,
+    });
+    const text = readFileSync(path.join(ROOT, appendix), "utf-8");
+    const spi = operations().filter(
+      (operation) => operation.capability === "kernel.backend-spi"
+    );
+    const plan = plans.find(
+      (entry) => entry.planId === "tuvren.kernel.backend-spi"
+    );
+    const steps = array(plan?.checks).flatMap((check) =>
+      array(object(check).steps).map(object)
+    );
+    const exercised = new Set(steps.map((step) => step.operation));
+    expect(spi).toHaveLength(41);
+    for (const operation of spi) {
+      const id = string(operation.operationId);
+      expect(operation.binding).toBe(`${appendix}#backend-spi`);
+      expect(text).toContain(`| \`${id.slice("kernel.backend.".length)}\` |`);
+      expect(exercised.has(id)).toBe(true);
+    }
+  });
+
   test("lists every current composite as deprecated and every asserted error code", () => {
     const entries = operations();
     const nativeIds = new Set([
+      ...entries
+        .filter((entry) => entry.capability === "kernel.backend-spi")
+        .map((entry) => string(entry.operationId)),
       ...SYSCALLS.map((name) => `kernel.${name}`),
       ...CODEC_BINDINGS.keys(),
       "kernel.barrier.arm",
