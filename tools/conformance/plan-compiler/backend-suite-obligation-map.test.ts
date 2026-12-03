@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 
+import { CryptoHasher, spawnSync } from "bun";
+
 import map from "../../../spec/conformance/kernel/backend-suite-obligation-map.json";
 import { controls } from "../../../spec/conformance/kernel/negative-controls.json";
 import invariantsPlan from "../../../spec/conformance/kernel/plans/kernel-backend-spi-invariants.json";
@@ -26,6 +28,18 @@ const PILOT_OBLIGATIONS = new Set([
 ]);
 const CORE_SPI_PROFILE = "kernel.backend-spi";
 const PINNED_DELETIONS = 2;
+const PINNED_SUITE_FILES = 7;
+const PINNED_TESTS = 23;
+const PINNED_ASSERTIONS = 65;
+const PINNED_SUMMARY = {
+  deletion: 2,
+  existingClaim: 6,
+  newSpiCheck: 57,
+  newSyscallCheck: 0,
+};
+// SHA-256 of the inventory as JSON with object keys sorted recursively, array order kept, no whitespace.
+const PINNED_INVENTORY_DIGEST =
+  "f36ee192736d03d6c5f7f482d4b25cc8dfc41d7d38a54a418fd767408bde5525";
 const REJECTION_OUTCOME = "^(rolledBack|rejected)$";
 const OUTCOME_FIELD = /^\$\.trace\.[^.]+\.result\.outcome$/u;
 
@@ -73,8 +87,36 @@ interface LegacyAssertion {
 const entryKey = (entry: LegacyAssertion): string =>
   JSON.stringify([entry.suiteFile, entry.testName, entry.assertionIndex]);
 
-test("the frozen audit covers each legacy assertion and individual rejects call exactly once", () => {
-  const { sourceRevision, suites } = map.legacySuiteInventory;
+const sha256Hex = (data: string | Uint8Array): string =>
+  new CryptoHasher("sha256").update(data).digest("hex");
+
+const canonicalJson = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value)
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+};
+
+const gitBytes = (args: string[]): Uint8Array | undefined => {
+  try {
+    const result = spawnSync(["git", ...args], {
+      stderr: "ignore",
+      stdout: "pipe",
+    });
+    return result.exitCode === 0 ? new Uint8Array(result.stdout) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const auditFrozenInventory = (candidate: typeof map): void => {
+  const { sourceRevision, suites } = candidate.legacySuiteInventory;
   expect(sourceRevision).toMatch(SOURCE_REVISION);
   expect(new Set(suites.map(({ suiteFile }) => suiteFile)).size).toBe(
     suites.length
@@ -90,25 +132,72 @@ test("the frozen audit covers each legacy assertion and individual rejects call 
     assertions.map((assertion) => ({ ...assertion, suiteFile }))
   );
 
+  expect(suites).toHaveLength(PINNED_SUITE_FILES);
+  expect(entries).toHaveLength(PINNED_ASSERTIONS);
+  expect(
+    new Set(
+      entries.map(({ suiteFile, testName }) => `${suiteFile}#${testName}`)
+    ).size
+  ).toBe(PINNED_TESTS);
+  expect(sha256Hex(canonicalJson(candidate.legacySuiteInventory))).toBe(
+    PINNED_INVENTORY_DIGEST
+  );
+  expect(candidate.summary).toEqual(PINNED_SUMMARY);
+
   const actual = new Map(
     entries.map((entry) => [entryKey(entry), entry.assertion])
   );
   const mapped = new Map(
-    map.obligations.map((entry) => [entryKey(entry), entry.assertion])
+    candidate.obligations.map((entry) => [entryKey(entry), entry.assertion])
   );
   expect(actual.size).toBe(entries.length);
-  expect(mapped.size).toBe(map.obligations.length);
+  expect(mapped.size).toBe(candidate.obligations.length);
   expect([...mapped.keys()].toSorted()).toEqual([...actual.keys()].toSorted());
   for (const [key, assertion] of mapped) {
     expect(actual.get(key)).toBe(assertion);
   }
   expect(
-    Object.values(map.summary).reduce((sum, count) => sum + count, 0)
+    Object.values(candidate.summary).reduce((sum, count) => sum + count, 0)
   ).toBe(entries.length);
-  for (const [disposition, total] of Object.entries(map.summary)) {
+  for (const [disposition, total] of Object.entries(candidate.summary)) {
     expect(
-      map.obligations.filter((entry) => entry.disposition === disposition)
+      candidate.obligations.filter((entry) => entry.disposition === disposition)
     ).toHaveLength(total);
+  }
+};
+
+test("the frozen audit covers each legacy assertion and individual rejects call exactly once", () => {
+  auditFrozenInventory(map);
+});
+
+test("the pinned inventory rejects an obligation dropped together with its inventory record", () => {
+  const dropped = structuredClone(map);
+  const [suite] = dropped.legacySuiteInventory.suites;
+  const record = suite?.assertions.pop();
+  if (record === undefined || suite === undefined) {
+    throw new Error("expected an inventory record to drop");
+  }
+  const key = entryKey({ ...record, suiteFile: suite.suiteFile });
+  dropped.obligations = dropped.obligations.filter(
+    (entry) => entryKey(entry) !== key
+  );
+  dropped.summary.newSpiCheck -= 1;
+  expect(() => auditFrozenInventory(dropped)).toThrow();
+});
+
+test("recorded suite digests match the source revision when it is available locally", () => {
+  const { sourceRevision, suites } = map.legacySuiteInventory;
+  if (
+    gitBytes(["cat-file", "-e", `${sourceRevision}^{commit}`]) === undefined
+  ) {
+    return;
+  }
+  for (const { suiteFile, sha256 } of suites) {
+    const content = gitBytes(["show", `${sourceRevision}:${suiteFile}`]);
+    if (content === undefined) {
+      throw new Error(`missing ${suiteFile} at ${sourceRevision}`);
+    }
+    expect(sha256Hex(content)).toBe(sha256);
   }
 });
 
