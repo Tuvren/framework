@@ -25,3 +25,5 @@ evidence:
   - Change the tests to strip `dataView` before comparing. Rejected: the aliasing is a real bug and the strict comparison is Node-compatible behavior.
   - No second design was requested. The owner ruled the choices in the session.
 - **Consequences:** Assumed until observed. The refresh can change other tools that share the pin (`buf`, `protobuf`, `postgresql`), so the full verification lane must pass on the refreshed pin before Bun moves. The unverified points are whether `bun test --isolate` is the default in 1.4 (two reads of the release notes conflicted) and whether the text `bun.lock` format changes. ADR-0072 depends on Bun 1.4.1 or later for `bun install --offline`.
+
+- **December 2026 refresh:** The rolling nixpkgs input supplies Bun 1.4.4. The development shell pins the upstream 1.4.5 security release with a checksum for each supported platform. The package-manager declaration and Bun types also use 1.4.5. Weaver 0.28 requires the `definition_manifest/2.0` marker on the existing telemetry registry. PostgreSQL stays on major 17.

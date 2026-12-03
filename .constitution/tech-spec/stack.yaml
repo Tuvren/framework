@@ -1,7 +1,7 @@
 bill_of_materials:
   - name: typescript
     role: language
-    version: "6.0.2"
+    version: 7.1.0-beta
     ecosystem: bun
     justification: First authoritative implementation language for the framework and the kernel protocol implementation.
     radar: adopt
@@ -9,10 +9,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: 7.1.0-beta
   - name: ai
     role: library
-    version: "6.0.142"
+    version: "7.0.188"
     ecosystem: bun
     justification: "Baseline AI SDK Providers bridge, LanguageModelV3 / ProviderV3 surface only."
     radar: adopt
@@ -20,10 +21,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "7.0.188"
   - name: "@ai-sdk/provider"
     role: library
-    version: "3.0.8"
+    version: "4.0.40"
     ecosystem: bun
     justification: Provider contract types consumed by the baseline bridge.
     radar: adopt
@@ -31,10 +33,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "4.0.40"
   - name: "@ag-ui/core"
     role: library
-    version: "0.0.52"
+    version: "1.0.5"
     ecosystem: bun
     justification: Baseline AG-UI event union and runtime validation surface.
     radar: adopt
@@ -42,10 +45,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "1.0.5"
   - name: ajv
     role: library
-    version: "8.18.0"
+    version: "8.20.0"
     ecosystem: bun
     justification: "JSON Schema validation in the conformance verifier, the testkits, and contract tooling, precompiled to standalone validators where the published backend testkit needs them (ADR-0082). ADR-0083 removes it from the production packages (runtime, ReAct runner, MCP client, AI SDK bridge) because every Ajv compile generates code."
     radar: adopt
@@ -53,7 +57,8 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "8.20.0"
   - name: "@cfworker/json-schema"
     role: library
     version: "4.1.1"
@@ -72,7 +77,7 @@ bill_of_materials:
     assumption: "Owner ruling 2026-10-29: workerd replaces Deno as the isolate lane. npm view workerd on 2026-10-29 reported 1.20261029.1. The implementing change pins the release current when it lands, and derive aligns this record. Whether the lane uses the workerd test runner directly or a thin driver is the implementing change’s choice. Not yet in bun.lock."
   - name: cbor-x
     role: library
-    version: "1.6.4"
+    version: "1.6.9"
     ecosystem: bun
     justification: Deterministic CBOR encoding and decoding for kernel records.
     radar: adopt
@@ -80,7 +85,8 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "1.6.9"
   - name: "@biomejs/biome"
     role: tooling
     version: "2.5.14"
@@ -96,7 +102,7 @@ bill_of_materials:
       note: "Final M10 audit at 35ea6ed523c693ca2cd6a7781fb4ee5729a0c451 matches stack, manifest, lock, and installed metadata. Retained lint passes; removal remains conditional on all directory gates."
   - name: ultracite
     role: tooling
-    version: "7.12.2"
+    version: "8.3.2"
     ecosystem: bun
     justification: "Config presets only; the Ultracite CLI is not used (ADR-0070). The oxfmt preset export exists from 7.5.0, so the OXC epic bumped un-aliased ultracite by hand to the latest version for ultracite/oxlint/core and ultracite/oxfmt in the toolchain-and-format milestone and removed the temporary Dependabot ignore above 7.4.2. The temporary ultracite-biome alias retains the Biome preset at 7.4.2 during the lint ratchet."
     radar: adopt
@@ -104,8 +110,8 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      version: "7.12.2"
-      date: 2026-10-01
+      version: "8.3.2"
+      date: 2026-12-02
       note: "Final M10 audit matches stack, manifest, lock, and installed metadata. Native OXC preset assertions pass; the Ultracite CLI is not used."
   - name: ultracite-biome
     role: tooling
@@ -122,7 +128,7 @@ bill_of_materials:
       note: "This row pins the active manifest alias rather than a package with the canonical name ultracite-biome, so the unsupported alias form uses the other ecosystem. bun.lock resolves the ultracite-biome alias key to ultracite@7.4.2, biome.jsonc imports ultracite-biome/biome/core, and the retained alias contract tests pin both representations. Retire the alias together with Biome."
   - name: "@changesets/cli"
     role: tooling
-    version: "3.0.3"
+    version: "3.1.0"
     ecosystem: bun
     justification: Native fixed-group 0.x minor planning with peer-patch semantics from the measured 7.0 planner.
     radar: adopt
@@ -130,11 +136,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      version: "3.0.3"
-      date: 2026-09-29
+      version: "3.1.0"
+      date: 2026-12-02
   - name: tsup
     role: tooling
-    version: "8.5.1"
+    version: "9.0.0"
     ecosystem: bun
     justification: Package builds for the TypeScript line (ADR-0012).
     radar: adopt
@@ -142,10 +148,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "9.0.0"
   - name: "@typespec/compiler"
     role: tooling
-    version: "1.11.0"
+    version: "1.18.0"
     ecosystem: bun
     justification: TypeSpec contract artifact generation.
     radar: adopt
@@ -153,10 +160,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "1.18.0"
   - name: "@typespec/json-schema"
     role: tooling
-    version: "1.11.0"
+    version: "1.18.0"
     ecosystem: bun
     justification: JSON Schema emitter for boundary-owned TypeSpec sources.
     radar: adopt
@@ -164,10 +172,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "1.18.0"
   - name: "@typespec/openapi3"
     role: tooling
-    version: "1.11.0"
+    version: "1.18.0"
     ecosystem: bun
     justification: OpenAPI emitter for boundary-owned TypeSpec sources.
     radar: adopt
@@ -175,10 +184,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "1.18.0"
   - name: cddl
     role: tooling
-    version: "0.20.1"
+    version: "0.23.0"
     ecosystem: bun
     justification: Kernel CDDL grammar validation.
     radar: adopt
@@ -186,10 +196,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "0.23.0"
   - name: "@modelcontextprotocol/sdk"
     role: library
-    version: "1.29.0"
+    version: "1.32.2"
     ecosystem: bun
     justification: Protocol and transport implementation behind the MCP Tool Source.
     radar: adopt
@@ -197,7 +208,8 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "1.32.2"
   - name: "@modelcontextprotocol/server-everything"
     role: testing
     version: "2026.1.26"
@@ -211,7 +223,7 @@ bill_of_materials:
       date: 2026-09-03
   - name: zod
     role: library
-    version: "4.4.3"
+    version: "4.6.7"
     ecosystem: bun
     justification: "Optional peer for the Zod authoring path in the Schema Authoring Helper, and the dependency @modelcontextprotocol/sdk still requires."
     radar: adopt
@@ -219,7 +231,8 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "4.6.7"
   - name: "@standard-schema/spec"
     role: library
     version: "1.1.0"
@@ -233,7 +246,7 @@ bill_of_materials:
       date: 2026-09-03
   - name: "@bufbuild/protobuf"
     role: library
-    version: "2.11.0"
+    version: "2.17.0"
     ecosystem: bun
     justification: Runtime for the generated TypeScript kernel interop bindings.
     radar: adopt
@@ -241,10 +254,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "2.17.0"
   - name: nx
     role: tooling
-    version: "22.7.12"
+    version: "24.1.0"
     ecosystem: bun
     justification: "Retired by ADR-0071. Runs beside Bazel during the cut-over and is removed, with nx.json, the project.json files and tools/run-nx.mjs, after parity is measured."
     radar: hold
@@ -252,11 +266,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-29
-      version: "22.7.12"
+      date: 2026-12-02
+      version: "24.1.0"
   - name: oxlint
     role: tooling
-    version: "1.86.0"
+    version: "1.96.0"
     ecosystem: bun
     justification: Native linter run over TypeScript with the Ultracite core preset (ADR-0070).
     radar: trial
@@ -264,12 +278,12 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      version: "1.86.0"
-      date: 2026-10-01
+      version: "1.96.0"
+      date: 2026-12-02
       note: "Final M10 audit matches stack, manifest, lock, and installed metadata. Canonical TS-004 rejects the wrong-pin control and passes restored bytes. Native type-aware project-resolution diagnostics are zero."
   - name: oxfmt
     role: tooling
-    version: "0.71.0"
+    version: "0.81.0"
     ecosystem: bun
     justification: Native formatter for TypeScript and JSON with the Ultracite preset (ADR-0070). Beta as of 2026-09-29.
     radar: trial
@@ -277,12 +291,12 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      version: "0.71.0"
-      date: 2026-10-01
+      version: "0.81.0"
+      date: 2026-12-02
       note: "Final M10 audit matches stack, manifest, lock, and installed metadata. Formatter and generator repeat passes preserve parsed authority values and leave the tracked worktree unchanged."
   - name: oxlint-tsgolint
     role: tooling
-    version: "7.0.2003"
+    version: "7.0.2009"
     ecosystem: bun
     justification: "Type-aware lint backend required by oxlint --type-aware for the installed preset's 55 enabled type-aware rules: 474 total rules minus 419 non-type-aware rules. This as-shipped measurement is evidence, not a fixed rule quota (ADR-0070)."
     radar: trial
@@ -290,12 +304,12 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      version: "7.0.2003"
-      date: 2026-10-01
+      version: "7.0.2009"
+      date: 2026-12-02
       note: "Final M10 audit matches stack, manifest, lock, and installed metadata. Native type-aware measurement evaluates resolved types with zero project-resolution errors; remaining directory rule debt is recorded."
   - name: bazel
     role: tooling
-    version: "9.1.1"
+    version: "9.3.3"
     ecosystem: other
     justification: "Single task graph, cache and affected layer, pinned by .bazelversion and provisioned through bazelisk from devenv (ADR-0071)."
     radar: trial
@@ -303,9 +317,9 @@ bill_of_materials:
     assumption: "Pinned today by .bazelversion. The latest 9.x patch may be taken by the Bazel epic; Bazel 9 is the Active LTS line as of 2026-09-29."
   - name: rules_rust
     role: tooling
-    version: "0.74.0"
+    version: "0.75.0"
     ecosystem: other
-    justification: "Bazel-native Rust rules with crate_universe over Cargo.lock; MODULE.bazel pins 0.71.2 today (ADR-0073)."
+    justification: Bazel-native Rust rules with crate_universe over Cargo.lock, pinned in MODULE.bazel (ADR-0073).
     radar: trial
     certainty: assumed
     assumption: "Adopted by ADR-0071, ADR-0072 or ADR-0073 and proven by SPK-KRT-OD005 or SPK-KRT-OD007 on this repository. The pin enters MODULE.bazel when the Bazel epic lands."
@@ -343,7 +357,7 @@ bill_of_materials:
     assumption: "Adopted by ADR-0071, ADR-0072 or ADR-0073 and proven by SPK-KRT-OD005 or SPK-KRT-OD007 on this repository. The pin enters MODULE.bazel when the Bazel epic lands."
   - name: "@copilotkit/aimock"
     role: testing
-    version: "1.43.0"
+    version: "1.49.0"
     ecosystem: bun
     justification: "Local mock-provider validation for success, control, and provider-failure paths."
     radar: adopt
@@ -351,12 +365,12 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      version: "1.43.0"
-      date: 2026-09-30
+      version: "1.49.0"
+      date: 2026-12-02
       note: "Measured from the locked and installed package: the bun.lock entry, the host-repl devDependency, the workspace symlink and the package manifest all resolve to 1.43.0. In the installed declarations `JournalEntry.body` is `JournalBody | null`, where `JournalBody = ChatCompletionRequest | Record<string, unknown>`, and the root entry exports `isChatCompletionBody(body: JournalBody | null | undefined): body is ChatCompletionRequest`, which requires an array `messages` and a string `model`. The host-repl test helpers narrow journal bodies through that exported guard and reject non-chat bodies, and the aimock suites pass on this pin. The guard signature and behavior are measured from this locked install and are not asserted as a published or cross-language contract."
   - name: "@ai-sdk/openai"
     role: testing
-    version: "3.0.53"
+    version: "3.0.147"
     ecosystem: bun
     justification: OpenAI-compatible provider boundary used in bridge contract fixtures.
     radar: adopt
@@ -364,10 +378,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "3.0.147"
   - name: "@ai-sdk/anthropic"
     role: testing
-    version: "3.0.66"
+    version: "3.0.146"
     ecosystem: bun
     justification: Anthropic-compatible provider boundary used in bridge contract fixtures.
     radar: adopt
@@ -375,10 +390,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "3.0.146"
   - name: "@ai-sdk/google"
     role: testing
-    version: "3.0.64"
+    version: "3.0.152"
     ecosystem: bun
     justification: Gemini-compatible provider boundary used in bridge contract fixtures.
     radar: adopt
@@ -386,10 +402,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: bun.lock
-      date: 2026-09-03
+      date: 2026-12-02
+      version: "3.0.152"
   - name: tonic
     role: framework
-    version: "0.14.6"
+    version: "0.14.9"
     ecosystem: cargo
     justification: gRPC server and client for the Rust kernel process boundary (ADR-0018).
     radar: adopt
@@ -397,11 +414,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: Cargo.lock
-      date: 2026-09-29
-      version: "0.14.6"
+      date: 2026-12-02
+      version: "0.14.9"
   - name: tonic-prost
     role: library
-    version: "0.14.6"
+    version: "0.14.9"
     ecosystem: cargo
     justification: Prost codec integration for the tonic services.
     radar: adopt
@@ -409,11 +426,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: Cargo.lock
-      date: 2026-09-29
-      version: "0.14.6"
+      date: 2026-12-02
+      version: "0.14.9"
   - name: tonic-prost-build
     role: tooling
-    version: "0.14.6"
+    version: "0.14.9"
     ecosystem: cargo
     justification: Build-time generation of the Rust kernel interop bindings.
     radar: adopt
@@ -421,11 +438,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: Cargo.lock
-      date: 2026-09-29
-      version: "0.14.6"
+      date: 2026-12-02
+      version: "0.14.9"
   - name: prost
     role: library
-    version: "0.14.4"
+    version: "0.14.6"
     ecosystem: cargo
     justification: Protobuf runtime for the Rust kernel line.
     radar: adopt
@@ -433,11 +450,11 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: Cargo.lock
-      date: 2026-09-29
-      version: "0.14.4"
+      date: 2026-12-02
+      version: "0.14.6"
   - name: tokio
     role: runtime
-    version: "1.53.1"
+    version: "1.54.1"
     ecosystem: cargo
     justification: Async runtime for the Rust kernel gRPC service.
     radar: adopt
@@ -445,8 +462,8 @@ bill_of_materials:
     evidence:
       kind: repository
       ref: Cargo.lock
-      date: 2026-09-29
-      version: "1.53.1"
+      date: 2026-12-02
+      version: "1.54.1"
   - name: ciborium
     role: library
     version: "0.2.2"
@@ -472,7 +489,7 @@ bill_of_materials:
       version: "1.0.229"
   - name: rust
     role: language
-    version: "1.95.0"
+    version: "1.100.1"
     ecosystem: system
     justification: Kernel-first implementation line through the root Cargo workspace (ADR-0018).
     radar: adopt
@@ -483,19 +500,19 @@ bill_of_materials:
       date: 2026-09-03
   - name: bun
     role: runtime
-    version: "1.4.2"
+    version: "1.4.5"
     ecosystem: nix
-    justification: "Local runtime and package manager, and the executor for TypeScript Bazel actions (ADR-0072). Moved to 1.4.2 through the devenv refresh of ADR-0074, which superseded the KRT-BN001 deferral: the Weaver manifest migration landed atomically with the refresh and the memory backend stopped aliasing stored buffers."
+    justification: Local runtime and package manager. The devenv shell uses verified upstream Bun 1.4.5 binaries until the rolling input carries the security release.
     radar: adopt
     certainty: settled
     evidence:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: "SemVer: 1.4.2 (provisioned by devenv pkgs.bun). The installed binary, the `packageManager` declaration `bun@1.4.2` and `bun.lock` agree; two frozen installs retained the bun.lock digest, so the text lock format is unchanged. `bun test --isolate` is not the default: ordinary runs share module and global state and explicit `--isolate` resets it (.constitution/evidence/KRT-BO003/, .constitution/evidence/KRT-BO004/)."
+      note: devenv.nix verifies the upstream binaries by platform-specific hashes. The binary version, packageManager and Bun type declarations agree.
   - name: buf
     role: tooling
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
+    version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
     ecosystem: nix
     justification: "Protobuf governance and breaking-change checks; pinned by the devenv nixpkgs revision."
     radar: adopt
@@ -504,10 +521,10 @@ bill_of_materials:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: "SemVer: 1.72.0 (provisioned by devenv pkgs.buf)"
+      note: "SemVer: 1.75.0 (provisioned by devenv pkgs.buf)"
   - name: protobuf
     role: tooling
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
+    version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
     ecosystem: nix
     justification: "protoc and the generator plugins for kernel interop; pinned by the devenv nixpkgs revision."
     radar: adopt
@@ -516,22 +533,21 @@ bill_of_materials:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: "SemVer: 36.1 (libprotoc provisioned by devenv pkgs.protobuf)"
-  - name: protoc-gen-es
+      note: "SemVer: 36.2 (libprotoc provisioned by devenv pkgs.protobuf)"
+  - name: "@bufbuild/protoc-gen-es"
     role: tooling
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
-    ecosystem: nix
-    justification: "Protoc plugin for current kernel interop TypeScript binding generation; provisioned by devenv, and the generated bindings it writes import the @bufbuild/protobuf runtime pinned at 2.11.0 in bun.lock."
+    version: 2.17.0
+    ecosystem: bun
+    justification: Buf invokes the Bun-locked local plugin for generated TypeScript bindings. The plugin and its generated binding runtime use the same version.
     radar: adopt
     certainty: settled
     evidence:
       kind: repository
-      ref: devenv.lock
-      date: 2026-09-30
-      note: "SemVer: 2.12.0 (pkgs.protoc-gen-es provisioned via devenv)"
+      ref: bun.lock
+      date: 2026-12-02
   - name: weaver
     role: tooling
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
+    version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
     ecosystem: nix
     justification: "OpenTelemetry semantic-convention code generator CLI for cross-language telemetry vocabulary; provisioned by devenv."
     radar: adopt
@@ -540,10 +556,10 @@ bill_of_materials:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: "SemVer: 0.25.1 (pkgs.weaver provisioned via devenv)"
+      note: "SemVer: 0.28.0 (pkgs.weaver provisioned via devenv)"
   - name: go
     role: language
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
+    version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
     ecosystem: nix
     justification: "Go kernel-boundary implementation line; rides the nixpkgs default toolchain, with go.work as the module authority."
     radar: adopt
@@ -552,10 +568,10 @@ bill_of_materials:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: "SemVer: 1.26.7 (provisioned by devenv languages.go)"
+      note: "SemVer: 1.27.3 (provisioned by devenv languages.go)"
   - name: python
     role: language
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
+    version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
     ecosystem: nix
     justification: "Python kernel-boundary implementation line; rides the nixpkgs default toolchain, with pyproject.toml plus uv.lock as the dependency authority."
     radar: adopt
@@ -564,10 +580,10 @@ bill_of_materials:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: "SemVer: 3.14.7 (provisioned by devenv languages.python)"
+      note: "SemVer: 3.14.10 (provisioned by devenv languages.python)"
   - name: dart
     role: language
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
+    version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
     ecosystem: nix
     justification: "Dart kernel-boundary implementation line; rides the nixpkgs default SDK, with pubspec.yaml plus pubspec.lock as the dependency authority."
     radar: adopt
@@ -579,31 +595,38 @@ bill_of_materials:
       note: "SemVer: 3.13.0 (provisioned by devenv languages.dart)"
   - name: postgresql
     role: persistence
-    version: c2f38fe7f9e04d9aadd354d380f2bd40531d9737
+    version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
     ecosystem: nix
-    justification: "Local service lifecycle for the @tuvren/backend-postgres conformance and proving-host lanes. The explicit `services.postgres.package = pkgs.postgresql_17` pin retains PostgreSQL major version 17. The prepared environment verified with this pin uses PostgreSQL 17.11."
+    justification: "Local service lifecycle for the @tuvren/backend-postgres conformance and proving-host lanes. The explicit `services.postgres.package = pkgs.postgresql_17` pin retains PostgreSQL major version 17. The prepared environment verified with this pin uses PostgreSQL 17.12."
     radar: adopt
     certainty: settled
     evidence:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: "SemVer: 17.11 (provisioned by devenv services.postgres)"
+      note: "SemVer: 17.12 (provisioned by devenv services.postgres)"
   - name: better-sqlite3
     role: library
-    version: "12.8.0"
+    version: "13.2.0"
     ecosystem: bun
     justification: Exact pin recorded in bun.lock for the supported persistence backend implementation.
     certainty: assumed
     assumption: "Migrated from the repository lockfile; no separate design ruling was recorded."
   - name: postgres
     role: library
-    version: "3.4.9"
+    version: "4.2.0"
     ecosystem: bun
     justification: Exact pin recorded in bun.lock for the supported persistence backend implementation.
     certainty: assumed
     assumption: "Migrated from the repository lockfile; no separate design ruling was recorded."
 compatibility_policy:
-  pinning: "Every dependency is pinned exactly. TypeScript packages carry exact versions in package.json and bun.lock; Rust crates are pinned by Cargo.lock against the rust-toolchain.toml channel; Dart packages are pinned by the committed pubspec.lock; Python packages by uv.lock; Go modules by go.work plus each module go.sum. Toolchains that are not language dependencies (Bun, buf, protobuf, Go, Python, Dart, PostgreSQL) are provisioned by devenv and pinned by the nixpkgs revision in devenv.lock. Versions named here are authoritative for the baseline implementation line and must match the repository manifests after implementation. KRT-BN001 retained the original devenv.lock and bun.lock, Bun 1.3.10 and the `packageManager` declaration `bun@1.3.11` with the explicit PostgreSQL 17 package pin; ADR-0074 superseded that deferral and landed with the Weaver manifest migration. The nixpkgs pin is now c2f38fe7f9e04d9aadd354d380f2bd40531d9737 (refresh measurements: `.constitution/evidence/KRT-BO002/`), which provisions Bun 1.4.2, Buf 1.72.0, protobuf 36.1, Weaver 0.25.1, Go 1.26.7, Python 3.14.7, Dart 3.13.0 and PostgreSQL 17.11 under the explicit `pkgs.postgresql_17` major guard; `packageManager` declares `bun@1.4.2`, `bun.lock` keeps its text format and digest across frozen installs, and `bun test --isolate` is not the default. Under ADR-0073 the Bazel-managed toolchains (Rust 1.95.0, Go 1.25.7, Python 3.13, ruff 0.15.21) are pinned in MODULE.bazel with sync checks against rust-toolchain.toml, go.work, uv.lock and devenv, and Dart stays pinned by the devenv SDK and pubspec.lock."
-  lockfiles: [bun.lock, Cargo.lock, pubspec.lock, uv.lock, go.work, devenv.lock, MODULE.bazel.lock]
+  pinning: "Use native lockfiles and pinned development toolchains. Bun 1.4.5 is pinned in devenv.nix and package.json. devenv.lock pins Buf, protobuf, Weaver, Node, Go, Python, Dart, uv and PostgreSQL 17. bun.lock aligns the Protobuf-ES binding generator with the generated bindings runtime. rust-toolchain.toml and MODULE.bazel align the development Rust toolchain. Keep consumer support ranges independent of current tooling and lockfile resolutions."
+  lockfiles:
+    - bun.lock
+    - Cargo.lock
+    - pubspec.lock
+    - uv.lock
+    - go.work
+    - devenv.lock
+    - MODULE.bazel.lock
   upgrade_boundaries: "Public package APIs follow semantic versioning. A change to kernel record encoding, the hash algorithm, or durable identity rules is semver-major and needs an ADR. Semantic surface versions for the kernel protocol, framework contracts, event vocabulary, error vocabulary, conformance suites, and interop transport are tracked independently of npm package or crate versions. Adding a new implementation language, a new official backend, or a new interop transport needs an ADR before its pins enter this file; a routine patch or minor bump inside an already-approved dependency does not."
