@@ -56,6 +56,7 @@ import type { CertificationAuthorityInput } from "../certification/schema-valida
 import { loadCertificationAuthorityInput } from "../certification/schema-validation.ts";
 import {
   classifyMutantRun,
+  requiresEveryDesignatedFailure,
   countMutantOutcomes,
   describeControl,
   recordPostBaseline,
@@ -199,6 +200,7 @@ const readProfileObligations = async (
       conditionalAssertions: string[];
       branchChecks: string[];
       semanticAssertions: string[];
+      everyDesignatedMustFail: boolean;
       claimIds: string[];
       reasons: Record<string, string>;
       controls: ControlEntry[];
@@ -286,6 +288,7 @@ const readProfileObligations = async (
     conditionalAssertions,
     branchChecks,
     semanticAssertions: profileSemanticAssertions(profile.claimIds, plans),
+    everyDesignatedMustFail: requiresEveryDesignatedFailure(profile),
   };
 };
 
@@ -908,7 +911,8 @@ export const runNegativeControls = async (
             run,
             config.unsupportedReasons?.[control.mutantId],
             obligations?.semanticAssertions,
-            obligations?.claimIds
+            obligations?.claimIds,
+            obligations?.everyDesignatedMustFail
           ),
           ...(run.artifacts === undefined ? {} : { artifacts: run.artifacts }),
           replay: replayCommand(config, control.mutantId),

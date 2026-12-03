@@ -22,6 +22,7 @@ import {
 } from "./kernel-binding-backend-transactions.js";
 import { createOperationHandles } from "./kernel-binding-operation-handles.js";
 import {
+  KernelBindingConfigurationError,
   resolveKernelBindingCapabilities,
   validateBackendSpiMembers,
   validateKernelConformanceBindingConfig,
@@ -847,7 +848,14 @@ export const createKernelSyscallBindings = (
             openedBackend.backend,
             capabilities
           );
-          await memberValidation;
+          try {
+            await memberValidation;
+          } catch (error: unknown) {
+            if (!(error instanceof KernelBindingConfigurationError)) {
+              memberValidation = undefined;
+            }
+            throw error;
+          }
         };
         const backend = {
           backend: wrappedBackend,

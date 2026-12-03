@@ -337,7 +337,7 @@
       "branchId": "branch_run_invariants",
       "createdAtMs": 12,
       "createdTurnNodesCbor": {
-        "$bytes": "80"
+        "$bytes": "81784031373334316662616432346464333865636439323832383165393034363734646430376132643764616265353762393331616437626664373031666533353337"
       },
       "currentStepIndex": 0,
       "runId": "run_start_not_branch_head",
@@ -879,14 +879,6 @@
       "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
       "threadId": "thread_archive_provenance",
       "updatedAtMs": 9
-    },
-    "value88": {
-      "archivedFromBranchId": "branch_archive_provenance",
-      "branchId": "branch_forged_archive_double_write",
-      "createdAtMs": 10,
-      "headTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
-      "threadId": "thread_archive_provenance",
-      "updatedAtMs": 10
     },
     "value89": {
       "archivedFromBranchId": "branch_archive_provenance",
@@ -1508,7 +1500,7 @@
       "branchId": "branch_run_invariants",
       "createdAtMs": 13,
       "createdTurnNodesCbor": {
-        "$bytes": "80"
+        "$bytes": "82784031663338356261356164613431643463343331303464326163336536653261303136303235353531383765656230353636663232633035363763613761353236784031373334316662616432346464333865636439323832383165393034363734646430376132643764616265353762393331616437626664373031666533353337"
       },
       "currentStepIndex": 0,
       "runId": "run_created_nodes_subset",
@@ -1542,7 +1534,7 @@
       "branchId": "branch_run_invariants",
       "createdAtMs": 15,
       "createdTurnNodesCbor": {
-        "$bytes": "80"
+        "$bytes": "81784031373334316662616432346464333865636439323832383165393034363734646430376132643764616265353762393331616437626664373031666533353337"
       },
       "currentStepIndex": 0,
       "runId": "run_active_a",
@@ -1801,14 +1793,6 @@
       "threadId": "thread_archive_provenance",
       "updatedAtMs": 8
     },
-    "twinArchiveDoubleWriteA": {
-      "archivedFromBranchId": "branch_archive_provenance",
-      "branchId": "branch_forged_archive_double_write",
-      "createdAtMs": 10,
-      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
-      "threadId": "thread_archive_provenance",
-      "updatedAtMs": 10
-    },
     "twinArchiveDoubleWriteB": {
       "archivedFromBranchId": "branch_archive_provenance",
       "branchId": "branch_forged_archive_double_write",
@@ -1863,7 +1847,23 @@
         "singleHash": null,
         "turnTreeHash": "09db4db1da2f6f506f8480b42bb9207d3e02eab4e8cbad48606b42751221d768"
       }
-    ]
+    ],
+    "archiveValidCopy": {
+      "archivedFromBranchId": "branch_archive_provenance",
+      "branchId": "branch_valid_archive",
+      "createdAtMs": 8,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "threadId": "thread_archive_provenance",
+      "updatedAtMs": 8
+    },
+    "archiveDoubleWriteFirst": {
+      "archivedFromBranchId": "branch_archive_provenance",
+      "branchId": "branch_forged_archive_double_write",
+      "createdAtMs": 10,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "threadId": "thread_archive_provenance",
+      "updatedAtMs": 10
+    }
   },
   "expected": {
     "value1": {

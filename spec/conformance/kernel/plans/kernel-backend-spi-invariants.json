@@ -6738,6 +6738,30 @@
               "$ref": "capture.transaction2"
             },
             "record": {
+              "$ref": "fixture.input.value90"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2Call2",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            },
+            "record": {
+              "$ref": "fixture.input.archiveValidCopy"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2Call3",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            },
+            "record": {
               "$ref": "fixture.input.value86"
             }
           }
@@ -6776,6 +6800,18 @@
         },
         {
           "stepId": "twinCall2",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.twinTransaction"
+            },
+            "record": {
+              "$ref": "fixture.input.archiveValidCopy"
+            }
+          }
+        },
+        {
+          "stepId": "twinCall3",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
@@ -7190,12 +7226,36 @@
               "$ref": "capture.transaction4"
             },
             "record": {
-              "$ref": "fixture.input.value88"
+              "$ref": "fixture.input.value90"
             }
           }
         },
         {
           "stepId": "transaction4Call2",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction4"
+            },
+            "record": {
+              "$ref": "fixture.input.archiveValidCopy"
+            }
+          }
+        },
+        {
+          "stepId": "transaction4Call3",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction4"
+            },
+            "record": {
+              "$ref": "fixture.input.archiveDoubleWriteFirst"
+            }
+          }
+        },
+        {
+          "stepId": "transaction4Call4",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
@@ -7246,12 +7306,24 @@
               "$ref": "capture.twinTransaction"
             },
             "record": {
-              "$ref": "fixture.input.twinArchiveDoubleWriteA"
+              "$ref": "fixture.input.archiveValidCopy"
             }
           }
         },
         {
           "stepId": "twinCall3",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.twinTransaction"
+            },
+            "record": {
+              "$ref": "fixture.input.archiveDoubleWriteFirst"
+            }
+          }
+        },
+        {
+          "stepId": "twinCall4",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
