@@ -122,14 +122,12 @@ try {
           "project" in candidate &&
           candidate.project === entry.project
       );
-      if (
-        !(
-          typeof match === "object" &&
-          match !== null &&
-          "adapter" in match &&
-          typeof match.adapter === "string"
-        )
-      ) {
+      if (!(
+        typeof match === "object" &&
+        match !== null &&
+        "adapter" in match &&
+        typeof match.adapter === "string"
+      )) {
         throw new Error(
           `missing adapter for certified project ${String(entry.project)}`
         );
@@ -142,38 +140,32 @@ try {
         const packet: unknown = JSON.parse(
           readFileSync(path.resolve(ROOT, packetPath), "utf8")
         );
-        if (
-          !(
-            typeof packet === "object" &&
-            packet !== null &&
-            "certificationProfiles" in packet &&
-            typeof packet.certificationProfiles === "string"
-          )
-        ) {
+        if (!(
+          typeof packet === "object" &&
+          packet !== null &&
+          "certificationProfiles" in packet &&
+          typeof packet.certificationProfiles === "string"
+        )) {
           continue;
         }
         const document: unknown = JSON.parse(
           readFileSync(path.resolve(ROOT, packet.certificationProfiles), "utf8")
         );
-        if (
-          !(
-            typeof document === "object" &&
-            document !== null &&
-            "profiles" in document &&
-            Array.isArray(document.profiles)
-          )
-        ) {
+        if (!(
+          typeof document === "object" &&
+          document !== null &&
+          "profiles" in document &&
+          Array.isArray(document.profiles)
+        )) {
           throw new Error(`${packet.certificationProfiles}: invalid profiles`);
         }
         for (const profile of document.profiles) {
-          if (
-            !(
-              typeof profile === "object" &&
-              profile !== null &&
-              "profileId" in profile &&
-              typeof profile.profileId === "string"
-            )
-          ) {
+          if (!(
+            typeof profile === "object" &&
+            profile !== null &&
+            "profileId" in profile &&
+            typeof profile.profileId === "string"
+          )) {
             throw new Error(`${packet.certificationProfiles}: invalid profile`);
           }
           declared.add(profile.profileId);

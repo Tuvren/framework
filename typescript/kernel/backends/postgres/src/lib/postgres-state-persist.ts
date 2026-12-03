@@ -20,12 +20,11 @@ import {
 } from "@tuvren/backend-shared";
 import type { Scope } from "@tuvren/core";
 import type { StoredTurnTreePath } from "@tuvren/kernel-protocol";
-import type { ParameterOrJSON } from "postgres";
 
 import { persistenceError } from "./postgres-errors.js";
 import type { BackendState } from "./postgres-records.js";
 import type { RelationalTableName } from "./postgres-schema.js";
-import type { DbSql } from "./postgres-sql.js";
+import type { DbSql, SqlParameter } from "./postgres-sql.js";
 import { qualifyIdentifier } from "./postgres-sql.js";
 import {
   keyObserveAnnotation,
@@ -43,7 +42,7 @@ const MAX_PARAMETERS_PER_STATEMENT = 20_000;
 const turnTreePathRow = (
   scope: string,
   record: StoredTurnTreePath
-): unknown[] => [
+): SqlParameter[] => [
   scope,
   record.turnTreeHash,
   record.path,
@@ -63,9 +62,12 @@ const turnTreePathRow = (
  * Recomputes every turn node's lineage-root position from the parent chain,
  * failing the migration on a cycle or a dangling parent link.
  */
-const lineageRootRows = (scope: string, state: BackendState): unknown[][] => {
+const lineageRootRows = (
+  scope: string,
+  state: BackendState
+): SqlParameter[][] => {
   const lineageIndex = createTurnNodeLineageIndex();
-  const rows: unknown[][] = [];
+  const rows: SqlParameter[][] = [];
 
   for (const turnNode of state.turnNodes.values()) {
     const position = resolveTurnNodeLineagePosition(
@@ -115,7 +117,7 @@ const insertRowsInBatches = async (
   sql: DbSql,
   table: string,
   columns: readonly string[],
-  rows: unknown[][]
+  rows: SqlParameter[][]
 ): Promise<void> => {
   if (rows.length === 0) {
     return;
@@ -129,7 +131,7 @@ const insertRowsInBatches = async (
   /* oxlint-disable no-await-in-loop -- Insert bounded chunks sequentially so the first database failure and transaction statement order stay deterministic. */
   for (let offset = 0; offset < rows.length; offset += chunkSize) {
     const chunk = rows.slice(offset, offset + chunkSize);
-    const parameters: unknown[] = [];
+    const parameters: SqlParameter[] = [];
     const tuples = chunk.map((row) => {
       const placeholders = row.map((value) => {
         parameters.push(value);
@@ -139,13 +141,11 @@ const insertRowsInBatches = async (
     });
 
     try {
-      /* oxlint-disable typescript/no-unsafe-type-assertion -- Each internally constructed row contains only values accepted by the postgres driver; keep the assertion at this driver boundary. */
       await sql.unsafe(
         `INSERT INTO ${table} (${columns.join(", ")})
          VALUES ${tuples.join(", ")}`,
-        parameters as ParameterOrJSON<never>[]
+        parameters
       );
-      /* oxlint-enable typescript/no-unsafe-type-assertion */
     } catch (error: unknown) {
       const codeValue: unknown =
         error instanceof Error ? Reflect.get(error, "code") : undefined;
@@ -213,7 +213,7 @@ export const insertBackendStateRows = async (
   const insertFamily = async (
     table: RelationalTableName,
     columns: readonly string[],
-    rows: unknown[][]
+    rows: SqlParameter[][]
   ): Promise<void> => {
     await insertRowsInBatches(
       sql,
@@ -271,7 +271,7 @@ export const insertBackendStateRows = async (
     ])
   );
 
-  const turnTreePathRows: unknown[][] = [];
+  const turnTreePathRows: SqlParameter[][] = [];
   for (const pathMap of state.turnTreePaths.values()) {
     for (const record of pathMap.values()) {
       turnTreePathRows.push(turnTreePathRow(scope, record));
@@ -425,7 +425,7 @@ export const insertBackendStateRows = async (
     ])
   );
 
-  const stagedResultRows: unknown[][] = [];
+  const stagedResultRows: SqlParameter[][] = [];
   for (const stagedByTask of state.stagedResults.values()) {
     for (const record of stagedByTask.values()) {
       stagedResultRows.push([
@@ -456,7 +456,7 @@ export const insertBackendStateRows = async (
   );
 
   const annotationIdentityCounts = new Map<string, number>();
-  const annotationRows: unknown[][] = [];
+  const annotationRows: SqlParameter[][] = [];
   for (const annotations of state.observeAnnotations.values()) {
     for (const record of annotations) {
       const identityKey = keyObserveAnnotation(record);

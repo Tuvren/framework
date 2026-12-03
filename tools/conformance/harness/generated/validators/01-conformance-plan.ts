@@ -22,7 +22,7 @@ var __commonJS = (cb, mod) => () => (
   mod.exports
 );
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   function ucs2length(str) {
@@ -1710,17 +1710,15 @@ function validate34(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "nullable" ||
-          key0 === "path" ||
-          key0 === "targetPath" ||
-          key0 === "recordType" ||
-          key0 === "hashPath" ||
-          key0 === "valuePath" ||
-          key0 === "length"
-        )
-      ) {
+      if (!(
+        key0 === "nullable" ||
+        key0 === "path" ||
+        key0 === "targetPath" ||
+        key0 === "recordType" ||
+        key0 === "hashPath" ||
+        key0 === "valuePath" ||
+        key0 === "length"
+      )) {
         const err6 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -1823,14 +1821,12 @@ function validate34(
     }
     if (data.recordType !== undefined) {
       let data4 = data.recordType;
-      if (
-        !(
-          data4 === "opaque-object" ||
-          data4 === "turn-node" ||
-          data4 === "turn-tree" ||
-          data4 === "schema"
-        )
-      ) {
+      if (!(
+        data4 === "opaque-object" ||
+        data4 === "turn-node" ||
+        data4 === "turn-tree" ||
+        data4 === "schema"
+      )) {
         const err12 = {
           instancePath: instancePath + "/recordType",
           schemaPath: "#/properties/recordType/enum",
@@ -3243,13 +3239,11 @@ function validate21(
     } else {
       if (data.kind !== undefined) {
         let data7 = data.kind;
-        if (
-          !(
-            data7 === "digest" ||
-            data7 === "canonicalCbor" ||
-            data7 === "identity"
-          )
-        ) {
+        if (!(
+          data7 === "digest" ||
+          data7 === "canonicalCbor" ||
+          data7 === "identity"
+        )) {
           const err62 = {};
           if (vErrors === null) {
             vErrors = [err62];
@@ -3633,14 +3627,12 @@ function validate21(
     } else {
       if (data.kind !== undefined) {
         let data13 = data.kind;
-        if (
-          !(
-            data13 === "digest" ||
-            data13 === "canonicalCbor" ||
-            data13 === "identity" ||
-            data13 === "referenceWalk"
-          )
-        ) {
+        if (!(
+          data13 === "digest" ||
+          data13 === "canonicalCbor" ||
+          data13 === "identity" ||
+          data13 === "referenceWalk"
+        )) {
           const err82 = {};
           if (vErrors === null) {
             vErrors = [err82];
@@ -4057,28 +4049,26 @@ function validate21(
         }
         errors++;
       }
-      if (
-        !(
-          data14 === "eventSequence" ||
-          data14 === "terminalEvent" ||
-          data14 === "schemaValid" ||
-          data14 === "errorEnvelope" ||
-          data14 === "resultField" ||
-          data14 === "stateField" ||
-          data14 === "evidenceField" ||
-          data14 === "ordering" ||
-          data14 === "noEvent" ||
-          data14 === "secretAbsence" ||
-          data14 === "secretPatternAbsence" ||
-          data14 === "digest" ||
-          data14 === "canonicalCbor" ||
-          data14 === "identity" ||
-          data14 === "referenceWalk" ||
-          data14 === "faultActivated" ||
-          data14 === "processExit" ||
-          data14 === "arrival"
-        )
-      ) {
+      if (!(
+        data14 === "eventSequence" ||
+        data14 === "terminalEvent" ||
+        data14 === "schemaValid" ||
+        data14 === "errorEnvelope" ||
+        data14 === "resultField" ||
+        data14 === "stateField" ||
+        data14 === "evidenceField" ||
+        data14 === "ordering" ||
+        data14 === "noEvent" ||
+        data14 === "secretAbsence" ||
+        data14 === "secretPatternAbsence" ||
+        data14 === "digest" ||
+        data14 === "canonicalCbor" ||
+        data14 === "identity" ||
+        data14 === "referenceWalk" ||
+        data14 === "faultActivated" ||
+        data14 === "processExit" ||
+        data14 === "arrival"
+      )) {
         const err106 = {
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
@@ -4391,14 +4381,12 @@ function validate21(
     }
     if (data.recordType !== undefined) {
       let data24 = data.recordType;
-      if (
-        !(
-          data24 === "opaque-object" ||
-          data24 === "turn-node" ||
-          data24 === "turn-tree" ||
-          data24 === "schema"
-        )
-      ) {
+      if (!(
+        data24 === "opaque-object" ||
+        data24 === "turn-node" ||
+        data24 === "turn-tree" ||
+        data24 === "schema"
+      )) {
         const err124 = {
           instancePath: instancePath + "/recordType",
           schemaPath: "#/properties/recordType/enum",
@@ -5873,17 +5861,15 @@ function validate40(
     } else {
       if (data.action !== undefined) {
         let data8 = data.action;
-        if (
-          !(
-            data8 === "await" ||
-            data8 === "cancel" ||
-            data8 === "barrier" ||
-            data8 === "release" ||
-            data8 === "collect" ||
-            data8 === "subscribe" ||
-            data8 === "pull"
-          )
-        ) {
+        if (!(
+          data8 === "await" ||
+          data8 === "cancel" ||
+          data8 === "barrier" ||
+          data8 === "release" ||
+          data8 === "collect" ||
+          data8 === "subscribe" ||
+          data8 === "pull"
+        )) {
           const err40 = {};
           if (vErrors === null) {
             vErrors = [err40];
@@ -5985,9 +5971,11 @@ function validate40(
     } else {
       if (data.action !== undefined) {
         let data9 = data.action;
-        if (
-          !(data9 === "barrier" || data9 === "release" || data9 === "collect")
-        ) {
+        if (!(
+          data9 === "barrier" ||
+          data9 === "release" ||
+          data9 === "collect"
+        )) {
           const err45 = {};
           if (vErrors === null) {
             vErrors = [err45];
@@ -6272,27 +6260,25 @@ function validate40(
         }
         errors++;
       }
-      if (
-        !(
-          data12 === "dispatch" ||
-          data12 === "start" ||
-          data12 === "await" ||
-          data12 === "cancel" ||
-          data12 === "collect" ||
-          data12 === "createInstance" ||
-          data12 === "subscribe" ||
-          data12 === "pull" ||
-          data12 === "barrier" ||
-          data12 === "release" ||
-          data12 === "restart" ||
-          data12 === "kill" ||
-          data12 === "respawn" ||
-          data12 === "openInstance" ||
-          data12 === "armFault" ||
-          data12 === "setClock" ||
-          data12 === "spawn"
-        )
-      ) {
+      if (!(
+        data12 === "dispatch" ||
+        data12 === "start" ||
+        data12 === "await" ||
+        data12 === "cancel" ||
+        data12 === "collect" ||
+        data12 === "createInstance" ||
+        data12 === "subscribe" ||
+        data12 === "pull" ||
+        data12 === "barrier" ||
+        data12 === "release" ||
+        data12 === "restart" ||
+        data12 === "kill" ||
+        data12 === "respawn" ||
+        data12 === "openInstance" ||
+        data12 === "armFault" ||
+        data12 === "setClock" ||
+        data12 === "spawn"
+      )) {
         const err61 = {
           instancePath: instancePath + "/action",
           schemaPath: "#/properties/action/enum",
@@ -7211,18 +7197,16 @@ function validate20(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "certificationRules" ||
-          key0 === "planId" ||
-          key0 === "planVersion" ||
-          key0 === "packetId" ||
-          key0 === "applicability" ||
-          key0 === "fixtures" ||
-          key0 === "scenarios" ||
-          key0 === "checks"
-        )
-      ) {
+      if (!(
+        key0 === "certificationRules" ||
+        key0 === "planId" ||
+        key0 === "planVersion" ||
+        key0 === "packetId" ||
+        key0 === "applicability" ||
+        key0 === "fixtures" ||
+        key0 === "scenarios" ||
+        key0 === "checks"
+      )) {
         const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -8031,13 +8015,11 @@ function validate20(
                 }
                 if (data21.deadlineMs !== undefined) {
                   let data22 = data21.deadlineMs;
-                  if (
-                    !(
-                      typeof data22 == "number" &&
-                      !(data22 % 1) &&
-                      !isNaN(data22)
-                    )
-                  ) {
+                  if (!(
+                    typeof data22 == "number" &&
+                    !(data22 % 1) &&
+                    !isNaN(data22)
+                  )) {
                     const err48 = {
                       instancePath:
                         instancePath + "/checks/" + i1 + "/controls/deadlineMs",

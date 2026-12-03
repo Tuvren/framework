@@ -156,13 +156,11 @@ const isStructuredContentPart = (value: Record<string, unknown>): boolean =>
  * `providerMetadata` record.
  */
 export const isContentPart = (value: unknown): value is ContentPart => {
-  if (
-    !(
-      isPlainObject(value) &&
-      isStringProperty(value, "type") &&
-      CONTENT_PART_TYPES.has(value.type)
-    )
-  ) {
+  if (!(
+    isPlainObject(value) &&
+    isStringProperty(value, "type") &&
+    CONTENT_PART_TYPES.has(value.type)
+  )) {
     return false;
   }
 
@@ -240,15 +238,13 @@ export const isPendingToolCall = (value: unknown): value is PendingToolCall =>
 export const isApprovalDecision = (
   value: unknown
 ): value is ApprovalDecision => {
-  if (
-    !(
-      isPlainObject(value) &&
-      hasOnlyAllowedKeys(value, APPROVAL_DECISION_KEYS) &&
-      isNonEmptyStringProperty(value, "callId") &&
-      isNonEmptyStringProperty(value, "type") &&
-      isOptionalNonEmptyStringProperty(value, "message")
-    )
-  ) {
+  if (!(
+    isPlainObject(value) &&
+    hasOnlyAllowedKeys(value, APPROVAL_DECISION_KEYS) &&
+    isNonEmptyStringProperty(value, "callId") &&
+    isNonEmptyStringProperty(value, "type") &&
+    isOptionalNonEmptyStringProperty(value, "message")
+  )) {
     return false;
   }
 

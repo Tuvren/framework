@@ -107,12 +107,10 @@ export const sweepStaleDatabases = async (before: number): Promise<void> => {
     try {
       await databaseCommand(`DROP DATABASE IF EXISTS "${name}"`);
     } catch (error: unknown) {
-      if (
-        !(
-          error instanceof Error &&
-          error.message.includes("being accessed by other users")
-        )
-      ) {
+      if (!(
+        error instanceof Error &&
+        error.message.includes("being accessed by other users")
+      )) {
         throw error;
       }
     }

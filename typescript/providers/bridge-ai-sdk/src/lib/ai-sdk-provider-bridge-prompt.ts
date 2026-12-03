@@ -186,9 +186,9 @@ const propagateParallelToolCallThoughtSignatures = (
   activeProvider: string,
   parts: Extract<TuvrenMessage, { role: "assistant" }>["parts"]
 ): Extract<TuvrenMessage, { role: "assistant" }>["parts"] => {
-  if (
-    !(activeProvider.includes("google") || activeProvider.includes("vertex"))
-  ) {
+  if (!(
+    activeProvider.includes("google") || activeProvider.includes("vertex")
+  )) {
     return parts;
   }
 

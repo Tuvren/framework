@@ -173,10 +173,7 @@ const repositoryAdapterProtocolValidation =
     return repositoryValidation;
   };
 
-const run = (
-  validate: GeneratedValidator,
-  value: unknown
-): readonly string[] =>
+const run = (validate: GeneratedValidator, value: unknown): readonly string[] =>
   validate(value)
     ? []
     : (validate.errors ?? []).map(

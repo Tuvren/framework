@@ -22,8 +22,9 @@
     }
   },
   "dependencies": {
-    "@ag-ui/core": "0.0.52",
-    "@tuvren/stream-core": "workspace:*"
+    "@ag-ui/core": "1.0.5",
+    "@tuvren/stream-core": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tuvren/framework-testkit": "workspace:*"

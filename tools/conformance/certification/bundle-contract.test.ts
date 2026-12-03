@@ -1292,9 +1292,9 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
         ).toBeUndefined();
       }
       const altered = record(structuredClone(report));
-      if (
-        !(Array.isArray(altered.reports) && Array.isArray(controlRun.adapters))
-      ) {
+      if (!(
+        Array.isArray(altered.reports) && Array.isArray(controlRun.adapters)
+      )) {
         throw new TypeError("missing control runs");
       }
       const first = record(altered.reports[0]);

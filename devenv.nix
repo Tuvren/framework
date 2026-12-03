@@ -1,4 +1,34 @@
 { pkgs, ... }:
+let
+  # Use the upstream security release until devenv-nixpkgs rolling carries it.
+  bun = pkgs.bun.overrideAttrs (
+    final: previous: {
+      version = "1.4.5";
+      passthru = previous.passthru // {
+        sources = builtins.mapAttrs (
+          _: { archive, hash }:
+          pkgs.fetchurl {
+            url = "https://github.com/oven-sh/bun/releases/download/bun-v${final.version}/${archive}.zip";
+            inherit hash;
+          }
+        ) {
+          aarch64-darwin = {
+            archive = "bun-darwin-aarch64";
+            hash = "sha256-tda8LhPK8U5XyJZh6J79Bz/xYWW0G/5DiCYWQQYJzRA=";
+          };
+          aarch64-linux = {
+            archive = "bun-linux-aarch64";
+            hash = "sha256-GGVqO/DqVkH1eWrkITt1JVV5pwoP3tLzN5M3hVaM34Q=";
+          };
+          x86_64-linux = {
+            archive = "bun-linux-x64-baseline";
+            hash = "sha256-3LI6GKHC//EtV7zvaW27tC62f94p9DgW7LWVRZokxGM=";
+          };
+        };
+      };
+    }
+  );
+in
 {
   languages.rust = {
     enable = true;
@@ -35,11 +65,10 @@
 
   packages = [
     (pkgs.writeShellScriptBin "bazel" ''exec ${pkgs.bazelisk}/bin/bazelisk "$@"'')
-    pkgs.bun
+    bun
     pkgs.buf
-    pkgs.nodejs_24
+    pkgs.nodejs_26
     pkgs.protobuf
-    pkgs.protoc-gen-es
     # kernel-testkit's production-path isolation test spawns `rg`; declare it
     # here so the dependency is hermetic instead of ambient host tooling
     # (absent on CI runners inside `devenv shell`).

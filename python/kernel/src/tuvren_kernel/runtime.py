@@ -127,7 +127,7 @@ def _decode_cursor(cursor: str) -> tuple[int, str]:
         payload = base64.urlsafe_b64decode(cursor.encode("ascii"))
         created_at_ms, thread_id = json.loads(payload)
         return int(created_at_ms), str(thread_id)
-    except Exception as decode_error:  # noqa: BLE001 - normalized into one error code below
+    except Exception as decode_error:
         raise KernelRuntimeError(
             "invalid_durable_read_cursor", f"malformed thread.list cursor: {decode_error}"
         ) from decode_error
@@ -338,7 +338,7 @@ class ThreadOps:
         # object is opaque to the framework and exists solely to keep each
         # thread's root TurnNode identity unique.
         bootstrap_event_hash = self._kernel.backend.put_object(
-            f"tuvren.kernel.bootstrap:{thread_id}".encode("utf-8")
+            f"tuvren.kernel.bootstrap:{thread_id}".encode()
         )
         node_identity = {
             "schemaId": schema_id,
@@ -905,7 +905,7 @@ class RunOps:
         # finish deterministically instead of a retry blindly re-
         # incorporating the same staged pool a second time).
         event_hash = self._kernel.backend.put_object(
-            f"tuvren.kernel.preemption:{run_id}:stale_running_recovery".encode("utf-8")
+            f"tuvren.kernel.preemption:{run_id}:stale_running_recovery".encode()
         )
         branch = self._kernel.require_branch(run["branchId"])
         head_node = self._kernel.backend.get_node(branch["headTurnNodeHash"])
@@ -1412,8 +1412,7 @@ class MaintenanceOps:
             if self._is_expired_leaseless_running_run(run, now):
                 continue
             created_at_ms = run.get("createdAtMs", now)
-            if created_at_ms < horizon:
-                horizon = created_at_ms
+            horizon = min(horizon, created_at_ms)
         return horizon
 
     # --- Keep closure ------------------------------------------------------------

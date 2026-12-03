@@ -368,9 +368,9 @@ test("a durable claim fails when a required check is non-applicable", async () =
   const directory = await mkdtemp(path.join(tmpdir(), "df005-profile-"));
   try {
     const manifest = object(JSON.parse(await readFile(sqlite, "utf8")));
-    if (
-      !(Array.isArray(manifest.capabilities) && Array.isArray(manifest.command))
-    ) {
+    if (!(
+      Array.isArray(manifest.capabilities) && Array.isArray(manifest.command)
+    )) {
       throw new TypeError("invalid sqlite adapter manifest");
     }
     const missing = "kernel.persistence.durable";

@@ -16,7 +16,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { EventSchemas, EventType } from "@ag-ui/core";
+import { EventType } from "@ag-ui/core";
+import { EventSchemas } from "@ag-ui/core/schemas";
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import { readFrameworkStreamFixtures } from "@tuvren/framework-testkit";
 import {
@@ -122,11 +123,9 @@ describe("stream-agui", () => {
       "agui_paused_turn_coerced_to_run_finished",
     ]);
 
-    const pausedTurnEvent = events.find(
-      (event) =>
-        event.type === EventType.CUSTOM &&
-        event.name === "tuvren.runtime.turn.paused"
-    );
+    const pausedTurnEvent = events
+      .filter((event) => event.type === EventType.CUSTOM)
+      .find((event) => event.name === "tuvren.runtime.turn.paused");
 
     expect(pausedTurnEvent?.value).toEqual(
       frameworkStreamFixtures.pausedTurn[2]

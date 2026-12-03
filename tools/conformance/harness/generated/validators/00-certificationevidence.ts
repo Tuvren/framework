@@ -22,7 +22,7 @@ var __commonJS = (cb, mod) => () => (
   mod.exports
 );
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   function ucs2length(str) {
@@ -77,7 +77,7 @@ var require_fast_deep_equal = __commonJS(function (exports, module) {
   };
 });
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/equal.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var equal = require_fast_deep_equal();
@@ -537,14 +537,12 @@ function validate24(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "assertionId" ||
-          key0 === "message" ||
-          key0 === "status" ||
-          key0 === "when"
-        )
-      ) {
+      if (!(
+        key0 === "assertionId" ||
+        key0 === "message" ||
+        key0 === "status" ||
+        key0 === "when"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -752,14 +750,12 @@ function validate27(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "path" ||
-          key0 === "expected" ||
-          key0 === "actual" ||
-          key0 === "expectedSource"
-        )
-      ) {
+      if (!(
+        key0 === "path" ||
+        key0 === "expected" ||
+        key0 === "actual" ||
+        key0 === "expectedSource"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -1149,14 +1145,12 @@ function validate26(
     }
     if (data.classification !== undefined) {
       let data9 = data.classification;
-      if (
-        !(
-          data9 === "adapter_protocol" ||
-          data9 === "verification" ||
-          data9 === "implementation" ||
-          data9 === "environment"
-        )
-      ) {
+      if (!(
+        data9 === "adapter_protocol" ||
+        data9 === "verification" ||
+        data9 === "implementation" ||
+        data9 === "environment"
+      )) {
         const err14 = {
           instancePath: instancePath + "/classification",
           schemaPath: "#/properties/classification/enum",
@@ -1356,15 +1350,13 @@ function validate23(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "assertionResults" ||
-          key0 === "checkId" ||
-          key0 === "details" ||
-          key0 === "failure" ||
-          key0 === "status"
-        )
-      ) {
+      if (!(
+        key0 === "assertionResults" ||
+        key0 === "checkId" ||
+        key0 === "details" ||
+        key0 === "failure" ||
+        key0 === "status"
+      )) {
         const err8 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -2527,14 +2519,12 @@ function validate20(
     }
     if (data.status !== undefined) {
       let data13 = data.status;
-      if (
-        !(
-          data13 === "pass" ||
-          data13 === "fail" ||
-          data13 === "unsupported" ||
-          data13 === "not_applicable"
-        )
-      ) {
+      if (!(
+        data13 === "pass" ||
+        data13 === "fail" ||
+        data13 === "unsupported" ||
+        data13 === "not_applicable"
+      )) {
         const err30 = {
           instancePath: instancePath + "/status",
           schemaPath: "#/properties/status/enum",
@@ -2698,17 +2688,15 @@ function validate20(
           errors++;
         }
         for (const key1 in data16) {
-          if (
-            !(
-              key1 === "applicableChecks" ||
-              key1 === "failedChecks" ||
-              key1 === "nonApplicableChecks" ||
-              key1 === "outsideProfileChecks" ||
-              key1 === "passedChecks" ||
-              key1 === "totalChecks" ||
-              key1 === "unsupportedChecks"
-            )
-          ) {
+          if (!(
+            key1 === "applicableChecks" ||
+            key1 === "failedChecks" ||
+            key1 === "nonApplicableChecks" ||
+            key1 === "outsideProfileChecks" ||
+            key1 === "passedChecks" ||
+            key1 === "totalChecks" ||
+            key1 === "unsupportedChecks"
+          )) {
             const err40 = {
               instancePath: instancePath + "/summary",
               schemaPath: "#/properties/summary/additionalProperties",
@@ -3232,16 +3220,14 @@ function validate20(
     }
     if (data.reportStatus !== undefined) {
       let data29 = data.reportStatus;
-      if (
-        !(
-          data29 === "capability_subset_pass" ||
-          data29 === "expected_fail" ||
-          data29 === "full_pass" ||
-          data29 === "not_applicable" ||
-          data29 === "unexpected_fail" ||
-          data29 === "unsupported"
-        )
-      ) {
+      if (!(
+        data29 === "capability_subset_pass" ||
+        data29 === "expected_fail" ||
+        data29 === "full_pass" ||
+        data29 === "not_applicable" ||
+        data29 === "unexpected_fail" ||
+        data29 === "unsupported"
+      )) {
         const err71 = {
           instancePath: instancePath + "/reportStatus",
           schemaPath: "#/properties/reportStatus/enum",
@@ -3306,9 +3292,11 @@ function validate20(
           errors++;
         }
         for (const key2 in data30) {
-          if (
-            !(key2 === "status" || key2 === "profile" || key2 === "complete")
-          ) {
+          if (!(
+            key2 === "status" ||
+            key2 === "profile" ||
+            key2 === "complete"
+          )) {
             const err75 = {
               instancePath: instancePath + "/certificate",
               schemaPath: "#/properties/certificate/additionalProperties",

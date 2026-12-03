@@ -187,25 +187,20 @@ const hasValidContextManifestRelations = (
   toolResults: ContextManifestNameCounters,
   turnBoundaries: number[]
 ): boolean => {
-  if (
-    !(
-      isMessageIndexValue(lastAssistantMessageIndex, messageCount) &&
-      isMessageIndexValue(lastUserMessageIndex, messageCount)
-    )
-  ) {
+  if (!(
+    isMessageIndexValue(lastAssistantMessageIndex, messageCount) &&
+    isMessageIndexValue(lastUserMessageIndex, messageCount)
+  )) {
     return false;
   }
 
-  if (
-    !(
-      hasValidLastRoleIndex(
-        byRole.assistant,
-        lastAssistantMessageIndex,
-        messageCount
-      ) &&
-      hasValidLastRoleIndex(byRole.user, lastUserMessageIndex, messageCount)
-    )
-  ) {
+  if (!(
+    hasValidLastRoleIndex(
+      byRole.assistant,
+      lastAssistantMessageIndex,
+      messageCount
+    ) && hasValidLastRoleIndex(byRole.user, lastUserMessageIndex, messageCount)
+  )) {
     return false;
   }
 
@@ -216,12 +211,10 @@ const hasValidContextManifestRelations = (
     return false;
   }
 
-  if (
-    !(
-      hasMatchingNamedCounterTotal(toolCalls) &&
-      hasMatchingNamedCounterTotal(toolResults)
-    )
-  ) {
+  if (!(
+    hasMatchingNamedCounterTotal(toolCalls) &&
+    hasMatchingNamedCounterTotal(toolResults)
+  )) {
     return false;
   }
 
@@ -271,19 +264,17 @@ export const isContextManifest = (value: unknown): value is ContextManifest => {
   const toolCalls = isPlainObject(value) ? value.toolCalls : undefined;
   const toolResults = isPlainObject(value) ? value.toolResults : undefined;
 
-  if (
-    !(
-      isPlainObject(value) &&
-      hasOnlyAllowedKeys(value, CONTEXT_MANIFEST_KEYS) &&
-      isContextManifestCounters(byRole) &&
-      isSerializableRecord(value.extensions) &&
-      isNonNegativeSafeInteger(messageCount) &&
-      isNonNegativeFiniteNumberProperty(value, "tokenEstimate") &&
-      isContextManifestNameCounters(toolCalls) &&
-      isContextManifestNameCounters(toolResults) &&
-      isNonNegativeSafeIntegerArray(value.turnBoundaries)
-    )
-  ) {
+  if (!(
+    isPlainObject(value) &&
+    hasOnlyAllowedKeys(value, CONTEXT_MANIFEST_KEYS) &&
+    isContextManifestCounters(byRole) &&
+    isSerializableRecord(value.extensions) &&
+    isNonNegativeSafeInteger(messageCount) &&
+    isNonNegativeFiniteNumberProperty(value, "tokenEstimate") &&
+    isContextManifestNameCounters(toolCalls) &&
+    isContextManifestNameCounters(toolResults) &&
+    isNonNegativeSafeIntegerArray(value.turnBoundaries)
+  )) {
     return false;
   }
 

@@ -22,7 +22,7 @@ var __commonJS = (cb, mod) => () => (
   mod.exports
 );
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   function ucs2length(str) {
@@ -419,15 +419,13 @@ function validate20(
         }
         errors++;
       }
-      if (
-        !(
-          data3 === "framework" ||
-          data3 === "kernel" ||
-          data3 === "providers" ||
-          data3 === "shared" ||
-          data3 === "hosts"
-        )
-      ) {
+      if (!(
+        data3 === "framework" ||
+        data3 === "kernel" ||
+        data3 === "providers" ||
+        data3 === "shared" ||
+        data3 === "hosts"
+      )) {
         const err18 = {
           instancePath: instancePath + "/boundary",
           schemaPath: "#/properties/boundary/enum",
@@ -492,9 +490,11 @@ function validate20(
           errors++;
         }
         for (const key1 in data4) {
-          if (
-            !(key1 === "name" || key1 === "version" || key1 === "transport")
-          ) {
+          if (!(
+            key1 === "name" ||
+            key1 === "version" ||
+            key1 === "transport"
+          )) {
             const err22 = {
               instancePath: instancePath + "/protocol",
               schemaPath: "#/properties/protocol/additionalProperties",
@@ -873,13 +873,11 @@ function validate20(
         }
         errors++;
       }
-      if (
-        !(
-          data16 === "none" ||
-          data16 === "sqlite-directory" ||
-          data16 === "postgres-database"
-        )
-      ) {
+      if (!(
+        data16 === "none" ||
+        data16 === "sqlite-directory" ||
+        data16 === "postgres-database"
+      )) {
         const err44 = {
           instancePath: instancePath + "/storage",
           schemaPath: "#/properties/storage/enum",

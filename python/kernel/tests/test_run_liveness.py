@@ -235,7 +235,7 @@ def test_run_list_expired_running_excludes_unexpired_runs() -> None:
 def test_run_preempt_stale_transitions_run_and_clears_lease_and_staging() -> None:
     clock = _Clock(0)
     kernel = new_kernel(clock)
-    thread, _, run = make_run(kernel, "preempt", owner_id="owner_a", lease_duration_ms=5)
+    thread, _, _ = make_run(kernel, "preempt", owner_id="owner_a", lease_duration_ms=5)
     kernel.staging.stage("run_preempt", b"uncommitted", "task_1", "message", "completed")
 
     clock.value = 100
@@ -262,7 +262,7 @@ def test_run_preempt_stale_reactively_checkpoints_uncommitted_staged_work() -> N
 
     clock = _Clock(0)
     kernel = new_kernel(clock)
-    thread, _, run = make_run(kernel, "preempt_preserve", owner_id="owner_a", lease_duration_ms=5)
+    thread, _, _ = make_run(kernel, "preempt_preserve", owner_id="owner_a", lease_duration_ms=5)
     root_head = thread["rootTurnNodeHash"]
     kernel.staging.stage(
         "run_preempt_preserve", b"assistant reply", "assistant_message", "message", "completed"
@@ -306,7 +306,7 @@ def test_run_preempt_stale_with_no_staged_work_still_records_a_preemption_node()
 
     clock = _Clock(0)
     kernel = new_kernel(clock)
-    thread, _, run = make_run(kernel, "preempt_empty", owner_id="owner_a", lease_duration_ms=5)
+    thread, _, _ = make_run(kernel, "preempt_empty", owner_id="owner_a", lease_duration_ms=5)
     root_head = thread["rootTurnNodeHash"]
 
     clock.value = 100

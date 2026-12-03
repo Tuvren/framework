@@ -37,7 +37,7 @@ import type {
   StoredOrderedPathChunk,
   StoredTurnTreePath,
 } from "@tuvren/kernel-protocol";
-import type { Sql } from "postgres";
+import type { ReservedSql, Sql } from "postgres";
 
 import {
   createPostgresClient,
@@ -190,8 +190,6 @@ const RECLAMATION_DELETE_BATCH_SIZE = 500;
 const POSTURE_REVALIDATION_INTERVAL_MS = 60_000;
 
 /** A reserved single connection from the pool, released after use. */
-type ReservedSql = Sql & { release: () => void };
-
 /** A transaction's repository surface, plus the transaction-local clock it was built with. */
 interface MutableRepositories extends KrakenBackendTx {
   readonly now: () => number;
@@ -794,7 +792,7 @@ const createRepositories = (
  * as epoch milliseconds, once per transaction, for the ADR-0050 shared
  * rendezvous clock.
  */
-const readBackendClockMs = async (reserved: Sql): Promise<number> => {
+const readBackendClockMs = async (reserved: DbSql): Promise<number> => {
   const rows = await reserved.unsafe<{ now_ms: number | string }[]>(
     "SELECT (extract(epoch from clock_timestamp()) * 1000)::bigint AS now_ms"
   );
@@ -1368,7 +1366,7 @@ class PostgresBackend implements KrakenBackend {
    * live PostgreSQL server clock (ADR-0050 shared-rendezvous clock for a
    * multi-worker deployment).
    */
-  private async resolveTransactionNow(reserved: Sql): Promise<number> {
+  private async resolveTransactionNow(reserved: DbSql): Promise<number> {
     if (this.injectedNow !== undefined) {
       return this.injectedNow();
     }

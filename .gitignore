@@ -39,3 +39,5 @@ go/kernel-certification/kernel-certification
 # run skips its finally-cleanup and leaves these behind.
 reports/compatibility/evidence.tmp-*
 reports/compatibility/evidence.bak-*
+
+.nx/migrate-runs

@@ -91,7 +91,7 @@ describe("createSqliteBackend reclaim() invariant-check wiring guard (issue #108
 
     let callCount = 0;
     const mockContext = mock.module(reclamationValidationUrl, {
-      namedExports: {
+      exports: {
         assertReclamationSurvivorInvariants: (
           state: Parameters<typeof AssertReclamationSurvivorInvariants>[0]
         ) => {

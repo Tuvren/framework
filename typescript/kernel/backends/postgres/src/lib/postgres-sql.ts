@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 
-import type { Sql, TransactionSql } from "postgres";
+import type postgres from "postgres";
 
 import { persistenceError } from "./postgres-errors.js";
 import type { RelationalTableName } from "./postgres-schema.js";
@@ -25,7 +25,9 @@ import type { RelationalTableName } from "./postgres-schema.js";
  * Connection or in-transaction handle accepted by relational Postgres modules.
  * Both shapes expose `.unsafe` for schema-qualified dynamic SQL.
  */
-export type DbSql = Sql | TransactionSql<Record<string, never>>;
+export type { ISql as DbSql } from "postgres";
+
+export type SqlParameter = postgres.ParameterOrJSON<never>;
 
 /** Conservative unquoted-identifier alphabet (letters, digits, `_`, `-`). */
 const SAFE_SQL_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_-]*$/u;

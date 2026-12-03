@@ -95,14 +95,13 @@ export const entriesDataVerifierSpecInteropTs = [
       "biB0cmVlCiAgYW5kIGFyZSBub3QgYXV0aG9yZWQgYXV0aG9yaXR5LgotIEZyYW1ld29yay1vd25lZCBleGVjdXRpb24gY29u" +
       "dHJvbHMsIHByb3ZpZGVyIHNlbWFudGljcywgaG9zdCBzdHJlYW0gYWRhcHRlcnMsCiAgYW5kIHJ1bm5lci1sb29wIGJlaGF2" +
       "aW9yIHN0YXkgb3V0c2lkZSB0aGlzIGtlcm5lbCB0cmFuc3BvcnQuCi0gVGhlIE54IHRhcmdldHMgaW52b2tlIHRoZSBuYXRp" +
-      "dmUgQnVmLWJhY2tlZCBzY3JpcHRzIGRpcmVjdGx5LiBgYnVmYCBhbmQKICBgcHJvdG9jLWdlbi1lc2AgYXJlIGV4cGVjdGVk" +
-      "IHRvIGNvbWUgZnJvbSB0aGUgYWxyZWFkeS1hY3RpdmF0ZWQgcmVwbwogIGVudmlyb25tZW50IHJhdGhlciB0aGFuIGZyb20g" +
-      "bmVzdGVkIHNoZWxsIHdyYXBwZXJzIGluc2lkZSBOeCBjb21tYW5kcy4K",
-    byteLength: 762,
+      "dmUgQnVmLWJhY2tlZCBzY3JpcHRzIGRpcmVjdGx5LiBUaGUgYWN0aXZhdGVkIGRldmVudiBzaGVsbCBzdXBwbGllcyBgYnVm" +
+      "YCwgYW5kIHRoZSBmcm96ZW4gQnVuIHdvcmtzcGFjZSBpbnN0YWxsIHN1cHBsaWVzIGBwcm90b2MtZ2VuLWVzYC4K",
+    byteLength: 714,
     id: "spec/interop/proto/README.md",
     kind: "verifier-authority",
     owner: "verifier-spec/interop",
-    sha256: "439e068ced0d52e99f0704573387160e8d00251dcd76ec8120e0347f1c44c87d",
+    sha256: "73ecbb3eb0ad036648599cf7fb0e1ac45ed0aabf363e2077a5caea1dac8dfabe",
   },
   {
     base64:

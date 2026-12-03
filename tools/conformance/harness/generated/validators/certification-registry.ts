@@ -22,7 +22,7 @@ var __commonJS = (cb, mod) => () => (
   mod.exports
 );
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   function ucs2length(str) {
@@ -77,7 +77,7 @@ var require_fast_deep_equal = __commonJS(function (exports, module) {
   };
 });
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/equal.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var equal = require_fast_deep_equal();
@@ -564,16 +564,14 @@ function validate20(
         }
         errors++;
       }
-      if (
-        !(
-          data3 === "framework" ||
-          data3 === "kernel" ||
-          data3 === "providers" ||
-          data3 === "shared" ||
-          data3 === "hosts" ||
-          data3 === "telemetry"
-        )
-      ) {
+      if (!(
+        data3 === "framework" ||
+        data3 === "kernel" ||
+        data3 === "providers" ||
+        data3 === "shared" ||
+        data3 === "hosts" ||
+        data3 === "telemetry"
+      )) {
         const err15 = {
           instancePath: instancePath + "/boundary",
           schemaPath: "#/properties/boundary/enum",
@@ -730,13 +728,11 @@ function validate20(
               errors++;
             }
             for (const key1 in data8) {
-              if (
-                !(
-                  key1 === "path" ||
-                  key1 === "format" ||
-                  key1 === "bindingSection"
-                )
-              ) {
+              if (!(
+                key1 === "path" ||
+                key1 === "format" ||
+                key1 === "bindingSection"
+              )) {
                 const err24 = {
                   instancePath: instancePath + "/authoritativeSources/" + i1,
                   schemaPath:
@@ -810,17 +806,15 @@ function validate20(
                 }
                 errors++;
               }
-              if (
-                !(
-                  data10 === "typespec" ||
-                  data10 === "cddl" ||
-                  data10 === "proto" ||
-                  data10 === "json-schema" ||
-                  data10 === "conformance-plan" ||
-                  data10 === "semconv-yaml" ||
-                  data10 === "fixture-set"
-                )
-              ) {
+              if (!(
+                data10 === "typespec" ||
+                data10 === "cddl" ||
+                data10 === "proto" ||
+                data10 === "json-schema" ||
+                data10 === "conformance-plan" ||
+                data10 === "semconv-yaml" ||
+                data10 === "fixture-set"
+              )) {
                 const err28 = {
                   instancePath:
                     instancePath + "/authoritativeSources/" + i1 + "/format",
@@ -957,14 +951,12 @@ function validate20(
               errors++;
             }
             for (const key2 in data13) {
-              if (
-                !(
-                  key2 === "path" ||
-                  key2 === "generatedFrom" ||
-                  key2 === "generator" ||
-                  key2 === "note"
-                )
-              ) {
+              if (!(
+                key2 === "path" ||
+                key2 === "generatedFrom" ||
+                key2 === "generator" ||
+                key2 === "note"
+              )) {
                 const err35 = {
                   instancePath: instancePath + "/generatedArtifacts/" + i2,
                   schemaPath:
@@ -1224,13 +1216,11 @@ function validate20(
               errors++;
             }
             for (const key3 in data19) {
-              if (
-                !(
-                  key3 === "planId" ||
-                  key3 === "planVersion" ||
-                  key3 === "path"
-                )
-              ) {
+              if (!(
+                key3 === "planId" ||
+                key3 === "planVersion" ||
+                key3 === "path"
+              )) {
                 const err49 = {
                   instancePath: instancePath + "/conformancePlans/" + i3,
                   schemaPath:
@@ -2245,14 +2235,12 @@ function validate20(
               errors++;
             }
             for (const key10 in data43) {
-              if (
-                !(
-                  key10 === "kind" ||
-                  key10 === "target" ||
-                  key10 === "resolvedArtifact" ||
-                  key10 === "resolvedKeyPath"
-                )
-              ) {
+              if (!(
+                key10 === "kind" ||
+                key10 === "target" ||
+                key10 === "resolvedArtifact" ||
+                key10 === "resolvedKeyPath"
+              )) {
                 const err103 = {
                   instancePath: instancePath + "/verificationPaths/" + i8,
                   schemaPath:
@@ -2288,16 +2276,14 @@ function validate20(
                 }
                 errors++;
               }
-              if (
-                !(
-                  data44 === "schema-validation" ||
-                  data44 === "openapi-validation" ||
-                  data44 === "conformance-plan" ||
-                  data44 === "interop-smoke" ||
-                  data44 === "freshness-check" ||
-                  data44 === "vocabulary-check"
-                )
-              ) {
+              if (!(
+                data44 === "schema-validation" ||
+                data44 === "openapi-validation" ||
+                data44 === "conformance-plan" ||
+                data44 === "interop-smoke" ||
+                data44 === "freshness-check" ||
+                data44 === "vocabulary-check"
+              )) {
                 const err105 = {
                   instancePath:
                     instancePath + "/verificationPaths/" + i8 + "/kind",
@@ -3165,14 +3151,12 @@ function validate25(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "assertionId" ||
-          key0 === "message" ||
-          key0 === "status" ||
-          key0 === "when"
-        )
-      ) {
+      if (!(
+        key0 === "assertionId" ||
+        key0 === "message" ||
+        key0 === "status" ||
+        key0 === "when"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -3380,14 +3364,12 @@ function validate28(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "path" ||
-          key0 === "expected" ||
-          key0 === "actual" ||
-          key0 === "expectedSource"
-        )
-      ) {
+      if (!(
+        key0 === "path" ||
+        key0 === "expected" ||
+        key0 === "actual" ||
+        key0 === "expectedSource"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -3777,14 +3759,12 @@ function validate27(
     }
     if (data.classification !== undefined) {
       let data9 = data.classification;
-      if (
-        !(
-          data9 === "adapter_protocol" ||
-          data9 === "verification" ||
-          data9 === "implementation" ||
-          data9 === "environment"
-        )
-      ) {
+      if (!(
+        data9 === "adapter_protocol" ||
+        data9 === "verification" ||
+        data9 === "implementation" ||
+        data9 === "environment"
+      )) {
         const err14 = {
           instancePath: instancePath + "/classification",
           schemaPath: "#/properties/classification/enum",
@@ -3984,15 +3964,13 @@ function validate24(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "assertionResults" ||
-          key0 === "checkId" ||
-          key0 === "details" ||
-          key0 === "failure" ||
-          key0 === "status"
-        )
-      ) {
+      if (!(
+        key0 === "assertionResults" ||
+        key0 === "checkId" ||
+        key0 === "details" ||
+        key0 === "failure" ||
+        key0 === "status"
+      )) {
         const err8 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -5155,14 +5133,12 @@ function validate21(
     }
     if (data.status !== undefined) {
       let data13 = data.status;
-      if (
-        !(
-          data13 === "pass" ||
-          data13 === "fail" ||
-          data13 === "unsupported" ||
-          data13 === "not_applicable"
-        )
-      ) {
+      if (!(
+        data13 === "pass" ||
+        data13 === "fail" ||
+        data13 === "unsupported" ||
+        data13 === "not_applicable"
+      )) {
         const err30 = {
           instancePath: instancePath + "/status",
           schemaPath: "#/properties/status/enum",
@@ -5326,17 +5302,15 @@ function validate21(
           errors++;
         }
         for (const key1 in data16) {
-          if (
-            !(
-              key1 === "applicableChecks" ||
-              key1 === "failedChecks" ||
-              key1 === "nonApplicableChecks" ||
-              key1 === "outsideProfileChecks" ||
-              key1 === "passedChecks" ||
-              key1 === "totalChecks" ||
-              key1 === "unsupportedChecks"
-            )
-          ) {
+          if (!(
+            key1 === "applicableChecks" ||
+            key1 === "failedChecks" ||
+            key1 === "nonApplicableChecks" ||
+            key1 === "outsideProfileChecks" ||
+            key1 === "passedChecks" ||
+            key1 === "totalChecks" ||
+            key1 === "unsupportedChecks"
+          )) {
             const err40 = {
               instancePath: instancePath + "/summary",
               schemaPath: "#/properties/summary/additionalProperties",
@@ -5860,16 +5834,14 @@ function validate21(
     }
     if (data.reportStatus !== undefined) {
       let data29 = data.reportStatus;
-      if (
-        !(
-          data29 === "capability_subset_pass" ||
-          data29 === "expected_fail" ||
-          data29 === "full_pass" ||
-          data29 === "not_applicable" ||
-          data29 === "unexpected_fail" ||
-          data29 === "unsupported"
-        )
-      ) {
+      if (!(
+        data29 === "capability_subset_pass" ||
+        data29 === "expected_fail" ||
+        data29 === "full_pass" ||
+        data29 === "not_applicable" ||
+        data29 === "unexpected_fail" ||
+        data29 === "unsupported"
+      )) {
         const err71 = {
           instancePath: instancePath + "/reportStatus",
           schemaPath: "#/properties/reportStatus/enum",
@@ -5934,9 +5906,11 @@ function validate21(
           errors++;
         }
         for (const key2 in data30) {
-          if (
-            !(key2 === "status" || key2 === "profile" || key2 === "complete")
-          ) {
+          if (!(
+            key2 === "status" ||
+            key2 === "profile" ||
+            key2 === "complete"
+          )) {
             const err75 = {
               instancePath: instancePath + "/certificate",
               schemaPath: "#/properties/certificate/additionalProperties",
@@ -7107,16 +7081,14 @@ function validate38(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "profileId" ||
-          key0 === "requiredCapabilities" ||
-          key0 === "claimIds" ||
-          key0 === "faultPoints" ||
-          key0 === "negativeControls" ||
-          key0 === "requiredEvidence"
-        )
-      ) {
+      if (!(
+        key0 === "profileId" ||
+        key0 === "requiredCapabilities" ||
+        key0 === "claimIds" ||
+        key0 === "faultPoints" ||
+        key0 === "negativeControls" ||
+        key0 === "requiredEvidence"
+      )) {
         const err6 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -9438,17 +9410,15 @@ function validate54(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "nullable" ||
-          key0 === "path" ||
-          key0 === "targetPath" ||
-          key0 === "recordType" ||
-          key0 === "hashPath" ||
-          key0 === "valuePath" ||
-          key0 === "length"
-        )
-      ) {
+      if (!(
+        key0 === "nullable" ||
+        key0 === "path" ||
+        key0 === "targetPath" ||
+        key0 === "recordType" ||
+        key0 === "hashPath" ||
+        key0 === "valuePath" ||
+        key0 === "length"
+      )) {
         const err6 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -9551,14 +9521,12 @@ function validate54(
     }
     if (data.recordType !== undefined) {
       let data4 = data.recordType;
-      if (
-        !(
-          data4 === "opaque-object" ||
-          data4 === "turn-node" ||
-          data4 === "turn-tree" ||
-          data4 === "schema"
-        )
-      ) {
+      if (!(
+        data4 === "opaque-object" ||
+        data4 === "turn-node" ||
+        data4 === "turn-tree" ||
+        data4 === "schema"
+      )) {
         const err12 = {
           instancePath: instancePath + "/recordType",
           schemaPath: "#/properties/recordType/enum",
@@ -10971,13 +10939,11 @@ function validate41(
     } else {
       if (data.kind !== undefined) {
         let data7 = data.kind;
-        if (
-          !(
-            data7 === "digest" ||
-            data7 === "canonicalCbor" ||
-            data7 === "identity"
-          )
-        ) {
+        if (!(
+          data7 === "digest" ||
+          data7 === "canonicalCbor" ||
+          data7 === "identity"
+        )) {
           const err62 = {};
           if (vErrors === null) {
             vErrors = [err62];
@@ -11361,14 +11327,12 @@ function validate41(
     } else {
       if (data.kind !== undefined) {
         let data13 = data.kind;
-        if (
-          !(
-            data13 === "digest" ||
-            data13 === "canonicalCbor" ||
-            data13 === "identity" ||
-            data13 === "referenceWalk"
-          )
-        ) {
+        if (!(
+          data13 === "digest" ||
+          data13 === "canonicalCbor" ||
+          data13 === "identity" ||
+          data13 === "referenceWalk"
+        )) {
           const err82 = {};
           if (vErrors === null) {
             vErrors = [err82];
@@ -11785,28 +11749,26 @@ function validate41(
         }
         errors++;
       }
-      if (
-        !(
-          data14 === "eventSequence" ||
-          data14 === "terminalEvent" ||
-          data14 === "schemaValid" ||
-          data14 === "errorEnvelope" ||
-          data14 === "resultField" ||
-          data14 === "stateField" ||
-          data14 === "evidenceField" ||
-          data14 === "ordering" ||
-          data14 === "noEvent" ||
-          data14 === "secretAbsence" ||
-          data14 === "secretPatternAbsence" ||
-          data14 === "digest" ||
-          data14 === "canonicalCbor" ||
-          data14 === "identity" ||
-          data14 === "referenceWalk" ||
-          data14 === "faultActivated" ||
-          data14 === "processExit" ||
-          data14 === "arrival"
-        )
-      ) {
+      if (!(
+        data14 === "eventSequence" ||
+        data14 === "terminalEvent" ||
+        data14 === "schemaValid" ||
+        data14 === "errorEnvelope" ||
+        data14 === "resultField" ||
+        data14 === "stateField" ||
+        data14 === "evidenceField" ||
+        data14 === "ordering" ||
+        data14 === "noEvent" ||
+        data14 === "secretAbsence" ||
+        data14 === "secretPatternAbsence" ||
+        data14 === "digest" ||
+        data14 === "canonicalCbor" ||
+        data14 === "identity" ||
+        data14 === "referenceWalk" ||
+        data14 === "faultActivated" ||
+        data14 === "processExit" ||
+        data14 === "arrival"
+      )) {
         const err106 = {
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
@@ -12119,14 +12081,12 @@ function validate41(
     }
     if (data.recordType !== undefined) {
       let data24 = data.recordType;
-      if (
-        !(
-          data24 === "opaque-object" ||
-          data24 === "turn-node" ||
-          data24 === "turn-tree" ||
-          data24 === "schema"
-        )
-      ) {
+      if (!(
+        data24 === "opaque-object" ||
+        data24 === "turn-node" ||
+        data24 === "turn-tree" ||
+        data24 === "schema"
+      )) {
         const err124 = {
           instancePath: instancePath + "/recordType",
           schemaPath: "#/properties/recordType/enum",
@@ -13601,17 +13561,15 @@ function validate60(
     } else {
       if (data.action !== undefined) {
         let data8 = data.action;
-        if (
-          !(
-            data8 === "await" ||
-            data8 === "cancel" ||
-            data8 === "barrier" ||
-            data8 === "release" ||
-            data8 === "collect" ||
-            data8 === "subscribe" ||
-            data8 === "pull"
-          )
-        ) {
+        if (!(
+          data8 === "await" ||
+          data8 === "cancel" ||
+          data8 === "barrier" ||
+          data8 === "release" ||
+          data8 === "collect" ||
+          data8 === "subscribe" ||
+          data8 === "pull"
+        )) {
           const err40 = {};
           if (vErrors === null) {
             vErrors = [err40];
@@ -13713,9 +13671,11 @@ function validate60(
     } else {
       if (data.action !== undefined) {
         let data9 = data.action;
-        if (
-          !(data9 === "barrier" || data9 === "release" || data9 === "collect")
-        ) {
+        if (!(
+          data9 === "barrier" ||
+          data9 === "release" ||
+          data9 === "collect"
+        )) {
           const err45 = {};
           if (vErrors === null) {
             vErrors = [err45];
@@ -14000,27 +13960,25 @@ function validate60(
         }
         errors++;
       }
-      if (
-        !(
-          data12 === "dispatch" ||
-          data12 === "start" ||
-          data12 === "await" ||
-          data12 === "cancel" ||
-          data12 === "collect" ||
-          data12 === "createInstance" ||
-          data12 === "subscribe" ||
-          data12 === "pull" ||
-          data12 === "barrier" ||
-          data12 === "release" ||
-          data12 === "restart" ||
-          data12 === "kill" ||
-          data12 === "respawn" ||
-          data12 === "openInstance" ||
-          data12 === "armFault" ||
-          data12 === "setClock" ||
-          data12 === "spawn"
-        )
-      ) {
+      if (!(
+        data12 === "dispatch" ||
+        data12 === "start" ||
+        data12 === "await" ||
+        data12 === "cancel" ||
+        data12 === "collect" ||
+        data12 === "createInstance" ||
+        data12 === "subscribe" ||
+        data12 === "pull" ||
+        data12 === "barrier" ||
+        data12 === "release" ||
+        data12 === "restart" ||
+        data12 === "kill" ||
+        data12 === "respawn" ||
+        data12 === "openInstance" ||
+        data12 === "armFault" ||
+        data12 === "setClock" ||
+        data12 === "spawn"
+      )) {
         const err61 = {
           instancePath: instancePath + "/action",
           schemaPath: "#/properties/action/enum",
@@ -14939,18 +14897,16 @@ function validate40(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "certificationRules" ||
-          key0 === "planId" ||
-          key0 === "planVersion" ||
-          key0 === "packetId" ||
-          key0 === "applicability" ||
-          key0 === "fixtures" ||
-          key0 === "scenarios" ||
-          key0 === "checks"
-        )
-      ) {
+      if (!(
+        key0 === "certificationRules" ||
+        key0 === "planId" ||
+        key0 === "planVersion" ||
+        key0 === "packetId" ||
+        key0 === "applicability" ||
+        key0 === "fixtures" ||
+        key0 === "scenarios" ||
+        key0 === "checks"
+      )) {
         const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -15759,13 +15715,11 @@ function validate40(
                 }
                 if (data21.deadlineMs !== undefined) {
                   let data22 = data21.deadlineMs;
-                  if (
-                    !(
-                      typeof data22 == "number" &&
-                      !(data22 % 1) &&
-                      !isNaN(data22)
-                    )
-                  ) {
+                  if (!(
+                    typeof data22 == "number" &&
+                    !(data22 % 1) &&
+                    !isNaN(data22)
+                  )) {
                     const err48 = {
                       instancePath:
                         instancePath + "/checks/" + i1 + "/controls/deadlineMs",
@@ -16403,18 +16357,16 @@ function validate68(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "mutantId" ||
-          key0 === "kind" ||
-          key0 === "rule" ||
-          key0 === "claimIds" ||
-          key0 === "activation" ||
-          key0 === "profiles" ||
-          key0 === "designatedAssertions" ||
-          key0 === "expectedRejection"
-        )
-      ) {
+      if (!(
+        key0 === "mutantId" ||
+        key0 === "kind" ||
+        key0 === "rule" ||
+        key0 === "claimIds" ||
+        key0 === "activation" ||
+        key0 === "profiles" ||
+        key0 === "designatedAssertions" ||
+        key0 === "expectedRejection"
+      )) {
         const err15 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -16481,13 +16433,11 @@ function validate68(
         }
         errors++;
       }
-      if (
-        !(
-          data2 === "implementation" ||
-          data2 === "observation" ||
-          data2 === "instrumentation"
-        )
-      ) {
+      if (!(
+        data2 === "implementation" ||
+        data2 === "observation" ||
+        data2 === "instrumentation"
+      )) {
         const err19 = {
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
@@ -19580,17 +19530,15 @@ function validate12(
       const _errs2 = errors;
       let valid1 = false;
       const _errs3 = errors;
-      if (
-        !(
-          data0 === "array" ||
-          data0 === "boolean" ||
-          data0 === "integer" ||
-          data0 === "null" ||
-          data0 === "number" ||
-          data0 === "object" ||
-          data0 === "string"
-        )
-      ) {
+      if (!(
+        data0 === "array" ||
+        data0 === "boolean" ||
+        data0 === "integer" ||
+        data0 === "null" ||
+        data0 === "number" ||
+        data0 === "object" ||
+        data0 === "string"
+      )) {
         const err1 = {
           instancePath: instancePath + "/type",
           schemaPath: "#/$defs/simpleTypes/enum",
@@ -19627,17 +19575,15 @@ function validate12(
         const len0 = data0.length;
         for (let i0 = 0; i0 < len0; i0++) {
           let data1 = data0[i0];
-          if (
-            !(
-              data1 === "array" ||
-              data1 === "boolean" ||
-              data1 === "integer" ||
-              data1 === "null" ||
-              data1 === "number" ||
-              data1 === "object" ||
-              data1 === "string"
-            )
-          ) {
+          if (!(
+            data1 === "array" ||
+            data1 === "boolean" ||
+            data1 === "integer" ||
+            data1 === "null" ||
+            data1 === "number" ||
+            data1 === "object" ||
+            data1 === "string"
+          )) {
             const err3 = {
               instancePath: instancePath + "/type/" + i0,
               schemaPath: "#/$defs/simpleTypes/enum",
@@ -21676,13 +21622,11 @@ function validate93(
         }
         errors++;
       }
-      if (
-        !(
-          data0 === "instance" ||
-          data0 === "operation" ||
-          data0 === "subscription"
-        )
-      ) {
+      if (!(
+        data0 === "instance" ||
+        data0 === "operation" ||
+        data0 === "subscription"
+      )) {
         const err1 = {
           instancePath: instancePath + "/" + i0,
           schemaPath: "#/$defs/handleType/enum",
@@ -22490,15 +22434,13 @@ function validate78(
           errors++;
         }
         for (const key3 in data16) {
-          if (
-            !(
-              key3 === "event" ||
-              key3 === "excluded" ||
-              key3 === "order" ||
-              key3 === "participants" ||
-              key3 === "scope"
-            )
-          ) {
+          if (!(
+            key3 === "event" ||
+            key3 === "excluded" ||
+            key3 === "order" ||
+            key3 === "participants" ||
+            key3 === "scope"
+          )) {
             const err34 = {
               instancePath: instancePath + "/barrierReleaseOrder",
               schemaPath:
@@ -23111,15 +23053,13 @@ function validate77(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "catalogId" ||
-          key0 === "catalogVersion" ||
-          key0 === "packetId" ||
-          key0 === "operations" ||
-          key0 === "seams"
-        )
-      ) {
+      if (!(
+        key0 === "catalogId" ||
+        key0 === "catalogVersion" ||
+        key0 === "packetId" ||
+        key0 === "operations" ||
+        key0 === "seams"
+      )) {
         const err4 = {
           instancePath,
           schemaPath: "#/additionalProperties",

@@ -1380,30 +1380,25 @@ export const waitForAbortable = async <T>(
     signal.removeEventListener("abort", onAbort);
     reject(createExecutionCancelledError(signal));
   };
-  const cleanup = (): void => {
-    signal.removeEventListener("abort", onAbort);
+  const observeOperation = async (): Promise<void> => {
+    try {
+      const value = await operation;
+      if (signal.aborted) {
+        reject(createExecutionCancelledError(signal));
+        return;
+      }
+      resolve(value);
+    } catch (error: unknown) {
+      reject(error);
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
   };
 
   try {
     signal.addEventListener("abort", onAbort, { once: true });
-    // oxlint-disable-next-line promise/prefer-catch, promise/prefer-await-to-then -- Both handlers must attach in the same synchronous setup step so thrown observer setup, settlement ordering, and abort-listener cleanup remain unchanged.
-    operation.then(
-      (value) => {
-        cleanup();
-
-        if (signal.aborted) {
-          reject(createExecutionCancelledError(signal));
-          return;
-        }
-
-        resolve(value);
-      },
-      // oxlint-disable-next-line promise/prefer-await-to-callbacks -- The paired rejection callback preserves same-turn observer registration and removes the abort listener before forwarding the original rejection.
-      (error: unknown) => {
-        cleanup();
-        reject(error);
-      }
-    );
+    // Cancellation settles the caller even when the operation keeps running.
+    void observeOperation();
   } catch (error: unknown) {
     reject(error);
   }

@@ -556,7 +556,7 @@ test("reference walks reject null edges unless nullable and still require a veri
   }
 });
 
-test("portable core import closure excludes host and implementation dependencies", () => {
+test("portable core import closure excludes host and implementation dependencies", async () => {
   const coreRoot = path.resolve(import.meta.dirname, "../core");
   const coreFiles = readdirSync(coreRoot, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
@@ -571,7 +571,7 @@ test("portable core import closure excludes host and implementation dependencies
   ]) {
     expect(coreFiles).toContain(module);
   }
-  expect(collectPortableCoreViolations(coreRoot)).toEqual([]);
+  expect(await collectPortableCoreViolations(coreRoot)).toEqual([]);
 });
 
 // The closure guard is only worth its weight if it actually rejects each
@@ -579,7 +579,7 @@ test("portable core import closure excludes host and implementation dependencies
 // synthetic trees: a clean tree — including comment and string lookalikes and
 // a parent-relative import that stays inside the root — must scan clean, and
 // every rejection class must be detected in the file that carries it.
-test("portable core closure guard detects every rejected dependency class", () => {
+test("portable core closure guard detects every rejected dependency class", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "tuvren-core-closure-"));
   try {
     mkdirSync(path.join(root, "nested"), { recursive: true });
@@ -600,7 +600,7 @@ test("portable core closure guard detects every rejected dependency class", () =
         "",
       ].join("\n")
     );
-    expect(collectPortableCoreViolations(root)).toEqual([]);
+    expect(await collectPortableCoreViolations(root)).toEqual([]);
 
     const cases: [string, string, PortableCoreRule][] = [
       [
@@ -706,7 +706,7 @@ test("portable core closure guard detects every rejected dependency class", () =
     ];
     for (const [file, content, rule] of cases) {
       writeFileSync(path.join(root, file), content);
-      const violations = collectPortableCoreViolations(root);
+      const violations = await collectPortableCoreViolations(root);
       expect(
         violations.some(
           (violation) => violation.file === file && violation.rule === rule
@@ -724,7 +724,7 @@ test("portable core closure guard detects every rejected dependency class", () =
       ).toEqual([]);
       rmSync(path.join(root, file));
     }
-    expect(collectPortableCoreViolations(root)).toEqual([]);
+    expect(await collectPortableCoreViolations(root)).toEqual([]);
   } finally {
     rmSync(root, { force: true, recursive: true });
   }

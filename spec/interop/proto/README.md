@@ -10,6 +10,4 @@ process-boundary transport.
   and are not authored authority.
 - Framework-owned execution controls, provider semantics, host stream adapters,
   and runner-loop behavior stay outside this kernel transport.
-- The Nx targets invoke the native Buf-backed scripts directly. `buf` and
-  `protoc-gen-es` are expected to come from the already-activated repo
-  environment rather than from nested shell wrappers inside Nx commands.
+- The Nx targets invoke the native Buf-backed scripts directly. The activated devenv shell supplies `buf`, and the frozen Bun workspace install supplies `protoc-gen-es`.

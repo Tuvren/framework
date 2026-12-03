@@ -87,13 +87,11 @@ function validate20(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "canonicalSchemaPath" ||
-          key0 === "deterministicFixturePath" ||
-          key0 === "logicalFixturePath"
-        )
-      ) {
+      if (!(
+        key0 === "canonicalSchemaPath" ||
+        key0 === "deterministicFixturePath" ||
+        key0 === "logicalFixturePath"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",

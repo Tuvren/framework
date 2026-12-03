@@ -175,9 +175,9 @@ export const createFrameworkAdapterOrchestration = (
     events: readonly unknown[]
   ): string | undefined => {
     for (const event of events) {
-      if (
-        !(dependencies.isRecord(event) && dependencies.isRecord(event.source))
-      ) {
+      if (!(
+        dependencies.isRecord(event) && dependencies.isRecord(event.source)
+      )) {
         continue;
       }
 
@@ -642,9 +642,9 @@ export const createFrameworkAdapterOrchestration = (
     text: string
   ): Record<string, unknown> | undefined => {
     for (const event of events) {
-      if (
-        !(dependencies.isRecord(event) && dependencies.isRecord(event.source))
-      ) {
+      if (!(
+        dependencies.isRecord(event) && dependencies.isRecord(event.source)
+      )) {
         continue;
       }
 

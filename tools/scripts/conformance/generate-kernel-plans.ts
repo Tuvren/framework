@@ -318,9 +318,11 @@ const main = async (formatOnly: boolean): Promise<void> => {
     }
     existing = value;
   } catch (error: unknown) {
-    if (
-      !(error instanceof Error && "code" in error && error.code === "ENOENT")
-    ) {
+    if (!(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )) {
       throw error instanceof Error
         ? error
         : new Error(String(error), { cause: error });

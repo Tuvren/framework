@@ -31,8 +31,8 @@ from tuvren_kernel.fault_injection import FaultInjectingBackend
 from tuvren_kernel.runtime import RuntimeKernel
 
 from tuvren_kernel_adapter.operations_common import (
-    _InjectedClock,
     _capture_semantic_error_code,
+    _InjectedClock,
     _load_canonical_schema,
     _new_conformance_kernel_with_clock,
     _projection,

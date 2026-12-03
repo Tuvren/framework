@@ -68,7 +68,7 @@ describe("@tuvren/backend-postgres turn-tree path row decoding", () => {
 
       expect(caughtError).toBeInstanceOf(TuvrenPersistenceError);
       if (!(caughtError instanceof TuvrenPersistenceError)) {
-        throw new Error("expected a TuvrenPersistenceError");
+        throw new TypeError("expected a TuvrenPersistenceError");
       }
       expect(caughtError.code).toBe(
         "postgres_backend_invalid_turn_tree_path_row"

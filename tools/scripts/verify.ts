@@ -796,12 +796,10 @@ const replayStepLog = async (
   } catch (error: unknown) {
     // Once cancelled, a vanished consumer (closed pipe, hung-up terminal) is
     // expected and must not replace the cancellation status.
-    if (
-      !(
-        options.replaySignal.aborted ||
-        (options.signal.aborted && isVanishedConsumer(error))
-      )
-    ) {
+    if (!(
+      options.replaySignal.aborted ||
+      (options.signal.aborted && isVanishedConsumer(error))
+    )) {
       throw error;
     }
   }

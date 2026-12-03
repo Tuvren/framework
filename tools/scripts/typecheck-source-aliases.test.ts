@@ -24,14 +24,15 @@
 // the fresh-checkout failure even though this machine has warmed `dist/`.
 //
 // The hiding host is read-only: it reports the three `dist/` trees as absent to
-// the compiler without touching them, matching how the installed TypeScript
-// 6.0.2 API (`getParsedCommandLineOfConfigFile`, `resolveModuleName`,
-// `createProgram`) performs module resolution.
+// the compiler without touching them.
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import ts from "typescript";
+import { isImportDeclaration, isStringLiteralLikeNode } from "typescript/ast";
+import { API } from "typescript/async";
+import type { CompilerOptions, Program } from "typescript/async";
+import { createFileSystemLayer } from "typescript/fs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -67,76 +68,38 @@ const HIDDEN_DIST_DIRECTORIES = [
 
 const UNRESOLVED_MODULE_CODE = 2307;
 
-const isHiddenOutput = (fileName: string): boolean => {
-  const normalized = path.resolve(fileName);
-  return HIDDEN_DIST_DIRECTORIES.some(
-    (directory) =>
-      normalized === directory ||
-      normalized.startsWith(`${directory}${path.sep}`)
-  );
-};
-
-// Read-only mirror of `ts.sys` that pretends the three testkit build-output
-// trees do not exist. Nothing on disk is modified or deleted.
-const hidingModuleResolutionHost = (): ts.ModuleResolutionHost => ({
-  directoryExists: (directory) => ts.sys.directoryExists(directory),
-  fileExists: (fileName) =>
-    !isHiddenOutput(fileName) && ts.sys.fileExists(fileName),
-  getCurrentDirectory: () => REPO_ROOT,
-  readFile: (fileName) =>
-    isHiddenOutput(fileName) ? undefined : ts.sys.readFile(fileName),
-  realpath: (fileName) => ts.sys.realpath?.(fileName) ?? fileName,
-});
-
-const parseConfig = (relative: string): ts.ParsedCommandLine => {
-  const host: ts.ParseConfigFileHost = {
-    ...ts.sys,
-    onUnRecoverableConfigFileDiagnostic: (diagnostic): void => {
-      throw new Error(
-        ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")
-      );
-    },
-  };
-  const parsed = ts.getParsedCommandLineOfConfigFile(
-    path.join(REPO_ROOT, relative),
-    {},
-    host
-  );
-  if (parsed === undefined) {
-    throw new Error(`${relative} did not parse`);
-  }
-  return parsed;
-};
-
 const withoutSelfAlias = (
-  options: ts.CompilerOptions,
+  options: CompilerOptions,
   packageName: string
-): ts.CompilerOptions => {
+): CompilerOptions => {
   const paths = Object.fromEntries(
     Object.entries(options.paths ?? {}).filter(([name]) => name !== packageName)
   );
   return { ...options, paths };
 };
 
-const unresolvedDiagnostics = (
-  options: ts.CompilerOptions,
-  fileNames: readonly string[]
-): ts.Diagnostic[] => {
-  const host = ts.createCompilerHost(options);
-  const fileExists = host.fileExists.bind(host);
-  const readFile = host.readFile.bind(host);
-  host.fileExists = (fileName) =>
-    !isHiddenOutput(fileName) && fileExists(fileName);
-  host.readFile = (fileName) =>
-    isHiddenOutput(fileName) ? undefined : readFile(fileName);
-  const program = ts.createProgram([...fileNames], options, host);
-  return ts
-    .getPreEmitDiagnostics(program)
-    .filter((diagnostic) => diagnostic.code === UNRESOLVED_MODULE_CODE);
-};
-
 const sourceFor = (testkit: TestkitCase): string =>
   path.join(path.dirname(path.join(REPO_ROOT, testkit.config)), "src");
+
+const resolveSelfImport = async (
+  program: Program,
+  smokeFile: string,
+  packageName: string
+) => {
+  const source = await program.getSourceFile(smokeFile);
+  for (const statement of source?.statements ?? []) {
+    if (
+      isImportDeclaration(statement) &&
+      isStringLiteralLikeNode(statement.moduleSpecifier) &&
+      statement.moduleSpecifier.text === packageName
+    ) {
+      return program.getResolvedModuleFromModuleSpecifier(
+        statement.moduleSpecifier
+      );
+    }
+  }
+  throw new Error(`Self import of ${packageName} missing from ${smokeFile}`);
+};
 
 describe("testkit source-only self aliases", () => {
   for (const testkit of TESTKITS) {
@@ -144,43 +107,50 @@ describe("testkit source-only self aliases", () => {
     const selfSourceIndex = path.join(sourceFor(testkit), "index.ts");
     const smokeAbsolute = path.join(REPO_ROOT, smokeFile);
 
-    test(`${packageName} resolves to source with build output hidden`, () => {
-      const parsed = parseConfig(config);
-      const resolved = ts.resolveModuleName(
-        packageName,
+    test(`${packageName} resolves to source with build output hidden`, async () => {
+      await using api = new API();
+      const parsed = await api.parseConfigFile(path.join(REPO_ROOT, config));
+      expect(parsed.errors).toEqual([]);
+      await using snapshot = await api.createSnapshot({
+        fileSystem: createFileSystemLayer([], {
+          removedPaths: HIDDEN_DIST_DIRECTORIES,
+        }),
+        createPrograms: [
+          { compilerOptions: parsed.options, rootFiles: parsed.fileNames },
+          {
+            compilerOptions: withoutSelfAlias(parsed.options, packageName),
+            rootFiles: parsed.fileNames,
+          },
+        ],
+      });
+      const [program, withoutAlias] = snapshot.operation.createdPrograms;
+      const resolved = await resolveSelfImport(
+        program,
         smokeAbsolute,
-        parsed.options,
-        hidingModuleResolutionHost()
+        packageName
       );
 
       expect(existsSync(selfSourceIndex)).toBe(true);
-      expect(resolved.resolvedModule?.resolvedFileName).toBe(selfSourceIndex);
-      expect(resolved.resolvedModule?.extension).toBe(ts.Extension.Ts);
-      expect(resolved.resolvedModule?.isExternalLibraryImport).toBe(false);
-    });
-
-    test(`${packageName} typechecks its smoke source without declarations`, () => {
-      const parsed = parseConfig(config);
-      expect(unresolvedDiagnostics(parsed.options, parsed.fileNames)).toEqual(
-        []
-      );
-    });
-
-    test(`${packageName} fails to resolve without its self alias`, () => {
-      const parsed = parseConfig(config);
-      const broken = withoutSelfAlias(parsed.options, packageName);
-      const resolved = ts.resolveModuleName(
-        packageName,
-        smokeAbsolute,
-        broken,
-        hidingModuleResolutionHost()
-      );
+      expect(resolved?.resolvedFileName).toBe(selfSourceIndex);
+      expect(resolved?.extension).toBe(".ts");
+      expect(resolved?.isExternalLibraryImport ?? false).toBe(false);
+      expect(
+        (await program.getSemanticDiagnostics()).filter(
+          ({ code }) => code === UNRESOLVED_MODULE_CODE
+        )
+      ).toEqual([]);
 
       // The alias is the only source resolution: without it, the self
       // reference falls back to the absent `dist` declarations and fails, so
       // this reproduces the fresh-checkout TS2307 while warmed `dist/` exists.
-      expect(resolved.resolvedModule).toBeUndefined();
-      expect(unresolvedDiagnostics(broken, parsed.fileNames).length).toBe(1);
+      expect(
+        await resolveSelfImport(withoutAlias, smokeAbsolute, packageName)
+      ).toBeUndefined();
+      expect(
+        (await withoutAlias.getSemanticDiagnostics()).filter(
+          ({ code }) => code === UNRESOLVED_MODULE_CODE
+        )
+      ).toHaveLength(1);
     });
   }
 });

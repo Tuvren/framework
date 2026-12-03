@@ -1,5 +1,5 @@
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 081bb067e7eda6f1c6b67e5279480e01b11fb20f..829658fc05ef14dc0672639619b7e3683b424679 100644
+index 591f9749cdcf9c65b11424a0c8cfcb9ce7052473..f777740b6aefc55efd4135dd1411f2e9b5b6d0e9 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -30,6 +30,7 @@ async function readChangesets(rootDir, sinceRef) {

@@ -302,10 +302,10 @@ const runSqlitePersistenceScenario = async (
     childExit = child.exited;
     const { stdout } = child;
     const { stderr } = child;
-    if (
-      !(stdout instanceof ReadableStream && stderr instanceof ReadableStream)
-    ) {
-      throw new Error("SQLite child scenario did not create output pipes");
+    if (!(
+      stdout instanceof ReadableStream && stderr instanceof ReadableStream
+    )) {
+      throw new TypeError("SQLite child scenario did not create output pipes");
     }
 
     let ready = false;

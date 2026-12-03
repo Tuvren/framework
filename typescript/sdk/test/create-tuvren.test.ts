@@ -313,7 +313,7 @@ describe("createTuvren", () => {
       }
       expect(caught).toBeInstanceOf(Error);
       if (!(caught instanceof Error)) {
-        throw new Error("expected disposal to reject with Error");
+        throw new TypeError("expected disposal to reject with Error");
       }
       expect(caught.message).toContain("mcp close error");
       expect(caught.message).toContain("backend close error");

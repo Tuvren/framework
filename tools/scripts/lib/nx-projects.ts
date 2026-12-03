@@ -185,7 +185,7 @@ const invalidCanonicalCommandField = (value: unknown): string | undefined => {
 const isCanonicalCommandOptions = (value: unknown): boolean =>
   invalidCanonicalCommandField(value) === undefined;
 
-// Nx 22.7.12 normalizeOptions joins arrays literally, including empties.
+// Nx normalizeOptions joins arrays literally, including empties.
 const normalizedLiteralCommand = (command: unknown): string | undefined => {
   if (typeof command === "string") {
     return command;

@@ -29,7 +29,6 @@
  *
  */
 
-import { once } from "node:events";
 import { appendFile } from "node:fs/promises";
 import process from "node:process";
 
@@ -127,7 +126,11 @@ const main = async (): Promise<void> => {
 
   // Keep the peer alive after a session ends; the harness owns shutdown.
   // Both original signal handlers above still close and exit synchronously.
-  await once(process, "SIGTERM");
+  const stopped = Promise.withResolvers<undefined>();
+  process.once("SIGTERM", () => {
+    stopped.resolve(undefined);
+  });
+  await stopped.promise;
 };
 
 await main();

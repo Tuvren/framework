@@ -131,7 +131,7 @@
       },
       "Metadata": {
         "type": "object",
-        "unevaluatedProperties": {}
+        "additionalProperties": {}
       },
       "NonEmptyString": {
         "type": "string",
@@ -640,7 +640,7 @@
       },
       "TuvrenJsonSchemaObject": {
         "type": "object",
-        "unevaluatedProperties": {}
+        "additionalProperties": {}
       },
       "TuvrenMessage": {
         "anyOf": [

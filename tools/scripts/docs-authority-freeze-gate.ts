@@ -1150,12 +1150,10 @@ const classifyFrameworkRuntimeSection = (
 const classifyKernelPortabilityNoteText = (
   text: string
 ): ClassificationDecision | null => {
-  if (
-    !(
-      text.includes("epic ad freezes the portability reading") &&
-      text.includes("docs-to-authority matrix")
-    )
-  ) {
+  if (!(
+    text.includes("epic ad freezes the portability reading") &&
+    text.includes("docs-to-authority matrix")
+  )) {
     return null;
   }
 
@@ -1196,12 +1194,9 @@ const staleDocsDecision = (
 const classifyKernelPostureText = (
   text: string
 ): ClassificationDecision | null => {
-  if (
-    !(
-      text.includes("single authoritative") ||
-      text.includes("authoritative for")
-    )
-  ) {
+  if (!(
+    text.includes("single authoritative") || text.includes("authoritative for")
+  )) {
     return null;
   }
 
@@ -1298,24 +1293,22 @@ const classifyKernelRunLivenessSection = (
 const classifyKernelAppendixSection = (
   section: string
 ): ClassificationDecision | null => {
-  if (
-    !(
-      section.startsWith("appendix") ||
-      [
-        "run-status-transitions",
-        "run-creation-legality",
-        "turn-update-legality",
-        "schema",
-        "thread",
-        "turntree",
-        "turnnode",
-        "branch",
-        "staging",
-        "run-lifecycle",
-        "turn-lifecycle",
-      ].includes(section)
-    )
-  ) {
+  if (!(
+    section.startsWith("appendix") ||
+    [
+      "run-status-transitions",
+      "run-creation-legality",
+      "turn-update-legality",
+      "schema",
+      "thread",
+      "turntree",
+      "turnnode",
+      "branch",
+      "staging",
+      "run-lifecycle",
+      "turn-lifecycle",
+    ].includes(section)
+  )) {
     return null;
   }
 

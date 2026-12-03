@@ -419,7 +419,7 @@ describe("createDuplexSessionBinding", () => {
         throw new Error("expected file part");
       }
       if (!(file.data instanceof Uint8Array)) {
-        throw new Error("expected projected Uint8Array data");
+        throw new TypeError("expected projected Uint8Array data");
       }
       expect([...file.data]).toEqual(original);
       expect(data).toEqual(original);

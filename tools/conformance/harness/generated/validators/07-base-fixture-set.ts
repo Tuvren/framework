@@ -86,13 +86,11 @@ function validate20(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "completedTurn" ||
-          key0 === "failedTurn" ||
-          key0 === "pausedTurn"
-        )
-      ) {
+      if (!(
+        key0 === "completedTurn" ||
+        key0 === "failedTurn" ||
+        key0 === "pausedTurn"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -165,9 +163,11 @@ function validate20(
             }
             if (data1.timestamp !== undefined) {
               let data3 = data1.timestamp;
-              if (
-                !(typeof data3 == "number" && !(data3 % 1) && !isNaN(data3))
-              ) {
+              if (!(
+                typeof data3 == "number" &&
+                !(data3 % 1) &&
+                !isNaN(data3)
+              )) {
                 const err7 = {
                   instancePath:
                     instancePath + "/completedTurn/" + i0 + "/timestamp",
@@ -274,9 +274,11 @@ function validate20(
             }
             if (data5.timestamp !== undefined) {
               let data7 = data5.timestamp;
-              if (
-                !(typeof data7 == "number" && !(data7 % 1) && !isNaN(data7))
-              ) {
+              if (!(
+                typeof data7 == "number" &&
+                !(data7 % 1) &&
+                !isNaN(data7)
+              )) {
                 const err13 = {
                   instancePath:
                     instancePath + "/failedTurn/" + i1 + "/timestamp",
@@ -383,9 +385,11 @@ function validate20(
             }
             if (data9.timestamp !== undefined) {
               let data11 = data9.timestamp;
-              if (
-                !(typeof data11 == "number" && !(data11 % 1) && !isNaN(data11))
-              ) {
+              if (!(
+                typeof data11 == "number" &&
+                !(data11 % 1) &&
+                !isNaN(data11)
+              )) {
                 const err19 = {
                   instancePath:
                     instancePath + "/pausedTurn/" + i2 + "/timestamp",

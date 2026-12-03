@@ -776,7 +776,7 @@ export const generatedAuthorityInventory = {
     "tools/schemas/conformance-plan.schema.json",
     "tools/schemas/negative-control-manifest.schema.json",
   ],
-  totalBytes: 2317509,
+  totalBytes: 2317494,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =

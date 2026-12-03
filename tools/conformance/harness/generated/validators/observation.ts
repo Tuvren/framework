@@ -22,7 +22,7 @@ var __commonJS = (cb, mod) => () => (
   mod.exports
 );
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   function ucs2length(str) {
@@ -77,7 +77,7 @@ var require_fast_deep_equal = __commonJS(function (exports, module) {
   };
 });
 
-// node_modules/.bun/ajv@8.18.0/node_modules/ajv/dist/runtime/equal.js
+// node_modules/.bun/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS(function (exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   var equal = require_fast_deep_equal();
@@ -1087,13 +1087,11 @@ function validate32(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "maintenance.reclamation" ||
-          key0 === "shared-lease-clock" ||
-          key0 === "thread.enumeration"
-        )
-      ) {
+      if (!(
+        key0 === "maintenance.reclamation" ||
+        key0 === "shared-lease-clock" ||
+        key0 === "thread.enumeration"
+      )) {
         const err1 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -1968,13 +1966,11 @@ function validate37(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "schemaId" ||
-          key0 === "paths" ||
-          key0 === "incorporationRules"
-        )
-      ) {
+      if (!(
+        key0 === "schemaId" ||
+        key0 === "paths" ||
+        key0 === "incorporationRules"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/anyOf/0/additionalProperties",
@@ -2064,13 +2060,11 @@ function validate37(
               errors++;
             }
             for (const key1 in data2) {
-              if (
-                !(
-                  key1 === "path" ||
-                  key1 === "collection" ||
-                  key1 === "metadata"
-                )
-              ) {
+              if (!(
+                key1 === "path" ||
+                key1 === "collection" ||
+                key1 === "metadata"
+              )) {
                 const err8 = {
                   instancePath: instancePath + "/paths/" + i0,
                   schemaPath:
@@ -3621,16 +3615,14 @@ function validate45(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "hash" ||
-          key0 === "schemaId" ||
-          key0 === "turnTreeHash" ||
-          key0 === "previousTurnNodeHash" ||
-          key0 === "eventHash" ||
-          key0 === "consumedStagedResults"
-        )
-      ) {
+      if (!(
+        key0 === "hash" ||
+        key0 === "schemaId" ||
+        key0 === "turnTreeHash" ||
+        key0 === "previousTurnNodeHash" ||
+        key0 === "eventHash" ||
+        key0 === "consumedStagedResults"
+      )) {
         const err6 = {
           instancePath,
           schemaPath: "#/anyOf/0/additionalProperties",
@@ -4012,15 +4004,13 @@ function validate45(
               errors++;
             }
             for (const key1 in data6) {
-              if (
-                !(
-                  key1 === "taskId" ||
-                  key1 === "objectHash" ||
-                  key1 === "objectType" ||
-                  key1 === "timestamp" ||
-                  key1 === "status"
-                )
-              ) {
+              if (!(
+                key1 === "taskId" ||
+                key1 === "objectHash" ||
+                key1 === "objectType" ||
+                key1 === "timestamp" ||
+                key1 === "status"
+              )) {
                 const err26 = {
                   instancePath: instancePath + "/consumedStagedResults/" + i0,
                   schemaPath:
@@ -4165,9 +4155,11 @@ function validate45(
             }
             if (data6.timestamp !== undefined) {
               let data10 = data6.timestamp;
-              if (
-                !(typeof data10 == "number" && !(data10 % 1) && !isNaN(data10))
-              ) {
+              if (!(
+                typeof data10 == "number" &&
+                !(data10 % 1) &&
+                !isNaN(data10)
+              )) {
                 const err33 = {
                   instancePath:
                     instancePath +
@@ -4376,16 +4368,14 @@ function validate45(
               errors++;
             }
             for (const key2 in data6) {
-              if (
-                !(
-                  key2 === "taskId" ||
-                  key2 === "objectHash" ||
-                  key2 === "objectType" ||
-                  key2 === "timestamp" ||
-                  key2 === "status" ||
-                  key2 === "interruptPayload"
-                )
-              ) {
+              if (!(
+                key2 === "taskId" ||
+                key2 === "objectHash" ||
+                key2 === "objectType" ||
+                key2 === "timestamp" ||
+                key2 === "status" ||
+                key2 === "interruptPayload"
+              )) {
                 const err44 = {
                   instancePath: instancePath + "/consumedStagedResults/" + i0,
                   schemaPath:
@@ -4530,9 +4520,11 @@ function validate45(
             }
             if (data6.timestamp !== undefined) {
               let data15 = data6.timestamp;
-              if (
-                !(typeof data15 == "number" && !(data15 % 1) && !isNaN(data15))
-              ) {
+              if (!(
+                typeof data15 == "number" &&
+                !(data15 % 1) &&
+                !isNaN(data15)
+              )) {
                 const err51 = {
                   instancePath:
                     instancePath +
@@ -5346,16 +5338,14 @@ function validate50(
           errors++;
         }
         for (const key0 in data0) {
-          if (
-            !(
-              key0 === "hash" ||
-              key0 === "schemaId" ||
-              key0 === "turnTreeHash" ||
-              key0 === "previousTurnNodeHash" ||
-              key0 === "eventHash" ||
-              key0 === "consumedStagedResults"
-            )
-          ) {
+          if (!(
+            key0 === "hash" ||
+            key0 === "schemaId" ||
+            key0 === "turnTreeHash" ||
+            key0 === "previousTurnNodeHash" ||
+            key0 === "eventHash" ||
+            key0 === "consumedStagedResults"
+          )) {
             const err6 = {
               instancePath: instancePath + "/" + i0,
               schemaPath: "#/items/additionalProperties",
@@ -5746,15 +5736,13 @@ function validate50(
                   errors++;
                 }
                 for (const key1 in data7) {
-                  if (
-                    !(
-                      key1 === "taskId" ||
-                      key1 === "objectHash" ||
-                      key1 === "objectType" ||
-                      key1 === "timestamp" ||
-                      key1 === "status"
-                    )
-                  ) {
+                  if (!(
+                    key1 === "taskId" ||
+                    key1 === "objectHash" ||
+                    key1 === "objectType" ||
+                    key1 === "timestamp" ||
+                    key1 === "status"
+                  )) {
                     const err26 = {
                       instancePath:
                         instancePath +
@@ -5923,13 +5911,11 @@ function validate50(
                 }
                 if (data7.timestamp !== undefined) {
                   let data11 = data7.timestamp;
-                  if (
-                    !(
-                      typeof data11 == "number" &&
-                      !(data11 % 1) &&
-                      !isNaN(data11)
-                    )
-                  ) {
+                  if (!(
+                    typeof data11 == "number" &&
+                    !(data11 % 1) &&
+                    !isNaN(data11)
+                  )) {
                     const err33 = {
                       instancePath:
                         instancePath +
@@ -6161,16 +6147,14 @@ function validate50(
                   errors++;
                 }
                 for (const key2 in data7) {
-                  if (
-                    !(
-                      key2 === "taskId" ||
-                      key2 === "objectHash" ||
-                      key2 === "objectType" ||
-                      key2 === "timestamp" ||
-                      key2 === "status" ||
-                      key2 === "interruptPayload"
-                    )
-                  ) {
+                  if (!(
+                    key2 === "taskId" ||
+                    key2 === "objectHash" ||
+                    key2 === "objectType" ||
+                    key2 === "timestamp" ||
+                    key2 === "status" ||
+                    key2 === "interruptPayload"
+                  )) {
                     const err44 = {
                       instancePath:
                         instancePath +
@@ -6339,13 +6323,11 @@ function validate50(
                 }
                 if (data7.timestamp !== undefined) {
                   let data16 = data7.timestamp;
-                  if (
-                    !(
-                      typeof data16 == "number" &&
-                      !(data16 % 1) &&
-                      !isNaN(data16)
-                    )
-                  ) {
+                  if (!(
+                    typeof data16 == "number" &&
+                    !(data16 % 1) &&
+                    !isNaN(data16)
+                  )) {
                     const err51 = {
                       instancePath:
                         instancePath +
@@ -6640,13 +6622,11 @@ function validate55(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "branchId" ||
-          key0 === "threadId" ||
-          key0 === "headTurnNodeHash"
-        )
-      ) {
+      if (!(
+        key0 === "branchId" ||
+        key0 === "threadId" ||
+        key0 === "headTurnNodeHash"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -6863,13 +6843,11 @@ function validate56(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "branchId" ||
-          key0 === "threadId" ||
-          key0 === "headTurnNodeHash"
-        )
-      ) {
+      if (!(
+        key0 === "branchId" ||
+        key0 === "threadId" ||
+        key0 === "headTurnNodeHash"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/anyOf/0/additionalProperties",
@@ -7345,13 +7323,11 @@ function validate58(
           errors++;
         }
         for (const key1 in data0) {
-          if (
-            !(
-              key1 === "branchId" ||
-              key1 === "threadId" ||
-              key1 === "headTurnNodeHash"
-            )
-          ) {
+          if (!(
+            key1 === "branchId" ||
+            key1 === "threadId" ||
+            key1 === "headTurnNodeHash"
+          )) {
             const err5 = {
               instancePath: instancePath + "/branch",
               schemaPath: "#/properties/branch/additionalProperties",
@@ -7540,13 +7516,11 @@ function validate58(
           errors++;
         }
         for (const key2 in data4) {
-          if (
-            !(
-              key2 === "branchId" ||
-              key2 === "threadId" ||
-              key2 === "headTurnNodeHash"
-            )
-          ) {
+          if (!(
+            key2 === "branchId" ||
+            key2 === "threadId" ||
+            key2 === "headTurnNodeHash"
+          )) {
             const err16 = {
               instancePath: instancePath + "/archiveBranch",
               schemaPath: "#/properties/archiveBranch/additionalProperties",
@@ -7791,14 +7765,12 @@ function validate59(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "threadId" ||
-          key0 === "branchId" ||
-          key0 === "rootTurnNodeHash" ||
-          key0 === "rootTurnTreeHash"
-        )
-      ) {
+      if (!(
+        key0 === "threadId" ||
+        key0 === "branchId" ||
+        key0 === "rootTurnNodeHash" ||
+        key0 === "rootTurnTreeHash"
+      )) {
         const err4 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -8051,13 +8023,11 @@ function validate60(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "threadId" ||
-          key0 === "schemaId" ||
-          key0 === "rootTurnNodeHash"
-        )
-      ) {
+      if (!(
+        key0 === "threadId" ||
+        key0 === "schemaId" ||
+        key0 === "rootTurnNodeHash"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/anyOf/0/additionalProperties",
@@ -8370,14 +8340,12 @@ function validate61(
               errors++;
             }
             for (const key1 in data1) {
-              if (
-                !(
-                  key1 === "threadId" ||
-                  key1 === "schemaId" ||
-                  key1 === "rootTurnNodeHash" ||
-                  key1 === "createdAtMs"
-                )
-              ) {
+              if (!(
+                key1 === "threadId" ||
+                key1 === "schemaId" ||
+                key1 === "rootTurnNodeHash" ||
+                key1 === "createdAtMs"
+              )) {
                 const err6 = {
                   instancePath: instancePath + "/threads/" + i0,
                   schemaPath: "#/properties/threads/items/additionalProperties",
@@ -8505,9 +8473,11 @@ function validate61(
             }
             if (data1.createdAtMs !== undefined) {
               let data5 = data1.createdAtMs;
-              if (
-                !(typeof data5 == "number" && !(data5 % 1) && !isNaN(data5))
-              ) {
+              if (!(
+                typeof data5 == "number" &&
+                !(data5 % 1) &&
+                !isNaN(data5)
+              )) {
                 const err13 = {
                   instancePath:
                     instancePath + "/threads/" + i0 + "/createdAtMs",
@@ -9259,15 +9229,13 @@ function validate62(
           errors++;
         }
         for (const key1 in data1) {
-          if (
-            !(
-              key1 === "taskId" ||
-              key1 === "objectHash" ||
-              key1 === "objectType" ||
-              key1 === "timestamp" ||
-              key1 === "status"
-            )
-          ) {
+          if (!(
+            key1 === "taskId" ||
+            key1 === "objectHash" ||
+            key1 === "objectType" ||
+            key1 === "timestamp" ||
+            key1 === "status"
+          )) {
             const err10 = {
               instancePath: instancePath + "/stagedResult",
               schemaPath:
@@ -9582,16 +9550,14 @@ function validate62(
           errors++;
         }
         for (const key2 in data1) {
-          if (
-            !(
-              key2 === "taskId" ||
-              key2 === "objectHash" ||
-              key2 === "objectType" ||
-              key2 === "timestamp" ||
-              key2 === "status" ||
-              key2 === "interruptPayload"
-            )
-          ) {
+          if (!(
+            key2 === "taskId" ||
+            key2 === "objectHash" ||
+            key2 === "objectType" ||
+            key2 === "timestamp" ||
+            key2 === "status" ||
+            key2 === "interruptPayload"
+          )) {
             const err28 = {
               instancePath: instancePath + "/stagedResult",
               schemaPath:
@@ -10392,15 +10358,13 @@ function validate67(
           errors++;
         }
         for (const key0 in data0) {
-          if (
-            !(
-              key0 === "taskId" ||
-              key0 === "objectHash" ||
-              key0 === "objectType" ||
-              key0 === "timestamp" ||
-              key0 === "status"
-            )
-          ) {
+          if (!(
+            key0 === "taskId" ||
+            key0 === "objectHash" ||
+            key0 === "objectType" ||
+            key0 === "timestamp" ||
+            key0 === "status"
+          )) {
             const err5 = {
               instancePath: instancePath + "/" + i0,
               schemaPath: "#/items/oneOf/0/additionalProperties",
@@ -10711,16 +10675,14 @@ function validate67(
           errors++;
         }
         for (const key1 in data0) {
-          if (
-            !(
-              key1 === "taskId" ||
-              key1 === "objectHash" ||
-              key1 === "objectType" ||
-              key1 === "timestamp" ||
-              key1 === "status" ||
-              key1 === "interruptPayload"
-            )
-          ) {
+          if (!(
+            key1 === "taskId" ||
+            key1 === "objectHash" ||
+            key1 === "objectType" ||
+            key1 === "timestamp" ||
+            key1 === "status" ||
+            key1 === "interruptPayload"
+          )) {
             const err23 = {
               instancePath: instancePath + "/" + i0,
               schemaPath: "#/items/oneOf/1/additionalProperties",
@@ -11785,14 +11747,12 @@ function validate72(
     }
     if (data.status !== undefined) {
       let data5 = data.status;
-      if (
-        !(
-          data5 === "running" ||
-          data5 === "paused" ||
-          data5 === "completed" ||
-          data5 === "failed"
-        )
-      ) {
+      if (!(
+        data5 === "running" ||
+        data5 === "paused" ||
+        data5 === "completed" ||
+        data5 === "failed"
+      )) {
         const err20 = {
           instancePath: instancePath + "/status",
           schemaPath: "#/properties/status/enum",
@@ -11912,14 +11872,12 @@ function validate72(
               errors++;
             }
             for (const key1 in data8) {
-              if (
-                !(
-                  key1 === "id" ||
-                  key1 === "deterministic" ||
-                  key1 === "sideEffects" ||
-                  key1 === "metadata"
-                )
-              ) {
+              if (!(
+                key1 === "id" ||
+                key1 === "deterministic" ||
+                key1 === "sideEffects" ||
+                key1 === "metadata"
+              )) {
                 const err27 = {
                   instancePath: instancePath + "/stepSequence/" + i0,
                   schemaPath:
@@ -12787,14 +12745,12 @@ function validate77(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "step" ||
-          key0 === "schema" ||
-          key0 === "signals" ||
-          key0 === "currentTurnNodeHash"
-        )
-      ) {
+      if (!(
+        key0 === "step" ||
+        key0 === "schema" ||
+        key0 === "signals" ||
+        key0 === "currentTurnNodeHash"
+      )) {
         const err4 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -12859,14 +12815,12 @@ function validate77(
           errors++;
         }
         for (const key1 in data0) {
-          if (
-            !(
-              key1 === "id" ||
-              key1 === "deterministic" ||
-              key1 === "sideEffects" ||
-              key1 === "metadata"
-            )
-          ) {
+          if (!(
+            key1 === "id" ||
+            key1 === "deterministic" ||
+            key1 === "sideEffects" ||
+            key1 === "metadata"
+          )) {
             const err8 = {
               instancePath: instancePath + "/step",
               schemaPath: "#/properties/step/additionalProperties",
@@ -13035,13 +12989,11 @@ function validate77(
           errors++;
         }
         for (const key2 in data5) {
-          if (
-            !(
-              key2 === "schemaId" ||
-              key2 === "paths" ||
-              key2 === "incorporationRules"
-            )
-          ) {
+          if (!(
+            key2 === "schemaId" ||
+            key2 === "paths" ||
+            key2 === "incorporationRules"
+          )) {
             const err17 = {
               instancePath: instancePath + "/schema",
               schemaPath: "#/properties/schema/additionalProperties",
@@ -13134,13 +13086,11 @@ function validate77(
                   errors++;
                 }
                 for (const key3 in data8) {
-                  if (
-                    !(
-                      key3 === "path" ||
-                      key3 === "collection" ||
-                      key3 === "metadata"
-                    )
-                  ) {
+                  if (!(
+                    key3 === "path" ||
+                    key3 === "collection" ||
+                    key3 === "metadata"
+                  )) {
                     const err22 = {
                       instancePath: instancePath + "/schema/paths/" + i0,
                       schemaPath:
@@ -13607,13 +13557,11 @@ function validate84(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "checkpointed" ||
-          key0 === "turnNodeHash" ||
-          key0 === "lease"
-        )
-      ) {
+      if (!(
+        key0 === "checkpointed" ||
+        key0 === "turnNodeHash" ||
+        key0 === "lease"
+      )) {
         const err1 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -14477,15 +14425,13 @@ function validate85(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "lastTurnNodeHash" ||
-          key0 === "lastCompletedStepId" ||
-          key0 === "stepSequence" ||
-          key0 === "consumedStagedResults" ||
-          key0 === "uncommittedStagedResults"
-        )
-      ) {
+      if (!(
+        key0 === "lastTurnNodeHash" ||
+        key0 === "lastCompletedStepId" ||
+        key0 === "stepSequence" ||
+        key0 === "consumedStagedResults" ||
+        key0 === "uncommittedStagedResults"
+      )) {
         const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -14674,14 +14620,12 @@ function validate85(
               errors++;
             }
             for (const key1 in data3) {
-              if (
-                !(
-                  key1 === "id" ||
-                  key1 === "deterministic" ||
-                  key1 === "sideEffects" ||
-                  key1 === "metadata"
-                )
-              ) {
+              if (!(
+                key1 === "id" ||
+                key1 === "deterministic" ||
+                key1 === "sideEffects" ||
+                key1 === "metadata"
+              )) {
                 const err15 = {
                   instancePath: instancePath + "/stepSequence/" + i0,
                   schemaPath:
@@ -14914,15 +14858,13 @@ function validate85(
               errors++;
             }
             for (const key2 in data9) {
-              if (
-                !(
-                  key2 === "taskId" ||
-                  key2 === "objectHash" ||
-                  key2 === "objectType" ||
-                  key2 === "timestamp" ||
-                  key2 === "status"
-                )
-              ) {
+              if (!(
+                key2 === "taskId" ||
+                key2 === "objectHash" ||
+                key2 === "objectType" ||
+                key2 === "timestamp" ||
+                key2 === "status"
+              )) {
                 const err27 = {
                   instancePath: instancePath + "/consumedStagedResults/" + i1,
                   schemaPath:
@@ -15067,9 +15009,11 @@ function validate85(
             }
             if (data9.timestamp !== undefined) {
               let data13 = data9.timestamp;
-              if (
-                !(typeof data13 == "number" && !(data13 % 1) && !isNaN(data13))
-              ) {
+              if (!(
+                typeof data13 == "number" &&
+                !(data13 % 1) &&
+                !isNaN(data13)
+              )) {
                 const err34 = {
                   instancePath:
                     instancePath +
@@ -15278,16 +15222,14 @@ function validate85(
               errors++;
             }
             for (const key3 in data9) {
-              if (
-                !(
-                  key3 === "taskId" ||
-                  key3 === "objectHash" ||
-                  key3 === "objectType" ||
-                  key3 === "timestamp" ||
-                  key3 === "status" ||
-                  key3 === "interruptPayload"
-                )
-              ) {
+              if (!(
+                key3 === "taskId" ||
+                key3 === "objectHash" ||
+                key3 === "objectType" ||
+                key3 === "timestamp" ||
+                key3 === "status" ||
+                key3 === "interruptPayload"
+              )) {
                 const err45 = {
                   instancePath: instancePath + "/consumedStagedResults/" + i1,
                   schemaPath:
@@ -15432,9 +15374,11 @@ function validate85(
             }
             if (data9.timestamp !== undefined) {
               let data18 = data9.timestamp;
-              if (
-                !(typeof data18 == "number" && !(data18 % 1) && !isNaN(data18))
-              ) {
+              if (!(
+                typeof data18 == "number" &&
+                !(data18 % 1) &&
+                !isNaN(data18)
+              )) {
                 const err52 = {
                   instancePath:
                     instancePath +
@@ -15699,15 +15643,13 @@ function validate85(
               errors++;
             }
             for (const key4 in data22) {
-              if (
-                !(
-                  key4 === "taskId" ||
-                  key4 === "objectHash" ||
-                  key4 === "objectType" ||
-                  key4 === "timestamp" ||
-                  key4 === "status"
-                )
-              ) {
+              if (!(
+                key4 === "taskId" ||
+                key4 === "objectHash" ||
+                key4 === "objectType" ||
+                key4 === "timestamp" ||
+                key4 === "status"
+              )) {
                 const err64 = {
                   instancePath:
                     instancePath + "/uncommittedStagedResults/" + i2,
@@ -15859,9 +15801,11 @@ function validate85(
             }
             if (data22.timestamp !== undefined) {
               let data26 = data22.timestamp;
-              if (
-                !(typeof data26 == "number" && !(data26 % 1) && !isNaN(data26))
-              ) {
+              if (!(
+                typeof data26 == "number" &&
+                !(data26 % 1) &&
+                !isNaN(data26)
+              )) {
                 const err71 = {
                   instancePath:
                     instancePath +
@@ -16073,16 +16017,14 @@ function validate85(
               errors++;
             }
             for (const key5 in data22) {
-              if (
-                !(
-                  key5 === "taskId" ||
-                  key5 === "objectHash" ||
-                  key5 === "objectType" ||
-                  key5 === "timestamp" ||
-                  key5 === "status" ||
-                  key5 === "interruptPayload"
-                )
-              ) {
+              if (!(
+                key5 === "taskId" ||
+                key5 === "objectHash" ||
+                key5 === "objectType" ||
+                key5 === "timestamp" ||
+                key5 === "status" ||
+                key5 === "interruptPayload"
+              )) {
                 const err82 = {
                   instancePath:
                     instancePath + "/uncommittedStagedResults/" + i2,
@@ -16234,9 +16176,11 @@ function validate85(
             }
             if (data22.timestamp !== undefined) {
               let data31 = data22.timestamp;
-              if (
-                !(typeof data31 == "number" && !(data31 % 1) && !isNaN(data31))
-              ) {
+              if (!(
+                typeof data31 == "number" &&
+                !(data31 % 1) &&
+                !isNaN(data31)
+              )) {
                 const err89 = {
                   instancePath:
                     instancePath +
@@ -16644,16 +16588,14 @@ function validate93(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "turnId" ||
-          key0 === "threadId" ||
-          key0 === "branchId" ||
-          key0 === "parentTurnId" ||
-          key0 === "startTurnNodeHash" ||
-          key0 === "headTurnNodeHash"
-        )
-      ) {
+      if (!(
+        key0 === "turnId" ||
+        key0 === "threadId" ||
+        key0 === "branchId" ||
+        key0 === "parentTurnId" ||
+        key0 === "startTurnNodeHash" ||
+        key0 === "headTurnNodeHash"
+      )) {
         const err6 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -17070,16 +17012,14 @@ function validate94(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "turnId" ||
-          key0 === "threadId" ||
-          key0 === "branchId" ||
-          key0 === "parentTurnId" ||
-          key0 === "startTurnNodeHash" ||
-          key0 === "headTurnNodeHash"
-        )
-      ) {
+      if (!(
+        key0 === "turnId" ||
+        key0 === "threadId" ||
+        key0 === "branchId" ||
+        key0 === "parentTurnId" ||
+        key0 === "startTurnNodeHash" ||
+        key0 === "headTurnNodeHash"
+      )) {
         const err6 = {
           instancePath,
           schemaPath: "#/anyOf/0/additionalProperties",
@@ -18070,9 +18010,11 @@ function validate96(
     }
     if (data.disposition !== undefined) {
       let data2 = data.disposition;
-      if (
-        !(data2 === "HardFail" || data2 === "SoftFail" || data2 === "EndTurn")
-      ) {
+      if (!(
+        data2 === "HardFail" ||
+        data2 === "SoftFail" ||
+        data2 === "EndTurn"
+      )) {
         const err9 = {
           instancePath: instancePath + "/disposition",
           schemaPath: "#/oneOf/1/properties/disposition/enum",
@@ -18311,13 +18253,11 @@ function validate96(
           errors++;
         }
         for (const key3 in data) {
-          if (
-            !(
-              key3 === "kind" ||
-              key3 === "reason" ||
-              key3 === "resumptionSchema"
-            )
-          ) {
+          if (!(
+            key3 === "kind" ||
+            key3 === "reason" ||
+            key3 === "resumptionSchema"
+          )) {
             const err21 = {
               instancePath,
               schemaPath: "#/oneOf/3/additionalProperties",
@@ -19538,14 +19478,12 @@ function validate104(
         }
         if (data0.status !== undefined) {
           let data6 = data0.status;
-          if (
-            !(
-              data6 === "running" ||
-              data6 === "paused" ||
-              data6 === "completed" ||
-              data6 === "failed"
-            )
-          ) {
+          if (!(
+            data6 === "running" ||
+            data6 === "paused" ||
+            data6 === "completed" ||
+            data6 === "failed"
+          )) {
             const err20 = {
               instancePath: instancePath + "/" + i0 + "/status",
               schemaPath: "#/items/properties/status/enum",
@@ -19672,14 +19610,12 @@ function validate104(
                   errors++;
                 }
                 for (const key1 in data9) {
-                  if (
-                    !(
-                      key1 === "id" ||
-                      key1 === "deterministic" ||
-                      key1 === "sideEffects" ||
-                      key1 === "metadata"
-                    )
-                  ) {
+                  if (!(
+                    key1 === "id" ||
+                    key1 === "deterministic" ||
+                    key1 === "sideEffects" ||
+                    key1 === "metadata"
+                  )) {
                     const err27 = {
                       instancePath:
                         instancePath + "/" + i0 + "/stepSequence/" + i1,
@@ -20230,18 +20166,16 @@ function validate109(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "releasedArchivedBranchCount" ||
-          key0 === "releasedObjectCount" ||
-          key0 === "releasedOrderedPathChunkCount" ||
-          key0 === "releasedRunCount" ||
-          key0 === "releasedTurnCount" ||
-          key0 === "releasedTurnNodeCount" ||
-          key0 === "releasedTurnTreeCount" ||
-          key0 === "retainedObjectCount"
-        )
-      ) {
+      if (!(
+        key0 === "releasedArchivedBranchCount" ||
+        key0 === "releasedObjectCount" ||
+        key0 === "releasedOrderedPathChunkCount" ||
+        key0 === "releasedRunCount" ||
+        key0 === "releasedTurnCount" ||
+        key0 === "releasedTurnNodeCount" ||
+        key0 === "releasedTurnTreeCount" ||
+        key0 === "retainedObjectCount"
+      )) {
         const err8 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -20951,15 +20885,13 @@ function validate111(
           errors++;
         }
         for (const key1 in data0) {
-          if (
-            !(
-              key1 === "activated" ||
-              key1 === "activationCount" ||
-              key1 === "kind" ||
-              key1 === "mutantId" ||
-              key1 === "signal"
-            )
-          ) {
+          if (!(
+            key1 === "activated" ||
+            key1 === "activationCount" ||
+            key1 === "kind" ||
+            key1 === "mutantId" ||
+            key1 === "signal"
+          )) {
             const err7 = {
               instancePath: instancePath + "/activation",
               schemaPath: "#/properties/activation/additionalProperties",
@@ -21047,13 +20979,11 @@ function validate111(
         }
         if (data0.kind !== undefined) {
           let data3 = data0.kind;
-          if (
-            !(
-              data3 === "implementation" ||
-              data3 === "observation" ||
-              data3 === "instrumentation"
-            )
-          ) {
+          if (!(
+            data3 === "implementation" ||
+            data3 === "observation" ||
+            data3 === "instrumentation"
+          )) {
             const err12 = {
               instancePath: instancePath + "/activation/kind",
               schemaPath: "#/properties/activation/properties/kind/enum",
@@ -21409,9 +21339,11 @@ function validate113(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(key0 === "barrierId" || key0 === "seam" || key0 === "operationHandle")
-      ) {
+      if (!(
+        key0 === "barrierId" ||
+        key0 === "seam" ||
+        key0 === "operationHandle"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -22009,13 +21941,11 @@ function validate119(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "branchId" ||
-          key0 === "threadId" ||
-          key0 === "headTurnNodeHash"
-        )
-      ) {
+      if (!(
+        key0 === "branchId" ||
+        key0 === "threadId" ||
+        key0 === "headTurnNodeHash"
+      )) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -22258,15 +22188,13 @@ function validate116(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "stepId" ||
-          key0 === "process" ||
-          key0 === "arguments" ||
-          key0 === "kind" ||
-          key0 === "result"
-        )
-      ) {
+      if (!(
+        key0 === "stepId" ||
+        key0 === "process" ||
+        key0 === "arguments" ||
+        key0 === "kind" ||
+        key0 === "result"
+      )) {
         const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -22894,14 +22822,12 @@ function validate125(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "code" ||
-          key0 === "message" ||
-          key0 === "details" ||
-          key0 === "cause"
-        )
-      ) {
+      if (!(
+        key0 === "code" ||
+        key0 === "message" ||
+        key0 === "details" ||
+        key0 === "cause"
+      )) {
         const err2 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -23243,15 +23169,13 @@ function validate123(
       errors++;
     }
     for (const key0 in data) {
-      if (
-        !(
-          key0 === "stepId" ||
-          key0 === "process" ||
-          key0 === "arguments" ||
-          key0 === "kind" ||
-          key0 === "error"
-        )
-      ) {
+      if (!(
+        key0 === "stepId" ||
+        key0 === "process" ||
+        key0 === "arguments" ||
+        key0 === "kind" ||
+        key0 === "error"
+      )) {
         const err5 = {
           instancePath,
           schemaPath: "#/additionalProperties",
