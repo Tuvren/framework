@@ -1,0 +1,1473 @@
+{
+  "version": 1,
+  "records": {
+    "StoredObject": {
+      "byteLength": {
+        "present": {
+          "sameInstance": "object",
+          "reopen": "objectReopened"
+        }
+      },
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "object",
+          "reopen": "objectReopened"
+        }
+      },
+      "hash": {
+        "present": {
+          "sameInstance": "object",
+          "reopen": "objectReopened"
+        }
+      },
+      "mediaType": {
+        "present": {
+          "sameInstance": "object",
+          "reopen": "objectReopened"
+        }
+      },
+      "bytes": {
+        "present": {
+          "sameInstance": "largeObject",
+          "reopen": "largeObjectReopened"
+        }
+      }
+    },
+    "StoredSchema": {
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "schema",
+          "reopen": "schemaReopened"
+        }
+      },
+      "schemaId": {
+        "present": {
+          "sameInstance": "schemaId",
+          "reopen": "schemaIdReopened"
+        }
+      },
+      "schemaCbor": {
+        "present": {
+          "sameInstance": "schemaBody",
+          "reopen": "schemaBodyReopened"
+        }
+      }
+    },
+    "StoredTurnTree": {
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "tree",
+          "reopen": "treeReopened"
+        }
+      },
+      "hash": {
+        "present": {
+          "sameInstance": "tree",
+          "reopen": "treeReopened"
+        }
+      },
+      "schemaId": {
+        "present": {
+          "sameInstance": "tree",
+          "reopen": "treeReopened"
+        }
+      },
+      "manifestCbor": {
+        "present": {
+          "sameInstance": "manifest",
+          "reopen": "manifestReopened"
+        }
+      }
+    },
+    "StoredSingleTurnTreePath": {
+      "collectionKind": {
+        "present": {
+          "sameInstance": "singleLayout",
+          "reopen": "singleLayoutReopened"
+        }
+      },
+      "path": {
+        "present": {
+          "sameInstance": "singleLayout",
+          "reopen": "singleLayoutReopened"
+        }
+      },
+      "turnTreeHash": {
+        "present": {
+          "sameInstance": "singleLayout",
+          "reopen": "singleLayoutReopened"
+        }
+      },
+      "singleHash": {
+        "present": {
+          "sameInstance": "singleHash",
+          "reopen": "singleHashReopened"
+        }
+      },
+      "orderedChunkListCbor": {
+        "absent": {
+          "sameInstance": "singleLayout",
+          "reopen": "singleLayoutReopened"
+        }
+      },
+      "orderedCount": {
+        "absent": {
+          "sameInstance": "singleLayout",
+          "reopen": "singleLayoutReopened"
+        }
+      },
+      "orderedEncoding": {
+        "absent": {
+          "sameInstance": "singleLayout",
+          "reopen": "singleLayoutReopened"
+        }
+      },
+      "orderedInlineCbor": {
+        "absent": {
+          "sameInstance": "singleLayout",
+          "reopen": "singleLayoutReopened"
+        }
+      }
+    },
+    "StoredFlatOrderedTurnTreePath": {
+      "collectionKind": {
+        "present": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      },
+      "path": {
+        "present": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      },
+      "turnTreeHash": {
+        "present": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      },
+      "orderedCount": {
+        "present": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      },
+      "orderedEncoding": {
+        "present": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      },
+      "orderedInlineCbor": {
+        "present": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      },
+      "orderedChunkListCbor": {
+        "absent": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      },
+      "singleHash": {
+        "absent": {
+          "sameInstance": "flatLayout",
+          "reopen": "flatLayoutReopened"
+        }
+      }
+    },
+    "StoredChunkedOrderedTurnTreePath": {
+      "collectionKind": {
+        "present": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      },
+      "path": {
+        "present": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      },
+      "turnTreeHash": {
+        "present": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      },
+      "orderedCount": {
+        "present": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      },
+      "orderedEncoding": {
+        "present": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      },
+      "orderedChunkListCbor": {
+        "present": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      },
+      "orderedInlineCbor": {
+        "absent": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      },
+      "singleHash": {
+        "absent": {
+          "sameInstance": "chunkedLayout",
+          "reopen": "chunkedLayoutReopened"
+        }
+      }
+    },
+    "StoredOrderedPathChunk": {
+      "chunkHash": {
+        "present": {
+          "sameInstance": "smallChunk",
+          "reopen": "largeChunkReopened"
+        }
+      },
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "smallChunk",
+          "reopen": "largeChunkReopened"
+        }
+      },
+      "itemCount": {
+        "present": {
+          "sameInstance": "smallChunk",
+          "reopen": "largeChunkReopened"
+        }
+      },
+      "itemsCbor": {
+        "present": {
+          "sameInstance": "smallChunk",
+          "reopen": "largeChunkReopened"
+        }
+      }
+    },
+    "StoredTurnNode": {
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "node",
+          "reopen": "nodeReopened"
+        }
+      },
+      "hash": {
+        "present": {
+          "sameInstance": "linkedNode",
+          "reopen": "nodeReopened"
+        }
+      },
+      "previousTurnNodeHash": {
+        "present": {
+          "sameInstance": "linkedNode",
+          "reopen": "nodeReopened"
+        }
+      },
+      "eventHash": {
+        "present": {
+          "sameInstance": "nodeEvent",
+          "reopen": "nodeEventReopened"
+        }
+      },
+      "schemaId": {
+        "present": {
+          "sameInstance": "nodeSchema",
+          "reopen": "nodeSchemaReopened"
+        }
+      },
+      "turnTreeHash": {
+        "present": {
+          "sameInstance": "nodeTree",
+          "reopen": "nodeTreeReopened"
+        }
+      },
+      "consumedStagedResultsCbor": {
+        "present": {
+          "sameInstance": "nodeConsumed",
+          "reopen": "nodeConsumedReopened"
+        }
+      }
+    },
+    "StoredObserveAnnotation": {
+      "annotationCbor": {
+        "present": {
+          "sameInstance": "annotation",
+          "reopen": "annotationReopened"
+        }
+      },
+      "annotationHash": {
+        "present": {
+          "sameInstance": "annotation",
+          "reopen": "annotationReopened"
+        }
+      },
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "annotation",
+          "reopen": "annotationReopened"
+        }
+      },
+      "runId": {
+        "present": {
+          "sameInstance": "annotation",
+          "reopen": "annotationReopened"
+        }
+      },
+      "turnNodeHash": {
+        "present": {
+          "sameInstance": "annotation",
+          "reopen": "annotationReopened"
+        }
+      }
+    },
+    "StoredThread": {
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "threadCreatedAt",
+          "reopen": "threadReopened"
+        }
+      },
+      "rootTurnNodeHash": {
+        "present": {
+          "sameInstance": "thread",
+          "reopen": "threadReopened"
+        }
+      },
+      "threadId": {
+        "present": {
+          "sameInstance": "threadId",
+          "reopen": "threadIdReopened"
+        }
+      },
+      "schemaId": {
+        "present": {
+          "sameInstance": "threadSchema",
+          "reopen": "threadSchemaReopened"
+        }
+      }
+    },
+    "StoredBranch": {
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "branch",
+          "reopen": "branchReopened"
+        }
+      },
+      "headTurnNodeHash": {
+        "present": {
+          "sameInstance": "branch",
+          "reopen": "branchReopened"
+        }
+      },
+      "updatedAtMs": {
+        "present": {
+          "sameInstance": "branch",
+          "reopen": "branchReopened"
+        }
+      },
+      "branchId": {
+        "present": {
+          "sameInstance": "branchId",
+          "reopen": "branchIdReopened"
+        }
+      },
+      "threadId": {
+        "present": {
+          "sameInstance": "branchThread",
+          "reopen": "branchThreadReopened"
+        }
+      },
+      "archivedFromBranchId": {
+        "present": {
+          "sameInstance": "archive",
+          "reopen": "archiveReopened"
+        },
+        "absent": {
+          "sameInstance": "branch",
+          "reopen": "branchReopened"
+        }
+      }
+    },
+    "StoredTurn": {
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "turn",
+          "reopen": "turnReopened"
+        }
+      },
+      "headTurnNodeHash": {
+        "present": {
+          "sameInstance": "turn",
+          "reopen": "turnReopened"
+        }
+      },
+      "startTurnNodeHash": {
+        "present": {
+          "sameInstance": "turn",
+          "reopen": "turnReopened"
+        }
+      },
+      "updatedAtMs": {
+        "present": {
+          "sameInstance": "turn",
+          "reopen": "turnReopened"
+        }
+      },
+      "turnId": {
+        "present": {
+          "sameInstance": "turnId",
+          "reopen": "turnIdReopened"
+        }
+      },
+      "threadId": {
+        "present": {
+          "sameInstance": "turnThread",
+          "reopen": "turnThreadReopened"
+        }
+      },
+      "branchId": {
+        "present": {
+          "sameInstance": "turnBranch",
+          "reopen": "turnBranchReopened"
+        }
+      },
+      "parentTurnId": {
+        "present": {
+          "sameInstance": "turnParent",
+          "reopen": "turnParentReopened"
+        }
+      }
+    },
+    "StoredRun": {
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "run",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "updatedAtMs": {
+        "present": {
+          "sameInstance": "run",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "startTurnNodeHash": {
+        "present": {
+          "sameInstance": "run",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "createdTurnNodesCbor": {
+        "present": {
+          "sameInstance": "progressedRun",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "runId": {
+        "present": {
+          "sameInstance": "leasedRunrunId",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "turnId": {
+        "present": {
+          "sameInstance": "leasedRunturnId",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "branchId": {
+        "present": {
+          "sameInstance": "leasedRunbranchId",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "schemaId": {
+        "present": {
+          "sameInstance": "leasedRunschemaId",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "status": {
+        "present": {
+          "sameInstance": "leasedRunstatus",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "currentStepIndex": {
+        "present": {
+          "sameInstance": "completedStep",
+          "reopen": "completedStepReopened"
+        }
+      },
+      "stepSequenceCbor": {
+        "present": {
+          "sameInstance": "stepSequence",
+          "reopen": "stepSequenceReopened"
+        }
+      },
+      "preemptionReason": {
+        "present": {
+          "sameInstance": "failedRun",
+          "reopen": "failedRunReopened"
+        },
+        "absent": {
+          "sameInstance": "run",
+          "reopen": "leasedRunReopened"
+        }
+      },
+      "pendingSignalsCbor": {
+        "present": {
+          "sameInstance": "signals",
+          "reopen": "leasedRunReopened"
+        },
+        "absent": {
+          "sameInstance": "run",
+          "reopen": "failedRunReopened"
+        }
+      },
+      "executionOwnerId": {
+        "present": {
+          "sameInstance": "leaseOwner",
+          "reopen": "leasedRunReopened"
+        },
+        "absent": {
+          "sameInstance": "unleasedOwner",
+          "reopen": "failedRunReopened"
+        }
+      },
+      "leaseExpiresAtMs": {
+        "present": {
+          "sameInstance": "leaseExpiry",
+          "reopen": "leasedRunReopened"
+        },
+        "absent": {
+          "sameInstance": "unleasedExpiry",
+          "reopen": "failedRunReopened"
+        }
+      },
+      "fencingToken": {
+        "present": {
+          "sameInstance": "run",
+          "reopen": "leasedRunReopened"
+        },
+        "absent": {
+          "sameInstance": "unleasedToken",
+          "reopen": "failedRunReopened"
+        }
+      }
+    },
+    "InterruptedStoredStagedResult": {
+      "objectHash": {
+        "present": {
+          "sameInstance": "staging",
+          "reopen": "stagingReopened"
+        }
+      },
+      "objectType": {
+        "present": {
+          "sameInstance": "staging",
+          "reopen": "stagingReopened"
+        }
+      },
+      "taskId": {
+        "present": {
+          "sameInstance": "staging",
+          "reopen": "stagingReopened"
+        }
+      },
+      "status": {
+        "present": {
+          "sameInstance": "staging",
+          "reopen": "stagingReopened"
+        }
+      },
+      "runId": {
+        "present": {
+          "sameInstance": "interruptedRecord",
+          "reopen": "interruptedRecordReopened"
+        }
+      },
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "interruptedStamp",
+          "reopen": "interruptedStampReopened"
+        }
+      },
+      "interruptPayloadCbor": {
+        "present": {
+          "sameInstance": "interruptPayload",
+          "reopen": "interruptPayloadReopened"
+        }
+      }
+    },
+    "SettledStoredStagedResult": {
+      "objectHash": {
+        "present": {
+          "sameInstance": "settledStaging",
+          "reopen": "settledStagingReopened"
+        }
+      },
+      "objectType": {
+        "present": {
+          "sameInstance": "settledStaging",
+          "reopen": "settledStagingReopened"
+        }
+      },
+      "taskId": {
+        "present": {
+          "sameInstance": "settledStaging",
+          "reopen": "settledStagingReopened"
+        }
+      },
+      "status": {
+        "present": {
+          "sameInstance": "settledStaging",
+          "reopen": "settledStagingReopened"
+        }
+      },
+      "runId": {
+        "present": {
+          "sameInstance": "settledRecord",
+          "reopen": "settledRecordReopened"
+        }
+      },
+      "createdAtMs": {
+        "present": {
+          "sameInstance": "settledStamp",
+          "reopen": "settledStampReopened"
+        }
+      },
+      "interruptPayloadCbor": {
+        "absent": {
+          "sameInstance": "noInterruptPayload",
+          "reopen": "noInterruptPayloadReopened"
+        }
+      }
+    }
+  },
+  "observations": {
+    "object": {
+      "assertionId": "kernel.backend-spi.objects.1.resultField",
+      "claimId": "kernel.backend-spi.objects",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.erase-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "objectReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.1.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "schema": {
+      "assertionId": "kernel.backend-spi.schemas.1.resultField",
+      "claimId": "kernel.backend-spi.schemas",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-schema-creation",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "schemaReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.2.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "tree": {
+      "assertionId": "kernel.backend-spi.turn-trees.1.resultField",
+      "claimId": "kernel.backend-spi.turn-trees",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-tree-creation",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "treeReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.3.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "smallChunk": {
+      "assertionId": "kernel.backend-spi.ordered-path-chunks.1.resultField",
+      "claimId": "kernel.backend-spi.ordered-path-chunks",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.zero-chunk-item-count",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "largeChunkReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.4.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.path-layouts",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "singleLayout": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.2.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.path-layouts",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.swap-path-chunks",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "singleLayoutReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.3.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.path-layouts",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "flatLayout": {
+      "assertionId": "kernel.backend-spi.turn-tree-paths.1.resultField",
+      "claimId": "kernel.backend-spi.turn-tree-paths",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.zero-path-item-count",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "flatLayoutReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.2.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.path-layouts",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "chunkedLayout": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.1.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.path-layouts",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.swap-path-chunks",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "chunkedLayoutReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.1.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.path-layouts",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "node": {
+      "assertionId": "kernel.backend-spi.turn-nodes.1.resultField",
+      "claimId": "kernel.backend-spi.turn-nodes",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-node-creation",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "nodeReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.4.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "linkedNode": {
+      "assertionId": "kernel.backend-spi.resume-checkpoint.2.resultField",
+      "claimId": "kernel.backend-spi.resume-checkpoint",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-node-creation",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "thread": {
+      "assertionId": "kernel.backend-spi.threads.1.resultField",
+      "claimId": "kernel.backend-spi.threads",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-thread-creation",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "threadReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.5.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "branch": {
+      "assertionId": "kernel.backend-spi.branches.1.resultField",
+      "claimId": "kernel.backend-spi.branches",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-branch-timestamp",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "branchReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.6.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "archive": {
+      "assertionId": "kernel.backend-spi.archival-rewind.2.resultField",
+      "claimId": "kernel.backend-spi.archival-rewind",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-branch-timestamp",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "archiveReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.branch-archive-source.1.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.branch-archive-source",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.drop-archive-source",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "turn": {
+      "assertionId": "kernel.backend-spi.turns.1.resultField",
+      "claimId": "kernel.backend-spi.turns",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-turn-timestamp",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "turnReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.7.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "failedRun": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.1.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.run-optionals",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.drop-preemption-reason",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "failedRunReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.run-optionals.1.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.run-optionals",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.drop-preemption-reason",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "run": {
+      "assertionId": "kernel.backend-spi.runs.1.resultField",
+      "claimId": "kernel.backend-spi.runs",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-run-timestamp",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "leasedRunReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.run-optionals.2.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.run-optionals",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.drop-preemption-reason",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "interruptedRecord": {
+      "assertionId": "kernel.backend-spi.staged-results.1.resultField",
+      "claimId": "kernel.backend-spi.staged-results",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-staged-creation",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "interruptedRecordReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.8.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "annotation": {
+      "assertionId": "kernel.backend-spi.observe-annotations.1.resultField",
+      "claimId": "kernel.backend-spi.observe-annotations",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.omit-observe-annotations",
+      "seam": "spi",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "annotationReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.9.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "staging": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.staging",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "1"
+    },
+    "stagingReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.staging",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "1"
+    },
+    "settledStaging": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.staging",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "settledStagingReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.staging",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "largeObject": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.object.1.digest",
+      "claimId": "kernel.syscall.round-trip.same-instance.object",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.truncate-large-object",
+      "seam": "syscall",
+      "shape": "projection",
+      "literalAnchor": "2"
+    },
+    "largeObjectReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.object.1.digest",
+      "claimId": "kernel.syscall.round-trip.reopen.object",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.truncate-large-object",
+      "seam": "syscall",
+      "shape": "projection",
+      "literalAnchor": "2"
+    },
+    "schemaId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.schema.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.schema",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-schema-paths",
+      "seam": "syscall",
+      "shape": "record"
+    },
+    "schemaIdReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.schema.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.schema",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-schema-paths",
+      "seam": "syscall",
+      "shape": "record"
+    },
+    "schemaBody": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.schema.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.schema",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-schema-paths",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "schemaBodyReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.schema.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.schema",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-schema-paths",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "manifest": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.2.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.ordered-path",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.rotate-manifest-segments",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "manifestReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.2.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.ordered-path",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.rotate-manifest-segments",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "singleHash": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.3.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.ordered-path",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.rotate-manifest-segments",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "singleHashReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.3.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.ordered-path",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.rotate-manifest-segments",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeEvent": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.node.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.node",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeEventReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.node.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.node",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeSchema": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.node.2.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.node",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeSchemaReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.node.2.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.node",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeTree": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.node.3.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.node",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeTreeReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.node.3.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.node",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeConsumed": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.node.4.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.node",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "nodeConsumedReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.node.4.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.node",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "threadId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.thread.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.thread",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-thread-schema",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "threadIdReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.thread.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.thread",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.shift-thread-schema",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "threadSchema": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.thread.2.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.thread",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-thread-schema",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "threadSchemaReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.thread.2.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.thread",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.shift-thread-schema",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "branchId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.branch.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.branch",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-branch-thread",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "branchIdReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.branch.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.branch",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.shift-branch-thread",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "branchThread": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.branch.2.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.branch",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-branch-thread",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "branchThreadReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.branch.2.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.branch",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.shift-branch-thread",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.turn.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.turn",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnIdReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.turn.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.turn",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnThread": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.turn.2.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.turn",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnThreadReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.turn.2.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.turn",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnBranch": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.turn.3.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.turn",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnBranchReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.turn.3.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.turn",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnParent": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.turn.4.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.turn",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "turnParentReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.turn.4.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.turn",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "progressedRun": {
+      "assertionId": "kernel.backend-spi.resume-checkpoint.1.resultField",
+      "claimId": "kernel.backend-spi.resume-checkpoint",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.shift-run-timestamp",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "leasedRunrunId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "leasedRunturnId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.2.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "leasedRunbranchId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.3.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "leasedRunschemaId": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.4.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "leasedRunstatus": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.7.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "completedStep": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.run-recovery",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.rewind-run-step-index",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "completedStepReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.run-recovery",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.rewind-run-step-index",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "stepSequence": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.2.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.run-recovery",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.rewind-run-step-index",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "stepSequenceReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.2.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.run-recovery",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.rewind-run-step-index",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "signals": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.2.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.run-optionals",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.drop-preemption-reason",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "leaseOwner": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.8.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "unleasedOwner": {
+      "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField",
+      "claimId": "kernel.backend-spi.runs-by-branch",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.reverse-branch-runs",
+      "seam": "spi",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "leaseExpiry": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.9.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-lease-owner",
+      "seam": "syscall",
+      "shape": "projection"
+    },
+    "unleasedExpiry": {
+      "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField",
+      "claimId": "kernel.backend-spi.runs-by-branch",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.reverse-branch-runs",
+      "seam": "spi",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "unleasedToken": {
+      "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField",
+      "claimId": "kernel.backend-spi.runs-by-branch",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.reverse-branch-runs",
+      "seam": "spi",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "interruptedStamp": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.staging",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "1",
+      "property": "timestamp"
+    },
+    "interruptedStampReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.staging",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "1",
+      "property": "timestamp"
+    },
+    "interruptPayload": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.staging",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "1",
+      "property": "interruptPayload"
+    },
+    "interruptPayloadReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.staging",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "1",
+      "property": "interruptPayload"
+    },
+    "settledRecord": {
+      "assertionId": "kernel.backend-spi.abort-checkpoint.6.resultField",
+      "claimId": "kernel.backend-spi.abort",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.commit-aborted-transaction",
+      "seam": "spi",
+      "shape": "record",
+      "recordPath": "0"
+    },
+    "settledRecordReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.10.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "settledStamp": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.staging",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "0",
+      "property": "timestamp"
+    },
+    "settledStampReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.staging",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "0",
+      "property": "timestamp"
+    },
+    "noInterruptPayload": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.staging",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "0",
+      "property": "interruptPayload"
+    },
+    "noInterruptPayloadReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.staging.1.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.staging",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.discard-interrupt-detail",
+      "seam": "syscall",
+      "shape": "record",
+      "recordPath": "0",
+      "property": "interruptPayload"
+    },
+    "threadCreatedAt": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.thread.3.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.thread",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.shift-thread-schema",
+      "seam": "syscall",
+      "shape": "projection"
+    }
+  }
+}

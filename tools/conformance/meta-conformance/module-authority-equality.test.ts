@@ -112,6 +112,7 @@ const KERNEL_PROFILES = [
   "kernel.backend-spi.scope-purge",
   "kernel.backend-spi.reclamation",
   "kernel.backend-spi.thread-enumeration",
+  "kernel.backend-spi.persistent-reopen",
   "kernel.memory",
   "kernel.persistent-reopen",
   "kernel.process-crash",

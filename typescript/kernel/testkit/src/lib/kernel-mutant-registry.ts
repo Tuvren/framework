@@ -32,6 +32,7 @@ import { LIVENESS_KERNEL_MUTANTS } from "./kernel-mutants-liveness.js";
 import { LOGICAL_KERNEL_MUTANTS } from "./kernel-mutants-logical.js";
 import { PROTOCOL_KERNEL_MUTANTS } from "./kernel-mutants-protocol.js";
 import { REOPEN_KERNEL_MUTANTS } from "./kernel-mutants-reopen.js";
+import { ROUND_TRIP_KERNEL_MUTANTS } from "./kernel-mutants-round-trip.js";
 import { STORAGE_KERNEL_MUTANTS } from "./kernel-mutants-storage.js";
 
 const KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
@@ -46,6 +47,7 @@ const KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
   ...LIVENESS_KERNEL_MUTANTS,
   ...LOGICAL_KERNEL_MUTANTS,
   ...REOPEN_KERNEL_MUTANTS,
+  ...ROUND_TRIP_KERNEL_MUTANTS,
   SHARED_WRITER_KERNEL_MUTANT,
   EXPIRED_LEASE_KERNEL_MUTANT,
 ].toSorted((left, right) => left.mutantId.localeCompare(right.mutantId));

@@ -33,6 +33,7 @@ import {
   checkGeneratedAuthorityFresh,
   generateAuthorityFiles,
   generatedAuthorityFileMismatches,
+  renderAuthorityFiles,
 } from "../generate-validators.js";
 import { generatedAuthorityInventory } from "../generated/authority/index.js";
 
@@ -49,6 +50,9 @@ test("the generated inventory covers the complete kernel closure consciously", a
     "spec/conformance/kernel/backend-suite-obligation-map.json"
   );
   expect(ids).toContain("spec/conformance/kernel/profiles.json");
+  expect(ids).toContain(
+    "spec/conformance/kernel/persisted-field-obligation-map.json"
+  );
   expect(ids).toContain(
     "spec/conformance/kernel/plans/kernel-backend-spi.json"
   );
@@ -79,6 +83,7 @@ test("the generated inventory covers the complete kernel closure consciously", a
     generatedAuthorityInventory.kernelUndetectedRegisters.toSorted()
   ).toEqual(
     [
+      "spec/conformance/kernel/kernel-backend-spi-persistent-reopen-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
@@ -119,7 +124,7 @@ test("the generated inventory covers the complete kernel closure consciously", a
 
 test("mutation of any included spec file or register fails freshness", async () => {
   const inventory = await collectAuthorityInventory(process.cwd());
-  const baseline = await generateAuthorityFiles(inventory);
+  const baseline = renderAuthorityFiles(inventory);
   const directory = mkdtempSync(
     path.join(tmpdir(), "tuvren-authority-freshness-")
   );
@@ -150,7 +155,7 @@ test("mutation of any included spec file or register fails freshness", async () 
             : candidate
         ),
       };
-      const mutated = await generateAuthorityFiles(mutatedInventory);
+      const mutated = renderAuthorityFiles(mutatedInventory);
       const mismatches = generatedAuthorityFileMismatches(
         directory,
         mutated,

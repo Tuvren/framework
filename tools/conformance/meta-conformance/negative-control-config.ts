@@ -58,6 +58,26 @@ export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
       "kernel.delete-object-reachable-through-live-root",
     ],
     unsupportedReasons: {
+      "kernel.round-trip.truncate-large-object":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.discard-schema-paths":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.rotate-manifest-segments":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.shift-thread-schema":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.shift-branch-thread":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.invent-parent-turn":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.drop-node-event":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.discard-interrupt-detail":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.shift-lease-owner":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
+      "kernel.round-trip.rewind-run-step-index":
+        "no Rust reproduction yet; this control decorates the TypeScript RuntimeBackend repository interface",
       "kernel.accept-duplicate-map-key": "no Rust reproduction yet; not run",
       "kernel.accept-float64-value": "no Rust reproduction yet; not run",
       "kernel.accept-indefinite-length-array":
@@ -133,6 +153,8 @@ export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
   durable("postgres", "kernel.memory"),
   durable("sqlite", "kernel.persistent-reopen"),
   durable("postgres", "kernel.persistent-reopen"),
+  durable("sqlite", "kernel.backend-spi.persistent-reopen", kernelBackendSpi),
+  durable("postgres", "kernel.backend-spi.persistent-reopen", kernelBackendSpi),
   durable("sqlite", "kernel.process-crash"),
   durable("postgres", "kernel.process-crash"),
   durable("postgres", "kernel.shared-backend"),

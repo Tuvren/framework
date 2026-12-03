@@ -50,6 +50,40 @@ const KERNEL_SPEC_PATH = "docs/KrakenKernelSpecification.md";
 const ADR_DIRECTORY = ".constitution/tech-spec/adrs";
 
 const EXPECTED_MUTANTS = [
+  ["kernel.round-trip.truncate-large-object", "implementation"],
+  ["kernel.round-trip.discard-schema-paths", "implementation"],
+  ["kernel.round-trip.rotate-manifest-segments", "implementation"],
+  ["kernel.round-trip.shift-thread-schema", "implementation"],
+  ["kernel.round-trip.shift-branch-thread", "implementation"],
+  ["kernel.round-trip.invent-parent-turn", "implementation"],
+  ["kernel.round-trip.drop-node-event", "implementation"],
+  ["kernel.round-trip.discard-interrupt-detail", "implementation"],
+  ["kernel.round-trip.shift-lease-owner", "implementation"],
+  ["kernel.round-trip.rewind-run-step-index", "implementation"],
+  ["kernel.round-trip.reopen.truncate-large-object", "implementation"],
+  ["kernel.round-trip.reopen.discard-schema-paths", "implementation"],
+  ["kernel.round-trip.reopen.rotate-manifest-segments", "implementation"],
+  ["kernel.round-trip.reopen.shift-thread-schema", "implementation"],
+  ["kernel.round-trip.reopen.shift-branch-thread", "implementation"],
+  ["kernel.round-trip.reopen.invent-parent-turn", "implementation"],
+  ["kernel.round-trip.reopen.drop-node-event", "implementation"],
+  ["kernel.round-trip.reopen.discard-interrupt-detail", "implementation"],
+  ["kernel.round-trip.reopen.rewind-run-step-index", "implementation"],
+  ["kernel.backend-spi.round-trip.swap-path-chunks", "implementation"],
+  ["kernel.backend-spi.round-trip.drop-preemption-reason", "implementation"],
+  ["kernel.backend-spi.round-trip.reopen.swap-path-chunks", "implementation"],
+  [
+    "kernel.backend-spi.round-trip.reopen.drop-preemption-reason",
+    "implementation",
+  ],
+  [
+    "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+    "implementation",
+  ],
+  [
+    "kernel.backend-spi.round-trip.reopen.drop-archive-source",
+    "implementation",
+  ],
   ["kernel.accept-duplicate-map-key", "implementation"],
   ["kernel.accept-float64-value", "implementation"],
   ["kernel.accept-indefinite-length-array", "implementation"],
@@ -338,7 +372,11 @@ describe("kernel mutant registry", () => {
   test("registers the ADR-0079 mutant set", () => {
     expect(
       listKernelMutants().map(({ kind, mutantId }) => [mutantId, kind])
-    ).toEqual(EXPECTED_MUTANTS.map(([mutantId, kind]) => [mutantId, kind]));
+    ).toEqual(
+      EXPECTED_MUTANTS.toSorted(([left], [right]) =>
+        left.localeCompare(right)
+      ).map(([mutantId, kind]) => [mutantId, kind])
+    );
   });
 
   test("rejects an unknown mutant id", () => {
@@ -560,6 +598,43 @@ describe("kernel negative-control manifest", () => {
       [...registered.keys()].toSorted()
     );
     const additionalProfiles: Readonly<Record<string, string[]>> = {
+      "kernel.round-trip.reopen.truncate-large-object": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.round-trip.reopen.discard-schema-paths": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.round-trip.reopen.rotate-manifest-segments": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.round-trip.reopen.shift-thread-schema": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.round-trip.reopen.shift-branch-thread": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.round-trip.reopen.invent-parent-turn": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.round-trip.reopen.drop-node-event": ["kernel.persistent-reopen"],
+      "kernel.round-trip.reopen.discard-interrupt-detail": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.round-trip.reopen.rewind-run-step-index": [
+        "kernel.persistent-reopen",
+      ],
+      "kernel.backend-spi.round-trip.reopen.swap-path-chunks": [
+        "kernel.backend-spi.persistent-reopen",
+      ],
+      "kernel.backend-spi.round-trip.reopen.drop-preemption-reason": [
+        "kernel.backend-spi.persistent-reopen",
+      ],
+      "kernel.backend-spi.round-trip.reopen.replace-object-media-type": [
+        "kernel.backend-spi.persistent-reopen",
+      ],
+      "kernel.backend-spi.round-trip.reopen.drop-archive-source": [
+        "kernel.backend-spi.persistent-reopen",
+      ],
       "kernel.accept-stale-shared-writer": ["kernel.shared-backend"],
       "kernel.backend-spi.allow-nested-reclaim": [
         "kernel.backend-spi.reclamation",

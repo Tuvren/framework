@@ -1,0 +1,1043 @@
+{
+  "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+  "planVersion": "0.1.0",
+  "packetId": "tuvren.kernel.protocol",
+  "certificationRules": "enforcing",
+  "applicability": {
+    "capabilities": [
+      "kernel.syscall",
+      "kernel.protocol",
+      "kernel.persistence.durable"
+    ]
+  },
+  "fixtures": {
+    "records": "../fixtures/persisted-round-trip/syscall.json"
+  },
+  "checks": [
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.object",
+      "operation": "kernel.store.put",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.object"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "putLarge",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.large"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.store.get",
+          "arguments": {
+            "hash": "b650c67611727709a711d90d86a7391d1c388020ed9beb3ad50fd2631f424054"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "digest",
+          "path": "$.result.trace.record.result",
+          "equalsPath": "$.result.trace.putLarge.result"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.putLarge.result",
+          "equalsPath": "$.fixture.expected.largeHash"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.schema",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.schema"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.schema.get",
+          "arguments": {
+            "schemaId": "persist_schema"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result",
+          "equalsPath": "$.fixture.expected.schema"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.ordered-path",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.ordered-path"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "putA",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.a"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "putB",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.b"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "createTree",
+          "operation": "kernel.tree.create",
+          "arguments": {
+            "schemaId": "persist_schema",
+            "changes": {
+              "$ref": "fixture.input.changes"
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "path",
+          "operation": "kernel.tree.resolve",
+          "arguments": {
+            "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3",
+            "path": "messages"
+          }
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.tree.manifest",
+          "arguments": {
+            "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3"
+          }
+        },
+        {
+          "stepId": "singlePath",
+          "operation": "kernel.tree.resolve",
+          "arguments": {
+            "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3",
+            "path": "single"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.path.result",
+          "equalsPath": "$.fixture.expected.ordered"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result",
+          "equalsPath": "$.fixture.expected.manifest"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.singlePath.result",
+          "equalsPath": "$.fixture.expected.single"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.thread",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.thread"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "createThread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": "persist_thread",
+            "schemaId": "persist_schema",
+            "initialBranchId": "persist_branch"
+          },
+          "capture": [
+            {
+              "name": "root",
+              "path": "result.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.thread.get",
+          "arguments": {
+            "threadId": "persist_thread"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.threadId",
+          "equalsPath": "$.fixture.expected.thread.threadId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.schemaId",
+          "equalsPath": "$.fixture.expected.thread.schemaId"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.branch",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.branch"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "createThread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": "persist_thread",
+            "schemaId": "persist_schema",
+            "initialBranchId": "persist_branch"
+          },
+          "capture": [
+            {
+              "name": "root",
+              "path": "result.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.branch.get",
+          "arguments": {
+            "branchId": "persist_branch"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.branchId",
+          "equalsPath": "$.fixture.expected.branch.branchId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.threadId",
+          "equalsPath": "$.fixture.expected.branch.threadId"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.turn",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.turn"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "createThread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": "persist_thread",
+            "schemaId": "persist_schema",
+            "initialBranchId": "persist_branch"
+          },
+          "capture": [
+            {
+              "name": "root",
+              "path": "result.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "createTurn",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "persist_turn",
+            "threadId": "persist_thread",
+            "branchId": "persist_branch",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": "persist_turn"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.turnId",
+          "equalsPath": "$.fixture.expected.turn.turnId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.threadId",
+          "equalsPath": "$.fixture.expected.turn.threadId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.branchId",
+          "equalsPath": "$.fixture.expected.turn.branchId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.parentTurnId",
+          "equalsPath": "$.fixture.expected.turn.parentTurnId"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.node",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.node"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "putA",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.a"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "putB",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.b"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "createTree",
+          "operation": "kernel.tree.create",
+          "arguments": {
+            "schemaId": "persist_schema",
+            "changes": {
+              "$ref": "fixture.input.changes"
+            }
+          }
+        },
+        {
+          "stepId": "createThread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": "persist_thread",
+            "schemaId": "persist_schema",
+            "initialBranchId": "persist_branch"
+          },
+          "capture": [
+            {
+              "name": "root",
+              "path": "result.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "createTurn",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "persist_turn",
+            "threadId": "persist_thread",
+            "branchId": "persist_branch",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            }
+          }
+        },
+        {
+          "stepId": "createRun",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "persist_run",
+            "turnId": "persist_turn",
+            "branchId": "persist_branch",
+            "schemaId": "persist_schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            },
+            "steps": [
+              {
+                "id": "first",
+                "deterministic": false,
+                "sideEffects": true
+              },
+              {
+                "id": "second",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "begin",
+          "operation": "kernel.run.beginStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "first"
+          }
+        },
+        {
+          "stepId": "checkpoint",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "first",
+            "eventHash": "ea12be13d864287b9f033331e61045312d7f190a24b231282f71b2d2863a02f4",
+            "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3"
+          },
+          "capture": [
+            {
+              "name": "node",
+              "path": "result.turnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.node"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.eventHash",
+          "equalsPath": "$.fixture.expected.node.eventHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.schemaId",
+          "equalsPath": "$.fixture.expected.node.schemaId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.turnTreeHash",
+          "equalsPath": "$.fixture.expected.node.turnTreeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.consumedStagedResults",
+          "equalsPath": "$.fixture.expected.node.consumedStagedResults"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.staging",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.staging"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "createThread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": "persist_thread",
+            "schemaId": "persist_schema",
+            "initialBranchId": "persist_branch"
+          },
+          "capture": [
+            {
+              "name": "root",
+              "path": "result.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "createTurn",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "persist_turn",
+            "threadId": "persist_thread",
+            "branchId": "persist_branch",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            }
+          }
+        },
+        {
+          "stepId": "createRun",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "persist_run",
+            "turnId": "persist_turn",
+            "branchId": "persist_branch",
+            "schemaId": "persist_schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            },
+            "steps": [
+              {
+                "id": "first",
+                "deterministic": false,
+                "sideEffects": true
+              },
+              {
+                "id": "second",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "begin",
+          "operation": "kernel.run.beginStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "first"
+          }
+        },
+        {
+          "stepId": "writeComplete",
+          "operation": "kernel.staging.stage",
+          "arguments": {
+            "runId": "persist_run",
+            "taskId": "completed",
+            "objectType": "message",
+            "blob": {
+              "$ref": "fixture.input.a"
+            },
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "writeInterrupted",
+          "operation": "kernel.staging.stage",
+          "arguments": {
+            "runId": "persist_run",
+            "taskId": "interrupted",
+            "objectType": "message",
+            "blob": {
+              "$ref": "fixture.input.b"
+            },
+            "status": "interrupted",
+            "interruptPayload": {
+              "$map": [["reason", "approval_required"]]
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.staging.current",
+          "arguments": {
+            "runId": "persist_run"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result",
+          "equalsPath": "$.fixture.expected.staged"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.syscall.round-trip.reopen.run-recovery",
+      "operation": "kernel.schema.register",
+      "fixture": "records",
+      "claimIds": ["kernel.syscall.round-trip.reopen.run-recovery"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "workerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "register",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "putA",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.a"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "putB",
+          "operation": "kernel.store.put",
+          "arguments": {
+            "blob": {
+              "$ref": "fixture.input.b"
+            },
+            "mediaType": "application/octet-stream"
+          }
+        },
+        {
+          "stepId": "createTree",
+          "operation": "kernel.tree.create",
+          "arguments": {
+            "schemaId": "persist_schema",
+            "changes": {
+              "$ref": "fixture.input.changes"
+            }
+          }
+        },
+        {
+          "stepId": "createThread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": "persist_thread",
+            "schemaId": "persist_schema",
+            "initialBranchId": "persist_branch"
+          },
+          "capture": [
+            {
+              "name": "root",
+              "path": "result.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "createTurn",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "persist_turn",
+            "threadId": "persist_thread",
+            "branchId": "persist_branch",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            }
+          }
+        },
+        {
+          "stepId": "createRun",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "persist_run",
+            "turnId": "persist_turn",
+            "branchId": "persist_branch",
+            "schemaId": "persist_schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.root"
+            },
+            "steps": [
+              {
+                "id": "first",
+                "deterministic": false,
+                "sideEffects": true
+              },
+              {
+                "id": "second",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "begin",
+          "operation": "kernel.run.beginStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "first"
+          }
+        },
+        {
+          "stepId": "checkpoint",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "first",
+            "eventHash": "ea12be13d864287b9f033331e61045312d7f190a24b231282f71b2d2863a02f4",
+            "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3"
+          },
+          "capture": [
+            {
+              "name": "node",
+              "path": "result.turnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.run.recover",
+          "arguments": {
+            "runId": "persist_run"
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.lastCompletedStepId",
+          "equalsPath": "$.fixture.expected.lastCompletedStepId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result.stepSequence",
+          "equalsPath": "$.fixture.expected.steps"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    }
+  ]
+}

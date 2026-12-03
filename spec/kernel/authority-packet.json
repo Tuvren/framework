@@ -77,6 +77,26 @@
     {
       "path": "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
       "format": "conformance-plan"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-same-instance-syscall.json",
+      "format": "conformance-plan"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-reopen-syscall.json",
+      "format": "conformance-plan"
+    },
+    {
+      "path": "spec/conformance/kernel/persisted-field-obligation-map.json",
+      "format": "fixture-set"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-same-instance-spi.json",
+      "format": "conformance-plan"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-reopen-spi.json",
+      "format": "conformance-plan"
     }
   ],
   "conformancePlans": [
@@ -149,6 +169,26 @@
       "path": "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json",
       "planId": "tuvren.kernel.backend-spi.invariants",
       "planVersion": "0.1.0"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-same-instance-syscall.json",
+      "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+      "planVersion": "0.1.0"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-reopen-syscall.json",
+      "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+      "planVersion": "0.1.0"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-same-instance-spi.json",
+      "planId": "tuvren.kernel.persisted-round-trip.same-instance.spi",
+      "planVersion": "0.1.0"
+    },
+    {
+      "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-reopen-spi.json",
+      "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+      "planVersion": "0.1.0"
     }
   ],
   "negativeControlManifest": "spec/conformance/kernel/negative-controls.json",
@@ -162,7 +202,8 @@
     "kernel.backend-spi.transaction-clock": "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "kernel.backend-spi.scope-purge": "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
     "kernel.backend-spi.reclamation": "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
-    "kernel.backend-spi.thread-enumeration": "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json"
+    "kernel.backend-spi.thread-enumeration": "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
+    "kernel.backend-spi.persistent-reopen": "spec/conformance/kernel/kernel-backend-spi-persistent-reopen-undetected.json"
   },
   "bindingProjections": {
     "typescript": "typescript/kernel/protocol",
@@ -266,6 +307,22 @@
     {
       "kind": "conformance-plan",
       "target": "spec/conformance/kernel/plans/kernel-backend-spi-invariants.json"
+    },
+    {
+      "kind": "conformance-plan",
+      "target": "spec/conformance/kernel/plans/kernel-persisted-round-trip-same-instance-syscall.json"
+    },
+    {
+      "kind": "conformance-plan",
+      "target": "spec/conformance/kernel/plans/kernel-persisted-round-trip-reopen-syscall.json"
+    },
+    {
+      "kind": "conformance-plan",
+      "target": "spec/conformance/kernel/plans/kernel-persisted-round-trip-same-instance-spi.json"
+    },
+    {
+      "kind": "conformance-plan",
+      "target": "spec/conformance/kernel/plans/kernel-persisted-round-trip-reopen-spi.json"
     }
   ],
   "operationCatalog": "spec/conformance/kernel/operations.json",

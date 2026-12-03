@@ -1,0 +1,1242 @@
+{
+  "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+  "planVersion": "0.1.0",
+  "packetId": "tuvren.kernel.protocol",
+  "certificationRules": "enforcing",
+  "applicability": {
+    "capabilities": ["kernel.backend-spi", "kernel.persistence.durable"]
+  },
+  "fixtures": {
+    "records": "../fixtures/persisted-round-trip/spi.json",
+    "invariants": "../fixtures/backend-spi/invariants.json"
+  },
+  "checks": [
+    {
+      "checkId": "kernel.backend-spi.round-trip.reopen.path-layouts",
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "records",
+      "claimIds": ["kernel.backend-spi.round-trip.reopen.path-layouts"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "setup",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "setup",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "writeA",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.objects.0"
+            }
+          }
+        },
+        {
+          "stepId": "writeB",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.objects.1"
+            }
+          }
+        },
+        {
+          "stepId": "writeSchema",
+          "operation": "kernel.backend.schemas.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.pathSchema"
+            }
+          }
+        },
+        {
+          "stepId": "writeTree",
+          "operation": "kernel.backend.turnTrees.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.pathTree"
+            }
+          }
+        },
+        {
+          "stepId": "writeChunk0",
+          "operation": "kernel.backend.orderedPathChunks.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.chunks.0"
+            }
+          }
+        },
+        {
+          "stepId": "writeChunk1",
+          "operation": "kernel.backend.orderedPathChunks.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.chunks.1"
+            }
+          }
+        },
+        {
+          "stepId": "writePaths",
+          "operation": "kernel.backend.turnTreePaths.putMany",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "records": {
+              "$ref": "fixture.input.roundTripPaths"
+            }
+          }
+        },
+        {
+          "stepId": "commitSetup",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "read",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "read",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "single",
+          "operation": "kernel.backend.turnTreePaths.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "turnTreeHash": "0d89d688efdbe29db47a64c765285e460ca6625068e960cf413ee55e1292e069",
+            "path": "single"
+          }
+        },
+        {
+          "stepId": "flat",
+          "operation": "kernel.backend.turnTreePaths.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "turnTreeHash": "0d89d688efdbe29db47a64c765285e460ca6625068e960cf413ee55e1292e069",
+            "path": "flat"
+          }
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.backend.turnTreePaths.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "turnTreeHash": "0d89d688efdbe29db47a64c765285e460ca6625068e960cf413ee55e1292e069",
+            "path": "long"
+          }
+        },
+        {
+          "stepId": "chunk0",
+          "operation": "kernel.backend.orderedPathChunks.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "chunkHash": "edc7afe1e6b58b118a89263d94db555a4ab8e93ef9e9ad93feb2d19396e81d31"
+          }
+        },
+        {
+          "stepId": "chunk1",
+          "operation": "kernel.backend.orderedPathChunks.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "chunkHash": "7c4d885db1797426b2e9fd383103c23bf7c962eabc3bf8685167d03e48c898b2"
+          }
+        },
+        {
+          "stepId": "commitRead",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result",
+          "equalsPath": "$.fixture.expected.chunked"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.flat.result",
+          "equalsPath": "$.fixture.expected.flat"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.single.result",
+          "equalsPath": "$.fixture.expected.single"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.chunk0.result",
+          "equalsPath": "$.fixture.expected.chunks.0"
+        },
+        {
+          "kind": "digest",
+          "path": "$.result.trace.chunk0.result.itemsCbor",
+          "equalsPath": "$.result.trace.chunk0.result.chunkHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.chunk1.result",
+          "equalsPath": "$.fixture.expected.chunks.1"
+        },
+        {
+          "kind": "digest",
+          "path": "$.result.trace.chunk1.result.itemsCbor",
+          "equalsPath": "$.result.trace.chunk1.result.chunkHash"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.backend-spi.round-trip.reopen.run-optionals",
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "records",
+      "claimIds": ["kernel.backend-spi.round-trip.reopen.run-optionals"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "setup",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "setup",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "writeObject",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          }
+        },
+        {
+          "stepId": "writeSchema",
+          "operation": "kernel.backend.schemas.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "writeTree",
+          "operation": "kernel.backend.turnTrees.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.tree"
+            }
+          }
+        },
+        {
+          "stepId": "writeChunk",
+          "operation": "kernel.backend.orderedPathChunks.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.chunk"
+            }
+          }
+        },
+        {
+          "stepId": "writePaths",
+          "operation": "kernel.backend.turnTreePaths.putMany",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "records": {
+              "$ref": "fixture.input.paths"
+            }
+          }
+        },
+        {
+          "stepId": "writeNode",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.node"
+            }
+          }
+        },
+        {
+          "stepId": "writeThread",
+          "operation": "kernel.backend.threads.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.thread"
+            }
+          }
+        },
+        {
+          "stepId": "writeBranch",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.branch"
+            }
+          }
+        },
+        {
+          "stepId": "writeTurn",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.turn"
+            }
+          }
+        },
+        {
+          "stepId": "writeRun",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.signalled"
+            }
+          }
+        },
+        {
+          "stepId": "writeAnnotation",
+          "operation": "kernel.backend.observeAnnotations.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.annotation"
+            }
+          }
+        },
+        {
+          "stepId": "commitSetup",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "read",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "read",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "leased",
+          "operation": "kernel.backend.runs.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "runId": "run_spi"
+          }
+        },
+        {
+          "stepId": "commitRead",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            }
+          }
+        },
+        {
+          "stepId": "setupAgain",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "setupAgain",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "failRun",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setupAgain"
+            },
+            "record": {
+              "$ref": "fixture.input.failed"
+            }
+          }
+        },
+        {
+          "stepId": "commitSetupAgain",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setupAgain"
+            }
+          }
+        },
+        {
+          "stepId": "reopenFailed",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attachFailed",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "readFailed",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "readFailed",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.backend.runs.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readFailed"
+            },
+            "runId": "run_spi"
+          }
+        },
+        {
+          "stepId": "commitReadFailed",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.readFailed"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result",
+          "equalsPath": "$.fixture.expected.failed"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.leased.result",
+          "equalsPath": "$.fixture.expected.signalled"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "records",
+      "claimIds": ["kernel.backend-spi.round-trip.reopen.record-metadata"],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "setup",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "setup",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "writeObject",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          }
+        },
+        {
+          "stepId": "writeSchema",
+          "operation": "kernel.backend.schemas.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.schema"
+            }
+          }
+        },
+        {
+          "stepId": "writeTree",
+          "operation": "kernel.backend.turnTrees.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.tree"
+            }
+          }
+        },
+        {
+          "stepId": "writeChunk",
+          "operation": "kernel.backend.orderedPathChunks.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.chunk"
+            }
+          }
+        },
+        {
+          "stepId": "writePaths",
+          "operation": "kernel.backend.turnTreePaths.putMany",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "records": {
+              "$ref": "fixture.input.paths"
+            }
+          }
+        },
+        {
+          "stepId": "writeNode",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.node"
+            }
+          }
+        },
+        {
+          "stepId": "writeThread",
+          "operation": "kernel.backend.threads.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.thread"
+            }
+          }
+        },
+        {
+          "stepId": "writeBranch",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.branch"
+            }
+          }
+        },
+        {
+          "stepId": "writeTurn",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.turn"
+            }
+          }
+        },
+        {
+          "stepId": "writeRun",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.signalled"
+            }
+          }
+        },
+        {
+          "stepId": "writeStaged",
+          "operation": "kernel.backend.stagedResults.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.staged"
+            }
+          }
+        },
+        {
+          "stepId": "writeAnnotation",
+          "operation": "kernel.backend.observeAnnotations.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.annotation"
+            }
+          }
+        },
+        {
+          "stepId": "writeSettled",
+          "operation": "kernel.backend.stagedResults.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.settled"
+            }
+          }
+        },
+        {
+          "stepId": "commitSetup",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "read",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "read",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "record",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          }
+        },
+        {
+          "stepId": "schemas",
+          "operation": "kernel.backend.schemas.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "schemaId": {
+              "$ref": "fixture.input.schema.schemaId"
+            }
+          }
+        },
+        {
+          "stepId": "turn-trees",
+          "operation": "kernel.backend.turnTrees.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "hash": {
+              "$ref": "fixture.input.tree.hash"
+            }
+          }
+        },
+        {
+          "stepId": "turn-nodes",
+          "operation": "kernel.backend.turnNodes.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "hash": {
+              "$ref": "fixture.input.node.hash"
+            }
+          }
+        },
+        {
+          "stepId": "threads",
+          "operation": "kernel.backend.threads.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "threadId": {
+              "$ref": "fixture.input.thread.threadId"
+            }
+          }
+        },
+        {
+          "stepId": "branches",
+          "operation": "kernel.backend.branches.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "branchId": {
+              "$ref": "fixture.input.branch.branchId"
+            }
+          }
+        },
+        {
+          "stepId": "turns",
+          "operation": "kernel.backend.turns.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "turnId": {
+              "$ref": "fixture.input.turn.turnId"
+            }
+          }
+        },
+        {
+          "stepId": "staged-results",
+          "operation": "kernel.backend.stagedResults.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            },
+            "taskId": {
+              "$ref": "fixture.input.staged.taskId"
+            }
+          }
+        },
+        {
+          "stepId": "observe-annotations",
+          "operation": "kernel.backend.observeAnnotations.listByRun",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "runId": {
+              "$ref": "fixture.input.run.runId"
+            }
+          }
+        },
+        {
+          "stepId": "settled",
+          "operation": "kernel.backend.stagedResults.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "runId": "run_spi",
+            "taskId": "task_settled"
+          }
+        },
+        {
+          "stepId": "commitRead",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.record.result",
+          "equalsPath": "$.fixture.expected.object"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.schemas.result",
+          "equalsPath": "$.fixture.expected.schema"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.turn-trees.result",
+          "equalsPath": "$.fixture.expected.tree"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.turn-nodes.result",
+          "equalsPath": "$.fixture.expected.node"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.threads.result",
+          "equalsPath": "$.fixture.expected.thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.branches.result",
+          "equalsPath": "$.fixture.expected.branch"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.turns.result",
+          "equalsPath": "$.fixture.expected.turn"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.staged-results.result",
+          "equalsPath": "$.fixture.expected.staged"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.observe-annotations.result",
+          "equalsPath": "$.fixture.expected.annotations"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.settled.result",
+          "equalsPath": "$.fixture.expected.settled"
+        }
+      ],
+      "evidence": ["trace.record.result"]
+    },
+    {
+      "checkId": "kernel.backend-spi.round-trip.reopen.branch-archive-source",
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "invariants",
+      "claimIds": [
+        "kernel.backend-spi.round-trip.reopen.branch-archive-source"
+      ],
+      "steps": [
+        {
+          "stepId": "clock",
+          "operation": "kernel.clock.set",
+          "action": "setClock",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          }
+        },
+        {
+          "stepId": "transaction1",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "transaction1",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "transaction1Call1",
+          "operation": "kernel.backend.schemas.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value1"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call2",
+          "operation": "kernel.backend.turnTrees.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value2"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call3",
+          "operation": "kernel.backend.turnTreePaths.putMany",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "records": {
+              "$ref": "fixture.input.value4"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call4",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value40"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call5",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value41"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call6",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value83"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call7",
+          "operation": "kernel.backend.threads.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value121"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call8",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value122"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call9",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value123"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Call10",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            },
+            "record": {
+              "$ref": "fixture.input.value124"
+            }
+          }
+        },
+        {
+          "stepId": "transaction1Finish",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction1"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "transaction2",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "transaction2Call1",
+          "operation": "kernel.backend.runs.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            },
+            "record": {
+              "$ref": "fixture.input.value125"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2Call2",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            },
+            "record": {
+              "$ref": "fixture.input.value126"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2Call3",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            },
+            "record": {
+              "$ref": "fixture.input.value127"
+            }
+          }
+        },
+        {
+          "stepId": "transaction2Finish",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction2"
+            }
+          }
+        },
+        {
+          "stepId": "reopen",
+          "operation": "kernel.process.restart",
+          "arguments": {},
+          "action": "restart"
+        },
+        {
+          "stepId": "attach",
+          "operation": "kernel.instance.open",
+          "arguments": {},
+          "action": "openInstance"
+        },
+        {
+          "stepId": "transaction3",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "capture": [
+            {
+              "name": "transaction3",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "transaction3Call1",
+          "operation": "kernel.backend.branches.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction3"
+            },
+            "branchId": "branch_backward_branch"
+          }
+        },
+        {
+          "stepId": "transaction3Call2",
+          "operation": "kernel.backend.branches.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction3"
+            },
+            "branchId": "branch_backward_archive"
+          }
+        },
+        {
+          "stepId": "transaction3Call3",
+          "operation": "kernel.backend.runs.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction3"
+            },
+            "runId": "run_backward_branch"
+          }
+        },
+        {
+          "stepId": "transaction3Finish",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.transaction3"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.transaction3Call2.result",
+          "equalsPath": "$.fixture.expected.value8"
+        }
+      ],
+      "evidence": ["trace.transaction3Call2.result"]
+    }
+  ]
+}

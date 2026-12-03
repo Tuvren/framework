@@ -408,15 +408,16 @@ test("each kernel profile has an exact two-way claim inventory", async () => {
   expect(
     profiles.map(({ profileId, claimIds }) => [profileId, claimIds.length])
   ).toEqual([
-    ["kernel.memory", 147],
-    ["kernel.persistent-reopen", 6],
+    ["kernel.memory", 157],
+    ["kernel.persistent-reopen", 15],
     ["kernel.process-crash", 4],
     ["kernel.shared-backend", 3],
-    ["kernel.backend-spi", 54],
+    ["kernel.backend-spi", 56],
     ["kernel.backend-spi.transaction-clock", 1],
     ["kernel.backend-spi.scope-purge", 2],
     ["kernel.backend-spi.reclamation", 2],
     ["kernel.backend-spi.thread-enumeration", 1],
+    ["kernel.backend-spi.persistent-reopen", 4],
   ]);
   const plans = await readPlans(adapter, { packets: [], plans: [] });
   for (const profile of profiles) {

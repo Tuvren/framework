@@ -162,7 +162,17 @@
         "kernel.codec.turn-tree.identity",
         "kernel.scope-isolation.store_has_is_scope_confined",
         "kernel.scope-isolation.store_get_is_scope_confined",
-        "kernel.scope-isolation.enumeration_is_scope_confined"
+        "kernel.scope-isolation.enumeration_is_scope_confined",
+        "kernel.syscall.round-trip.same-instance.object",
+        "kernel.syscall.round-trip.same-instance.schema",
+        "kernel.syscall.round-trip.same-instance.ordered-path",
+        "kernel.syscall.round-trip.same-instance.thread",
+        "kernel.syscall.round-trip.same-instance.branch",
+        "kernel.syscall.round-trip.same-instance.turn",
+        "kernel.syscall.round-trip.same-instance.node",
+        "kernel.syscall.round-trip.same-instance.staging",
+        "kernel.syscall.round-trip.same-instance.leased-run",
+        "kernel.syscall.round-trip.same-instance.run-recovery"
       ],
       "faultPoints": ["after-commit-before-ack", "before-commit"],
       "negativeControls": [
@@ -214,7 +224,17 @@
         "kernel.wrong-opaque-object-hash",
         "kernel.wrong-schema-record-hash",
         "kernel.wrong-turn-node-record-hash",
-        "kernel.wrong-turn-tree-hash"
+        "kernel.wrong-turn-tree-hash",
+        "kernel.round-trip.truncate-large-object",
+        "kernel.round-trip.discard-schema-paths",
+        "kernel.round-trip.rotate-manifest-segments",
+        "kernel.round-trip.shift-thread-schema",
+        "kernel.round-trip.shift-branch-thread",
+        "kernel.round-trip.invent-parent-turn",
+        "kernel.round-trip.drop-node-event",
+        "kernel.round-trip.discard-interrupt-detail",
+        "kernel.round-trip.shift-lease-owner",
+        "kernel.round-trip.rewind-run-step-index"
       ],
       "requiredEvidence": [
         "trace.after.result",
@@ -282,7 +302,16 @@
         "kernel.syscall.reopen.completed_step",
         "kernel.syscall.reopen.pending_count",
         "kernel.syscall.reopen.pending_state",
-        "kernel.syscall.reopen.recovery_head"
+        "kernel.syscall.reopen.recovery_head",
+        "kernel.syscall.round-trip.reopen.object",
+        "kernel.syscall.round-trip.reopen.schema",
+        "kernel.syscall.round-trip.reopen.ordered-path",
+        "kernel.syscall.round-trip.reopen.thread",
+        "kernel.syscall.round-trip.reopen.branch",
+        "kernel.syscall.round-trip.reopen.turn",
+        "kernel.syscall.round-trip.reopen.node",
+        "kernel.syscall.round-trip.reopen.staging",
+        "kernel.syscall.round-trip.reopen.run-recovery"
       ],
       "faultPoints": [],
       "negativeControls": [
@@ -290,7 +319,16 @@
         "kernel.reload-loses-checkpoint-lineage",
         "kernel.reload-loses-committed-state",
         "kernel.reload-loses-completed-step",
-        "kernel.reload-loses-recovery-head"
+        "kernel.reload-loses-recovery-head",
+        "kernel.round-trip.reopen.truncate-large-object",
+        "kernel.round-trip.reopen.discard-schema-paths",
+        "kernel.round-trip.reopen.rotate-manifest-segments",
+        "kernel.round-trip.reopen.shift-thread-schema",
+        "kernel.round-trip.reopen.shift-branch-thread",
+        "kernel.round-trip.reopen.invent-parent-turn",
+        "kernel.round-trip.reopen.drop-node-event",
+        "kernel.round-trip.reopen.discard-interrupt-detail",
+        "kernel.round-trip.reopen.rewind-run-step-index"
       ],
       "requiredEvidence": [
         "trace.durableNode.result",
@@ -425,7 +463,9 @@
         "kernel.backend-spi.reject.lateral-branch-move",
         "kernel.backend-spi.duplicate-path-batch-rolls-back",
         "kernel.backend-spi.resume-checkpoint",
-        "kernel.backend-spi.archival-rewind"
+        "kernel.backend-spi.archival-rewind",
+        "kernel.backend-spi.round-trip.same-instance.path-layouts",
+        "kernel.backend-spi.round-trip.same-instance.run-optionals"
       ],
       "faultPoints": [],
       "negativeControls": [
@@ -483,7 +523,9 @@
         "kernel.backend-spi.ignore-lateral-branch-move-rejection",
         "kernel.backend-spi.deduplicate-invalid-path-batch",
         "kernel.backend-spi.leave-completed-run-staging",
-        "kernel.backend-spi.read-archivally-failed-run-as-active"
+        "kernel.backend-spi.read-archivally-failed-run-as-active",
+        "kernel.backend-spi.round-trip.swap-path-chunks",
+        "kernel.backend-spi.round-trip.drop-preemption-reason"
       ],
       "requiredEvidence": []
     },
@@ -539,6 +581,27 @@
       "claimIds": ["kernel.backend-spi.thread-enumeration"],
       "faultPoints": [],
       "negativeControls": ["kernel.backend-spi.omit-first-listed-thread"],
+      "requiredEvidence": []
+    },
+    {
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "requiredCapabilities": [
+        "kernel.backend-spi",
+        "kernel.persistence.durable"
+      ],
+      "claimIds": [
+        "kernel.backend-spi.round-trip.reopen.path-layouts",
+        "kernel.backend-spi.round-trip.reopen.run-optionals",
+        "kernel.backend-spi.round-trip.reopen.record-metadata",
+        "kernel.backend-spi.round-trip.reopen.branch-archive-source"
+      ],
+      "faultPoints": [],
+      "negativeControls": [
+        "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
+        "kernel.backend-spi.round-trip.reopen.drop-preemption-reason",
+        "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+        "kernel.backend-spi.round-trip.reopen.drop-archive-source"
+      ],
       "requiredEvidence": []
     }
   ]

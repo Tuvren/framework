@@ -837,6 +837,7 @@ export const createKernelSyscallBindings = (
         );
         const wrappedBackend =
           config.mutant?.wrapBackend(openedBackend.backend, {
+            instance: state,
             substrate: state.storageLease.storage,
           }) ?? openedBackend.backend;
         state.attachBackend?.(wrappedBackend);
@@ -920,6 +921,7 @@ export const createKernelSyscallBindings = (
     const operationBackend =
       config.mutant?.wrapOperationBackend(faultBackend, {
         input,
+        instance: state,
         operation,
         substrate: state.storageLease?.storage,
       }) ?? faultBackend;
