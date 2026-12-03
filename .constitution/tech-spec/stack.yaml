@@ -13,7 +13,7 @@ bill_of_materials:
       version: 7.1.0-beta
   - name: ai
     role: library
-    version: "7.0.188"
+    version: "6.0.342"
     ecosystem: bun
     justification: "Baseline AI SDK Providers bridge, LanguageModelV3 / ProviderV3 surface only."
     radar: adopt
@@ -22,10 +22,10 @@ bill_of_materials:
       kind: repository
       ref: bun.lock
       date: 2026-12-02
-      version: "7.0.188"
+      version: "6.0.342"
   - name: "@ai-sdk/provider"
     role: library
-    version: "4.0.40"
+    version: "3.0.19"
     ecosystem: bun
     justification: Provider contract types consumed by the baseline bridge.
     radar: adopt
@@ -34,7 +34,7 @@ bill_of_materials:
       kind: repository
       ref: bun.lock
       date: 2026-12-02
-      version: "4.0.40"
+      version: "3.0.19"
   - name: "@ag-ui/core"
     role: library
     version: "1.0.5"
@@ -319,7 +319,7 @@ bill_of_materials:
     role: tooling
     version: "0.75.0"
     ecosystem: other
-    justification: Bazel-native Rust rules with crate_universe over Cargo.lock, pinned in MODULE.bazel (ADR-0073).
+    justification: "Bazel-native Rust rules with crate_universe over Cargo.lock, pinned in MODULE.bazel (ADR-0073)."
     radar: trial
     certainty: assumed
     assumption: "Adopted by ADR-0071, ADR-0072 or ADR-0073 and proven by SPK-KRT-OD005 or SPK-KRT-OD007 on this repository. The pin enters MODULE.bazel when the Bazel epic lands."
@@ -509,7 +509,7 @@ bill_of_materials:
       kind: repository
       ref: devenv.lock
       date: 2026-09-30
-      note: devenv.nix verifies the upstream binaries by platform-specific hashes. The binary version, packageManager and Bun type declarations agree.
+      note: "devenv.nix verifies the upstream binaries by platform-specific hashes. The binary version, packageManager and Bun type declarations agree."
   - name: buf
     role: tooling
     version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
@@ -536,7 +536,7 @@ bill_of_materials:
       note: "SemVer: 36.2 (libprotoc provisioned by devenv pkgs.protobuf)"
   - name: "@bufbuild/protoc-gen-es"
     role: tooling
-    version: 2.17.0
+    version: "2.17.0"
     ecosystem: bun
     justification: Buf invokes the Bun-locked local plugin for generated TypeScript bindings. The plugin and its generated binding runtime use the same version.
     radar: adopt
@@ -607,7 +607,7 @@ bill_of_materials:
       note: "SemVer: 17.12 (provisioned by devenv services.postgres)"
   - name: better-sqlite3
     role: library
-    version: "13.2.0"
+    version: "12.11.1"
     ecosystem: bun
     justification: Exact pin recorded in bun.lock for the supported persistence backend implementation.
     certainty: assumed

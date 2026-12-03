@@ -1,4 +1,14 @@
 entries:
+  - version: v0.50.6
+    date: 2026-12-02
+    changed:
+      - "stack.yaml: ai 7.0.188 -> 6.0.342 (from the lockfile)"
+      - "stack.yaml: @ai-sdk/provider 4.0.40 -> 3.0.19 (from the lockfile)"
+      - "stack.yaml: better-sqlite3 13.2.0 -> 12.11.1 (from the lockfile)"
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+    by: derive
   - version: v0.50.5
     date: 2026-12-02
     by: stage
