@@ -26,6 +26,13 @@ import type {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const BACKEND_SPI_CAPABILITY = "kernel.backend-spi";
+
+/** Profiles that require the backend SPI capability grade a control as killed only when every evaluated designated assertion fails. */
+export const requiresEveryDesignatedFailure = (profile: {
+  requiredCapabilities: readonly string[];
+}): boolean => profile.requiredCapabilities.includes(BACKEND_SPI_CAPABILITY);
+
 export type NegativeControlOutcome =
   | "equivalent"
   | "invalid"
@@ -178,13 +185,36 @@ export const describeControl = (control: ControlEntry) => ({
   mutantId: control.mutantId,
 });
 
+const gradeDesignatedFailures = (
+  everyDesignatedMustFail: boolean,
+  evaluated: readonly string[],
+  failures: readonly string[]
+): { outcome: "killed" | "survived"; reason?: string } => {
+  if (failures.length === 0) {
+    return {
+      outcome: "survived",
+      reason: "activated, but no designated assertion failed",
+    };
+  }
+  const unflipped = everyDesignatedMustFail
+    ? evaluated.filter((id) => !failures.includes(id))
+    : [];
+  return unflipped.length === 0
+    ? { outcome: "killed" }
+    : {
+        outcome: "survived",
+        reason: `designated assertions were evaluated but did not fail: ${unflipped.join(", ")}`,
+      };
+};
+
 /** Classifies one mutant run under ADR-0079 decision 3. */
 export const classifyMutantRun = (
   control: ControlEntry,
   run: HarnessRun,
   unsupportedReason?: string,
   profileAssertions?: readonly string[],
-  profileClaims?: readonly string[]
+  profileClaims?: readonly string[],
+  everyDesignatedMustFail = false
 ): Omit<MutantReport, "replay"> => {
   const activationCount = run.activations.reduce(
     (total, activation) => total + activation.activationCount,
@@ -349,10 +379,12 @@ export const classifyMutantRun = (
   if (!base.activated) {
     return nonActivation();
   }
-  if (base.designatedFailures.length > 0) {
-    return result("killed");
-  }
-  return result("survived", "activated, but no designated assertion failed");
+  const graded = gradeDesignatedFailures(
+    everyDesignatedMustFail,
+    base.designatedAssertionsEvaluated,
+    base.designatedFailures
+  );
+  return result(graded.outcome, graded.reason);
 };
 
 export const countMutantOutcomes = (report: NegativeControlReport): void => {

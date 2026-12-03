@@ -29,6 +29,7 @@ import {
   loadCertificationAuthorityInput,
 } from "../certification/schema-validation.ts";
 import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
+import { requiresEveryDesignatedFailure } from "../harness/core/negative-controls.ts";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.ts";
 import { runControlBatches } from "./control-batches.ts";
 import type { NegativeControlPortConfig } from "./negative-control-config.ts";
@@ -700,6 +701,58 @@ describe("mutant run classification", () => {
       classifyMutantRun(designated, run, undefined, [BETA], ["synthetic.claim"])
         .outcome
     ).toBe("survived");
+  });
+
+  test("a designated assertion that passes under its control survives only where every designated assertion must fail", () => {
+    const run = activatedRun([
+      failedCheck("alpha", "implementation"),
+      {
+        checkId: "synthetic.beta_check",
+        status: "pass",
+        assertionResults: [{ assertionId: BETA, status: "pass" }],
+      },
+    ]);
+    const designated = { ...control, designatedAssertions: [ALPHA, BETA] };
+    expect(classifyMutantRun(designated, run).outcome).toBe("killed");
+    expect(
+      classifyMutantRun(designated, run, undefined, undefined, undefined, false)
+        .outcome
+    ).toBe("killed");
+    const strict = classifyMutantRun(
+      designated,
+      run,
+      undefined,
+      undefined,
+      undefined,
+      true
+    );
+    expect(strict.outcome).toBe("survived");
+    expect(strict.reason).toContain(BETA);
+  });
+
+  test("a control whose every designated assertion fails is killed under the strict rule", () => {
+    const run = activatedRun([
+      failedCheck("alpha", "implementation"),
+      failedCheck("beta", "implementation"),
+    ]);
+    const designated = { ...control, designatedAssertions: [ALPHA, BETA] };
+    expect(
+      classifyMutantRun(designated, run, undefined, undefined, undefined, true)
+        .outcome
+    ).toBe("killed");
+  });
+
+  test("only profiles that require the backend SPI capability use the strict rule", () => {
+    expect(
+      requiresEveryDesignatedFailure({
+        requiredCapabilities: ["kernel.backend-spi", "kernel.reclamation"],
+      })
+    ).toBe(true);
+    expect(
+      requiresEveryDesignatedFailure({
+        requiredCapabilities: ["kernel.syscall", "kernel.protocol"],
+      })
+    ).toBe(false);
   });
 
   test("a mutant without a profile claim keeps its designated semantic kill", () => {

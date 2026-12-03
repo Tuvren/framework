@@ -26,6 +26,7 @@ import {
 } from "./claim-coverage.js";
 import { sha256HexDigest } from "./digest.js";
 import type { ConformanceCheckResult } from "./evidence.js";
+import { requiresEveryDesignatedFailure } from "./negative-controls.js";
 import type { CompiledConformancePlan } from "./plan.js";
 import type { CertificationProfile } from "./profile.js";
 
@@ -141,6 +142,7 @@ interface ControlExpectation {
   implementation: string;
   negativeControls: readonly string[];
   conditionalAssertions: readonly string[];
+  everyDesignatedMustFail?: boolean;
   semanticAssertions: readonly string[];
   scopedControls: readonly string[];
   profile: string;
@@ -188,6 +190,10 @@ const validMutants = (
       mutant.kind === "implementation"
         ? Array.isArray(mutant.designatedFailures) &&
           Array.isArray(evaluated) &&
+          (expected.everyDesignatedMustFail !== true ||
+            evaluated.every((id: unknown) =>
+              (mutant.designatedFailures as unknown[]).includes(id)
+            )) &&
           mutant.designatedFailures.some(
             (id: unknown) =>
               typeof id === "string" &&
@@ -384,6 +390,7 @@ export const linkCertificateControlRun = async (
       negativeControls: profile.negativeControls,
       scopedControls: await report.readScopedControls(profile),
       conditionalAssertions: groups.flat().filter((id) => applied.has(id)),
+      everyDesignatedMustFail: requiresEveryDesignatedFailure(profile),
       publishedTestkit: report.publishedTestkit,
       semanticAssertions: profileSemanticAssertions(profile.claimIds, plans),
       profile: profile.profileId,

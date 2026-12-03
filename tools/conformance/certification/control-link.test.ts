@@ -111,6 +111,33 @@ test("only the matching implementation's report and kills satisfy its link", asy
   expect(await matchesControlRun(duplicate, expected)).toBeUndefined();
 });
 
+test("a report with an evaluated designated assertion that did not fail links only when the profile does not require every designated failure", async () => {
+  const partial = report(typescript.adapter);
+  for (const mutant of partial.mutants) {
+    mutant.designatedAssertionsEvaluated = ["detector", "second"];
+  }
+  const data = await document([partial, report(rust.adapter)]);
+  expect(await matchesControlRun(data, expected)).toBe(data.controlRun.id);
+  expect(
+    await matchesControlRun(data, {
+      ...expected,
+      everyDesignatedMustFail: true,
+    })
+  ).toBeUndefined();
+  const full = report(typescript.adapter);
+  for (const mutant of full.mutants) {
+    mutant.designatedAssertionsEvaluated = ["detector", "second"];
+    mutant.designatedFailures = ["detector", "second"];
+  }
+  const complete = await document([full, report(rust.adapter)]);
+  expect(
+    await matchesControlRun(complete, {
+      ...expected,
+      everyDesignatedMustFail: true,
+    })
+  ).toBe(complete.controlRun.id);
+});
+
 test("per-implementation control runs select only their own report", async () => {
   const tsReport = report(typescript.adapter);
   const rustReport = report(rust.adapter, ["killed", "unsupported"]);

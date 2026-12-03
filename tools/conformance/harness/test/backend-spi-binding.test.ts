@@ -508,6 +508,54 @@ test("optional members are validated on the first SPI dispatch, not for syscall-
   }
 });
 
+test("a transient failure of the member validation is retried while a configuration failure is kept", async () => {
+  const transient = new Error("connection reset");
+  let failuresLeft = 1;
+  const flaky = await createSpiFixture((base) => ({
+    ...base,
+    open: async (storage, options) => {
+      const opened = await base.open(storage, options);
+      return {
+        ...opened,
+        backend: decorateBackend(opened.backend, {
+          transact: async (work) => {
+            if (failuresLeft > 0) {
+              failuresLeft -= 1;
+              throw transient;
+            }
+            return await opened.backend.transact(work);
+          },
+        }),
+      };
+    },
+  }));
+  const counter = { transactions: 0 };
+  const misconfigured = await createSpiFixture((base) =>
+    countTransactions(
+      omitOptionalMembers(base, [CORE_SPI, TRANSACTION_CLOCK]),
+      counter
+    )
+  );
+  try {
+    await rejects(flaky.dispatch("backend.health"), transient);
+    const retried = await flaky.dispatch("backend.health");
+    expect(retried.kind).toBe("result");
+    await rejects(
+      misconfigured.dispatch("backend.health"),
+      KernelBindingConfigurationError
+    );
+    const afterFirst = counter.transactions;
+    await rejects(
+      misconfigured.dispatch("backend.health"),
+      KernelBindingConfigurationError
+    );
+    expect(counter.transactions).toBe(afterFirst);
+  } finally {
+    await flaky.destroy();
+    await misconfigured.destroy();
+  }
+});
+
 test("teardown bounds a substrate close that hangs after a blocked probe", async () => {
   const teardown: string[] = [];
   const { promise: neverSettles } = Promise.withResolvers<never>();
