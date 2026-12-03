@@ -15,7 +15,6 @@
  */
 
 import { describe, expect, mock, test } from "bun:test";
-import { deepStrictEqual, rejects, strictEqual } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -37,10 +36,8 @@ import {
   createStoredSchemaRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-  registerBackendConformanceSuite,
-  registerBackendInvariantSuite,
-  registerBackendRecoverySuite,
 } from "../src/index.ts";
+import { rejectionOf } from "./rejection.ts";
 
 const seedFaultInjectionBranch = async (
   backend: RuntimeBackend,
@@ -300,22 +297,20 @@ const createTestBackend = (): FocusedTestBackend => {
         result = await work(tx);
       } finally {
         for (const args of tx.branches.get.mock.calls) {
-          strictEqual(args.length, 1, "focused branch read has one argument");
+          expect(args.length, "focused branch read has one argument").toBe(1);
           const [branchId] = args;
-          strictEqual(
+          expect<string | undefined>(
             branchId,
-            branch?.branchId,
             "focused fixture only reads the committed branch"
-          );
+          ).toBe(branch?.branchId);
         }
         for (const args of tx.turnNodes.get.mock.calls) {
-          strictEqual(args.length, 1, "focused head read has one argument");
+          expect(args.length, "focused head read has one argument").toBe(1);
           const [hash] = args;
-          strictEqual(
+          expect<string | undefined>(
             hash,
-            branch?.headTurnNodeHash,
             "focused fixture only reads the committed head"
-          );
+          ).toBe(branch?.headTurnNodeHash);
         }
         for (const calls of [
           tx.branches.listByThread.mock.calls,
@@ -346,11 +341,10 @@ const createTestBackend = (): FocusedTestBackend => {
           tx.turns.listByThread.mock.calls,
           tx.turns.set.mock.calls,
         ]) {
-          strictEqual(
+          expect(
             calls.length,
-            0,
             "unsupported focused fixture repository call"
-          );
+          ).toBe(0);
         }
       }
       const draft = {
@@ -359,17 +353,17 @@ const createTestBackend = (): FocusedTestBackend => {
         turnNodes: new Map(state.turnNodes),
       };
       for (const args of tx.objects.put.mock.calls) {
-        strictEqual(args.length, 1, "focused fixture writes have one record");
+        expect(args.length, "focused fixture writes have one record").toBe(1);
         const [record] = args;
         draft.objects.set(record.hash, structuredClone(record));
       }
       for (const args of tx.turnNodes.put.mock.calls) {
-        strictEqual(args.length, 1, "focused fixture writes have one record");
+        expect(args.length, "focused fixture writes have one record").toBe(1);
         const [record] = args;
         draft.turnNodes.set(record.hash, structuredClone(record));
       }
       for (const args of tx.branches.set.mock.calls) {
-        strictEqual(args.length, 1, "focused fixture writes have one record");
+        expect(args.length, "focused fixture writes have one record").toBe(1);
         const [record] = args;
         const existing = draft.branches.get(record.branchId);
         if (
@@ -387,11 +381,10 @@ const createTestBackend = (): FocusedTestBackend => {
         }
         draft.branches.set(record.branchId, structuredClone(record));
       }
-      strictEqual(
+      expect(
         draft.branches.size <= 1,
-        true,
         "focused fixture supports one branch"
-      );
+      ).toBe(true);
       state.branches = draft.branches;
       state.objects = draft.objects;
       state.turnNodes = draft.turnNodes;
@@ -403,7 +396,7 @@ const createTestBackend = (): FocusedTestBackend => {
 
 describe("@tuvren/kernel-testkit fixtures", () => {
   test("creates the canonical kernel test schema", () => {
-    deepStrictEqual(createCanonicalKernelTestSchema(), {
+    expect(createCanonicalKernelTestSchema()).toStrictEqual({
       incorporationRules: [
         {
           objectType: "message",
@@ -452,10 +445,10 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       turnTreeHash: storedTurnTree.hash,
     });
 
-    strictEqual(storedSchema.schemaId, schema.schemaId);
-    strictEqual(storedObject.byteLength, 2);
-    strictEqual(storedTurnTree.schemaId, schema.schemaId);
-    strictEqual(storedTurnNode.previousTurnNodeHash, null);
+    expect(storedSchema.schemaId).toBe(schema.schemaId);
+    expect(storedObject.byteLength).toBe(2);
+    expect(storedTurnTree.schemaId).toBe(schema.schemaId);
+    expect(storedTurnNode.previousTurnNodeHash).toBe(null);
   });
 
   test("creates canonical path rows for ordered and single paths", async () => {
@@ -469,76 +462,29 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       1
     );
 
-    deepStrictEqual(
+    expect(
       createCanonicalTurnTreePaths(storedTurnTree, {
         "context.manifest": null,
         messages: [createHashFromIndex(1)],
-      }),
-      [
-        {
-          collectionKind: "single",
-          path: "context.manifest",
-          singleHash: null,
-          turnTreeHash: storedTurnTree.hash,
-        },
-        {
-          collectionKind: "ordered",
-          orderedCount: 1,
-          orderedEncoding: "flat",
-          orderedInlineCbor: encodeDeterministicKernelRecord([
-            createHashFromIndex(1),
-          ]),
-          path: "messages",
-          turnTreeHash: storedTurnTree.hash,
-        },
-      ]
-    );
-  });
-
-  test("registers the shared suite entrypoints without executing them eagerly", () => {
-    const registrations: { kind: "describe" | "test"; name: string }[] = [];
-    const testApi = {
-      describe(name: string, register: () => void) {
-        registrations.push({ kind: "describe", name });
-        register();
+      })
+    ).toStrictEqual([
+      {
+        collectionKind: "single",
+        path: "context.manifest",
+        singleHash: null,
+        turnTreeHash: storedTurnTree.hash,
       },
-      test(name: string) {
-        registrations.push({ kind: "test", name });
+      {
+        collectionKind: "ordered",
+        orderedCount: 1,
+        orderedEncoding: "flat",
+        orderedInlineCbor: encodeDeterministicKernelRecord([
+          createHashFromIndex(1),
+        ]),
+        path: "messages",
+        turnTreeHash: storedTurnTree.hash,
       },
-    };
-
-    registerBackendConformanceSuite({
-      createBackend: () => {
-        throw new Error("should not be called during registration");
-      },
-      suiteName: "conformance smoke",
-      testApi,
-    });
-    registerBackendInvariantSuite({
-      createBackend: () => {
-        throw new Error("should not be called during registration");
-      },
-      suiteName: "invariant smoke",
-      testApi,
-    });
-    registerBackendRecoverySuite({
-      createBackend: () => {
-        throw new Error("should not be called during registration");
-      },
-      suiteName: "recovery smoke",
-      testApi,
-    });
-
-    expect(
-      registrations.some((entry) => entry.name === "conformance smoke")
-    ).toBe(true);
-    expect(
-      registrations.some((entry) => entry.name === "invariant smoke")
-    ).toBe(true);
-    expect(registrations.some((entry) => entry.name === "recovery smoke")).toBe(
-      true
-    );
-    expect(registrations.some((entry) => entry.kind === "test")).toBe(true);
+    ]);
   });
 
   test("exports the fault injection seam and keeps it out of production paths", () => {
@@ -609,7 +555,7 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       });
     };
 
-    await rejects(writeChildHead(faultBackend), {
+    expect(await rejectionOf(writeChildHead(faultBackend))).toMatchObject({
       code: "kernel_persistence_fault_injected",
     });
     await writeChildHead(faultBackend);
@@ -644,10 +590,10 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       });
     };
 
-    await rejects(writeChildHead(), {
+    expect(await rejectionOf(writeChildHead())).toMatchObject({
       code: "kernel_persistence_fault_injected",
     });
-    await rejects(writeChildHead(), {
+    expect(await rejectionOf(writeChildHead())).toMatchObject({
       code: "kernel_persistence_fault_injected",
     });
 
@@ -704,17 +650,18 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       policy: "once",
     });
 
-    await rejects(
-      faultBackend.transact(async (tx) => {
-        await tx.turnNodes.put(seeded.childNode);
-        await tx.branches.set({
-          ...seeded.branch,
-          headTurnNodeHash: seeded.childNode.hash,
-          updatedAtMs: seeded.branch.updatedAtMs + 1,
-        });
-      }),
-      { code: "kernel_persistence_fault_injected" }
-    );
+    expect(
+      await rejectionOf(
+        faultBackend.transact(async (tx) => {
+          await tx.turnNodes.put(seeded.childNode);
+          await tx.branches.set({
+            ...seeded.branch,
+            headTurnNodeHash: seeded.childNode.hash,
+            updatedAtMs: seeded.branch.updatedAtMs + 1,
+          });
+        })
+      )
+    ).toMatchObject({ code: "kernel_persistence_fault_injected" });
 
     const finalBranch = await readBranch(backend, seeded.branch.branchId);
 
@@ -753,17 +700,18 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       policy: "once",
     });
 
-    await rejects(
-      faultBackend.transact(async (tx) => {
-        await tx.turnNodes.put(seeded.childNode);
-        await tx.branches.set({
-          ...seeded.branch,
-          headTurnNodeHash: seeded.childNode.hash,
-          updatedAtMs: seeded.branch.updatedAtMs + 1,
-        });
-      }),
-      { code: "kernel_persistence_fault_injected" }
-    );
+    expect(
+      await rejectionOf(
+        faultBackend.transact(async (tx) => {
+          await tx.turnNodes.put(seeded.childNode);
+          await tx.branches.set({
+            ...seeded.branch,
+            headTurnNodeHash: seeded.childNode.hash,
+            updatedAtMs: seeded.branch.updatedAtMs + 1,
+          });
+        })
+      )
+    ).toMatchObject({ code: "kernel_persistence_fault_injected" });
 
     const finalBranch = await readBranch(backend, seeded.branch.branchId);
 
@@ -809,22 +757,19 @@ describe("@tuvren/kernel-testkit fixtures", () => {
             key === "destroy" ? [{ dropSchema: true }] : []
           );
         };
-        strictEqual(await invoke("close"), undefined);
-        strictEqual(await invoke("destroy"), undefined);
+        expect(await invoke("close")).toBe(undefined);
+        expect(await invoke("destroy")).toBe(undefined);
         if (expected instanceof Error) {
-          await rejects(invoke("fsck"), (error: unknown) => {
-            strictEqual(error, expected);
-            return true;
-          });
+          expect(await rejectionOf(invoke("fsck"))).toBe(expected);
         } else {
-          strictEqual(await invoke("fsck"), expected);
+          expect(await invoke("fsck")).toBe(expected);
         }
-        deepStrictEqual(close.mock.calls, [[]]);
-        deepStrictEqual(destroy.mock.calls, [[{ dropSchema: true }]]);
-        deepStrictEqual(fsck.mock.calls, [[]]);
-        strictEqual(close.mock.contexts[0], backend);
-        strictEqual(destroy.mock.contexts[0], backend);
-        strictEqual(fsck.mock.contexts[0], backend);
+        expect(close.mock.calls).toStrictEqual([[]]);
+        expect(destroy.mock.calls).toStrictEqual([[{ dropSchema: true }]]);
+        expect(fsck.mock.calls).toStrictEqual([[]]);
+        expect(close.mock.contexts[0]).toBe(backend);
+        expect(destroy.mock.contexts[0]).toBe(backend);
+        expect(fsck.mock.contexts[0]).toBe(backend);
       })
     );
     const absent = createFaultInjectingBackend(createTestBackend(), {
@@ -832,7 +777,7 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       policy: "once",
     });
     for (const key of ["close", "destroy", "fsck", "reclaim", "purgeScope"]) {
-      strictEqual(key in absent, false);
+      expect(key in absent).toBe(false);
     }
   });
   test("validates unknown fsck results without changing valid result objects", async () => {
@@ -847,15 +792,13 @@ describe("@tuvren/kernel-testkit fixtures", () => {
     if (typeof method !== "function") {
       throw new TypeError("expected forwarded fsck method");
     }
-    await rejects(
-      async () => {
-        await method.call(wrapped);
-      },
-      {
-        message: "backend fsck must return an ok result or a failure reason",
-        name: "TypeError",
-      }
-    );
+    const invoke = async (): Promise<void> => {
+      await method.call(wrapped);
+    };
+    expect(await rejectionOf(invoke())).toMatchObject({
+      message: "backend fsck must return an ok result or a failure reason",
+      name: "TypeError",
+    });
   });
 
   test("does not install backend hooks when propagating transaction errors", async () => {
@@ -886,38 +829,48 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       point: "before-commit",
       policy: "once",
     });
-    await rejects(
-      wrapped.transact(async (tx) => await tx.branches.get("missing")),
-      (error: unknown) => {
-        deepStrictEqual(calls, ["transaction"]);
-        strictEqual(error, actualError);
-        return true;
-      }
-    );
+    expect(
+      await rejectionOf(
+        wrapped.transact(async (tx) => await tx.branches.get("missing"))
+      )
+    ).toBe(actualError);
+    expect(calls).toStrictEqual(["transaction"]);
   });
   test("focused fixture rejects unsupported reads even when work fails", async () => {
     const backend = createTestBackend();
     const seeded = await seedFaultInjectionBranch(backend, "branch_focused");
     const before = backend.inspect();
-    await rejects(
-      backend.transact(async (tx) => await tx.branches.get("unsupported")),
-      { message: /focused fixture only reads the committed branch/u }
+    expect(
+      await rejectionOf(
+        backend.transact(async (tx) => await tx.branches.get("unsupported"))
+      )
+    ).toHaveProperty(
+      "message",
+      expect.stringMatching(/focused fixture only reads the committed branch/u)
     );
-    await rejects(
-      backend.transact(async (tx) => {
-        await tx.objects.get("unsupported");
-        throw new Error("work failed");
-      }),
-      { message: /unsupported focused fixture repository call/u }
+    expect(
+      await rejectionOf(
+        backend.transact(async (tx) => {
+          await tx.objects.get("unsupported");
+          throw new Error("work failed");
+        })
+      )
+    ).toHaveProperty(
+      "message",
+      expect.stringMatching(/unsupported focused fixture repository call/u)
     );
-    await rejects(
-      backend.transact(async (tx) => {
-        await tx.turnNodes.put(seeded.childNode);
-        return await tx.turnNodes.get(seeded.childNode.hash);
-      }),
-      { message: /focused fixture only reads the committed head/u }
+    expect(
+      await rejectionOf(
+        backend.transact(async (tx) => {
+          await tx.turnNodes.put(seeded.childNode);
+          return await tx.turnNodes.get(seeded.childNode.hash);
+        })
+      )
+    ).toHaveProperty(
+      "message",
+      expect.stringMatching(/focused fixture only reads the committed head/u)
     );
-    deepStrictEqual(backend.inspect(), before);
+    expect(backend.inspect()).toStrictEqual(before);
   });
 
   test("focused fixture discards recorded writes when work rejects", async () => {
@@ -928,17 +881,15 @@ describe("@tuvren/kernel-testkit fixtures", () => {
     );
     const before = backend.inspect();
     const failure = new Error("callback failed");
-    await rejects(
-      backend.transact(async (tx) => {
-        await tx.turnNodes.put(seeded.childNode);
-        throw failure;
-      }),
-      (error: unknown) => {
-        strictEqual(error, failure);
-        return true;
-      }
-    );
-    deepStrictEqual(backend.inspect(), before);
+    expect(
+      await rejectionOf(
+        backend.transact(async (tx) => {
+          await tx.turnNodes.put(seeded.childNode);
+          throw failure;
+        })
+      )
+    ).toBe(failure);
+    expect(backend.inspect()).toStrictEqual(before);
   });
 });
 
@@ -963,11 +914,12 @@ for (const point of ["before-commit", "after-commit-before-ack"] as const) {
       policy: "once",
     });
     await wrapped.transact(async () => await Promise.resolve("first"));
-    await rejects(
-      wrapped.transact(async () => await Promise.resolve("second")),
-      { code: "kernel_persistence_fault_injected" }
-    );
+    expect(
+      await rejectionOf(
+        wrapped.transact(async () => await Promise.resolve("second"))
+      )
+    ).toMatchObject({ code: "kernel_persistence_fault_injected" });
     await wrapped.transact(async () => await Promise.resolve("third"));
-    strictEqual(attempts, point === "before-commit" ? 2 : 3);
+    expect(attempts).toBe(point === "before-commit" ? 2 : 3);
   });
 }

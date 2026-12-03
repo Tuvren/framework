@@ -15,7 +15,6 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { deepStrictEqual, rejects } from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +39,7 @@ import {
   listKernelMutants,
   selectKernelMutant,
 } from "../src/index.ts";
+import { rejectionOf } from "./rejection.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const MANIFEST_PATH = "spec/conformance/kernel/negative-controls.json";
@@ -908,13 +908,17 @@ for (const change of ["finish", "rollback", "retry"] as const) {
       });
       expected = finished;
     } else if (change === "rollback") {
-      await rejects(
-        wrapped.transact(async (tx) => {
-          await tx.runs.set({ ...original, executionOwnerId: "aborted-owner" });
-          throw new Error("rollback");
-        }),
-        { message: "rollback" }
-      );
+      expect(
+        await rejectionOf(
+          wrapped.transact(async (tx) => {
+            await tx.runs.set({
+              ...original,
+              executionOwnerId: "aborted-owner",
+            });
+            throw new Error("rollback");
+          })
+        )
+      ).toMatchObject({ message: "rollback" });
     } else {
       retry = true;
       let attempt = 0;
@@ -924,16 +928,15 @@ for (const change of ["finish", "rollback", "retry"] as const) {
           await tx.runs.set({ ...original, executionOwnerId: "aborted-owner" });
           throw new Error("retry");
         }
-        deepStrictEqual(await tx.runs.get(original.runId), original);
+        expect(await tx.runs.get(original.runId)).toStrictEqual(original);
       });
     }
     await wrapped.transact(async (tx) => {
-      deepStrictEqual(
-        await tx.runs.listExpired(101),
+      expect(await tx.runs.listExpired(101)).toStrictEqual(
         expected.status === "running" ? [expected] : []
       );
-      deepStrictEqual(await tx.runs.get(original.runId), expected);
-      deepStrictEqual(await tx.runs.listByBranch(original.branchId), [
+      expect(await tx.runs.get(original.runId)).toStrictEqual(expected);
+      expect(await tx.runs.listByBranch(original.branchId)).toStrictEqual([
         expected,
       ]);
     });
