@@ -5,7 +5,6 @@ import type {
   StoredTurnTreePath,
 } from "@tuvren/kernel-protocol";
 
-import { isBackendRollbackRequest } from "./kernel-binding-backend-transactions.js";
 import {
   decorateBackend,
   decorateTransactions,
@@ -14,6 +13,8 @@ import type {
   KernelMutantActivate,
   KernelMutantDefinition,
 } from "./kernel-mutant-types.js";
+
+const ORDERED_PATH_CHUNK_THRESHOLD = 32;
 
 type BackendMutation = (
   backend: RuntimeBackend,
@@ -132,9 +133,6 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
           try {
             return { value: await work(tx) };
           } catch (error: unknown) {
-            if (!isBackendRollbackRequest(error)) {
-              throw error;
-            }
             activate();
             return { rollback: error };
           }
@@ -469,6 +467,50 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
       },
     }));
   }),
+  transactionMutant("leave-running-run-staging", (tx, activate) => ({
+    ...tx,
+    stagedResults: {
+      ...tx.stagedResults,
+      clearRun: async (id) => {
+        const run = await tx.runs.get(id);
+        if (run?.status === "running") {
+          activate();
+          return;
+        }
+        await tx.stagedResults.clearRun(id);
+      },
+    },
+  })),
+  backendMutant("reclaim-reachable-objects", (backend, activate) => {
+    let swept = false;
+    const reclaim = backend.reclaim?.bind(backend);
+    return decorateTransactions(
+      backend,
+      (tx) => ({
+        ...tx,
+        objects: {
+          ...tx.objects,
+          get: async (hash) => {
+            const record = await tx.objects.get(hash);
+            if (!swept || record === null) {
+              return record;
+            }
+            activate();
+            return null;
+          },
+        },
+      }),
+      reclaim === undefined
+        ? {}
+        : {
+            reclaim: async (options) => {
+              const summary = await reclaim(options);
+              swept = true;
+              return summary;
+            },
+          }
+    );
+  }),
   transactionMutant("deduplicate-invalid-path-batch", (tx, activate) => ({
     ...tx,
     turnTreePaths: {
@@ -510,10 +552,6 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
         if (run?.status !== "failed") {
           return run;
         }
-        const branches = await tx.branches.get(run.branchId);
-        if (branches?.updatedAtMs !== run.updatedAtMs) {
-          return run;
-        }
         activate();
         return { ...run, status: "running" };
       },
@@ -530,7 +568,7 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
           if (
             record.collectionKind !== "ordered" ||
             record.orderedEncoding !== "chunked" ||
-            record.orderedCount !== 1
+            record.orderedCount > ORDERED_PATH_CHUNK_THRESHOLD
           ) {
             return record;
           }

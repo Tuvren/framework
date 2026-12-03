@@ -213,6 +213,11 @@ export const BACKEND_SPI_INVARIANT_MUTANTS: readonly KernelMutantDefinition[] =
       "active_run_branch_head_mismatch"
     ),
     invariantMutant(
+      "ignore-multiple-active-runs-rejection",
+      "transaction.commit",
+      "multiple_active_runs"
+    ),
+    invariantMutant(
       "ignore-stage-only-running-runs-rejection",
       "stagedResults.set",
       "staged_result_run_not_running"

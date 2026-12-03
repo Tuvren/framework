@@ -1333,6 +1333,536 @@
         "path": "messages",
         "turnTreeHash": "61551341d2b41c139c1a9d01f19b27036bf61d301b59b170e12fe7587e8c5c4f"
       }
+    ],
+    "twinCrossHeadBranch": {
+      "branchId": "branch_cross_head",
+      "createdAtMs": 9,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_branch_a",
+      "updatedAtMs": 9
+    },
+    "twinCrossArchiveBranch": {
+      "branchId": "branch_cross_archive",
+      "createdAtMs": 10,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_branch_a",
+      "updatedAtMs": 10
+    },
+    "twinThreadRootSchema": {
+      "createdAtMs": 5,
+      "rootTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "schemaId": "schema_main",
+      "threadId": "thread_schema_mismatch"
+    },
+    "isolatedNodeIdentity": {
+      "consumedStagedResultsCbor": {
+        "$bytes": "80"
+      },
+      "createdAtMs": 5,
+      "eventHash": null,
+      "hash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "previousTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "schemaId": "schema_main",
+      "turnTreeHash": "09db4db1da2f6f506f8480b42bb9207d3e02eab4e8cbad48606b42751221d768"
+    },
+    "isolatedTurnBranch": {
+      "branchId": "branch_b",
+      "createdAtMs": 10,
+      "headTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
+      "parentTurnId": "turn_a",
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_a",
+      "turnId": "turn_mismatch",
+      "updatedAtMs": 10
+    },
+    "twinTurnBranch": {
+      "branchId": "branch_a",
+      "createdAtMs": 10,
+      "headTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
+      "parentTurnId": "turn_a",
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_a",
+      "turnId": "turn_mismatch",
+      "updatedAtMs": 10
+    },
+    "twinRunBranch": {
+      "branchId": "branch_a",
+      "createdAtMs": 11,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_mismatch",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646e746f6f6c5f657865637574696f6e6b7369646545666665637473f56d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_a",
+      "updatedAtMs": 11
+    },
+    "isolatedInitialStatusRun": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 10,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 1,
+      "runId": "run_stale_head",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "completed",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 10
+    },
+    "twinInitialStatusRun": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 10,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 1,
+      "runId": "run_stale_head",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 10
+    },
+    "isolatedInitialStatusRunCase2": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 17,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 1,
+      "runId": "run_created_completed",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "completed",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 17
+    },
+    "twinInitialStatusRunCase2": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 17,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 1,
+      "runId": "run_created_completed",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 17
+    },
+    "twinRunSchema": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 11,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_schema_mismatch",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646e746f6f6c5f657865637574696f6e6b7369646545666665637473f56d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 11
+    },
+    "twinRunStartHead": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 12,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_start_not_branch_head",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 12
+    },
+    "isolatedRunStartHeadCase2": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 13,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_created_nodes_subset",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 13
+    },
+    "twinRunStartHeadCase2": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 13,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_created_nodes_subset",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 13
+    },
+    "isolatedRunStartHeadCase3": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 15,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_active_a",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 15
+    },
+    "twinRunStartHeadCase3": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 15,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_active_a",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 15
+    },
+    "twinRunCreatedLineage": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 14,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_created_nodes_include_start",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 14
+    },
+    "activeRunFirst": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 10,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_active_first",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 10
+    },
+    "activeRunSecond": {
+      "branchId": "branch_run_invariants",
+      "createdAtMs": 11,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_active_second",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_run_invariants",
+      "updatedAtMs": 11
+    },
+    "twinActiveRunBranch": {
+      "branchId": "branch_active_run_alignment",
+      "createdAtMs": 6,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_active_run_alignment",
+      "updatedAtMs": 9
+    },
+    "twinActiveRunTurn": {
+      "branchId": "branch_active_run_alignment",
+      "createdAtMs": 7,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "parentTurnId": null,
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_active_run_alignment",
+      "turnId": "turn_active_run_alignment",
+      "updatedAtMs": 9
+    },
+    "twinStagingRun": {
+      "branchId": "branch_staging_status",
+      "createdAtMs": 11,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 0,
+      "runId": "run_staging_twin",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "81a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_staging_status",
+      "updatedAtMs": 11
+    },
+    "twinStagedResult": {
+      "createdAtMs": 12,
+      "objectHash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+      "objectType": "message",
+      "runId": "run_staging_twin",
+      "status": "completed",
+      "taskId": "task_twin"
+    },
+    "twinTurnParentRequired": {
+      "branchId": "branch_parent_links_main",
+      "createdAtMs": 13,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "parentTurnId": "turn_parent_first",
+      "startTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
+      "threadId": "thread_parent_links",
+      "turnId": "turn_null_parent_ambiguous",
+      "updatedAtMs": 13
+    },
+    "twinTurnParentExists": {
+      "branchId": "branch_parent_links_main",
+      "createdAtMs": 13,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "parentTurnId": "turn_parent_first",
+      "startTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
+      "threadId": "thread_parent_links",
+      "turnId": "turn_bad_parent",
+      "updatedAtMs": 13
+    },
+    "twinTurnParentPredecessor": {
+      "branchId": "branch_parent_links_main",
+      "createdAtMs": 15,
+      "headTurnNodeHash": "45937cadf94d9bc13842fbaaa3d958a57630c9b4e8396d71a586690dcd12f6e2",
+      "parentTurnId": "turn_parent_second",
+      "startTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "threadId": "thread_parent_links",
+      "turnId": "turn_parent_stale",
+      "updatedAtMs": 15
+    },
+    "isolatedBranchRegress": {
+      "branchId": "branch_updated_at",
+      "createdAtMs": 6,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_updated_at",
+      "updatedAtMs": 9
+    },
+    "twinBranchAdvance": {
+      "branchId": "branch_updated_at",
+      "createdAtMs": 6,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_updated_at",
+      "updatedAtMs": 11
+    },
+    "isolatedTurnRegress": {
+      "branchId": "branch_updated_at",
+      "createdAtMs": 7,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "parentTurnId": null,
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_updated_at",
+      "turnId": "turn_updated_at",
+      "updatedAtMs": 9
+    },
+    "twinTurnAdvance": {
+      "branchId": "branch_updated_at",
+      "createdAtMs": 7,
+      "headTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "parentTurnId": null,
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "threadId": "thread_updated_at",
+      "turnId": "turn_updated_at",
+      "updatedAtMs": 11
+    },
+    "twinRunAdvance": {
+      "branchId": "branch_updated_at",
+      "createdAtMs": 8,
+      "createdTurnNodesCbor": {
+        "$bytes": "80"
+      },
+      "currentStepIndex": 1,
+      "runId": "run_updated_at",
+      "schemaId": "schema_main",
+      "startTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "status": "running",
+      "stepSequenceCbor": {
+        "$bytes": "82a36269646a6d6f64656c5f63616c6c6b7369646545666665637473f46d64657465726d696e6973746963f4a36269646e746f6f6c5f657865637574696f6e6b7369646545666665637473f56d64657465726d696e6973746963f4"
+      },
+      "turnId": "turn_updated_at",
+      "updatedAtMs": 11
+    },
+    "twinGenesisThread": {
+      "createdAtMs": 9,
+      "rootTurnNodeHash": "33a65e4a8c0b6b847a9a6658946cd2febe5372e4e926e6627bfc9d8ac2d76db9",
+      "schemaId": "schema_main",
+      "threadId": "thread_non_genesis_root"
+    },
+    "twinConsumedNode": {
+      "consumedStagedResultsCbor": {
+        "$bytes": "81a56673746174757369636f6d706c65746564667461736b4964737461736b5f6d697373696e675f6f626a6563746974696d657374616d70036a6f626a656374486173687840346266353132326633343435353463353362646532656262386364326237653364313630306164363331633338356135643763636532336337373835343539616a6f626a65637454797065676d657373616765"
+      },
+      "createdAtMs": 4,
+      "eventHash": null,
+      "hash": "a7e88e3e5b00dbfd62002ea53d1b73c1a02a847254b428f3538db84f0d17b9d3",
+      "previousTurnNodeHash": null,
+      "schemaId": "schema_main",
+      "turnTreeHash": "09db4db1da2f6f506f8480b42bb9207d3e02eab4e8cbad48606b42751221d768"
+    },
+    "twinAgreeingPaths": [
+      {
+        "collectionKind": "ordered",
+        "orderedCount": 1,
+        "orderedEncoding": "flat",
+        "orderedInlineCbor": {
+          "$bytes": "81784030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303061"
+        },
+        "path": "messages",
+        "turnTreeHash": "6987dff7b5a45815ec351e46c179ad07b2e534855536ec8058dcc1a805ba1f20"
+      },
+      {
+        "collectionKind": "single",
+        "path": "context.manifest",
+        "singleHash": null,
+        "turnTreeHash": "6987dff7b5a45815ec351e46c179ad07b2e534855536ec8058dcc1a805ba1f20"
+      }
+    ],
+    "twinFlatPath": [
+      {
+        "collectionKind": "ordered",
+        "orderedCount": 1,
+        "orderedEncoding": "flat",
+        "path": "messages",
+        "turnTreeHash": "61551341d2b41c139c1a9d01f19b27036bf61d301b59b170e12fe7587e8c5c4f",
+        "orderedInlineCbor": {
+          "$bytes": "81784066373432623936356631353663313033373462633233616561393665336138616666386661636436666330373964656665616133303231396164383666323131"
+        }
+      }
+    ],
+    "twinArchiveHead": {
+      "archivedFromBranchId": "branch_archive_provenance",
+      "branchId": "branch_forged_archive",
+      "createdAtMs": 8,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "threadId": "thread_archive_provenance",
+      "updatedAtMs": 8
+    },
+    "twinArchiveDoubleWriteA": {
+      "archivedFromBranchId": "branch_archive_provenance",
+      "branchId": "branch_forged_archive_double_write",
+      "createdAtMs": 10,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "threadId": "thread_archive_provenance",
+      "updatedAtMs": 10
+    },
+    "twinArchiveDoubleWriteB": {
+      "archivedFromBranchId": "branch_archive_provenance",
+      "branchId": "branch_forged_archive_double_write",
+      "createdAtMs": 10,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "threadId": "thread_archive_provenance",
+      "updatedAtMs": 11
+    },
+    "twinRewindArchive": {
+      "archivedFromBranchId": "branch_archive_provenance",
+      "branchId": "branch_rewind_archive",
+      "createdAtMs": 9,
+      "headTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
+      "threadId": "thread_archive_provenance",
+      "updatedAtMs": 9
+    },
+    "twinDirectionArchive": {
+      "branchId": "branch_direction_archive",
+      "createdAtMs": 9,
+      "headTurnNodeHash": "1f385ba5ada41d4c43104d2ac3e6e2a01602555187eeb0566f22c0567ca7a526",
+      "threadId": "thread_branch_direction",
+      "updatedAtMs": 9,
+      "archivedFromBranchId": "branch_branch_direction"
+    },
+    "twinForwardMove": {
+      "branchId": "branch_branch_direction",
+      "createdAtMs": 8,
+      "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
+      "threadId": "thread_branch_direction",
+      "updatedAtMs": 10
+    },
+    "isolatedDuplicatePathBatch": [
+      {
+        "collectionKind": "single",
+        "path": "context.manifest",
+        "singleHash": null,
+        "turnTreeHash": "09db4db1da2f6f506f8480b42bb9207d3e02eab4e8cbad48606b42751221d768"
+      },
+      {
+        "collectionKind": "ordered",
+        "orderedCount": 0,
+        "orderedEncoding": "flat",
+        "orderedInlineCbor": {
+          "$bytes": "80"
+        },
+        "path": "messages",
+        "turnTreeHash": "09db4db1da2f6f506f8480b42bb9207d3e02eab4e8cbad48606b42751221d768"
+      },
+      {
+        "collectionKind": "single",
+        "path": "context.manifest",
+        "singleHash": null,
+        "turnTreeHash": "09db4db1da2f6f506f8480b42bb9207d3e02eab4e8cbad48606b42751221d768"
+      }
     ]
   },
   "expected": {

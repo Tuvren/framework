@@ -412,7 +412,7 @@ test("each kernel profile has an exact two-way claim inventory", async () => {
     ["kernel.persistent-reopen", 6],
     ["kernel.process-crash", 4],
     ["kernel.shared-backend", 3],
-    ["kernel.backend-spi", 53],
+    ["kernel.backend-spi", 54],
     ["kernel.backend-spi.transaction-clock", 1],
     ["kernel.backend-spi.scope-purge", 2],
     ["kernel.backend-spi.reclamation", 2],

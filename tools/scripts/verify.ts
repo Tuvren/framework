@@ -419,6 +419,7 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/conformance/plan-compiler/certification-rules.test.ts",
   "tools/conformance/plan-compiler/index.test.ts",
   "tools/conformance/plan-compiler/backend-suite-obligation-map.test.ts",
+  "tools/conformance/plan-compiler/backend-spi-rejection-twins.test.ts",
   "tools/conformance/plan-compiler/codec.test.ts",
   "tools/conformance/meta-conformance/disagreements.test.ts",
   "tools/conformance/plan-compiler/handle-steps.test.ts",

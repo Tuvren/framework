@@ -733,15 +733,15 @@ export const controlInputValidatorEntries: readonly GeneratedValidatorEntry[] =
       gen_control_input_ts.v74,
     ],
     [
-      '{"additionalProperties":false,"properties":{"branchId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"transactionHandle":true},"required":["transactionHandle","branchId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"transactionHandle":true},"required":["transactionHandle","runId"],"type":"object"}',
       gen_control_input_ts.v75,
     ],
     [
-      '{"additionalProperties":false,"properties":{"transactionHandle":true,"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["transactionHandle","turnId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"branchId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"transactionHandle":true},"required":["transactionHandle","branchId"],"type":"object"}',
       gen_control_input_ts.v76,
     ],
     [
-      '{"additionalProperties":false,"properties":{"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"transactionHandle":true},"required":["transactionHandle","runId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"transactionHandle":true,"turnId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["transactionHandle","turnId"],"type":"object"}',
       gen_control_input_ts.v77,
     ],
     [
