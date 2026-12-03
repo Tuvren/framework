@@ -18,8 +18,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 
-import type { KernelAdapterConfig } from "../../../../typescript/kernel/conformance-adapter/src/host-scenario-support.ts";
-import { createSyscallBindings } from "../../../../typescript/kernel/conformance-adapter/src/host-syscalls.ts";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
+import { createKernelConformanceBinding } from "@tuvren/kernel-testkit";
+
+import { createMemoryKernelSubstrate } from "../../../../typescript/kernel/conformance-adapter/src/host-substrates.ts";
 import type {
   AdapterCapabilities,
   AdapterControls,
@@ -707,89 +709,13 @@ test.each([
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-type FaultNotificationSink = (
-  method: "faultReached",
-  params: { token: string; processEpoch: number; phase: string }
-) => Promise<void>;
-
-const KERNEL_MEMORY_CAPABILITIES = [
-  "kernel.fault-injection",
-  "kernel.syscall",
-  "kernel.codec",
-  "kernel.protocol",
-  "kernel.edge-validation",
-  "kernel.logical",
-  "kernel.run-liveness",
-  "kernel.restart-recovery",
-  "kernel.scope-isolation",
-  "kernel.reclamation",
-  "kernel-protocol.thread.enumeration",
-] as const;
-
-/**
- * Compose the real TypeScript kernel syscall bindings behind the serialized
- * host surface. `host.ts` intentionally does not export its adapter object —
- * it is a stdio executable — so this test-only composition repeats the small
- * binding wiring while all method invocation still goes through parsed frame
- * text in the in-process transport.
- */
-const createSerializedKernelMemoryAdapter = (): StdioConformanceAdapter => {
-  const config: KernelAdapterConfig = {
+const createSerializedKernelMemoryAdapter = (): StdioConformanceAdapter =>
+  createKernelConformanceBinding({
     adapterId: "typescript-kernel-memory",
-    backend: "memory",
-    capabilities: KERNEL_MEMORY_CAPABILITIES,
-  };
-  let notificationSink: FaultNotificationSink | undefined;
-  const bindings = createSyscallBindings(config, async (receipt) => {
-    if (notificationSink === undefined) {
-      throw new Error("fault notification transport is unavailable");
-    }
-    await notificationSink("faultReached", { ...receipt, processEpoch: 1 });
+    createKernel: createRuntimeKernel,
+    processEpoch: () => 1,
+    substrate: createMemoryKernelSubstrate(),
   });
-
-  return {
-    armFault: async (params) =>
-      await bindings.protocolControl("armFault", params),
-    awaitOperation: bindings.awaitOperation,
-    cancelOperation: bindings.cancelOperation,
-    createInstance: bindings.createInstance,
-    destroyInstance: bindings.destroyInstance,
-    dispatch: async (operation, input, _controls, instance) => {
-      if (bindings.has(operation)) {
-        return await bindings.dispatch(operation, input, instance);
-      }
-      return {
-        error: {
-          code: "adapter_operation_not_implemented",
-          message: `${config.adapterId} does not implement ${operation}`,
-        },
-        kind: "error",
-      };
-    },
-    initialize: (packetId, planVersion) => ({
-      adapterId: config.adapterId,
-      capabilities: config.capabilities,
-      packetId,
-      planVersion,
-      profiles: ["kernel.memory"],
-      protocolVersion: "0.2.0",
-      storageKinds: ["none"],
-    }),
-    isLosslessRequest: (method, params) =>
-      method === "awaitOperation" ||
-      (isRecord(params) &&
-        typeof params.operation === "string" &&
-        bindings.has(params.operation)),
-    openInstance: bindings.openInstance,
-    setClock: async (params) =>
-      await bindings.protocolControl("setClock", params),
-    setNotificationSink: (sink) => {
-      notificationSink = sink;
-    },
-    shutdown: bindings.shutdown,
-    startOperation: bindings.startOperation,
-  };
-};
 
 interface CodecFrameComparison {
   checkId: string;

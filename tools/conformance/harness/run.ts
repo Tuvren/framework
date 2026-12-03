@@ -299,6 +299,7 @@ import {
   withCheckCleanup,
 } from "./core/check-cleanup.js";
 import { createStepExecution } from "./core/step-execution.js";
+import type { StepExecutionClient } from "./core/step-execution.js";
 
 /** The composed portable step-execution engine for this Node driver. */
 const stepExecution = createStepExecution({
@@ -353,8 +354,17 @@ const previewFailure = (
         },
       };
 
+export interface ScheduledAdapterClient extends StepExecutionClient {
+  shutdown(): Promise<void>;
+  terminationStatus(
+    graceMs?: number
+  ): Promise<{ code: number | null; signal: string | null } | undefined>;
+  processId(): number | undefined;
+  wasTerminatedBySupervisor(): boolean;
+}
+
 const executeScheduledCheck = async (
-  client: JsonRpcAdapterClient,
+  client: StepExecutionClient,
   manifest: AdapterManifest,
   scheduledCheck: ScheduledCheck,
   replayFor: (checkId: string) => string,
@@ -551,7 +561,8 @@ export const runScheduledChecks = async (
   concurrency: number,
   replayFor: (checkId: string) => string,
   recordCertification: boolean,
-  assertionDependencies?: AssertionEvaluationDependencies
+  assertionDependencies?: AssertionEvaluationDependencies,
+  createClient?: () => ScheduledAdapterClient
 ): Promise<RunResult[]> => {
   const dependencies =
     assertionDependencies ??
@@ -560,10 +571,12 @@ export const runScheduledChecks = async (
   let nextIndex = 0;
   const workerCount = Math.min(concurrency, scheduled.length);
   const workers = Array.from({ length: workerCount }, async () => {
-    const client = new JsonRpcAdapterClient({
-      command: adapterCommand(manifest),
-      cwd: REPO_ROOT,
-    });
+    const client =
+      createClient?.() ??
+      new JsonRpcAdapterClient({
+        command: adapterCommand(manifest),
+        cwd: REPO_ROOT,
+      });
 
     const owned: RunResult[] = [];
     const visit = async (): Promise<void> => {
