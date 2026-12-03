@@ -139,7 +139,7 @@ const adaptOpened = async (
 export const createMemoryKernelSubstrate = (): KernelBackendSubstrate => {
   const stores = new WeakMap<
     KernelSubstrateStorage,
-    Awaited<ReturnType<typeof hostSupport.createMemorySubstrate>>
+    Promise<Awaited<ReturnType<typeof hostSupport.createMemorySubstrate>>>
   >();
   return {
     capabilities: [...BASE_CAPABILITIES, ...COMMON_CAPABILITIES],
@@ -151,11 +151,19 @@ export const createMemoryKernelSubstrate = (): KernelBackendSubstrate => {
       await instance.close?.();
     },
     open: async (storage, options) => {
-      let store = stores.get(storage);
-      if (store === undefined) {
-        store = await hostSupport.createMemorySubstrate();
-        stores.set(storage, store);
+      let pending = stores.get(storage);
+      if (pending === undefined) {
+        pending = (async () => {
+          try {
+            return await hostSupport.createMemorySubstrate();
+          } catch (error: unknown) {
+            stores.delete(storage);
+            throw error;
+          }
+        })();
+        stores.set(storage, pending);
       }
+      const store = await pending;
       return await adaptOpened("memory", storage, options, { store });
     },
     provision: async () =>

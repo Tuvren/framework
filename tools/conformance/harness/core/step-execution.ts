@@ -1551,7 +1551,7 @@ export const createStepExecution = (
     const baseInput = createAdapterInput(plan, compiledCheck);
     let client = initialClient;
     let instance = await client.createInstance(
-      projected ? { checkInput: check.input } : baseInput,
+      projected ? {} : baseInput,
       storageRef === undefined ? {} : { storageRef }
     );
     if (recorder.recordCertification) {
@@ -2514,7 +2514,7 @@ export const createStepExecution = (
     const baseInput = createAdapterInput(plan, compiledCheck);
     const substrateRef = storageRef ?? `memory-${crypto.randomUUID()}`;
     const initialInstance = await initialClient.createInstance(
-      { checkInput: check.input },
+      {},
       { storageRef: substrateRef }
     );
     const processes = new Map<string, TraceProcess>([

@@ -6,6 +6,7 @@ import {
 } from "../src/index.ts";
 import type {
   KernelBackendSubstrate,
+  KernelConformanceBindingConfig,
   KernelMutantKernel,
 } from "../src/index.ts";
 
@@ -68,4 +69,101 @@ test("accepts a server-clock claim when the substrate supplies a reader", () => 
       ),
     })
   ).not.toThrow();
+});
+
+const durableSubstrate = (
+  overrides: Partial<KernelBackendSubstrate> = {}
+): KernelBackendSubstrate => ({
+  ...substrate(["clock.backend-server"], async () => await Promise.resolve(1)),
+  durability: "durable",
+  implementationId: "durable-profile-probe",
+  storageKind: "sqlite-directory",
+  ...overrides,
+});
+
+const profilesFor = (
+  config: Partial<KernelConformanceBindingConfig> & {
+    substrate: KernelBackendSubstrate;
+  }
+): readonly string[] | undefined =>
+  createKernelConformanceBinding({ createKernel, ...config }).initialize(
+    "packet",
+    "1.0.0"
+  ).profiles;
+
+test("derives kernel.process-crash only from a killable boundary", () => {
+  expect(profilesFor({ substrate: durableSubstrate() })).not.toContain(
+    "kernel.process-crash"
+  );
+  expect(
+    profilesFor({
+      processBoundary: { kind: "supervised" },
+      substrate: durableSubstrate(),
+    })
+  ).toContain("kernel.process-crash");
+  expect(() =>
+    createKernelConformanceBinding({
+      createKernel,
+      profiles: ["kernel.process-crash"],
+      substrate: durableSubstrate(),
+    })
+  ).toThrow(KernelBindingConfigurationError);
+});
+
+test("derives kernel.shared-backend only with a reader, concurrent attachment and the server-clock capability", () => {
+  expect(profilesFor({ substrate: durableSubstrate() })).toContain(
+    "kernel.shared-backend"
+  );
+  const unsupported = [
+    durableSubstrate({ concurrentAttachment: false }),
+    durableSubstrate({ capabilities: [] }),
+  ];
+  for (const candidate of unsupported) {
+    expect(profilesFor({ substrate: candidate })).not.toContain(
+      "kernel.shared-backend"
+    );
+    expect(() =>
+      createKernelConformanceBinding({
+        createKernel,
+        profiles: ["kernel.shared-backend"],
+        substrate: candidate,
+      })
+    ).toThrow(KernelBindingConfigurationError);
+  }
+  expect(
+    profilesFor({
+      capabilities: [],
+      substrate: durableSubstrate(),
+    })
+  ).not.toContain("kernel.shared-backend");
+});
+
+test("durable createInstance requires a storage reference unless managed provisioning is enabled", async () => {
+  const provisioned: string[] = [];
+  const candidate = durableSubstrate({
+    provision: async () => {
+      provisioned.push("one");
+      return await Promise.resolve({ storageRef: "managed-one" });
+    },
+  });
+  const strict = createKernelConformanceBinding({
+    createKernel,
+    substrate: candidate,
+  });
+  let rejected = "";
+  try {
+    await strict.createInstance();
+  } catch (error: unknown) {
+    rejected = error instanceof Error ? error.message : "";
+  }
+  expect(rejected).toContain("durable storageRef is required");
+  expect(provisioned).toEqual([]);
+  const managed = createKernelConformanceBinding({
+    createKernel,
+    managedStorageProvisioning: true,
+    substrate: candidate,
+  });
+  const handle = await managed.createInstance();
+  expect(provisioned).toEqual(["one"]);
+  await managed.destroyInstance(handle);
 });

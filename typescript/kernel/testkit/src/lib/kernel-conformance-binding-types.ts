@@ -49,7 +49,12 @@ export interface KernelBindingAdapterCapabilities {
   )[];
 }
 
+const ADAPTER_PROTOCOL_ERROR_BRAND = Symbol.for(
+  "tuvren.conformance.adapter-protocol-error"
+);
+
 export class KernelBindingProtocolError extends Error {
+  readonly [ADAPTER_PROTOCOL_ERROR_BRAND] = true;
   readonly code:
     | "operation_cancelled_before_entry"
     | "adapter_instance_busy"
