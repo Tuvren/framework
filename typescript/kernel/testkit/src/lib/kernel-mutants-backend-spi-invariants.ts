@@ -10,6 +10,8 @@ import type {
   KernelMutantDefinition,
 } from "./kernel-mutant-types.js";
 
+type Invariants = string | readonly string[];
+
 type WriteOperation =
   | "branches.set"
   | "runs.set"
@@ -18,7 +20,15 @@ type WriteOperation =
   | "turnNodes.put"
   | "turns.set";
 
-const matchesRejection = (error: unknown, invariant: string): boolean => {
+const matchesRejection = (error: unknown, invariants: Invariants): boolean =>
+  (typeof invariants === "string" ? [invariants] : invariants).some(
+    (invariant) => matchesInvariantRejection(error, invariant)
+  );
+
+const matchesInvariantRejection = (
+  error: unknown,
+  invariant: string
+): boolean => {
   const code = readErrorCode(error);
   return (
     code === invariant ||
@@ -33,7 +43,7 @@ const matchesRejection = (error: unknown, invariant: string): boolean => {
 const ignoreSelectedWriteRejection = (
   tx: RuntimeBackendTx,
   operation: WriteOperation,
-  invariant: string,
+  invariant: Invariants,
   activate: KernelMutantActivate
 ): RuntimeBackendTx => {
   const acknowledge =
@@ -111,7 +121,7 @@ const ignoreSelectedWriteRejection = (
 
 const ignoreCommitRejection = (
   backend: RuntimeBackend,
-  invariant: string,
+  invariant: Invariants,
   activate: KernelMutantActivate
 ): RuntimeBackend =>
   decorateBackend(backend, {
@@ -136,7 +146,7 @@ const ignoreCommitRejection = (
 const invariantMutant = (
   name: string,
   operation: WriteOperation | "transaction.commit",
-  invariant: string
+  invariant: Invariants
 ): KernelMutantDefinition => ({
   kind: "implementation",
   mutantId: `kernel.backend-spi.${name}`,
@@ -207,11 +217,10 @@ export const BACKEND_SPI_INVARIANT_MUTANTS: readonly KernelMutantDefinition[] =
       "transaction.commit",
       "run_created_turn_nodes_not_contiguous"
     ),
-    invariantMutant(
-      "ignore-active-run-head-rejection",
-      "transaction.commit",
-      "active_run_branch_head_mismatch"
-    ),
+    invariantMutant("ignore-active-run-head-rejection", "transaction.commit", [
+      "active_run_branch_head_mismatch",
+      "active_run_turn_head_mismatch",
+    ]),
     invariantMutant(
       "ignore-multiple-active-runs-rejection",
       "transaction.commit",

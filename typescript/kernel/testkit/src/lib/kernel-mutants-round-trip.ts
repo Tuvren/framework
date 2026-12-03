@@ -171,11 +171,10 @@ const syscallMutations: Readonly<Record<string, RepositoryMutation>> = {
         (record) => record.turnId,
         state
       ),
-      get: mutateGet(tx.turns.get.bind(tx.turns), state, (record) =>
-        record.parentTurnId === null
-          ? { ...record, parentTurnId: record.turnId }
-          : undefined
-      ),
+      get: mutateGet(tx.turns.get.bind(tx.turns), state, (record) => ({
+        ...record,
+        parentTurnId: record.parentTurnId === null ? record.turnId : null,
+      })),
     },
   }),
   "drop-node-event": (tx, state) => ({
@@ -284,6 +283,21 @@ const spiMutations: Readonly<Record<string, RepositoryMutation>> = {
             ? rotateStoredChunks(record)
             : undefined
         ),
+    },
+  }),
+  "default-object-media-type": (tx, state) => ({
+    ...tx,
+    objects: {
+      ...tx.objects,
+      put: trackWrite(
+        tx.objects.put.bind(tx.objects),
+        (record) => record.hash,
+        state
+      ),
+      get: mutateGet(tx.objects.get.bind(tx.objects), state, (record) => ({
+        ...record,
+        mediaType: "application/octet-stream",
+      })),
     },
   }),
   "drop-preemption-reason": (tx, state) => ({

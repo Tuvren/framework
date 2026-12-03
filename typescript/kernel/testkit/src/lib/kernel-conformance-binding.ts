@@ -176,6 +176,7 @@ const recordFields = new Set([
   "adjustment",
   "resumptionSchema",
   "interruptPayload",
+  "signals",
 ]);
 
 const decodeNativeRecord = (value: unknown): KernelRecord => {

@@ -39,6 +39,14 @@ interface FieldCoverage {
   readonly absent?: PhaseCoverage;
 }
 
+interface ValueExemption {
+  readonly field: string;
+  readonly phase: keyof PhaseCoverage;
+  readonly reason: string;
+  readonly record: string;
+  readonly rule: "default" | "sibling";
+}
+
 interface Observation {
   readonly assertionId: string;
   readonly claimId: string;
@@ -63,6 +71,81 @@ const records: Readonly<
 > = inventory.records;
 const observations: Readonly<Record<string, Observation>> =
   inventory.observations;
+const valueExemptions: readonly ValueExemption[] = inventory.valueExemptions;
+
+const DEFAULT_MEDIA_TYPE = "application/octet-stream";
+const EMPTY_CBOR = new Set(["80", "a0"]);
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isDefaultValue = (value: unknown, property: string): boolean => {
+  if (value === null || value === "" || value === 0 || value === false) {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0;
+  }
+  if (isPlainObject(value)) {
+    if (typeof value.$bytes === "string") {
+      return value.$bytes === "" || EMPTY_CBOR.has(value.$bytes);
+    }
+    if (Array.isArray(value.$map)) {
+      return value.$map.length === 0;
+    }
+    return Object.keys(value).length === 0;
+  }
+  return property === "mediaType" && value === DEFAULT_MEDIA_TYPE;
+};
+
+const isComparableScalar = (value: unknown): boolean =>
+  isPlainObject(value)
+    ? typeof value.$bytes === "string"
+    : !Array.isArray(value);
+
+const equalSiblings = (
+  record: unknown,
+  property: string
+): readonly string[] => {
+  if (!isPlainObject(record)) {
+    return [];
+  }
+  const value = record[property];
+  if (value === undefined || !isComparableScalar(value)) {
+    return [];
+  }
+  const serialized = JSON.stringify(value);
+  return Object.entries(record)
+    .filter(
+      ([name, sibling]) =>
+        name !== property && JSON.stringify(sibling) === serialized
+    )
+    .map(([name]) => name);
+};
+
+const tail = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
+
+const assertedProperty = (assertion: {
+  readonly every?: { readonly field?: string; readonly equalsPath?: string };
+  readonly equalsPath?: string;
+  readonly field?: string;
+  readonly kind: string;
+  readonly path?: string;
+}): string | undefined => {
+  if (assertion.kind === "digest") {
+    return assertion.path?.endsWith(".result") === true ? "bytes" : undefined;
+  }
+  const field = assertion.every?.field ?? assertion.field;
+  if (field === undefined) {
+    return undefined;
+  }
+  const name = tail(field);
+  if (name !== "result") {
+    return name;
+  }
+  const target = assertion.every?.equalsPath ?? assertion.equalsPath;
+  return target === undefined ? undefined : tail(target);
+};
 
 const exported = (node: InterfaceDeclaration): boolean =>
   node.modifiers?.some(
@@ -195,13 +278,95 @@ const readExpected = (citation: CitedAssertion, index: number): unknown => {
   return comparison.equals;
 };
 
+const exemptionFor = (
+  record: string,
+  field: string,
+  phase: keyof PhaseCoverage,
+  rule: ValueExemption["rule"]
+): ValueExemption | undefined =>
+  valueExemptions.find(
+    (entry) =>
+      entry.record === record &&
+      entry.field === field &&
+      entry.phase === phase &&
+      entry.rule === rule
+  );
+
+const readSiblingRecord = (
+  citation: CitedAssertion,
+  observation: Observation,
+  expected: unknown
+): unknown => {
+  if (observation.shape === "record") {
+    return observation.recordPath === undefined
+      ? expected
+      : readPath(expected, `$.${observation.recordPath}`);
+  }
+  const { check, plan, index } = citation;
+  const assertion = check.assertions[index];
+  const target = (assertion?.every ?? assertion)?.equalsPath;
+  if (
+    target === undefined ||
+    !target.startsWith("$.fixture.") ||
+    check.fixture === undefined
+  ) {
+    return undefined;
+  }
+  return readPath(
+    { fixture: plan.fixtures.get(check.fixture) },
+    target.slice(0, target.lastIndexOf("."))
+  );
+};
+
+const assertDistinctValue = (
+  citation: CitedAssertion,
+  observation: Observation,
+  context: {
+    readonly field: string;
+    readonly kind: string;
+    readonly phase: keyof PhaseCoverage;
+    readonly property: string;
+    readonly problems: string[];
+    readonly used: Set<ValueExemption>;
+    readonly value: unknown;
+    readonly expected: unknown;
+  }
+): void => {
+  const { field, kind, phase, problems, property, used, value, expected } =
+    context;
+  const label = `${kind}.${field} ${phase} (${observation.assertionId})`;
+  const defaulted = isDefaultValue(value, property);
+  const defaultExemption = exemptionFor(kind, field, phase, "default");
+  if (defaultExemption !== undefined) {
+    used.add(defaultExemption);
+  }
+  if (defaulted && defaultExemption === undefined) {
+    problems.push(`${label} cites a default value ${JSON.stringify(value)}`);
+  }
+
+  const siblings = equalSiblings(
+    readSiblingRecord(citation, observation, expected),
+    property
+  );
+  const siblingExemption = exemptionFor(kind, field, phase, "sibling");
+  if (siblingExemption !== undefined) {
+    used.add(siblingExemption);
+  }
+  if (siblings.length > 0 && siblingExemption === undefined) {
+    problems.push(`${label} equals its sibling ${siblings.join(", ")}`);
+  }
+};
+
 const assertFieldObservation = (
   citation: CitedAssertion,
   observation: Observation,
   phase: keyof PhaseCoverage,
-  field: string,
-  presence: "present" | "absent"
+  slot: { readonly kind: string; readonly field: string },
+  presence: "present" | "absent",
+  used: Set<ValueExemption>,
+  problems: string[]
 ): void => {
+  const { field, kind } = slot;
   const { check, index } = citation;
   const assertion = check.assertions[index];
   const stepId = RESULT_PATH.exec(
@@ -232,6 +397,9 @@ const assertFieldObservation = (
     expect(assertion.equalsPath?.replace("$.result.trace.", "$.trace.")).toBe(
       check.assertions[anchor]?.field
     );
+    expect(observation.property, observation.assertionId).toBe(
+      assertedProperty(assertion)
+    );
     return;
   }
 
@@ -239,17 +407,42 @@ const assertFieldObservation = (
   expect(expected, observation.assertionId).toBeDefined();
   if (observation.shape === "projection") {
     expect(presence, observation.assertionId).toBe("present");
+    expect(observation.property, observation.assertionId).toBeDefined();
+    expect(observation.property, observation.assertionId).toBe(
+      assertedProperty(assertion)
+    );
+    assertDistinctValue(citation, observation, {
+      expected,
+      field,
+      kind,
+      phase,
+      problems,
+      property: observation.property ?? field,
+      used,
+      value: expected,
+    });
     return;
   }
 
   expect(observation.shape).toBe("record");
-  const relative = [observation.recordPath, observation.property ?? field]
-    .filter(Boolean)
-    .join(".");
+  const property = observation.property ?? field;
+  const relative = [observation.recordPath, property].filter(Boolean).join(".");
   const value = readPath(expected, `$.${relative}`);
   expect(value !== undefined, `${observation.assertionId} ${relative}`).toBe(
     presence === "present"
   );
+  if (presence === "present") {
+    assertDistinctValue(citation, observation, {
+      expected,
+      field,
+      kind,
+      phase,
+      problems,
+      property,
+      used,
+      value,
+    });
+  }
 };
 
 test("the persisted field map covers every declared field and every possible presence state", async () => {
@@ -263,6 +456,8 @@ test("the persisted field map covers every declared field and every possible pre
   );
   const assertions = await indexAssertions();
   const used = new Set<string>();
+  const usedExemptions = new Set<ValueExemption>();
+  const problems: string[] = [];
 
   for (const [kind, fields] of declared) {
     const mapped = records[kind];
@@ -295,12 +490,30 @@ test("the persisted field map covers every declared field and every possible pre
             );
           }
           used.add(alias);
-          assertFieldObservation(citation, observation, phase, field, presence);
+          assertFieldObservation(
+            citation,
+            observation,
+            phase,
+            { field, kind },
+            presence,
+            usedExemptions,
+            problems
+          );
         }
       }
     }
   }
   expect([...used].toSorted()).toEqual(Object.keys(observations).toSorted());
+  expect(problems).toEqual([]);
+  expect(valueExemptions.filter((entry) => !usedExemptions.has(entry))).toEqual(
+    []
+  );
+  for (const entry of valueExemptions) {
+    expect(
+      entry.reason.length,
+      `${entry.record}.${entry.field}`
+    ).toBeGreaterThan(20);
+  }
 });
 
 test("each cited round trip uses a mutant tagged for its actual owning profile and observation seam", async () => {
@@ -330,4 +543,90 @@ test("each cited round trip uses a mutant tagged for its actual owning profile a
       mutantId
     ).toBe(true);
   }
+});
+
+test("the default-value rule rejects what a field-dropping backend would read back", () => {
+  for (const value of [
+    null,
+    "",
+    0,
+    false,
+    [],
+    { $bytes: "" },
+    { $bytes: "80" },
+    { $bytes: "a0" },
+    { $map: [] },
+  ]) {
+    expect(isDefaultValue(value, "anything"), JSON.stringify(value)).toBe(true);
+  }
+  expect(isDefaultValue(DEFAULT_MEDIA_TYPE, "mediaType")).toBe(true);
+  expect(isDefaultValue(DEFAULT_MEDIA_TYPE, "turnId")).toBe(false);
+  for (const value of [
+    "application/json",
+    7,
+    "persist_turn",
+    [1],
+    { $bytes: "81" },
+    { $map: [["reason", "approval_required"]] },
+  ]) {
+    expect(isDefaultValue(value, "mediaType"), JSON.stringify(value)).toBe(
+      false
+    );
+  }
+});
+
+test("the sibling rule rejects a value a sibling swap would leave unchanged", () => {
+  expect(
+    equalSiblings({ createdAtMs: 106, updatedAtMs: 106 }, "createdAtMs")
+  ).toEqual(["updatedAtMs"]);
+  expect(
+    equalSiblings(
+      { headTurnNodeHash: "aa", startTurnNodeHash: "aa", turnId: "t" },
+      "startTurnNodeHash"
+    )
+  ).toEqual(["headTurnNodeHash"]);
+  expect(
+    equalSiblings(
+      { annotation: { $bytes: "a1" }, node: { $bytes: "a1" } },
+      "node"
+    )
+  ).toEqual(["annotation"]);
+  expect(
+    equalSiblings({ createdAtMs: 106, updatedAtMs: 115 }, "createdAtMs")
+  ).toEqual([]);
+  expect(equalSiblings("not a record", "createdAtMs")).toEqual([]);
+  expect(equalSiblings({ list: [1], other: [1] }, "list")).toEqual([]);
+});
+
+test("a projection citation must name the field its assertion pins", () => {
+  const turnIdAssertion = {
+    equalsPath: "$.fixture.expected.turn.turnId",
+    field: "$.trace.record.result.turnId",
+    kind: "resultField",
+  };
+  expect(assertedProperty(turnIdAssertion)).toBe("turnId");
+  expect(assertedProperty(turnIdAssertion)).not.toBe("parentTurnId");
+  expect(
+    assertedProperty({
+      every: {
+        equalsPath: "$.fixture.expected.leased.runId",
+        field: "$.runId",
+      },
+      field: "$.trace.record.result",
+      kind: "resultField",
+    })
+  ).toBe("runId");
+  expect(
+    assertedProperty({
+      equalsPath: "$.fixture.expected.schema",
+      field: "$.trace.record.result",
+      kind: "resultField",
+    })
+  ).toBe("schema");
+  expect(
+    assertedProperty({
+      kind: "digest",
+      path: "$.result.trace.record.result",
+    })
+  ).toBe("bytes");
 });

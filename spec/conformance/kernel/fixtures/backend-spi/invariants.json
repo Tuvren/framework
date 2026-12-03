@@ -1650,12 +1650,12 @@
       "updatedAtMs": 11
     },
     "twinStagedResult": {
-      "createdAtMs": 12,
+      "createdAtMs": 9,
       "objectHash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
       "objectType": "message",
       "runId": "run_staging_twin",
       "status": "completed",
-      "taskId": "task_twin"
+      "taskId": "task_after_completion"
     },
     "twinTurnParentRequired": {
       "branchId": "branch_parent_links_main",
@@ -1862,6 +1862,39 @@
       "createdAtMs": 10,
       "headTurnNodeHash": "17341fbad24dd38ecd928281e904674dd07a2d7dabe57b931ad7bfd701fe3537",
       "threadId": "thread_archive_provenance",
+      "updatedAtMs": 10
+    },
+    "crossArchiveSourceNode": {
+      "consumedStagedResultsCbor": {
+        "$bytes": "80"
+      },
+      "createdAtMs": 6,
+      "eventHash": null,
+      "hash": "f488e5adee9c71997c5c3e1a740ce7cb096c05a1c8e42a61da6032088498f9b8",
+      "previousTurnNodeHash": "81a8b9a39f54785329ecd148f7dffd5db78634afa04b8b8e807a11e00c512e21",
+      "schemaId": "schema_main",
+      "turnTreeHash": "38abfdb9ad9958f792f1547f9d277d6dc87bd9d3c2e403f7bb54b45931eab964"
+    },
+    "crossArchiveSourceAhead": {
+      "branchId": "branch_b",
+      "createdAtMs": 8,
+      "headTurnNodeHash": "f488e5adee9c71997c5c3e1a740ce7cb096c05a1c8e42a61da6032088498f9b8",
+      "threadId": "thread_branch_b",
+      "updatedAtMs": 8
+    },
+    "crossArchiveSourceRewound": {
+      "branchId": "branch_b",
+      "createdAtMs": 8,
+      "headTurnNodeHash": "81a8b9a39f54785329ecd148f7dffd5db78634afa04b8b8e807a11e00c512e21",
+      "threadId": "thread_branch_b",
+      "updatedAtMs": 10
+    },
+    "crossArchivePreserved": {
+      "archivedFromBranchId": "branch_b",
+      "branchId": "branch_b_archive",
+      "createdAtMs": 10,
+      "headTurnNodeHash": "f488e5adee9c71997c5c3e1a740ce7cb096c05a1c8e42a61da6032088498f9b8",
+      "threadId": "thread_branch_b",
       "updatedAtMs": 10
     }
   },

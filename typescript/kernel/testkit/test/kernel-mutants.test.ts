@@ -71,6 +71,11 @@ const EXPECTED_MUTANTS = [
   ["kernel.round-trip.reopen.rewind-run-step-index", "implementation"],
   ["kernel.backend-spi.round-trip.swap-path-chunks", "implementation"],
   ["kernel.backend-spi.round-trip.drop-preemption-reason", "implementation"],
+  ["kernel.backend-spi.round-trip.default-object-media-type", "implementation"],
+  [
+    "kernel.backend-spi.round-trip.reopen.default-object-media-type",
+    "implementation",
+  ],
   ["kernel.backend-spi.round-trip.reopen.swap-path-chunks", "implementation"],
   [
     "kernel.backend-spi.round-trip.reopen.drop-preemption-reason",
@@ -627,6 +632,9 @@ describe("kernel negative-control manifest", () => {
         "kernel.backend-spi.persistent-reopen",
       ],
       "kernel.backend-spi.round-trip.reopen.drop-preemption-reason": [
+        "kernel.backend-spi.persistent-reopen",
+      ],
+      "kernel.backend-spi.round-trip.reopen.default-object-media-type": [
         "kernel.backend-spi.persistent-reopen",
       ],
       "kernel.backend-spi.round-trip.reopen.replace-object-media-type": [

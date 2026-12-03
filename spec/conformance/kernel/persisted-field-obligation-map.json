@@ -22,7 +22,7 @@
       },
       "mediaType": {
         "present": {
-          "sameInstance": "object",
+          "sameInstance": "objectMetadata",
           "reopen": "objectReopened"
         }
       },
@@ -294,8 +294,8 @@
       },
       "consumedStagedResultsCbor": {
         "present": {
-          "sameInstance": "nodeConsumed",
-          "reopen": "nodeConsumedReopened"
+          "sameInstance": "nodeMetadata",
+          "reopen": "nodeReopened"
         }
       }
     },
@@ -360,7 +360,7 @@
     "StoredBranch": {
       "createdAtMs": {
         "present": {
-          "sameInstance": "branch",
+          "sameInstance": "branchMetadata",
           "reopen": "branchReopened"
         }
       },
@@ -372,7 +372,7 @@
       },
       "updatedAtMs": {
         "present": {
-          "sameInstance": "branch",
+          "sameInstance": "branchMetadata",
           "reopen": "branchReopened"
         }
       },
@@ -402,25 +402,25 @@
     "StoredTurn": {
       "createdAtMs": {
         "present": {
-          "sameInstance": "turn",
+          "sameInstance": "turnMetadata",
           "reopen": "turnReopened"
         }
       },
       "headTurnNodeHash": {
         "present": {
-          "sameInstance": "turn",
+          "sameInstance": "turnMetadata",
           "reopen": "turnReopened"
         }
       },
       "startTurnNodeHash": {
         "present": {
-          "sameInstance": "turn",
+          "sameInstance": "turnMetadata",
           "reopen": "turnReopened"
         }
       },
       "updatedAtMs": {
         "present": {
-          "sameInstance": "turn",
+          "sameInstance": "turnMetadata",
           "reopen": "turnReopened"
         }
       },
@@ -452,13 +452,13 @@
     "StoredRun": {
       "createdAtMs": {
         "present": {
-          "sameInstance": "run",
+          "sameInstance": "signals",
           "reopen": "leasedRunReopened"
         }
       },
       "updatedAtMs": {
         "present": {
-          "sameInstance": "run",
+          "sameInstance": "signals",
           "reopen": "leasedRunReopened"
         }
       },
@@ -841,14 +841,6 @@
       "seam": "spi",
       "shape": "record"
     },
-    "turn": {
-      "assertionId": "kernel.backend-spi.turns.1.resultField",
-      "claimId": "kernel.backend-spi.turns",
-      "profileId": "kernel.backend-spi",
-      "mutantId": "kernel.backend-spi.shift-turn-timestamp",
-      "seam": "spi",
-      "shape": "record"
-    },
     "turnReopened": {
       "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.7.resultField",
       "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
@@ -966,7 +958,8 @@
       "mutantId": "kernel.round-trip.truncate-large-object",
       "seam": "syscall",
       "shape": "projection",
-      "literalAnchor": "2"
+      "literalAnchor": "2",
+      "property": "bytes"
     },
     "largeObjectReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.object.1.digest",
@@ -975,7 +968,8 @@
       "mutantId": "kernel.round-trip.reopen.truncate-large-object",
       "seam": "syscall",
       "shape": "projection",
-      "literalAnchor": "2"
+      "literalAnchor": "2",
+      "property": "bytes"
     },
     "schemaId": {
       "assertionId": "kernel.syscall.round-trip.same-instance.schema.1.resultField",
@@ -999,7 +993,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.discard-schema-paths",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "schema"
     },
     "schemaBodyReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.schema.1.resultField",
@@ -1007,7 +1002,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.discard-schema-paths",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "schema"
     },
     "manifest": {
       "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.2.resultField",
@@ -1015,7 +1011,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.rotate-manifest-segments",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "manifest"
     },
     "manifestReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.2.resultField",
@@ -1023,7 +1020,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.rotate-manifest-segments",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "manifest"
     },
     "singleHash": {
       "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.3.resultField",
@@ -1031,7 +1029,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.rotate-manifest-segments",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "single"
     },
     "singleHashReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.3.resultField",
@@ -1039,7 +1038,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.rotate-manifest-segments",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "single"
     },
     "nodeEvent": {
       "assertionId": "kernel.syscall.round-trip.same-instance.node.1.resultField",
@@ -1047,7 +1047,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.drop-node-event",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "eventHash"
     },
     "nodeEventReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.node.1.resultField",
@@ -1055,7 +1056,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.drop-node-event",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "eventHash"
     },
     "nodeSchema": {
       "assertionId": "kernel.syscall.round-trip.same-instance.node.2.resultField",
@@ -1063,7 +1065,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.drop-node-event",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "schemaId"
     },
     "nodeSchemaReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.node.2.resultField",
@@ -1071,7 +1074,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.drop-node-event",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "schemaId"
     },
     "nodeTree": {
       "assertionId": "kernel.syscall.round-trip.same-instance.node.3.resultField",
@@ -1079,7 +1083,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.drop-node-event",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "turnTreeHash"
     },
     "nodeTreeReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.node.3.resultField",
@@ -1087,23 +1092,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.drop-node-event",
       "seam": "syscall",
-      "shape": "projection"
-    },
-    "nodeConsumed": {
-      "assertionId": "kernel.syscall.round-trip.same-instance.node.4.resultField",
-      "claimId": "kernel.syscall.round-trip.same-instance.node",
-      "profileId": "kernel.memory",
-      "mutantId": "kernel.round-trip.drop-node-event",
-      "seam": "syscall",
-      "shape": "projection"
-    },
-    "nodeConsumedReopened": {
-      "assertionId": "kernel.syscall.round-trip.reopen.node.4.resultField",
-      "claimId": "kernel.syscall.round-trip.reopen.node",
-      "profileId": "kernel.persistent-reopen",
-      "mutantId": "kernel.round-trip.reopen.drop-node-event",
-      "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "turnTreeHash"
     },
     "threadId": {
       "assertionId": "kernel.syscall.round-trip.same-instance.thread.1.resultField",
@@ -1111,7 +1101,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-thread-schema",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "threadId"
     },
     "threadIdReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.thread.1.resultField",
@@ -1119,7 +1110,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.shift-thread-schema",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "threadId"
     },
     "threadSchema": {
       "assertionId": "kernel.syscall.round-trip.same-instance.thread.2.resultField",
@@ -1127,7 +1119,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-thread-schema",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "schemaId"
     },
     "threadSchemaReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.thread.2.resultField",
@@ -1135,7 +1128,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.shift-thread-schema",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "schemaId"
     },
     "branchId": {
       "assertionId": "kernel.syscall.round-trip.same-instance.branch.1.resultField",
@@ -1143,7 +1137,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-branch-thread",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "branchId"
     },
     "branchIdReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.branch.1.resultField",
@@ -1151,7 +1146,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.shift-branch-thread",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "branchId"
     },
     "branchThread": {
       "assertionId": "kernel.syscall.round-trip.same-instance.branch.2.resultField",
@@ -1159,7 +1155,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-branch-thread",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "threadId"
     },
     "branchThreadReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.branch.2.resultField",
@@ -1167,7 +1164,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.shift-branch-thread",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "threadId"
     },
     "turnId": {
       "assertionId": "kernel.syscall.round-trip.same-instance.turn.1.resultField",
@@ -1175,7 +1173,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "turnId"
     },
     "turnIdReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.turn.1.resultField",
@@ -1183,7 +1182,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "turnId"
     },
     "turnThread": {
       "assertionId": "kernel.syscall.round-trip.same-instance.turn.2.resultField",
@@ -1191,7 +1191,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "threadId"
     },
     "turnThreadReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.turn.2.resultField",
@@ -1199,7 +1200,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "threadId"
     },
     "turnBranch": {
       "assertionId": "kernel.syscall.round-trip.same-instance.turn.3.resultField",
@@ -1207,7 +1209,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "branchId"
     },
     "turnBranchReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.turn.3.resultField",
@@ -1215,7 +1218,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "branchId"
     },
     "turnParent": {
       "assertionId": "kernel.syscall.round-trip.same-instance.turn.4.resultField",
@@ -1223,7 +1227,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "parentTurnId"
     },
     "turnParentReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.turn.4.resultField",
@@ -1231,7 +1236,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "parentTurnId"
     },
     "progressedRun": {
       "assertionId": "kernel.backend-spi.resume-checkpoint.1.resultField",
@@ -1247,7 +1253,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-lease-owner",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "runId"
     },
     "leasedRunturnId": {
       "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.2.resultField",
@@ -1255,7 +1262,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-lease-owner",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "turnId"
     },
     "leasedRunbranchId": {
       "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.3.resultField",
@@ -1263,7 +1271,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-lease-owner",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "branchId"
     },
     "leasedRunschemaId": {
       "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.4.resultField",
@@ -1271,7 +1280,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-lease-owner",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "schemaId"
     },
     "leasedRunstatus": {
       "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.7.resultField",
@@ -1279,7 +1289,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-lease-owner",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "status"
     },
     "completedStep": {
       "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.1.resultField",
@@ -1287,7 +1298,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.rewind-run-step-index",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "lastCompletedStepId"
     },
     "completedStepReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.1.resultField",
@@ -1295,7 +1307,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.rewind-run-step-index",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "lastCompletedStepId"
     },
     "stepSequence": {
       "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.2.resultField",
@@ -1303,7 +1316,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.rewind-run-step-index",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "stepSequence"
     },
     "stepSequenceReopened": {
       "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.2.resultField",
@@ -1311,7 +1325,8 @@
       "profileId": "kernel.persistent-reopen",
       "mutantId": "kernel.round-trip.reopen.rewind-run-step-index",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "stepSequence"
     },
     "signals": {
       "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.2.resultField",
@@ -1327,7 +1342,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-lease-owner",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "executionOwnerId"
     },
     "unleasedOwner": {
       "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField",
@@ -1344,7 +1360,8 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-lease-owner",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "leaseExpiresAtMs"
     },
     "unleasedExpiry": {
       "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField",
@@ -1467,7 +1484,41 @@
       "profileId": "kernel.memory",
       "mutantId": "kernel.round-trip.shift-thread-schema",
       "seam": "syscall",
-      "shape": "projection"
+      "shape": "projection",
+      "property": "createdAtMs"
+    },
+    "objectMetadata": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.1.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "nodeMetadata": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.4.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "branchMetadata": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.6.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "seam": "spi",
+      "shape": "record"
+    },
+    "turnMetadata": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.7.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "seam": "spi",
+      "shape": "record"
     }
-  }
+  },
+  "valueExemptions": []
 }

@@ -1674,7 +1674,8 @@
       },
       "profiles": ["kernel.backend-spi"],
       "designatedAssertions": [
-        "kernel.backend-spi.reject.active-run-head.1.resultField"
+        "kernel.backend-spi.reject.active-run-head.branch.1.resultField",
+        "kernel.backend-spi.reject.active-run-head.turn.1.resultField"
       ]
     },
     {
@@ -2040,7 +2041,7 @@
       "rule": "ADR-0082",
       "claimIds": ["kernel.syscall.round-trip.same-instance.turn"],
       "activation": {
-        "precondition": "reading a parentless turn reports the turn itself as its parent",
+        "precondition": "reading a turn swaps its parent link: a parentless turn reports itself as its parent and a parented turn reports none",
         "signal": "mutant.round-trip.invent-parent-turn.entered"
       },
       "profiles": ["kernel.memory"],
@@ -2181,7 +2182,7 @@
       "rule": "ADR-0082",
       "claimIds": ["kernel.syscall.round-trip.reopen.turn"],
       "activation": {
-        "precondition": "reading a parentless turn reports the turn itself as its parent",
+        "precondition": "reading a turn swaps its parent link: a parentless turn reports itself as its parent and a parented turn reports none",
         "signal": "mutant.round-trip.reopen.invent-parent-turn.entered"
       },
       "profiles": ["kernel.persistent-reopen"],
@@ -2260,6 +2261,22 @@
       ]
     },
     {
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": [
+        "kernel.backend-spi.round-trip.same-instance.record-metadata"
+      ],
+      "activation": {
+        "precondition": "reading an object returns the default media type instead of the stored one",
+        "signal": "mutant.backend-spi.round-trip.default-object-media-type.entered"
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.same-instance.record-metadata.1.resultField"
+      ]
+    },
+    {
       "mutantId": "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
       "kind": "implementation",
       "rule": "ADR-0082",
@@ -2295,6 +2312,20 @@
       "activation": {
         "precondition": "reloading an object replaces its stored media type",
         "signal": "mutant.backend-spi.round-trip.reopen.replace-object-media-type.entered"
+      },
+      "profiles": ["kernel.backend-spi.persistent-reopen"],
+      "designatedAssertions": [
+        "kernel.backend-spi.round-trip.reopen.record-metadata.1.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.round-trip.reopen.default-object-media-type",
+      "kind": "implementation",
+      "rule": "ADR-0082",
+      "claimIds": ["kernel.backend-spi.round-trip.reopen.record-metadata"],
+      "activation": {
+        "precondition": "reading an object returns the default media type instead of the stored one",
+        "signal": "mutant.backend-spi.round-trip.reopen.default-object-media-type.entered"
       },
       "profiles": ["kernel.backend-spi.persistent-reopen"],
       "designatedAssertions": [

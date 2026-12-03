@@ -160,8 +160,8 @@
             "transactionHandle": {
               "$ref": "capture.read"
             },
-            "turnTreeHash": "0d89d688efdbe29db47a64c765285e460ca6625068e960cf413ee55e1292e069",
-            "path": "single"
+            "turnTreeHash": "64aaf6ced02074241dd21ca140ae1929e24ed53dcaf275feaea5615e8cd39a13",
+            "path": "solo"
           }
         },
         {
@@ -171,8 +171,8 @@
             "transactionHandle": {
               "$ref": "capture.read"
             },
-            "turnTreeHash": "0d89d688efdbe29db47a64c765285e460ca6625068e960cf413ee55e1292e069",
-            "path": "flat"
+            "turnTreeHash": "64aaf6ced02074241dd21ca140ae1929e24ed53dcaf275feaea5615e8cd39a13",
+            "path": "short"
           }
         },
         {
@@ -182,7 +182,7 @@
             "transactionHandle": {
               "$ref": "capture.read"
             },
-            "turnTreeHash": "0d89d688efdbe29db47a64c765285e460ca6625068e960cf413ee55e1292e069",
+            "turnTreeHash": "64aaf6ced02074241dd21ca140ae1929e24ed53dcaf275feaea5615e8cd39a13",
             "path": "long"
           }
         },
@@ -342,14 +342,14 @@
           }
         },
         {
-          "stepId": "writeNode",
+          "stepId": "writeRootNode",
           "operation": "kernel.backend.turnNodes.put",
           "arguments": {
             "transactionHandle": {
               "$ref": "capture.setup"
             },
             "record": {
-              "$ref": "fixture.input.node"
+              "$ref": "fixture.input.rootNode"
             }
           }
         },
@@ -366,14 +366,38 @@
           }
         },
         {
-          "stepId": "writeBranch",
+          "stepId": "writeInitialBranch",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
               "$ref": "capture.setup"
             },
             "record": {
-              "$ref": "fixture.input.branch"
+              "$ref": "fixture.input.branchInitial"
+            }
+          }
+        },
+        {
+          "stepId": "writeParentTurn",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.parentTurn"
+            }
+          }
+        },
+        {
+          "stepId": "writeNode",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.node"
             }
           }
         },
@@ -398,6 +422,18 @@
             },
             "record": {
               "$ref": "fixture.input.signalled"
+            }
+          }
+        },
+        {
+          "stepId": "writeBranch",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.branch"
             }
           }
         },
@@ -640,14 +676,14 @@
           }
         },
         {
-          "stepId": "writeNode",
+          "stepId": "writeRootNode",
           "operation": "kernel.backend.turnNodes.put",
           "arguments": {
             "transactionHandle": {
               "$ref": "capture.setup"
             },
             "record": {
-              "$ref": "fixture.input.node"
+              "$ref": "fixture.input.rootNode"
             }
           }
         },
@@ -664,14 +700,38 @@
           }
         },
         {
-          "stepId": "writeBranch",
+          "stepId": "writeInitialBranch",
           "operation": "kernel.backend.branches.set",
           "arguments": {
             "transactionHandle": {
               "$ref": "capture.setup"
             },
             "record": {
-              "$ref": "fixture.input.branch"
+              "$ref": "fixture.input.branchInitial"
+            }
+          }
+        },
+        {
+          "stepId": "writeParentTurn",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.parentTurn"
+            }
+          }
+        },
+        {
+          "stepId": "writeNode",
+          "operation": "kernel.backend.turnNodes.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.node"
             }
           }
         },
@@ -696,6 +756,18 @@
             },
             "record": {
               "$ref": "fixture.input.signalled"
+            }
+          }
+        },
+        {
+          "stepId": "writeBranch",
+          "operation": "kernel.backend.branches.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.branch"
             }
           }
         },

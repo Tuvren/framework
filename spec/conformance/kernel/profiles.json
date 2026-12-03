@@ -465,7 +465,8 @@
         "kernel.backend-spi.resume-checkpoint",
         "kernel.backend-spi.archival-rewind",
         "kernel.backend-spi.round-trip.same-instance.path-layouts",
-        "kernel.backend-spi.round-trip.same-instance.run-optionals"
+        "kernel.backend-spi.round-trip.same-instance.run-optionals",
+        "kernel.backend-spi.round-trip.same-instance.record-metadata"
       ],
       "faultPoints": [],
       "negativeControls": [
@@ -525,7 +526,8 @@
         "kernel.backend-spi.leave-completed-run-staging",
         "kernel.backend-spi.read-archivally-failed-run-as-active",
         "kernel.backend-spi.round-trip.swap-path-chunks",
-        "kernel.backend-spi.round-trip.drop-preemption-reason"
+        "kernel.backend-spi.round-trip.drop-preemption-reason",
+        "kernel.backend-spi.round-trip.default-object-media-type"
       ],
       "requiredEvidence": []
     },
@@ -600,6 +602,7 @@
         "kernel.backend-spi.round-trip.reopen.swap-path-chunks",
         "kernel.backend-spi.round-trip.reopen.drop-preemption-reason",
         "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+        "kernel.backend-spi.round-trip.reopen.default-object-media-type",
         "kernel.backend-spi.round-trip.reopen.drop-archive-source"
       ],
       "requiredEvidence": []
