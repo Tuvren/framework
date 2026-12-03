@@ -159,6 +159,137 @@ describe("provider-bridge-ai-sdk runtime", () => {
     expect(committedMessages).toContainEqual(expectedMessage);
   });
 
+  test("reconciles streamed text with interleaved client tool calls", async () => {
+    const harness = createFakeKernelHarness();
+    const bridge = createAiSdkProviderBridge({
+      model: createMockModel({
+        doStream({ prompt }) {
+          if (prompt.some((message) => message.role === "tool")) {
+            return {
+              stream: streamFromParts([
+                { id: "summary", type: "text-start" },
+                { delta: "Search complete", id: "summary", type: "text-delta" },
+                { id: "summary", type: "text-end" },
+                {
+                  finishReason: { raw: "stop", unified: "stop" },
+                  type: "finish",
+                  usage: createUsage(4, 2),
+                },
+              ]),
+            };
+          }
+
+          return {
+            stream: streamFromParts([
+              { id: "first", toolName: "search", type: "tool-input-start" },
+              { id: "between", type: "text-start" },
+              { delta: "Between calls", id: "between", type: "text-delta" },
+              { id: "between", type: "text-end" },
+              { id: "second", toolName: "search", type: "tool-input-start" },
+              { id: "after", type: "text-start" },
+              { delta: "After both calls", id: "after", type: "text-delta" },
+              { id: "after", type: "text-end" },
+              {
+                delta: '{"query":"one"}',
+                id: "first",
+                type: "tool-input-delta",
+              },
+              { id: "first", type: "tool-input-end" },
+              {
+                input: '{"query":"one"}',
+                toolCallId: "first",
+                toolName: "search",
+                type: "tool-call",
+              },
+              {
+                delta: '{"query":"two"}',
+                id: "second",
+                type: "tool-input-delta",
+              },
+              { id: "second", type: "tool-input-end" },
+              {
+                input: '{"query":"two"}',
+                toolCallId: "second",
+                toolName: "search",
+                type: "tool-call",
+              },
+              {
+                finishReason: { raw: "tool-calls", unified: "tool-calls" },
+                type: "finish",
+                usage: createUsage(4, 6),
+              },
+            ]),
+          };
+        },
+      }),
+    });
+    const runtime = createTuvrenRuntimeCore({
+      defaultRunnerId: "react",
+      kernel: harness.kernel,
+      runnerRegistry: createRunnerRegistry([createReActRunner()]),
+    });
+    const thread = await runtime.createThread({});
+    const handle = runtime.executeTurn({
+      branchId: thread.branchId,
+      config: { model: bridge, name: "primary" },
+      signal: { parts: [{ text: "Search twice", type: "text" }] },
+      threadId: thread.threadId,
+      tools: [
+        {
+          description: "Search for a query",
+          execute(input) {
+            return input;
+          },
+          inputSchema: {
+            properties: { query: { type: "string" } },
+            required: ["query"],
+            type: "object",
+          },
+          name: "search",
+        },
+      ],
+    });
+
+    const events = await collectAsyncIterable(handle.events());
+    expect(events.filter((event) => event.type === "error")).toEqual([]);
+    expect(handle.status().phase).toBe("completed");
+    expect(
+      events
+        .filter(
+          (event) =>
+            event.type.startsWith("tool_call.") ||
+            event.type.startsWith("text.")
+        )
+        .map((event) => event.type)
+    ).toEqual([
+      "tool_call.start",
+      "tool_call.args_delta",
+      "tool_call.done",
+      "text.delta",
+      "text.done",
+      "tool_call.start",
+      "tool_call.args_delta",
+      "tool_call.done",
+      "text.delta",
+      "text.done",
+      "text.delta",
+      "text.done",
+    ]);
+
+    const expectedMessage: unknown = expect.objectContaining({
+      parts: [
+        expect.objectContaining({ input: { query: "one" }, type: "tool_call" }),
+        { text: "Between calls", type: "text" },
+        expect.objectContaining({ input: { query: "two" }, type: "tool_call" }),
+        { text: "After both calls", type: "text" },
+      ],
+      role: "assistant",
+    });
+    expect(await harness.readBranchMessages(thread.branchId)).toContainEqual(
+      expectedMessage
+    );
+  });
+
   test("preserves streamed reasoning signatures on canonical assistant history", async () => {
     const harness = createFakeKernelHarness();
     const bridge = createAiSdkProviderBridge({
