@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import { randomUUID } from "node:crypto";
-
 import {
   TuvrenLineageError,
   TuvrenPersistenceError,
@@ -92,10 +90,76 @@ import {
  * {@link KernelThreadListCursor} string callers pass back on the next page
  * request: JSON, then URL-safe base64.
  */
+const BASE64URL_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const BASE64URL_PADDING = "=";
+
+const encodeBase64Url = (bytes: Uint8Array): string => {
+  let encoded = "";
+  for (let index = 0; index < bytes.length; index += 3) {
+    const first = bytes[index] ?? 0;
+    const second = bytes[index + 1];
+    const third = bytes[index + 2];
+    const chunk = first * 65_536 + (second ?? 0) * 256 + (third ?? 0);
+    encoded += BASE64URL_ALPHABET.charAt(Math.floor(chunk / 262_144) % 64);
+    encoded += BASE64URL_ALPHABET.charAt(Math.floor(chunk / 4096) % 64);
+    encoded +=
+      second === undefined
+        ? BASE64URL_PADDING
+        : BASE64URL_ALPHABET.charAt(Math.floor(chunk / 64) % 64);
+    encoded +=
+      third === undefined
+        ? BASE64URL_PADDING
+        : BASE64URL_ALPHABET.charAt(chunk % 64);
+  }
+  return encoded.replaceAll(BASE64URL_PADDING, "");
+};
+
+const BASE64URL_INPUT_PATTERN = /^[A-Za-z0-9_-]*$/u;
+
+const decodeBase64Url = (value: string): Uint8Array => {
+  if (!BASE64URL_INPUT_PATTERN.test(value) || value.length % 4 === 1) {
+    throw new TypeError("invalid base64url");
+  }
+  const bytes: number[] = [];
+  for (let index = 0; index < value.length; index += 4) {
+    const chunk = value.slice(index, index + 4);
+    const first = BASE64URL_ALPHABET.indexOf(chunk.charAt(0));
+    const second = BASE64URL_ALPHABET.indexOf(chunk.charAt(1));
+    const third =
+      chunk.length > 2 ? BASE64URL_ALPHABET.indexOf(chunk.charAt(2)) : 0;
+    const fourth =
+      chunk.length > 3 ? BASE64URL_ALPHABET.indexOf(chunk.charAt(3)) : 0;
+    const sextets = first * 262_144 + second * 4096 + third * 64 + fourth;
+    bytes.push(Math.floor(sextets / 65_536) % 256);
+    if (chunk.length > 2) {
+      bytes.push(Math.floor(sextets / 256) % 256);
+    }
+    if (chunk.length > 3) {
+      bytes.push(sextets % 256);
+    }
+  }
+  return Uint8Array.from(bytes);
+};
+
+const compareBytes = (left: Uint8Array, right: Uint8Array): number => {
+  const length = Math.min(left.length, right.length);
+  for (let index = 0; index < length; index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+  return left.length - right.length;
+};
+
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
+
 const encodeCursor = (
   payload: ListThreadsCursorPayload
 ): KernelThreadListCursor =>
-  Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  encodeBase64Url(utf8Encoder.encode(JSON.stringify(payload)));
 
 /**
  * Inverse of {@link encodeCursor}: decodes and validates an opaque
@@ -110,7 +174,7 @@ const decodeCursor = (
 ): ListThreadsCursorPayload => {
   let raw: string;
   try {
-    raw = Buffer.from(cursor, "base64url").toString("utf-8");
+    raw = utf8Decoder.decode(decodeBase64Url(cursor));
   } catch {
     throw new TuvrenValidationError(
       "thread.list cursor is not valid base64url",
@@ -166,7 +230,7 @@ export interface RuntimeKernelOptions {
   /**
    * Generates fencing tokens for leased runs (kernel spec §5.2).
    *
-   * Default: `randomUUID` from `node:crypto`.
+   * Default: `crypto.randomUUID()`.
    */
   createFencingToken?: () => string;
   /**
@@ -198,7 +262,8 @@ export const createRuntimeKernel = (
   const { backend } = options;
   const sharedLeaseClock =
     backend.capabilities()["shared-lease-clock"] === true;
-  const createFencingToken = options.createFencingToken ?? randomUUID;
+  const createFencingToken =
+    options.createFencingToken ?? (() => crypto.randomUUID());
 
   return {
     branch: {
@@ -651,9 +716,9 @@ export const createRuntimeKernel = (
               JSON.stringify(right[path] ?? null)
           );
           return changedPaths
-            .map((path) => ({ bytes: Buffer.from(path, "utf-8"), path }))
+            .map((path) => ({ bytes: utf8Encoder.encode(path), path }))
             .toSorted((leftPath, rightPath) =>
-              Buffer.compare(leftPath.bytes, rightPath.bytes)
+              compareBytes(leftPath.bytes, rightPath.bytes)
             )
             .map(({ path }) => path);
         });

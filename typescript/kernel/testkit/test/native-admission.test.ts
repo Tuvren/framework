@@ -20,9 +20,9 @@ import process from "node:process";
 
 import {
   percentile,
-  readSampleCountFromEnv,
+  readSampleCount,
   summarizePhases,
-} from "../src/lib/bench-phase-stats.js";
+} from "../../backends/shared/src/bench.ts";
 import {
   createCanonicalTurnTreePaths,
   delay,
@@ -43,7 +43,7 @@ describe("kernel testkit native admission preservation", () => {
         ["1_000", 1],
       ] as const) {
         process.env.BENCH_SAMPLE_COUNT = raw;
-        strictEqual(readSampleCountFromEnv(17), expected);
+        strictEqual(readSampleCount(process.env.BENCH_SAMPLE_COUNT), expected);
       }
       for (const raw of [
         "0x20",
@@ -57,14 +57,14 @@ describe("kernel testkit native admission preservation", () => {
         "Infinity",
       ]) {
         process.env.BENCH_SAMPLE_COUNT = raw;
-        throws(() => readSampleCountFromEnv(17), {
+        throws(() => readSampleCount(process.env.BENCH_SAMPLE_COUNT), {
           message: `BENCH_SAMPLE_COUNT must be a positive integer, received "${raw}"`,
         });
       }
       process.env.BENCH_SAMPLE_COUNT = "";
-      strictEqual(readSampleCountFromEnv(17), 17);
+      strictEqual(readSampleCount(process.env.BENCH_SAMPLE_COUNT), undefined);
       delete process.env.BENCH_SAMPLE_COUNT;
-      strictEqual(readSampleCountFromEnv(17), 17);
+      strictEqual(readSampleCount(process.env.BENCH_SAMPLE_COUNT), undefined);
     } finally {
       if (previous === undefined) {
         delete process.env.BENCH_SAMPLE_COUNT;

@@ -35,6 +35,14 @@ import process from "node:process";
 
 import { createRecordingPhaseObserver } from "@tuvren/backend-shared";
 import type { RecordingPhaseObserver } from "@tuvren/backend-shared";
+import {
+  formatNs,
+  formatPhaseTable,
+  percentile,
+  readSampleCount,
+  summarizePhases,
+} from "@tuvren/backend-shared/bench";
+import type { PhaseStats, TimingStats } from "@tuvren/backend-shared/bench";
 import type {
   RuntimeBackend,
   StoredBranch,
@@ -48,13 +56,7 @@ import {
   createStoredSchemaRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-  formatNs,
-  formatPhaseTable,
-  percentile,
-  readSampleCountFromEnv,
-  summarizePhases,
 } from "@tuvren/kernel-testkit";
-import type { PhaseStats, TimingStats } from "@tuvren/kernel-testkit";
 
 import { createSqliteBackend } from "../src/index.js";
 
@@ -64,7 +66,7 @@ import { createSqliteBackend } from "../src/index.js";
 // n=15 run at every tier can take minutes; override via BENCH_SAMPLE_COUNT for
 // a quicker local loop, and BENCH_DATABASE_SIZES (comma-separated) to run one
 // tier at a time.
-const SAMPLE_COUNT = readSampleCountFromEnv(15);
+const SAMPLE_COUNT = readSampleCount(process.env.BENCH_SAMPLE_COUNT) ?? 15;
 const WARMUP_ITERATIONS = 2;
 
 /**

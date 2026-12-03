@@ -1,5 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
 
 import { decorateBackend } from "./kernel-mutant-backend.js";
@@ -21,10 +19,13 @@ interface Barrier {
   entries: Map<string, Entry>;
   arrivals: Map<string, PromiseWithResolvers<EntryReceipt>>;
 }
-interface OperationContext {
-  operationHandle: string;
-  signal?: AbortSignal;
+interface OperationState {
   interruption?: Error;
+}
+
+export interface KernelBarrierOperationView {
+  readonly backend: RuntimeBackend;
+  readonly throwIfInterrupted: () => void;
 }
 
 const requireString = (value: unknown): string => {
@@ -33,8 +34,6 @@ const requireString = (value: unknown): string => {
   }
   return value;
 };
-
-const context = new AsyncLocalStorage<OperationContext>();
 
 export const createKernelBarrierControl = (inner: RuntimeBackend) => {
   const barriers = new Map<string, Barrier>();
@@ -46,47 +45,59 @@ export const createKernelBarrierControl = (inner: RuntimeBackend) => {
     }
     return barrier;
   };
-  const backend = decorateBackend(inner, {
-    // This dependency-entry gate runs before the backend acquires its Scope lock.
-    transact: async (work) => {
-      const operation = context.getStore();
-      const barrier = active;
-      if (operation !== undefined && barrier !== undefined) {
-        let entry = barrier.entries.get(operation.operationHandle);
-        if (entry === undefined) {
-          entry = {
-            gate: Promise.withResolvers<null>(),
-            receipt: {
-              barrierId: barrier.barrierId,
-              operationHandle: operation.operationHandle,
-              seam: barrier.seam,
-            },
-            released: false,
+  const backendForOperation = (
+    operationHandle: string,
+    signal: AbortSignal | undefined,
+    backendInner: RuntimeBackend = inner
+  ): KernelBarrierOperationView => {
+    const operation: OperationState = {};
+    const backend = decorateBackend(backendInner, {
+      // This dependency-entry gate runs before the backend acquires its Scope lock.
+      transact: async (work) => {
+        const barrier = active;
+        if (barrier !== undefined) {
+          let entry = barrier.entries.get(operationHandle);
+          if (entry === undefined) {
+            entry = {
+              gate: Promise.withResolvers<null>(),
+              receipt: {
+                barrierId: barrier.barrierId,
+                operationHandle,
+                seam: barrier.seam,
+              },
+              released: false,
+            };
+            barrier.entries.set(operationHandle, entry);
+            barrier.arrivals.get(operationHandle)?.resolve(entry.receipt);
+          }
+          const abort = (): void => {
+            entry?.gate.reject(signal?.reason);
           };
-          barrier.entries.set(operation.operationHandle, entry);
-          barrier.arrivals
-            .get(operation.operationHandle)
-            ?.resolve(entry.receipt);
+          try {
+            signal?.throwIfAborted();
+            signal?.addEventListener("abort", abort, { once: true });
+            await entry.gate.promise;
+            signal?.throwIfAborted();
+          } catch (error: unknown) {
+            operation.interruption =
+              error instanceof Error ? error : new Error(String(error));
+            throw error;
+          } finally {
+            signal?.removeEventListener("abort", abort);
+          }
         }
-        const abort = (): void => {
-          entry?.gate.reject(operation.signal?.reason);
-        };
-        try {
-          operation.signal?.throwIfAborted();
-          operation.signal?.addEventListener("abort", abort, { once: true });
-          await entry.gate.promise;
-          operation.signal?.throwIfAborted();
-        } catch (error: unknown) {
-          operation.interruption =
-            error instanceof Error ? error : new Error(String(error));
-          throw error;
-        } finally {
-          operation.signal?.removeEventListener("abort", abort);
+        return await backendInner.transact(work);
+      },
+    });
+    return {
+      backend,
+      throwIfInterrupted: () => {
+        if (operation.interruption !== undefined) {
+          throw operation.interruption;
         }
-      }
-      return await inner.transact(work);
-    },
-  });
+      },
+    };
+  };
   return {
     arm: (id: unknown, seam: unknown, participants: unknown) => {
       const barrierId = requireString(id);
@@ -114,7 +125,8 @@ export const createKernelBarrierControl = (inner: RuntimeBackend) => {
       barriers.set(barrierId, active);
       return { barrierId, seam };
     },
-    backend,
+    backend: inner,
+    backendForOperation,
     close: (): void => {
       active = undefined;
       for (const barrier of barriers.values()) {
@@ -155,13 +167,11 @@ export const createKernelBarrierControl = (inner: RuntimeBackend) => {
     run: async <T>(
       operationHandle: string,
       signal: AbortSignal | undefined,
-      work: () => Promise<T>
+      work: (backend: RuntimeBackend) => Promise<T>
     ): Promise<T> => {
-      const operation: OperationContext = { operationHandle, signal };
-      const result = await context.run(operation, work);
-      if (operation.interruption !== undefined) {
-        throw operation.interruption;
-      }
+      const view = backendForOperation(operationHandle, signal);
+      const result = await work(view.backend);
+      view.throwIfInterrupted();
       return result;
     },
     wait: async (id: unknown, handle: unknown, timeout: unknown) => {

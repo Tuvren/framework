@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
-
+import { createBackendTransactionGuard } from "@tuvren/backend-shared";
+import type {
+  BackendTransactionAsyncContext,
+  BackendTransactionGuard,
+} from "@tuvren/backend-shared";
 import { assertScope, DEFAULT_SCOPE } from "@tuvren/core";
 import type { EpochMs, Scope } from "@tuvren/core";
 import {
@@ -126,6 +129,12 @@ interface MutableRepositories extends KrakenBackendTx {
 
 /** Construction options for {@link createMemoryBackend}. */
 export interface MemoryBackendOptions {
+  /**
+   * Optional host-supplied causal async context used to preserve nested-transaction
+   * and transaction-handle rejection across asynchronous continuations. Without it,
+   * the portable guard rejects reentrant entry during the synchronous prefix only.
+   */
+  asyncContext?: BackendTransactionAsyncContext;
   /**
    * Clock used to stamp backend-generated timestamps and evaluate lease
    * expiry.
@@ -956,12 +965,15 @@ const createRepositories = (
  * repository handles are invalidated once their transaction settles.
  */
 class MemoryBackend implements KrakenBackend {
-  private readonly transactionContext = new AsyncLocalStorage<boolean>();
+  private readonly transactionGuard: BackendTransactionGuard;
   private readonly store: MemoryScopeStore;
   private readonly scope: Scope;
   private readonly now: () => number;
 
   constructor(options?: MemoryBackendOptions) {
+    this.transactionGuard = createBackendTransactionGuard(
+      options?.asyncContext
+    );
     this.now = options?.now ?? Date.now;
 
     if (options?.scope !== undefined) {
@@ -988,20 +1000,30 @@ class MemoryBackend implements KrakenBackend {
    * @returns Counts of released and retained records.
    */
   async reclaim(options?: ReclamationOptions): Promise<ReclamationSummary> {
+    if (this.transactionGuard.isReentrant()) {
+      throw persistenceError(
+        "memory backend reclamation must not run inside a transaction",
+        "memory_backend_nested_transaction"
+      );
+    }
+
     // Reclamation serializes against this Scope exactly like a transaction:
     // clone the committed state, sweep the unreachable remainder, validate the
     // referential invariants of the result, then swap it in atomically.
-    return await this.store.runExclusive(this.scope, async () => {
-      const baseState = this.store.getState(this.scope);
-      const draftState = cloneState(baseState);
-      const summary = reclaimBackendState(
-        draftState,
-        options?.nowMs ?? this.now()
-      );
-      validateCommittedState(draftState, baseState);
-      this.store.setState(this.scope, draftState);
-      return await Promise.resolve(summary);
-    });
+    return await this.transactionGuard.runWork(
+      async () =>
+        await this.store.runExclusive(this.scope, async () => {
+          const baseState = this.store.getState(this.scope);
+          const draftState = cloneState(baseState);
+          const summary = reclaimBackendState(
+            draftState,
+            options?.nowMs ?? this.now()
+          );
+          validateCommittedState(draftState, baseState);
+          this.store.setState(this.scope, draftState);
+          return await Promise.resolve(summary);
+        })
+    );
   }
 
   /**
@@ -1009,13 +1031,22 @@ class MemoryBackend implements KrakenBackend {
    * kernel spec §9.4). Other Scopes sharing the same store are unaffected.
    */
   async purgeScope(): Promise<void> {
+    if (this.transactionGuard.isReentrant()) {
+      throw persistenceError(
+        "memory backend scope purge must not run inside a transaction",
+        "memory_backend_nested_transaction"
+      );
+    }
+
     // Full tenant offboarding (§9.4): drop the bound Scope's entire partition.
     // Serialize against this Scope exactly like a transaction so the drop never
     // races an in-flight commit; distinct Scopes sharing this store are left
     // untouched, so offboarding one tenant is invisible to every other.
-    await this.store.runExclusive(this.scope, async () => {
-      this.store.dropScope(this.scope);
-      await Promise.resolve();
+    await this.transactionGuard.runWork(async () => {
+      await this.store.runExclusive(this.scope, async () => {
+        this.store.dropScope(this.scope);
+        await Promise.resolve();
+      });
     });
   }
 
@@ -1034,7 +1065,7 @@ class MemoryBackend implements KrakenBackend {
    *   transaction on this backend.
    */
   async transact<T>(work: (tx: KrakenBackendTx) => Promise<T>): Promise<T> {
-    if (this.transactionContext.getStore() === true) {
+    if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
         "memory backend transactions must not be nested",
         "memory_backend_nested_transaction"
@@ -1051,13 +1082,12 @@ class MemoryBackend implements KrakenBackend {
       const repositories = createRepositories(
         draftState,
         this.now,
-        () => active && this.transactionContext.getStore() === true
+        () => active && this.transactionGuard.isWithinTransactionContext()
       );
       let result: T;
 
       try {
-        result = await this.transactionContext.run(
-          true,
+        result = await this.transactionGuard.runWork(
           async () => await work(repositories)
         );
       } finally {

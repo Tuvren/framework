@@ -46,6 +46,10 @@ export const GENERATED_VALIDATORS_DIR =
   "tools/conformance/harness/generated/validators";
 export const GENERATED_AUTHORITY_DIR =
   "tools/conformance/harness/generated/authority";
+export const GENERATED_KERNEL_TESTKIT_FIXTURES_DIR =
+  "typescript/kernel/testkit/src/generated";
+export const GENERATED_KERNEL_TESTKIT_FIXTURES_FILE =
+  "kernel-conformance-fixtures.ts";
 
 const HEADER = `// @ts-nocheck
 /**
@@ -312,6 +316,41 @@ const independentFileName = (
 
 const literal = (value: unknown): string => JSON.stringify(value);
 
+const formatGeneratedFiles = (
+  candidates: ReadonlyMap<string, string>,
+  scratchPrefix: string,
+  artifactLabel: string
+): ReadonlyMap<string, string> => {
+  const formatDirectory = mkdtempSync(nodePath.join(tmpdir(), scratchPrefix));
+  mkdirSync(formatDirectory, { recursive: true });
+  const formatPaths: string[] = [];
+  for (const [fileName, source] of candidates) {
+    const filePath = nodePath.join(formatDirectory, fileName);
+    writeFileSync(filePath, source);
+    formatPaths.push(filePath);
+  }
+  try {
+    const formatted = spawnSync(
+      "bunx",
+      ["--bun", "oxfmt", "--write", ...formatPaths],
+      { encoding: "utf8" }
+    );
+    if (formatted.status !== 0) {
+      throw new Error(
+        `generated ${artifactLabel} formatting failed: ${formatted.stdout}${formatted.stderr}`
+      );
+    }
+    return new Map(
+      [...candidates.keys()].map((fileName) => [
+        fileName,
+        readFileSync(nodePath.join(formatDirectory, fileName), "utf8"),
+      ])
+    );
+  } finally {
+    rmSync(formatDirectory, { force: true, recursive: true });
+  }
+};
+
 const buildIndex = (
   inventory: ValidatorInventory,
   modules: readonly GeneratedModule[],
@@ -573,36 +612,11 @@ export const generateValidatorFiles = async (
     }
     candidates.set("index.ts", index);
 
-    const formatDirectory = mkdtempSync(
-      nodePath.join(tmpdir(), "tuvren-validators-format-")
+    return formatGeneratedFiles(
+      candidates,
+      "tuvren-validators-format-",
+      "validator"
     );
-    mkdirSync(formatDirectory, { recursive: true });
-    const formatPaths: string[] = [];
-    for (const [fileName, source] of candidates) {
-      const filePath = nodePath.join(formatDirectory, fileName);
-      writeFileSync(filePath, source);
-      formatPaths.push(filePath);
-    }
-    try {
-      const formatted = spawnSync(
-        "bunx",
-        ["--bun", "oxfmt", "--write", ...formatPaths],
-        { encoding: "utf8" }
-      );
-      if (formatted.status !== 0) {
-        throw new Error(
-          `generated validator formatting failed: ${formatted.stdout}${formatted.stderr}`
-        );
-      }
-      return new Map(
-        [...candidates.keys()].map((fileName) => [
-          fileName,
-          readFileSync(nodePath.join(formatDirectory, fileName), "utf8"),
-        ])
-      );
-    } finally {
-      rmSync(formatDirectory, { force: true, recursive: true });
-    }
   } finally {
     rmSync(temporaryDirectory, { force: true, recursive: true });
   }
@@ -730,36 +744,187 @@ export const generateAuthorityFiles = (
 
   // Authority modules carry no Ajv output, but they share the one generator's
   // formatter-clean checked-in contract: run the same oxfmt pipeline.
-  const formatDirectory = mkdtempSync(
-    nodePath.join(tmpdir(), "tuvren-authority-format-")
+  return formatGeneratedFiles(
+    candidates,
+    "tuvren-authority-format-",
+    "authority"
   );
-  mkdirSync(formatDirectory, { recursive: true });
-  const formatPaths: string[] = [];
-  for (const [fileName, source] of candidates) {
-    const filePath = nodePath.join(formatDirectory, fileName);
-    writeFileSync(filePath, source);
-    formatPaths.push(filePath);
+};
+
+// ---------------------------------------------------------------------------
+// Generated kernel testkit conformance fixtures.
+// ---------------------------------------------------------------------------
+
+const KERNEL_SUITE_MANIFEST_ID =
+  "spec/conformance/kernel/scenarios/suite-manifest.json";
+const KERNEL_SUITE_MANIFEST_SCHEMA_ID =
+  "spec/conformance/kernel/schemas/suite-manifest.schema.json";
+
+interface KernelConformanceFixturePaths {
+  readonly canonicalSchemaPath: string;
+  readonly deterministicFixturePath: string;
+  readonly logicalFixturePath: string;
+}
+
+interface KernelConformanceFixtureData {
+  readonly canonicalTurnTreeSchema: unknown;
+  readonly deterministic: unknown;
+  readonly logical: unknown;
+}
+
+const readRepositoryJson = (root: string, id: string): unknown =>
+  JSON.parse(readFileSync(nodePath.join(root, id), "utf8")) as unknown;
+
+const readJsonSchema = (value: unknown): AnySchema => {
+  if (typeof value === "boolean" || isRecord(value)) {
+    return value;
   }
-  try {
-    const formatted = spawnSync(
-      "bunx",
-      ["--bun", "oxfmt", "--write", ...formatPaths],
-      { encoding: "utf8" }
+
+  throw new Error("kernel conformance schema must be an object or boolean");
+};
+
+const validateWithSchema = (
+  schema: AnySchema,
+  value: unknown,
+  label: string
+): void => {
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  const validate = ajv.compile(schema);
+  if (validate(value) === false) {
+    throw new Error(
+      `${label} failed JSON Schema validation: ${ajv.errorsText(validate.errors)}`
     );
-    if (formatted.status !== 0) {
-      throw new Error(
-        `generated authority formatting failed: ${formatted.stdout}${formatted.stderr}`
-      );
+  }
+};
+
+const readKernelFixturePaths = (
+  fixtures: readonly unknown[]
+): KernelConformanceFixturePaths => {
+  const pathById = new Map<string, string>();
+
+  for (const fixture of fixtures) {
+    if (
+      !isRecord(fixture) ||
+      typeof fixture.id !== "string" ||
+      typeof fixture.path !== "string"
+    ) {
+      throw new Error("kernel conformance manifest fixture entry is invalid");
     }
-    return new Map(
-      [...candidates.keys()].map((fileName) => [
-        fileName,
-        readFileSync(nodePath.join(formatDirectory, fileName), "utf8"),
-      ])
-    );
-  } finally {
-    rmSync(formatDirectory, { force: true, recursive: true });
+
+    pathById.set(fixture.id, fixture.path);
   }
+
+  const canonicalSchemaPath = pathById.get("canonical-turn-tree-schema");
+  const deterministicFixturePath = pathById.get(
+    "kernel-protocol-deterministic"
+  );
+  const logicalFixturePath = pathById.get("kernel-protocol-logical");
+
+  if (
+    canonicalSchemaPath === undefined ||
+    deterministicFixturePath === undefined ||
+    logicalFixturePath === undefined
+  ) {
+    throw new Error("kernel conformance manifest is missing required fixtures");
+  }
+
+  return {
+    canonicalSchemaPath,
+    deterministicFixturePath,
+    logicalFixturePath,
+  };
+};
+
+const resolveSuiteManifestReference = (reference: string): string =>
+  nodePath.posix.normalize(
+    nodePath.posix.join(
+      nodePath.posix.dirname(KERNEL_SUITE_MANIFEST_ID),
+      reference
+    )
+  );
+
+const loadKernelConformanceFixtureData = (
+  root: string
+): KernelConformanceFixtureData => {
+  const manifest = readRepositoryJson(root, KERNEL_SUITE_MANIFEST_ID);
+  const manifestSchema = readJsonSchema(
+    readRepositoryJson(root, KERNEL_SUITE_MANIFEST_SCHEMA_ID)
+  );
+  validateWithSchema(
+    manifestSchema,
+    manifest,
+    "kernel conformance suite manifest"
+  );
+
+  if (
+    !isRecord(manifest) ||
+    typeof manifest.fixtureSchemaPath !== "string" ||
+    !Array.isArray(manifest.fixtures)
+  ) {
+    throw new Error("kernel conformance manifest is invalid");
+  }
+
+  const relativeFixtureIndex = readKernelFixturePaths(manifest.fixtures);
+  const fixtureIndexSchema = readJsonSchema(
+    readRepositoryJson(
+      root,
+      resolveSuiteManifestReference(manifest.fixtureSchemaPath)
+    )
+  );
+  validateWithSchema(
+    fixtureIndexSchema,
+    relativeFixtureIndex,
+    "kernel conformance fixture index"
+  );
+
+  return {
+    canonicalTurnTreeSchema: readRepositoryJson(
+      root,
+      resolveSuiteManifestReference(relativeFixtureIndex.canonicalSchemaPath)
+    ),
+    deterministic: readRepositoryJson(
+      root,
+      resolveSuiteManifestReference(
+        relativeFixtureIndex.deterministicFixturePath
+      )
+    ),
+    logical: readRepositoryJson(
+      root,
+      resolveSuiteManifestReference(relativeFixtureIndex.logicalFixturePath)
+    ),
+  };
+};
+
+const kernelConformanceFixtureModuleSource = (
+  data: KernelConformanceFixtureData
+): string => `${HEADER}
+/** Parsed authority JSON resolved from the kernel conformance suite manifest. */
+export const canonicalTurnTreeSchemaFixtureData: unknown = ${JSON.stringify(data.canonicalTurnTreeSchema, null, 2)};
+
+/** Parsed deterministic-encoding kernel protocol authority fixture. */
+export const kernelProtocolDeterministicFixtureData: unknown = ${JSON.stringify(data.deterministic, null, 2)};
+
+/** Parsed logical kernel protocol authority fixture. */
+export const kernelProtocolLogicalFixtureData: unknown = ${JSON.stringify(data.logical, null, 2)};
+`;
+
+/** Generate the portable conformance-fixture module owned by the kernel testkit package. */
+export const generateKernelConformanceFixtureFiles = (
+  root = process.cwd()
+): ReadonlyMap<string, string> => {
+  const candidates = new Map<string, string>([
+    [
+      GENERATED_KERNEL_TESTKIT_FIXTURES_FILE,
+      kernelConformanceFixtureModuleSource(
+        loadKernelConformanceFixtureData(root)
+      ),
+    ],
+  ]);
+  return formatGeneratedFiles(
+    candidates,
+    "tuvren-kernel-testkit-fixtures-format-",
+    "kernel testkit fixture"
+  );
 };
 
 const buildAuthorityIndex = (
@@ -1025,6 +1190,19 @@ export const checkGeneratedAuthorityFresh = async (
   return generatedAuthorityFileMismatches(directory, generated);
 };
 
+/** Read-only freshness check for the generated kernel testkit conformance-fixture module. */
+export const checkGeneratedKernelConformanceFixturesFresh = (
+  root = process.cwd()
+): string[] => {
+  const generated = generateKernelConformanceFixtureFiles(root);
+  const directory = nodePath.join(root, GENERATED_KERNEL_TESTKIT_FIXTURES_DIR);
+  return generatedValidatorFileMismatches(
+    directory,
+    generated,
+    GENERATED_KERNEL_TESTKIT_FIXTURES_DIR
+  );
+};
+
 const writeGenerated = (
   root: string,
   files: ReadonlyMap<string, string>
@@ -1095,6 +1273,7 @@ export const checkGeneratedValidatorsFresh = async (
   return [
     ...generatedValidatorFileMismatches(directory, generated),
     ...(await checkGeneratedAuthorityFresh(root)),
+    ...checkGeneratedKernelConformanceFixturesFresh(root),
   ];
 };
 
@@ -1117,8 +1296,11 @@ const main = async (args: readonly string[]): Promise<void> => {
   const authorityInventory = await collectAuthorityInventory(root);
   const authorityFiles = await generateAuthorityFiles(authorityInventory);
   writeGeneratedAuthority(root, authorityFiles);
+  const kernelConformanceFixtureFiles =
+    generateKernelConformanceFixtureFiles(root);
+  writeGeneratedKernelConformanceFixtures(root, kernelConformanceFixtureFiles);
   console.log(
-    `generated ${files.size} validator modules for ${inventory.entries.length} unique validators and ${authorityFiles.size} authority modules for ${authorityInventory.entries.length} authority files`
+    `generated ${files.size} validator modules for ${inventory.entries.length} unique validators, ${authorityFiles.size} authority modules for ${authorityInventory.entries.length} authority files, and ${kernelConformanceFixtureFiles.size} kernel testkit fixture module`
   );
 };
 
@@ -1127,6 +1309,23 @@ const writeGeneratedAuthority = (
   files: ReadonlyMap<string, string>
 ): void => {
   const directory = nodePath.join(root, GENERATED_AUTHORITY_DIR);
+  mkdirSync(directory, { recursive: true });
+  const wanted = new Set(files.keys());
+  for (const [fileName, source] of files) {
+    writeFileSync(nodePath.join(directory, fileName), source);
+  }
+  for (const fileName of readFileNames(directory)) {
+    if (fileName.endsWith(".ts") && !wanted.has(fileName)) {
+      rmSync(nodePath.join(directory, fileName));
+    }
+  }
+};
+
+const writeGeneratedKernelConformanceFixtures = (
+  root: string,
+  files: ReadonlyMap<string, string>
+): void => {
+  const directory = nodePath.join(root, GENERATED_KERNEL_TESTKIT_FIXTURES_DIR);
   mkdirSync(directory, { recursive: true });
   const wanted = new Set(files.keys());
   for (const [fileName, source] of files) {

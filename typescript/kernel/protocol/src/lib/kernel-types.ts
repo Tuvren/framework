@@ -1008,6 +1008,13 @@ export interface RuntimeBackend {
    * backend closes its connection and removes the file) rather than re-create an
    * empty partition. Offboarding hosts discard the backend after the drop.
    * Backends that cannot drop a partition omit it.
+   *
+   * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
+   * `purgeScope` while another such operation on the same backend is active.
+   * Implementations reject reentrant entry during the synchronous prefix of the
+   * active work; with a host-supplied causal async context they also reject it
+   * after the first await and reject active transaction handles used from an
+   * unrelated task.
    */
   purgeScope?: () => Promise<void>;
   /**
@@ -1018,12 +1025,26 @@ export interface RuntimeBackend {
    * sweeps only the unreachable remainder, grace-windowed against the oldest
    * active execution lease so reclamation can never race recovery. Never edits
    * committed lineage or alters a reachable Object.
+   *
+   * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
+   * `purgeScope` while another such operation on the same backend is active.
+   * Implementations reject reentrant entry during the synchronous prefix of the
+   * active work; with a host-supplied causal async context they also reject it
+   * after the first await and reject active transaction handles used from an
+   * unrelated task.
    */
   reclaim?: (options?: ReclamationOptions) => Promise<ReclamationSummary>;
   /**
    * Runs `work` inside one atomic transaction. Every repository write performed
    * through the supplied {@link RuntimeBackendTx} becomes visible together on
    * commit, or not at all when `work` rejects (kernel spec §8.1).
+   *
+   * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
+   * `purgeScope` while another such operation on the same backend is active.
+   * Implementations reject reentrant entry during the synchronous prefix of the
+   * active work; with a host-supplied causal async context they also reject it
+   * after the first await and reject active transaction handles used from an
+   * unrelated task.
    */
   transact: <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => Promise<T>;
 }

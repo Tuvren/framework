@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import { setTimeout } from "node:timers/promises";
-
 import type { KernelRecord } from "@tuvren/core";
 import {
   encodeDeterministicKernelRecord,
@@ -193,7 +191,11 @@ export const createIncrementingClock = (
 
 /** Resolves after `durationMs` milliseconds — for timing-sensitive test scenarios. */
 export const delay = async (durationMs: number): Promise<void> => {
-  await setTimeout(durationMs);
+  const gate = Promise.withResolvers<null>();
+  setTimeout(() => {
+    gate.resolve(null);
+  }, durationMs);
+  await gate.promise;
 };
 
 /**

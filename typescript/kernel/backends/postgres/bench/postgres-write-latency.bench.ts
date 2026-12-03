@@ -27,16 +27,18 @@ import process from "node:process";
 
 import { createRecordingPhaseObserver } from "@tuvren/backend-shared";
 import {
-  createCanonicalKernelTestSchema,
-  createStoredObjectRecord,
-  createStoredSchemaRecord,
   formatNs,
   formatPhaseTable,
   percentile,
-  readSampleCountFromEnv,
+  readSampleCount,
   summarizePhases,
+} from "@tuvren/backend-shared/bench";
+import type { PhaseStats, TimingStats } from "@tuvren/backend-shared/bench";
+import {
+  createCanonicalKernelTestSchema,
+  createStoredObjectRecord,
+  createStoredSchemaRecord,
 } from "@tuvren/kernel-testkit";
-import type { PhaseStats, TimingStats } from "@tuvren/kernel-testkit";
 
 import { createPostgresBackend, destroyPostgresBackend } from "../src/index.js";
 import type { PostgresBackendOptions } from "../src/index.js";
@@ -44,7 +46,7 @@ import type { PostgresBackendOptions } from "../src/index.js";
 // Default sample count for the decisive large tiers (1k, 10k): the KRT-BK007
 // spike ran n=5, where p95 collapses onto max; override via BENCH_SAMPLE_COUNT
 // for a quicker local iteration loop.
-const SAMPLE_COUNT = readSampleCountFromEnv(15);
+const SAMPLE_COUNT = readSampleCount(process.env.BENCH_SAMPLE_COUNT) ?? 15;
 const WARMUP_WRITES = 3;
 const SCOPE_OBJECT_COUNTS = [10, 100, 1000, 10_000] as const;
 const DEVENV_DATABASE_NAME = "tuvren_runtime";

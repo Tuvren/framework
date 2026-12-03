@@ -1,6 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { randomUUID } from "node:crypto";
-
 import { TuvrenPersistenceError } from "@tuvren/core";
 import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
 
@@ -42,7 +39,6 @@ export const createDurableFaultControl = (
     factory: FaultInjectingBackendFactory
   ) => FaultInjectingBackendFactory
 ) => {
-  const checkpointContext = new AsyncLocalStorage<boolean>();
   let armed: ArmedFault | undefined;
 
   const activate = async (
@@ -88,11 +84,7 @@ export const createDurableFaultControl = (
     transact: async <T>(
       work: (tx: RuntimeBackendTx) => Promise<T>
     ): Promise<T> => {
-      if (
-        armed === undefined ||
-        (armed.selector.operation === "checkpoint" &&
-          checkpointContext.getStore() !== true)
-      ) {
+      if (armed === undefined) {
         return await inner.transact(work);
       }
       const transactionFault = armed;
@@ -189,7 +181,10 @@ export const createDurableFaultControl = (
     },
   };
   let current = inner;
-  const backend: RuntimeBackend = {
+  const factory: FaultInjectingBackendFactory = () => instrumented;
+  const backendForOperation = (operation: {
+    checkpoint?: boolean;
+  }): RuntimeBackend => ({
     capabilities: () => inner.capabilities(),
     health: async () => await inner.health(),
     ...(inner.reclaim === undefined
@@ -198,9 +193,17 @@ export const createDurableFaultControl = (
     ...(inner.purgeScope === undefined
       ? {}
       : { purgeScope: inner.purgeScope.bind(inner) }),
-    transact: async (work) => await current.transact(work),
-  };
-  const factory: FaultInjectingBackendFactory = () => instrumented;
+    transact: async (work) => {
+      if (
+        armed?.selector.operation === "checkpoint" &&
+        operation.checkpoint !== true
+      ) {
+        return await inner.transact(work);
+      }
+      return await current.transact(work);
+    },
+  });
+  const backend: RuntimeBackend = backendForOperation({ checkpoint: false });
 
   return {
     arm(
@@ -240,7 +243,7 @@ export const createDurableFaultControl = (
       ) {
         throw new TypeError("invalid fault selector");
       }
-      const token = `fault-${randomUUID()}`;
+      const token = `fault-${crypto.randomUUID()}`;
       armed = {
         count: 0,
         mode,
@@ -266,7 +269,6 @@ export const createDurableFaultControl = (
       return { token };
     },
     backend,
-    runCheckpoint: async <T>(work: () => Promise<T>): Promise<T> =>
-      await checkpointContext.run(true, work),
+    backendForOperation,
   };
 };

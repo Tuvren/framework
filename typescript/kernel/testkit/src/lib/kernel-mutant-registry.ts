@@ -51,6 +51,7 @@ const SEAM_NAMES: readonly KernelMutantSeamName[] = [
   "codec",
   "faultInjection",
   "kernel",
+  "operationBackend",
 ];
 
 const summarize = ({
@@ -105,5 +106,7 @@ export const selectKernelMutant = (mutantId: string): SelectedKernelMutant => {
       seams.faultInjection?.(factory, activate) ?? factory,
     wrapKernel: (kernel, backend) =>
       seams.kernel?.(kernel, backend, activate) ?? kernel,
+    wrapOperationBackend: (backend, context) =>
+      seams.operationBackend?.(backend, context, activate) ?? backend,
   } satisfies SelectedKernelMutant);
 };

@@ -14,18 +14,7 @@
  * limitations under the License.
  */
 
-import process from "node:process";
-
-import type { PersistencePhase, PhaseSample } from "@tuvren/backend-shared";
-
-// Issue #108 M2: `readSampleCountFromEnv`, `percentile`, `formatNs`,
-// `summarizePhases`, and `formatPhaseTable` were copy-pasted byte-for-byte
-// across the three kernel-backend benches
-// (postgres-write-latency.bench.ts, sqlite-load-cost.bench.ts,
-// sqlite-hot-path.bench.ts). All three already depend on this package for
-// record fixtures, so this is their shared home rather than
-// `@tuvren/backend-shared` (a production runtime dependency of every
-// backend, not a bench-only one).
+import type { PersistencePhase, PhaseSample } from "./index.js";
 
 /** Best/median/p95/average timing summary over a set of duration samples. */
 export interface TimingStats {
@@ -43,12 +32,14 @@ export interface PhaseStats extends TimingStats {
 
 const DECIMAL_INTEGER_PREFIX = /^[+-]?\d+/u;
 
-/** Reads `BENCH_SAMPLE_COUNT` from the environment, falling back to `fallback`. */
-export const readSampleCountFromEnv = (fallback: number): number => {
-  const raw = process.env.BENCH_SAMPLE_COUNT;
+/** Reads a benchmark sample-count override value. */
+export const readSampleCount = (
+  value: string | undefined
+): number | undefined => {
+  const raw = value;
 
   if (raw === undefined || raw.length === 0) {
-    return fallback;
+    return undefined;
   }
 
   // Preserve decimal-prefix parsing, including trailing nondecimal text.

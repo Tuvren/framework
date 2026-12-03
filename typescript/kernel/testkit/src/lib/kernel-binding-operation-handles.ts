@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { KernelBindingProtocolError } from "./kernel-conformance-binding-types.js";
 import type { KernelBindingOperationOutcome } from "./kernel-conformance-binding-types.js";
 
@@ -33,7 +31,7 @@ export const createOperationHandles = (
     argumentsValue: unknown,
     instance: unknown
   ): Promise<{ operationHandle: string }> => {
-    const operationHandle = randomUUID();
+    const operationHandle = crypto.randomUUID();
     const controller = new AbortController();
     const outcome = (async (): Promise<
       PromiseSettledResult<KernelBindingOperationOutcome>

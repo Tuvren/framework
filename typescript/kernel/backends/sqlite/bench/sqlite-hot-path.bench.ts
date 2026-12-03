@@ -20,6 +20,14 @@ import path from "node:path";
 import process from "node:process";
 
 import { createRecordingPhaseObserver } from "@tuvren/backend-shared";
+import {
+  formatNs,
+  formatPhaseTable,
+  percentile,
+  readSampleCount,
+  summarizePhases,
+} from "@tuvren/backend-shared/bench";
+import type { PhaseStats } from "@tuvren/backend-shared/bench";
 import type {
   RuntimeBackend,
   StoredBranch,
@@ -33,13 +41,7 @@ import {
   createStoredSchemaRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-  formatNs,
-  formatPhaseTable,
-  percentile,
-  readSampleCountFromEnv,
-  summarizePhases,
 } from "@tuvren/kernel-testkit";
-import type { PhaseStats } from "@tuvren/kernel-testkit";
 
 import { createSqliteBackend } from "../src/index.js";
 
@@ -53,7 +55,7 @@ import { createSqliteBackend } from "../src/index.js";
 // validateTransactionWriteSet call, so the phase table below now reports
 // exactly that one phase per case instead of being empty -- it measures the
 // write-path validate share this milestone's B2 closure cites.
-const SAMPLE_COUNT = readSampleCountFromEnv(15);
+const SAMPLE_COUNT = readSampleCount(process.env.BENCH_SAMPLE_COUNT) ?? 15;
 const WARMUP_ITERATIONS = 3;
 const HOT_PATH_HISTORY_SIZES = [0, 100, 500, 1000] as const;
 

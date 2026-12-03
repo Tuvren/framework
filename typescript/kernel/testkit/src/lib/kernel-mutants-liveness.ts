@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
-
 import { createBackendInvariantRecordUtils } from "@tuvren/backend-shared";
 import type { HashString } from "@tuvren/core";
 import { decodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
@@ -421,53 +419,29 @@ const shiftStagedResultTimestamp = (
   },
 });
 
-interface PreemptStagingContext {
-  hiding: boolean;
-}
-
 // Stale preemption checkpoints without consuming the run's staged work: the
 // transaction listing runs empty while preemptExpired holds the flag, so the
 // checkpoint anchors no staged results and the recovery state reports none.
-const stalePreemptionEmptyCheckpointSeams = (): KernelMutantSeams => {
-  const preemptStaging = new AsyncLocalStorage<PreemptStagingContext>();
-  return {
-    backend: (backend, _context, activate) =>
-      decorateTransactions(backend, (tx) => ({
-        ...tx,
-        stagedResults: {
-          ...tx.stagedResults,
-          async listByRun(runId) {
-            const stored = await tx.stagedResults.listByRun(runId);
-            if (preemptStaging.getStore()?.hiding !== true) {
-              return stored;
-            }
-            if (stored.length > 0) {
-              activate();
-            }
-            return [];
-          },
-        },
-      })),
-    kernel: (kernel) => ({
-      ...kernel,
-      runLiveness: {
-        ...kernel.runLiveness,
-        async preemptExpired(runId, preemptingOwnerId, nowMs, reason) {
-          return await preemptStaging.run(
-            { hiding: true },
-            async () =>
-              await kernel.runLiveness.preemptExpired(
-                runId,
-                preemptingOwnerId,
-                nowMs,
-                reason
-              )
-          );
+const stalePreemptionEmptyCheckpointSeams = (): KernelMutantSeams => ({
+  operationBackend: (backend, operationContext, activate) => {
+    if (operationContext.operation !== "kernel.runLiveness.preemptExpired") {
+      return backend;
+    }
+    return decorateTransactions(backend, (tx) => ({
+      ...tx,
+      stagedResults: {
+        ...tx.stagedResults,
+        async listByRun(runId) {
+          const stored = await tx.stagedResults.listByRun(runId);
+          if (stored.length > 0) {
+            activate();
+          }
+          return [];
         },
       },
-    }),
-  };
-};
+    }));
+  },
+});
 
 export const LIVENESS_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
   {
