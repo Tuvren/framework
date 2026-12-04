@@ -85,7 +85,7 @@ test("the generated inventory covers the complete kernel closure consciously", a
     [
       "spec/conformance/kernel/kernel-backend-spi-persistent-reopen-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
-      "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+      "spec/conformance/kernel/kernel-backend-spi-scope-removal-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-undetected.json",

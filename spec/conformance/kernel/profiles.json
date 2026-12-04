@@ -543,10 +543,10 @@
       "requiredEvidence": []
     },
     {
-      "profileId": "kernel.backend-spi.scope-purge",
+      "profileId": "kernel.backend-spi.scope-removal",
       "requiredCapabilities": [
         "kernel.backend-spi",
-        "kernel.backend-spi.scope-purge"
+        "kernel.backend-spi.scope-removal"
       ],
       "claimIds": [
         "kernel.backend-spi.reentrancy.purge-scope",
@@ -554,8 +554,8 @@
       ],
       "faultPoints": [],
       "negativeControls": [
-        "kernel.backend-spi.allow-nested-scope-purge",
-        "kernel.backend-spi.skip-scope-purge"
+        "kernel.backend-spi.allow-nested-scope-removal",
+        "kernel.backend-spi.skip-scope-removal"
       ],
       "requiredEvidence": []
     },

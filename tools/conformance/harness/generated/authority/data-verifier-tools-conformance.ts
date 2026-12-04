@@ -96,32 +96,32 @@ export const entriesDataVerifierToolsConformanceTs = [
       "ZGVyLWFwaSIKICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5lbC10eXBlc2NyaXB0LWNlcnRpZmljYXRpb24i" +
       "LAogICAgICAicHJvZmlsZSI6ICJrZXJuZWwuYmFja2VuZC1zcGkudHJhbnNhY3Rpb24tY2xvY2siCiAgICB9LAogICAgewog" +
       "ICAgICAicHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1jZXJ0aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2Vy" +
-      "bmVsLmJhY2tlbmQtc3BpLnNjb3BlLXB1cmdlIgogICAgfSwKICAgIHsKICAgICAgInByb2plY3QiOiAia2VybmVsLXR5cGVz" +
-      "Y3JpcHQtY2VydGlmaWNhdGlvbiIsCiAgICAgICJwcm9maWxlIjogImtlcm5lbC5iYWNrZW5kLXNwaS5yZWNsYW1hdGlvbiIK" +
-      "ICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5lbC10eXBlc2NyaXB0LWNlcnRpZmljYXRpb24iLAogICAgICAi" +
-      "cHJvZmlsZSI6ICJrZXJuZWwuYmFja2VuZC1zcGkudGhyZWFkLWVudW1lcmF0aW9uIgogICAgfSwKICAgIHsKICAgICAgInBy" +
-      "b2plY3QiOiAia2VybmVsLXR5cGVzY3JpcHQtc3FsaXRlLWNlcnRpZmljYXRpb24iLAogICAgICAicHJvZmlsZSI6ICJrZXJu" +
-      "ZWwuYmFja2VuZC1zcGkudHJhbnNhY3Rpb24tY2xvY2siCiAgICB9LAogICAgewogICAgICAicHJvamVjdCI6ICJrZXJuZWwt" +
-      "dHlwZXNjcmlwdC1zcWxpdGUtY2VydGlmaWNhdGlvbiIsCiAgICAgICJwcm9maWxlIjogImtlcm5lbC5iYWNrZW5kLXNwaS5z" +
-      "Y29wZS1wdXJnZSIKICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5lbC10eXBlc2NyaXB0LXNxbGl0ZS1jZXJ0" +
-      "aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQtc3BpLnJlY2xhbWF0aW9uIgogICAgfSwKICAg" +
-      "IHsKICAgICAgInByb2plY3QiOiAia2VybmVsLXR5cGVzY3JpcHQtc3FsaXRlLWNlcnRpZmljYXRpb24iLAogICAgICAicHJv" +
-      "ZmlsZSI6ICJrZXJuZWwuYmFja2VuZC1zcGkudGhyZWFkLWVudW1lcmF0aW9uIgogICAgfSwKICAgIHsKICAgICAgInByb2pl" +
-      "Y3QiOiAia2VybmVsLXR5cGVzY3JpcHQtcG9zdGdyZXMtY2VydGlmaWNhdGlvbiIsCiAgICAgICJwcm9maWxlIjogImtlcm5l" +
-      "bC5iYWNrZW5kLXNwaS50cmFuc2FjdGlvbi1jbG9jayIKICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5lbC10" +
-      "eXBlc2NyaXB0LXBvc3RncmVzLWNlcnRpZmljYXRpb24iLAogICAgICAicHJvZmlsZSI6ICJrZXJuZWwuYmFja2VuZC1zcGku" +
-      "c2NvcGUtcHVyZ2UiCiAgICB9LAogICAgewogICAgICAicHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1wb3N0Z3Jlcy1j" +
-      "ZXJ0aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQtc3BpLnJlY2xhbWF0aW9uIgogICAgfSwK" +
-      "ICAgIHsKICAgICAgInByb2plY3QiOiAia2VybmVsLXR5cGVzY3JpcHQtcG9zdGdyZXMtY2VydGlmaWNhdGlvbiIsCiAgICAg" +
+      "bmVsLmJhY2tlbmQtc3BpLnNjb3BlLXJlbW92YWwiCiAgICB9LAogICAgewogICAgICAicHJvamVjdCI6ICJrZXJuZWwtdHlw" +
+      "ZXNjcmlwdC1jZXJ0aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQtc3BpLnJlY2xhbWF0aW9u" +
+      "IgogICAgfSwKICAgIHsKICAgICAgInByb2plY3QiOiAia2VybmVsLXR5cGVzY3JpcHQtY2VydGlmaWNhdGlvbiIsCiAgICAg" +
       "ICJwcm9maWxlIjogImtlcm5lbC5iYWNrZW5kLXNwaS50aHJlYWQtZW51bWVyYXRpb24iCiAgICB9LAogICAgewogICAgICAi" +
       "cHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1zcWxpdGUtY2VydGlmaWNhdGlvbiIsCiAgICAgICJwcm9maWxlIjogImtl" +
-      "cm5lbC5iYWNrZW5kLXNwaS5wZXJzaXN0ZW50LXJlb3BlbiIKICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5l" +
-      "bC10eXBlc2NyaXB0LXBvc3RncmVzLWNlcnRpZmljYXRpb24iLAogICAgICAicHJvZmlsZSI6ICJrZXJuZWwuYmFja2VuZC1z" +
-      "cGkucGVyc2lzdGVudC1yZW9wZW4iCiAgICB9CiAgXQp9Cg==",
-    byteLength: 6946,
+      "cm5lbC5iYWNrZW5kLXNwaS50cmFuc2FjdGlvbi1jbG9jayIKICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5l" +
+      "bC10eXBlc2NyaXB0LXNxbGl0ZS1jZXJ0aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQtc3Bp" +
+      "LnNjb3BlLXJlbW92YWwiCiAgICB9LAogICAgewogICAgICAicHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1zcWxpdGUt" +
+      "Y2VydGlmaWNhdGlvbiIsCiAgICAgICJwcm9maWxlIjogImtlcm5lbC5iYWNrZW5kLXNwaS5yZWNsYW1hdGlvbiIKICAgIH0s" +
+      "CiAgICB7CiAgICAgICJwcm9qZWN0IjogImtlcm5lbC10eXBlc2NyaXB0LXNxbGl0ZS1jZXJ0aWZpY2F0aW9uIiwKICAgICAg" +
+      "InByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQtc3BpLnRocmVhZC1lbnVtZXJhdGlvbiIKICAgIH0sCiAgICB7CiAgICAgICJw" +
+      "cm9qZWN0IjogImtlcm5lbC10eXBlc2NyaXB0LXBvc3RncmVzLWNlcnRpZmljYXRpb24iLAogICAgICAicHJvZmlsZSI6ICJr" +
+      "ZXJuZWwuYmFja2VuZC1zcGkudHJhbnNhY3Rpb24tY2xvY2siCiAgICB9LAogICAgewogICAgICAicHJvamVjdCI6ICJrZXJu" +
+      "ZWwtdHlwZXNjcmlwdC1wb3N0Z3Jlcy1jZXJ0aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQt" +
+      "c3BpLnNjb3BlLXJlbW92YWwiCiAgICB9LAogICAgewogICAgICAicHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1wb3N0" +
+      "Z3Jlcy1jZXJ0aWZpY2F0aW9uIiwKICAgICAgInByb2ZpbGUiOiAia2VybmVsLmJhY2tlbmQtc3BpLnJlY2xhbWF0aW9uIgog" +
+      "ICAgfSwKICAgIHsKICAgICAgInByb2plY3QiOiAia2VybmVsLXR5cGVzY3JpcHQtcG9zdGdyZXMtY2VydGlmaWNhdGlvbiIs" +
+      "CiAgICAgICJwcm9maWxlIjogImtlcm5lbC5iYWNrZW5kLXNwaS50aHJlYWQtZW51bWVyYXRpb24iCiAgICB9LAogICAgewog" +
+      "ICAgICAicHJvamVjdCI6ICJrZXJuZWwtdHlwZXNjcmlwdC1zcWxpdGUtY2VydGlmaWNhdGlvbiIsCiAgICAgICJwcm9maWxl" +
+      "IjogImtlcm5lbC5iYWNrZW5kLXNwaS5wZXJzaXN0ZW50LXJlb3BlbiIKICAgIH0sCiAgICB7CiAgICAgICJwcm9qZWN0Ijog" +
+      "Imtlcm5lbC10eXBlc2NyaXB0LXBvc3RncmVzLWNlcnRpZmljYXRpb24iLAogICAgICAicHJvZmlsZSI6ICJrZXJuZWwuYmFj" +
+      "a2VuZC1zcGkucGVyc2lzdGVudC1yZW9wZW4iCiAgICB9CiAgXQp9Cg==",
+    byteLength: 6952,
     id: "tools/conformance/certification/certified-projects.json",
     kind: "verifier-authority",
     owner: "verifier-tools/conformance",
-    sha256: "c888c2ed54b1ee8c9b603befcdda713315c47c8f3054e44d22831ef8b6a2c1e2",
+    sha256: "06ebfafa3b9f94ca31dd5463eaa8b86fe2956d168dcc817ee166ede97722640b",
   },
 ];

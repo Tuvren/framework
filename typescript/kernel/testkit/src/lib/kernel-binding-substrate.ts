@@ -118,7 +118,7 @@ const BACKEND_SPI_CAPABILITY = "kernel.backend-spi";
 const BACKEND_SPI_REOPEN = "kernel.backend-spi.persistent-reopen";
 const DURABLE_PERSISTENCE = "kernel.persistence.durable";
 const BACKEND_SPI_TRANSACTION_CLOCK = "kernel.backend-spi.transaction-clock";
-const BACKEND_SPI_SCOPE_PURGE = "kernel.backend-spi.scope-purge";
+const BACKEND_SPI_SCOPE_PURGE = "kernel.backend-spi.scope-removal";
 
 const RECLAMATION = "kernel.reclamation";
 const THREAD_ENUMERATION = "kernel-protocol.thread.enumeration";
@@ -145,7 +145,7 @@ export const validateBackendSpiMembers = async (
     typeof backend.purgeScope !== "function"
   ) {
     throw new KernelBindingConfigurationError(
-      "kernel.backend-spi.scope-purge requires RuntimeBackend.purgeScope"
+      "kernel.backend-spi.scope-removal requires RuntimeBackend.purgeScope"
     );
   }
   if (declared.includes(RECLAMATION) && typeof backend.reclaim !== "function") {

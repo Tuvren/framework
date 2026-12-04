@@ -133,7 +133,7 @@
     },
     {
       "project": "kernel-typescript-certification",
-      "profile": "kernel.backend-spi.scope-purge"
+      "profile": "kernel.backend-spi.scope-removal"
     },
     {
       "project": "kernel-typescript-certification",
@@ -149,7 +149,7 @@
     },
     {
       "project": "kernel-typescript-sqlite-certification",
-      "profile": "kernel.backend-spi.scope-purge"
+      "profile": "kernel.backend-spi.scope-removal"
     },
     {
       "project": "kernel-typescript-sqlite-certification",
@@ -165,7 +165,7 @@
     },
     {
       "project": "kernel-typescript-postgres-certification",
-      "profile": "kernel.backend-spi.scope-purge"
+      "profile": "kernel.backend-spi.scope-removal"
     },
     {
       "project": "kernel-typescript-postgres-certification",

@@ -6459,7 +6459,7 @@
           "equals": "rejected"
         }
       ],
-      "capabilities": ["kernel.backend-spi.scope-purge"],
+      "capabilities": ["kernel.backend-spi.scope-removal"],
       "claimIds": ["kernel.backend-spi.reentrancy.purge-scope"]
     },
     {
@@ -7259,7 +7259,7 @@
           "equalsPath": "$.fixture.expected.object"
         }
       ],
-      "capabilities": ["kernel.backend-spi.scope-purge"],
+      "capabilities": ["kernel.backend-spi.scope-removal"],
       "claimIds": ["kernel.backend-spi.purge-effect"]
     }
   ]

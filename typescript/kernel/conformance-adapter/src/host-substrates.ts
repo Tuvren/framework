@@ -41,7 +41,7 @@ const BASE_CAPABILITIES = [
   "kernel.codec",
   "kernel.backend-spi",
   "kernel.backend-spi.transaction-clock",
-  "kernel.backend-spi.scope-purge",
+  "kernel.backend-spi.scope-removal",
   "kernel.protocol",
   "kernel.edge-validation",
   "kernel.logical",

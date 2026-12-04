@@ -22,7 +22,7 @@ const kernel = {
 const kernelSyscallAndCodec = ["kernel.syscall", "kernel.codec"] as const;
 const kernelBackendSpi = ["kernel.backend-spi"] as const;
 const spiTransactionClock = "kernel.backend-spi.transaction-clock";
-const spiScopePurge = "kernel.backend-spi.scope-purge";
+const spiScopePurge = "kernel.backend-spi.scope-removal";
 
 const durable = (
   backend: "sqlite" | "postgres",

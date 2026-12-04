@@ -194,7 +194,7 @@ export const generatedAuthorityInventory = {
   kernelUndetectedRegisters: [
     "spec/conformance/kernel/kernel-backend-spi-persistent-reopen-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
-    "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-scope-removal-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
@@ -239,7 +239,7 @@ export const generatedAuthorityInventory = {
       "spec/conformance/kernel/identity-recipes.json",
       "spec/conformance/kernel/kernel-backend-spi-persistent-reopen-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
-      "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+      "spec/conformance/kernel/kernel-backend-spi-scope-removal-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
       "spec/conformance/kernel/kernel-backend-spi-undetected.json",
@@ -394,7 +394,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/identity-recipes.json",
     "spec/conformance/kernel/kernel-backend-spi-persistent-reopen-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
-    "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-scope-removal-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",
@@ -830,7 +830,7 @@ export const generatedAuthorityInventory = {
     "tools/schemas/conformance-plan.schema.json",
     "tools/schemas/negative-control-manifest.schema.json",
   ],
-  totalBytes: 3402792,
+  totalBytes: 3402832,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =
@@ -902,7 +902,7 @@ export const kernelUndetectedRegisters: readonly GeneratedAuthorityDocument[] =
   documentsFor([
     "spec/conformance/kernel/kernel-backend-spi-persistent-reopen-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-reclamation-undetected.json",
-    "spec/conformance/kernel/kernel-backend-spi-scope-purge-undetected.json",
+    "spec/conformance/kernel/kernel-backend-spi-scope-removal-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-thread-enumeration-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-transaction-clock-undetected.json",
     "spec/conformance/kernel/kernel-backend-spi-undetected.json",

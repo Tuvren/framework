@@ -109,7 +109,7 @@ const KERNEL_LANES = [
 const KERNEL_PROFILES = [
   "kernel.backend-spi",
   "kernel.backend-spi.transaction-clock",
-  "kernel.backend-spi.scope-purge",
+  "kernel.backend-spi.scope-removal",
   "kernel.backend-spi.reclamation",
   "kernel.backend-spi.thread-enumeration",
   "kernel.backend-spi.persistent-reopen",

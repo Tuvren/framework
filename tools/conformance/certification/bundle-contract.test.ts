@@ -942,7 +942,7 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       "--profile",
       "kernel.backend-spi.transaction-clock",
       "--profile",
-      "kernel.backend-spi.scope-purge",
+      "kernel.backend-spi.scope-removal",
       "--profile",
       "kernel.backend-spi.reclamation",
       "--profile",
