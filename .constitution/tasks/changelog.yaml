@@ -1,4 +1,19 @@
 entries:
+  - version: v0.52.10
+    date: 2026-12-04
+    by: stage
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+      tech-spec: v0.50.7
+    changed:
+      - "Patch-lane pass for the tasks item routed by reports/2026-12-04-reconciliation.yaml (EPIC-DL), re-checking EPIC-DN, the next wave, against master at e1bd929. Run unattended; nothing here rules on an open decision."
+      - "KRT-DN001 no longer plans the bench-helper move. EPIC-DL delivered it: typescript/kernel/backends/shared exports the @experimental ./bench subpath, readSampleCount takes its value as an argument, neither the backend-shared main entry nor the testkit core imports the subpath, and .changeset/kernel-dl-backend-testkit-binding.md bumps @tuvren/backend-shared minor. The ticket drops typescript/kernel/backends/shared from its scope and falls from 3 to 2 points; the epic no longer owns that path."
+      - "KRT-DN001's changeset premise was stale: the 0.4.0 release (25420e2) consumed .changeset/conformance-handle-barriers.md, and four pending changesets now name @tuvren/kernel-testkit (certification-df-durable-backends.md, durable-crash-negative-control.md, shared-backend-conformance-controls.md, kernel-dl-backend-testkit-binding.md). They replace it in the ticket and epic scope. The ticket also gains tools/conformance/harness/test, where EPIC-DL added four tests that import the old package name, which its acceptance requires renaming."
+      - "KRT-DN007 now names the retired register*Suite registrars in section 4 of docs/guides/add-a-kernel-backend.md, and the commands that describe running them, as what the rewrite removes; its verification and acceptance check for them. The FAULT_INJECTION_CONTROL instruction it planned to remove was already removed by 24be8be."
+      - "KRT-DN006 and KRT-DN007 are certainty open on OD-31 (proposed), which blocks both, with a stop condition each: until the owner rules, an out-of-tree backend's own error codes leave the 27 kernel.backend-spi ignore-*-rejection controls unactivated, and choosing the fixture's codes, a classifier, or a matcher change would decide the question. KRT-DN001 to KRT-DN005 do not wait on it."
+      - "Already-satisfied statements now say so and point at the existing proof so the work is not repeated: KRT-DN002 (TypeScript backends already claim kernel.backend-spi separately, with per-profile certificates), KRT-DN003 (kernel-portable-entries.test.ts already keeps node:async_hooks off the core import path), KRT-DN004 (the substrate's process-boundary interface already exists and is exported), and KRT-DN005 (the platform-neutral bundle check of the core entry already exists)."
+      - "Not changed here: KRT-DN003 applies the closed-OD rule only to kernel-backend-spi-undetected.json, matching ADR-0084 decision 7, which does not name the five optional SPI registers; that gap belongs to Stage 3. EPIC-DN effort falls from 24 to 23 points and estimated diff lines from 17,100 to 16,400 at the unchanged 711 lines per point; INFO-CAL is 2.00 over 36 completed epics, and EPIC-DL measured 137,718 lines against a 17,000-line estimate, so DN's estimate remains optimistic."
   - version: v0.52.9
     date: 2026-12-04
     changed:
