@@ -26,8 +26,9 @@ const supported: ReadonlySet<string> = new Set([
   "after-commit-before-ack",
 ]);
 
-const isSupportedPoint = (point: unknown): point is FaultPoint =>
-  typeof point === "string" && supported.has(point);
+export const supportsDurableFaultPoint = (
+  point: unknown
+): point is FaultPoint => typeof point === "string" && supported.has(point);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -212,7 +213,7 @@ export const createDurableFaultControl = (
       occurrence: unknown,
       mode: unknown
     ): { token: string } {
-      if (!isSupportedPoint(point)) {
+      if (!supportsDurableFaultPoint(point)) {
         throw new TuvrenPersistenceError(
           "storage boundary unsupported by this test seam",
           {

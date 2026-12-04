@@ -30,6 +30,13 @@ import type { CertificationProfile } from "./profile.js";
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+export type CertificateTransport = "stdio" | "in-process" | "host";
+
+export interface CertificateProcessBoundary {
+  readonly kind: string;
+  readonly description: string;
+}
+
 export interface BundleFields {
   certificate?: {
     complete: boolean;
@@ -215,6 +222,7 @@ export const certificateComplete = ({
   profile,
   results,
   status,
+  transport,
 }: {
   readonly environment: Record<string, unknown> | undefined;
   readonly negativeControlRunId: string | undefined;
@@ -222,6 +230,7 @@ export const certificateComplete = ({
   readonly profile: CertificationProfile;
   readonly results: readonly ConformanceCheckResult[];
   readonly status: ConformanceRunStatus;
+  readonly transport?: CertificateTransport;
 }): boolean =>
   environment !== undefined &&
   negativeControlRunId !== undefined &&
@@ -229,7 +238,10 @@ export const certificateComplete = ({
   profilePassed(profile, plans, results) &&
   results.every(
     (result) =>
-      completedProcesses(result) &&
+      ((transport === "in-process" &&
+        result.details?.process === undefined &&
+        result.details?.processes === undefined) ||
+        completedProcesses(result)) &&
       result.details?.schedule !== undefined &&
       result.details?.storageIdentity !== undefined
   );
@@ -273,6 +285,7 @@ export interface CertificateObservations {
     results: readonly ConformanceCheckResult[]
   ) => Promise<string | undefined>;
   readonly publishedTestkit: boolean;
+  readonly transport?: CertificateTransport;
 }
 
 export const assembleCertificate = async (
@@ -327,6 +340,7 @@ export const assembleCertificate = async (
     profile,
     results,
     status,
+    transport: observations.transport,
   });
   return {
     undetectedClaims,

@@ -16,6 +16,8 @@
 
 /** Portable adapter manifest shape and command resolution semantics. */
 
+import type { CertificateProcessBoundary } from "./certificate.js";
+
 export interface AdapterManifest {
   adapterId: string;
   authorityPackets: string[];
@@ -26,10 +28,11 @@ export interface AdapterManifest {
   implementationId: string;
   language: string;
   profiles?: string[];
-  storage?: "none" | "postgres-database" | "sqlite-directory";
+  processBoundary?: CertificateProcessBoundary;
+  storage?: "none" | "postgres-database" | "sqlite-directory" | "host";
   protocol: {
     name: "tuvren.conformance-adapter";
-    transport: "json-rpc-2.0-stdio";
+    transport: "json-rpc-2.0-stdio" | "in-process" | "host";
     version: string;
   };
   suiteId: string;

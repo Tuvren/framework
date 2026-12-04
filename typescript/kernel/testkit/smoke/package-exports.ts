@@ -15,10 +15,24 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 
 import { createCanonicalKernelTestSchema } from "@tuvren/backend-testkit";
 
 describe("@tuvren/backend-testkit package exports", () => {
+  test("exposes portable certification and the Node driver through package self resolution", () => {
+    execFileSync("node", [
+      "--input-type=module",
+      "--eval",
+      [
+        'import assert from "node:assert/strict";',
+        'import { certify, createBackendCertification } from "@tuvren/backend-testkit";',
+        'import { createNodeProcessBoundary, serveNodeBackendCertification } from "@tuvren/backend-testkit/node";',
+        'for (const entry of [certify, createBackendCertification, createNodeProcessBoundary, serveNodeBackendCertification]) { assert.equal(typeof entry, "function"); }',
+      ].join("\n"),
+    ]);
+  });
+
   test("exposes kernel conformance helpers", () => {
     expect(createCanonicalKernelTestSchema().schemaId).toBe("schema_main");
     expect(createCanonicalKernelTestSchema().paths).toHaveLength(2);

@@ -1372,9 +1372,12 @@ export const createStepExecution = (
     timeoutMs,
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: step-execution semantics moved verbatim from the runner; the factory closure adds one nesting level to inherited complexity the epic does not redesign
   }: LifecycleStepRequest): Promise<LifecycleState> => {
-    if (supervisor === undefined || storageRef === undefined) {
+    if (
+      storageRef === undefined ||
+      (supervisor === undefined && (action === "kill" || action === "respawn"))
+    ) {
       throw new ArgumentResolutionError(
-        "lifecycle steps require supervised durable storage"
+        "lifecycle step requires retained storage and a supervisor for process termination"
       );
     }
     const expected = LIFECYCLE_OPERATIONS[action];
@@ -1390,12 +1393,21 @@ export const createStepExecution = (
     let { client, instance, processRunning } = state;
     switch (action) {
       case "restart":
-        await supervisor.restart();
-        client = supervisor.client;
+        if (supervisor === undefined) {
+          if (instance !== undefined) {
+            await client.destroyInstance(instance);
+          }
+        } else {
+          await supervisor.restart();
+          client = supervisor.client;
+        }
         instance = undefined;
         processRunning = true;
         break;
       case "kill": {
+        if (supervisor === undefined) {
+          throw new ArgumentResolutionError("kill requires a supervisor");
+        }
         await killAfterFaultReceipts(
           client,
           supervisor,
@@ -1409,6 +1421,9 @@ export const createStepExecution = (
         break;
       }
       case "respawn":
+        if (supervisor === undefined) {
+          throw new ArgumentResolutionError("respawn requires a supervisor");
+        }
         await supervisor.respawn();
         client = supervisor.client;
         processRunning = true;
@@ -1431,7 +1446,7 @@ export const createStepExecution = (
           if (domain === "backend" && clock.source === "server") {
             serverClock?.restore(
               processName ?? "primary",
-              supervisor.current.epoch,
+              supervisor?.current.epoch ?? 1,
               instanceName ?? "primary",
               client,
               instance

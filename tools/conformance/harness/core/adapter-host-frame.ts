@@ -653,7 +653,7 @@ export class AdapterHostFramePipeline {
         this.writeFailure =
           error instanceof Error ? error : new Error(String(error));
       } finally {
-        completed.resolve();
+        completed.resolve(undefined);
         this.inFlight.delete(taskId);
       }
     })();

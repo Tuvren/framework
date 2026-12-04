@@ -39,7 +39,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import nodePath from "node:path";
 
 import { listRepositoryVerifierAuthorityIds } from "../certification/repository-authority-files.js";
@@ -86,6 +86,8 @@ export interface AuthorityInventory {
   readonly packetIds: Readonly<Record<string, string>>;
   readonly packets: readonly string[];
   readonly verifierAuthorityIds: readonly string[];
+  readonly portableHarnessInputs: readonly string[];
+  readonly portableHarnessDigest: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -160,6 +162,42 @@ const kindFor = (
   // Authoritative sources that are also plans keep their plan kind; anything
   // else packet-referenced is still evidence-carrying authority data.
   return "authoritative-source";
+};
+
+const listPortableHarnessInputs = async (root: string): Promise<string[]> => {
+  const roots = [
+    "tools/conformance/harness/core",
+    "tools/conformance/harness/assertion-engine",
+    "typescript/kernel/testkit/src",
+  ];
+  const paths = [
+    "bun.lock",
+    "tools/conformance/adapter-protocol/stdio-host.ts",
+    "tools/conformance/certification/schema-validation.ts",
+    "tools/conformance/harness/adapter-client.ts",
+    "tools/conformance/harness/generate-validators.ts",
+    "tools/conformance/harness/module-authority-source.ts",
+    "tools/conformance/harness/precompiled-adapter-protocol.ts",
+    "tools/conformance/harness/precompiled-control-input.ts",
+    "tools/conformance/harness/precompiled-observation.ts",
+    "tools/conformance/harness/precompiled-plan.ts",
+    "tools/conformance/harness/precompiled-validators.ts",
+    "tools/conformance/harness/process-supervisor.ts",
+    "tools/conformance/harness/stdio-transport.ts",
+  ];
+  for (const directory of roots) {
+    const files = await readdir(nodePath.join(root, directory), {
+      recursive: true,
+    });
+    paths.push(
+      ...files
+        .filter(
+          (file) => file.endsWith(".ts") && !file.startsWith("generated/")
+        )
+        .map((file) => `${directory}/${file}`)
+    );
+  }
+  return paths.toSorted();
 };
 
 /**
@@ -274,6 +312,13 @@ export async function collectAuthorityInventory(
     await add(id, "verifier-authority", `verifier-${group}`);
   }
 
+  const portableHarnessInputs = await listPortableHarnessInputs(root);
+  const portableHarnessSources = await Promise.all(
+    portableHarnessInputs.map(async (id) => [
+      id,
+      sha256Hex(await readFile(nodePath.join(root, id))),
+    ])
+  );
   return {
     entries: [...entries.values()].toSorted((left, right) =>
       left.id.localeCompare(right.id)
@@ -282,5 +327,9 @@ export async function collectAuthorityInventory(
     packetIds: packetIdsByPath,
     packets: packetIds,
     verifierAuthorityIds,
+    portableHarnessInputs,
+    portableHarnessDigest: createHash("sha256")
+      .update(JSON.stringify(portableHarnessSources))
+      .digest("hex"),
   };
 }

@@ -153,7 +153,6 @@ export interface CheckRecorder {
   thrown?: unknown;
 }
 
-const STDERR_TAIL_CHARS = 4096;
 const _ENVIRONMENT_FAILURE =
   /ECONNREFUSED|ECONNRESET|ENOTFOUND|EHOSTUNREACH|EAI_AGAIN|ENOSPC|connection refused|could not connect|too many clients|failed to provision|provisioning failed/iu;
 const SHELL_SAFE = /^[\w@%+=:,./-]+$/u;
@@ -298,6 +297,7 @@ import {
   readErrorMessage,
   withCheckCleanup,
 } from "./core/check-cleanup.js";
+import { recordSupervisedCheckCompletion } from "./core/process-evidence.js";
 import { createStepExecution } from "./core/step-execution.js";
 import type { StepExecutionClient } from "./core/step-execution.js";
 
@@ -436,42 +436,14 @@ const executeScheduledCheck = async (
       scheduledCheck.compiledCheck.check.steps?.some(
         (step) => step.action === "armFault" && step.arguments?.mode === "block"
       ) === true;
-    const processDetails = checkResult.details?.processes;
-    const completedProcesses = Array.isArray(processDetails)
-      ? processDetails.map((entry: unknown) =>
-          isRecord(entry) && entry.name === "primary"
-            ? {
-                ...entry,
-                pid: supervisor.current.pid,
-                epochs: supervisor.history,
-                exit: supervisor.current.exit,
-                stderrTail: supervisor.stderr().slice(-STDERR_TAIL_CHARS),
-              }
-            : entry
-        )
-      : [
-          {
-            name: "primary",
-            pid: supervisor.current.pid,
-            epochs: supervisor.history,
-            exit: supervisor.current.exit,
-            stderrTail: supervisor.stderr().slice(-STDERR_TAIL_CHARS),
-          },
-        ];
     return recordCertification || processCrash
-      ? {
-          ...checkResult,
-          details: {
-            ...checkResult.details,
-            ...(completedProcesses === undefined
-              ? {}
-              : { processes: completedProcesses }),
-            ...(recordCertification
-              ? { storageIdentity: { kind: manifest.storage, storageRef } }
-              : {}),
-            process: { epochs: supervisor.history },
-          },
-        }
+      ? recordSupervisedCheckCompletion(
+          checkResult,
+          supervisor,
+          recordCertification
+            ? { kind: manifest.storage, storageRef }
+            : undefined
+        )
       : checkResult;
   };
   let checkResult: ConformanceCheckResult;

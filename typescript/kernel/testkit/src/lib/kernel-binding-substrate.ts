@@ -16,6 +16,8 @@
 
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
 
+import type { AdapterCapabilities } from "../../../../../tools/conformance/harness/core/adapter-protocol.js";
+import type { StepExecutionSupervisor } from "../../../../../tools/conformance/harness/core/step-execution.js";
 import type {
   KernelMutantKernel,
   SelectedKernelMutant,
@@ -42,12 +44,31 @@ export interface KernelSubstrateInstance {
   readonly close?: () => Promise<void>;
 }
 
-/** Portable description of a host process boundary owned by the substrate. */
+export interface KernelProcessBinding {
+  readonly adapterId: string;
+  readonly implementationId: string;
+  readonly capabilities: readonly string[];
+  readonly profiles: readonly string[];
+  readonly mutantId?: string;
+}
+
+export interface KernelProcessStart {
+  readonly binding: KernelProcessBinding;
+  readonly packetId: string;
+  readonly planVersion: string;
+  readonly validateHandshake: (capabilities: AdapterCapabilities) => void;
+}
+
+/** A supervisor for an independent binding runtime with optional forced termination. */
 export interface KernelSubstrateProcessBoundary {
-  readonly start: (binding: unknown) => Promise<unknown>;
-  readonly kill: (
-    process: unknown,
-    signal?: string
+  readonly kind: string;
+  readonly description: string;
+  readonly transport: "stdio" | "host";
+  readonly start: (
+    options: KernelProcessStart
+  ) => Promise<StepExecutionSupervisor>;
+  readonly kill?: (
+    supervisor: StepExecutionSupervisor
   ) => Promise<{ epoch: number; signal: string | null }>;
 }
 
@@ -97,6 +118,7 @@ export interface KernelConformanceBindingConfig {
   readonly mutant?: SelectedKernelMutant;
   readonly processBoundary?: KernelProcessBoundary;
   readonly managedStorageProvisioning?: boolean;
+  readonly protocolStorageKind?: "host";
   readonly processEpoch?: () => number;
 }
 
@@ -184,8 +206,13 @@ export const resolveKernelBindingCapabilities = (
     ...new Set([...config.substrate.capabilities, BACKEND_SPI_CAPABILITY]),
   ];
 
-const supportsProcessCrash = (config: KernelProfileInputs): boolean =>
-  (config.processBoundary ?? config.substrate.processBoundary) !== undefined;
+const supportsProcessCrash = (config: KernelProfileInputs): boolean => {
+  const boundary = config.processBoundary ?? config.substrate.processBoundary;
+  return (
+    boundary !== undefined &&
+    ("start" in boundary ? typeof boundary.kill === "function" : true)
+  );
+};
 
 const supportsSharedBackend = (config: KernelProfileInputs): boolean =>
   config.substrate.readServerClockMs !== undefined &&

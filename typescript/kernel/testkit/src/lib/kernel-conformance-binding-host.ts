@@ -119,7 +119,9 @@ export const createKernelConformanceBinding = (
           ? [...(config.profiles ?? deriveKernelSubstrateProfiles(config))]
           : [],
       protocolVersion: "0.2.0",
-      storageKinds: [config.substrate.storageKind],
+      storageKinds: [
+        config.protocolStorageKind ?? config.substrate.storageKind,
+      ],
     }),
     isLosslessRequest: (method: string, params: unknown) =>
       method === "awaitOperation" ||
