@@ -128,6 +128,14 @@ const bindMembers = <Target extends object>(target: Target): Target => {
 
 const spreadableBackends = new WeakSet<object>();
 
+/** A proxy cannot report a different value for a read-only own property. */
+const acceptsInPlaceWrites = (backend: object): boolean =>
+  Object.isExtensible(backend) &&
+  Object.values(Object.getOwnPropertyDescriptors(backend)).every(
+    (descriptor) =>
+      descriptor.configurable === true || descriptor.writable === true
+  );
+
 /**
  * Hands wrappers a view of the backend whose transactions survive object
  * spread. Reads fall through to the original and assignments write through
@@ -138,6 +146,11 @@ export const withSpreadableTransactions = (
 ): RuntimeBackend => {
   if (spreadableBackends.has(inner)) {
     return inner;
+  }
+  if (!acceptsInPlaceWrites(inner)) {
+    const copy = decorateTransactions(inner, bindMembers);
+    spreadableBackends.add(copy);
+    return copy;
   }
   const transact = async <T>(
     work: (tx: RuntimeBackendTx) => Promise<T>
