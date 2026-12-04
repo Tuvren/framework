@@ -978,3 +978,47 @@ decisions:
       date: 2026-12-01
       in: EPIC-DK
     proposed_by: EPIC-DK @ 20edaab
+  - id: OD-30
+    question: "How should the built-in backends preserve nested-transaction rejection and reject cross-context handle use when the portable path cannot depend on AsyncLocalStorage?"
+    blocks: [KRT-DL002]
+    options:
+      - name: Design explicit transaction scope and preserve both guards
+        pros:
+          - Preserves the correctness guarantees while giving the portable path an explicit way to track transaction ownership.
+        cons:
+          - May require a public RuntimeBackend SPI change and migration review.
+          - "Execution finding: no design distinguishes a reentrant call from a concurrent one without causal async context, and a session token on the SPI fails for exactly the callers that nest, while changing a frozen public signature. As worded this option cannot be built."
+      - name: Keep async context on the affected host-side backend routes
+        pros:
+          - Preserves the guards and avoids changing the existing transaction API.
+        cons:
+          - Needs an owner-approved adjustment to the ADR-0082 portability floor for the affected packages.
+      - name: Limit handle invalidation to transaction settlement
+        pros: [Avoids a new API or an async-context dependency.]
+        cons:
+          - Loses rejection of nested transactions and cross-context handle access during an active transaction.
+      - name: Synchronous-entry guard with an optional host-supplied async context
+        pros:
+          - "Keeps the portable packages free of Node-only imports and leaves RuntimeBackend's signatures unchanged."
+          - "SQLite and PostgreSQL keep both guards exactly; a memory backend given an async context keeps both too."
+        cons:
+          - "A memory backend constructed without an async context rejects nesting only in the synchronous prefix of work: a transaction nested after the first await waits on the scope and never completes, and a handle used from an unrelated task while its transaction is active is accepted."
+          - First-party Node hosts that construct the memory backend without an async context (the SDK default path and the REPL host) lose the two rejections until they pass one.
+    recommendation: Synchronous-entry guard with an optional host-supplied async context
+    closure: ruling
+    ruler: Framework owner
+    waiting_on: "Owner ruling after EPIC-DL: whether the interim stands, whether first-party Node hosts must pass an async context, and the wording of ADR-0082 decision 13"
+    interim:
+      assumption: "The memory backend uses a shared synchronous-entry transaction guard and accepts an optional structural async context; SQLite and PostgreSQL pass their own AsyncLocalStorage. Adopted by the epic lead under the owner's delegation for this run, not as a ruling."
+      applied_by:
+        - typescript/kernel/backends/shared/src/lib/backend-transaction-guard.ts
+        - typescript/kernel/backends/memory/src/lib/memory-backend.ts
+        - typescript/kernel/backends/sqlite/src/lib/sqlite-backend.ts
+        - typescript/kernel/backends/postgres/src/lib/postgres-backend.ts
+        - typescript/kernel/protocol/src/lib/kernel-types.ts
+        - ".changeset/kernel-dl-backend-testkit-binding.md"
+    status: proposed
+    asked:
+      date: 2026-12-01
+      in: EPIC-DK
+    proposed_by: EPIC-DL @ e4de51c

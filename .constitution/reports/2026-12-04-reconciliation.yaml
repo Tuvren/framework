@@ -1,0 +1,64 @@
+date: 2026-12-04
+commit: e4de51c
+epics: [DL]
+routed:
+  - stage: tasks
+    item: decision OD-29 renumbered to OD-30
+    from: DL
+  - stage: tech-spec
+    item: "OD-29 needs the owner's ruling. The register's recommended option cannot be built as worded; the interim (synchronous-entry guard plus optional host async context) weakens a default-constructed memory backend as recorded in decisions. Rule whether it stands and whether first-party Node hosts (SDK default path, REPL host) must pass an async context, then align ADR-0082 decision 13 and guidelines 5.11.2."
+    from: DL
+  - stage: tech-spec
+    item: "ADR-0082 decision 9 names defensive cloning as an SPI-family example. Ownership of a native reference cannot be observed across a serialized, data-only seam; the obligation map records it as not expressible there and the memory and shared package tests hold it. SQLite and PostgreSQL have no native-reference cloning test. Rule the wording and whether the durable backends need package tests."
+    from: DL
+  - stage: tech-spec
+    item: "Record the optional-member profile pattern: kernel.backend-spi plus transaction-clock, scope-removal, reclamation, thread-enumeration and persistent-reopen profiles, each requiring the core capability and one more; the substrate declares the capability and the binding validates it against the opened backend. Also record the binding appendix spec/kernel/bindings/typescript.md, the corrected-twin rule for rejection checks, the every-designated-assertion-must-fail gate for SPI profiles, and the persisted-field inventory rules (non-default, sibling-distinct, null and absent cases, clock-distinct timestamps)."
+    from: DL
+  - stage: tech-spec
+    item: "The 26 ignore-* SPI controls activate only on first-party error codes (code equals the invariant, a *_backend_<invariant> suffix, or two aliases), so an out-of-tree backend with its own codes cannot pass the kernel.backend-spi control gate. Decide before the certification entry in EPIC-DN: catalogue neutral invariant identifiers on SPI errors, or define the path for out-of-tree hosts."
+    from: DL
+  - stage: tech-spec
+    item: "kernel.persistent-reopen lacks the run-liveness and thread-enumeration capabilities, so reopened lease metadata, liveness-only run fields and thread creation time are certified only at the SPI seam. Decide whether a durable syscall profile should carry those capabilities."
+    from: DL
+  - stage: tasks
+    item: "EPIC-DN's bench-helper ticket (move the helpers to @tuvren/backend-shared/bench, readSampleCount(value), changeset) is already done by EPIC-DL under a minor changeset for backend-shared; reconcile that ticket so the work is not planned twice. EPIC-DN also owns rewriting docs/guides/add-a-kernel-backend.md, which still documents the retired suite registrars (lines 67 to 112)."
+    from: DL
+  - stage: tech-spec
+    item: "code decision (contract_shape): Kernel conformance binding over a host-supplied substrate, with profiles derived from and validated against what the substrate declares; stdio and in-process transports share one serialized frame pipeline. [typescript/kernel/testkit/src/lib/kernel-binding-substrate.ts, typescript/kernel/testkit/src/lib/kernel-conformance-binding.ts, typescript/kernel/testkit/src/lib/kernel-conformance-binding-host.ts, typescript/kernel/conformance-adapter/src/host-substrates.ts] at 493d8d0"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (contract_shape): Shared synchronous-entry transaction guard with an optional structural async context; each guard's store carries the enclosing guards' markers so one context can be shared by several backends. [typescript/kernel/backends/shared/src/lib/backend-transaction-guard.ts, typescript/kernel/backends/memory/src/lib/memory-backend.ts] at 8c31897"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (pattern): Controls and mutants act through explicit per-operation backend views composed at dispatch instead of async context; mutant wrappers forward untouched repository members with their original receiver. [typescript/kernel/testkit/src/lib/kernel-mutant-types.ts, typescript/kernel/testkit/src/lib/kernel-mutant-registry.ts, typescript/kernel/testkit/src/lib/kernel-mutant-backend.ts, typescript/kernel/testkit/src/lib/kernel-barrier-control.ts] at 8c31897"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (pattern): The validator generator owns one output inside the testkit package holding the three fixtures the testkit loader needs, so the testkit imports no filesystem API and no harness path. [tools/conformance/harness/generate-validators.ts, typescript/kernel/testkit/src/generated/kernel-conformance-fixtures.ts] at 8c31897"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (convention): Static portability check: bundle the five kernel package entries for a browser target and reject Node builtins by any name, bun specifiers and free host globals, with named allowances. [tools/conformance/harness/test/kernel-portable-entries.test.ts] at 8c31897"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (contract_shape): Backend SPI as catalogued operations: a transaction opened as a protocol handle whose native callback stays open and runs each repository call in its own async chain; first native error poisons the handle and commit settles as a rollback; misuse is a branded protocol error; the reentrancy probe distinguishes rejected from blocked. [spec/conformance/kernel/operations.json, spec/kernel/bindings/typescript.md, typescript/kernel/testkit/src/lib/kernel-binding-backend-transactions.ts, typescript/kernel/testkit/src/lib/kernel-binding-backend-operations.ts] at b3d99f5"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (convention): Optional backend members are certified through profiles that require kernel.backend-spi plus one capability each; substrates declare the capability and the binding validates it on the first SPI dispatch. [spec/conformance/kernel/profiles.json, typescript/kernel/testkit/src/lib/kernel-binding-substrate.ts] at 06d47f8"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (convention): Obligation maps as packet-registered authority with audit tests: every legacy suite assertion mapped to a claim or a reasoned deletion against a frozen, digest-pinned inventory; every rejection check carries a corrected twin (single-field, or a declared structural difference). [spec/conformance/kernel/backend-suite-obligation-map.json, tools/conformance/plan-compiler/backend-suite-obligation-map.test.ts, tools/conformance/plan-compiler/backend-spi-rejection-twins.test.ts] at 0f1f754"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (convention): For profiles that require kernel.backend-spi, a negative control survives unless every designated assertion it evaluated fails; other profiles keep any-failure grading. [tools/conformance/harness/core/negative-controls.ts, tools/conformance/harness/core/control-link.ts] at d63951f"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (convention): Persisted-field inventory: stored record declarations are parsed and every field slot must cite a plan assertion, its owning profile and a control, with values distinguishable from defaults, siblings and the read-time clock, and null and absent cases per phase. [spec/conformance/kernel/persisted-field-obligation-map.json, tools/conformance/plan-compiler/persisted-field-obligation-map.test.ts] at d19033c"
+    from: DL
+  - stage: tech-spec
+    item: "code decision (contract_shape): Adapter protocol gains the additive backend_transaction_state error code, recognized by brand at the host frame. [tools/conformance/adapter-protocol/protocol.schema.json, tools/conformance/harness/core/adapter-host-frame.ts] at 350391f"
+    from: DL
+proposed_decisions: [OD-30]
+candidate_terms:
+  - "substrate (typescript/kernel/testkit/src/lib/kernel-binding-substrate.ts: the host-supplied storage behind the kernel conformance binding (identity, durability, provision, open, close, release, optional process boundary and server-clock reader), EPIC-DL)"
+  - "corrected twin (spec/conformance/kernel/plans/kernel-backend-spi-invariants.json and backend-suite-obligation-map.json: the transaction that repeats a rejected one with only the target field corrected and must commit, EPIC-DL)"
+  - "obligation map (spec/conformance/kernel/backend-suite-obligation-map.json and persisted-field-obligation-map.json: authority that accounts for every legacy assertion or stored field slot, EPIC-DL)"
+stale_owners: [".constitution/reports/open-decisions.yaml: KRT-DL002"]

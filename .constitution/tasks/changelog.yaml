@@ -1,4 +1,29 @@
 entries:
+  - version: v0.52.9
+    date: 2026-12-04
+    changed:
+      - "EPIC-DL Backend testkit binding and plan families archived: 5 tickets, 20 points, 137718 diff lines, 0 review rounds"
+    added:
+      - "EPIC-DL moved the kernel conformance binding into the testkit behind a host-supplied substrate, with stdio and in-process transports proven equal on kernel.memory. The kernel protocol, runtime, testkit, shared backend and memory backend entries bundle with no node: or bun specifier (one cbor-x Buffer allowance). 41 backend SPI operations are catalogued under kernel.backend-spi with a TypeScript binding appendix; six SPI profiles (core, transaction-clock, scope-removal, reclamation, thread-enumeration, persistent-reopen) own 67 claims with designated controls. The three self-asserting backend suites are deleted against a 65-assertion obligation map, and a field inventory holds 100 stored field slots to round-trip assertions in both phases. kernel.memory has 157 claims and kernel.persistent-reopen 15; the canonical packet and catalogue are 1.1.0. OD-29 is applied as an interim."
+      - "Follow-up from EPIC-DL: Durable-backend defect, identified by reading and not yet reproduced against a database: SQLite and PostgreSQL revalidate a turn's parent link only for written turns and children of a changed head (sqlite-transaction-validation.ts near 501, postgres-transaction-validation.ts near 610). Writing a third turn that shares an existing turn's start and head commits on the durable backends, is rejected by memory (turn_parent_not_immediate_predecessor), and leaves the durable scope failing its own full-state invariant check and reclaim's pre-sweep gate. Memory also orders the archive-head and rewind-without-archive checks differently. Needs a ticket."
+      - "Follow-up from EPIC-DL: run.completeStep returns a lease carrying an undeclared executionOwnerId (runtime-kernel-storage.ts createRunningLeaseUpdate, runtime-kernel-runs.ts), outside RunLeaseState and the catalogue's closed lease shape; any leased completeStep observation fails schema validation."
+      - "Follow-up from EPIC-DL: Rust kernel (EPIC-DS): no fencing-token rotation and no lease returned on step completion (rust/kernel/src/memory.rs); Rust and TypeScript encode the bootstrap event differently, so bootstrap-derived identities cannot be compared as literals across kernels; Rust hosts no control for the ten new kernel.memory round-trip claims (explicit unsupported reasons)."
+      - "Follow-up from EPIC-DL: cbor-x 1.6.9 decode.js calls Buffer.concat for indefinite-length byte strings; carried as the one allowance in kernel-portable-entries.test.ts. Decide between rejecting indefinite-length strings before cbor-x, a patch, or a dependency change; until then the kernel protocol entry is not fully host-neutral on that path."
+      - "Follow-up from EPIC-DL: The framework lane check runtime-lifecycle-af.client-result-as-proposal-authority-lost is a load-dependent race in its scenario (typescript/conformance-adapter/src/framework-adapter-recovery-scenarios.ts near 790 to 911: the 20 ms lease-renewal timer can fire before the client dispatch). It fails on the default branch at the same rate under CPU contention. Arm the simulated lease loss only after the dispatch has happened."
+      - "Follow-up from EPIC-DL: tools/conformance/meta-conformance/negative-controls.ts creates its scratch directories under the system temp directory; move them under the repository cache."
+      - "Follow-up from EPIC-DL: The mutant transaction seam (kernel-mutant-backend.ts acceptsInPlaceWrites) sends any non-extensible backend to the decorated copy, although a sealed backend whose close is writable could take the write-through view; on such a backend an in-place close override would not reach the object the substrate closes. No first-party backend is sealed or non-extensible."
+      - "Follow-up from EPIC-DL: Two more load-dependent test timeouts fail verify on a busy host and are unrelated to this epic: tools/scripts/lib/biome-lint-partition.test.ts (two tests at the 5 s default timeout) and typescript/runtime/test/admission-key-persistence.test.ts (1500 ms child-process deadline). Both pass when rerun; give them explicit, realistic timeouts."
+      - "Follow-up from EPIC-DL: A multi-profile adapter run without --evidence-out prints no certificate status anywhere, because the top-level certificate is emitted only for a single profile bundle and per-profile certificates are written beside the evidence file."
+      - "Follow-up from EPIC-DL: The new tools/ test files were not typechecked by bun run check; only the tools-project typecheck inside verify caught seventeen errors. Consider adding that typecheck to the inner-loop lane."
+      - "Follow-up from EPIC-DL: Go, Python and Dart do not claim kernel.memory today, so the ten new syscall round-trip claims bind only TypeScript and Rust until those ports restore the profile."
+      - "Follow-up from EPIC-DL: After a blocked reentrancy probe only the substrate close is bounded; release can still wait on the abandoned native call. If a started operation ignores abort for more than a second during shutdown, destruction rejects as busy and an owned PostgreSQL database is not dropped; first-party lanes do not hit this."
+      - "Follow-up from EPIC-DL: The portable-entries check bundles for a browser target because the bundler has no neutral target; packed-package import and execution on a non-Node runtime are not verified by any gate yet (EPIC-DN's outside-implementer dogfood is the natural place)."
+    by: reconcile
+    fast_lane_through: e4de51c554899830152a572e886345b776e96430
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+      tech-spec: v0.50.6
   - version: v0.52.8
     date: 2026-12-01
     changed:
