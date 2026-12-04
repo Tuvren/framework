@@ -2763,6 +2763,490 @@
     {
       "assertionResults": [
         {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.requiredEvidence.result.trace.record.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.branch",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "createTurn",
+          "createLeased",
+          "expiryClock",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.bareRecord.result.eventHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.consumedStagedResults",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.eventHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.schemaId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.turnTreeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.node",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "beginSecond",
+          "checkpointSecond",
+          "record",
+          "bareRecord"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.1.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.requiredEvidence.result.trace.putLarge.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.object",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": ["clock", "workerClock", "putLarge", "record"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.path.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.singlePath.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.sparsePath.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.ordered-path",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "path",
+          "record",
+          "singlePath",
+          "createSparse",
+          "sparsePath"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.requiredEvidence.result.trace.record.result.lastCompletedStepId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.requiredEvidence.result.trace.record.result.stepSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.run-recovery",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.schema.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.schema.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.schema.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.schema",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": ["clock", "workerClock", "register", "record"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.staging.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.staging.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.staging",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "writeComplete",
+          "writeInterrupted",
+          "readClock",
+          "readWorkerClock",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.result.trace.list.result.threads",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.result.trace.record.result.schemaId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.thread",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "readClock",
+          "readWorkerClock",
+          "record",
+          "list"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.parentless.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.turnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.turn",
+      "details": {
+        "adapterId": "rust-kernel",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "complete",
+          "createChild",
+          "record",
+          "parentless"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
           "assertionId": "kernel.syscall.controls.after_commit_before_ack.consumed.1.resultField",
           "message": "when branch not applied: $.capture.sharedLeaseClock did not equal true",
           "status": "pass",
@@ -6937,8 +7421,92 @@
   "exitCode": 0,
   "implementationId": "rust-kernel",
   "nonApplicableCheckIds": [
+    "kernel.backend-spi.abort",
+    "kernel.backend-spi.branches",
+    "kernel.backend-spi.branches-by-thread",
+    "kernel.backend-spi.clear-run-staging",
+    "kernel.backend-spi.expired-runs",
+    "kernel.backend-spi.health",
+    "kernel.backend-spi.object-membership",
+    "kernel.backend-spi.objects",
+    "kernel.backend-spi.observe-annotations",
+    "kernel.backend-spi.ordered-path-chunks",
+    "kernel.backend-spi.purge-effect",
+    "kernel.backend-spi.reclaim-reachability",
+    "kernel.backend-spi.reentrancy.purge-scope",
+    "kernel.backend-spi.reentrancy.reclaim",
+    "kernel.backend-spi.reentrancy.transact",
+    "kernel.backend-spi.runs",
+    "kernel.backend-spi.runs-by-branch",
+    "kernel.backend-spi.schemas",
+    "kernel.backend-spi.staged-results",
+    "kernel.backend-spi.staged-results-by-run",
+    "kernel.backend-spi.thread-enumeration",
+    "kernel.backend-spi.threads",
+    "kernel.backend-spi.transaction-now",
+    "kernel.backend-spi.turn-nodes",
+    "kernel.backend-spi.turn-tree-path-index",
+    "kernel.backend-spi.turn-tree-paths",
+    "kernel.backend-spi.turn-trees",
+    "kernel.backend-spi.turns",
+    "kernel.backend-spi.turns-by-thread",
+    "kernel.backend-spi.abort-checkpoint",
+    "kernel.backend-spi.archival-rewind",
+    "kernel.backend-spi.duplicate-path-batch-rolls-back",
+    "kernel.backend-spi.reject.active-run-head.branch",
+    "kernel.backend-spi.reject.active-run-head.turn",
+    "kernel.backend-spi.reject.archive-copies-head",
+    "kernel.backend-spi.reject.archive-copies-head.case-2",
+    "kernel.backend-spi.reject.archive-requires-rewind",
+    "kernel.backend-spi.reject.branch-time-monotonic",
+    "kernel.backend-spi.reject.chunked-path-minimum-count",
+    "kernel.backend-spi.reject.consumed-result-object-exists",
+    "kernel.backend-spi.reject.cross-thread-archive-source",
+    "kernel.backend-spi.reject.cross-thread-branch-head",
+    "kernel.backend-spi.reject.genesis-thread-root",
+    "kernel.backend-spi.reject.immutable-staged-result",
+    "kernel.backend-spi.reject.immutable-staged-result.case-2",
+    "kernel.backend-spi.reject.initial-run-status",
+    "kernel.backend-spi.reject.initial-run-status.case-2",
+    "kernel.backend-spi.reject.lateral-branch-move",
+    "kernel.backend-spi.reject.multiple-active-runs",
+    "kernel.backend-spi.reject.rewind-requires-archive",
+    "kernel.backend-spi.reject.rewind-requires-archive.case-2",
+    "kernel.backend-spi.reject.run-created-lineage",
+    "kernel.backend-spi.reject.run-schema",
+    "kernel.backend-spi.reject.run-start-head",
+    "kernel.backend-spi.reject.run-start-head.case-2",
+    "kernel.backend-spi.reject.run-start-head.case-3",
+    "kernel.backend-spi.reject.run-time-monotonic",
+    "kernel.backend-spi.reject.run-turn-branch",
+    "kernel.backend-spi.reject.stage-only-running-runs",
+    "kernel.backend-spi.reject.thread-root-schema",
+    "kernel.backend-spi.reject.tree-manifest-path-agreement",
+    "kernel.backend-spi.reject.turn-branch-thread",
+    "kernel.backend-spi.reject.turn-node-identity",
+    "kernel.backend-spi.reject.turn-parent-exists",
+    "kernel.backend-spi.reject.turn-parent-predecessor",
+    "kernel.backend-spi.reject.turn-parent-required",
+    "kernel.backend-spi.reject.turn-time-monotonic",
+    "kernel.backend-spi.resume-checkpoint",
     "kernel.syscall.clock_skew.preemption",
     "kernel.syscall.reopen.close_reopen_checkpoint",
+    "kernel.backend-spi.round-trip.reopen.branch-archive-source",
+    "kernel.backend-spi.round-trip.reopen.path-layouts",
+    "kernel.backend-spi.round-trip.reopen.record-metadata",
+    "kernel.backend-spi.round-trip.reopen.run-optionals",
+    "kernel.syscall.round-trip.reopen.branch",
+    "kernel.syscall.round-trip.reopen.node",
+    "kernel.syscall.round-trip.reopen.object",
+    "kernel.syscall.round-trip.reopen.ordered-path",
+    "kernel.syscall.round-trip.reopen.run-recovery",
+    "kernel.syscall.round-trip.reopen.schema",
+    "kernel.syscall.round-trip.reopen.staging",
+    "kernel.syscall.round-trip.reopen.thread",
+    "kernel.syscall.round-trip.reopen.turn",
+    "kernel.backend-spi.round-trip.same-instance.path-layouts",
+    "kernel.backend-spi.round-trip.same-instance.record-metadata",
+    "kernel.backend-spi.round-trip.same-instance.run-optionals",
     "kernel.syscall.process-crash.after_commit_before_ack",
     "kernel.syscall.process-crash.after_head_move_before_staging_clear",
     "kernel.syscall.process-crash.after_turn_node_write_before_head",
@@ -6951,10 +7519,10 @@
   "status": "pass",
   "summary": {
     "failedChecks": 0,
-    "passedChecks": 136,
-    "totalChecks": 143,
-    "applicableChecks": 136,
-    "nonApplicableChecks": 7
+    "passedChecks": 146,
+    "totalChecks": 237,
+    "applicableChecks": 146,
+    "nonApplicableChecks": 91
   },
   "suiteId": "tuvren.kernel.protocol",
   "suiteVersion": "0.1.0"

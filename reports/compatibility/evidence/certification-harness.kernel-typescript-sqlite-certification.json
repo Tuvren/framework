@@ -3,6 +3,9 @@
   "boundary": "kernel",
   "capabilities": [
     "kernel-protocol.thread.enumeration",
+    "kernel.backend-spi",
+    "kernel.backend-spi.scope-purge",
+    "kernel.backend-spi.transaction-clock",
     "kernel.barrier",
     "kernel.codec",
     "kernel.edge-validation",
@@ -17,6 +20,3627 @@
     "kernel.syscall"
   ],
   "checkResults": [
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.abort.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.11.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.12.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.13.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.14.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.15.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.16.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.17.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.18.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.19.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.20.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.21.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.22.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.23.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.24.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.25.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.26.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.27.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.abortWrite.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after0.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after10.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after11.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after12.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after2.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after3.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after4.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after5.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after6.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after7.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after8.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.after9.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before0.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before10.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before11.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before12.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before2.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before3.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before4.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before5.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before6.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before7.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before8.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort.requiredEvidence.result.trace.before9.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.abort",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "before0",
+          "before1",
+          "before2",
+          "before3",
+          "before4",
+          "before5",
+          "before6",
+          "before7",
+          "before8",
+          "before9",
+          "before10",
+          "before11",
+          "before12",
+          "abortWrite",
+          "read",
+          "after0",
+          "after1",
+          "after2",
+          "after3",
+          "after4",
+          "after5",
+          "after6",
+          "after7",
+          "after8",
+          "after9",
+          "after10",
+          "after11",
+          "after12",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.branches.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.branches.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.branches",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.branches-by-thread.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.branches-by-thread.requiredEvidence.result.trace.list.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.branches-by-thread",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeLateBranch",
+          "writeBranch",
+          "writeTurn",
+          "writeOlderRun",
+          "writeOlderRunCompleted",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "writeOtherNode",
+          "writeOtherThread",
+          "writeOtherBranch",
+          "writeOtherTurn",
+          "writeOtherRun",
+          "writeExtraStaged",
+          "writeOtherStaged",
+          "writeOtherAnnotation",
+          "commitSetup",
+          "read",
+          "list",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.clear-run-staging.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.clear-run-staging.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.clear-run-staging.requiredEvidence.result.trace.cleared.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.clear-run-staging.requiredEvidence.result.trace.unrelated.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.clear-run-staging",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeLateBranch",
+          "writeBranch",
+          "writeTurn",
+          "writeOlderRun",
+          "writeOlderRunCompleted",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "writeOtherNode",
+          "writeOtherThread",
+          "writeOtherBranch",
+          "writeOtherTurn",
+          "writeOtherRun",
+          "writeExtraStaged",
+          "writeOtherStaged",
+          "writeOtherAnnotation",
+          "commitSetup",
+          "read",
+          "clear",
+          "cleared",
+          "unrelated",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.expired-runs.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.expired-runs.requiredEvidence.result.trace.list.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.expired-runs",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeLateBranch",
+          "writeBranch",
+          "writeTurn",
+          "writeOlderRun",
+          "writeOlderRunCompleted",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "writeOtherNode",
+          "writeOtherThread",
+          "writeOtherBranch",
+          "writeOtherTurn",
+          "writeOtherRun",
+          "writeExtraStaged",
+          "writeOtherStaged",
+          "writeOtherAnnotation",
+          "commitSetup",
+          "read",
+          "list",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.health.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.health.requiredEvidence.result.trace.health.result.ok",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.health",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": ["clock", "health"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.object-membership.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.object-membership.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.object-membership.requiredEvidence.result.trace.missing.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.object-membership.requiredEvidence.result.trace.present.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.object-membership",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "present",
+          "missing",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.objects.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.objects.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.objects",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "repeatObject",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.observe-annotations.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.observe-annotations.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.observe-annotations",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeLateBranch",
+          "writeBranch",
+          "writeTurn",
+          "writeOlderRun",
+          "writeOlderRunCompleted",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "writeOtherNode",
+          "writeOtherThread",
+          "writeOtherBranch",
+          "writeOtherTurn",
+          "writeOtherRun",
+          "writeExtraStaged",
+          "writeOtherStaged",
+          "writeOtherAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.ordered-path-chunks.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.ordered-path-chunks.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.ordered-path-chunks",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.requiredEvidence.result.trace.getAfter.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.requiredEvidence.result.trace.getBefore.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.requiredEvidence.result.trace.getNeighbor.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.purge-effect.requiredEvidence.result.trace.purge.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.purge-effect",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "attachTarget",
+          "attachTenant",
+          "clocktarget",
+          "writetarget",
+          "puttarget",
+          "committarget",
+          "clocktenant",
+          "writetenant",
+          "puttenant",
+          "committenant",
+          "readBefore",
+          "getBefore",
+          "endBefore",
+          "purge",
+          "attachReader",
+          "clockReader",
+          "readAfter",
+          "getAfter",
+          "endAfter",
+          "readNeighbor",
+          "getNeighbor",
+          "endNeighbor"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reclaim-reachability.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reclaim-reachability.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reclaim-reachability.requiredEvidence.result.trace.reachable.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reclaim-reachability.requiredEvidence.result.trace.unreachable.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reclaim-reachability",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeUnreachable",
+          "commitSetup",
+          "reclaim",
+          "read",
+          "reachable",
+          "unreachable",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reentrancy.purge-scope.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reentrancy.purge-scope.requiredEvidence.result.trace.probe.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reentrancy.purge-scope",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": ["clock", "probe"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reentrancy.reclaim.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reentrancy.reclaim.requiredEvidence.result.trace.probe.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reentrancy.reclaim",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": ["clock", "probe"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reentrancy.transact.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reentrancy.transact.requiredEvidence.result.trace.probe.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reentrancy.transact",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": ["clock", "probe"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.runs.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.runs.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.runs",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.runs-by-branch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.runs-by-branch.requiredEvidence.result.trace.list.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.runs-by-branch",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeLateBranch",
+          "writeBranch",
+          "writeTurn",
+          "writeOlderRun",
+          "writeOlderRunCompleted",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "writeOtherNode",
+          "writeOtherThread",
+          "writeOtherBranch",
+          "writeOtherTurn",
+          "writeOtherRun",
+          "writeExtraStaged",
+          "writeOtherStaged",
+          "writeOtherAnnotation",
+          "commitSetup",
+          "read",
+          "list",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.schemas.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.schemas.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.schemas",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.staged-results.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.staged-results.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.staged-results",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.staged-results-by-run.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.staged-results-by-run.requiredEvidence.result.trace.list.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.staged-results-by-run",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeLateBranch",
+          "writeBranch",
+          "writeTurn",
+          "writeOlderRun",
+          "writeOlderRunCompleted",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "writeOtherNode",
+          "writeOtherThread",
+          "writeOtherBranch",
+          "writeOtherTurn",
+          "writeOtherRun",
+          "writeExtraStaged",
+          "writeOtherStaged",
+          "writeOtherAnnotation",
+          "commitSetup",
+          "read",
+          "list",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.thread-enumeration.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.thread-enumeration.requiredEvidence.result.trace.list.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.thread-enumeration",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "list",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.threads.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.threads.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.threads",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.transaction-now.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.transaction-now.requiredEvidence.result.trace.now.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.transaction-now",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": ["clock", "tx", "now", "commit"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.turn-nodes.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.turn-nodes.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.turn-nodes",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.turn-tree-path-index.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.turn-tree-path-index.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.turn-tree-path-index",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.turn-tree-paths.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.turn-tree-paths.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.turn-tree-paths",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.turn-trees.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.turn-trees.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.turn-trees",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.turns.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.turns.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.turns",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeBranch",
+          "writeTurn",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "record",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.turns-by-thread.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.turns-by-thread.requiredEvidence.result.trace.list.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.turns-by-thread",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeNode",
+          "writeThread",
+          "writeLateBranch",
+          "writeBranch",
+          "writeTurn",
+          "writeOlderRun",
+          "writeOlderRunCompleted",
+          "writeRun",
+          "writeStaged",
+          "writeAnnotation",
+          "writeOtherSchema",
+          "writeOtherTree",
+          "writeOtherPaths",
+          "writeOtherNode",
+          "writeOtherThread",
+          "writeOtherBranch",
+          "writeOtherTurn",
+          "writeOtherRun",
+          "writeExtraStaged",
+          "writeOtherStaged",
+          "writeOtherAnnotation",
+          "commitSetup",
+          "read",
+          "list",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.requiredEvidence.result.trace.transaction3Call1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.requiredEvidence.result.trace.transaction3Call2.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.requiredEvidence.result.trace.transaction3Call3.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.requiredEvidence.result.trace.transaction3Call4.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.requiredEvidence.result.trace.transaction3Call5.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.abort-checkpoint.requiredEvidence.result.trace.transaction3Call6.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.abort-checkpoint",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Call3",
+          "transaction2Call4",
+          "transaction2Call5",
+          "transaction2Call6",
+          "transaction2Call7",
+          "transaction2Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Call2",
+          "transaction3Call3",
+          "transaction3Call4",
+          "transaction3Call5",
+          "transaction3Call6",
+          "transaction3Finish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.archival-rewind.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.archival-rewind.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.archival-rewind.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.archival-rewind.requiredEvidence.result.trace.transaction3Call1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.archival-rewind.requiredEvidence.result.trace.transaction3Call2.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.archival-rewind.requiredEvidence.result.trace.transaction3Call3.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.archival-rewind",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Call3",
+          "transaction2Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Call2",
+          "transaction3Call3",
+          "transaction3Finish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.2.resultField",
+          "status": "pass",
+          "when": "applied"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.requiredEvidence.result.trace.transaction2Call1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.requiredEvidence.result.trace.transaction2Call2.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.requiredEvidence.result.trace.transaction2Call3.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.duplicate-path-batch-rolls-back.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.duplicate-path-batch-rolls-back",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Call3",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.branch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.branch.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.branch.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.branch.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.branch.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.branch.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.active-run-head.branch",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.turn.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.turn.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.turn.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.turn.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.turn.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.active-run-head.turn.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.active-run-head.turn",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.archive-copies-head",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Call3",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.case-2.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.case-2.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.case-2.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.case-2.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.case-2.requiredEvidence.result.trace.transaction4Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-copies-head.case-2.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.archive-copies-head.case-2",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Finish",
+          "transaction4",
+          "transaction4Call1",
+          "transaction4Call2",
+          "transaction4Call3",
+          "transaction4Call4",
+          "transaction4Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinCall4",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-requires-rewind.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-requires-rewind.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-requires-rewind.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-requires-rewind.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-requires-rewind.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.archive-requires-rewind.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.archive-requires-rewind",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.branch-time-monotonic.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.branch-time-monotonic.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.branch-time-monotonic.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.branch-time-monotonic.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.branch-time-monotonic.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.branch-time-monotonic.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.branch-time-monotonic",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.chunked-path-minimum-count.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.chunked-path-minimum-count.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.chunked-path-minimum-count.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.chunked-path-minimum-count.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.chunked-path-minimum-count",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "putChunk",
+          "transaction1Call3",
+          "transaction1Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinCall4",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.consumed-result-object-exists.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.consumed-result-object-exists.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.consumed-result-object-exists.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.consumed-result-object-exists.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.consumed-result-object-exists",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinCall4",
+          "twinCall5",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-archive-source.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-archive-source.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-archive-source.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-archive-source.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-archive-source.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-archive-source.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.cross-thread-archive-source",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Call11",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Call2",
+          "transaction3Call3",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-branch-head.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-branch-head.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-branch-head.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-branch-head.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-branch-head.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.cross-thread-branch-head.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.cross-thread-branch-head",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.genesis-thread-root.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.genesis-thread-root.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.genesis-thread-root.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.genesis-thread-root.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.genesis-thread-root",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinCall4",
+          "twinCall5",
+          "twinCall6",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.requiredEvidence.result.trace.transaction4Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.requiredEvidence.result.trace.transaction5Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.immutable-staged-result",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction4",
+          "transaction4Call1",
+          "transaction4Call2",
+          "transaction4Call3",
+          "transaction4Call4",
+          "transaction4Call5",
+          "transaction4Call6",
+          "transaction4Call7",
+          "transaction4Call8",
+          "transaction4Call9",
+          "transaction4Call10",
+          "transaction4Finish",
+          "transaction5",
+          "transaction5Call1",
+          "transaction5Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.case-2.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.case-2.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.case-2.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.case-2.requiredEvidence.result.trace.transaction4Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.case-2.requiredEvidence.result.trace.transaction6Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.immutable-staged-result.case-2.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.immutable-staged-result.case-2",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction4",
+          "transaction4Call1",
+          "transaction4Call2",
+          "transaction4Call3",
+          "transaction4Call4",
+          "transaction4Call5",
+          "transaction4Call6",
+          "transaction4Call7",
+          "transaction4Call8",
+          "transaction4Call9",
+          "transaction4Call10",
+          "transaction4Finish",
+          "transaction6",
+          "transaction6Call1",
+          "transaction6Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.initial-run-status",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.case-2.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.case-2.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.case-2.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.case-2.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.case-2.requiredEvidence.result.trace.transaction8Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.initial-run-status.case-2.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.initial-run-status.case-2",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction8",
+          "transaction8Call1",
+          "transaction8Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.lateral-branch-move.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.lateral-branch-move.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.lateral-branch-move.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.lateral-branch-move.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.lateral-branch-move.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.lateral-branch-move.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.lateral-branch-move",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.multiple-active-runs.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.multiple-active-runs.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.multiple-active-runs.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.multiple-active-runs.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.multiple-active-runs.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.multiple-active-runs.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.multiple-active-runs",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.rewind-requires-archive",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.case-2.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.case-2.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.case-2.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.case-2.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.case-2.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.rewind-requires-archive.case-2.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.rewind-requires-archive.case-2",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.run-created-lineage.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-created-lineage.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-created-lineage.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-created-lineage.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-created-lineage.requiredEvidence.result.trace.transaction6Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-created-lineage.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.run-created-lineage",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction6",
+          "transaction6Call1",
+          "transaction6Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.run-schema.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-schema.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-schema.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-schema.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-schema.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-schema.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.run-schema",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.requiredEvidence.result.trace.transaction4Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.run-start-head",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction4",
+          "transaction4Call1",
+          "transaction4Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-2.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-2.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-2.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-2.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-2.requiredEvidence.result.trace.transaction5Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-2.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.run-start-head.case-2",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction5",
+          "transaction5Call1",
+          "transaction5Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.requiredEvidence.result.trace.transaction7Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-start-head.case-3.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.run-start-head.case-3",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction7",
+          "transaction7Call1",
+          "transaction7Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.run-time-monotonic.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-time-monotonic.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-time-monotonic.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-time-monotonic.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-time-monotonic.requiredEvidence.result.trace.transaction4Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-time-monotonic.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.run-time-monotonic",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Finish",
+          "transaction4",
+          "transaction4Call1",
+          "transaction4Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.run-turn-branch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-turn-branch.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-turn-branch.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-turn-branch.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-turn-branch.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.run-turn-branch.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.run-turn-branch",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Call11",
+          "transaction1Call12",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.stage-only-running-runs.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.stage-only-running-runs",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.thread-root-schema.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.thread-root-schema.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.thread-root-schema.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.thread-root-schema.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.thread-root-schema.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.thread-root-schema.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.thread-root-schema",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.tree-manifest-path-agreement.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.tree-manifest-path-agreement.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.tree-manifest-path-agreement.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.tree-manifest-path-agreement.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.tree-manifest-path-agreement",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinCall2",
+          "twinCall3",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-branch-thread.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-branch-thread.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-branch-thread.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-branch-thread.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-branch-thread.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-branch-thread.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.turn-branch-thread",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1CallDescendantNode",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Call11",
+          "transaction1Call12",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-node-identity.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-node-identity.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-node-identity.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-node-identity.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-node-identity.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-node-identity.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.turn-node-identity",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-exists.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-exists.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-exists.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-exists.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-exists.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-exists.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.turn-parent-exists",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Call11",
+          "transaction1Call12",
+          "transaction1Call13",
+          "transaction1Call14",
+          "transaction1Call15",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.requiredEvidence.result.trace.transaction4Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.requiredEvidence.result.trace.transaction5Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-predecessor.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.turn-parent-predecessor",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Call11",
+          "transaction1Call12",
+          "transaction1Call13",
+          "transaction1Call14",
+          "transaction1Call15",
+          "transaction1Finish",
+          "transaction4",
+          "transaction4Call1",
+          "transaction4Finish",
+          "transaction5",
+          "transaction5Call1",
+          "transaction5Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-required.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-required.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-required.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-required.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-required.requiredEvidence.result.trace.transaction2Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-parent-required.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.turn-parent-required",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Call11",
+          "transaction1Call12",
+          "transaction1Call13",
+          "transaction1Call14",
+          "transaction1Call15",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-time-monotonic.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-time-monotonic.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-time-monotonic.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-time-monotonic.requiredEvidence.result.trace.transaction1Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-time-monotonic.requiredEvidence.result.trace.transaction3Finish.result.outcome",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.reject.turn-time-monotonic.requiredEvidence.result.trace.twinFinish.result.outcome",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.reject.turn-time-monotonic",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Finish",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Finish",
+          "twinTransaction",
+          "twinCall1",
+          "twinFinish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.resume-checkpoint.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.resume-checkpoint.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.resume-checkpoint.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.resume-checkpoint.requiredEvidence.result.trace.transaction7Call1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.resume-checkpoint.requiredEvidence.result.trace.transaction7Call2.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.resume-checkpoint.requiredEvidence.result.trace.transaction7Call3.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.resume-checkpoint",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.backend-spi.invariants",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction4",
+          "transaction4Call1",
+          "transaction4Call2",
+          "transaction4Call3",
+          "transaction4Call4",
+          "transaction4Call5",
+          "transaction4Call6",
+          "transaction4Call7",
+          "transaction4Finish",
+          "transaction5",
+          "transaction5Call1",
+          "transaction5Call2",
+          "transaction5Call3",
+          "transaction5Call4",
+          "transaction5Finish",
+          "transaction6",
+          "transaction6Call1",
+          "transaction6Call2",
+          "transaction6Call3",
+          "transaction6Call4",
+          "transaction6Call5",
+          "transaction6Call6",
+          "transaction6Call7",
+          "transaction6Finish",
+          "transaction7",
+          "transaction7Call1",
+          "transaction7Call2",
+          "transaction7Call3",
+          "transaction7Finish"
+        ]
+      },
+      "status": "pass"
+    },
     {
       "assertionResults": [
         {
@@ -3047,6 +6671,1542 @@
     {
       "assertionResults": [
         {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.branch-archive-source.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.branch-archive-source.requiredEvidence.result.trace.transaction3Call2.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.branch-archive-source.requiredEvidence.trace.transaction3Call2.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.round-trip.reopen.branch-archive-source",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "traceStepIds": [
+          "clock",
+          "transaction1",
+          "transaction1Call1",
+          "transaction1Call2",
+          "transaction1Call3",
+          "transaction1Call4",
+          "transaction1Call5",
+          "transaction1Call6",
+          "transaction1Call7",
+          "transaction1Call8",
+          "transaction1Call9",
+          "transaction1Call10",
+          "transaction1Finish",
+          "transaction2",
+          "transaction2Call1",
+          "transaction2Call2",
+          "transaction2Call3",
+          "transaction2Finish",
+          "reopen",
+          "attach",
+          "transaction3",
+          "transaction3Call1",
+          "transaction3Call2",
+          "transaction3Call3",
+          "transaction3Finish"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.5.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.7.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.requiredEvidence.result.trace.chunk0.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.requiredEvidence.result.trace.chunk1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.requiredEvidence.result.trace.flat.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.requiredEvidence.result.trace.single.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.path-layouts.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.round-trip.reopen.path-layouts",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeA",
+          "writeB",
+          "writeSchema",
+          "writeTree",
+          "writeChunk0",
+          "writeChunk1",
+          "writePaths",
+          "commitSetup",
+          "reopen",
+          "attach",
+          "read",
+          "single",
+          "flat",
+          "record",
+          "chunk0",
+          "chunk1",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.11.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.12.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.branches.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.observe-annotations.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.parent-turn.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.root-node.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.schemas.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.settled.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.staged-results.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.threads.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.turn-nodes.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.turn-trees.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.result.trace.turns.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeRootNode",
+          "writeThread",
+          "writeInitialBranch",
+          "writeParentTurn",
+          "writeNode",
+          "writeTurn",
+          "writeRun",
+          "writeBranch",
+          "writeStaged",
+          "writeAnnotation",
+          "writeAnnotationUnlinked",
+          "writeSettled",
+          "commitSetup",
+          "reopen",
+          "attach",
+          "read",
+          "record",
+          "schemas",
+          "turn-trees",
+          "turn-nodes",
+          "threads",
+          "branches",
+          "turns",
+          "staged-results",
+          "observe-annotations",
+          "root-node",
+          "parent-turn",
+          "settled",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.run-optionals.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.run-optionals.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.run-optionals.requiredEvidence.result.trace.leased.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.run-optionals.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.reopen.run-optionals.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.round-trip.reopen.run-optionals",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeRootNode",
+          "writeThread",
+          "writeInitialBranch",
+          "writeParentTurn",
+          "writeNode",
+          "writeTurn",
+          "writeRun",
+          "writeBranch",
+          "writeAnnotation",
+          "commitSetup",
+          "reopen",
+          "attach",
+          "read",
+          "leased",
+          "commitRead",
+          "setupAgain",
+          "failRun",
+          "commitSetupAgain",
+          "reopenFailed",
+          "attachFailed",
+          "readFailed",
+          "record",
+          "commitReadFailed"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.branch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.branch.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.branch.requiredEvidence.result.trace.record.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.branch.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.branch.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.branch",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "reopen",
+          "attach",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.requiredEvidence.result.trace.bareRecord.result.eventHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.requiredEvidence.result.trace.record.result.consumedStagedResults",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.requiredEvidence.result.trace.record.result.eventHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.requiredEvidence.result.trace.record.result.schemaId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.requiredEvidence.result.trace.record.result.turnTreeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.node.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.node",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "beginSecond",
+          "checkpointSecond",
+          "reopen",
+          "attach",
+          "record",
+          "bareRecord"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.object.1.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.object.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.object.requiredEvidence.result.trace.putLarge.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.object.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.object",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "putLarge",
+          "reopen",
+          "attach",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.requiredEvidence.result.trace.path.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.requiredEvidence.result.trace.singlePath.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.requiredEvidence.result.trace.sparsePath.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.ordered-path",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "reopen",
+          "attach",
+          "path",
+          "record",
+          "singlePath",
+          "createSparse",
+          "sparsePath"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.requiredEvidence.result.trace.record.result.lastCompletedStepId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.requiredEvidence.result.trace.record.result.stepSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.run-recovery.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.run-recovery",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "reopen",
+          "attach",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.schema.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.schema.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.schema.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.schema",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "reopen",
+          "attach",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.staging.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.staging.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.staging.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.staging",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "writeComplete",
+          "writeInterrupted",
+          "reopen",
+          "attach",
+          "readClock",
+          "readWorkerClock",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.thread.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.thread.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.thread.requiredEvidence.result.trace.record.result.schemaId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.thread.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.thread.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.thread",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "reopen",
+          "attach",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.requiredEvidence.result.trace.parentless.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.requiredEvidence.result.trace.record.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.requiredEvidence.result.trace.record.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.requiredEvidence.result.trace.record.result.turnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.reopen.turn.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.reopen.turn",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "complete",
+          "createChild",
+          "reopen",
+          "attach",
+          "record",
+          "parentless"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.4.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.6.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.requiredEvidence.result.trace.chunk0.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.requiredEvidence.result.trace.chunk1.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.requiredEvidence.result.trace.single.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.path-layouts.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.round-trip.same-instance.path-layouts",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeA",
+          "writeB",
+          "writeSchema",
+          "writeTree",
+          "writeChunk0",
+          "writeChunk1",
+          "writePaths",
+          "commitSetup",
+          "read",
+          "single",
+          "flat",
+          "record",
+          "chunk0",
+          "chunk1",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.11.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.12.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.branches.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.observe-annotations.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.parent-turn.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.root-node.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.schemas.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.settled.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.staged-results.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.threads.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.turn-nodes.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.turn-trees.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.result.trace.turns.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeRootNode",
+          "writeThread",
+          "writeInitialBranch",
+          "writeParentTurn",
+          "writeNode",
+          "writeTurn",
+          "writeRun",
+          "writeBranch",
+          "writeStaged",
+          "writeAnnotation",
+          "writeAnnotationUnlinked",
+          "writeSettled",
+          "commitSetup",
+          "read",
+          "record",
+          "schemas",
+          "turn-trees",
+          "turn-nodes",
+          "threads",
+          "branches",
+          "turns",
+          "staged-results",
+          "observe-annotations",
+          "root-node",
+          "parent-turn",
+          "settled",
+          "commitRead"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.requiredEvidence.result.trace.leased.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.backend-spi.round-trip.same-instance.run-optionals.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.backend-spi.round-trip.same-instance.run-optionals",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.spi",
+        "traceStepIds": [
+          "clock",
+          "setup",
+          "writeObject",
+          "writeSchema",
+          "writeTree",
+          "writeChunk",
+          "writePaths",
+          "writeRootNode",
+          "writeThread",
+          "writeInitialBranch",
+          "writeParentTurn",
+          "writeNode",
+          "writeTurn",
+          "writeRun",
+          "writeBranch",
+          "writeAnnotation",
+          "commitSetup",
+          "read",
+          "leased",
+          "commitRead",
+          "setupAgain",
+          "failRun",
+          "commitSetupAgain",
+          "readFailed",
+          "record",
+          "commitReadFailed"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.requiredEvidence.result.trace.record.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.branch.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.branch",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.leased-run.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.leased-run",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "createTurn",
+          "createLeased",
+          "expiryClock",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.bareRecord.result.eventHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.consumedStagedResults",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.eventHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.schemaId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.result.trace.record.result.turnTreeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.node.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.node",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "beginSecond",
+          "checkpointSecond",
+          "record",
+          "bareRecord"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.1.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.requiredEvidence.result.trace.putLarge.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.object.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.object",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": ["clock", "workerClock", "putLarge", "record"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.path.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.singlePath.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.result.trace.sparsePath.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.ordered-path",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "path",
+          "record",
+          "singlePath",
+          "createSparse",
+          "sparsePath"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.requiredEvidence.result.trace.record.result.lastCompletedStepId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.requiredEvidence.result.trace.record.result.stepSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.run-recovery.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.run-recovery",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.schema.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.schema.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.schema.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.schema",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": ["clock", "workerClock", "register", "record"]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.staging.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.staging.requiredEvidence.result.trace.record.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.staging.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.staging",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "writeComplete",
+          "writeInterrupted",
+          "readClock",
+          "readWorkerClock",
+          "record"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.result.trace.list.result.threads",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.result.trace.record.result.schemaId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.thread.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.thread",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "createThread",
+          "readClock",
+          "readWorkerClock",
+          "record",
+          "list"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.parentless.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.result.trace.record.result.turnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.round-trip.same-instance.turn.requiredEvidence.trace.record.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.round-trip.same-instance.turn",
+      "details": {
+        "adapterId": "typescript-kernel-sqlite",
+        "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "traceStepIds": [
+          "clock",
+          "workerClock",
+          "register",
+          "putA",
+          "putB",
+          "createTree",
+          "createThread",
+          "createTurn",
+          "createRun",
+          "begin",
+          "checkpoint",
+          "complete",
+          "createChild",
+          "record",
+          "parentless"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
           "assertionId": "kernel.syscall.process-crash.after_commit_before_ack.baselineCheckpoint.1.resultField",
           "status": "pass"
         },
@@ -3330,7 +8490,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -3339,7 +8499,7 @@
                 }
               },
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -3357,7 +8517,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -3366,7 +8526,7 @@
               }
             },
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -3674,7 +8834,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -3683,7 +8843,7 @@
                 }
               },
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -3701,7 +8861,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -3710,7 +8870,7 @@
               }
             },
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -4018,7 +9178,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -4027,7 +9187,7 @@
                 }
               },
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -4045,7 +9205,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -4054,7 +9214,7 @@
               }
             },
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -4362,7 +9522,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -4371,7 +9531,7 @@
                 }
               },
               {
-                "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -4389,7 +9549,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -4398,7 +9558,7 @@
               }
             },
             {
-              "executableDigest": "9e6e159975802e18b034d8d03e85d3174d758e4faae724d4a55e09bfe9ef9aa0",
+              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -8602,9 +13762,9 @@
   "status": "pass",
   "summary": {
     "failedChecks": 0,
-    "passedChecks": 141,
-    "totalChecks": 143,
-    "applicableChecks": 141,
+    "passedChecks": 235,
+    "totalChecks": 237,
+    "applicableChecks": 235,
     "nonApplicableChecks": 2
   },
   "suiteId": "tuvren.kernel.protocol",
