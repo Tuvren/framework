@@ -4,7 +4,7 @@
   "capabilities": [
     "kernel-protocol.thread.enumeration",
     "kernel.backend-spi",
-    "kernel.backend-spi.scope-purge",
+    "kernel.backend-spi.scope-removal",
     "kernel.backend-spi.transaction-clock",
     "kernel.barrier",
     "kernel.codec",

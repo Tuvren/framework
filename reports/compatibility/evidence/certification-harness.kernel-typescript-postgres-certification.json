@@ -5,7 +5,7 @@
     "clock.backend-server",
     "kernel-protocol.thread.enumeration",
     "kernel.backend-spi",
-    "kernel.backend-spi.scope-purge",
+    "kernel.backend-spi.scope-removal",
     "kernel.backend-spi.transaction-clock",
     "kernel.barrier",
     "kernel.codec",
@@ -8603,7 +8603,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -8612,7 +8612,7 @@
                 }
               },
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -8630,7 +8630,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -8639,7 +8639,7 @@
               }
             },
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -8947,7 +8947,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -8956,7 +8956,7 @@
                 }
               },
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -8974,7 +8974,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -8983,7 +8983,7 @@
               }
             },
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -9291,7 +9291,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -9300,7 +9300,7 @@
                 }
               },
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -9318,7 +9318,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -9327,7 +9327,7 @@
               }
             },
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -9635,7 +9635,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -9644,7 +9644,7 @@
                 }
               },
               {
-                "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+                "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -9662,7 +9662,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -9671,7 +9671,7 @@
               }
             },
             {
-              "executableDigest": "3ff452f39d796ff7d571275efaf77630f26d101753d44c9d94e5ca6aea641e63",
+              "executableDigest": "c17cd0cc6208016604c516c37b363c5d10dfb727bd35425c5a8bfbbe3dbb8b5f",
               "epoch": 2,
               "signal": null,
               "exit": {
