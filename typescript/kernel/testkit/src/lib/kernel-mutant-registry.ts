@@ -16,7 +16,10 @@
 
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
 
-import { withSpreadableTransactions } from "./kernel-mutant-backend.js";
+import {
+  markSpreadable,
+  withSpreadableTransactions,
+} from "./kernel-mutant-backend.js";
 import { EXPIRED_LEASE_KERNEL_MUTANT } from "./kernel-mutant-expired-lease.js";
 import { SHARED_WRITER_KERNEL_MUTANT } from "./kernel-mutant-shared-writer.js";
 import type {
@@ -69,7 +72,9 @@ const viaSpreadableTransactions = (
 ): RuntimeBackend => {
   const safe = withSpreadableTransactions(backend);
   const wrapped = wrap(safe);
-  return wrapped === undefined || wrapped === safe ? backend : wrapped;
+  return wrapped === undefined || wrapped === safe
+    ? backend
+    : markSpreadable(wrapped);
 };
 
 const summarize = ({

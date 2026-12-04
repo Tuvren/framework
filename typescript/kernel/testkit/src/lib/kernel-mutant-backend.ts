@@ -126,10 +126,48 @@ const bindMembers = <Target extends object>(target: Target): Target => {
   return snapshot;
 };
 
-/** Hands wrappers transactions whose repositories survive object spread. */
+const spreadableBackends = new WeakSet<object>();
+
+/**
+ * Hands wrappers a view of the backend whose transactions survive object
+ * spread. Reads fall through to the original and assignments write through
+ * to it, so in-place mutation still reaches the object the substrate closes.
+ */
 export const withSpreadableTransactions = (
   inner: RuntimeBackend
-): RuntimeBackend => decorateTransactions(inner, bindMembers);
+): RuntimeBackend => {
+  if (spreadableBackends.has(inner)) {
+    return inner;
+  }
+  const transact = async <T>(
+    work: (tx: RuntimeBackendTx) => Promise<T>
+  ): Promise<T> =>
+    await inner.transact(async (tx) => await work(bindMembers(tx)));
+  const overridden = new Set<PropertyKey>(["transact"]);
+  const view = new Proxy(inner, {
+    get: (target, key) => {
+      if (overridden.has(key)) {
+        return transact;
+      }
+      const member: unknown = Reflect.get(target, key, target);
+      return typeof member === "function"
+        ? (...args: unknown[]): unknown => Reflect.apply(member, target, args)
+        : member;
+    },
+    set: (target, key, value) => {
+      overridden.delete(key);
+      return Reflect.set(target, key, value, target);
+    },
+  });
+  spreadableBackends.add(view);
+  return view;
+};
+
+/** Marks a wrapper result as already safe to hand to later seams. */
+export const markSpreadable = (backend: RuntimeBackend): RuntimeBackend => {
+  spreadableBackends.add(backend);
+  return backend;
+};
 
 const listThreadBranches = async (
   tx: RuntimeBackendTx,
