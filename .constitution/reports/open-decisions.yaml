@@ -1053,12 +1053,16 @@ decisions:
     recommendation: Catalogue neutral invariant identifiers for SPI rejections
     closure: ruling
     ruler: Framework owner
-    waiting_on: "Owner ruling before KRT-DN006 starts. KRT-DN006's foreign fixture backend must raise error codes that these controls recognize, and KRT-DN007's guide has a stop condition against stating behavior no plan or ADR records. If the ruling picks the first or second option, Stage 3 records it in ADR-0082 and the certification companion, and Stage 4 plans the work ahead of KRT-DN006."
-    status: proposed
+    status: closed
     asked:
       date: 2026-12-04
       in: EPIC-DL
     proposed_by: EPIC-DL @ e4de51c
+    ruling:
+      ref: reports/2026-12-04-interview-techspec-od-31.md
+      date: 2026-12-04
+      summary: "Define the allowed invariant identifiers in the kernel operation catalogue and expose them as error codes at the TypeScript RuntimeBackend boundary. The testkit matches the documented identifier for the targeted rejection."
+      chosen: Catalogue neutral invariant identifiers for SPI rejections
   - id: OD-32
     question: "kernel.persistent-reopen requires only kernel.syscall, kernel.protocol, and kernel.persistence.durable, so reopened lease metadata, liveness-only run fields, and thread creation time are certified only at the SPI seam under kernel.backend-spi.persistent-reopen, which only TypeScript durable backends can claim. Should a durable syscall profile carry kernel.run-liveness and kernel-protocol.thread.enumeration so those fields are certified through syscalls after reopen?"
     blocks: [tech-spec/adrs/ADR-0084-implementation-matched-negative-controls.md]

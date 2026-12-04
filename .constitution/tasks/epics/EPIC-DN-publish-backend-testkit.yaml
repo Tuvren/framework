@@ -7,6 +7,9 @@ priority: 8
 scope:
   paths:
     - "tools/scripts/publish-registry.ts"
+    - spec/conformance/kernel/operations.json
+    - spec/kernel/authority-packet.json
+    - spec/kernel/bindings/typescript.md
     - typescript/kernel/testkit
     - typescript/kernel/backends/memory
     - typescript/kernel/backends/sqlite
@@ -52,9 +55,9 @@ scope:
   tech_spec_patchable:
     - ".constitution/tech-spec/adrs/ADR-0082-published-runtime-portable-backend-testkit.md"
     - ".constitution/tech-spec/contracts/backend-testkit.meta.yaml"
-estimated_diff_lines: 16400
+estimated_diff_lines: 18500
 estimate_source: planned
-# Estimate: 23 points at about 711 diff lines per point, rounded to 16,400 lines; includes checked-in generated evidence because diff_exclusions excludes lockfiles and snapshots, not generated evidence. KRT-DN001 dropped from 3 to 2 points after the post-EPIC-DL realignment found its bench-helper move already delivered; the per-point basis is unchanged. This exceeds the 15,000-line review guide; measure at closeout and replan if necessary.
+# Estimate: 26 points at about 711 diff lines per point. The estimate includes generated evidence and exceeds the 15,000-line review guide. Review the authority and emitter changes as a focused milestone and measure the full diff at closeout.
 tickets:
   - id: KRT-DN001
     title: Rename the kernel testkit to @tuvren/backend-testkit and make it publishable
@@ -202,11 +205,39 @@ tickets:
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: planned
+  - id: KRT-DN008
+    title: Define and enforce canonical backend invariant rejection codes
+    type: Feature
+    effort: 3
+    depends_on: []
+    scope:
+      in:
+        - spec/conformance/kernel/operations.json
+        - spec/kernel/authority-packet.json
+        - spec/kernel/bindings/typescript.md
+        - typescript/kernel/backends/memory
+        - typescript/kernel/backends/sqlite
+        - typescript/kernel/backends/postgres
+        - typescript/kernel/conformance-adapter
+        - typescript/kernel/testkit
+        - tools/conformance/harness
+        - reports/compatibility
+        - ".changeset/kernel-dn-publish-backend-testkit.md"
+    verification:
+      command: bun run verify:kernel
+      expected: "Exit 0. The kernel authority and compatibility evidence are current, and the first-party SPI controls pass with canonical invariant codes."
+    description: "Implement OD-31 and ADR-0082 decision 16. Register the invariant rejection identifiers for affected writes and transaction commit in the kernel operation catalogue. Document the TypeScript code contract in the binding appendix and increment the catalogue and authority packet minor versions. Migrate memory, SQLite, and PostgreSQL to emit the documented codes for those rejections while preserving diagnostic context and storage behavior. Replace suffix and alias matching with exact matches to the invariant targeted by the control. Regenerate verifier authority and refresh compatibility evidence and release notes."
+    acceptance:
+      mode: contract_test
+      evidence: "The affected first-party write, rollback, and commit observations carry an identifier documented for that operation. A targeted rejection with a canonical code activates its control, and an unrelated rejection or a legacy suffix or alias leaves it unactivated. All 27 ignore-* controls activate and are killed across the first-party SPI lanes, and the unmutated checks pass before and after the batch."
+    flows: [flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
   - id: KRT-DN006
     title: Prove the packed package works outside the workspace
     type: Chore
     effort: 5
-    depends_on: [KRT-DN005]
+    depends_on: [KRT-DN005, KRT-DN008]
     scope:
       in:
         - tools/scripts/backend-testkit-consumer-smoke.ts
@@ -214,15 +245,13 @@ tickets:
     verification:
       command: bun run check
       expected: "Exit 0; the smoke script typechecks, lints, and passes its unit test; the recipe run is the epic's live probe."
-    stop_conditions:
-      - "STOP while OD-31 is not closed: the 27 kernel.backend-spi ignore-*-rejection controls activate only on first-party error-code forms, so a foreign fixture backend with its own codes leaves them unactivated and its kernel.backend-spi certificate is withheld. Do not choose the fixture's error codes, a classifier, or a matcher change to get past this; that choice is the ruling. Hold this ticket and KRT-DN007, continue KRT-DN001 to KRT-DN005, and resume after the owner rules and any work the ruling routes to Stage 3 and Stage 4 is planned."
-    description: "Write the smoke script behind the backend-testkit-packed-consumer recipe. Pack @tuvren/backend-testkit and its public dependencies and install tarballs in an isolated scratch consumer without workspace links or first-party backend imports. Supply a foreign fixture backend authored outside the first-party backend packages, durable across a real close and fresh reopen. Run certify() claiming kernel.memory, kernel.backend-spi, kernel.persistent-reopen, and kernel.process-crash through the public core and Node driver entries. Retain evidence of real child death, fresh-process recovery against the same storage, implementation-matched kills, and complete certificates, then clean up owned resources."
+    description: "Write the smoke script behind the backend-testkit-packed-consumer recipe. Pack @tuvren/backend-testkit and its public dependencies and install tarballs in an isolated scratch consumer without workspace links or first-party backend imports. Supply a foreign fixture backend authored outside the first-party backend packages, durable across a real close and fresh reopen. Its invariant rejections use the identifiers documented in the kernel operation catalogue. Run certify() claiming kernel.memory, kernel.backend-spi, kernel.persistent-reopen, and kernel.process-crash through the public core and Node driver entries. Retain evidence of real child death, fresh-process recovery against the same storage, implementation-matched kills, and complete certificates, then clean up owned resources."
     acceptance:
       mode: live_probe
       recipe: backend-testkit-packed-consumer
       evidence: "The packed consumer imports only public tarball entries and runs a foreign fixture backend without first-party backend imports or workspace links. It certifies kernel.memory, kernel.backend-spi, kernel.persistent-reopen, and kernel.process-crash with complete inventories and same-implementation control kills. Persist a sentinel before close, read it after fresh reopen, force child death with a matched activation receipt, and observe recovery through a fresh child against retained storage. Invalid or surviving controls prevent certification; certificates list all undetected claims and reasons. Print backend-testkit packed consumer certified kernel.memory kernel.backend-spi kernel.persistent-reopen kernel.process-crash. Cleanup removes the scratch consumer and its owned durable storage."
     flows: [flow-multi-implementation-conformance-compatibility]
-    certainty: open
+    certainty: assumed
     status: planned
   - id: KRT-DN007
     title: Rewrite the backend author guide around the published testkit
@@ -238,11 +267,10 @@ tickets:
       expected: "Exit 0; the guide and the package README describe the published workflow and no longer mention the retired suite registrars or the fault-injection control symbol."
     stop_conditions:
       - "STOP if the guide would have to state behavior that no plan or ADR records; don't improvise."
-      - "STOP while OD-31 is not closed: the guide cannot tell an outside implementer how its backend's rejections activate the kernel.backend-spi ignore-*-rejection controls until the owner rules. Hold this ticket with KRT-DN006."
-    description: "ADR-0082 consequences. Rewrite docs/guides/add-a-kernel-backend.md for implementers outside the repository. Cover the substrate, claims and profiles, applicability, running certify() or the registration, reading a certificate, the ADR-0081 failure artifacts and replay, and the implementation-matched controls in the backend runtime. Remove section 4's instructions to register registerBackendConformanceSuite, registerBackendInvariantSuite, and registerBackendRecoverySuite, which EPIC-DL deleted from the testkit, and the commands that still describe running them. The FAULT_INJECTION_CONTROL instruction is already gone from the guide (24be8be). Add a package README with the same flow. Document undetected-claim lists, the failure-only reference-memory diagnostic, and why that diagnostic cannot certify the host."
+    description: "ADR-0082 consequences. Rewrite docs/guides/add-a-kernel-backend.md for implementers outside the repository. Cover the substrate, claims and profiles, applicability, running certify() or the registration, reading a certificate, the ADR-0081 failure artifacts and replay, and the implementation-matched controls in the backend runtime. Link to the operation catalogue and explain how to expose the documented invariant identifier as the backend error code. Remove section 4's instructions to register registerBackendConformanceSuite, registerBackendInvariantSuite, and registerBackendRecoverySuite, which EPIC-DL deleted from the testkit, and the commands that still describe running them. The FAULT_INJECTION_CONTROL instruction is already gone from the guide (24be8be). Add a package README with the same flow. Document undetected-claim lists, the failure-only reference-memory diagnostic, and why that diagnostic cannot certify the host."
     acceptance:
       mode: contract_test
       evidence: "Assert that the guide names the package, the substrate calls, every kernel profile, not_applicable reporting, and the certificate fields, that it explains the supported testkit fault seam without instructing users to implement a production fault-control hook or register the retired suites, and that the README's example compiles in the package's typecheck. The guide and compiling README example show undetectedClaims, matching control identity, failure artifacts, and the failure-only diagnostic, including an invalid control that withholds certification."
     flows: [flow-multi-implementation-conformance-compatibility]
-    certainty: open
+    certainty: assumed
     status: planned
