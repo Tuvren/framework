@@ -16,8 +16,8 @@
 
 import { describe, test } from "node:test";
 
+import { createHashFromIndex } from "@tuvren/backend-testkit";
 import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
-import { createHashFromIndex } from "@tuvren/kernel-testkit";
 import Database from "better-sqlite3";
 
 import {

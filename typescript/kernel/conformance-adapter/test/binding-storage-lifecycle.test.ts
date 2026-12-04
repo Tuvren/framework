@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 
-import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import {
   createKernelSyscallBindings,
   selectKernelMutant,
-} from "@tuvren/kernel-testkit";
-import type { KernelBackendSubstrate } from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import type { KernelBackendSubstrate } from "@tuvren/backend-testkit";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import { createMemoryKernelSubstrate } from "../src/host-substrates.ts";
 

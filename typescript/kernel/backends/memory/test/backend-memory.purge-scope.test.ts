@@ -25,7 +25,7 @@ import {
   createMemoryBackend,
   createMemoryScopeStore,
 } from "@tuvren/backend-memory";
-import { createStoredObjectRecord } from "@tuvren/kernel-testkit";
+import { createStoredObjectRecord } from "@tuvren/backend-testkit";
 
 describe("@tuvren/backend-memory purgeScope (KRT-BF006)", () => {
   test("dropping one scope's partition leaves a co-tenant scope sharing the store intact", async () => {

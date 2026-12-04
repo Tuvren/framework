@@ -27,8 +27,8 @@
     "better-sqlite3": "12.11.1"
   },
   "devDependencies": {
+    "@tuvren/backend-testkit": "workspace:*",
     "@tuvren/kernel-runtime": "workspace:*",
-    "@tuvren/kernel-testkit": "workspace:*",
     "@types/better-sqlite3": "9.6.0"
   },
   "peerDependencies": {

@@ -114,7 +114,7 @@ if (firstModule === undefined) {
     }
 
     expect(missingObjectError).toMatchObject({
-      code: "proof_backend_missing_object_reference",
+      code: "missing_object_reference",
       details: { hash: "missing", label: "run.startObjectHash" },
       message: "run.startObjectHash must reference an existing object",
     });

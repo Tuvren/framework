@@ -22,13 +22,6 @@ import {
 } from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { TuvrenPersistenceError } from "@tuvren/core";
-import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
-import type {
-  RuntimeBackendTx as KrakenBackendTx,
-  StoredBranch,
-  StoredThread,
-} from "@tuvren/kernel-protocol";
 import {
   createCanonicalKernelTestSchema,
   createHashFromIndex,
@@ -36,7 +29,14 @@ import {
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
   delay,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { TuvrenPersistenceError } from "@tuvren/core";
+import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
+import type {
+  RuntimeBackendTx as KrakenBackendTx,
+  StoredBranch,
+  StoredThread,
+} from "@tuvren/kernel-protocol";
 import Database from "better-sqlite3";
 
 import { createSqliteBackend } from "../src/index.js";

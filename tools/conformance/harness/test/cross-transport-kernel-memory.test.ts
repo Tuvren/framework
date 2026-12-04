@@ -17,8 +17,8 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
+import { createKernelConformanceBinding } from "@tuvren/backend-testkit";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
-import { createKernelConformanceBinding } from "@tuvren/kernel-testkit";
 
 import { createMemoryKernelSubstrate } from "../../../../typescript/kernel/conformance-adapter/src/host-substrates.ts";
 import type { ConformanceCheckResult } from "../../../scripts/lib/conformance-contract.ts";

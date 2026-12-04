@@ -488,7 +488,7 @@ export const countStagedResultsByRun = async (
   return row === undefined ? 0 : Number(row.count);
 };
 
-/** Like `selectObject`, but raises `postgres_backend_missing_object_reference`. */
+/** Like `selectObject`, but raises `missing_object_reference`. */
 export const ensureObjectExistsInDatabase = async (
   sql: DbSql,
   schemaName: string,
@@ -500,7 +500,7 @@ export const ensureObjectExistsInDatabase = async (
   if (record === null) {
     throw persistenceError(
       `${label} must reference an existing object`,
-      "postgres_backend_missing_object_reference",
+      "missing_object_reference",
       { hash, label }
     );
   }
@@ -650,7 +650,7 @@ export const ensureBranchExistsInDatabase = async (
   return record;
 };
 
-/** Like `selectTurn`, but raises `postgres_backend_missing_turn_reference`. */
+/** Like `selectTurn`, but raises `missing_turn_reference`. */
 export const ensureTurnExistsInDatabase = async (
   sql: DbSql,
   schemaName: string,
@@ -662,7 +662,7 @@ export const ensureTurnExistsInDatabase = async (
   if (record === null) {
     throw persistenceError(
       `${label} must reference an existing turn`,
-      "postgres_backend_missing_turn_reference",
+      "missing_turn_reference",
       { label, turnId }
     );
   }

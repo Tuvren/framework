@@ -224,7 +224,7 @@ export const insertTurnNodeLineageMetadata = (
  * to identify branches this transaction newly created.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `sqlite_backend_backward_branch_move_missing_archive` when no matching
+ *   `backward_branch_move_missing_archive` when no matching
  *   archive branch is found.
  */
 export const assertBackwardBranchMoveIsArchivedInDatabase = (
@@ -258,7 +258,7 @@ export const assertBackwardBranchMoveIsArchivedInDatabase = (
   if (!archiveBranchFound) {
     throw persistenceError(
       "stored backward branch moves must preserve the abandoned head as an archive branch",
-      "sqlite_backend_backward_branch_move_missing_archive",
+      "backward_branch_move_missing_archive",
       {
         branchId: nextBranch.branchId,
         currentHeadTurnNodeHash: nextBranch.headTurnNodeHash,
@@ -274,7 +274,7 @@ export const assertBackwardBranchMoveIsArchivedInDatabase = (
  * existing in the database.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `sqlite_backend_thread_lineage_mismatch` when the roots disagree.
+ *   `thread_lineage_mismatch` when the roots disagree.
  */
 export const assertTurnNodeBelongsToThreadInDatabase = (
   db: Database.Database,
@@ -291,7 +291,7 @@ export const assertTurnNodeBelongsToThreadInDatabase = (
   if (rootMetadata.rootTurnNodeHash !== thread.rootTurnNodeHash) {
     throw persistenceError(
       `${label} must belong to the referenced thread by lineage root`,
-      "sqlite_backend_thread_lineage_mismatch",
+      "thread_lineage_mismatch",
       {
         threadId: thread.threadId,
         threadRootTurnNodeHash: thread.rootTurnNodeHash,
@@ -439,9 +439,9 @@ const selectCandidateParentTurns = (
  * not an earlier one.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `sqlite_backend_turn_parent_required`,
+ *   `turn_parent_required`,
  *   `sqlite_backend_turn_parent_thread_mismatch`,
- *   `sqlite_backend_turn_parent_start_turn_node_mismatch`, or
+ *   `turn_parent_start_turn_node_mismatch`, or
  *   `sqlite_backend_turn_parent_not_immediate_predecessor`.
  */
 export const assertTurnParentLinkInDatabase = (
@@ -462,7 +462,7 @@ export const assertTurnParentLinkInDatabase = (
 
     throw persistenceError(
       `${label} must reference the previous semantic turn when one exists`,
-      "sqlite_backend_turn_parent_required",
+      "turn_parent_required",
       {
         candidateParentTurnIds: candidateTurnsAtStart.map(
           (candidateTurn) => candidateTurn.turnId
@@ -490,7 +490,7 @@ export const assertTurnParentLinkInDatabase = (
   if (parentTurn.headTurnNodeHash !== turn.startTurnNodeHash) {
     throw persistenceError(
       `${label} must chain contiguously into record.startTurnNodeHash`,
-      "sqlite_backend_turn_parent_start_turn_node_mismatch",
+      "turn_parent_start_turn_node_mismatch",
       {
         parentTurnHeadTurnNodeHash: parentTurn.headTurnNodeHash,
         parentTurnId: parentTurn.turnId,
@@ -715,7 +715,7 @@ export const assertRunCreatedTurnNodeWithinTurnSpanInDatabase = (
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
  *   `sqlite_backend_run_created_turn_nodes_duplicate` or
- *   `sqlite_backend_run_created_turn_nodes_not_contiguous`.
+ *   `run_created_turn_nodes_not_contiguous`.
  */
 export const assertRunCreatedTurnNodesAreCanonicalInDatabase = (
   db: Database.Database,
@@ -749,7 +749,7 @@ export const assertRunCreatedTurnNodesAreCanonicalInDatabase = (
     if (!isImmediateNextTurnNode) {
       throw persistenceError(
         "stored runs must keep createdTurnNodesCbor as a canonical contiguous lineage",
-        "sqlite_backend_run_created_turn_nodes_not_contiguous",
+        "run_created_turn_nodes_not_contiguous",
         {
           createdTurnNodePreviousTurnNodeHash:
             createdTurnNode.previousTurnNodeHash,
@@ -773,8 +773,8 @@ export const assertRunCreatedTurnNodesAreCanonicalInDatabase = (
  * the lineage position the branch and turn claim.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `sqlite_backend_active_run_branch_head_mismatch` or
- *   `sqlite_backend_active_run_turn_head_mismatch`.
+ *   `active_run_branch_head_mismatch` or
+ *   `active_run_turn_head_mismatch`.
  */
 export const assertActiveRunHeadAlignmentInDatabase = (
   run: StoredRun,
@@ -786,7 +786,7 @@ export const assertActiveRunHeadAlignmentInDatabase = (
   if (activeTurnNodeHash !== branch.headTurnNodeHash) {
     throw persistenceError(
       "stored active runs must stay aligned with the current branch head",
-      "sqlite_backend_active_run_branch_head_mismatch",
+      "active_run_branch_head_mismatch",
       {
         activeTurnNodeHash,
         branchHeadTurnNodeHash: branch.headTurnNodeHash,
@@ -800,7 +800,7 @@ export const assertActiveRunHeadAlignmentInDatabase = (
   if (activeTurnNodeHash !== turn.headTurnNodeHash) {
     throw persistenceError(
       "stored active runs must stay aligned with the current turn head",
-      "sqlite_backend_active_run_turn_head_mismatch",
+      "active_run_turn_head_mismatch",
       {
         activeTurnNodeHash,
         runId: run.runId,
@@ -819,7 +819,7 @@ export const assertActiveRunHeadAlignmentInDatabase = (
  * unrelated lineage are rejected.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `sqlite_backend_branch_head_lateral_move`.
+ *   `branch_head_lateral_move`.
  */
 export const assertBranchHeadMoveIsLinearInDatabase = (
   db: Database.Database,
@@ -836,7 +836,7 @@ export const assertBranchHeadMoveIsLinearInDatabase = (
   if (relationship === "lateral") {
     throw persistenceError(
       `${label} must remain on the same thread lineage as the current branch head`,
-      "sqlite_backend_branch_head_lateral_move",
+      "branch_head_lateral_move",
       {
         nextHeadTurnNodeHash,
         previousHeadTurnNodeHash,

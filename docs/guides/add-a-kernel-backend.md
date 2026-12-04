@@ -66,14 +66,14 @@ Create `typescript/kernel/backends/<name>/`:
 
 ## 4. Wire the shared testkit suites
 
-`@tuvren/kernel-testkit` ships three runner-agnostic suites; your backend's own test file registers all three against its factory. This is the pattern from `typescript/kernel/backends/sqlite/test/backend-sqlite.test.ts`:
+`@tuvren/backend-testkit` ships three runner-agnostic suites; your backend's own test file registers all three against its factory. This is the pattern from `typescript/kernel/backends/sqlite/test/backend-sqlite.test.ts`:
 
 ```ts
 import {
   registerBackendConformanceSuite,
   registerBackendInvariantSuite,
   registerBackendRecoverySuite,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
 import { create<Name>Backend } from "../src/index.js";
 
 registerBackendConformanceSuite({

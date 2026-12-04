@@ -18,9 +18,7 @@ const acceptStaleSibling = (
       try {
         await tx.branches.set(record);
       } catch (error: unknown) {
-        if (
-          readErrorCode(error)?.endsWith("_branch_head_lateral_move") !== true
-        ) {
+        if (readErrorCode(error) !== "branch_head_lateral_move") {
           throw error;
         }
         const branch = await tx.branches.get(record.branchId);

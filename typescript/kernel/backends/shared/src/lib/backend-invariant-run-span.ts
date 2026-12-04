@@ -62,8 +62,8 @@ export interface BackendInvariantRunSpan {
    * simultaneously the branch head and the turn head.
    *
    * @throws {TuvrenPersistenceError} The injected persistence error with code
-   *   `<prefix>_backend_active_run_branch_head_mismatch` or
-   *   `<prefix>_backend_active_run_turn_head_mismatch`.
+   *   `active_run_branch_head_mismatch` or
+   *   `active_run_turn_head_mismatch`.
    */
   /* oxlint-disable typescript/method-signature-style -- Compatibility: preserve the published method-signature variance under strictFunctionTypes. */
   assertActiveRunHeadAlignment(
@@ -78,7 +78,7 @@ export interface BackendInvariantRunSpan {
    *
    * @throws {TuvrenPersistenceError} The injected persistence error with code
    *   `<prefix>_backend_run_created_turn_nodes_duplicate` or
-   *   `<prefix>_backend_run_created_turn_nodes_not_contiguous`.
+   *   `run_created_turn_nodes_not_contiguous`.
    */
   assertRunCreatedTurnNodesAreCanonical(
     state: BackendState,
@@ -343,7 +343,7 @@ export const createBackendInvariantRunSpan = (
       if (!isImmediateNextTurnNode) {
         throw persistenceError(
           "stored runs must keep createdTurnNodesCbor as a canonical contiguous lineage",
-          code("run_created_turn_nodes_not_contiguous"),
+          "run_created_turn_nodes_not_contiguous",
           {
             createdTurnNodePreviousTurnNodeHash:
               createdTurnNode.previousTurnNodeHash,
@@ -380,7 +380,7 @@ export const createBackendInvariantRunSpan = (
     if (activeTurnNodeHash !== branch.headTurnNodeHash) {
       throw persistenceError(
         "stored active runs must stay aligned with the current branch head",
-        code("active_run_branch_head_mismatch"),
+        "active_run_branch_head_mismatch",
         {
           activeTurnNodeHash,
           branchHeadTurnNodeHash: branch.headTurnNodeHash,
@@ -394,7 +394,7 @@ export const createBackendInvariantRunSpan = (
     if (activeTurnNodeHash !== turn.headTurnNodeHash) {
       throw persistenceError(
         "stored active runs must stay aligned with the current turn head",
-        code("active_run_turn_head_mismatch"),
+        "active_run_turn_head_mismatch",
         {
           activeTurnNodeHash,
           runId: run.runId,

@@ -588,7 +588,7 @@ export const createBackendInvariantRecordUtils = (
     if (!areEqual(existing, incoming)) {
       throw persistenceError(
         `${label} writes must be idempotent for the same identity key`,
-        code("immutable_record_conflict"),
+        "immutable_record_conflict",
         { label }
       );
     }
@@ -622,7 +622,7 @@ export const createBackendInvariantRecordUtils = (
     if (record === undefined) {
       throw persistenceError(
         `${label} must reference an existing object`,
-        code("missing_object_reference"),
+        "missing_object_reference",
         {
           hash,
           label,
@@ -754,7 +754,7 @@ export const createBackendInvariantRecordUtils = (
     if (record === undefined) {
       throw persistenceError(
         `${label} must reference an existing turn`,
-        code("missing_turn_reference"),
+        "missing_turn_reference",
         { label, turnId }
       );
     }

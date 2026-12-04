@@ -26,7 +26,7 @@
     "@tuvren/kernel-protocol": "workspace:*"
   },
   "devDependencies": {
-    "@tuvren/kernel-testkit": "workspace:*"
+    "@tuvren/backend-testkit": "workspace:*"
   },
   "peerDependencies": {
     "@tuvren/core": "workspace:~"

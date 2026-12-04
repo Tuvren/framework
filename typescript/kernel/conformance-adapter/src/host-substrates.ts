@@ -25,7 +25,7 @@ import type {
   KernelBackendSubstrate,
   KernelSubstrateInstance,
   KernelSubstrateStorage,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
 
 import * as hostSupport from "./host-support.js";
 

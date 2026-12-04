@@ -63,6 +63,7 @@ export interface CatalogOperation {
   handles?: { consumes?: readonly string[] };
   faultOutcome?: { code: string; unsupportedCode: string };
   errors?: readonly string[];
+  invariantRejections?: readonly string[];
   kind: "control" | "double" | "syscall";
   observation: Partial<Record<ObservationDomain, JsonSchema>>;
   operationId: string;
@@ -174,6 +175,9 @@ const readOperation = (value: Record<string, unknown>): CatalogOperation => {
       : {}),
     deprecated: value.deprecated === true,
     errors: Array.isArray(value.errors) ? value.errors.map(String) : [],
+    ...(Array.isArray(value.invariantRejections)
+      ? { invariantRejections: value.invariantRejections.map(String) }
+      : {}),
     kind: value.kind as CatalogOperation["kind"],
     observation,
     operationId: String(value.operationId),

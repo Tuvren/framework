@@ -72,7 +72,7 @@ const validateThreadInvariants = (state: BackendState): void => {
     if (rootTurnNode.schemaId !== thread.schemaId) {
       throw persistenceError(
         "stored threads must use the schema of their root turn node",
-        "memory_backend_thread_schema_mismatch",
+        "thread_schema_mismatch",
         {
           rootTurnNodeHash: thread.rootTurnNodeHash,
           threadId: thread.threadId,
@@ -85,7 +85,7 @@ const validateThreadInvariants = (state: BackendState): void => {
     if (rootTurnNode.previousTurnNodeHash !== null) {
       throw persistenceError(
         "stored thread roots must be genesis turn nodes",
-        "memory_backend_thread_root_not_genesis",
+        "thread_root_not_genesis",
         {
           previousTurnNodeHash: rootTurnNode.previousTurnNodeHash,
           rootTurnNodeHash: rootTurnNode.hash,
@@ -149,7 +149,7 @@ const validateBranchInvariants = (
     if (sourceBranch.threadId !== branch.threadId) {
       throw persistenceError(
         "stored branches must archive only from branches in the same thread",
-        "memory_backend_branch_archive_thread_mismatch",
+        "branch_archive_thread_mismatch",
         {
           archivedFromBranchId: sourceBranch.branchId,
           branchId: branch.branchId,
@@ -185,7 +185,7 @@ const validateBranchInvariants = (
     ) {
       throw persistenceError(
         "new archive branches must preserve the pre-rollback source branch head",
-        "memory_backend_branch_archive_head_mismatch",
+        "branch_archive_head_mismatch",
         {
           archiveHeadTurnNodeHash: branch.headTurnNodeHash,
           archivedFromBranchId: branch.archivedFromBranchId,
@@ -206,7 +206,7 @@ const validateBranchInvariants = (
     ) {
       throw persistenceError(
         "new archive branches must be paired with a backward move on their source branch",
-        "memory_backend_branch_archive_without_backward_move",
+        "branch_archive_without_backward_move",
         {
           archivedFromBranchId: branch.archivedFromBranchId,
           branchId: branch.branchId,
@@ -288,7 +288,7 @@ const validateTurnInvariants = (
     if (branch.threadId !== thread.threadId) {
       throw persistenceError(
         "stored turns must reference a branch on the same thread",
-        "memory_backend_turn_branch_thread_mismatch",
+        "turn_branch_thread_mismatch",
         {
           branchId: branch.branchId,
           branchThreadId: branch.threadId,
@@ -343,7 +343,7 @@ const validateRunInvariants = (
     if (turn.branchId !== branch.branchId) {
       throw persistenceError(
         "stored runs must reference a turn on the same branch",
-        "memory_backend_run_branch_mismatch",
+        "run_branch_mismatch",
         {
           branchId: branch.branchId,
           runId: run.runId,
@@ -364,7 +364,7 @@ const validateRunInvariants = (
     if (startTurnNode.schemaId !== run.schemaId) {
       throw persistenceError(
         "stored runs must use the schema of their start turn node",
-        "memory_backend_run_schema_mismatch",
+        "run_schema_mismatch",
         {
           runId: run.runId,
           runSchemaId: run.schemaId,
@@ -415,7 +415,7 @@ const validateRunInvariants = (
     if (run.status !== "running" && stagedResultsForRun !== undefined) {
       throw persistenceError(
         "stored terminal or paused runs must not retain staged results",
-        "memory_backend_run_has_terminal_staged_results",
+        "staged_result_run_not_running",
         {
           runId: run.runId,
           stagedResultCount: stagedResultsForRun.size,
@@ -429,7 +429,7 @@ const validateRunInvariants = (
     if (activeRunCount > 1) {
       throw persistenceError(
         "stored branches must not have more than one active run",
-        "memory_backend_multiple_active_runs",
+        "multiple_active_runs",
         {
           activeRunCount,
           branchId,
@@ -444,7 +444,7 @@ const validateRunInvariants = (
     if (run.status !== "running") {
       throw persistenceError(
         "stored staged results may only exist for running runs",
-        "memory_backend_staged_result_run_not_running",
+        "staged_result_run_not_running",
         {
           runId,
           stagedResultCount: stagedResults.size,

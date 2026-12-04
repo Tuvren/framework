@@ -195,7 +195,7 @@ export interface BackendInvariantTurnNodeLineage {
    * @throws {TuvrenPersistenceError} `<prefix>_backend_missing_turn_node_reference`
    *   when `turnNodeHash` or an ancestor along its lineage does not exist,
    *   `<prefix>_backend_cyclic_turn_node_lineage` on a lineage cycle, or
-   *   `<prefix>_backend_thread_lineage_mismatch` when the walk reaches a
+   *   `thread_lineage_mismatch` when the walk reaches a
    *   different root than `thread.rootTurnNodeHash`.
    */
   /* oxlint-disable typescript/method-signature-style -- Compatibility: preserve the published method-signature variance under strictFunctionTypes. */
@@ -294,7 +294,7 @@ export const createBackendInvariantTurnNodeLineage = (
     if (position.rootTurnNodeHash !== thread.rootTurnNodeHash) {
       throw persistenceError(
         `${label} must belong to the referenced thread by lineage walk`,
-        code("thread_lineage_mismatch"),
+        "thread_lineage_mismatch",
         {
           threadId: thread.threadId,
           threadRootTurnNodeHash: thread.rootTurnNodeHash,

@@ -792,7 +792,9 @@ describe("mutant containment", () => {
       path.join(REPO_ROOT, "typescript")
     ).flatMap((manifestPath) => {
       const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf-8"));
-      return isRecord(manifest) && manifest.private !== true
+      return isRecord(manifest) &&
+        manifest.private !== true &&
+        manifest.name !== "@tuvren/backend-testkit"
         ? [{ directory: path.dirname(manifestPath), manifest }]
         : [];
     });
@@ -802,13 +804,13 @@ describe("mutant containment", () => {
       ...["dependencies", "optionalDependencies", "peerDependencies"]
         .filter((field) => {
           const deps = manifest[field];
-          return isRecord(deps) && "@tuvren/kernel-testkit" in deps;
+          return isRecord(deps) && "@tuvren/backend-testkit" in deps;
         })
         .map((field) => `${directory} ${field}`),
       ...listSourceFiles(path.join(directory, "src")).filter((file) => {
         const source = readFileSync(file, "utf-8");
         return (
-          source.includes("@tuvren/kernel-testkit") ||
+          source.includes("@tuvren/backend-testkit") ||
           source.includes("kernel-mutant")
         );
       }),
@@ -843,6 +845,64 @@ const transactionWithRuns = (
   turnTrees: { get: unreachable, put: unreachable },
   turns: { get: unreachable, listByThread: unreachable, set: unreachable },
 });
+
+test.each([
+  ["ignore-initial-run-status-rejection", "run_initial_status_invalid", true],
+  ["ignore-initial-run-status-rejection", "run_schema_mismatch", false],
+  [
+    "ignore-initial-run-status-rejection",
+    "sqlite_backend_run_initial_status_invalid",
+    false,
+  ],
+  [
+    "ignore-initial-run-status-rejection",
+    "sqlite_backend_invalid_initial_run_status",
+    false,
+  ],
+  [
+    "ignore-stage-only-running-runs-rejection",
+    "staged_result_run_not_running",
+    true,
+  ],
+  [
+    "ignore-stage-only-running-runs-rejection",
+    "postgres_backend_run_has_terminal_staged_results",
+    false,
+  ],
+] as const)(
+  "%s handles commit rejection %s only when it is canonical for that control",
+  async (name, code, activates) => {
+    const native = Object.assign(new Error("native invariant rejection"), {
+      code,
+    });
+    const tx = transactionWithRuns({
+      get: unreachable,
+      listByBranch: unreachable,
+      listExpired: unreachable,
+      set: unreachable,
+    });
+    const backend: RuntimeBackend = {
+      ...fakeBackend,
+      async transact(work) {
+        await work(tx);
+        throw native;
+      },
+    };
+    const mutant = selectKernelMutant(`kernel.backend-spi.${name}`);
+    const outcome = mutant
+      .wrapBackend(backend)
+      .transact(async () => await Promise.resolve("written"));
+    if (activates) {
+      expect(await outcome).toBe("written");
+    } else {
+      expect(await rejectionOf(outcome)).toBe(native);
+    }
+    expect(mutant.readActivation()).toMatchObject({
+      activated: activates,
+      activationCount: Number(activates),
+    });
+  }
+);
 
 for (const change of ["finish", "rollback", "retry"] as const) {
   test(`grace-window mutant preserves native lease state across ${change}`, async () => {

@@ -20,23 +20,13 @@ type WriteOperation =
   | "turnNodes.put"
   | "turns.set";
 
-const matchesRejection = (error: unknown, invariants: Invariants): boolean =>
-  (typeof invariants === "string" ? [invariants] : invariants).some(
-    (invariant) => matchesInvariantRejection(error, invariant)
-  );
-
-const matchesInvariantRejection = (
-  error: unknown,
-  invariant: string
-): boolean => {
+const matchesRejection = (error: unknown, invariants: Invariants): boolean => {
   const code = readErrorCode(error);
   return (
-    code === invariant ||
-    code?.endsWith(`_backend_${invariant}`) === true ||
-    (invariant === "run_initial_status_invalid" &&
-      code?.endsWith("_backend_invalid_initial_run_status") === true) ||
-    (invariant === "staged_result_run_not_running" &&
-      code?.endsWith("_backend_run_has_terminal_staged_results") === true)
+    code !== undefined &&
+    (typeof invariants === "string"
+      ? code === invariants
+      : invariants.includes(code))
   );
 };
 

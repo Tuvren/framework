@@ -19,11 +19,6 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
-import type {
-  RuntimeBackend,
-  StoredBranch,
-  StoredThread,
-} from "@tuvren/kernel-protocol";
 import {
   createCanonicalKernelTestSchema,
   createCanonicalTurnTreePaths,
@@ -31,7 +26,12 @@ import {
   createStoredSchemaRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import type {
+  RuntimeBackend,
+  StoredBranch,
+  StoredThread,
+} from "@tuvren/kernel-protocol";
 
 import { createSqliteBackend } from "../src/index.js";
 import { createTempDatabasePath } from "./backend-sqlite-test-helpers.js";

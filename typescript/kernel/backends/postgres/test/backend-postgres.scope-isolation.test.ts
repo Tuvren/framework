@@ -16,12 +16,6 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { DEFAULT_SCOPE } from "@tuvren/core";
-import type {
-  RuntimeBackend,
-  StoredBranch,
-  StoredThread,
-} from "@tuvren/kernel-protocol";
 import {
   createCanonicalKernelTestSchema,
   createCanonicalTurnTreePaths,
@@ -29,7 +23,13 @@ import {
   createStoredSchemaRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { DEFAULT_SCOPE } from "@tuvren/core";
+import type {
+  RuntimeBackend,
+  StoredBranch,
+  StoredThread,
+} from "@tuvren/kernel-protocol";
 
 import { createPostgresBackend } from "../src/index.js";
 import { quoteIdentifier } from "../src/lib/postgres-sql.js";

@@ -50,7 +50,7 @@ const TESTKITS: readonly TestkitCase[] = [
   },
   {
     config: "typescript/kernel/testkit/tsconfig.typecheck.json",
-    packageName: "@tuvren/kernel-testkit",
+    packageName: "@tuvren/backend-testkit",
     smokeFile: "typescript/kernel/testkit/smoke/package-exports.ts",
   },
   {

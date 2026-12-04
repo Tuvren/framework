@@ -395,7 +395,7 @@ export const countStagedResultsByRun = (
   return row?.count ?? 0;
 };
 
-/** Like `selectObject`, but raises `sqlite_backend_missing_object_reference`. */
+/** Like `selectObject`, but raises `missing_object_reference`. */
 export const ensureObjectExistsInDatabase = (
   db: Database.Database,
   hash: string,
@@ -405,7 +405,7 @@ export const ensureObjectExistsInDatabase = (
   if (record === null) {
     throw persistenceError(
       `${label} must reference an existing object`,
-      "sqlite_backend_missing_object_reference",
+      "missing_object_reference",
       { hash, label }
     );
   }
@@ -531,7 +531,7 @@ export const ensureBranchExistsInDatabase = (
   return record;
 };
 
-/** Like `selectTurn`, but raises `sqlite_backend_missing_turn_reference`. */
+/** Like `selectTurn`, but raises `missing_turn_reference`. */
 export const ensureTurnExistsInDatabase = (
   db: Database.Database,
   turnId: string,
@@ -541,7 +541,7 @@ export const ensureTurnExistsInDatabase = (
   if (record === null) {
     throw persistenceError(
       `${label} must reference an existing turn`,
-      "sqlite_backend_missing_turn_reference",
+      "missing_turn_reference",
       { label, turnId }
     );
   }

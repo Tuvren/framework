@@ -71,7 +71,7 @@ const expectDecodedTurnNodeIdentityRecord = (
   expect(value.consumedStagedResults).toEqual(expected.consumedStagedResults);
 };
 
-describe("@tuvren/kernel-testkit conformance assets", () => {
+describe("@tuvren/backend-testkit conformance assets", () => {
   test("loads the canonical boundary-owned schema fixture", () => {
     expect(canonicalKernelTestSchemaFixture.schemaId).toBe("schema_main");
     // The seeded Epic R schema is intentionally minimal: path collection and

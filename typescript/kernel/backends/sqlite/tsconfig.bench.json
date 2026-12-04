@@ -6,7 +6,7 @@
     "rootDir": "../../../../",
     "paths": {
       "@tuvren/kernel-protocol": ["../../protocol/src/index.ts"],
-      "@tuvren/kernel-testkit": ["../../testkit/src/index.ts"],
+      "@tuvren/backend-testkit": ["../../testkit/src/index.ts"],
       "@tuvren/backend-sqlite": ["./src/index.ts"]
     },
     "types": ["node"]

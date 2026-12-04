@@ -27,7 +27,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after } from "node:test";
 
-import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import {
   createCanonicalKernelTestSchema,
   createCanonicalTurnTreePaths,
@@ -36,7 +35,8 @@ import {
   createStoredSchemaRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import Database from "better-sqlite3";
 
 import { createSqliteBackend } from "../src/index.js";

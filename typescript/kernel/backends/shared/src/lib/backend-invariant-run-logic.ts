@@ -358,7 +358,7 @@ export const createBackendInvariantRunLogic = (
       existingRun.updatedAtMs,
       nextRun.updatedAtMs,
       "record.updatedAtMs",
-      code("run_updated_at_regressed")
+      "run_updated_at_regressed"
     );
 
     if (

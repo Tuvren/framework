@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import {
   createKernelConformanceBinding,
   selectKernelMutant,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import { serveStdioAdapter } from "../../../../tools/conformance/adapter-protocol/stdio-host.js";
 import type { StdioConformanceAdapter } from "../../../../tools/conformance/adapter-protocol/stdio-host.js";

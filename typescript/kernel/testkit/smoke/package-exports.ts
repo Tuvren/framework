@@ -16,9 +16,9 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { createCanonicalKernelTestSchema } from "@tuvren/kernel-testkit";
+import { createCanonicalKernelTestSchema } from "@tuvren/backend-testkit";
 
-describe("@tuvren/kernel-testkit package exports", () => {
+describe("@tuvren/backend-testkit package exports", () => {
   test("exposes kernel conformance helpers", () => {
     expect(createCanonicalKernelTestSchema().schemaId).toBe("schema_main");
     expect(createCanonicalKernelTestSchema().paths).toHaveLength(2);

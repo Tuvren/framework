@@ -35,7 +35,7 @@
       "@tuvren/kernel-runtime": ["../kernel/runtime/src/index.ts"],
       "@tuvren/backend-sqlite": ["../kernel/backends/sqlite/src/index.ts"],
       "@tuvren/backend-postgres": ["../kernel/backends/postgres/src/index.ts"],
-      "@tuvren/kernel-testkit": ["../kernel/testkit/src/index.ts"],
+      "@tuvren/backend-testkit": ["../kernel/testkit/src/index.ts"],
       "@tuvren/framework-testkit": ["../testkit/src/index.ts"],
       "@tuvren/runtime": ["../runtime/src/index.ts"],
       "@tuvren/repl-host": ["../host/repl/src/index.ts"],

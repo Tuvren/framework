@@ -17,14 +17,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
-import { TuvrenPersistenceError } from "@tuvren/core";
-import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
-import type {
-  StoredBranch,
-  StoredRun,
-  StoredThread,
-  StoredTurnTreePath,
-} from "@tuvren/kernel-protocol";
 import {
   createHashFromIndex,
   createHashSequence,
@@ -33,7 +25,15 @@ import {
   createStoredSchemaRecord as createStoredSchema,
   createStoredTurnNodeRecord as createStoredTurnNode,
   createStoredTurnTreeRecord as createStoredTurnTree,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { TuvrenPersistenceError } from "@tuvren/core";
+import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
+import type {
+  StoredBranch,
+  StoredRun,
+  StoredThread,
+  StoredTurnTreePath,
+} from "@tuvren/kernel-protocol";
 
 import {
   createCanonicalTurnTreePaths,

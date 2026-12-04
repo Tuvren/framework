@@ -1,6 +1,6 @@
 {
   "catalogId": "tuvren.kernel.operations",
-  "catalogVersion": "1.1.0",
+  "catalogVersion": "1.2.0",
   "packetId": "tuvren.kernel.protocol",
   "operations": [
     {
@@ -4006,6 +4006,28 @@
       "operationId": "kernel.backend.transaction.commit",
       "kind": "control",
       "capability": "kernel.backend-spi",
+      "invariantRejections": [
+        "active_run_branch_head_mismatch",
+        "active_run_turn_head_mismatch",
+        "backward_branch_move_missing_archive",
+        "branch_archive_head_mismatch",
+        "branch_archive_thread_mismatch",
+        "branch_archive_without_backward_move",
+        "missing_object_reference",
+        "missing_turn_reference",
+        "multiple_active_runs",
+        "run_branch_mismatch",
+        "run_created_turn_nodes_not_contiguous",
+        "run_schema_mismatch",
+        "staged_result_run_not_running",
+        "thread_lineage_mismatch",
+        "thread_root_not_genesis",
+        "thread_schema_mismatch",
+        "turn_branch_thread_mismatch",
+        "turn_parent_required",
+        "turn_parent_start_turn_node_mismatch",
+        "turn_tree_manifest_path_mismatch"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -4404,6 +4426,7 @@
       "operationId": "kernel.backend.objects.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": ["immutable_record_conflict"],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -4536,6 +4559,7 @@
       "operationId": "kernel.backend.schemas.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": ["immutable_record_conflict"],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -4658,6 +4682,7 @@
       "operationId": "kernel.backend.turnTrees.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": ["immutable_record_conflict"],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -4997,6 +5022,7 @@
       "operationId": "kernel.backend.turnTreePaths.putMany",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": ["immutable_record_conflict"],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -5208,6 +5234,7 @@
       "operationId": "kernel.backend.orderedPathChunks.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": ["immutable_record_conflict"],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -5365,6 +5392,11 @@
       "operationId": "kernel.backend.turnNodes.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "invalid_stored_turn_node_hash",
+        "missing_object_reference"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -5828,6 +5860,10 @@
       "operationId": "kernel.backend.threads.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "thread_root_not_genesis"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -6029,6 +6065,12 @@
       "operationId": "kernel.backend.branches.set",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": [
+        "branch_archive_thread_mismatch",
+        "branch_head_lateral_move",
+        "branch_updated_at_regressed",
+        "thread_lineage_mismatch"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -6269,6 +6311,11 @@
       "operationId": "kernel.backend.turns.set",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": [
+        "missing_turn_reference",
+        "turn_branch_thread_mismatch",
+        "turn_updated_at_regressed"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -6663,6 +6710,15 @@
       "operationId": "kernel.backend.runs.set",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": [
+        "missing_turn_reference",
+        "run_branch_mismatch",
+        "run_initial_status_invalid",
+        "run_schema_mismatch",
+        "run_start_turn_node_mismatch",
+        "run_updated_at_regressed",
+        "thread_lineage_mismatch"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -7051,6 +7107,11 @@
       "operationId": "kernel.backend.stagedResults.set",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "missing_object_reference",
+        "staged_result_run_not_running"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,

@@ -190,7 +190,7 @@ const promoteStagedBeforeCheckpoint = (
 };
 
 const isLateralHeadMove = (error: unknown): boolean =>
-  readErrorCode(error)?.endsWith("_branch_head_lateral_move") === true;
+  readErrorCode(error) === "branch_head_lateral_move";
 
 // A head update computed from a stale read is accepted by rebasing the branch
 // onto the stale writer's parent node instead of rejecting the lateral move.

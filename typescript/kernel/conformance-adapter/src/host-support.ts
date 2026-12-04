@@ -22,9 +22,9 @@ import type {
 } from "@tuvren/backend-memory";
 import type { createPostgresBackend as CreatePostgresBackend } from "@tuvren/backend-postgres";
 import type { createSqliteBackend as CreateSqliteBackend } from "@tuvren/backend-sqlite";
+import type { KernelMutantBackendContext } from "@tuvren/backend-testkit";
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
-import type { KernelMutantBackendContext } from "@tuvren/kernel-testkit";
 
 import type { OperationOutcome } from "../../../../tools/conformance/adapter-protocol/index.js";
 import type { KernelAdapterConfig } from "./host-scenario-support.js";

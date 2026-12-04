@@ -2,13 +2,13 @@ import { expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
-import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
 import {
   createFaultInjectingBackend,
   createStoredObjectRecord,
   createKernelBarrierControl,
   selectKernelMutant,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
 
 import { createMemoryBackend } from "../src/index.ts";
 

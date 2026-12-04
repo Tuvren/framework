@@ -380,7 +380,7 @@ export const createCoreRepositories = (
             existingBranch.updatedAtMs,
             record.updatedAtMs,
             "record.updatedAtMs",
-            "postgres_backend_branch_updated_at_regressed"
+            "branch_updated_at_regressed"
           );
           await helpers.assertBranchHeadMoveIsLinearInDatabase(
             sql,
@@ -516,13 +516,13 @@ export const createCoreRepositories = (
         } else if (record.status !== "running") {
           throw persistenceError(
             "new runs must start in running status",
-            "postgres_backend_invalid_initial_run_status",
+            "run_initial_status_invalid",
             { runId: record.runId, status: record.status }
           );
         } else if (branch.headTurnNodeHash !== record.startTurnNodeHash) {
           throw persistenceError(
             "stored runs must start from the current branch head when first created",
-            "postgres_backend_run_start_turn_node_mismatch",
+            "run_start_turn_node_mismatch",
             {
               branchHeadTurnNodeHash: branch.headTurnNodeHash,
               runId: record.runId,
@@ -1005,7 +1005,7 @@ export const createCoreRepositories = (
             existingTurn.updatedAtMs,
             record.updatedAtMs,
             "record.updatedAtMs",
-            "postgres_backend_turn_updated_at_regressed"
+            "turn_updated_at_regressed"
           );
         }
 

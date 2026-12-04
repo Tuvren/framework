@@ -1,7 +1,16 @@
 {
-  "name": "@tuvren/kernel-testkit",
+  "name": "@tuvren/backend-testkit",
   "version": "0.4.0",
-  "private": true,
+  "description": "Conformance testkit for Tuvren RuntimeBackend implementations.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tuvren/framework.git",
+    "directory": "typescript/kernel/testkit"
+  },
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,8 +23,15 @@
   },
   "dependencies": {
     "@tuvren/backend-shared": "workspace:*",
-    "@tuvren/core": "workspace:*",
     "@tuvren/kernel-protocol": "workspace:*",
     "ajv": "8.20.0"
+  },
+  "peerDependencies": {
+    "@tuvren/core": "workspace:~"
+  },
+  "peerDependenciesMeta": {
+    "@tuvren/core": {
+      "optional": false
+    }
   }
 }

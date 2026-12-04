@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { createKernelSyscallBindings } from "@tuvren/kernel-testkit";
+import { createKernelSyscallBindings } from "@tuvren/backend-testkit";
 
 import type { KernelAdapterConfig } from "./host-scenario-support.js";
 import { createFirstPartyKernelSubstrate } from "./host-substrates.js";

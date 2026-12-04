@@ -16,14 +16,14 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import type { StoredBranch, StoredThread } from "@tuvren/kernel-protocol";
 import {
   createCanonicalKernelTestSchema,
   createHashFromIndex,
   createStoredObjectRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import type { StoredBranch, StoredThread } from "@tuvren/kernel-protocol";
 import type { Sql } from "postgres";
 
 import { createPostgresBackend } from "../src/index.js";

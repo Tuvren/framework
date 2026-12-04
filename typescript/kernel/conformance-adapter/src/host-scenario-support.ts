@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
+import type { SelectedKernelMutant } from "@tuvren/backend-testkit";
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
-import type { SelectedKernelMutant } from "@tuvren/kernel-testkit";
 
 export type KernelBackend = "memory" | "postgres" | "sqlite";
 

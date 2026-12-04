@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 
-import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import {
   createKernelConformanceBinding,
   KernelBindingProtocolError,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import { createMemoryKernelSubstrate } from "../../../../typescript/kernel/conformance-adapter/src/host-substrates.ts";
 import { validateAdapterDefinition } from "../../adapter-protocol/protocol-contract.ts";

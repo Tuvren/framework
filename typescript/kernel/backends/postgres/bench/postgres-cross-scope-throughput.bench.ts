@@ -33,7 +33,7 @@ import {
   readSampleCount,
 } from "@tuvren/backend-shared/bench";
 import type { TimingStats } from "@tuvren/backend-shared/bench";
-import { createStoredObjectRecord } from "@tuvren/kernel-testkit";
+import { createStoredObjectRecord } from "@tuvren/backend-testkit";
 
 import { createPostgresBackend, destroyPostgresBackend } from "../src/index.js";
 import type { PostgresBackendOptions } from "../src/index.js";
