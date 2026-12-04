@@ -7,7 +7,7 @@ entries:
       architecture: v0.16.0
       tech-spec: v0.51.0
     added:
-      - "Schedule KRT-DN008 in EPIC-DN to implement the OD-31 ruling. It registers canonical invariant rejection codes, migrates the first-party emitters, and verifies exact control activation."
+      - "Schedule KRT-DN008 in EPIC-DN to implement the OD-31 ruling. It registers SPI result rejection codes separately from operation error envelopes, migrates the first-party emitters and dependent stale-head controls, and verifies exact activation and kills."
     changed:
       - "KRT-DN006 waits for the rejection-code implementation, and KRT-DN007 documents the contract after the packed consumer proves it. KRT-DN001 through KRT-DN005 retain their existing dependencies."
       - "EPIC-DN is estimated at 26 points and 18,500 diff lines using the existing 711 lines per point. The latest calibration is 2.00 actual-to-estimated diff lines across 36 completed epics."

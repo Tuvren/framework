@@ -14,14 +14,14 @@ One file per port, `spec/conformance/<port>/operations.json`, referenced from th
   - `capability`: the capability that gates the operation.
   - `input`: JSON Schema for the arguments.
   - `observation`: closed JSON Schemas (`additionalProperties: false`) for `result`, `events`, and `state`, each optional. A field may be boolean only when the native API returns that boolean.
-  - `errors`: canonical error codes the operation may raise.
+  - `errors`: declared codes for `kind: error` operation envelopes.
   - `handles`: handle types the operation creates or consumes (instance, operation, subscription).
   - `deprecated`: true for legacy composite operations kept only until every adapter has migrated.
 - `seams[]`: reviewed test seams that barriers may hold, each with `seamId` and the `operationIds[]` whose native path contains it.
 
 Since EPIC-DL the kernel catalogue (1.1.0) also holds 41 `kernel.backend.*` operations under the `kernel.backend-spi` capability: transaction open, commit, abort, clock read, and reentrancy probe, health, reclamation, scope removal, and each repository read and write. Their observations are closed and data-only, and SPI writes report a native rejection as `outcome: "rejected"` with the native `code` and message; the catalogue lists no error codes for these operations. The `RuntimeBackend` mapping and the binding's transaction, error, and teardown semantics live in `spec/kernel/bindings/typescript.md`, which the kernel packet declares under `bindingAppendices`.
 
-OD-31 adds a planned contract for the next minor revision of the kernel authority packet and catalogue. The affected SPI writes and `transaction.commit` list the stable identifiers for the invariants they can reject under `errors`. For a catalogued invariant rejection, the TypeScript binding appendix requires the backend error's `code` to equal that identifier. The binding forwards it in the existing rejection or rollback observation. Other failures keep their existing error handling. A negative control activates when the rejection carries an exact identifier for the invariant that the control targets. See [ADR-0082 decision 16](../adrs/ADR-0082-published-runtime-portable-backend-testkit.md).
+OD-31 adds a planned contract for the next minor revision of the kernel authority packet and catalogue. The affected SPI writes and `transaction.commit` use optional per-operation `invariantRejections` metadata for the stable identifiers of invariants that can fail during that operation. This list describes codes in the existing result observation. Operation-envelope validation and `state.adapterError` grading continue to use `errors` exclusively. For a catalogued invariant rejection, the TypeScript binding appendix requires the backend error’s `code` to equal that identifier. The binding forwards the native code and message in the existing result shape. A commit rejection reports the invariant that failed during commit. A rollback following a failed write carries the original error from the write, including its code. Other failures keep their existing error handling. A negative control activates when the rejection carries an exact identifier for the invariant that the control targets. See [ADR-0082 decision 16](../adrs/ADR-0082-published-runtime-portable-backend-testkit.md).
 
 ## Observation encoding (pinned)
 
