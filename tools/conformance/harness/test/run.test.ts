@@ -24,7 +24,7 @@ import {
 } from "bun:test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
@@ -2176,46 +2176,72 @@ test("rejects compiler violations in a profile-migrated plan before running it",
   ).rejects.toThrow("literal-boolean");
 });
 
+const MEMORY_ADAPTER = "typescript/kernel/conformance-adapter/adapter.json";
+
+const expectUncertifiedProfileCertificates = async (
+  directory: string
+): Promise<void> => {
+  const profiles = (await readAdapterManifest(MEMORY_ADAPTER)).profiles ?? [];
+  expect(profiles).toContain("kernel.memory");
+  const certificates = nodePath.join(directory, "certificates");
+  expect((await readdir(certificates)).toSorted()).toEqual(
+    profiles.map((profile) => `${profile}.json`).toSorted()
+  );
+  for (const profile of profiles) {
+    const bundle: unknown = JSON.parse(
+      await readFile(nodePath.join(certificates, `${profile}.json`), "utf8")
+    );
+    assertConformanceEvidence(bundle, `${profile} certificate`);
+    expect(bundle).toHaveProperty("certificate", {
+      status: "uncertified",
+      profile,
+      complete: false,
+    });
+  }
+};
+
 test("a filtered profile run without a matching control run is uncertified", async () => {
+  const directory = await mkdtemp(
+    nodePath.join(tmpdir(), "tuvren-uncertified-filtered-")
+  );
+  tempDirs.push(directory);
   const result = await runCommand([
     "bun",
     "tools/conformance/harness/run.ts",
     "--adapter",
-    "typescript/kernel/conformance-adapter/adapter.json",
+    MEMORY_ADAPTER,
     "--check",
     "kernel.syscall.concurrent_writer.a_first",
+    "--evidence-out",
+    nodePath.join(directory, "run.json"),
   ]);
   expect(result.code).toBe(0);
   const evidence: unknown = JSON.parse(result.stdout);
   assertConformanceEvidence(evidence, "filtered profile evidence");
-  expect(evidence).toMatchObject({
-    certificate: {
-      status: "uncertified",
-      profile: "kernel.memory",
-      complete: false,
-    },
-  });
+  expect(evidence).not.toHaveProperty("certificate.status", "certified");
+  await expectUncertifiedProfileCertificates(directory);
 });
 
 test("an unfiltered profile run without a matching control run is uncertified", async () => {
+  const directory = await mkdtemp(
+    nodePath.join(tmpdir(), "tuvren-uncertified-unfiltered-")
+  );
+  tempDirs.push(directory);
   const result = await runCommand([
     "bun",
     "tools/conformance/harness/run.ts",
     "--adapter",
-    "typescript/kernel/conformance-adapter/adapter.json",
+    MEMORY_ADAPTER,
     "--concurrency",
     "4",
+    "--evidence-out",
+    nodePath.join(directory, "run.json"),
     "--summary-only",
   ]);
   expect(result.code).toBe(0);
   const summary: unknown = JSON.parse(result.stdout);
-  expect(summary).toMatchObject({
-    certificate: {
-      status: "uncertified",
-      profile: "kernel.memory",
-      complete: false,
-    },
-  });
+  expect(summary).not.toHaveProperty("certificate.status", "certified");
+  await expectUncertifiedProfileCertificates(directory);
 }, 30_000);
 
 test("profile replay resolves the adapter from the certification inventory", async () => {

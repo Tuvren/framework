@@ -937,6 +937,16 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       "kernel",
       "--profile",
       "kernel.memory",
+      "--profile",
+      "kernel.backend-spi",
+      "--profile",
+      "kernel.backend-spi.transaction-clock",
+      "--profile",
+      "kernel.backend-spi.scope-purge",
+      "--profile",
+      "kernel.backend-spi.reclamation",
+      "--profile",
+      "kernel.backend-spi.thread-enumeration",
       "--report-out",
       reportPath,
     ]);
@@ -949,6 +959,8 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       )
     );
     const memoryAdapter = await readAdapterManifest(adapters[0]);
+    const memoryProfiles = memoryAdapter.profiles ?? [];
+    expect(memoryProfiles).toContain("kernel.memory");
     const plans = await readPlans(memoryAdapter, { packets: [], plans: [] });
     const capabilities = new Set(memoryAdapter.capabilities);
     const applicable = new Set(
@@ -975,10 +987,28 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
     if (!Array.isArray(runs)) {
       throw new TypeError("missing implementation control runs");
     }
+    const expectUncertified = async (output: string): Promise<void> => {
+      for (const profileId of memoryProfiles) {
+        const certificate = record(
+          JSON.parse(
+            await readFile(
+              path.join(output, "certificates", `${profileId}.json`),
+              "utf8"
+            )
+          )
+        );
+        expect(certificate.certificate).toEqual({
+          complete: false,
+          profile: profileId,
+          status: "uncertified",
+        });
+      }
+    };
     const controlRun = record(
       runs.find((run) => {
         const entries = record(run).adapters;
         return (
+          record(run).profile === "kernel.memory" &&
           Array.isArray(entries) &&
           entries.some((entry) => record(entry).adapter === adapters[0])
         );
@@ -1020,8 +1050,16 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
     }
     const negativeControls = profile.negativeControls.map(string);
     const claims = profile.claimIds.map(string);
+    const reports = record(report).reports;
+    if (!Array.isArray(reports)) {
+      throw new TypeError("missing control reports");
+    }
     checkDesignatedFailures(
-      report,
+      {
+        reports: reports.filter(
+          (entry) => record(entry).profile === "kernel.memory"
+        ),
+      },
       controlManifest,
       applicable,
       new Set(claims),
@@ -1072,8 +1110,31 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
         "--summary-only",
       ]);
       expect(result.code, result.stderr + result.stdout).toBe(0);
+      for (const profileId of memoryProfiles) {
+        const certificate = record(
+          JSON.parse(
+            await readFile(
+              path.join(directory, "certificates", `${profileId}.json`),
+              "utf8"
+            )
+          )
+        );
+        expect(certificate.certificate).toEqual({
+          complete: true,
+          profile: profileId,
+          status: "certified",
+        });
+        const linked = runs
+          .map(record)
+          .find((run) => run.id === certificate.negativeControlRunId);
+        expect(linked?.profile).toBe(profileId);
+        expect(linked?.status).toBe("pass");
+      }
       const evidence: unknown = JSON.parse(
-        await readFile(evidencePath, "utf8")
+        await readFile(
+          path.join(directory, "certificates", "kernel.memory.json"),
+          "utf8"
+        )
       );
       assertConformanceEvidence(evidence, adapter);
       const bundle = record(evidence);
@@ -1115,10 +1176,9 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       }
       if (adapter === adapters[0]) {
         const manifest = await readAdapterManifest(adapter);
-        const [claimed] = await readClaimedProfiles(
-          manifest,
-          manifest.authorityPackets
-        );
+        const claimed = (
+          await readClaimedProfiles(manifest, manifest.authorityPackets)
+        ).find((entry) => entry.profileId === "kernel.memory");
         if (claimed === undefined) {
           throw new Error("missing claimed profile");
         }
@@ -1373,16 +1433,13 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       "--control-report",
       reportPath,
       "--evidence-out",
-      path.join(directory, "filtered.json"),
+      path.join(directory, "filtered", "run.json"),
       "--check",
       "kernel.syscall.concurrent_writer.a_first",
       "--summary-only",
     ]);
     expect(filtered.code, filtered.stderr + filtered.stdout).toBe(0);
-    expect(record(JSON.parse(filtered.stdout)).certificate).toMatchObject({
-      status: "uncertified",
-      complete: false,
-    });
+    await expectUncertified(path.join(directory, "filtered"));
     const requiredFiltered = await run([
       "tools/conformance/harness/run.ts",
       "--adapter",
@@ -1404,7 +1461,7 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       "--control-report",
       reportPath,
       "--evidence-out",
-      path.join(directory, "capability-filtered.json"),
+      path.join(directory, "capability-filtered", "run.json"),
       "--capability",
       "kernel.codec",
       "--require-certified",
@@ -1414,12 +1471,7 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
       capabilityFiltered.code,
       capabilityFiltered.stderr + capabilityFiltered.stdout
     ).toBe(1);
-    expect(
-      record(JSON.parse(capabilityFiltered.stdout)).certificate
-    ).toMatchObject({
-      status: "uncertified",
-      complete: false,
-    });
+    await expectUncertified(path.join(directory, "capability-filtered"));
     const output = path.join(directory, "comparison");
     const comparison = await run([
       "tools/conformance/meta-conformance/disagreements.ts",
