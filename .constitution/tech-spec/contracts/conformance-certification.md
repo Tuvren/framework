@@ -21,6 +21,8 @@ One file per port, `spec/conformance/<port>/operations.json`, referenced from th
 
 Since EPIC-DL the kernel catalogue (1.1.0) also holds 41 `kernel.backend.*` operations under the `kernel.backend-spi` capability: transaction open, commit, abort, clock read, and reentrancy probe, health, reclamation, scope removal, and each repository read and write. Their observations are closed and data-only, and SPI writes report a native rejection as `outcome: "rejected"` with the native `code` and message; the catalogue lists no error codes for these operations. The `RuntimeBackend` mapping and the binding's transaction, error, and teardown semantics live in `spec/kernel/bindings/typescript.md`, which the kernel packet declares under `bindingAppendices`.
 
+OD-31 adds a planned contract for the next minor revision of the kernel authority packet and catalogue. The affected SPI writes and `transaction.commit` list the stable identifiers for the invariants they can reject under `errors`. For a catalogued invariant rejection, the TypeScript binding appendix requires the backend error's `code` to equal that identifier. The binding forwards it in the existing rejection or rollback observation. Other failures keep their existing error handling. A negative control activates when the rejection carries an exact identifier for the invariant that the control targets. See [ADR-0082 decision 16](../adrs/ADR-0082-published-runtime-portable-backend-testkit.md).
+
 ## Observation encoding (pinned)
 
 - Bytes: `{"$bytes": "<lowercase hex>"}`.

@@ -1,4 +1,14 @@
 entries:
+  - version: v0.51.0
+    date: 2026-12-04
+    by: stage
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+    added:
+      - "Record the owner's OD-31 ruling in ADR-0082 and the certification contract. The kernel catalogue lists stable invariant identifiers, and TypeScript backends expose those identifiers as rejection codes."
+    changed:
+      - "Update the SPI guidelines to require exact code matching after the first-party emitters migrate."
   - version: v0.50.7
     date: 2026-12-04
     by: stage
