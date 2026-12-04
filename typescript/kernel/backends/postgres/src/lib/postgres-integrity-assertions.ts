@@ -29,6 +29,7 @@ import { getRunActiveTurnNodeHash } from "./postgres-run-invariants.js";
 // backend's own `createdTurnNodesCbor` lineage decoder) and is injected into
 // the shared factory.
 const integrityAssertions = createBackendInvariantIntegrityAssertions({
+  canonicalRejections: true,
   errorPrefix: "postgres",
   getRunActiveTurnNodeHash,
 });

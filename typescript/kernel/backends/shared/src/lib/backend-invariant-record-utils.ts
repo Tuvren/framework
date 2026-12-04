@@ -55,11 +55,12 @@ export interface BackendInvariantRecordUtilsConfig {
   cloneEncodedBytes?(bytes: Uint8Array): Uint8Array;
   /**
    * The backend-owned error-code prefix (e.g. `"memory"`, `"sqlite"`,
-   * `"postgres"`). Every persistence error this module raises is coded
-   * `${errorPrefix}_backend_<reason>`, matching each backend's pre-extraction
-   * hardcoded literal byte-for-byte when given that backend's own prefix.
+   * `"postgres"`). Persistence errors use `${errorPrefix}_backend_<reason>`
+   * unless `canonicalRejections` selects the catalogued SPI identifiers.
    */
   errorPrefix: string;
+  /** Use catalogued SPI identifiers for immutable and missing-reference rejections. */
+  canonicalRejections?: boolean;
   /* oxlint-enable typescript/method-signature-style */
 }
 
@@ -588,7 +589,9 @@ export const createBackendInvariantRecordUtils = (
     if (!areEqual(existing, incoming)) {
       throw persistenceError(
         `${label} writes must be idempotent for the same identity key`,
-        "immutable_record_conflict",
+        config.canonicalRejections === true
+          ? "immutable_record_conflict"
+          : code("immutable_record_conflict"),
         { label }
       );
     }
@@ -622,7 +625,9 @@ export const createBackendInvariantRecordUtils = (
     if (record === undefined) {
       throw persistenceError(
         `${label} must reference an existing object`,
-        "missing_object_reference",
+        config.canonicalRejections === true
+          ? "missing_object_reference"
+          : code("missing_object_reference"),
         {
           hash,
           label,
@@ -754,7 +759,9 @@ export const createBackendInvariantRecordUtils = (
     if (record === undefined) {
       throw persistenceError(
         `${label} must reference an existing turn`,
-        "missing_turn_reference",
+        config.canonicalRejections === true
+          ? "missing_turn_reference"
+          : code("missing_turn_reference"),
         { label, turnId }
       );
     }

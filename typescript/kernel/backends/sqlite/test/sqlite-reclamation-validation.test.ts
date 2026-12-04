@@ -262,7 +262,7 @@ describe("assertReclamationSurvivorInvariants (issue #108 M6)", () => {
       /* oxlint-disable-next-line promise/prefer-await-to-callbacks -- node:assert requires a synchronous predicate to verify the exact persistence error code. */
       (error: unknown) =>
         error instanceof TuvrenPersistenceError &&
-        error.code === "missing_object_reference"
+        error.code === "sqlite_backend_missing_object_reference"
     );
   });
 
@@ -291,6 +291,24 @@ describe("assertReclamationSurvivorInvariants (issue #108 M6)", () => {
       (error: unknown) =>
         error instanceof TuvrenPersistenceError &&
         error.code === "sqlite_backend_missing_turn_node_reference"
+    );
+  });
+
+  test("preserves the missing-turn diagnostic when a surviving run loses its turn", async () => {
+    const { state, turn } = await buildBaseFixture();
+    state.turns.delete(turn.turnId);
+
+    throws(
+      () => {
+        assertReclamationSurvivorInvariants(state);
+      },
+      /* oxlint-disable-next-line promise/prefer-await-to-callbacks -- node:assert inspects the synchronous validation error. */
+      (error: unknown) =>
+        error instanceof TuvrenPersistenceError &&
+        error.code === "sqlite_backend_missing_turn_reference" &&
+        error.message === "run.turnId must reference an existing turn" &&
+        JSON.stringify(error.details) ===
+          JSON.stringify({ label: "run.turnId", turnId: turn.turnId })
     );
   });
 
@@ -328,7 +346,7 @@ describe("assertReclamationSurvivorInvariants (issue #108 M6)", () => {
       /* oxlint-disable-next-line promise/prefer-await-to-callbacks -- node:assert requires a synchronous predicate to verify the exact persistence error code. */
       (error: unknown) =>
         error instanceof TuvrenPersistenceError &&
-        error.code === "missing_object_reference"
+        error.code === "sqlite_backend_missing_object_reference"
     );
   });
 
@@ -403,7 +421,7 @@ describe("assertReclamationSurvivorInvariants (issue #108 M6)", () => {
       /* oxlint-disable-next-line promise/prefer-await-to-callbacks -- node:assert requires a synchronous predicate to verify the exact persistence error code. */
       (error: unknown) =>
         error instanceof TuvrenPersistenceError &&
-        error.code === "missing_object_reference"
+        error.code === "sqlite_backend_missing_object_reference"
     );
   });
 });

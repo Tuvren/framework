@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import { createBackendTransactionGuard } from "@tuvren/backend-shared";
+import {
+  createBackendTransactionGuard,
+  restoreBackendMaintenanceError,
+} from "@tuvren/backend-shared";
 import type {
   BackendTransactionAsyncContext,
   BackendTransactionGuard,
@@ -1019,7 +1022,11 @@ class MemoryBackend implements KrakenBackend {
             draftState,
             options?.nowMs ?? this.now()
           );
-          validateCommittedState(draftState, baseState);
+          try {
+            validateCommittedState(draftState, baseState);
+          } catch (error: unknown) {
+            throw restoreBackendMaintenanceError(error, "memory");
+          }
           this.store.setState(this.scope, draftState);
           return await Promise.resolve(summary);
         })

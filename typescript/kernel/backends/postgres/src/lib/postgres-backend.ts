@@ -19,6 +19,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import {
   createBackendTransactionGuard,
   NOOP_PHASE_OBSERVER,
+  restoreBackendMaintenanceError,
 } from "@tuvren/backend-shared";
 import type { PhaseObserver } from "@tuvren/backend-shared";
 import { assertScope, DEFAULT_SCOPE } from "@tuvren/core";
@@ -271,6 +272,8 @@ const loadValidatedState = async (
   const endValidateLoaded = phaseObserver.startPhase("validate-loaded");
   try {
     await validateLoadedState(state);
+  } catch (error: unknown) {
+    throw restoreBackendMaintenanceError(error, "postgres");
   } finally {
     endValidateLoaded();
   }
@@ -303,6 +306,8 @@ const loadValidatedState = async (
       decodeTurnNodeConsumedStagedResultObjectHashes,
       validateHashString,
     });
+  } catch (error: unknown) {
+    throw restoreBackendMaintenanceError(error, "postgres");
   } finally {
     endValidateCommitted();
   }

@@ -114,10 +114,28 @@ if (firstModule === undefined) {
     }
 
     expect(missingObjectError).toMatchObject({
-      code: "missing_object_reference",
+      code: "proof_backend_missing_object_reference",
       details: { hash: "missing", label: "run.startObjectHash" },
       message: "run.startObjectHash must reference an existing object",
     });
+    const canonicalRecordUtils = publicApi.createBackendInvariantRecordUtils({
+      canonicalRejections: true,
+      errorPrefix: "proof",
+    });
+    try {
+      canonicalRecordUtils.ensureObjectExists(
+        state,
+        "missing",
+        "run.startObjectHash"
+      );
+      throw new Error("expected a missing reference rejection");
+    } catch (error: unknown) {
+      expect(error).toMatchObject({
+        code: "missing_object_reference",
+        details: { hash: "missing", label: "run.startObjectHash" },
+        message: "run.startObjectHash must reference an existing object",
+      });
+    }
     if (!(missingObjectError instanceof TuvrenPersistenceError)) {
       throw new TypeError("expected a TuvrenPersistenceError");
     }

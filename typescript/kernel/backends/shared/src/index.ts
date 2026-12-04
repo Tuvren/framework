@@ -108,3 +108,5 @@ export {
   createTurnNodeLineageIndex,
   resolveTurnNodeLineagePosition,
 } from "./lib/backend-invariant-turn-node-lineage.js";
+
+export { restoreBackendMaintenanceError } from "./lib/backend-maintenance-errors.js";
