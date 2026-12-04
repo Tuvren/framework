@@ -53,6 +53,14 @@ import type {
 export interface BackendCertificationConfig {
   readonly substrate: KernelBackendSubstrate;
   readonly createKernel: CreateKernelConformanceRuntime;
+  /** Host-declared versions and fingerprint for the certification environment. */
+  readonly environment?: BackendCertificationEnvironment;
+}
+
+export interface BackendCertificationEnvironment {
+  readonly toolchainVersion: string;
+  readonly backendVersion: string;
+  readonly fingerprint: string;
 }
 
 export interface BackendCertificationOptions {
@@ -153,9 +161,32 @@ export const createBackendCertificationWithControls = (
           description: boundary.description,
         };
   const transport = boundary?.transport ?? "in-process";
+  const { substrate } = config;
+  const { readServerClockMs } = substrate;
   const binding = {
     ...config,
-    substrate: { ...config.substrate, processBoundary: boundary },
+    substrate: {
+      implementationId: substrate.implementationId,
+      durability: substrate.durability,
+      storageKind: substrate.storageKind,
+      capabilities: substrate.capabilities,
+      concurrentAttachment: substrate.concurrentAttachment,
+      processBoundary: boundary,
+      provision: async () => await substrate.provision(),
+      open: async (storage, options) => await substrate.open(storage, options),
+      close: async (instance) => {
+        await substrate.close(instance);
+      },
+      release: async (storage) => {
+        await substrate.release(storage);
+      },
+      ...(readServerClockMs === undefined
+        ? {}
+        : {
+            readServerClockMs: async (storage) =>
+              await readServerClockMs.call(substrate, storage),
+          }),
+    } satisfies KernelBackendSubstrate,
   };
 
   const prepare = async (options: BackendCertificationOptions = {}) => {
@@ -232,6 +263,21 @@ export const createBackendCertificationWithControls = (
       return { applicability, checks, faultPoints, profile: profile.profileId };
     },
     certify: async (options) => {
+      const { environment } = config;
+      if (
+        environment === undefined ||
+        [
+          environment.toolchainVersion,
+          environment.backendVersion,
+          environment.fingerprint,
+        ].some(
+          (value) => typeof value !== "string" || value.trim().length === 0
+        )
+      ) {
+        throw new Error(
+          "certification requires toolchain and backend versions and an environment fingerprint"
+        );
+      }
       const prepared = await prepare(options);
       const {
         authority,
@@ -253,7 +299,10 @@ export const createBackendCertificationWithControls = (
       const observations: CertificateObservations = {
         captureDigests: async () => await Promise.resolve(digests),
         readEnvironment: async () =>
-          await Promise.resolve({ durability: binding.substrate.durability }),
+          await Promise.resolve({
+            ...environment,
+            durability: binding.substrate.durability,
+          }),
         readUndetectedClaims: async (selected) =>
           await readProfileUndetectedClaims(
             manifest.authorityPackets,
@@ -373,6 +422,10 @@ export const createBackendCertificationWithControls = (
         capabilities: manifest.capabilities,
         checkResults,
         digests,
+        environment: {
+          ...environment,
+          durability: binding.substrate.durability,
+        },
         implementationId: manifest.implementationId,
         implementationProvenance: "host-declared",
         inventory: {

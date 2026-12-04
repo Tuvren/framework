@@ -1,15 +1,22 @@
 import type { AdapterManifest } from "../../../../../tools/conformance/harness/core/adapter-manifest.js";
 import {
   appendCleanupFailure,
+  primaryError,
+  ProcessStartError,
   readErrorMessage,
+  StorageResourceError,
   withCheckCleanup,
 } from "../../../../../tools/conformance/harness/core/check-cleanup.js";
 import type { ScheduledCheck } from "../../../../../tools/conformance/harness/core/check-selection.js";
 import { createCheckResult } from "../../../../../tools/conformance/harness/core/evidence.js";
 import type { ConformanceCheckResult } from "../../../../../tools/conformance/harness/core/evidence.js";
+import { isObservedHostExit } from "../../../../../tools/conformance/harness/core/host-exit.js";
 import { createSerializedInProcessAdapterSession } from "../../../../../tools/conformance/harness/core/in-process-adapter-transport.js";
 import { recordSupervisedCheckCompletion } from "../../../../../tools/conformance/harness/core/process-evidence.js";
-import type { StepExecutionSupervisor } from "../../../../../tools/conformance/harness/core/step-execution.js";
+import type {
+  StepExecutionHostExit,
+  StepExecutionSupervisor,
+} from "../../../../../tools/conformance/harness/core/step-execution.js";
 import { validatePrecompiledAdapterDefinition } from "../../../../../tools/conformance/harness/precompiled-adapter-protocol.js";
 import type { BackendCertificationAuthority } from "./backend-certification-authority.js";
 import type {
@@ -27,10 +34,11 @@ const observeKill = (
     return supervisor.client;
   },
   get current() {
-    return supervisor.current;
+    const { hostExit: _ignored, ...current } = supervisor.current;
+    return current;
   },
   get history() {
-    return supervisor.history;
+    return supervisor.history.map(({ hostExit: _ignored, ...epoch }) => epoch);
   },
   fork: async () => observeKill(await supervisor.fork(), boundary),
   kill: async () => {
@@ -64,6 +72,125 @@ const observeKill = (
   },
 });
 
+const observeHost = (
+  supervisor: StepExecutionSupervisor,
+  boundary: KernelSubstrateProcessBoundary
+): StepExecutionSupervisor => {
+  if (boundary.observeExit === undefined || boundary.kill === undefined) {
+    throw new Error(
+      "a host boundary requires exit observation and termination"
+    );
+  }
+  const { observeExit } = boundary;
+  const { kill } = boundary;
+  const exits = new Map<number, StepExecutionHostExit>();
+  const identities = new Set<string>();
+  let requestStarted = false;
+  let observationFailed = false;
+  const watch = () => {
+    const { epoch, runtimeId } = supervisor.current;
+    if (
+      typeof runtimeId !== "string" ||
+      runtimeId.length === 0 ||
+      identities.has(runtimeId)
+    ) {
+      throw new Error(
+        "host supervisor requires a fresh runtime identity for every epoch"
+      );
+    }
+    identities.add(runtimeId);
+    requestStarted = false;
+    observationFailed = false;
+    const observation = (async () => {
+      try {
+        const exit = await observeExit.call(boundary, supervisor);
+        return { exit, beforeRequest: !requestStarted };
+      } catch (error: unknown) {
+        return { error };
+      }
+    })();
+    return { epoch, runtimeId, observation };
+  };
+  let watched = watch();
+  const recordExit = async (expected: "hard-terminated" | "clean") => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // oxlint-disable-next-line promise/avoid-new -- The host observation needs a portable, cancellable timeout.
+    const timeout = new Promise<{ error: Error }>((resolve) => {
+      timer = setTimeout(() => {
+        resolve({
+          error: new Error("host supervisor did not observe runtime exit"),
+        });
+      }, 10_000);
+    });
+    const observed = await Promise.race([watched.observation, timeout]).finally(
+      () => {
+        clearTimeout(timer);
+      }
+    );
+    if ("error" in observed) {
+      observationFailed = true;
+      throw observed.error;
+    }
+    const { exit } = observed;
+    if (
+      !isObservedHostExit(exit, expected) ||
+      exit.epoch !== watched.epoch ||
+      exit.runtimeId !== watched.runtimeId ||
+      (expected === "hard-terminated" && observed.beforeRequest)
+    ) {
+      observationFailed = true;
+      throw new Error(
+        "host supervisor did not observe the expected runtime exit"
+      );
+    }
+    exits.set(watched.epoch, exit);
+  };
+  const withObservedExit = (epoch: StepExecutionSupervisor["current"]) => {
+    const { hostExit: _untrusted, ...native } = epoch;
+    const hostExit = exits.get(epoch.epoch);
+    return { ...native, ...(hostExit === undefined ? {} : { hostExit }) };
+  };
+  return {
+    get client() {
+      return supervisor.client;
+    },
+    get current() {
+      return withObservedExit(supervisor.current);
+    },
+    get history() {
+      return supervisor.history.map(withObservedExit);
+    },
+    fork: async () => observeHost(await supervisor.fork(), boundary),
+    kill: async () => {
+      await Promise.resolve();
+      requestStarted = true;
+      const receipt = await kill.call(boundary, supervisor);
+      if (receipt.epoch !== watched.epoch) {
+        throw new Error("host termination targeted the wrong epoch");
+      }
+      await recordExit("hard-terminated");
+    },
+    respawn: async () => {
+      await supervisor.respawn();
+      watched = watch();
+    },
+    restart: async () => {
+      await supervisor.restart();
+      await recordExit("clean");
+      watched = watch();
+    },
+    frames: () => supervisor.frames(),
+    stderr: () => supervisor.stderr(),
+    latestClient: () => supervisor.latestClient(),
+    close: async () => {
+      await supervisor.close();
+      if (!exits.has(watched.epoch) && !observationFailed) {
+        await recordExit("clean");
+      }
+    },
+  };
+};
+
 export const runBackendCertificationCheck = async (
   authority: BackendCertificationAuthority,
   config: KernelConformanceBindingConfig,
@@ -78,7 +205,12 @@ export const runBackendCertificationCheck = async (
   const runManifest =
     mutantId === undefined ? manifest : { ...manifest, profiles: [] };
   try {
-    const storage = await substrate.provision();
+    let storage;
+    try {
+      storage = await substrate.provision();
+    } catch (error: unknown) {
+      throw new StorageResourceError("provision", error);
+    }
     return await withCheckCleanup(
       async () => {
         const execution = authority.createStepExecution(async (storageRef) => {
@@ -108,29 +240,37 @@ export const runBackendCertificationCheck = async (
             supervisor
           );
         if (boundary !== undefined) {
-          const supervisor = observeKill(
-            await boundary.start({
-              binding: {
-                adapterId: manifest.adapterId,
-                implementationId: manifest.implementationId,
-                capabilities: manifest.capabilities,
-                profiles:
-                  mutantId === undefined ? (manifest.profiles ?? []) : [],
-                ...(mutantId === undefined ? {} : { mutantId }),
-              },
-              packetId: plan.plan.packetId,
-              planVersion: plan.plan.planVersion,
-              validateHandshake: (capabilities) => {
-                execution.validateAdapterHandshake(
-                  capabilities,
-                  runManifest,
-                  plan.plan.packetId,
-                  plan.plan.planVersion
-                );
-              },
-            }),
-            boundary
-          );
+          const started = await boundary.start({
+            binding: {
+              adapterId: manifest.adapterId,
+              implementationId: manifest.implementationId,
+              capabilities: manifest.capabilities,
+              profiles: mutantId === undefined ? (manifest.profiles ?? []) : [],
+              ...(mutantId === undefined ? {} : { mutantId }),
+            },
+            packetId: plan.plan.packetId,
+            planVersion: plan.plan.planVersion,
+            validateHandshake: (capabilities) => {
+              execution.validateAdapterHandshake(
+                capabilities,
+                runManifest,
+                plan.plan.packetId,
+                plan.plan.planVersion
+              );
+            },
+          });
+          let supervisor: StepExecutionSupervisor;
+          try {
+            supervisor =
+              boundary.transport === "host" &&
+              boundary.observeExit !== undefined &&
+              boundary.kill !== undefined
+                ? observeHost(started, boundary)
+                : observeKill(started, boundary);
+          } catch (error: unknown) {
+            await started.close();
+            throw error;
+          }
           const result = await withCheckCleanup(
             async () => await check(supervisor.client, supervisor),
             async () => {
@@ -151,6 +291,13 @@ export const runBackendCertificationCheck = async (
             : { mutant: selectKernelMutant(mutantId) }),
           substrate: {
             ...substrate,
+            provision: async () => await substrate.provision(),
+            close: async (instance) => {
+              await substrate.close(instance);
+            },
+            release: async (resource) => {
+              await substrate.release(resource);
+            },
             open: async ({ storageRef }, options) => {
               if (storageRef !== storage.storageRef) {
                 throw new Error(
@@ -188,7 +335,14 @@ export const runBackendCertificationCheck = async (
           status: "fail",
         },
       ]),
-      failure: { classification: "environment", replay },
+      failure: {
+        classification:
+          primaryError(error) instanceof ProcessStartError ||
+          primaryError(error) instanceof StorageResourceError
+            ? "environment"
+            : "adapter_protocol",
+        replay,
+      },
     };
   }
 };

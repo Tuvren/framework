@@ -15,6 +15,11 @@ export const memoryCertificationConfig = (): BackendCertificationConfig => {
   >();
   return {
     createKernel: createRuntimeKernel,
+    environment: {
+      toolchainVersion: "certification fixture runtime",
+      backendVersion: "workspace",
+      fingerprint: "memory certification fixture",
+    },
     substrate: {
       ...substrate,
       open: async (storage, options) => {

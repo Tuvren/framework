@@ -17,6 +17,8 @@
 /** Portable fault activation tracking semantics. */
 
 import type { OperationOutcome } from "./adapter-protocol.js";
+import { isObservedHostExit } from "./host-exit.js";
+import type { StepExecutionHostExit } from "./step-execution.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -203,10 +205,16 @@ export const createFaultActivationTracker = () => {
     },
     death: (
       epoch: number,
-      exit: { code: number | null; signal: string | null },
+      exit:
+        | { code: number | null; signal: string | null }
+        | StepExecutionHostExit,
       processName = "primary"
     ): void => {
-      if (exit.signal !== "SIGKILL") {
+      if (
+        !("signal" in exit
+          ? exit.code === null && exit.signal === "SIGKILL"
+          : isObservedHostExit(exit, "hard-terminated") && exit.epoch === epoch)
+      ) {
         return;
       }
       for (const receipt of receipts) {

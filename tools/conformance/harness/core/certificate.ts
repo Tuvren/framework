@@ -23,6 +23,7 @@ import type {
   ConformanceRunStatus,
   UndetectedClaim,
 } from "./evidence.js";
+import { isObservedHostExit } from "./host-exit.js";
 import type { CompiledConformancePlan } from "./plan.js";
 import { assertUndetectedClaimsMatch } from "./profile.js";
 import type { CertificationProfile } from "./profile.js";
@@ -143,7 +144,8 @@ export const hasProfileEvidence = (
 
 export const completedProcess = (
   value: unknown,
-  schedule: unknown
+  schedule: unknown,
+  allowHost = false
 ): boolean => {
   if (isRecord(value) && Array.isArray(value.epochs)) {
     if (!Array.isArray(schedule)) {
@@ -157,17 +159,52 @@ export const completedProcess = (
     if (value.epochs.length !== endings.length + 1) {
       return false;
     }
+    const hostEpochs = value.epochs.some(
+      (epoch: unknown) => isRecord(epoch) && "hostExit" in epoch
+    );
+    if (hostEpochs && !allowHost) {
+      return false;
+    }
+    const identities = new Set<string>();
+    const pids = new Set<number>();
     return value.epochs.every((epoch: unknown, index: number) => {
+      if (hostEpochs) {
+        if (!(isRecord(epoch) && isRecord(epoch.hostExit))) {
+          return false;
+        }
+        const identity = epoch.runtimeId;
+        if (
+          typeof identity !== "string" ||
+          identity.length === 0 ||
+          identities.has(identity) ||
+          epoch.epoch !== index + 1 ||
+          epoch.hostExit.epoch !== epoch.epoch ||
+          epoch.hostExit.runtimeId !== identity ||
+          !isObservedHostExit(
+            epoch.hostExit,
+            endings[index] === "kill" ? "hard-terminated" : "clean"
+          )
+        ) {
+          return false;
+        }
+        identities.add(identity);
+        return (
+          epoch.hostExit.disposition ===
+          (endings[index] === "kill" ? "hard-terminated" : "clean")
+        );
+      }
       if (
         !(isRecord(epoch) && isRecord(epoch.exit)) ||
         typeof epoch.pid !== "number" ||
         !Number.isSafeInteger(epoch.pid) ||
         epoch.pid <= 0 ||
+        pids.has(epoch.pid) ||
         epoch.epoch !== index + 1 ||
         epoch.signal !== epoch.exit.signal
       ) {
         return false;
       }
+      pids.add(epoch.pid);
       return endings[index] === "kill"
         ? epoch.exit.code === null && epoch.exit.signal === "SIGKILL"
         : epoch.exit.code === 0 && epoch.exit.signal === null;
@@ -189,11 +226,14 @@ export const completedProcess = (
   );
 };
 
-export const completedProcesses = (result: ConformanceCheckResult): boolean => {
+export const completedProcesses = (
+  result: ConformanceCheckResult,
+  allowHost = false
+): boolean => {
   const details = result.details;
   const schedule = details?.schedule;
   if (!Array.isArray(details?.processes)) {
-    return completedProcess(details?.process, schedule);
+    return completedProcess(details?.process, schedule, allowHost);
   }
   return (
     details.processes.length > 0 &&
@@ -209,7 +249,7 @@ export const completedProcesses = (result: ConformanceCheckResult): boolean => {
         (step: unknown) =>
           isRecord(step) && (step.process ?? "primary") === processRecord.name
       );
-      return completedProcess(processRecord, ownSchedule);
+      return completedProcess(processRecord, ownSchedule, allowHost);
     })
   );
 };
@@ -241,7 +281,7 @@ export const certificateComplete = ({
       ((transport === "in-process" &&
         result.details?.process === undefined &&
         result.details?.processes === undefined) ||
-        completedProcesses(result)) &&
+        completedProcesses(result, transport === "host")) &&
       result.details?.schedule !== undefined &&
       result.details?.storageIdentity !== undefined
   );

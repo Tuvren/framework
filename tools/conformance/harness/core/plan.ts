@@ -100,6 +100,7 @@ export interface ConformancePlanAssertion extends ConformancePlanValueOperators 
   epoch?: number;
   process?: string;
   signal?: string | null;
+  hostHardTermination?: true;
   code?: number | null;
   recordType?: string;
   references?: ConformancePlanReference[];

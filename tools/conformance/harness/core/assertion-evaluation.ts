@@ -23,6 +23,7 @@ import { readPath } from "./assertion-path.js";
 import { assertSchemaValid } from "./assertion-schema.js";
 import type { SchemaValidatorCompiler } from "./assertion-schema.js";
 import { valuesAreEqual } from "./assertion-value-comparison.js";
+import { isObservedHostExit } from "./host-exit.js";
 import type { KernelIdentity } from "./kernel-integrity.js";
 import type {
   CompiledConformancePlanCheck,
@@ -34,16 +35,25 @@ import type {
 } from "./plan.js";
 import { findSecretLeaks, findSecretPatternLeaks } from "./secret-absence.js";
 import type { SecretValuePattern } from "./secret-absence.js";
+import type { StepExecutionHostExit } from "./step-execution.js";
 
 export interface AssertionContext {
   arrivals?: Readonly<Record<string, number>>;
   processExits?: Readonly<
-    Record<number, { code: number | null; signal: string | null }>
+    Record<
+      number,
+      { code: number | null; signal: string | null } | StepExecutionHostExit
+    >
   >;
   processExitsByProcess?: Readonly<
     Record<
       string,
-      Readonly<Record<number, { code: number | null; signal: string | null }>>
+      Readonly<
+        Record<
+          number,
+          { code: number | null; signal: string | null } | StepExecutionHostExit
+        >
+      >
     >
   >;
   capture?: Readonly<Record<string, unknown>>;
@@ -572,6 +582,13 @@ const evaluateAssertionSync = (
         );
       }
       const exit = processExit(assertion, context);
+      if (exit !== undefined && "disposition" in exit) {
+        return (
+          assertion.hostHardTermination === true &&
+          isObservedHostExit(exit, "hard-terminated") &&
+          exit.epoch === assertion.epoch
+        );
+      }
       return (
         exit !== undefined &&
         (!Object.hasOwn(assertion, "signal") ||
@@ -901,6 +918,9 @@ const describeOperands = (
             ? { signal: assertion.signal }
             : {}),
           ...(Object.hasOwn(assertion, "code") ? { code: assertion.code } : {}),
+          ...(assertion.hostHardTermination === true
+            ? { hostHardTermination: true }
+            : {}),
         },
         expectedSource: "processExit: plan",
       },

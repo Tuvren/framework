@@ -17,7 +17,10 @@
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
 
 import type { AdapterCapabilities } from "../../../../../tools/conformance/harness/core/adapter-protocol.js";
-import type { StepExecutionSupervisor } from "../../../../../tools/conformance/harness/core/step-execution.js";
+import type {
+  StepExecutionHostExit,
+  StepExecutionSupervisor,
+} from "../../../../../tools/conformance/harness/core/step-execution.js";
 import type {
   KernelMutantKernel,
   SelectedKernelMutant,
@@ -69,7 +72,11 @@ export interface KernelSubstrateProcessBoundary {
   ) => Promise<StepExecutionSupervisor>;
   readonly kill?: (
     supervisor: StepExecutionSupervisor
-  ) => Promise<{ epoch: number; signal: string | null }>;
+  ) => Promise<{ epoch: number; signal?: string | null }>;
+  /** Subscribe to the independent runtime's native exit event before requesting termination. The observed disposition must come from the supervising host, not from the request or the adapter. Hard termination must discard the runtime's memory and connections. */
+  readonly observeExit?: (
+    supervisor: StepExecutionSupervisor
+  ) => Promise<StepExecutionHostExit>;
 }
 
 /** Declares that a host supervisor can terminate the process hosting the binding. */
@@ -210,7 +217,11 @@ const supportsProcessCrash = (config: KernelProfileInputs): boolean => {
   const boundary = config.processBoundary ?? config.substrate.processBoundary;
   return (
     boundary !== undefined &&
-    ("start" in boundary ? typeof boundary.kill === "function" : true)
+    ("start" in boundary
+      ? typeof boundary.kill === "function" &&
+        (boundary.transport !== "host" ||
+          typeof boundary.observeExit === "function")
+      : true)
   );
 };
 

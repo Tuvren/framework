@@ -98,6 +98,7 @@ export type {
   BackendCertification,
   BackendCertificationConfig,
   BackendCertificationEvidence,
+  BackendCertificationEnvironment,
   BackendCertificationOptions,
   BackendCertificationTestRunner,
 } from "./lib/backend-certification.js";
@@ -111,3 +112,8 @@ export type {
   KernelProcessBinding,
   KernelProcessStart,
 } from "./lib/kernel-binding-substrate.js";
+export type {
+  StepExecutionHostExit,
+  StepExecutionEpoch,
+  StepExecutionSupervisor,
+} from "../../../../tools/conformance/harness/core/step-execution.js";
