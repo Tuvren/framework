@@ -1,4 +1,19 @@
 entries:
+  - version: v0.50.7
+    date: 2026-12-04
+    by: stage
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+    changed:
+      - "Alignment pass for the tech-spec items routed by reports/2026-12-04-reconciliation.yaml (EPIC-DL). Run unattended: the entries below record what the merged code does and carry no owner ruling, and the owner may reverse any adopted convention. Master SHAs replace the closeout's pre-rebase SHAs: a64689c, 5ce5ef7, 68ea283, 2782a22, 957ca79, 739c01e, da247a0, e71cf01, merged through e4de51c."
+      - "ADR-0082 decision 9 no longer names defensive cloning as an SPI-level check. Ownership of a native reference is not observable at a serialized, data-only seam; the backend-suite obligation map records it under notExpressibleAtSeam, and the memory and shared package tests hold it. Whether SQLite and PostgreSQL need the same package test is OD-33."
+      - "ADR-0082 gains Observed (EPIC-DL): the binding over a declared substrate with derived and validated profiles, one serialized frame pipeline for stdio and in-process transports, the generated testkit fixture module, the web-standard import path and its static check with the cbor-x Buffer allowance, the OD-30 interim for nested-transaction detection, the 41 catalogued SPI operations and the TypeScript binding appendix, six SPI profiles with 67 claims, the obligation maps, the persisted-field family, the SPI kill rule, and the first-party error codes the ignore-* controls recognize. Decision 13 keeps its wording until OD-30 closes."
+      - "ADR-0084 gains Observed (EPIC-DL): the decision 5 portability gap is closed on the import path, the SPI kill rule refines decision 3, the decision 13 profile split, and decision 7's closed-OD rule names only the core SPI register, not the five optional SPI registers. The gap is recorded, not extended."
+      - "Guidelines: 5.10 rule 14 records the backend SPI certification conventions (every designated assertion must fail for SPI profiles, corrected twins for rejection checks, packet-registered obligation maps with audits, the persisted-field inventory rules) and states the ignore-* first-party error-code behavior as current behavior under OD-31. 5.11 rule 9 records the binding, substrate, transport, optional SPI profile, SPI operation, per-operation view, generated fixture, and static portability conventions. 5.11 rule 2 records OD-30's applied interim without changing the rule. The testing expectations now name the certification profiles as the shared backend contract checks in place of the retired suites."
+      - "conformance-certification.md records the SPI operations and the binding appendix, the additive backend_transaction_state protocol error code under adapter protocol 0.2.0, the optional SPI profiles, and the substrate as EPIC-DL built it."
+      - "Register: OD-31 (path for out-of-tree backends under the ignore-* SPI controls, blocks KRT-DN006 and KRT-DN007), OD-32 (durable syscall profile with run liveness and thread enumeration), and OD-33 (SQLite and PostgreSQL native-reference cloning tests). OD-30 is unchanged and still needs the owner's ruling."
+      - "No sidecar settles in this pass: the EPIC-DL closeout settled no record. derive reported no drift. Not handled here: the tech-spec items routed by reports/2026-12-01-reconciliation.yaml (EPIC-DK), which no alignment pass has recorded yet, and the stack.yaml pins for @cfworker/json-schema and workerd, which stay report-only."
   - version: v0.50.6
     date: 2026-12-02
     changed:
