@@ -14,6 +14,7 @@ scope:
     - typescript/kernel/backends/memory
     - typescript/kernel/backends/sqlite
     - typescript/kernel/backends/postgres
+    - typescript/kernel/backends/shared
     - typescript/kernel/certification
     - typescript/kernel/certification-sqlite
     - typescript/kernel/certification-postgres
@@ -34,6 +35,7 @@ scope:
     - tools/conformance/meta-conformance
     - tools/conformance/adapter-protocol
     - tools/schemas/certification-evidence.schema.json
+    - tools/schemas/conformance-operation-catalog.schema.json
     - tools/scripts/conformance/certification-schema-examples.ts
     - tools/scripts/conformance/certification-schemas.test.ts
     - reports/compatibility
@@ -218,18 +220,20 @@ tickets:
         - typescript/kernel/backends/memory
         - typescript/kernel/backends/sqlite
         - typescript/kernel/backends/postgres
+        - typescript/kernel/backends/shared
         - typescript/kernel/conformance-adapter
         - typescript/kernel/testkit
         - tools/conformance/harness
+        - tools/schemas/conformance-operation-catalog.schema.json
         - reports/compatibility
         - ".changeset/kernel-dn-publish-backend-testkit.md"
     verification:
       command: bun run verify:kernel
-      expected: "Exit 0. The kernel authority and compatibility evidence are current, and the first-party SPI controls pass with canonical invariant codes."
-    description: "Implement OD-31 and ADR-0082 decision 16. Register the invariant rejection identifiers for affected writes and transaction commit in the kernel operation catalogue. Document the TypeScript code contract in the binding appendix and increment the catalogue and authority packet minor versions. Migrate memory, SQLite, and PostgreSQL to emit the documented codes for those rejections while preserving diagnostic context and storage behavior. Replace suffix and alias matching with exact matches to the invariant targeted by the control. Regenerate verifier authority and refresh compatibility evidence and release notes."
+      expected: "Exit 0. Generated validators, kernel authority, and compatibility evidence are current. First-party SPI controls and both dependent stale-head controls are killed."
+    description: "Implement OD-31 and ADR-0082 decision 16. Add optional per-operation invariantRejections metadata to the operation catalogue schema and register the stable identifiers for affected writes and commit in the kernel catalogue. Reserve errors for kind: error operation envelopes and their existing grading. Document the TypeScript code contract and existing result shape in the binding appendix and increment the catalogue and authority packet minor versions. Migrate memory, SQLite, and PostgreSQL, including shared turn-tree path validation, to emit the documented codes while preserving diagnostic context, unrelated error handling, and storage behavior. Replace suffix and alias matching for the SPI ignore-* controls with exact invariant identifiers. Migrate kernel.accept-stale-shared-writer and kernel.accept-stale-head-update to match branch_head_lateral_move at the backend seam. Retain the shared-writer control’s runtime-specific fallback for kernel_runtime_lateral_head_movement. Regenerate verifier authority and precompiled validators, and refresh compatibility evidence and release notes."
     acceptance:
       mode: contract_test
-      evidence: "The affected first-party write, rollback, and commit observations carry an identifier documented for that operation. A targeted rejection with a canonical code activates its control, and an unrelated rejection or a legacy suffix or alias leaves it unactivated. All 27 ignore-* controls activate and are killed across the first-party SPI lanes, and the unmutated checks pass before and after the batch."
+      evidence: "Affected first-party writes and commit-time rejections carry the identifiers documented for those operations. A commit that rolls back after a rejected write carries that write’s original code. A focused harness contract test validates the catalogue with generated validators, grades a declared SPI rejection through the existing result observation, and verifies that returning the same code as a kind: error envelope is undeclared when the operation only lists it in invariantRejections. The plan compiler also rejects an adapterError assertion on that code. A canonical rejection activates its targeted SPI control. Unrelated codes, legacy suffixes, and aliases leave it unactivated. All 27 ignore-* controls activate and are killed across the first-party SPI lanes. Both kernel.accept-stale-shared-writer and kernel.accept-stale-head-update exercise the canonical backend rejection path, with activation receipts and kills in their applicable first-party lanes. The unmutated checks pass before and after the batch."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: planned

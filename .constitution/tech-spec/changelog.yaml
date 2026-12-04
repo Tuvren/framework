@@ -6,7 +6,7 @@ entries:
       prd: v0.13.1
       architecture: v0.16.0
     added:
-      - "Record the owner's OD-31 ruling in ADR-0082 and the certification contract. The kernel catalogue lists stable invariant identifiers, and TypeScript backends expose those identifiers as rejection codes."
+      - "Record the owner's OD-31 ruling in ADR-0082 and the certification contract. The kernel catalogue declares stable SPI result rejection codes in invariantRejections, and TypeScript backends expose those identifiers in the existing rejection and rollback results. The errors field remains reserved for operation error envelopes."
     changed:
       - "Update the SPI guidelines to require exact code matching after the first-party emitters migrate."
   - version: v0.50.7
