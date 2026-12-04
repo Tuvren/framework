@@ -122,7 +122,7 @@ const queueNestedMaintenance =
 export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
   backendMutant("allow-nested-transaction", acceptNestedTransaction),
   backendMutant(
-    "allow-nested-scope-purge",
+    "allow-nested-scope-removal",
     queueNestedMaintenance("purgeScope")
   ),
   backendMutant("allow-nested-reclaim", queueNestedMaintenance("reclaim")),
@@ -156,7 +156,7 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
       },
     })
   ),
-  backendMutant("skip-scope-purge", (backend, activate) =>
+  backendMutant("skip-scope-removal", (backend, activate) =>
     decorateBackend(backend, {
       purgeScope: async () => {
         activate();

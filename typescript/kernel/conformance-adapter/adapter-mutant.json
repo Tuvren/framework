@@ -45,7 +45,7 @@
     "--capability",
     "kernel.backend-spi.transaction-clock",
     "--capability",
-    "kernel.backend-spi.scope-purge"
+    "kernel.backend-spi.scope-removal"
   ],
   "capabilities": [
     "kernel.protocol",
@@ -62,7 +62,7 @@
     "kernel.codec",
     "kernel.backend-spi",
     "kernel.backend-spi.transaction-clock",
-    "kernel.backend-spi.scope-purge"
+    "kernel.backend-spi.scope-removal"
   ],
   "authorityPackets": ["spec/kernel/authority-packet.json"],
   "suiteId": "tuvren.kernel.protocol",

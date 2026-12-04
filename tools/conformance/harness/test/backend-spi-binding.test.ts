@@ -29,7 +29,7 @@ import { runScheduledChecks } from "../run.ts";
 
 const CORE_SPI = "kernel.backend-spi";
 const TRANSACTION_CLOCK = "kernel.backend-spi.transaction-clock";
-const SCOPE_PURGE = "kernel.backend-spi.scope-purge";
+const SCOPE_PURGE = "kernel.backend-spi.scope-removal";
 const RECLAMATION = "kernel.reclamation";
 const THREAD_ENUMERATION = "kernel-protocol.thread.enumeration";
 const optionalCapabilities = new Set([

@@ -460,7 +460,7 @@ test("durable certificates share a run and link to matching profile control gate
       "--profile",
       "kernel.backend-spi.transaction-clock",
       "--profile",
-      "kernel.backend-spi.scope-purge",
+      "kernel.backend-spi.scope-removal",
       "--profile",
       "kernel.backend-spi.reclamation",
       "--profile",

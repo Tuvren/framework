@@ -1425,15 +1425,15 @@
       ]
     },
     {
-      "mutantId": "kernel.backend-spi.allow-nested-scope-purge",
+      "mutantId": "kernel.backend-spi.allow-nested-scope-removal",
       "kind": "implementation",
       "rule": "ADR-0082",
       "claimIds": ["kernel.backend-spi.reentrancy.purge-scope"],
       "activation": {
         "precondition": "Allow nested scope purge at the selected native operation",
-        "signal": "mutant.backend-spi.allow-nested-scope-purge.entered"
+        "signal": "mutant.backend-spi.allow-nested-scope-removal.entered"
       },
-      "profiles": ["kernel.backend-spi.scope-purge"],
+      "profiles": ["kernel.backend-spi.scope-removal"],
       "designatedAssertions": [
         "kernel.backend-spi.reentrancy.purge-scope.1.resultField"
       ]
@@ -1453,15 +1453,15 @@
       ]
     },
     {
-      "mutantId": "kernel.backend-spi.skip-scope-purge",
+      "mutantId": "kernel.backend-spi.skip-scope-removal",
       "kind": "implementation",
       "rule": "ADR-0082",
       "claimIds": ["kernel.backend-spi.purge-effect"],
       "activation": {
         "precondition": "Skip scope purge at the selected native operation",
-        "signal": "mutant.backend-spi.skip-scope-purge.entered"
+        "signal": "mutant.backend-spi.skip-scope-removal.entered"
       },
-      "profiles": ["kernel.backend-spi.scope-purge"],
+      "profiles": ["kernel.backend-spi.scope-removal"],
       "designatedAssertions": ["kernel.backend-spi.purge-effect.3.resultField"]
     },
     {

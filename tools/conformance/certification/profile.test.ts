@@ -339,7 +339,7 @@ test("TypeScript backend controls select their SPI or syscall and codec plans by
           plan.plan.applicability.capabilities.includes("kernel.backend-spi");
         if (
           config.profile === "kernel.backend-spi.transaction-clock" ||
-          config.profile === "kernel.backend-spi.scope-purge"
+          config.profile === "kernel.backend-spi.scope-removal"
         ) {
           return (
             spiPlan &&
@@ -414,7 +414,7 @@ test("each kernel profile has an exact two-way claim inventory", async () => {
     ["kernel.shared-backend", 3],
     ["kernel.backend-spi", 57],
     ["kernel.backend-spi.transaction-clock", 1],
-    ["kernel.backend-spi.scope-purge", 2],
+    ["kernel.backend-spi.scope-removal", 2],
     ["kernel.backend-spi.reclamation", 2],
     ["kernel.backend-spi.thread-enumeration", 1],
     ["kernel.backend-spi.persistent-reopen", 4],

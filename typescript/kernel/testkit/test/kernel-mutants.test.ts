@@ -108,7 +108,7 @@ const EXPECTED_MUTANTS = [
   ["kernel.append-phantom-thread-member", "implementation"],
   ...[
     "allow-nested-reclaim",
-    "allow-nested-scope-purge",
+    "allow-nested-scope-removal",
     "allow-nested-transaction",
     "clear-unrelated-run-staging",
     "commit-aborted-transaction",
@@ -166,7 +166,7 @@ const EXPECTED_MUTANTS = [
     "shift-tree-creation",
     "shift-turn-timestamp",
     "skip-reclaim-sweep",
-    "skip-scope-purge",
+    "skip-scope-removal",
     "zero-chunk-item-count",
     "zero-path-item-count",
   ].map((name) => [`kernel.backend-spi.${name}`, "implementation"] as const),
@@ -647,8 +647,8 @@ describe("kernel negative-control manifest", () => {
       "kernel.backend-spi.allow-nested-reclaim": [
         "kernel.backend-spi.reclamation",
       ],
-      "kernel.backend-spi.allow-nested-scope-purge": [
-        "kernel.backend-spi.scope-purge",
+      "kernel.backend-spi.allow-nested-scope-removal": [
+        "kernel.backend-spi.scope-removal",
       ],
       "kernel.backend-spi.offset-transaction-clock": [
         "kernel.backend-spi.transaction-clock",
@@ -662,7 +662,9 @@ describe("kernel negative-control manifest", () => {
       "kernel.backend-spi.skip-reclaim-sweep": [
         "kernel.backend-spi.reclamation",
       ],
-      "kernel.backend-spi.skip-scope-purge": ["kernel.backend-spi.scope-purge"],
+      "kernel.backend-spi.skip-scope-removal": [
+        "kernel.backend-spi.scope-removal",
+      ],
       "kernel.drop-uncommitted-staged-result-on-recovery": [
         "kernel.memory",
         "kernel.persistent-reopen",
