@@ -27,12 +27,12 @@ import {
   createRecordingPhaseObserver,
   NOOP_PHASE_OBSERVER,
 } from "@tuvren/backend-shared";
-import { DEFAULT_SCOPE } from "@tuvren/core";
 import {
   createCanonicalKernelTestSchema,
   createStoredObjectRecord,
   createStoredSchemaRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { DEFAULT_SCOPE } from "@tuvren/core";
 
 import type { PostgresBackendOptions } from "../src/index.js";
 import { createPostgresBackend } from "../src/index.js";

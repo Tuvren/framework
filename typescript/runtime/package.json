@@ -29,8 +29,8 @@
   "devDependencies": {
     "@ag-ui/core": "1.0.5",
     "@tuvren/backend-memory": "workspace:*",
-    "@tuvren/kernel-runtime": "workspace:*",
-    "@tuvren/kernel-testkit": "workspace:*"
+    "@tuvren/backend-testkit": "workspace:*",
+    "@tuvren/kernel-runtime": "workspace:*"
   },
   "peerDependencies": {
     "@tuvren/core": "workspace:~"

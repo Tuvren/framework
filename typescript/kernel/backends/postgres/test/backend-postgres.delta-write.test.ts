@@ -16,7 +16,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { createStoredObjectRecord } from "@tuvren/kernel-testkit";
+import { createStoredObjectRecord } from "@tuvren/backend-testkit";
 import type { Sql } from "postgres";
 
 import { createPostgresBackend } from "../src/index.js";

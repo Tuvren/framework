@@ -18,7 +18,7 @@
       "@tuvren/core/provider": ["../../../core/src/provider/index.ts"],
       "@tuvren/core/tools": ["../../../core/src/tools/index.ts"],
       "@tuvren/kernel-protocol": ["../../protocol/src/index.ts"],
-      "@tuvren/kernel-testkit": ["../../testkit/src/index.ts"]
+      "@tuvren/backend-testkit": ["../../testkit/src/index.ts"]
     },
     "types": ["bun", "node"]
   },

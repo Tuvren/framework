@@ -113,7 +113,7 @@
         "@tuvren/kernel-protocol": "workspace:*",
       },
       "devDependencies": {
-        "@tuvren/kernel-testkit": "workspace:*",
+        "@tuvren/backend-testkit": "workspace:*",
       },
       "peerDependencies": {
         "@tuvren/core": "workspace:~",
@@ -128,8 +128,8 @@
         "postgres": "4.2.0",
       },
       "devDependencies": {
+        "@tuvren/backend-testkit": "workspace:*",
         "@tuvren/kernel-runtime": "workspace:*",
-        "@tuvren/kernel-testkit": "workspace:*",
       },
       "peerDependencies": {
         "@tuvren/core": "workspace:~",
@@ -154,8 +154,8 @@
         "better-sqlite3": "12.11.1",
       },
       "devDependencies": {
+        "@tuvren/backend-testkit": "workspace:*",
         "@tuvren/kernel-runtime": "workspace:*",
-        "@tuvren/kernel-testkit": "workspace:*",
         "@types/better-sqlite3": "9.6.0",
       },
       "peerDependencies": {
@@ -168,9 +168,9 @@
       "dependencies": {
         "@tuvren/backend-memory": "workspace:*",
         "@tuvren/backend-sqlite": "workspace:*",
+        "@tuvren/backend-testkit": "workspace:*",
         "@tuvren/kernel-protocol": "workspace:*",
         "@tuvren/kernel-runtime": "workspace:*",
-        "@tuvren/kernel-testkit": "workspace:*",
       },
     },
     "typescript/kernel/grpc-client": {
@@ -210,13 +210,15 @@
       },
     },
     "typescript/kernel/testkit": {
-      "name": "@tuvren/kernel-testkit",
+      "name": "@tuvren/backend-testkit",
       "version": "0.4.0",
       "dependencies": {
         "@tuvren/backend-shared": "workspace:*",
-        "@tuvren/core": "workspace:*",
         "@tuvren/kernel-protocol": "workspace:*",
         "ajv": "8.20.0",
+      },
+      "peerDependencies": {
+        "@tuvren/core": "workspace:~",
       },
     },
     "typescript/providers/bridge-ai-sdk": {
@@ -296,8 +298,8 @@
       "devDependencies": {
         "@ag-ui/core": "1.0.5",
         "@tuvren/backend-memory": "workspace:*",
+        "@tuvren/backend-testkit": "workspace:*",
         "@tuvren/kernel-runtime": "workspace:*",
-        "@tuvren/kernel-testkit": "workspace:*",
       },
       "peerDependencies": {
         "@tuvren/core": "workspace:~",
@@ -833,6 +835,8 @@
 
     "@tuvren/backend-sqlite": ["@tuvren/backend-sqlite@workspace:typescript/kernel/backends/sqlite"],
 
+    "@tuvren/backend-testkit": ["@tuvren/backend-testkit@workspace:typescript/kernel/testkit"],
+
     "@tuvren/core": ["@tuvren/core@workspace:typescript/core"],
 
     "@tuvren/framework-testkit": ["@tuvren/framework-testkit@workspace:typescript/testkit"],
@@ -846,8 +850,6 @@
     "@tuvren/kernel-protocol": ["@tuvren/kernel-protocol@workspace:typescript/kernel/protocol"],
 
     "@tuvren/kernel-runtime": ["@tuvren/kernel-runtime@workspace:typescript/kernel/runtime"],
-
-    "@tuvren/kernel-testkit": ["@tuvren/kernel-testkit@workspace:typescript/kernel/testkit"],
 
     "@tuvren/kernel-typescript-certification": ["@tuvren/kernel-typescript-certification@workspace:typescript/kernel/certification"],
 

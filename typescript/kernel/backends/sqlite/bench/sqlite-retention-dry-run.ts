@@ -19,6 +19,14 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
 import {
+  createCanonicalKernelTestSchema,
+  createCanonicalTurnTreePaths,
+  createStoredObjectRecord,
+  createStoredSchemaRecord,
+  createStoredTurnNodeRecord,
+  createStoredTurnTreeRecord,
+} from "@tuvren/backend-testkit";
+import {
   decodeDeterministicKernelRecord,
   encodeDeterministicKernelRecord,
 } from "@tuvren/kernel-protocol";
@@ -31,14 +39,6 @@ import type {
   StoredThread,
   StoredTurn,
 } from "@tuvren/kernel-protocol";
-import {
-  createCanonicalKernelTestSchema,
-  createCanonicalTurnTreePaths,
-  createStoredObjectRecord,
-  createStoredSchemaRecord,
-  createStoredTurnNodeRecord,
-  createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
 import Database from "better-sqlite3";
 
 import { createSqliteBackend } from "../src/index.js";

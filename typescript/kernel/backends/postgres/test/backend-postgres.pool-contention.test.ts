@@ -17,7 +17,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { createStoredObjectRecord } from "@tuvren/kernel-testkit";
+import { createStoredObjectRecord } from "@tuvren/backend-testkit";
 
 import { createPostgresBackend } from "../src/index.js";
 import {

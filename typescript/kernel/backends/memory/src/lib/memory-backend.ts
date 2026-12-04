@@ -260,7 +260,7 @@ const createRepositories = (
           if (sourceBranch.threadId !== record.threadId) {
             throw persistenceError(
               "stored branches must archive only from branches in the same thread",
-              "memory_backend_branch_archive_thread_mismatch",
+              "branch_archive_thread_mismatch",
               {
                 archivedFromBranchId: sourceBranch.branchId,
                 branchId: record.branchId,
@@ -294,7 +294,7 @@ const createRepositories = (
             existingBranch.updatedAtMs,
             record.updatedAtMs,
             "record.updatedAtMs",
-            "memory_backend_branch_updated_at_regressed"
+            "branch_updated_at_regressed"
           );
 
           assertBranchHeadMoveIsLinear(
@@ -457,7 +457,7 @@ const createRepositories = (
         if (turn.branchId !== branch.branchId) {
           throw persistenceError(
             "stored runs must reference a turn on the same branch",
-            "memory_backend_run_branch_mismatch",
+            "run_branch_mismatch",
             { branchId: branch.branchId, turnId: turn.turnId }
           );
         }
@@ -465,7 +465,7 @@ const createRepositories = (
         if (startTurnNode.schemaId !== candidate.schemaId) {
           throw persistenceError(
             "stored runs must use the schema of their start turn node",
-            "memory_backend_run_schema_mismatch",
+            "run_schema_mismatch",
             {
               runId: candidate.runId,
               runSchemaId: candidate.schemaId,
@@ -487,7 +487,7 @@ const createRepositories = (
           if (candidate.status !== "running") {
             throw persistenceError(
               "stored runs must be created in the running state",
-              "memory_backend_run_initial_status_invalid",
+              "run_initial_status_invalid",
               {
                 runId: candidate.runId,
                 status: candidate.status,
@@ -498,7 +498,7 @@ const createRepositories = (
           if (branch.headTurnNodeHash !== candidate.startTurnNodeHash) {
             throw persistenceError(
               "stored runs must start from the current branch head when first created",
-              "memory_backend_run_start_turn_node_mismatch",
+              "run_start_turn_node_mismatch",
               {
                 branchHeadTurnNodeHash: branch.headTurnNodeHash,
                 runId: candidate.runId,
@@ -577,7 +577,7 @@ const createRepositories = (
         if (run.status !== "running") {
           throw persistenceError(
             "stored staged results may only be attached to running runs",
-            "memory_backend_staged_result_run_not_running",
+            "staged_result_run_not_running",
             {
               runId: run.runId,
               status: run.status,
@@ -673,7 +673,7 @@ const createRepositories = (
         if (rootTurnNode.previousTurnNodeHash !== null) {
           throw persistenceError(
             "stored thread roots must be genesis turn nodes",
-            "memory_backend_thread_root_not_genesis",
+            "thread_root_not_genesis",
             {
               previousTurnNodeHash: rootTurnNode.previousTurnNodeHash,
               rootTurnNodeHash: rootTurnNode.hash,
@@ -890,7 +890,7 @@ const createRepositories = (
         if (branch.threadId !== thread.threadId) {
           throw persistenceError(
             "stored turns must reference a branch on the same thread",
-            "memory_backend_turn_branch_thread_mismatch",
+            "turn_branch_thread_mismatch",
             { branchId: branch.branchId, threadId: thread.threadId }
           );
         }
@@ -931,7 +931,7 @@ const createRepositories = (
             existingTurn.updatedAtMs,
             record.updatedAtMs,
             "record.updatedAtMs",
-            "memory_backend_turn_updated_at_regressed"
+            "turn_updated_at_regressed"
           );
           assertTurnNodeDescendsFrom(
             state,

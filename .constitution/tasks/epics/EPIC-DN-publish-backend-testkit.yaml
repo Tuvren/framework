@@ -104,7 +104,7 @@ tickets:
       evidence: "publish:preflight lists the package with only public dependencies, and no reference to @tuvren/kernel-testkit remains outside CHANGELOG files and everything under .constitution/."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-DN002
     title: Add certify, runner registration, applicability, and the certificate fields
     type: Feature
@@ -236,7 +236,7 @@ tickets:
       evidence: "Affected first-party writes and commit-time rejections carry the identifiers documented for those operations. A commit that rolls back after a rejected write carries that write’s original code. A focused harness contract test validates the catalogue with generated validators, grades a declared SPI rejection through the existing result observation, and verifies that returning the same code as a kind: error envelope is undeclared when the operation only lists it in invariantRejections. The plan compiler also rejects an adapterError assertion on that code. A canonical rejection activates its targeted SPI control. Unrelated codes, legacy suffixes, and aliases leave it unactivated. All 27 ignore-* controls activate and are killed across the first-party SPI lanes. Both kernel.accept-stale-shared-writer and kernel.accept-stale-head-update exercise the canonical backend rejection path, with activation receipts and kills in their applicable first-party lanes. The unmutated checks pass before and after the batch."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
   - id: KRT-DN006
     title: Prove the packed package works outside the workspace
     type: Chore

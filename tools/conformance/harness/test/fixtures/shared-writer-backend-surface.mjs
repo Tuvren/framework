@@ -12,13 +12,30 @@ const inner = createPostgresBackend({
 });
 
 const verify = async (omitClock) => {
+  const branchRejections = [];
   const frozen = Object.freeze({
     capabilities: () => inner.capabilities(),
     health: async () => await inner.health(),
     transact: async (work) =>
       await inner.transact(async (tx) => {
         const { now: _now, ...repositories } = tx;
-        return await work(omitClock ? repositories : tx);
+        const observed = {
+          ...repositories,
+          branches: {
+            ...tx.branches,
+            async set(record) {
+              try {
+                await tx.branches.set(record);
+              } catch (error) {
+                if (error instanceof Error && "code" in error) {
+                  branchRejections.push(error.code);
+                }
+                throw error;
+              }
+            },
+          },
+        };
+        return await work(omitClock ? observed : { ...observed, now: tx.now });
       }),
   });
   const mutant = selectKernelMutant("kernel.accept-stale-shared-writer");
@@ -80,6 +97,7 @@ const verify = async (omitClock) => {
     code: "kernel_runtime_lateral_head_movement",
   });
   assert.equal(mutant.readActivation().activationCount, 0);
+  assert.deepEqual(branchRejections, []);
   const contender = selectKernelMutant("kernel.accept-stale-shared-writer");
   const contenderBackend = contender.wrapBackend(frozen);
   const contenderKernel = contender.wrapKernel(
@@ -87,6 +105,7 @@ const verify = async (omitClock) => {
     contenderBackend
   );
   await contenderKernel.branch.setHead(common, b);
+  assert.deepEqual(branchRejections, ["branch_head_lateral_move"]);
   assert.equal(contender.readActivation().activationCount, 1);
   assert.equal(contender.readDiagnostics().guardBypassCount, 1);
   assert.equal(
@@ -98,6 +117,22 @@ const verify = async (omitClock) => {
     code: "kernel_runtime_missing_turn_node",
   });
   assert.equal(contender.readActivation().activationCount, 1);
+
+  const staleHead = selectKernelMutant("kernel.accept-stale-head-update");
+  await staleHead.wrapBackend(frozen).transact(async (tx) => {
+    const branch = await tx.branches.get(common);
+    assert.equal(branch?.headTurnNodeHash, b);
+    await tx.branches.set({ ...branch, headTurnNodeHash: a });
+  });
+  assert.deepEqual(branchRejections, [
+    "branch_head_lateral_move",
+    "branch_head_lateral_move",
+  ]);
+  assert.equal(staleHead.readActivation().activationCount, 1);
+  const headAfterStaleWrite = await inner.transact(
+    async (tx) => await tx.branches.get(common)
+  );
+  assert.equal(headAfterStaleWrite?.headTurnNodeHash, a);
 };
 
 try {

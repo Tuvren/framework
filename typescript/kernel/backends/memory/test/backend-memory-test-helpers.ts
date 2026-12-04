@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
+import { createCanonicalTurnTreePaths as createSharedCanonicalTurnTreePaths } from "@tuvren/backend-testkit";
 import type {
   StoredTurnTree,
   StoredTurnTreePath,
 } from "@tuvren/kernel-protocol";
-import { createCanonicalTurnTreePaths as createSharedCanonicalTurnTreePaths } from "@tuvren/kernel-testkit";
 
 /** Returns a rejected Error so assertions run after the operation settles. */
 export const rejectionOf = async (

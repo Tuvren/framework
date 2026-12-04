@@ -20,7 +20,7 @@ import { describe, test } from "node:test";
 import {
   createCanonicalKernelTestSchema,
   createStoredSchemaRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
 import Database from "better-sqlite3";
 
 import { createSqliteBackend } from "../src/index.js";

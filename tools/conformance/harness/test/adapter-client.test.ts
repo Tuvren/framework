@@ -18,8 +18,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 
+import { createKernelConformanceBinding } from "@tuvren/backend-testkit";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
-import { createKernelConformanceBinding } from "@tuvren/kernel-testkit";
 
 import { createMemoryKernelSubstrate } from "../../../../typescript/kernel/conformance-adapter/src/host-substrates.ts";
 import type {

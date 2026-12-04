@@ -5,7 +5,7 @@
 "@tuvren/backend-sqlite": patch
 "@tuvren/kernel-protocol": patch
 "@tuvren/kernel-runtime": patch
-"@tuvren/kernel-testkit": patch
+"@tuvren/backend-testkit": patch
 ---
 
 The kernel backend testkit import path is now free of Node-only APIs. Importing the kernel protocol, runtime, testkit, shared backend and memory backend entries pulls in no `node:` or `bun` specifiers and uses no Node or Bun globals.

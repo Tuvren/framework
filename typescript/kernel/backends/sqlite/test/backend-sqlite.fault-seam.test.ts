@@ -5,7 +5,7 @@ import {
   createDurableFaultControl,
   createFaultInjectingBackend,
   createStoredObjectRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
 
 import * as publicApi from "../src/index.js";
 import { createTempDatabasePath } from "./backend-sqlite-test-helpers.js";

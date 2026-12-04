@@ -439,7 +439,7 @@ export const areManifestPathValuesEqual = (
  *   `memory_backend_missing_turn_tree_paths`,
  *   `memory_backend_turn_tree_path_count_mismatch`,
  *   `memory_backend_missing_turn_tree_path`, or
- *   `memory_backend_turn_tree_manifest_path_mismatch`.
+ *   `turn_tree_manifest_path_mismatch`.
  */
 export const assertTurnTreeManifestMatchesStoredPaths = (
   state: BackendState,
@@ -506,7 +506,7 @@ export const assertTurnTreeManifestMatchesStoredPaths = (
     if (!areManifestPathValuesEqual(manifestPathValue, storedPathValue)) {
       throw persistenceError(
         "stored turn tree paths must match the logical manifest",
-        "memory_backend_turn_tree_manifest_path_mismatch",
+        "turn_tree_manifest_path_mismatch",
         {
           path: pathDefinition.path,
           turnTreeHash: turnTree.hash,

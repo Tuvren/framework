@@ -20,11 +20,6 @@ import {
   createMemoryBackend,
   createMemoryScopeStore,
 } from "@tuvren/backend-memory";
-import type {
-  RuntimeBackend,
-  StoredBranch,
-  StoredThread,
-} from "@tuvren/kernel-protocol";
 import {
   createCanonicalKernelTestSchema,
   createStoredObjectRecord,
@@ -32,7 +27,12 @@ import {
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
   delay,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import type {
+  RuntimeBackend,
+  StoredBranch,
+  StoredThread,
+} from "@tuvren/kernel-protocol";
 
 import { createCanonicalTurnTreePaths } from "./backend-memory-test-helpers.js";
 

@@ -3,13 +3,13 @@ import { rejects } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import {
   createKernelConformanceBinding,
   KernelBindingConfigurationError,
   KernelBindingProtocolError,
-} from "@tuvren/kernel-testkit";
-import type { KernelBackendSubstrate } from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import type { KernelBackendSubstrate } from "@tuvren/backend-testkit";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import { createMemoryKernelSubstrate } from "../../../../typescript/kernel/conformance-adapter/src/host-substrates.ts";
 import {
@@ -21,9 +21,16 @@ import {
   readClaimedProfiles,
   readProfileAuthority,
 } from "../../certification/profile.ts";
+import {
+  evaluateCertificationRules,
+  parseOperationCatalog,
+} from "../../plan-compiler/certification-rules.ts";
+import type { ConformancePlan } from "../../plan-compiler/index.ts";
+import { readPath } from "../core/assertion-path.ts";
 import { selectChecks } from "../core/check-selection.ts";
 import { createSerializedInProcessAdapterSession } from "../core/in-process-adapter-transport.ts";
 import { assertProfileClaimInventory } from "../core/profile.ts";
+import { kernelOperationCatalog } from "../generated/authority/index.ts";
 import { readAdapterManifest, readPlans } from "../run-plans.ts";
 import { runScheduledChecks } from "../run.ts";
 
@@ -309,7 +316,7 @@ const readSpiFailure = (outcome: { kind: string; value?: unknown }): object => {
   return outcome.value.result;
 };
 
-test("commit after a native repository error rolls back and returns the original error", async () => {
+test("commit after a catalogued write rejection rolls back and returns the original error", async () => {
   const { dispatch, destroy, open } = await createSpiFixture();
   const bytes = "00ff80";
   const hash = createHash("sha256").update(bytes, "hex").digest("hex");
@@ -327,14 +334,14 @@ test("commit after a native repository error rolls back and returns the original
     ).toMatchObject({ kind: "result" });
     const rejected = await dispatch("backend.objects.put", {
       ...handle,
-      record: { ...record, byteLength: 5 },
+      record: { ...record, mediaType: "application/example" },
     });
     expect(rejected).toMatchObject({
       kind: "result",
       value: {
         result: {
           outcome: "rejected",
-          error: { code: "invalid_stored_object_byte_length" },
+          error: { code: "immutable_record_conflict" },
         },
       },
     });
@@ -360,6 +367,116 @@ test("commit after a native repository error rolls back and returns the original
     await destroy();
   }
 });
+
+test.each([false, true])(
+  "grades a catalogued invariant rejection (as an operation error envelope: %s)",
+  async (returnErrorEnvelope) => {
+    const operation = "kernel.backend.branches.set";
+    const code = "branch_head_lateral_move";
+    const checkId = "kernel.backend-spi.reject.lateral-branch-move";
+    const catalog = parseOperationCatalog(
+      kernelOperationCatalog.parseJson(),
+      kernelOperationCatalog.id
+    );
+    const operationEntry = catalog.operations.get(operation);
+    expect(operationEntry?.invariantRejections).toContain(code);
+    expect(operationEntry?.errors).not.toContain(code);
+
+    const plan: ConformancePlan = {
+      applicability: { capabilities: [CORE_SPI] },
+      checks: [
+        {
+          assertions: [
+            { equals: code, field: "$.adapterError.code", kind: "stateField" },
+          ],
+          checkId,
+          operation,
+        },
+      ],
+      packetId: catalog.packetId,
+      planId: "invariant-rejection-envelope",
+      planVersion: "1.0.0",
+    };
+    expect(
+      evaluateCertificationRules(plan, catalog).some(
+        (finding) =>
+          finding.checkId === checkId && finding.rule === "observation-path"
+      )
+    ).toBe(true);
+
+    const manifest = await readAdapterManifest(
+      "typescript/kernel/conformance-adapter/adapter.json"
+    );
+    const plans = await readPlans(manifest, { packets: [], plans: [] });
+    const { applicable } = selectChecks(plans, manifest, {
+      capabilities: [CORE_SPI],
+      checks: [checkId],
+    });
+    expect(applicable).toHaveLength(1);
+
+    const binding = createKernelConformanceBinding({
+      adapterId: manifest.adapterId,
+      createKernel: createRuntimeKernel,
+      profiles: manifest.profiles,
+      substrate: createMemoryKernelSubstrate(),
+    });
+    const rejectedWrites: object[] = [];
+    const [result] = await runScheduledChecks(
+      manifest,
+      applicable,
+      1,
+      (id) => `invariant-rejection:${id}`,
+      true,
+      undefined,
+      () =>
+        createSerializedInProcessAdapterSession({
+          adapter: {
+            ...binding,
+            async dispatch(operationId, input, controls, instance) {
+              const outcome = await binding.dispatch(
+                operationId,
+                input,
+                controls,
+                instance
+              );
+              if (
+                operationId === operation &&
+                outcome.kind === "result" &&
+                readPath(outcome.value, "$.result.outcome") === "rejected"
+              ) {
+                rejectedWrites.push(readSpiFailure(outcome));
+                if (returnErrorEnvelope) {
+                  return {
+                    kind: "error",
+                    error: { code, message: "native rejection" },
+                  };
+                }
+              }
+              return outcome;
+            },
+          },
+          timeoutMs: 30_000,
+          validateDefinition: validateAdapterDefinition,
+        }).session
+    );
+    expect(rejectedWrites).toHaveLength(1);
+    expect(readPath(rejectedWrites[0], "$.outcome")).toBe("rejected");
+    expect(readPath(rejectedWrites[0], "$.error.code")).toBe(code);
+    expect(typeof readPath(rejectedWrites[0], "$.error.message")).toBe(
+      "string"
+    );
+    if (returnErrorEnvelope) {
+      expect(result?.checkResult.status).toBe("fail");
+      expect(result?.checkResult.assertionResults).toContainEqual({
+        assertionId: `${checkId}.nativeError`,
+        message: `${operation} emitted undeclared native error ${code}`,
+        status: "fail",
+      });
+    } else {
+      expect(result?.checkResult.status).toBe("pass");
+    }
+  }
+);
 
 for (const capability of optionalCapabilities) {
   test(`an opened backend must implement its ${capability} declaration`, async () => {

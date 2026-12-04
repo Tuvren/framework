@@ -261,7 +261,7 @@ export const insertTurnNodeLineageMetadata = async (
  * to identify branches this transaction newly created.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `postgres_backend_backward_branch_move_missing_archive` when no matching
+ *   `backward_branch_move_missing_archive` when no matching
  *   archive branch is found.
  */
 export const assertBackwardBranchMoveIsArchivedInDatabase = async (
@@ -309,7 +309,7 @@ export const assertBackwardBranchMoveIsArchivedInDatabase = async (
   if (!archiveBranchFound) {
     throw persistenceError(
       "stored backward branch moves must preserve the abandoned head as an archive branch",
-      "postgres_backend_backward_branch_move_missing_archive",
+      "backward_branch_move_missing_archive",
       {
         branchId: nextBranch.branchId,
         currentHeadTurnNodeHash: nextBranch.headTurnNodeHash,
@@ -325,7 +325,7 @@ export const assertBackwardBranchMoveIsArchivedInDatabase = async (
  * existing in the database.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `postgres_backend_thread_lineage_mismatch` when the roots disagree.
+ *   `thread_lineage_mismatch` when the roots disagree.
  */
 export const assertTurnNodeBelongsToThreadInDatabase = async (
   sql: DbSql,
@@ -352,7 +352,7 @@ export const assertTurnNodeBelongsToThreadInDatabase = async (
   if (rootMetadata.rootTurnNodeHash !== thread.rootTurnNodeHash) {
     throw persistenceError(
       `${label} must belong to the referenced thread by lineage root`,
-      "postgres_backend_thread_lineage_mismatch",
+      "thread_lineage_mismatch",
       {
         threadId: thread.threadId,
         threadRootTurnNodeHash: thread.rootTurnNodeHash,
@@ -399,9 +399,9 @@ const selectCandidateParentTurns = async (
  * not an earlier one.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `postgres_backend_turn_parent_required`,
+ *   `turn_parent_required`,
  *   `postgres_backend_turn_parent_thread_mismatch`,
- *   `postgres_backend_turn_parent_start_turn_node_mismatch`, or
+ *   `turn_parent_start_turn_node_mismatch`, or
  *   `postgres_backend_turn_parent_not_immediate_predecessor`.
  */
 export const assertTurnParentLinkInDatabase = async (
@@ -429,7 +429,7 @@ export const assertTurnParentLinkInDatabase = async (
 
     throw persistenceError(
       `${label} must reference the previous semantic turn when one exists`,
-      "postgres_backend_turn_parent_required",
+      "turn_parent_required",
       {
         candidateParentTurnIds: candidateTurnsAtStart.map(
           (candidateTurn) => candidateTurn.turnId
@@ -463,7 +463,7 @@ export const assertTurnParentLinkInDatabase = async (
   if (parentTurn.headTurnNodeHash !== turn.startTurnNodeHash) {
     throw persistenceError(
       `${label} must chain contiguously into record.startTurnNodeHash`,
-      "postgres_backend_turn_parent_start_turn_node_mismatch",
+      "turn_parent_start_turn_node_mismatch",
       {
         parentTurnHeadTurnNodeHash: parentTurn.headTurnNodeHash,
         parentTurnId: parentTurn.turnId,
@@ -503,7 +503,7 @@ export const assertTurnParentLinkInDatabase = async (
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
  *   `postgres_backend_run_created_turn_nodes_duplicate` or
- *   `postgres_backend_run_created_turn_nodes_not_contiguous`.
+ *   `run_created_turn_nodes_not_contiguous`.
  */
 export const assertRunCreatedTurnNodesAreCanonicalInDatabase = async (
   sql: DbSql,
@@ -542,7 +542,7 @@ export const assertRunCreatedTurnNodesAreCanonicalInDatabase = async (
     if (!isImmediateNextTurnNode) {
       throw persistenceError(
         "stored runs must keep createdTurnNodesCbor as a canonical contiguous lineage",
-        "postgres_backend_run_created_turn_nodes_not_contiguous",
+        "run_created_turn_nodes_not_contiguous",
         {
           createdTurnNodePreviousTurnNodeHash:
             createdTurnNode.previousTurnNodeHash,
@@ -567,8 +567,8 @@ export const assertRunCreatedTurnNodesAreCanonicalInDatabase = async (
  * the lineage position the branch and turn claim.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `postgres_backend_active_run_branch_head_mismatch` or
- *   `postgres_backend_active_run_turn_head_mismatch`.
+ *   `active_run_branch_head_mismatch` or
+ *   `active_run_turn_head_mismatch`.
  */
 export const assertActiveRunHeadAlignmentInDatabase = (
   run: StoredRun,
@@ -580,7 +580,7 @@ export const assertActiveRunHeadAlignmentInDatabase = (
   if (activeTurnNodeHash !== branch.headTurnNodeHash) {
     throw persistenceError(
       "stored active runs must stay aligned with the current branch head",
-      "postgres_backend_active_run_branch_head_mismatch",
+      "active_run_branch_head_mismatch",
       {
         activeTurnNodeHash,
         branchHeadTurnNodeHash: branch.headTurnNodeHash,
@@ -594,7 +594,7 @@ export const assertActiveRunHeadAlignmentInDatabase = (
   if (activeTurnNodeHash !== turn.headTurnNodeHash) {
     throw persistenceError(
       "stored active runs must stay aligned with the current turn head",
-      "postgres_backend_active_run_turn_head_mismatch",
+      "active_run_turn_head_mismatch",
       {
         activeTurnNodeHash,
         runId: run.runId,
@@ -937,7 +937,7 @@ export const assertRunCreatedTurnNodeWithinTurnSpanInDatabase = async (
  * unrelated lineage are rejected.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `postgres_backend_branch_head_lateral_move`.
+ *   `branch_head_lateral_move`.
  */
 export const assertBranchHeadMoveIsLinearInDatabase = async (
   sql: DbSql,
@@ -958,7 +958,7 @@ export const assertBranchHeadMoveIsLinearInDatabase = async (
   if (relationship === "lateral") {
     throw persistenceError(
       `${label} must remain on the same thread lineage as the current branch head`,
-      "postgres_backend_branch_head_lateral_move",
+      "branch_head_lateral_move",
       {
         nextHeadTurnNodeHash,
         previousHeadTurnNodeHash,

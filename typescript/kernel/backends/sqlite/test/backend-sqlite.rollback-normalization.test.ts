@@ -17,12 +17,12 @@
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { TuvrenPersistenceError, TuvrenValidationError } from "@tuvren/core";
 import {
   createCanonicalKernelTestSchema,
   createStoredObjectRecord,
   createStoredSchemaRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import { TuvrenPersistenceError, TuvrenValidationError } from "@tuvren/core";
 import Database from "better-sqlite3";
 
 import { createSqliteBackend } from "../src/index.js";

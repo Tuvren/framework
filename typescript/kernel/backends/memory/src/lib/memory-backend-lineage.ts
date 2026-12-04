@@ -60,7 +60,7 @@ const turnNodeLineage = createBackendInvariantTurnNodeLineage({
  * in the store. Reuses `index`'s memoized positions across every call
  * sharing it in the same validation pass.
  *
- * @throws {TuvrenPersistenceError} `memory_backend_thread_lineage_mismatch`
+ * @throws {TuvrenPersistenceError} `thread_lineage_mismatch`
  *   when the walk reaches a different root than `thread.rootTurnNodeHash`,
  *   or `memory_backend_cyclic_turn_node_lineage` on a lineage cycle.
  */
@@ -232,7 +232,7 @@ export const getRunActiveTurnNodeHash = (run: StoredRun): string => {
  * (backward move, e.g. a rewind) of the current head. Lateral jumps onto an
  * unrelated lineage are rejected.
  *
- * @throws {TuvrenPersistenceError} `memory_backend_branch_head_lateral_move`.
+ * @throws {TuvrenPersistenceError} `branch_head_lateral_move`.
  */
 export const assertBranchHeadMoveIsLinear = (
   state: BackendState,
@@ -249,7 +249,7 @@ export const assertBranchHeadMoveIsLinear = (
   if (relationship === "lateral") {
     throw persistenceError(
       `${label} must remain on the same thread lineage as the current branch head`,
-      "memory_backend_branch_head_lateral_move",
+      "branch_head_lateral_move",
       {
         nextHeadTurnNodeHash,
         previousHeadTurnNodeHash,
@@ -378,7 +378,7 @@ export const assertRunCreatedTurnNodeWithinTurnSpan = (
  *
  * @throws {TuvrenPersistenceError}
  *   `memory_backend_run_created_turn_nodes_duplicate` or
- *   `memory_backend_run_created_turn_nodes_not_contiguous`.
+ *   `run_created_turn_nodes_not_contiguous`.
  */
 export const assertRunCreatedTurnNodesAreCanonical = (
   state: BackendState,
@@ -412,7 +412,7 @@ export const assertRunCreatedTurnNodesAreCanonical = (
     if (!isImmediateNextTurnNode) {
       throw persistenceError(
         "stored runs must keep createdTurnNodesCbor as a canonical contiguous lineage",
-        "memory_backend_run_created_turn_nodes_not_contiguous",
+        "run_created_turn_nodes_not_contiguous",
         {
           createdTurnNodePreviousTurnNodeHash:
             createdTurnNode.previousTurnNodeHash,
@@ -436,8 +436,8 @@ export const assertRunCreatedTurnNodesAreCanonical = (
  * the lineage position the branch and turn claim.
  *
  * @throws {TuvrenPersistenceError}
- *   `memory_backend_active_run_branch_head_mismatch` or
- *   `memory_backend_active_run_turn_head_mismatch`.
+ *   `active_run_branch_head_mismatch` or
+ *   `active_run_turn_head_mismatch`.
  */
 export const assertActiveRunHeadAlignment = (
   run: StoredRun,
@@ -449,7 +449,7 @@ export const assertActiveRunHeadAlignment = (
   if (activeTurnNodeHash !== branch.headTurnNodeHash) {
     throw persistenceError(
       "stored active runs must stay aligned with the current branch head",
-      "memory_backend_active_run_branch_head_mismatch",
+      "active_run_branch_head_mismatch",
       {
         activeTurnNodeHash,
         branchHeadTurnNodeHash: branch.headTurnNodeHash,
@@ -463,7 +463,7 @@ export const assertActiveRunHeadAlignment = (
   if (activeTurnNodeHash !== turn.headTurnNodeHash) {
     throw persistenceError(
       "stored active runs must stay aligned with the current turn head",
-      "memory_backend_active_run_turn_head_mismatch",
+      "active_run_turn_head_mismatch",
       {
         activeTurnNodeHash,
         runId: run.runId,
@@ -483,9 +483,9 @@ export const assertActiveRunHeadAlignment = (
  * parent shares the branch it must be the immediately previous semantic turn,
  * not an earlier one.
  *
- * @throws {TuvrenPersistenceError} `memory_backend_turn_parent_required`,
+ * @throws {TuvrenPersistenceError} `turn_parent_required`,
  *   `memory_backend_turn_parent_thread_mismatch`,
- *   `memory_backend_turn_parent_start_turn_node_mismatch`, or
+ *   `turn_parent_start_turn_node_mismatch`, or
  *   `memory_backend_turn_parent_not_immediate_predecessor`.
  */
 export const assertTurnParentLink = (
@@ -512,7 +512,7 @@ export const assertTurnParentLink = (
 
     throw persistenceError(
       `${label} must reference the previous semantic turn when one exists`,
-      "memory_backend_turn_parent_required",
+      "turn_parent_required",
       {
         candidateParentTurnIds: candidateTurnsAtStart.map(
           (candidateTurn) => candidateTurn.turnId
@@ -540,7 +540,7 @@ export const assertTurnParentLink = (
   if (parentTurn.headTurnNodeHash !== turn.startTurnNodeHash) {
     throw persistenceError(
       `${label} must chain contiguously into record.startTurnNodeHash`,
-      "memory_backend_turn_parent_start_turn_node_mismatch",
+      "turn_parent_start_turn_node_mismatch",
       {
         parentTurnHeadTurnNodeHash: parentTurn.headTurnNodeHash,
         parentTurnId: parentTurn.turnId,
@@ -584,7 +584,7 @@ export const assertTurnParentLink = (
  * @param baseState - The committed state before the transaction, used to
  *   recognize which archive branches this transaction created.
  * @throws {TuvrenPersistenceError}
- *   `memory_backend_backward_branch_move_missing_archive` or
+ *   `backward_branch_move_missing_archive` or
  *   `memory_backend_backward_branch_move_active_run_not_failed`.
  */
 export const assertBackwardBranchMoveIsArchived = (
@@ -615,7 +615,7 @@ export const assertBackwardBranchMoveIsArchived = (
   if (!archiveBranchFound) {
     throw persistenceError(
       "stored backward branch moves must preserve the abandoned head as an archive branch",
-      "memory_backend_backward_branch_move_missing_archive",
+      "backward_branch_move_missing_archive",
       {
         branchId: nextBranch.branchId,
         nextHeadTurnNodeHash: nextBranch.headTurnNodeHash,

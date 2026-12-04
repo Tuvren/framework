@@ -26,6 +26,13 @@
 import { doesNotThrow, throws } from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import {
+  createCanonicalKernelTestSchema,
+  createStoredObjectRecord,
+  createStoredOrderedPathChunkRecord,
+  createStoredTurnNodeRecord,
+  createStoredTurnTreeRecord,
+} from "@tuvren/backend-testkit";
 import { TuvrenPersistenceError } from "@tuvren/core";
 import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import type {
@@ -37,13 +44,6 @@ import type {
   StoredTurn,
   StoredTurnTreePath,
 } from "@tuvren/kernel-protocol";
-import {
-  createCanonicalKernelTestSchema,
-  createStoredObjectRecord,
-  createStoredOrderedPathChunkRecord,
-  createStoredTurnNodeRecord,
-  createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
 
 import { assertReclamationSurvivorInvariants } from "../src/lib/sqlite-reclamation-validation.js";
 import { createEmptyState } from "../src/lib/sqlite-records.js";
@@ -262,7 +262,7 @@ describe("assertReclamationSurvivorInvariants (issue #108 M6)", () => {
       /* oxlint-disable-next-line promise/prefer-await-to-callbacks -- node:assert requires a synchronous predicate to verify the exact persistence error code. */
       (error: unknown) =>
         error instanceof TuvrenPersistenceError &&
-        error.code === "sqlite_backend_missing_object_reference"
+        error.code === "missing_object_reference"
     );
   });
 
@@ -328,7 +328,7 @@ describe("assertReclamationSurvivorInvariants (issue #108 M6)", () => {
       /* oxlint-disable-next-line promise/prefer-await-to-callbacks -- node:assert requires a synchronous predicate to verify the exact persistence error code. */
       (error: unknown) =>
         error instanceof TuvrenPersistenceError &&
-        error.code === "sqlite_backend_missing_object_reference"
+        error.code === "missing_object_reference"
     );
   });
 
@@ -403,7 +403,7 @@ describe("assertReclamationSurvivorInvariants (issue #108 M6)", () => {
       /* oxlint-disable-next-line promise/prefer-await-to-callbacks -- node:assert requires a synchronous predicate to verify the exact persistence error code. */
       (error: unknown) =>
         error instanceof TuvrenPersistenceError &&
-        error.code === "sqlite_backend_missing_object_reference"
+        error.code === "missing_object_reference"
     );
   });
 });

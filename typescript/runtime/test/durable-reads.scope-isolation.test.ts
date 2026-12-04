@@ -38,6 +38,14 @@ import {
   createMemoryScopeStore,
 } from "@tuvren/backend-memory";
 import {
+  createCanonicalKernelTestSchema,
+  createCanonicalTurnTreePaths,
+  createStoredObjectRecord,
+  createStoredSchemaRecord,
+  createStoredTurnNodeRecord,
+  createStoredTurnTreeRecord,
+} from "@tuvren/backend-testkit";
+import {
   DEFAULT_SCOPE,
   TuvrenLineageError,
   TuvrenRuntimeError,
@@ -53,14 +61,6 @@ import type {
   TurnTreeManifest,
 } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
-import {
-  createCanonicalKernelTestSchema,
-  createCanonicalTurnTreePaths,
-  createStoredObjectRecord,
-  createStoredSchemaRecord,
-  createStoredTurnNodeRecord,
-  createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
 
 import {
   getTurnHistory,

@@ -376,7 +376,7 @@ const validateBranchInvariantsCore = (
     if (sourceBranch.threadId !== branch.threadId) {
       throw recordUtils.persistenceError(
         "stored branches must archive only from branches in the same thread",
-        errorCode(errorPrefix, "branch_archive_thread_mismatch"),
+        "branch_archive_thread_mismatch",
         {
           archivedFromBranchId: sourceBranch.branchId,
           branchId: branch.branchId,
@@ -415,7 +415,7 @@ const validateBranchInvariantsCore = (
     ) {
       throw recordUtils.persistenceError(
         "new archive branches must preserve the pre-rollback source branch head",
-        errorCode(errorPrefix, "branch_archive_head_mismatch"),
+        "branch_archive_head_mismatch",
         {
           archiveHeadTurnNodeHash: branch.headTurnNodeHash,
           archivedFromBranchId: branch.archivedFromBranchId,
@@ -436,7 +436,7 @@ const validateBranchInvariantsCore = (
     ) {
       throw recordUtils.persistenceError(
         "new archive branches must be paired with a backward move on their source branch",
-        errorCode(errorPrefix, "branch_archive_without_backward_move"),
+        "branch_archive_without_backward_move",
         {
           archivedFromBranchId: branch.archivedFromBranchId,
           branchId: branch.branchId,
@@ -488,7 +488,6 @@ const validateRunInvariantsCore = (
   state: BackendState,
   helpers: ValidationHelpers,
   lineageIndex: TurnNodeLineageIndex,
-  errorPrefix: string,
   recordUtils: BackendInvariantRecordUtils,
   turnNodeLineage: BackendInvariantTurnNodeLineage
 ): void => {
@@ -515,7 +514,7 @@ const validateRunInvariantsCore = (
     if (turn.branchId !== branch.branchId) {
       throw recordUtils.persistenceError(
         "stored runs must reference a turn on the same branch",
-        errorCode(errorPrefix, "run_branch_mismatch"),
+        "run_branch_mismatch",
         {
           branchId: branch.branchId,
           runId: run.runId,
@@ -536,7 +535,7 @@ const validateRunInvariantsCore = (
     if (startTurnNode.schemaId !== run.schemaId) {
       throw recordUtils.persistenceError(
         "stored runs must use the schema of their start turn node",
-        errorCode(errorPrefix, "run_schema_mismatch"),
+        "run_schema_mismatch",
         {
           runId: run.runId,
           runSchemaId: run.schemaId,
@@ -587,7 +586,7 @@ const validateRunInvariantsCore = (
     if (run.status !== "running" && stagedResultsForRun !== undefined) {
       throw recordUtils.persistenceError(
         "stored terminal or paused runs must not retain staged results",
-        errorCode(errorPrefix, "run_has_terminal_staged_results"),
+        "staged_result_run_not_running",
         {
           runId: run.runId,
           stagedResultCount: stagedResultsForRun.size,
@@ -601,7 +600,7 @@ const validateRunInvariantsCore = (
     if (activeRunCount > 1) {
       throw recordUtils.persistenceError(
         "stored branches must not have more than one active run",
-        errorCode(errorPrefix, "multiple_active_runs"),
+        "multiple_active_runs",
         {
           activeRunCount,
           branchId,
@@ -620,7 +619,7 @@ const validateRunInvariantsCore = (
     if (run.status !== "running") {
       throw recordUtils.persistenceError(
         "stored staged results may only exist for running runs",
-        errorCode(errorPrefix, "staged_result_run_not_running"),
+        "staged_result_run_not_running",
         {
           runId,
           stagedResultCount: stagedResults.size,
@@ -773,7 +772,7 @@ export const createBackendInvariantStateValidation = (
       if (rootTurnNode.schemaId !== thread.schemaId) {
         throw persistenceError(
           "stored threads must use the schema of their root turn node",
-          code("thread_schema_mismatch"),
+          "thread_schema_mismatch",
           {
             rootTurnNodeHash: thread.rootTurnNodeHash,
             threadId: thread.threadId,
@@ -786,7 +785,7 @@ export const createBackendInvariantStateValidation = (
       if (rootTurnNode.previousTurnNodeHash !== null) {
         throw persistenceError(
           "stored thread roots must be genesis turn nodes",
-          code("thread_root_not_genesis"),
+          "thread_root_not_genesis",
           {
             previousTurnNodeHash: rootTurnNode.previousTurnNodeHash,
             rootTurnNodeHash: rootTurnNode.hash,
@@ -899,7 +898,7 @@ export const createBackendInvariantStateValidation = (
       if (branch.threadId !== thread.threadId) {
         throw persistenceError(
           "stored turns must reference a branch on the same thread",
-          code("turn_branch_thread_mismatch"),
+          "turn_branch_thread_mismatch",
           {
             branchId: branch.branchId,
             branchThreadId: branch.threadId,
@@ -944,7 +943,6 @@ export const createBackendInvariantStateValidation = (
       state,
       helpers,
       lineageIndex,
-      config.errorPrefix,
       recordUtils,
       turnNodeLineage
     );
@@ -1132,7 +1130,7 @@ export const createBackendInvariantStateValidation = (
    *   `<prefix>_backend_missing_turn_tree_paths`,
    *   `<prefix>_backend_turn_tree_path_count_mismatch`,
    *   `<prefix>_backend_missing_turn_tree_path`, or
-   *   `<prefix>_backend_turn_tree_manifest_path_mismatch`.
+   *   `turn_tree_manifest_path_mismatch`.
    */
   const assertTurnTreeManifestMatchesStoredPaths = (
     state: BackendState,
@@ -1197,7 +1195,7 @@ export const createBackendInvariantStateValidation = (
       if (!areManifestPathValuesEqual(manifestPathValue, storedPathValue)) {
         throw persistenceError(
           "stored turn tree paths must match the logical manifest",
-          code("turn_tree_manifest_path_mismatch"),
+          "turn_tree_manifest_path_mismatch",
           {
             path: pathDefinition.path,
             turnTreeHash: turnTree.hash,

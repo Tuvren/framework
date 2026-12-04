@@ -150,7 +150,7 @@ const createBranchHeadLateralMoveError = (
       "record.headTurnNodeHash must remain on the same thread lineage as the current branch head"
     ),
     {
-      code: "test_backend_branch_head_lateral_move",
+      code: "branch_head_lateral_move",
       details: {
         nextHeadTurnNodeHash,
         previousHeadTurnNodeHash,
@@ -394,7 +394,7 @@ const createTestBackend = (): FocusedTestBackend => {
   return backend;
 };
 
-describe("@tuvren/kernel-testkit fixtures", () => {
+describe("@tuvren/backend-testkit fixtures", () => {
   test("creates the canonical kernel test schema", () => {
     expect(createCanonicalKernelTestSchema()).toStrictEqual({
       incorporationRules: [
@@ -497,7 +497,7 @@ describe("@tuvren/kernel-testkit fixtures", () => {
       "rg",
       [
         "-n",
-        "@tuvren/kernel-testkit|createFaultInjectingBackend|FaultPlan",
+        "@tuvren/backend-testkit|createFaultInjectingBackend|FaultPlan",
         "typescript",
         "-g",
         "!**/dist/**",

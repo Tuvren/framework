@@ -38,7 +38,7 @@ import {
   createCanonicalKernelTestSchema,
   createStoredObjectRecord,
   createStoredSchemaRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
 
 import { createPostgresBackend, destroyPostgresBackend } from "../src/index.js";
 import type { PostgresBackendOptions } from "../src/index.js";

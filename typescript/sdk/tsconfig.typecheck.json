@@ -25,7 +25,7 @@
       "@tuvren/backend-shared": ["../kernel/backends/shared/src/index.ts"],
       "@tuvren/backend-sqlite": ["../kernel/backends/sqlite/src/index.ts"],
       "@tuvren/backend-postgres": ["../kernel/backends/postgres/src/index.ts"],
-      "@tuvren/kernel-testkit": ["../kernel/testkit/src/index.ts"],
+      "@tuvren/backend-testkit": ["../kernel/testkit/src/index.ts"],
       "@tuvren/framework-testkit": ["../testkit/src/index.ts"],
       "@tuvren/runtime": ["../runtime/src/index.ts"],
       "@tuvren/provider-api": ["../providers/provider-api/src/index.ts"],

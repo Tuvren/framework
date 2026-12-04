@@ -43,12 +43,6 @@ import {
   summarizePhases,
 } from "@tuvren/backend-shared/bench";
 import type { PhaseStats, TimingStats } from "@tuvren/backend-shared/bench";
-import type {
-  RuntimeBackend,
-  StoredBranch,
-  StoredThread,
-  StoredTurn,
-} from "@tuvren/kernel-protocol";
 import {
   createCanonicalKernelTestSchema,
   createCanonicalTurnTreePaths,
@@ -56,7 +50,13 @@ import {
   createStoredSchemaRecord,
   createStoredTurnNodeRecord,
   createStoredTurnTreeRecord,
-} from "@tuvren/kernel-testkit";
+} from "@tuvren/backend-testkit";
+import type {
+  RuntimeBackend,
+  StoredBranch,
+  StoredThread,
+  StoredTurn,
+} from "@tuvren/kernel-protocol";
 
 import { createSqliteBackend } from "../src/index.js";
 

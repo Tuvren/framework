@@ -115,7 +115,7 @@ const validateThreadInDatabase = async (
   if (rootTurnNode.schemaId !== thread.schemaId) {
     throw persistenceError(
       "stored threads must use the schema of their root turn node",
-      "postgres_backend_thread_schema_mismatch",
+      "thread_schema_mismatch",
       {
         rootTurnNodeHash: thread.rootTurnNodeHash,
         threadId: thread.threadId,
@@ -128,7 +128,7 @@ const validateThreadInDatabase = async (
   if (rootTurnNode.previousTurnNodeHash !== null) {
     throw persistenceError(
       "stored thread roots must be genesis turn nodes",
-      "postgres_backend_thread_root_not_genesis",
+      "thread_root_not_genesis",
       {
         previousTurnNodeHash: rootTurnNode.previousTurnNodeHash,
         rootTurnNodeHash: rootTurnNode.hash,
@@ -191,7 +191,7 @@ const validateArchiveBranchInDatabase = async (
   if (sourceBranch.threadId !== branch.threadId) {
     throw persistenceError(
       "stored branches must archive only from branches in the same thread",
-      "postgres_backend_branch_archive_thread_mismatch",
+      "branch_archive_thread_mismatch",
       {
         archivedFromBranchId: sourceBranch.branchId,
         branchId: branch.branchId,
@@ -235,7 +235,7 @@ const validateArchiveBranchInDatabase = async (
   ) {
     throw persistenceError(
       "new archive branches must preserve the pre-rollback source branch head",
-      "postgres_backend_branch_archive_head_mismatch",
+      "branch_archive_head_mismatch",
       {
         archiveHeadTurnNodeHash: branch.headTurnNodeHash,
         archivedFromBranchId: branch.archivedFromBranchId,
@@ -255,7 +255,7 @@ const validateArchiveBranchInDatabase = async (
   ) {
     throw persistenceError(
       "new archive branches must be paired with a backward move on their source branch",
-      "postgres_backend_branch_archive_without_backward_move",
+      "branch_archive_without_backward_move",
       {
         archivedFromBranchId: branch.archivedFromBranchId,
         branchId: branch.branchId,
@@ -429,7 +429,7 @@ const validateTurnInDatabase = async (
   if (branch.threadId !== thread.threadId) {
     throw persistenceError(
       "stored turns must reference a branch on the same thread",
-      "postgres_backend_turn_branch_thread_mismatch",
+      "turn_branch_thread_mismatch",
       {
         branchId: branch.branchId,
         branchThreadId: branch.threadId,
@@ -521,7 +521,7 @@ const validateRunInDatabase = async (
   if (turn.branchId !== branch.branchId) {
     throw persistenceError(
       "stored runs must reference a turn on the same branch",
-      "postgres_backend_run_branch_mismatch",
+      "run_branch_mismatch",
       {
         branchId: branch.branchId,
         runId: run.runId,
@@ -543,7 +543,7 @@ const validateRunInDatabase = async (
   if (startTurnNode.schemaId !== run.schemaId) {
     throw persistenceError(
       "stored runs must use the schema of their start turn node",
-      "postgres_backend_run_schema_mismatch",
+      "run_schema_mismatch",
       {
         runId: run.runId,
         runSchemaId: run.schemaId,
@@ -653,7 +653,7 @@ const validateStagedResultsForRunInDatabase = async (
   if (run.status !== "running" && stagedResultCount > 0) {
     throw persistenceError(
       "stored terminal or paused runs must not retain staged results",
-      "postgres_backend_run_has_terminal_staged_results",
+      "staged_result_run_not_running",
       {
         runId: run.runId,
         stagedResultCount,
@@ -689,7 +689,7 @@ const validateActiveRunsForBranchInDatabase = async (
   if (activeRuns.length > 1) {
     throw persistenceError(
       "stored branches must not have more than one active run",
-      "postgres_backend_multiple_active_runs",
+      "multiple_active_runs",
       {
         activeRunCount: activeRuns.length,
         branchId: branch.branchId,

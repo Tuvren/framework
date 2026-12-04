@@ -224,7 +224,7 @@ describe("createPostgresBackend backend-authoritative lease clock", () => {
       await rejects(
         kernel.turn.updateHead(turn.turnId, checkpoint.turnNodeHash),
         {
-          code: "postgres_backend_turn_updated_at_regressed",
+          code: "turn_updated_at_regressed",
         }
       );
       backendNow = 99;

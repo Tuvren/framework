@@ -1,8 +1,8 @@
 import { expect, test, spyOn } from "bun:test";
 
+import { createKernelTestClock } from "@tuvren/backend-testkit";
 import { decodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
-import { createKernelTestClock } from "@tuvren/kernel-testkit";
 
 import * as hostSupport from "../src/host-support.ts";
 import { createSyscallBindings } from "../src/host-syscalls.ts";

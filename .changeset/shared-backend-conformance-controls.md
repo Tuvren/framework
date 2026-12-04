@@ -1,5 +1,5 @@
 ---
-"@tuvren/kernel-testkit": minor
+"@tuvren/backend-testkit": minor
 "@tuvren/kernel-protocol": patch
 ---
 

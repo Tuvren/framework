@@ -53,7 +53,7 @@ const errorCode = (errorPrefix: string, suffix: string): string =>
  * @param baseState - The state projection loaded before the transaction,
  *   used to recognize which archive branches this transaction created.
  * @throws {TuvrenPersistenceError} The injected persistence error with code
- *   `<prefix>_backend_backward_branch_move_missing_archive` or
+ *   `backward_branch_move_missing_archive` or
  *   `<prefix>_backend_backward_branch_move_active_run_not_failed`.
  */
 const assertBackwardBranchMoveIsArchivedCore = (
@@ -87,7 +87,7 @@ const assertBackwardBranchMoveIsArchivedCore = (
   if (!archiveBranchFound) {
     throw persistenceError(
       "stored backward branch moves must preserve the abandoned head as an archive branch",
-      errorCode(errorPrefix, "backward_branch_move_missing_archive"),
+      "backward_branch_move_missing_archive",
       {
         branchId: nextBranch.branchId,
         nextHeadTurnNodeHash: nextBranch.headTurnNodeHash,
@@ -241,9 +241,9 @@ export const createBackendInvariantIntegrityAssertions = (
    * previous semantic turn, not an earlier one.
    *
    * @throws {TuvrenPersistenceError} The injected persistence error with code
-   *   `<prefix>_backend_turn_parent_required`,
+   *   `turn_parent_required`,
    *   `<prefix>_backend_turn_parent_thread_mismatch`,
-   *   `<prefix>_backend_turn_parent_start_turn_node_mismatch`, or
+   *   `turn_parent_start_turn_node_mismatch`, or
    *   `<prefix>_backend_turn_parent_not_immediate_predecessor`.
    */
   const assertTurnParentLink = (
@@ -271,7 +271,7 @@ export const createBackendInvariantIntegrityAssertions = (
 
       throw persistenceError(
         `${label} must reference the previous semantic turn when one exists`,
-        code("turn_parent_required"),
+        "turn_parent_required",
         {
           candidateParentTurnIds: candidateTurnsAtStart.map(
             (candidateTurn) => candidateTurn.turnId
@@ -299,7 +299,7 @@ export const createBackendInvariantIntegrityAssertions = (
     if (parentTurn.headTurnNodeHash !== turn.startTurnNodeHash) {
       throw persistenceError(
         `${label} must chain contiguously into record.startTurnNodeHash`,
-        code("turn_parent_start_turn_node_mismatch"),
+        "turn_parent_start_turn_node_mismatch",
         {
           parentTurnHeadTurnNodeHash: parentTurn.headTurnNodeHash,
           parentTurnId: parentTurn.turnId,

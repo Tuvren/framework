@@ -23,6 +23,16 @@
 import { describe, expect, test } from "bun:test";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
+import {
+  createHashFromIndex,
+  createHashSequence,
+  createCanonicalKernelTestSchema as createSchema,
+  createStoredObjectRecord as createStoredObject,
+  createStoredOrderedPathChunkRecord as createStoredOrderedPathChunk,
+  createStoredSchemaRecord as createStoredSchema,
+  createStoredTurnNodeRecord as createStoredTurnNode,
+  createStoredTurnTreeRecord as createStoredTurnTree,
+} from "@tuvren/backend-testkit";
 import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import type {
   RuntimeBackendTx as KrakenBackendTx,
@@ -41,16 +51,6 @@ import type {
   TurnTreeManifest,
   TurnTreeSchema,
 } from "@tuvren/kernel-protocol";
-import {
-  createHashFromIndex,
-  createHashSequence,
-  createCanonicalKernelTestSchema as createSchema,
-  createStoredObjectRecord as createStoredObject,
-  createStoredOrderedPathChunkRecord as createStoredOrderedPathChunk,
-  createStoredSchemaRecord as createStoredSchema,
-  createStoredTurnNodeRecord as createStoredTurnNode,
-  createStoredTurnTreeRecord as createStoredTurnTree,
-} from "@tuvren/kernel-testkit";
 
 import {
   createCanonicalTurnTreePaths,

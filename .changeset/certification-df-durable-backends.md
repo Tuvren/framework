@@ -1,6 +1,6 @@
 ---
 "@tuvren/kernel-protocol": patch
-"@tuvren/kernel-testkit": patch
+"@tuvren/backend-testkit": patch
 "@tuvren/backend-sqlite": patch
 "@tuvren/backend-postgres": patch
 ---

@@ -41,7 +41,7 @@ const PORTABLE_PACKAGE_SURFACES: readonly PortablePackageSurface[] = [
   },
   {
     classification: "Bun-and-Node validated",
-    packageName: "@tuvren/kernel-testkit",
+    packageName: "@tuvren/backend-testkit",
     packageRoot: "typescript/kernel/testkit",
   },
   {

@@ -69,8 +69,19 @@
           }
         },
         "errors": {
+          "description": "Codes declared for kind: error operation envelopes.",
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "invariantRejections": {
+          "description": "Backend invariant identifiers reported in the result observation for this operation. This field does not declare operation error envelopes.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"
+          },
           "uniqueItems": true
         },
         "handles": {
