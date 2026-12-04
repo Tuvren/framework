@@ -2046,7 +2046,8 @@
       },
       "profiles": ["kernel.memory"],
       "designatedAssertions": [
-        "kernel.syscall.round-trip.same-instance.turn.4.resultField"
+        "kernel.syscall.round-trip.same-instance.turn.4.resultField",
+        "kernel.syscall.round-trip.same-instance.turn.5.resultField"
       ]
     },
     {
@@ -2187,7 +2188,8 @@
       },
       "profiles": ["kernel.persistent-reopen"],
       "designatedAssertions": [
-        "kernel.syscall.round-trip.reopen.turn.4.resultField"
+        "kernel.syscall.round-trip.reopen.turn.4.resultField",
+        "kernel.syscall.round-trip.reopen.turn.5.resultField"
       ]
     },
     {

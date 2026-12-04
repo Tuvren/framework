@@ -796,6 +796,18 @@
           }
         },
         {
+          "stepId": "writeAnnotationUnlinked",
+          "operation": "kernel.backend.observeAnnotations.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.annotationUnlinked"
+            }
+          }
+        },
+        {
           "stepId": "writeSettled",
           "operation": "kernel.backend.stagedResults.set",
           "arguments": {
@@ -951,6 +963,30 @@
           }
         },
         {
+          "stepId": "root-node",
+          "operation": "kernel.backend.turnNodes.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "hash": {
+              "$ref": "fixture.input.rootNode.hash"
+            }
+          }
+        },
+        {
+          "stepId": "parent-turn",
+          "operation": "kernel.backend.turns.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.read"
+            },
+            "turnId": {
+              "$ref": "fixture.input.parentTurn.turnId"
+            }
+          }
+        },
+        {
           "stepId": "settled",
           "operation": "kernel.backend.stagedResults.get",
           "arguments": {
@@ -1021,6 +1057,16 @@
           "kind": "resultField",
           "field": "$.trace.settled.result",
           "equalsPath": "$.fixture.expected.settled"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parent-turn.result",
+          "equalsPath": "$.fixture.expected.parentTurn"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.root-node.result",
+          "equalsPath": "$.fixture.expected.rootNode"
         }
       ],
       "evidence": ["trace.record.result"]

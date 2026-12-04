@@ -5,13 +5,18 @@ import {
   getChildren,
   isIdentifier,
   isInterfaceDeclaration,
+  isLiteralTypeNode,
   isPropertySignatureDeclaration,
   isTypeAliasDeclaration,
   isTypeReferenceNode,
   isUnionTypeNode,
   SyntaxKind,
 } from "typescript/ast";
-import type { InterfaceDeclaration, SourceFile } from "typescript/ast";
+import type {
+  InterfaceDeclaration,
+  SourceFile,
+  TypeNode,
+} from "typescript/ast";
 import { API } from "typescript/async";
 
 import { controls } from "../../../spec/conformance/kernel/negative-controls.json";
@@ -29,22 +34,21 @@ const TYPES = "typescript/kernel/protocol/src/lib/kernel-types.ts";
 const SHA256_HEX = /^[a-f0-9]{64}$/u;
 const RESULT_PATH = /^\$\.(?:result\.)?trace\.([^.]+)\.result(?:\.|$)/u;
 
+type Presence = "present" | "absent" | "null";
+
 interface PhaseCoverage {
-  readonly sameInstance: string;
-  readonly reopen: string;
+  readonly sameInstance: string | readonly string[];
+  readonly reopen: string | readonly string[];
 }
 
-interface FieldCoverage {
-  readonly present?: PhaseCoverage;
-  readonly absent?: PhaseCoverage;
-}
+type FieldCoverage = Partial<Record<Presence, PhaseCoverage>>;
 
 interface ValueExemption {
   readonly field: string;
   readonly phase: keyof PhaseCoverage;
   readonly reason: string;
   readonly record: string;
-  readonly rule: "default" | "sibling";
+  readonly rule: "default" | "sibling" | "clock";
 }
 
 interface Observation {
@@ -97,6 +101,41 @@ const isDefaultValue = (value: unknown, property: string): boolean => {
   }
   return property === "mediaType" && value === DEFAULT_MEDIA_TYPE;
 };
+
+const isNullCitation = (value: unknown): boolean => value === null;
+
+const aliasesOf = (
+  coverage: FieldCoverage | undefined,
+  presence: Presence,
+  phase: keyof PhaseCoverage
+): readonly string[] => {
+  const cited = coverage?.[presence]?.[phase];
+  return cited === undefined ? [] : [cited].flat();
+};
+
+const missingCases = (
+  cases: readonly Presence[],
+  coverage: FieldCoverage | undefined
+): readonly string[] =>
+  cases.flatMap((presence) =>
+    (["sameInstance", "reopen"] as const)
+      .filter((phase) => aliasesOf(coverage, presence, phase).length === 0)
+      .map((phase) => `${presence}.${phase}`)
+  );
+
+const isTimestampProperty = (property: string): boolean =>
+  property === "timestamp" || property.endsWith("AtMs");
+
+const clockInForce = (
+  check: ConformancePlanCheck,
+  readIndex: number
+): unknown =>
+  check.steps
+    ?.slice(0, readIndex)
+    .findLast(
+      (step) =>
+        step.action === "setClock" && step.arguments.domain === "backend"
+    )?.arguments.nowMs;
 
 const isComparableScalar = (value: unknown): boolean =>
   isPlainObject(value)
@@ -152,12 +191,20 @@ const exported = (node: InterfaceDeclaration): boolean =>
     (modifier) => modifier.kind === SyntaxKind.ExportKeyword
   ) ?? false;
 
+const admitsNull = (type: TypeNode): boolean =>
+  isUnionTypeNode(type) &&
+  type.types.some(
+    (variant) =>
+      isLiteralTypeNode(variant) &&
+      variant.literal.kind === SyntaxKind.NullKeyword
+  );
+
 const fieldCases = (
   declaration: InterfaceDeclaration,
   interfaces: ReadonlyMap<string, InterfaceDeclaration>,
   source: SourceFile
-): Map<string, readonly ("present" | "absent")[]> => {
-  const fields = new Map<string, readonly ("present" | "absent")[]>();
+): Map<string, readonly Presence[]> => {
+  const fields = new Map<string, readonly Presence[]>();
   for (const clause of declaration.heritageClauses ?? []) {
     for (const base of clause.types) {
       const baseName = getChildren(base, source).find(isIdentifier);
@@ -185,10 +232,14 @@ const fieldCases = (
     if (member.type.kind === SyntaxKind.NeverKeyword) {
       fields.set(member.name.text, ["absent"]);
     } else {
-      fields.set(
-        member.name.text,
-        optional ? ["present", "absent"] : ["present"]
-      );
+      const cases: Presence[] = ["present"];
+      if (optional) {
+        cases.push("absent");
+      }
+      if (admitsNull(member.type)) {
+        cases.push("null");
+      }
+      fields.set(member.name.text, cases);
     }
   }
   return fields;
@@ -330,10 +381,20 @@ const assertDistinctValue = (
     readonly used: Set<ValueExemption>;
     readonly value: unknown;
     readonly expected: unknown;
+    readonly clock: unknown;
   }
 ): void => {
-  const { field, kind, phase, problems, property, used, value, expected } =
-    context;
+  const {
+    clock,
+    expected,
+    field,
+    kind,
+    phase,
+    problems,
+    property,
+    used,
+    value,
+  } = context;
   const label = `${kind}.${field} ${phase} (${observation.assertionId})`;
   const defaulted = isDefaultValue(value, property);
   const defaultExemption = exemptionFor(kind, field, phase, "default");
@@ -342,6 +403,20 @@ const assertDistinctValue = (
   }
   if (defaulted && defaultExemption === undefined) {
     problems.push(`${label} cites a default value ${JSON.stringify(value)}`);
+  }
+
+  const clockExemption = exemptionFor(kind, field, phase, "clock");
+  if (clockExemption !== undefined) {
+    used.add(clockExemption);
+  }
+  if (
+    isTimestampProperty(property) &&
+    value === clock &&
+    clockExemption === undefined
+  ) {
+    problems.push(
+      `${label} equals the plan clock ${String(clock)} at its read`
+    );
   }
 
   const siblings = equalSiblings(
@@ -362,7 +437,7 @@ const assertFieldObservation = (
   observation: Observation,
   phase: keyof PhaseCoverage,
   slot: { readonly kind: string; readonly field: string },
-  presence: "present" | "absent",
+  presence: Presence,
   used: Set<ValueExemption>,
   problems: string[]
 ): void => {
@@ -388,6 +463,7 @@ const assertFieldObservation = (
     observation.assertionId
   ).toBe(observation.seam === "spi");
 
+  const clock = clockInForce(check, readIndex);
   const expected = readExpected(citation, index);
   if (assertion.kind === "digest") {
     const anchor = Number(observation.literalAnchor) - 1;
@@ -406,12 +482,17 @@ const assertFieldObservation = (
   expect(assertion.kind).toBe("resultField");
   expect(expected, observation.assertionId).toBeDefined();
   if (observation.shape === "projection") {
-    expect(presence, observation.assertionId).toBe("present");
+    expect(presence, observation.assertionId).not.toBe("absent");
     expect(observation.property, observation.assertionId).toBeDefined();
     expect(observation.property, observation.assertionId).toBe(
       assertedProperty(assertion)
     );
+    if (presence === "null") {
+      expect(isNullCitation(expected), observation.assertionId).toBe(true);
+      return;
+    }
     assertDistinctValue(citation, observation, {
+      clock,
       expected,
       field,
       kind,
@@ -429,10 +510,18 @@ const assertFieldObservation = (
   const relative = [observation.recordPath, property].filter(Boolean).join(".");
   const value = readPath(expected, `$.${relative}`);
   expect(value !== undefined, `${observation.assertionId} ${relative}`).toBe(
-    presence === "present"
+    presence !== "absent"
   );
+  if (presence === "null") {
+    expect(
+      isNullCitation(value),
+      `${observation.assertionId} ${relative}`
+    ).toBe(true);
+    return;
+  }
   if (presence === "present") {
     assertDistinctValue(citation, observation, {
+      clock,
       expected,
       field,
       kind,
@@ -470,35 +559,32 @@ test("the persisted field map covers every declared field and every possible pre
         Object.keys(coverage ?? {}).toSorted(),
         `${kind}.${field}`
       ).toEqual(cases.toSorted());
+      expect(missingCases(cases, coverage), `${kind}.${field}`).toEqual([]);
       for (const presence of cases) {
         for (const phase of ["sameInstance", "reopen"] as const) {
-          const alias = coverage?.[presence]?.[phase];
-          const observation =
-            alias === undefined ? undefined : observations[alias];
-          const citation =
-            observation === undefined
-              ? undefined
-              : assertions.get(observation.assertionId);
-          if (
-            alias === undefined ||
-            citation === undefined ||
-            observation === undefined
-          ) {
-            throw new Error(
-              [kind, field, presence, phase].join(".") +
-                " has no cited assertion"
+          for (const alias of aliasesOf(coverage, presence, phase)) {
+            const observation = observations[alias];
+            const citation =
+              observation === undefined
+                ? undefined
+                : assertions.get(observation.assertionId);
+            if (citation === undefined || observation === undefined) {
+              throw new Error(
+                [kind, field, presence, phase].join(".") +
+                  " has no cited assertion"
+              );
+            }
+            used.add(alias);
+            assertFieldObservation(
+              citation,
+              observation,
+              phase,
+              { field, kind },
+              presence,
+              usedExemptions,
+              problems
             );
           }
-          used.add(alias);
-          assertFieldObservation(
-            citation,
-            observation,
-            phase,
-            { field, kind },
-            presence,
-            usedExemptions,
-            problems
-          );
         }
       }
     }
@@ -629,4 +715,42 @@ test("a projection citation must name the field its assertion pins", () => {
       path: "$.result.trace.record.result",
     })
   ).toBe("bytes");
+});
+
+test("a nullable field must cite a non-default value and a null value in each phase", () => {
+  const phases = { reopen: "b", sameInstance: "a" };
+  expect(missingCases(["present", "null"], { present: phases })).toEqual([
+    "null.sameInstance",
+    "null.reopen",
+  ]);
+  expect(
+    missingCases(["present", "null"], {
+      null: { reopen: [], sameInstance: "a" },
+      present: phases,
+    })
+  ).toEqual(["null.reopen"]);
+  expect(
+    missingCases(["present", "null"], { null: phases, present: phases })
+  ).toEqual([]);
+  expect(isNullCitation(null)).toBe(true);
+  for (const value of ["", 0, "persist_turn", undefined, [], { $bytes: "" }]) {
+    expect(isNullCitation(value), JSON.stringify(value)).toBe(false);
+  }
+});
+
+test("a cited timestamp may not equal the plan clock in force at its read", () => {
+  const check = {
+    steps: [
+      { action: "setClock", arguments: { domain: "backend", nowMs: 500 } },
+      { action: "setClock", arguments: { domain: "worker", nowMs: 700 } },
+      { action: "setClock", arguments: { domain: "backend", nowMs: 650 } },
+      { operation: "kernel.thread.get", arguments: {} },
+    ],
+  } as unknown as ConformancePlanCheck;
+  expect(clockInForce(check, 3)).toBe(650);
+  expect(clockInForce(check, 2)).toBe(500);
+  expect(clockInForce(check, 0)).toBeUndefined();
+  expect(isTimestampProperty("createdAtMs")).toBe(true);
+  expect(isTimestampProperty("timestamp")).toBe(true);
+  expect(isTimestampProperty("threadId")).toBe(false);
 });

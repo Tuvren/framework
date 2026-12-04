@@ -102,6 +102,10 @@
         "present": {
           "sameInstance": "singleHash",
           "reopen": "singleHashReopened"
+        },
+        "null": {
+          "sameInstance": "singleHashNull",
+          "reopen": "singleHashNullReopened"
         }
       },
       "orderedChunkListCbor": {
@@ -272,12 +276,20 @@
         "present": {
           "sameInstance": "linkedNode",
           "reopen": "nodeReopened"
+        },
+        "null": {
+          "sameInstance": "rootNodePreviousNull",
+          "reopen": "rootNodePreviousNullReopened"
         }
       },
       "eventHash": {
         "present": {
           "sameInstance": "nodeEvent",
           "reopen": "nodeEventReopened"
+        },
+        "null": {
+          "sameInstance": "nodeEventNull",
+          "reopen": "nodeEventNullReopened"
         }
       },
       "schemaId": {
@@ -328,6 +340,10 @@
         "present": {
           "sameInstance": "annotation",
           "reopen": "annotationReopened"
+        },
+        "null": {
+          "sameInstance": "annotationUnlinked",
+          "reopen": "annotationUnlinkedReopened"
         }
       }
     },
@@ -446,6 +462,10 @@
         "present": {
           "sameInstance": "turnParent",
           "reopen": "turnParentReopened"
+        },
+        "null": {
+          "sameInstance": ["turnParentNull", "turnParentNullSpi"],
+          "reopen": ["turnParentNullReopened", "turnParentNullSpiReopened"]
         }
       }
     },
@@ -1518,6 +1538,116 @@
       "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
       "seam": "spi",
       "shape": "record"
+    },
+    "turnParentNull": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.turn.5.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.turn",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection",
+      "property": "parentTurnId"
+    },
+    "turnParentNullReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.turn.5.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.turn",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.invent-parent-turn",
+      "seam": "syscall",
+      "shape": "projection",
+      "property": "parentTurnId"
+    },
+    "turnParentNullSpi": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.11.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "seam": "spi",
+      "shape": "record",
+      "property": "parentTurnId"
+    },
+    "turnParentNullSpiReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.11.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record",
+      "property": "parentTurnId"
+    },
+    "nodeEventNull": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.node.5.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.node",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection",
+      "property": "eventHash"
+    },
+    "nodeEventNullReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.node.5.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.node",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.drop-node-event",
+      "seam": "syscall",
+      "shape": "projection",
+      "property": "eventHash"
+    },
+    "rootNodePreviousNull": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.12.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "seam": "spi",
+      "shape": "record",
+      "property": "previousTurnNodeHash"
+    },
+    "rootNodePreviousNullReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.12.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record",
+      "property": "previousTurnNodeHash"
+    },
+    "singleHashNull": {
+      "assertionId": "kernel.syscall.round-trip.same-instance.ordered-path.4.resultField",
+      "claimId": "kernel.syscall.round-trip.same-instance.ordered-path",
+      "profileId": "kernel.memory",
+      "mutantId": "kernel.round-trip.rotate-manifest-segments",
+      "seam": "syscall",
+      "shape": "projection",
+      "property": "single"
+    },
+    "singleHashNullReopened": {
+      "assertionId": "kernel.syscall.round-trip.reopen.ordered-path.4.resultField",
+      "claimId": "kernel.syscall.round-trip.reopen.ordered-path",
+      "profileId": "kernel.persistent-reopen",
+      "mutantId": "kernel.round-trip.reopen.rotate-manifest-segments",
+      "seam": "syscall",
+      "shape": "projection",
+      "property": "single"
+    },
+    "annotationUnlinked": {
+      "assertionId": "kernel.backend-spi.round-trip.same-instance.record-metadata.9.resultField",
+      "claimId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
+      "profileId": "kernel.backend-spi",
+      "mutantId": "kernel.backend-spi.round-trip.default-object-media-type",
+      "seam": "spi",
+      "shape": "record",
+      "property": "turnNodeHash",
+      "recordPath": "1"
+    },
+    "annotationUnlinkedReopened": {
+      "assertionId": "kernel.backend-spi.round-trip.reopen.record-metadata.9.resultField",
+      "claimId": "kernel.backend-spi.round-trip.reopen.record-metadata",
+      "profileId": "kernel.backend-spi.persistent-reopen",
+      "mutantId": "kernel.backend-spi.round-trip.reopen.replace-object-media-type",
+      "seam": "spi",
+      "shape": "record",
+      "property": "turnNodeHash",
+      "recordPath": "1"
     }
   },
   "valueExemptions": []

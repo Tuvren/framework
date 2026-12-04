@@ -241,6 +241,32 @@
             "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3",
             "path": "single"
           }
+        },
+        {
+          "stepId": "createSparse",
+          "operation": "kernel.tree.create",
+          "arguments": {
+            "schemaId": "persist_schema",
+            "changes": {
+              "$ref": "fixture.input.sparseChanges"
+            }
+          },
+          "capture": [
+            {
+              "name": "sparse",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "sparsePath",
+          "operation": "kernel.tree.resolve",
+          "arguments": {
+            "treeHash": {
+              "$ref": "capture.sparse"
+            },
+            "path": "single"
+          }
         }
       ],
       "assertions": [
@@ -258,6 +284,11 @@
           "kind": "resultField",
           "field": "$.trace.singlePath.result",
           "equalsPath": "$.fixture.expected.single"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.sparsePath.result",
+          "equalsPath": "$.fixture.expected.sparse.single"
         }
       ],
       "evidence": ["trace.record.result"]
@@ -604,6 +635,13 @@
           "arguments": {
             "turnId": "persist_child"
           }
+        },
+        {
+          "stepId": "parentless",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": "persist_turn"
+          }
         }
       ],
       "assertions": [
@@ -626,6 +664,11 @@
           "kind": "resultField",
           "field": "$.trace.record.result.parentTurnId",
           "equalsPath": "$.fixture.expected.turn.parentTurnId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parentless.result.parentTurnId",
+          "equalsPath": "$.fixture.expected.parentless.parentTurnId"
         }
       ],
       "evidence": ["trace.record.result"]
@@ -770,6 +813,29 @@
           ]
         },
         {
+          "stepId": "beginSecond",
+          "operation": "kernel.run.beginStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "second"
+          }
+        },
+        {
+          "stepId": "checkpointSecond",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "persist_run",
+            "stepId": "second",
+            "treeHash": "d4d4ab494d9b867610da9a9b83f0d6093c2fe3320534f096ead1537cd56c8ac3"
+          },
+          "capture": [
+            {
+              "name": "bare",
+              "path": "result.turnNodeHash"
+            }
+          ]
+        },
+        {
           "stepId": "reopen",
           "operation": "kernel.process.restart",
           "arguments": {},
@@ -787,6 +853,15 @@
           "arguments": {
             "hash": {
               "$ref": "capture.node"
+            }
+          }
+        },
+        {
+          "stepId": "bareRecord",
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.bare"
             }
           }
         }
@@ -811,6 +886,11 @@
           "kind": "resultField",
           "field": "$.trace.record.result.consumedStagedResults",
           "equalsPath": "$.fixture.expected.node.consumedStagedResults"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.bareRecord.result.eventHash",
+          "equalsPath": "$.fixture.expected.bareNode.eventHash"
         }
       ],
       "evidence": ["trace.record.result"]
@@ -948,6 +1028,24 @@
           "operation": "kernel.instance.open",
           "arguments": {},
           "action": "openInstance"
+        },
+        {
+          "stepId": "readClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 650
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "readWorkerClock",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 650
+          },
+          "action": "setClock"
         },
         {
           "stepId": "record",

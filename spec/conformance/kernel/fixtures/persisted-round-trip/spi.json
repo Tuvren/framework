@@ -275,6 +275,15 @@
       "runId": "run_spi",
       "status": "completed",
       "taskId": "task_settled"
+    },
+    "annotationUnlinked": {
+      "annotationCbor": {
+        "$bytes": "a1646e6f746568756e6c696e6b6564"
+      },
+      "annotationHash": "656565d3ccbeb0febc255ccc4014411c711149caac77760032e6deb6e69ed2ca",
+      "createdAtMs": 113,
+      "runId": "run_spi",
+      "turnNodeHash": null
     }
   },
   "expected": {
@@ -356,6 +365,15 @@
         "createdAtMs": 110,
         "runId": "run_spi",
         "turnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b"
+      },
+      {
+        "annotationCbor": {
+          "$bytes": "a1646e6f746568756e6c696e6b6564"
+        },
+        "annotationHash": "656565d3ccbeb0febc255ccc4014411c711149caac77760032e6deb6e69ed2ca",
+        "createdAtMs": 113,
+        "runId": "run_spi",
+        "turnNodeHash": null
       }
     ],
     "single": {
@@ -450,6 +468,27 @@
       "runId": "run_spi",
       "status": "completed",
       "taskId": "task_settled"
+    },
+    "rootNode": {
+      "consumedStagedResultsCbor": {
+        "$bytes": "80"
+      },
+      "createdAtMs": 104,
+      "eventHash": null,
+      "hash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
+      "previousTurnNodeHash": null,
+      "schemaId": "schema_spi",
+      "turnTreeHash": "61551341d2b41c139c1a9d01f19b27036bf61d301b59b170e12fe7587e8c5c4f"
+    },
+    "parentTurn": {
+      "branchId": "branch_spi",
+      "createdAtMs": 107,
+      "headTurnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
+      "parentTurnId": null,
+      "startTurnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
+      "threadId": "thread_spi",
+      "turnId": "turn_spi_parent",
+      "updatedAtMs": 107
     }
   }
 }

@@ -74,6 +74,15 @@
           "ea12be13d864287b9f033331e61045312d7f190a24b231282f71b2d2863a02f4"
         ]
       ]
+    },
+    "sparseChanges": {
+      "$map": [
+        [
+          "messages",
+          ["ea12be13d864287b9f033331e61045312d7f190a24b231282f71b2d2863a02f4"]
+        ],
+        ["single", null]
+      ]
     }
   },
   "expected": {
@@ -262,6 +271,16 @@
         "deterministic": false,
         "sideEffects": false
       }
-    ]
+    ],
+    "parentless": {
+      "turnId": "persist_turn",
+      "parentTurnId": null
+    },
+    "bareNode": {
+      "eventHash": null
+    },
+    "sparse": {
+      "single": null
+    }
   }
 }
