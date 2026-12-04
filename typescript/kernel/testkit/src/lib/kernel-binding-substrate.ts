@@ -227,21 +227,80 @@ export const deriveKernelSubstrateProfiles = (
   ];
 };
 
+interface ProfileRequirement {
+  readonly capabilities?: readonly string[];
+  readonly durable?: true;
+  readonly processBoundary?: true;
+  readonly sharedBackend?: true;
+}
+
+const PROFILE_REQUIREMENTS: Readonly<Record<string, ProfileRequirement>> = {
+  "kernel.memory": {},
+  "kernel.persistent-reopen": { durable: true },
+  [BACKEND_SPI_CAPABILITY]: { capabilities: [BACKEND_SPI_CAPABILITY] },
+  [BACKEND_SPI_REOPEN]: {
+    capabilities: [BACKEND_SPI_CAPABILITY, DURABLE_PERSISTENCE],
+    durable: true,
+  },
+  "kernel.process-crash": { durable: true, processBoundary: true },
+  "kernel.shared-backend": { durable: true, sharedBackend: true },
+  ...Object.fromEntries(
+    optionalSpiProfiles.map(({ capability, profileId }) => [
+      profileId,
+      { capabilities: [BACKEND_SPI_CAPABILITY, capability] },
+    ])
+  ),
+};
+
+const describeUnmetRequirement = (
+  requirement: ProfileRequirement,
+  config: KernelConformanceBindingConfig,
+  capabilities: readonly string[]
+): string | undefined => {
+  if (
+    requirement.durable === true &&
+    config.substrate.durability !== "durable"
+  ) {
+    return "a durable substrate";
+  }
+  const missing = (requirement.capabilities ?? []).find(
+    (capability) => !capabilities.includes(capability)
+  );
+  if (missing !== undefined) {
+    return `the ${missing} capability`;
+  }
+  if (requirement.processBoundary === true && !supportsProcessCrash(config)) {
+    return "a killable process boundary";
+  }
+  if (requirement.sharedBackend === true && !supportsSharedBackend(config)) {
+    return "a server-clock reader, concurrent attachment, and the clock.backend-server capability";
+  }
+  return undefined;
+};
+
 export const validateKernelConformanceBindingConfig = (
   config: KernelConformanceBindingConfig
 ): void => {
   const capabilities = resolveKernelBindingCapabilities(config);
   const profiles = config.profiles ?? deriveKernelSubstrateProfiles(config);
   const hasSpi = capabilities.includes(BACKEND_SPI_CAPABILITY);
-  for (const { capability, profileId } of optionalSpiProfiles) {
-    const advertised = capabilities.includes(capability);
-    if (profiles.includes(profileId) && (!hasSpi || !advertised)) {
+  for (const profile of profiles) {
+    const requirement = Object.hasOwn(PROFILE_REQUIREMENTS, profile)
+      ? PROFILE_REQUIREMENTS[profile]
+      : undefined;
+    if (requirement === undefined) {
       throw new KernelBindingConfigurationError(
-        `${profileId} requires ${BACKEND_SPI_CAPABILITY} and ${capability}`
+        `${profile} is not a profile this binding can advertise`
       );
     }
+    const unmet = describeUnmetRequirement(requirement, config, capabilities);
+    if (unmet !== undefined) {
+      throw new KernelBindingConfigurationError(`${profile} requires ${unmet}`);
+    }
+  }
+  for (const { capability, profileId } of optionalSpiProfiles) {
     if (
-      advertised &&
+      capabilities.includes(capability) &&
       (!config.substrate.capabilities.includes(capability) ||
         (profileId === capability && !hasSpi))
     ) {
@@ -250,14 +309,6 @@ export const validateKernelConformanceBindingConfig = (
       );
     }
   }
-  if (
-    profiles.includes(BACKEND_SPI_REOPEN) &&
-    !supportsBackendSpiReopen(config, capabilities)
-  ) {
-    throw new KernelBindingConfigurationError(
-      `${BACKEND_SPI_REOPEN} requires ${BACKEND_SPI_CAPABILITY} and ${DURABLE_PERSISTENCE} on a durable substrate`
-    );
-  }
   const claimsServerClock =
     capabilities.includes("clock.backend-server") ||
     profiles.includes("kernel.shared-backend");
@@ -265,22 +316,6 @@ export const validateKernelConformanceBindingConfig = (
   if (claimsServerClock && config.substrate.readServerClockMs === undefined) {
     throw new KernelBindingConfigurationError(
       "clock.backend-server and kernel.shared-backend require a substrate server-clock reader"
-    );
-  }
-  if (
-    profiles.includes("kernel.process-crash") &&
-    !supportsProcessCrash(config)
-  ) {
-    throw new KernelBindingConfigurationError(
-      "kernel.process-crash requires a killable process boundary"
-    );
-  }
-  if (
-    profiles.includes("kernel.shared-backend") &&
-    !supportsSharedBackend(config)
-  ) {
-    throw new KernelBindingConfigurationError(
-      "kernel.shared-backend requires a server-clock reader, concurrent attachment, and the clock.backend-server capability"
     );
   }
 };

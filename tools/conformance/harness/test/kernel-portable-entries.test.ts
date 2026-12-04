@@ -35,6 +35,7 @@ const BUNDLED_BUN_SPECIFIER_PATTERN =
 // third-party allowance is the only free host global tolerated in the bundle.
 const EXPIRING_CBOR_BUFFER_SECTION = "cbor-x/decode.js";
 const FORBIDDEN_GLOBALS = [
+  "Bun",
   "process",
   "Buffer",
   "setImmediate",
@@ -52,6 +53,10 @@ const forbiddenGlobalDefines = Object.fromEntries(
   FORBIDDEN_GLOBALS.map((name) => [name, `${FORBIDDEN_GLOBAL_PREFIX}${name}__`])
 );
 
+// Bun.build offers the "browser", "bun", and "node" targets. The check bundles
+// for "browser", which resolves package exports with browser conditions and
+// stands in for a host-free runtime; it does not prove resolution under any
+// other condition set.
 const checkPortableBundle = async (
   entrypoints: readonly string[]
 ): Promise<string[]> => {
@@ -125,6 +130,8 @@ const forbiddenProbes: Record<string, string> = {
   buffer: "export const v = Buffer.from([1]);",
   builtinSubpath:
     'import { readFile } from "fs/promises";\nexport const v = readFile;',
+  bunGlobal: 'export const v = Bun.file("x");',
+  bunGlobalTypeof: "export const v = typeof Bun;",
   bunBare: 'import * as bun from "bun";\nexport const v = bun;',
   bunScheme:
     'import { Database } from "bun:sqlite";\nexport const v = Database;',
@@ -139,14 +146,14 @@ const forbiddenProbes: Record<string, string> = {
   setImmediate: "export const v = setImmediate(() => {});",
 };
 const permittedProbe = [
-  "const holder = { process: 1, Buffer: 2, require: 3, __dirname: 4 };",
-  "export const property = holder.process + holder.Buffer + holder.require + holder.__dirname;",
-  "// process Buffer setImmediate __filename require(x)",
+  "const holder = { Bun: 0, process: 1, Buffer: 2, require: 3, __dirname: 4 };",
+  "export const property = holder.Bun + holder.process + holder.Buffer + holder.require + holder.__dirname;",
+  "// Bun process Buffer setImmediate __filename require(x)",
   'export const text = "process Buffer setImmediate __dirname require(x) from crypto";',
   "export const shadowed = (process: number): number => process + 1;",
 ].join("\n");
 
-test("kernel portable package entries bundle without node or bun specifiers", async () => {
+test("kernel portable package entries bundle for the browser target without node or bun specifiers or host globals", async () => {
   expect(
     await checkPortableBundle(entries.map((entry) => `./${entry}`))
   ).toEqual([]);

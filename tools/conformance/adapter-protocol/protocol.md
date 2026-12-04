@@ -91,6 +91,8 @@ If cancellation prevents entry into the native syscall, every await returns a JS
 
 The TypeScript and Rust stdio hosts preserve arrival order for `dispatch`, `createInstance`, `events`, `inspectState`, `setClock`, `armFault`, `destroyInstance`, and `shutdown`. Started operations and their awaits remain concurrent. A destroy or shutdown request waiting on blocking work has a 1000 ms deadline and returns the protocol error `adapter_instance_busy` if that work remains active. The TypeScript kernel bridge also tracks dispatches, closes owned barriers during destruction, and waits up to 1000 ms for in-flight work before cleanup. It refuses cleanup on expiry, so the backend remains available to active work. The host's `isLosslessRequest(method, params)` callback identifies catalogued frames; negative-zero rejection during serialization applies only to those frames.
 
+A binding that exposes backend transaction handles reports a second open, an unknown or finished handle, and an instance operation attempted while a handle is open as the protocol error `backend_transaction_state`. This outcome is not an `OperationOutcome` or `$.result.error`.
+
 Malformed responses with a parseable numeric request ID reject only that pending request. Lossless frame validation uses that request's mode. Uncorrelatable malformed frames fail the session and reject later requests explicitly.
 
 Adapter stdout must contain protocol frames only. Diagnostics belong on stderr

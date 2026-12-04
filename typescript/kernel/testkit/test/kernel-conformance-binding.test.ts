@@ -178,3 +178,63 @@ test("advertises the backend SPI profile by default", () => {
     "kernel.memory",
   ]);
 });
+
+test("rejects every explicit profile the substrate cannot back", () => {
+  const unbacked: [string, Partial<KernelConformanceBindingConfig>][] = [
+    ["kernel.persistent-reopen", { substrate: substrate([]) }],
+    [
+      "kernel.backend-spi.persistent-reopen",
+      { substrate: substrate(["kernel.persistence.durable"]) },
+    ],
+    [
+      "kernel.backend-spi.persistent-reopen",
+      { substrate: durableSubstrate({ capabilities: [] }) },
+    ],
+    ["kernel.process-crash", { substrate: substrate([]) }],
+    [
+      "kernel.shared-backend",
+      {
+        substrate: substrate(
+          ["clock.backend-server"],
+          async () => await Promise.resolve(1)
+        ),
+      },
+    ],
+    ["kernel.backend-spi", { capabilities: [], substrate: substrate([]) }],
+    ["kernel.unknown-profile", { substrate: substrate([]) }],
+  ];
+  for (const [profile, config] of unbacked) {
+    expect(() =>
+      createKernelConformanceBinding({
+        createKernel,
+        profiles: [profile],
+        substrate: substrate([]),
+        ...config,
+      })
+    ).toThrow(KernelBindingConfigurationError);
+  }
+});
+
+test("accepts explicit profiles the substrate backs", () => {
+  const candidate = durableSubstrate({
+    capabilities: [
+      "clock.backend-server",
+      "kernel.backend-spi",
+      "kernel.persistence.durable",
+    ],
+  });
+  expect(
+    profilesFor({
+      processBoundary: { kind: "supervised" },
+      profiles: [
+        "kernel.memory",
+        "kernel.persistent-reopen",
+        "kernel.backend-spi",
+        "kernel.backend-spi.persistent-reopen",
+        "kernel.process-crash",
+        "kernel.shared-backend",
+      ],
+      substrate: candidate,
+    })
+  ).toHaveLength(6);
+});

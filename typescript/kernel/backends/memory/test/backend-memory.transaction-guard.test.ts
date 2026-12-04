@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { setTimeout as delay } from "node:timers/promises";
 
 import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
 import {
@@ -174,4 +175,103 @@ test("a released barrier participant still rejects synchronous-prefix nesting wh
   );
   expect(persisted?.hash).toBe(record.hash);
   control.close();
+});
+
+const expire = async (deadlineMs: number): Promise<"timed out"> => {
+  await delay(deadlineMs);
+  return "timed out";
+};
+
+const withinDeadline = async <T>(
+  pending: Promise<T>,
+  deadlineMs = 500
+): Promise<T | "timed out"> =>
+  await Promise.race([pending, expire(deadlineMs)]);
+
+test("two backends sharing one async context each reject nesting after the other's transaction", async () => {
+  const asyncContext = new AsyncLocalStorage();
+  const first = createMemoryBackend({ asyncContext });
+  const second = createMemoryBackend({ asyncContext });
+  const observed = await withinDeadline(
+    first.transact(async () => {
+      await Promise.resolve();
+      return await second.transact(async () => {
+        await Promise.resolve();
+        return await captureErrorCode(async () => {
+          await first.transact(async () => {
+            await Promise.resolve();
+          });
+        });
+      });
+    })
+  );
+  expect(observed).toBe("memory_backend_nested_transaction");
+});
+
+const runIndependent = async (backend: RuntimeBackend, value: string) =>
+  await backend.transact(async () => {
+    await Promise.resolve();
+    return value;
+  });
+
+test("independent transactions on backends sharing one async context still complete", async () => {
+  const asyncContext = new AsyncLocalStorage();
+  const first = createMemoryBackend({ asyncContext });
+  const second = createMemoryBackend({ asyncContext });
+  expect(
+    await withinDeadline(
+      Promise.all([
+        runIndependent(first, "first"),
+        runIndependent(second, "second"),
+        runIndependent(first, "again"),
+      ])
+    )
+  ).toEqual(["first", "second", "again"]);
+});
+
+class PrototypeThreads {
+  readonly #inner: RuntimeBackendTx["threads"];
+
+  constructor(inner: RuntimeBackendTx["threads"]) {
+    this.#inner = inner;
+  }
+
+  async put(record: Parameters<RuntimeBackendTx["threads"]["put"]>[0]) {
+    await this.#inner.put(record);
+  }
+
+  async get(threadId: string) {
+    return await this.#inner.get(threadId);
+  }
+
+  async list(
+    options?: Parameters<NonNullable<RuntimeBackendTx["threads"]["list"]>>[0]
+  ) {
+    const { list } = this.#inner;
+    if (list === undefined) {
+      throw new Error("expected thread enumeration");
+    }
+    return await list.call(this.#inner, options);
+  }
+}
+
+test("mutant wrappers keep prototype-defined repository members usable", async () => {
+  const base = createMemoryBackend();
+  const classBased: RuntimeBackend = {
+    capabilities: () => base.capabilities(),
+    health: async () => await base.health(),
+    transact: async (work) =>
+      await base.transact(
+        async (tx) =>
+          await work({ ...tx, threads: new PrototypeThreads(tx.threads) })
+      ),
+  };
+  const mutant = selectKernelMutant(
+    "kernel.round-trip.reopen.shift-thread-schema"
+  );
+  const wrapped = mutant.wrapBackend(classBased, {});
+  const listed = await wrapped.transact(
+    async (tx) => await tx.threads.list?.()
+  );
+  expect(listed?.threads).toEqual([]);
 });

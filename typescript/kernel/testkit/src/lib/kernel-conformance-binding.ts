@@ -424,6 +424,7 @@ interface InstanceState {
   attachBackend?: (backend: RuntimeBackend) => void;
   opened?: Promise<Instance>;
   destroying?: Promise<void>;
+  reconfiguring?: boolean;
   inFlight: Set<Promise<KernelBindingOperationOutcome>>;
 }
 
@@ -434,6 +435,23 @@ const isLiveInstance = (
   state.destroying === undefined &&
   state.backendClosed !== true &&
   state.backendPurged !== true;
+
+const requireLiveInstance: (
+  state: InstanceState | undefined
+) => asserts state is InstanceState = (state) => {
+  if (!isLiveInstance(state)) {
+    throw new Error("syscall requires a live adapter instance");
+  }
+};
+
+const rejectDuringReconfiguration = (state: InstanceState): void => {
+  if (state.reconfiguring === true) {
+    throw new KernelBindingProtocolError(
+      "adapter_instance_busy",
+      "adapter instance is switching its backend clock source"
+    );
+  }
+};
 
 const DESTRUCTION_DEADLINE_MS = 1000;
 
@@ -567,7 +585,7 @@ export const createKernelSyscallBindings = (
     const lease: StorageLease = {
       owned: true,
       storage: await config.substrate.provision(),
-      users: 0,
+      users: 1,
     };
     if (storageLeases.has(lease.storage.storageRef)) {
       throw new Error("substrate provisioned a duplicate storage reference");
@@ -591,27 +609,19 @@ export const createKernelSyscallBindings = (
     if (config.substrate.concurrentAttachment !== true && lease.users > 0) {
       throw new Error("substrate does not support concurrent attachment");
     }
+    lease.users += 1;
     storageLeases.set(storageRef, lease);
     return lease;
   };
   const acquireLease = async (storageRef?: string): Promise<StorageLease> =>
     storageRef === undefined ? await provisionLease() : attachLease(storageRef);
-  const createInstance = async (
-    _input?: unknown,
+  const buildInstance = async (
+    storageLease: StorageLease,
     options: {
       storageRef?: string;
       scope?: string;
-      clock?: Record<string, unknown>;
-    } = {}
-  ): Promise<string> => {
-    if (options.clock !== undefined) {
-      throw new KernelBindingProtocolError(
-        "adapter_method_not_implemented",
-        "initial clock configuration is not specified; set each clock domain explicitly"
-      );
     }
-    const storageLease = await acquireLease(options.storageRef);
-    storageLease.users += 1;
+  ): Promise<string> => {
     const handle = crypto.randomUUID();
     const injectedClock = createKernelTestClock();
     let backendServer = false;
@@ -654,11 +664,17 @@ export const createKernelSyscallBindings = (
           const nextServer =
             domain === "backend" ? source === "server" : backendServer;
           if (nextServer !== backendServer && state.opened !== undefined) {
-            await Promise.allSettled(state.inFlight);
-            const opened = await state.opened;
-            opened.barrier.close();
-            await opened.cleanup();
-            delete state.opened;
+            state.reconfiguring = true;
+            try {
+              await Promise.allSettled(state.inFlight);
+              const opened = await state.opened;
+              state.backendTransactions.requireIdle();
+              opened.barrier.close();
+              await opened.cleanup();
+              delete state.opened;
+            } finally {
+              delete state.reconfiguring;
+            }
           }
           backendServer = nextServer;
         },
@@ -717,6 +733,35 @@ export const createKernelSyscallBindings = (
     }
     instances.set(handle, state);
     return await Promise.resolve(handle);
+  };
+  const createInstance = async (
+    _input?: unknown,
+    options: {
+      storageRef?: string;
+      scope?: string;
+      clock?: Record<string, unknown>;
+    } = {}
+  ): Promise<string> => {
+    if (options.clock !== undefined) {
+      throw new KernelBindingProtocolError(
+        "adapter_method_not_implemented",
+        "initial clock configuration is not specified; set each clock domain explicitly"
+      );
+    }
+    const storageLease = await acquireLease(options.storageRef);
+    try {
+      return await buildInstance(storageLease, options);
+    } catch (error: unknown) {
+      storageLease.users -= 1;
+      if (storageLease.users === 0) {
+        if (storageLease.owned) {
+          await Promise.allSettled([retireLease(storageLease)]);
+        } else {
+          storageLeases.delete(storageLease.storage.storageRef);
+        }
+      }
+      throw error;
+    }
   };
   const retireLease = async (lease: StorageLease): Promise<void> => {
     lease.retiring = true;
@@ -802,9 +847,7 @@ export const createKernelSyscallBindings = (
   ): Promise<KernelBindingOperationOutcome> => {
     const state =
       typeof handle === "string" ? instances.get(handle) : undefined;
-    if (!isLiveInstance(state)) {
-      throw new Error("syscall requires a live adapter instance");
-    }
+    requireLiveInstance(state);
     const binding: unknown = Reflect.get(syscallBindings, operation);
     if (!isSyscallBinding(binding)) {
       throw new TypeError(`unsupported syscall ${operation}`);
@@ -813,12 +856,14 @@ export const createKernelSyscallBindings = (
     if (group === undefined || method === undefined) {
       throw new Error("invalid syscall operation");
     }
+    rejectDuringReconfiguration(state);
     requireOperationEntry(signal);
     const eagerTarget: unknown =
       typeof binding.target === "string"
         ? Reflect.get(state, binding.target)
         : undefined;
     if (eagerTarget !== undefined) {
+      state.backendTransactions.requireIdle();
       return await invokeBinding(eagerTarget, binding, input, method);
     }
     let pending = state.opened;
@@ -907,11 +952,11 @@ export const createKernelSyscallBindings = (
       throw error;
     }
     requireOperationEntry(signal);
-    if (!isLiveInstance(state)) {
-      throw new Error("syscall requires a live adapter instance");
-    }
+    requireLiveInstance(state);
     if (Object.hasOwn(backendSpiBindings, operation)) {
       await opened.validateSpiMembers();
+      requireOperationEntry(signal);
+      requireLiveInstance(state);
       return await dispatchBackendSpi(
         state,
         opened.spiBackend,

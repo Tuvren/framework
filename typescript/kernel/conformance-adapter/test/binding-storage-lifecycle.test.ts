@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
-import { createKernelSyscallBindings } from "@tuvren/kernel-testkit";
+import {
+  createKernelSyscallBindings,
+  selectKernelMutant,
+} from "@tuvren/kernel-testkit";
 import type { KernelBackendSubstrate } from "@tuvren/kernel-testkit";
 
 import { createMemoryKernelSubstrate } from "../src/host-substrates.ts";
@@ -152,4 +155,52 @@ test("a failed release is retried by destroyInstance without closing or detachin
       bindings.dispatch("kernel.schema.get", { schemaId: "x" }, owner)
     )
   ).toContain("live adapter instance");
+});
+
+test("concurrent creations on one reference admit exactly one user without concurrent attachment", async () => {
+  const bindings = createKernelSyscallBindings({
+    createKernel: createRuntimeKernel,
+    substrate: {
+      ...createMemoryKernelSubstrate(),
+      concurrentAttachment: false,
+    },
+  });
+  const settled = await Promise.allSettled([
+    bindings.createInstance(undefined, { storageRef: "memory-exclusive" }),
+    bindings.createInstance(undefined, { storageRef: "memory-exclusive" }),
+  ]);
+  const admitted: string[] = [];
+  const failures: unknown[] = [];
+  for (const result of settled) {
+    if (result.status === "fulfilled") {
+      admitted.push(result.value);
+    } else {
+      failures.push(result.reason);
+    }
+  }
+  expect(admitted).toHaveLength(1);
+  expect(failures.map(String).join(" ")).toContain("concurrent attachment");
+  await bindings.destroyInstance(admitted[0]);
+});
+
+test("a failed construction releases its reservation on the storage reference", async () => {
+  const failing = createKernelSyscallBindings({
+    createKernel: createRuntimeKernel,
+    mutant: {
+      ...selectKernelMutant("kernel.worker-clock-expiry"),
+      wrapCodec: () => {
+        throw new Error("codec wrapping failed");
+      },
+    },
+    substrate: {
+      ...createMemoryKernelSubstrate(),
+      concurrentAttachment: false,
+    },
+  });
+  const attempt = async () =>
+    await rejection(
+      failing.createInstance(undefined, { storageRef: "memory-retry" })
+    );
+  expect(await attempt()).toContain("codec wrapping failed");
+  expect(await attempt()).toContain("codec wrapping failed");
 });

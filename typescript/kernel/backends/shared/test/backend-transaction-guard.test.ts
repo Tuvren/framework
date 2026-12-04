@@ -60,3 +60,34 @@ test("guard invokes work inside the supplied async context", async () => {
   expect(entered).toHaveLength(1);
   expect(typeof entered[0]).toBe("object");
 });
+
+test("guards sharing one async context keep independent markers", async () => {
+  const store: { current: unknown } = { current: undefined };
+  const context = {
+    getStore: () => store.current,
+    run<R>(next: object, work: () => R): R {
+      const previous = store.current;
+      store.current = next;
+      try {
+        return work();
+      } finally {
+        queueMicrotask(() => {
+          store.current = previous;
+        });
+      }
+    },
+  };
+  const outer = createBackendTransactionGuard(context);
+  const inner = createBackendTransactionGuard(context);
+  const seen: boolean[] = [];
+  await outer.runWork(async () => {
+    await inner.runWork(async () => {
+      await Promise.resolve();
+      seen.push(outer.isReentrant(), inner.isReentrant());
+    });
+  });
+  expect(seen).toEqual([true, true]);
+  store.current = {};
+  expect(outer.isReentrant()).toBe(false);
+  expect(outer.isWithinTransactionContext()).toBe(false);
+});

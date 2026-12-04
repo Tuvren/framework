@@ -83,6 +83,54 @@ export const decorateTransactions = (
       await inner.transact(async (tx) => await work(decorateTx(tx))),
   });
 
+const isMemberContainer = (value: unknown): value is object =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  !(value instanceof Uint8Array);
+
+const bindMember = (member: unknown, receiver: object): unknown => {
+  if (typeof member === "function") {
+    return (...args: unknown[]): unknown =>
+      Reflect.apply(member, receiver, args);
+  }
+  return isMemberContainer(member) ? bindMembers(member) : member;
+};
+
+/**
+ * Copies every member reachable through the prototype chain onto a plain
+ * object, binding functions to their original receiver, so object spread
+ * keeps the members of class-based repositories.
+ */
+const bindMembers = <Target extends object>(target: Target): Target => {
+  const snapshot = { ...target };
+  const seen = new Set<PropertyKey>();
+  for (
+    let owner: object | null = target;
+    owner !== null && owner !== Object.prototype;
+    owner = Reflect.getPrototypeOf(owner)
+  ) {
+    for (const key of Reflect.ownKeys(owner)) {
+      if (key === "constructor" || seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      Object.defineProperty(snapshot, key, {
+        configurable: true,
+        enumerable: true,
+        value: bindMember(Reflect.get(target, key, target), target),
+        writable: true,
+      });
+    }
+  }
+  return snapshot;
+};
+
+/** Hands wrappers transactions whose repositories survive object spread. */
+export const withSpreadableTransactions = (
+  inner: RuntimeBackend
+): RuntimeBackend => decorateTransactions(inner, bindMembers);
+
 const listThreadBranches = async (
   tx: RuntimeBackendTx,
   threadIds: readonly string[],

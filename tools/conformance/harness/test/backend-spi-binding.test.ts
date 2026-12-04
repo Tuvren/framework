@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import {
@@ -589,4 +590,139 @@ test("teardown bounds a substrate close that hangs after a blocked probe", async
   });
   await destroy();
   expect(teardown).toEqual(["close requested", "released"]);
+});
+
+const holdValidation = () => {
+  const gate = Promise.withResolvers<undefined>();
+  const entered = Promise.withResolvers<undefined>();
+  const calls = { close: 0, transact: 0 };
+  const customize = (base: KernelBackendSubstrate): KernelBackendSubstrate => ({
+    ...base,
+    capabilities: [...base.capabilities, "clock.backend-server"],
+    close: async (instance) => {
+      calls.close += 1;
+      await base.close(instance);
+    },
+    open: async (storage, options) => {
+      const opened = await base.open(storage, options);
+      return {
+        ...opened,
+        backend: decorateBackend(opened.backend, {
+          transact: async (work) => {
+            calls.transact += 1;
+            if (calls.transact === 1) {
+              entered.resolve(undefined);
+              await gate.promise;
+            }
+            return await opened.backend.transact(work);
+          },
+        }),
+      };
+    },
+    readServerClockMs: async () => await Promise.resolve(100),
+  });
+  return { calls, customize, entered: entered.promise, gate };
+};
+
+test("destroying an instance while member validation is pending opens no native transaction", async () => {
+  const held = holdValidation();
+  const { dispatch, destroy } = await createSpiFixture(held.customize);
+  const opening = dispatch("backend.transaction.open");
+  const outcome = opening.then(
+    () => "opened",
+    (error: unknown) => (error instanceof Error ? error.message : "")
+  );
+  await held.entered;
+  const destroying = destroy();
+  await delay(10);
+  held.gate.resolve(undefined);
+  await destroying;
+  expect(await outcome).toContain("live adapter instance");
+  expect(held.calls.transact).toBe(1);
+});
+
+test("a server-clock switch waits for a pending open, refuses to close over its transaction, and rejects dispatches during the transition", async () => {
+  const held = holdValidation();
+  const { binding, dispatch, destroy, instance } = await createSpiFixture(
+    held.customize
+  );
+  try {
+    const opening = dispatch("backend.transaction.open");
+    await held.entered;
+    const switching = binding
+      .setClock({ domain: "backend", instance, source: "server" })
+      .then(
+        () => "switched",
+        (error: unknown) =>
+          error instanceof KernelBindingProtocolError ? error.code : "other"
+      );
+    await delay(10);
+    await rejects(dispatch("backend.health"), {
+      code: "adapter_instance_busy",
+    });
+    await rejects(dispatch("store.has", { hash: "0".repeat(64) }), {
+      code: "adapter_instance_busy",
+    });
+    held.gate.resolve(undefined);
+    expect(await switching).toBe("backend_transaction_state");
+    expect(held.calls.close).toBe(0);
+    const opened = await opening;
+    if (
+      opened.kind !== "result" ||
+      typeof opened.value !== "object" ||
+      opened.value === null ||
+      !("result" in opened.value)
+    ) {
+      throw new TypeError("expected an open transaction");
+    }
+    expect(opened.value.result).toHaveProperty("transactionHandle");
+    expect(
+      await dispatch("backend.transaction.abort", opened.value.result as object)
+    ).toEqual({ kind: "result", value: { result: { outcome: "aborted" } } });
+    await binding.setClock({ domain: "backend", instance, source: "server" });
+    expect(held.calls.close).toBe(1);
+  } finally {
+    await destroy();
+  }
+});
+
+test("kernel codec and fault controls reject while a backend transaction is open, including on durable instances", async () => {
+  const memory = createMemoryKernelSubstrate();
+  const binding = createKernelConformanceBinding({
+    createKernel: createRuntimeKernel,
+    managedStorageProvisioning: true,
+    substrate: { ...memory, durability: "durable" },
+  });
+  const instance = await binding.createInstance();
+  try {
+    const dispatch = async (operation: string, input: object = {}) =>
+      await binding.dispatch(`kernel.${operation}`, input, undefined, instance);
+    const opened = await dispatch("backend.transaction.open");
+    const attempts = [
+      dispatch("codec.encode", { record: { $bytes: "00" } }),
+      dispatch("fault.arm", {
+        mode: "throw",
+        occurrence: 1,
+        point: "before-commit",
+        selector: {},
+      }),
+    ];
+    for (const attempt of attempts) {
+      await rejects(attempt, { code: "backend_transaction_state" });
+    }
+    if (
+      opened.kind !== "result" ||
+      typeof opened.value !== "object" ||
+      opened.value === null ||
+      !("result" in opened.value)
+    ) {
+      throw new TypeError("expected an open transaction");
+    }
+    await dispatch("backend.transaction.abort", opened.value.result as object);
+    expect(
+      await dispatch("codec.encode", { record: { $bytes: "00" } })
+    ).toMatchObject({ kind: "result" });
+  } finally {
+    await binding.destroyInstance(instance);
+  }
 });
