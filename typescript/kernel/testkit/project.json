@@ -8,18 +8,37 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        {
+          "projects": [
+            "backend-shared",
+            "kernel-contract-protocol",
+            "shared-core"
+          ],
+          "target": "build",
+          "params": "ignore"
+        }
+      ],
       "options": {
         "cwd": "typescript/kernel/testkit",
         "command": "bunx --bun tsup --config tsup.config.ts && bunx --bun tsc --project tsconfig.dts.json --pretty false"
-      }
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "conformanceEngine",
+        "{workspaceRoot}/bun.lock",
+        "{workspaceRoot}/devenv.nix",
+        "{workspaceRoot}/devenv.lock"
+      ]
     },
     "conformance": {
       "executor": "nx:run-commands",
       "inputs": [
         "default",
         "^production",
-        "{workspaceRoot}/spec/conformance/kernel/**/*"
+        "{workspaceRoot}/spec/conformance/kernel/**/*",
+        "conformanceEngine"
       ],
       "options": {
         "cwd": "typescript/kernel/testkit",
@@ -75,7 +94,8 @@
         "{workspaceRoot}/docs/KrakenKernelSpecification.md",
         "{workspaceRoot}/.constitution/tech-spec/adrs/**/*",
         "{workspaceRoot}/typescript/**/package.json",
-        "{workspaceRoot}/typescript/**/src/**/*"
+        "{workspaceRoot}/typescript/**/src/**/*",
+        "conformanceEngine"
       ],
       "options": {
         "cwd": "typescript/kernel/testkit",
@@ -87,7 +107,15 @@
       "options": {
         "cwd": ".",
         "command": "bun tools/scripts/typecheck-project.ts typescript/kernel/testkit"
-      }
+      },
+      "inputs": [
+        "production",
+        "^production",
+        "conformanceEngine",
+        "{workspaceRoot}/tsconfig.base.json",
+        "{workspaceRoot}/tools/scripts/typecheck-project.ts",
+        "{workspaceRoot}/tools/scripts/lib/command-runner.ts"
+      ]
     }
   }
 }

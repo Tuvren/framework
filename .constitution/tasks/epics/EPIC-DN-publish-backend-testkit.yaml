@@ -130,7 +130,7 @@ tickets:
       evidence: "Registration is proven with bun:test and node:test, with one test per applicable check and no skipped tests. The inventory test fails a filtered or unclaimable run; a claimed profile with a not_applicable required check fails certify(), and an unsupported fault point never fails a claimed profile. Assert that the certificate carries the declared implementation identity, transport, processBoundary when a boundary is used, the generated adapter-manifest digest, and the linked control-run id, and that the pinned evidence example validates against the updated schema. certify() evaluates the conditional branch selected by observed backend capability and does not require the other branch; fleet-wide branch coverage remains release-CI evidence. TypeScript backends already claim kernel.backend-spi separately from kernel.memory and durable profiles (the EPIC-DL adapter manifests and their per-profile certificates); certify() keeps that separation."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
   - id: KRT-DN003
     title: Run the negative controls in the backend's own runtime
     type: Feature
@@ -180,7 +180,7 @@ tickets:
       evidence: "Assert that kernel.process-crash certifies SQLite and PostgreSQL through the driver boundary with receipts matched to the observed forced death. A host-supplied boundary that cannot report a kill makes kernel.process-crash not_applicable with a reason."
     flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
   - id: KRT-DN005
     title: Dogfood the published entry and prove the runtime floor
     type: Chore

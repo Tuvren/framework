@@ -1,0 +1,435 @@
+import type { AdapterManifest } from "../../../../../tools/conformance/harness/core/adapter-manifest.js";
+import {
+  assembleCertificate,
+  captureCertificateBefore,
+} from "../../../../../tools/conformance/harness/core/certificate.js";
+import type {
+  BundleFields,
+  CertificateObservations,
+  CertificateProcessBoundary,
+  CertificateTransport,
+} from "../../../../../tools/conformance/harness/core/certificate.js";
+import type { CertificateDigests } from "../../../../../tools/conformance/harness/core/certification-digests.js";
+import { linkCertificateControlRun } from "../../../../../tools/conformance/harness/core/control-link.js";
+import {
+  createCheckResult,
+  createConformanceEvidenceSummary,
+  deriveConformanceRunStatus,
+} from "../../../../../tools/conformance/harness/core/evidence.js";
+import type {
+  ConformanceCheckResult,
+  ConformanceEvidence,
+} from "../../../../../tools/conformance/harness/core/evidence.js";
+import {
+  readProfileScopedControls,
+  readProfileUndetectedClaims,
+} from "../../../../../tools/conformance/harness/core/profile.js";
+import type { CertificationProfile } from "../../../../../tools/conformance/harness/core/profile.js";
+import { validatePrecompiledAdapterManifest } from "../../../../../tools/conformance/harness/precompiled-adapter-protocol.js";
+import {
+  backendCertificationSelection,
+  digestBackendAdapterManifest,
+  loadBackendCertificationAuthority,
+} from "./backend-certification-authority.js";
+import {
+  applyBackendCheckOutcomes,
+  readBackendFaultPointInventory,
+  selectBackendCertificationChecks,
+} from "./backend-certification-inventory.js";
+import type {
+  BackendCheckApplicability,
+  BackendCertificationInventory,
+} from "./backend-certification-inventory.js";
+import { runBackendCertificationCheck } from "./backend-certification-run.js";
+import {
+  deriveKernelSubstrateProfiles,
+  resolveKernelBindingCapabilities,
+} from "./kernel-binding-substrate.js";
+import type {
+  CreateKernelConformanceRuntime,
+  KernelBackendSubstrate,
+} from "./kernel-binding-substrate.js";
+
+export interface BackendCertificationConfig {
+  readonly substrate: KernelBackendSubstrate;
+  readonly createKernel: CreateKernelConformanceRuntime;
+}
+
+export interface BackendCertificationOptions {
+  readonly profile?: string;
+  /** Run selected checks for diagnosis. Filtered evidence cannot certify a profile. */
+  readonly checks?: readonly string[];
+}
+
+export interface BackendCertificationTestRunner {
+  readonly describe: (name: string, register: () => void) => unknown;
+  readonly test: (name: string, run: () => void | Promise<void>) => unknown;
+}
+
+export interface BackendCertificationEvidence
+  extends ConformanceEvidence, BundleFields {
+  readonly adapterManifest: AdapterManifest;
+  readonly implementationProvenance: "host-declared";
+  readonly inventory: BackendCertificationInventory;
+  readonly transport: CertificateTransport;
+  readonly processBoundary?: CertificateProcessBoundary;
+}
+
+export interface BackendCertification {
+  readonly inventory: (
+    options?: BackendCertificationOptions
+  ) => Promise<BackendCertificationInventory>;
+  readonly certify: (
+    options?: BackendCertificationOptions
+  ) => Promise<BackendCertificationEvidence>;
+  readonly register: (
+    runner: BackendCertificationTestRunner,
+    options?: BackendCertificationOptions
+  ) => Promise<void>;
+}
+
+/** Internal composition point for the implementation-matched control runner. */
+export interface BackendControlRunContext {
+  readonly digests: CertificateDigests;
+  readonly profile: CertificationProfile;
+  readonly positiveResults: readonly ConformanceCheckResult[];
+  readonly manifest: AdapterManifest;
+  readonly runChecks: (
+    checkIds: readonly string[],
+    mutantId?: string
+  ) => Promise<readonly ConformanceCheckResult[]>;
+}
+
+type RunBackendControls = (
+  context: BackendControlRunContext
+) => Promise<unknown>;
+
+const applicabilityFor = (
+  profile: CertificationProfile,
+  manifest: AdapterManifest
+): BackendCheckApplicability => {
+  const missing = profile.requiredCapabilities.filter(
+    (capability) => !manifest.capabilities.includes(capability)
+  );
+  if (missing.length > 0) {
+    return {
+      status: "not_applicable",
+      reason: `missing capabilities: ${missing.join(", ")}`,
+    };
+  }
+  if (manifest.profiles?.includes(profile.profileId) !== true) {
+    const reasons: Readonly<Record<string, string>> = {
+      "kernel.process-crash":
+        "requires durable storage and a process boundary that reports forced death",
+      "kernel.shared-backend":
+        "requires durable storage, concurrent attachments, and a server-clock reader",
+    };
+    return {
+      status: "not_applicable",
+      reason:
+        reasons[profile.profileId] ??
+        "requires the corresponding substrate durability and capabilities",
+    };
+  }
+  return { status: "applicable" };
+};
+
+export const createBackendCertificationWithControls = (
+  config: BackendCertificationConfig,
+  runControls?: RunBackendControls
+): BackendCertification => {
+  const declaredBoundary = config.substrate.processBoundary;
+  const boundary =
+    config.substrate.durability === "durable" &&
+    declaredBoundary !== undefined &&
+    "start" in declaredBoundary
+      ? declaredBoundary
+      : undefined;
+  const processBoundary =
+    boundary === undefined
+      ? undefined
+      : {
+          kind: boundary.kind,
+          description: boundary.description,
+        };
+  const transport = boundary?.transport ?? "in-process";
+  const binding = {
+    ...config,
+    substrate: { ...config.substrate, processBoundary: boundary },
+  };
+
+  const prepare = async (options: BackendCertificationOptions = {}) => {
+    const authority = await loadBackendCertificationAuthority();
+    const profileId = options.profile ?? "kernel.memory";
+    const profile = authority.profiles.find(
+      (candidate) => candidate.profileId === profileId
+    );
+    if (profile === undefined) {
+      throw new Error(`unknown backend certification profile ${profileId}`);
+    }
+    const manifest: AdapterManifest = {
+      adapterId: binding.substrate.implementationId,
+      implementationId: binding.substrate.implementationId,
+      boundary: "kernel",
+      language: "typescript",
+      protocol: {
+        name: "tuvren.conformance-adapter",
+        version: "0.2.0",
+        transport: transport === "stdio" ? "json-rpc-2.0-stdio" : transport,
+      },
+      command: transport === "stdio" ? ["node"] : [],
+      capabilities: [...resolveKernelBindingCapabilities(binding)].toSorted(),
+      authorityPackets: [...authority.authorityPackets],
+      profiles: [...deriveKernelSubstrateProfiles(binding)].toSorted(),
+      storage: "host",
+      suiteId: authority.suiteId,
+      suiteVersion: authority.suiteVersion,
+      ...(processBoundary === undefined ? {} : { processBoundary }),
+    };
+    const errors = validatePrecompiledAdapterManifest(manifest);
+    if (errors.length > 0) {
+      throw new Error(
+        `invalid backend certification adapter manifest: ${errors.join(", ")}`
+      );
+    }
+    const applicability = applicabilityFor(profile, manifest);
+    const { checks, scheduled, problems } = selectBackendCertificationChecks(
+      authority.plans,
+      manifest,
+      profile,
+      applicability,
+      options.checks ?? [],
+      boundary !== undefined
+    );
+    return {
+      authority,
+      applicability,
+      checks,
+      manifest,
+      problems,
+      profile,
+      scheduled,
+      faultPoints: readBackendFaultPointInventory(
+        authority.plans,
+        manifest.capabilities
+      ),
+      run: async (check: (typeof scheduled)[number], mutantId?: string) =>
+        await runBackendCertificationCheck(
+          authority,
+          binding,
+          manifest,
+          boundary,
+          check,
+          mutantId
+        ),
+    };
+  };
+
+  return {
+    inventory: async (options) => {
+      const { applicability, checks, faultPoints, profile } =
+        await prepare(options);
+      return { applicability, checks, faultPoints, profile: profile.profileId };
+    },
+    certify: async (options) => {
+      const prepared = await prepare(options);
+      const {
+        authority,
+        applicability,
+        checks,
+        faultPoints,
+        manifest,
+        problems,
+        profile,
+        scheduled,
+      } = prepared;
+      const adapterManifest = await digestBackendAdapterManifest(manifest);
+      const digests = {
+        ...authority.verifier,
+        adapterManifest,
+        implementation: manifest.implementationId,
+      };
+      let controlReport: unknown;
+      const observations: CertificateObservations = {
+        captureDigests: async () => await Promise.resolve(digests),
+        readEnvironment: async () =>
+          await Promise.resolve({ durability: binding.substrate.durability }),
+        readUndetectedClaims: async (selected) =>
+          await readProfileUndetectedClaims(
+            manifest.authorityPackets,
+            selected,
+            authority.input
+          ),
+        findControlRun: async (selected, plans, currentDigests, results) =>
+          await linkCertificateControlRun(
+            {
+              adapter: manifest.adapterId,
+              publishedTestkit: true,
+              readReport: async () => await Promise.resolve(controlReport),
+              readScopedControls: async (claimed) =>
+                await readProfileScopedControls(
+                  manifest,
+                  claimed,
+                  authority.input
+                ),
+            },
+            selected,
+            plans,
+            currentDigests,
+            results
+          ),
+        publishedTestkit: true,
+        transport,
+      };
+      const before = await captureCertificateBefore(
+        backendCertificationSelection,
+        runControls !== undefined && problems.length === 0,
+        [profile],
+        observations.captureDigests
+      );
+      const runChecks: BackendControlRunContext["runChecks"] = async (
+        ids,
+        mutantId
+      ) => {
+        const results: ConformanceCheckResult[] = [];
+        for (const id of ids) {
+          const check = scheduled.find(
+            (entry) => entry.compiledCheck.check.checkId === id
+          );
+          if (check === undefined) {
+            throw new Error(`control run requested an unavailable check ${id}`);
+          }
+          // oxlint-disable-next-line eslint/no-await-in-loop -- Keep one storage resource and process tree active per certification invocation.
+          results.push(await prepared.run(check, mutantId));
+        }
+        return results;
+      };
+      const checkResults = [
+        ...(await runChecks(
+          scheduled.map(({ compiledCheck }) => compiledCheck.check.checkId)
+        )),
+      ];
+      if (problems.length > 0) {
+        const checkId = `profile.${profile.profileId}.inventory`;
+        checkResults.push({
+          ...createCheckResult(checkId, [
+            {
+              assertionId: `${checkId}.applicability`,
+              status: "fail",
+              message: problems.join("; "),
+            },
+          ]),
+          failure: {
+            classification: "verification",
+            replay: `certify ${manifest.implementationId} ${profile.profileId}`,
+          },
+        });
+      } else if (
+        runControls !== undefined &&
+        checkResults.every(({ status }) => status !== "fail")
+      ) {
+        controlReport = await runControls({
+          digests,
+          profile,
+          manifest,
+          runChecks,
+          positiveResults: checkResults,
+        });
+      }
+      const selection = checks.map((entry) =>
+        entry.status === "applicable"
+          ? { checkId: entry.checkId, selected: true }
+          : { checkId: entry.checkId, selected: false, reason: entry.reason }
+      );
+      if (problems.length > 0) {
+        selection.push({
+          checkId: `profile.${profile.profileId}.inventory`,
+          selected: true,
+        });
+      }
+      const nonApplicableCheckIds = checks
+        .filter(({ status }) => status === "not_applicable")
+        .map(({ checkId }) => checkId);
+      const summary = {
+        ...createConformanceEvidenceSummary(checkResults),
+        applicableChecks: checkResults.length,
+        nonApplicableChecks: nonApplicableCheckIds.length,
+        totalChecks: checkResults.length + nonApplicableCheckIds.length,
+      };
+      const status = deriveConformanceRunStatus(summary);
+      const fields = await assembleCertificate(
+        observations,
+        profile,
+        authority.plans,
+        checkResults,
+        status,
+        before
+      );
+      return {
+        ...fields,
+        adapterId: manifest.adapterId,
+        adapterManifest: manifest,
+        boundary: manifest.boundary,
+        capabilities: manifest.capabilities,
+        checkResults,
+        digests,
+        implementationId: manifest.implementationId,
+        implementationProvenance: "host-declared",
+        inventory: {
+          applicability,
+          checks: applyBackendCheckOutcomes(checks, checkResults),
+          faultPoints,
+          profile: profile.profileId,
+        },
+        language: manifest.language,
+        nonApplicableCheckIds,
+        ...(processBoundary === undefined ? {} : { processBoundary }),
+        runId: globalThis.crypto.randomUUID(),
+        selection,
+        status,
+        suiteId: manifest.suiteId,
+        suiteVersion: manifest.suiteVersion,
+        summary,
+        transport,
+      };
+    },
+    register: async (runner, options) => {
+      const prepared = await prepare(options);
+      runner.describe(
+        `${prepared.manifest.implementationId} ${prepared.profile.profileId}`,
+        () => {
+          for (const check of prepared.scheduled) {
+            runner.test(check.compiledCheck.check.checkId, async () => {
+              const result = await prepared.run(check);
+              if (result.status === "fail") {
+                const failure = result.assertionResults.find(
+                  ({ status }) => status === "fail"
+                );
+                throw new Error(
+                  `${failure?.assertionId ?? result.checkId}: ${failure?.message ?? "certification check failed"}`
+                );
+              }
+            });
+          }
+          runner.test("certification inventory", () => {
+            if (prepared.problems.length > 0) {
+              throw new Error(prepared.problems.join("; "));
+            }
+          });
+        }
+      );
+    },
+  };
+};
+
+/** Prepare a host backend for portable certification and test-runner registration. */
+export const createBackendCertification = (
+  config: BackendCertificationConfig
+): BackendCertification => createBackendCertificationWithControls(config);
+
+/** Run one backend profile and return its evidence. */
+export const certify = async (
+  config: BackendCertificationConfig,
+  options?: BackendCertificationOptions
+): Promise<BackendCertificationEvidence> =>
+  await createBackendCertification(config).certify(options);

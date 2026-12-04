@@ -321,7 +321,7 @@
       "additionalProperties": false,
       "properties": {
         "implementation": {
-          "$ref": "#/$defs/hash"
+          "$ref": "#/$defs/nonEmptyString"
         },
         "adapterManifest": {
           "$ref": "#/$defs/hash"
@@ -396,6 +396,23 @@
     },
     "negativeControlRunId": {
       "$ref": "#/$defs/nonEmptyString"
+    },
+    "transport": {
+      "enum": ["stdio", "in-process", "host"]
+    },
+    "processBoundary": {
+      "type": "object",
+      "required": ["kind", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/nonEmptyString" },
+        "description": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "adapterManifest": { "type": "object" },
+    "inventory": { "type": "object" },
+    "implementationProvenance": {
+      "const": "host-declared"
     },
     "controlRunExecution": {
       "const": "in-process"

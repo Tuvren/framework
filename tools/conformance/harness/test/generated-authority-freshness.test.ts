@@ -24,7 +24,13 @@
 
 import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -193,6 +199,11 @@ test("mutating an undetected register on disk fails end-to-end freshness", async
       const target = path.join(directory, entry.id);
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, Buffer.from(entry.bytes));
+    }
+    for (const id of inventory.portableHarnessInputs) {
+      const target = path.join(directory, id);
+      mkdirSync(path.dirname(target), { recursive: true });
+      copyFileSync(path.join(process.cwd(), id), target);
     }
     const register = generatedAuthorityInventory.kernelUndetectedRegisters[0];
     if (register === undefined) {

@@ -2896,7 +2896,7 @@ var schema32 = {
       ],
       additionalProperties: false,
       properties: {
-        implementation: { $ref: "#/$defs/hash" },
+        implementation: { $ref: "#/$defs/nonEmptyString" },
         adapterManifest: { $ref: "#/$defs/hash" },
         harness: { $ref: "#/$defs/hash" },
         packet: { $ref: "#/$defs/hash" },
@@ -2930,6 +2930,19 @@ var schema32 = {
     },
     selection: { type: "array", items: { $ref: "#/$defs/selectionEntry" } },
     negativeControlRunId: { $ref: "#/$defs/nonEmptyString" },
+    transport: { enum: ["stdio", "in-process", "host"] },
+    processBoundary: {
+      type: "object",
+      required: ["kind", "description"],
+      additionalProperties: false,
+      properties: {
+        kind: { $ref: "#/$defs/nonEmptyString" },
+        description: { $ref: "#/$defs/nonEmptyString" },
+      },
+    },
+    adapterManifest: { type: "object" },
+    inventory: { type: "object" },
+    implementationProvenance: { const: "host-declared" },
     controlRunExecution: { const: "in-process" },
     undetectedClaims: {
       type: "array",
@@ -4396,7 +4409,7 @@ validate33.evaluated = {
   dynamicProps: false,
   dynamicItems: false,
 };
-var pattern18 = new RegExp("\\S", "u");
+var pattern17 = new RegExp("\\S", "u");
 function validate35(
   data,
   {
@@ -4501,7 +4514,7 @@ function validate35(
     if (data.reason !== undefined) {
       let data1 = data.reason;
       if (typeof data1 === "string") {
-        if (!pattern18.test(data1)) {
+        if (!pattern17.test(data1)) {
           const err5 = {
             instancePath: instancePath + "/reason",
             schemaPath: "#/properties/reason/pattern",
@@ -6188,13 +6201,13 @@ function validate21(
         if (data34.implementation !== undefined) {
           let data35 = data34.implementation;
           if (typeof data35 === "string") {
-            if (!pattern8.test(data35)) {
+            if (func2(data35) < 1) {
               const err92 = {
                 instancePath: instancePath + "/digests/implementation",
-                schemaPath: "#/$defs/hash/pattern",
-                keyword: "pattern",
-                params: { pattern: "^[0-9a-f]{64}$" },
-                message: 'must match pattern "' + "^[0-9a-f]{64}$" + '"',
+                schemaPath: "#/$defs/nonEmptyString/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
               };
               if (vErrors === null) {
                 vErrors = [err92];
@@ -6206,7 +6219,7 @@ function validate21(
           } else {
             const err93 = {
               instancePath: instancePath + "/digests/implementation",
-              schemaPath: "#/$defs/hash/type",
+              schemaPath: "#/$defs/nonEmptyString/type",
               keyword: "type",
               params: { type: "string" },
               message: "must be string",
@@ -6839,14 +6852,19 @@ function validate21(
         errors++;
       }
     }
-    if (data.controlRunExecution !== undefined) {
-      if (data.controlRunExecution !== "in-process") {
+    if (data.transport !== undefined) {
+      let data54 = data.transport;
+      if (!(
+        data54 === "stdio" ||
+        data54 === "in-process" ||
+        data54 === "host"
+      )) {
         const err128 = {
-          instancePath: instancePath + "/controlRunExecution",
-          schemaPath: "#/properties/controlRunExecution/const",
-          keyword: "const",
-          params: { allowedValue: "in-process" },
-          message: "must be equal to constant",
+          instancePath: instancePath + "/transport",
+          schemaPath: "#/properties/transport/enum",
+          keyword: "enum",
+          params: { allowedValues: schema32.properties.transport.enum },
+          message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
           vErrors = [err128];
@@ -6856,15 +6874,219 @@ function validate21(
         errors++;
       }
     }
+    if (data.processBoundary !== undefined) {
+      let data55 = data.processBoundary;
+      if (data55 && typeof data55 == "object" && !Array.isArray(data55)) {
+        if (data55.kind === undefined) {
+          const err129 = {
+            instancePath: instancePath + "/processBoundary",
+            schemaPath: "#/properties/processBoundary/required",
+            keyword: "required",
+            params: { missingProperty: "kind" },
+            message: "must have required property '" + "kind" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err129];
+          } else {
+            vErrors.push(err129);
+          }
+          errors++;
+        }
+        if (data55.description === undefined) {
+          const err130 = {
+            instancePath: instancePath + "/processBoundary",
+            schemaPath: "#/properties/processBoundary/required",
+            keyword: "required",
+            params: { missingProperty: "description" },
+            message: "must have required property '" + "description" + "'",
+          };
+          if (vErrors === null) {
+            vErrors = [err130];
+          } else {
+            vErrors.push(err130);
+          }
+          errors++;
+        }
+        for (const key4 in data55) {
+          if (!(key4 === "kind" || key4 === "description")) {
+            const err131 = {
+              instancePath: instancePath + "/processBoundary",
+              schemaPath: "#/properties/processBoundary/additionalProperties",
+              keyword: "additionalProperties",
+              params: { additionalProperty: key4 },
+              message: "must NOT have additional properties",
+            };
+            if (vErrors === null) {
+              vErrors = [err131];
+            } else {
+              vErrors.push(err131);
+            }
+            errors++;
+          }
+        }
+        if (data55.kind !== undefined) {
+          let data56 = data55.kind;
+          if (typeof data56 === "string") {
+            if (func2(data56) < 1) {
+              const err132 = {
+                instancePath: instancePath + "/processBoundary/kind",
+                schemaPath: "#/$defs/nonEmptyString/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err132];
+              } else {
+                vErrors.push(err132);
+              }
+              errors++;
+            }
+          } else {
+            const err133 = {
+              instancePath: instancePath + "/processBoundary/kind",
+              schemaPath: "#/$defs/nonEmptyString/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err133];
+            } else {
+              vErrors.push(err133);
+            }
+            errors++;
+          }
+        }
+        if (data55.description !== undefined) {
+          let data57 = data55.description;
+          if (typeof data57 === "string") {
+            if (func2(data57) < 1) {
+              const err134 = {
+                instancePath: instancePath + "/processBoundary/description",
+                schemaPath: "#/$defs/nonEmptyString/minLength",
+                keyword: "minLength",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 characters",
+              };
+              if (vErrors === null) {
+                vErrors = [err134];
+              } else {
+                vErrors.push(err134);
+              }
+              errors++;
+            }
+          } else {
+            const err135 = {
+              instancePath: instancePath + "/processBoundary/description",
+              schemaPath: "#/$defs/nonEmptyString/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string",
+            };
+            if (vErrors === null) {
+              vErrors = [err135];
+            } else {
+              vErrors.push(err135);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err136 = {
+          instancePath: instancePath + "/processBoundary",
+          schemaPath: "#/properties/processBoundary/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err136];
+        } else {
+          vErrors.push(err136);
+        }
+        errors++;
+      }
+    }
+    if (data.adapterManifest !== undefined) {
+      let data58 = data.adapterManifest;
+      if (!(data58 && typeof data58 == "object" && !Array.isArray(data58))) {
+        const err137 = {
+          instancePath: instancePath + "/adapterManifest",
+          schemaPath: "#/properties/adapterManifest/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err137];
+        } else {
+          vErrors.push(err137);
+        }
+        errors++;
+      }
+    }
+    if (data.inventory !== undefined) {
+      let data59 = data.inventory;
+      if (!(data59 && typeof data59 == "object" && !Array.isArray(data59))) {
+        const err138 = {
+          instancePath: instancePath + "/inventory",
+          schemaPath: "#/properties/inventory/type",
+          keyword: "type",
+          params: { type: "object" },
+          message: "must be object",
+        };
+        if (vErrors === null) {
+          vErrors = [err138];
+        } else {
+          vErrors.push(err138);
+        }
+        errors++;
+      }
+    }
+    if (data.implementationProvenance !== undefined) {
+      if (data.implementationProvenance !== "host-declared") {
+        const err139 = {
+          instancePath: instancePath + "/implementationProvenance",
+          schemaPath: "#/properties/implementationProvenance/const",
+          keyword: "const",
+          params: { allowedValue: "host-declared" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err139];
+        } else {
+          vErrors.push(err139);
+        }
+        errors++;
+      }
+    }
+    if (data.controlRunExecution !== undefined) {
+      if (data.controlRunExecution !== "in-process") {
+        const err140 = {
+          instancePath: instancePath + "/controlRunExecution",
+          schemaPath: "#/properties/controlRunExecution/const",
+          keyword: "const",
+          params: { allowedValue: "in-process" },
+          message: "must be equal to constant",
+        };
+        if (vErrors === null) {
+          vErrors = [err140];
+        } else {
+          vErrors.push(err140);
+        }
+        errors++;
+      }
+    }
     if (data.undetectedClaims !== undefined) {
-      let data55 = data.undetectedClaims;
-      if (Array.isArray(data55)) {
-        const len3 = data55.length;
+      let data62 = data.undetectedClaims;
+      if (Array.isArray(data62)) {
+        const len3 = data62.length;
         for (let i3 = 0; i3 < len3; i3++) {
           if (
-            !validate35(data55[i3], {
+            !validate35(data62[i3], {
               instancePath: instancePath + "/undetectedClaims/" + i3,
-              parentData: data55,
+              parentData: data62,
               parentDataProperty: i3,
               rootData,
               dynamicAnchors,
@@ -6877,13 +7099,13 @@ function validate21(
             errors = vErrors.length;
           }
         }
-        let i4 = data55.length;
+        let i4 = data62.length;
         let j0;
         if (i4 > 1) {
           outer0: for (; i4--;) {
             for (j0 = i4; j0--;) {
-              if (func0(data55[i4], data55[j0])) {
-                const err129 = {
+              if (func0(data62[i4], data62[j0])) {
+                const err141 = {
                   instancePath: instancePath + "/undetectedClaims",
                   schemaPath: "#/properties/undetectedClaims/uniqueItems",
                   keyword: "uniqueItems",
@@ -6896,9 +7118,9 @@ function validate21(
                     " are identical)",
                 };
                 if (vErrors === null) {
-                  vErrors = [err129];
+                  vErrors = [err141];
                 } else {
-                  vErrors.push(err129);
+                  vErrors.push(err141);
                 }
                 errors++;
                 break outer0;
@@ -6907,7 +7129,7 @@ function validate21(
           }
         }
       } else {
-        const err130 = {
+        const err142 = {
           instancePath: instancePath + "/undetectedClaims",
           schemaPath: "#/properties/undetectedClaims/type",
           keyword: "type",
@@ -6915,16 +7137,16 @@ function validate21(
           message: "must be array",
         };
         if (vErrors === null) {
-          vErrors = [err130];
+          vErrors = [err142];
         } else {
-          vErrors.push(err130);
+          vErrors.push(err142);
         }
         errors++;
       }
     }
     if (data.certificate !== undefined) {
       if (data.undetectedClaims === undefined) {
-        const err131 = {
+        const err143 = {
           instancePath,
           schemaPath: "#/dependentRequired",
           keyword: "dependentRequired",
@@ -6938,15 +7160,15 @@ function validate21(
             "must have property undetectedClaims when property certificate is present",
         };
         if (vErrors === null) {
-          vErrors = [err131];
+          vErrors = [err143];
         } else {
-          vErrors.push(err131);
+          vErrors.push(err143);
         }
         errors++;
       }
     }
   } else {
-    const err132 = {
+    const err144 = {
       instancePath,
       schemaPath: "#/type",
       keyword: "type",
@@ -6954,9 +7176,9 @@ function validate21(
       message: "must be object",
     };
     if (vErrors === null) {
-      vErrors = [err132];
+      vErrors = [err144];
     } else {
-      vErrors.push(err132);
+      vErrors.push(err144);
     }
     errors++;
   }
@@ -6969,7 +7191,7 @@ validate21.evaluated = {
   dynamicItems: false,
 };
 var certificationProfile = validate37;
-var pattern19 = new RegExp("^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$", "u");
+var pattern18 = new RegExp("^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$", "u");
 function validate38(
   data,
   {
@@ -7107,7 +7329,7 @@ function validate38(
     if (data.profileId !== undefined) {
       let data0 = data.profileId;
       if (typeof data0 === "string") {
-        if (!pattern19.test(data0)) {
+        if (!pattern18.test(data0)) {
           const err7 = {
             instancePath: instancePath + "/profileId",
             schemaPath: "#/properties/profileId/pattern",
@@ -7749,7 +7971,7 @@ validate37.evaluated = {
   dynamicItems: false,
 };
 var conformancePlan = validate40;
-var schema86 = {
+var schema88 = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://tuvren.dev/schemas/conformance-plan.schema.json",
   type: "object",
@@ -8326,7 +8548,7 @@ var schema86 = {
     },
   },
 };
-var schema88 = {
+var schema90 = {
   $ref: "#/$defs/valueOperators",
   type: "object",
   required: ["kind"],
@@ -8523,7 +8745,7 @@ var schema88 = {
   ],
   unevaluatedProperties: false,
 };
-var pattern21 = new RegExp("^\\$(\\..+)?$", "u");
+var pattern20 = new RegExp("^\\$(\\..+)?$", "u");
 function validate43(
   data,
   {
@@ -8569,7 +8791,7 @@ function validate43(
   }
   const _errs3 = errors;
   if (typeof data === "string") {
-    if (!pattern21.test(data)) {
+    if (!pattern20.test(data)) {
       const err1 = {
         instancePath,
         schemaPath: "#/$defs/contextPath/pattern",
@@ -8699,7 +8921,7 @@ function validate48(
   }
   const _errs3 = errors;
   if (typeof data === "string") {
-    if (!pattern21.test(data)) {
+    if (!pattern20.test(data)) {
       const err2 = {
         instancePath,
         schemaPath: "#/$defs/contextPath/pattern",
@@ -8940,7 +9162,7 @@ function validate42(
     if (data.notEqualsPath !== undefined) {
       let data1 = data.notEqualsPath;
       if (typeof data1 === "string") {
-        if (!pattern21.test(data1)) {
+        if (!pattern20.test(data1)) {
           const err2 = {
             instancePath: instancePath + "/notEqualsPath",
             schemaPath: "#/$defs/contextPath/pattern",
@@ -9258,7 +9480,7 @@ validate42.evaluated = {
   dynamicProps: false,
   dynamicItems: false,
 };
-var schema99 = {
+var schema101 = {
   type: "object",
   required: ["path", "targetPath", "recordType"],
   additionalProperties: false,
@@ -9278,7 +9500,7 @@ var schema99 = {
     },
   ],
 };
-var pattern28 = new RegExp("\\.\\*", "u");
+var pattern27 = new RegExp("\\.\\*", "u");
 function validate54(
   data,
   {
@@ -9305,7 +9527,7 @@ function validate54(
     if (data.path !== undefined) {
       let data0 = data.path;
       if (typeof data0 === "string") {
-        if (!pattern28.test(data0)) {
+        if (!pattern27.test(data0)) {
           const err0 = {};
           if (vErrors === null) {
             vErrors = [err0];
@@ -9454,7 +9676,7 @@ function validate54(
     if (data.path !== undefined) {
       let data2 = data.path;
       if (typeof data2 === "string") {
-        if (!pattern21.test(data2)) {
+        if (!pattern20.test(data2)) {
           const err8 = {
             instancePath: instancePath + "/path",
             schemaPath: "#/$defs/contextPath/pattern",
@@ -9488,7 +9710,7 @@ function validate54(
     if (data.targetPath !== undefined) {
       let data3 = data.targetPath;
       if (typeof data3 === "string") {
-        if (!pattern21.test(data3)) {
+        if (!pattern20.test(data3)) {
           const err10 = {
             instancePath: instancePath + "/targetPath",
             schemaPath: "#/$defs/contextPath/pattern",
@@ -9531,7 +9753,7 @@ function validate54(
           instancePath: instancePath + "/recordType",
           schemaPath: "#/properties/recordType/enum",
           keyword: "enum",
-          params: { allowedValues: schema99.properties.recordType.enum },
+          params: { allowedValues: schema101.properties.recordType.enum },
           message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
@@ -9545,7 +9767,7 @@ function validate54(
     if (data.hashPath !== undefined) {
       let data5 = data.hashPath;
       if (typeof data5 === "string") {
-        if (!pattern21.test(data5)) {
+        if (!pattern20.test(data5)) {
           const err13 = {
             instancePath: instancePath + "/hashPath",
             schemaPath: "#/$defs/contextPath/pattern",
@@ -9579,7 +9801,7 @@ function validate54(
     if (data.valuePath !== undefined) {
       let data6 = data.valuePath;
       if (typeof data6 === "string") {
-        if (!pattern21.test(data6)) {
+        if (!pattern20.test(data6)) {
           const err15 = {
             instancePath: instancePath + "/valuePath",
             schemaPath: "#/$defs/contextPath/pattern",
@@ -9720,7 +9942,7 @@ function validate57(
     if (data.path !== undefined) {
       let data0 = data.path;
       if (typeof data0 === "string") {
-        if (!pattern21.test(data0)) {
+        if (!pattern20.test(data0)) {
           const err3 = {
             instancePath: instancePath + "/path",
             schemaPath: "#/$defs/contextPath/pattern",
@@ -9774,7 +9996,7 @@ validate57.evaluated = {
   dynamicProps: false,
   dynamicItems: false,
 };
-var pattern24 = new RegExp("^\\$\\.capture\\.[^.]+(?:\\.[^.]+)*$", "u");
+var pattern23 = new RegExp("^\\$\\.capture\\.[^.]+(?:\\.[^.]+)*$", "u");
 function validate41(
   data,
   {
@@ -10515,7 +10737,7 @@ function validate41(
       if (data.path !== undefined) {
         let data2 = data.path;
         if (typeof data2 === "string") {
-          if (!pattern24.test(data2)) {
+          if (!pattern23.test(data2)) {
             const err41 = {
               instancePath: instancePath + "/path",
               schemaPath: "#/allOf/1/then/properties/path/pattern",
@@ -11000,7 +11222,7 @@ function validate41(
       if (data.path !== undefined) {
         let data8 = data.path;
         if (typeof data8 === "string") {
-          if (!pattern21.test(data8)) {
+          if (!pattern20.test(data8)) {
             const err65 = {
               instancePath: instancePath + "/path",
               schemaPath: "#/$defs/contextPath/pattern",
@@ -11034,7 +11256,7 @@ function validate41(
       if (data.equalsPath !== undefined) {
         let data9 = data.equalsPath;
         if (typeof data9 === "string") {
-          if (!pattern21.test(data9)) {
+          if (!pattern20.test(data9)) {
             const err67 = {
               instancePath: instancePath + "/equalsPath",
               schemaPath: "#/$defs/contextPath/pattern",
@@ -11248,7 +11470,7 @@ function validate41(
       if (data.path !== undefined) {
         let data12 = data.path;
         if (typeof data12 === "string") {
-          if (!pattern21.test(data12)) {
+          if (!pattern20.test(data12)) {
             const err78 = {
               instancePath: instancePath + "/path",
               schemaPath: "#/$defs/contextPath/pattern",
@@ -11773,7 +11995,7 @@ function validate41(
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema88.properties.kind.enum },
+          params: { allowedValues: schema90.properties.kind.enum },
           message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
@@ -12030,7 +12252,7 @@ function validate41(
           instancePath: instancePath + "/signal",
           schemaPath: "#/properties/signal/type",
           keyword: "type",
-          params: { type: schema88.properties.signal.type },
+          params: { type: schema90.properties.signal.type },
           message: "must be string,null",
         };
         if (vErrors === null) {
@@ -12068,7 +12290,7 @@ function validate41(
           instancePath: instancePath + "/code",
           schemaPath: "#/properties/code/type",
           keyword: "type",
-          params: { type: schema88.properties.code.type },
+          params: { type: schema90.properties.code.type },
           message: "must be integer,null",
         };
         if (vErrors === null) {
@@ -12091,7 +12313,7 @@ function validate41(
           instancePath: instancePath + "/recordType",
           schemaPath: "#/properties/recordType/enum",
           keyword: "enum",
-          params: { allowedValues: schema88.properties.recordType.enum },
+          params: { allowedValues: schema90.properties.recordType.enum },
           message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
@@ -12213,7 +12435,7 @@ validate41.evaluated = {
   dynamicProps: false,
   dynamicItems: false,
 };
-var schema106 = {
+var schema108 = {
   type: "object",
   required: ["stepId", "operation"],
   additionalProperties: false,
@@ -12371,7 +12593,7 @@ var schema106 = {
     },
   ],
 };
-var pattern34 = new RegExp(
+var pattern33 = new RegExp(
   "^(?:input|fixture\\.input|capture)(?:\\.[^.]+)+$",
   "u"
 );
@@ -12430,7 +12652,7 @@ function validate62(
     if (data.$ref !== undefined) {
       let data0 = data.$ref;
       if (typeof data0 === "string") {
-        if (!pattern34.test(data0)) {
+        if (!pattern33.test(data0)) {
           const err2 = {
             instancePath: instancePath + "/$ref",
             schemaPath: "#/properties/%24ref/pattern",
@@ -12764,8 +12986,8 @@ function validate61(
   return errors === 0;
 }
 validate61.evaluated = { dynamicProps: true, dynamicItems: true };
-var pattern35 = new RegExp("^[^.]+$", "u");
-var pattern37 = new RegExp("^(?:result|events|state)(?:\\.[^.]+)*$", "u");
+var pattern34 = new RegExp("^[^.]+$", "u");
+var pattern36 = new RegExp("^(?:result|events|state)(?:\\.[^.]+)*$", "u");
 function validate60(
   data,
   {
@@ -13859,7 +14081,7 @@ function validate60(
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema106.properties, key0)) {
+      if (!func1.call(schema108.properties, key0)) {
         const err55 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -13983,7 +14205,7 @@ function validate60(
           instancePath: instancePath + "/action",
           schemaPath: "#/properties/action/enum",
           keyword: "enum",
-          params: { allowedValues: schema106.properties.action.enum },
+          params: { allowedValues: schema108.properties.action.enum },
           message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
@@ -14216,7 +14438,7 @@ function validate60(
           }
           errors++;
         }
-        if (!pattern35.test(data18)) {
+        if (!pattern34.test(data18)) {
           const err73 = {
             instancePath: instancePath + "/handleCapture",
             schemaPath: "#/properties/handleCapture/pattern",
@@ -14319,7 +14541,7 @@ function validate60(
             if (data20.name !== undefined) {
               let data21 = data20.name;
               if (typeof data21 === "string") {
-                if (!pattern35.test(data21)) {
+                if (!pattern34.test(data21)) {
                   const err79 = {
                     instancePath: instancePath + "/capture/" + i2 + "/name",
                     schemaPath: "#/$defs/capture/properties/name/pattern",
@@ -14353,7 +14575,7 @@ function validate60(
             if (data20.path !== undefined) {
               let data22 = data20.path;
               if (typeof data22 === "string") {
-                if (!pattern37.test(data22)) {
+                if (!pattern36.test(data22)) {
                   const err81 = {
                     instancePath: instancePath + "/capture/" + i2 + "/path",
                     schemaPath: "#/$defs/capture/properties/path/pattern",
@@ -15356,7 +15578,7 @@ function validate40(
             }
             for (const key4 in data12) {
               if (
-                !func1.call(schema86.properties.checks.items.properties, key4)
+                !func1.call(schema88.properties.checks.items.properties, key4)
               ) {
                 const err30 = {
                   instancePath: instancePath + "/checks/" + i1,
@@ -16029,7 +16251,7 @@ validate40.evaluated = {
   dynamicItems: false,
 };
 var negativeControlManifest = validate67;
-var schema114 = {
+var schema116 = {
   type: "object",
   required: ["mutantId", "kind", "rule", "claimIds", "activation", "profiles"],
   additionalProperties: false,
@@ -16442,7 +16664,7 @@ function validate68(
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema114.properties.kind.enum },
+          params: { allowedValues: schema116.properties.kind.enum },
           message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
@@ -17346,7 +17568,7 @@ validate72.evaluated = {
   dynamicProps: false,
   dynamicItems: false,
 };
-var pattern38 = new RegExp("^(?:[0-9a-f]{2})*$", "u");
+var pattern37 = new RegExp("^(?:[0-9a-f]{2})*$", "u");
 function validate71(
   data,
   {
@@ -17426,7 +17648,7 @@ function validate71(
     if (data.$bytes !== undefined) {
       let data0 = data.$bytes;
       if (typeof data0 === "string") {
-        if (!pattern38.test(data0)) {
+        if (!pattern37.test(data0)) {
           const err2 = {
             instancePath: instancePath + "/$bytes",
             schemaPath: "#/$defs/bytes/properties/%24bytes/pattern",
@@ -17739,7 +17961,7 @@ function validate70(
 }
 validate70.evaluated = { dynamicProps: true, dynamicItems: true };
 var operationCatalog = validate77;
-var schema125 = {
+var schema127 = {
   type: "object",
   required: ["operationId", "kind", "capability", "input", "observation"],
   additionalProperties: false,
@@ -17814,11 +18036,11 @@ var schema125 = {
     },
   ],
 };
-var pattern40 = new RegExp(
+var pattern39 = new RegExp(
   "^[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z][A-Za-z0-9_-]*)+$",
   "u"
 );
-var pattern42 = new RegExp("^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "u");
+var pattern41 = new RegExp("^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "u");
 var schema0 = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://json-schema.org/draft/2020-12/schema",
@@ -21590,7 +21812,7 @@ function validate88(
   return errors === 0;
 }
 validate88.evaluated = { dynamicProps: true, dynamicItems: false };
-var schema133 = {
+var schema135 = {
   type: "string",
   enum: ["instance", "operation", "subscription"],
 };
@@ -21641,7 +21863,7 @@ function validate93(
           instancePath: instancePath + "/" + i0,
           schemaPath: "#/$defs/handleType/enum",
           keyword: "enum",
-          params: { allowedValues: schema133.enum },
+          params: { allowedValues: schema135.enum },
           message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
@@ -21947,7 +22169,7 @@ function validate78(
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema125.properties, key0)) {
+      if (!func1.call(schema127.properties, key0)) {
         const err12 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -21966,7 +22188,7 @@ function validate78(
     if (data.operationId !== undefined) {
       let data2 = data.operationId;
       if (typeof data2 === "string") {
-        if (!pattern40.test(data2)) {
+        if (!pattern39.test(data2)) {
           const err13 = {
             instancePath: instancePath + "/operationId",
             schemaPath: "#/$defs/dottedId/pattern",
@@ -22024,7 +22246,7 @@ function validate78(
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema125.properties.kind.enum },
+          params: { allowedValues: schema127.properties.kind.enum },
           message: "must be equal to one of the allowed values",
         };
         if (vErrors === null) {
@@ -22317,7 +22539,7 @@ function validate78(
         for (let i2 = 0; i2 < len1; i2++) {
           let data14 = data13[i2];
           if (typeof data14 === "string") {
-            if (!pattern42.test(data14)) {
+            if (!pattern41.test(data14)) {
               const err28 = {
                 instancePath: instancePath + "/invariantRejections/" + i2,
                 schemaPath: "#/properties/invariantRejections/items/pattern",
@@ -22983,7 +23205,7 @@ function validate97(
         for (let i0 = 0; i0 < len0; i0++) {
           let data2 = data1[i0];
           if (typeof data2 === "string") {
-            if (!pattern40.test(data2)) {
+            if (!pattern39.test(data2)) {
               const err6 = {
                 instancePath: instancePath + "/operationIds/" + i0,
                 schemaPath: "#/$defs/dottedId/pattern",

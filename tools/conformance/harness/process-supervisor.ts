@@ -12,7 +12,7 @@ import type {
   AdapterFrame,
   AdapterTranscriptMark,
 } from "./adapter-client.js";
-import { CleanupError, withCleanup } from "./storage-resource.js";
+import { CleanupError, withCleanup } from "./core/check-cleanup.js";
 
 export interface SupervisedProcess {
   executableDigest: string;
@@ -28,10 +28,13 @@ interface SupervisorOptions {
   cwd: string;
   packetId: string;
   planVersion: string;
+  validateDefinition?: AdapterDefinitionValidator;
+  env?: NodeJS.ProcessEnv;
   validateHandshake?: (capabilities: AdapterCapabilities) => void;
 }
 
 import { ProcessStartError } from "./core/check-cleanup.js";
+import type { AdapterDefinitionValidator } from "./core/json-rpc-session.js";
 
 // biome-ignore lint/performance/noBarrelFile: compatibility facade at the stable process supervision import path
 export { ProcessStartError } from "./core/check-cleanup.js";
@@ -184,8 +187,10 @@ export class ProcessSupervisor {
       command: [this.options.executable, ...this.options.args],
       cwd: this.options.cwd,
       processGroup: true,
+      validateDefinition: this.options.validateDefinition,
       env: {
         ...process.env,
+        ...this.options.env,
         TUVREN_CONFORMANCE_PROCESS_EPOCH: String(this.history.length + 1),
       },
     });

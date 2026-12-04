@@ -15,6 +15,14 @@
     "suiteVersion"
   ],
   "additionalProperties": false,
+  "if": {
+    "properties": {
+      "protocol": {
+        "properties": { "transport": { "const": "json-rpc-2.0-stdio" } }
+      }
+    }
+  },
+  "then": { "properties": { "command": { "minItems": 1 } } },
   "properties": {
     "adapterId": { "type": "string", "minLength": 1 },
     "implementationId": { "type": "string", "minLength": 1 },
@@ -30,12 +38,11 @@
       "properties": {
         "name": { "const": "tuvren.conformance-adapter" },
         "version": { "enum": ["0.1.0", "0.2.0"] },
-        "transport": { "const": "json-rpc-2.0-stdio" }
+        "transport": { "enum": ["json-rpc-2.0-stdio", "in-process", "host"] }
       }
     },
     "command": {
       "type": "array",
-      "minItems": 1,
       "items": { "type": "string", "minLength": 1 }
     },
     "capabilities": {
@@ -52,12 +59,21 @@
     "suiteVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
     "storage": {
       "type": "string",
-      "enum": ["none", "sqlite-directory", "postgres-database"]
+      "enum": ["none", "sqlite-directory", "postgres-database", "host"]
     },
     "profiles": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
       "uniqueItems": true
+    },
+    "processBoundary": {
+      "type": "object",
+      "required": ["kind", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 }
+      }
     },
     "executable": { "type": "string", "minLength": 1 }
   }

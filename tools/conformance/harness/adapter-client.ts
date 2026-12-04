@@ -21,6 +21,7 @@ import type {
 } from "../adapter-protocol/index.js";
 import { validateAdapterDefinition } from "../adapter-protocol/protocol-contract.js";
 import type {
+  AdapterDefinitionValidator,
   AdapterFrame as CoreAdapterFrame,
   JsonRpcTranscriptMark,
 } from "./core/json-rpc-session.js";
@@ -46,6 +47,7 @@ export interface JsonRpcClientOptions {
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
   processGroup?: boolean;
+  validateDefinition?: AdapterDefinitionValidator;
 }
 
 /** Position in the frame and stderr streams where a check began. */
@@ -81,7 +83,8 @@ export class JsonRpcAdapterClient {
         ? {}
         : { timeoutMs: options.timeoutMs }),
       transport: this.transport,
-      validateDefinition: validateAdapterDefinition,
+      validateDefinition:
+        options.validateDefinition ?? validateAdapterDefinition,
     });
     this.transport.onFrame((line) => {
       this.session.receiveFrame(line);

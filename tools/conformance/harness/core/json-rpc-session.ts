@@ -217,6 +217,7 @@ export class AdapterJsonRpcSession {
           Array.isArray(value.storageKinds) &&
           value.storageKinds.every(
             (entry: unknown) =>
+              entry === "host" ||
               entry === "none" ||
               entry === "postgres-database" ||
               entry === "sqlite-directory"

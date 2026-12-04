@@ -62,7 +62,7 @@
     },
     "ProtocolVersion": { "enum": ["0.1.0", "0.2.0"] },
     "StorageKind": {
-      "enum": ["none", "sqlite-directory", "postgres-database"]
+      "enum": ["none", "sqlite-directory", "postgres-database", "host"]
     },
     "Handle": { "type": "string", "minLength": 1 },
     "InstanceHandle": {},

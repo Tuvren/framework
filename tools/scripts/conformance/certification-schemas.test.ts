@@ -1151,6 +1151,27 @@ describe("certification evidence schema", () => {
     expectValid("certificationEvidence", PINNED_CERTIFICATION_EVIDENCE);
   });
 
+  test("validates published transport and process-boundary provenance", () => {
+    for (const transport of ["stdio", "in-process", "host"]) {
+      expectValid("certificationEvidence", {
+        ...PINNED_CERTIFICATION_EVIDENCE,
+        transport,
+      });
+    }
+    expectInvalid("certificationEvidence", {
+      ...PINNED_CERTIFICATION_EVIDENCE,
+      transport: "direct",
+    });
+    expectInvalid("certificationEvidence", {
+      ...PINNED_CERTIFICATION_EVIDENCE,
+      processBoundary: { kind: "node" },
+    });
+    expectInvalid("certificationEvidence", {
+      ...PINNED_CERTIFICATION_EVIDENCE,
+      implementationProvenance: "verified",
+    });
+  });
+
   test("requires a closed undetected-claim list for certified and uncertified certificates", () => {
     for (const status of ["certified", "uncertified"]) {
       const certificate = {

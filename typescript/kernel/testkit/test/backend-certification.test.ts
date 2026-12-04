@@ -1,0 +1,240 @@
+import { describe, expect, test } from "bun:test";
+
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
+import { spawn } from "bun";
+
+import controlAuthority from "../../../../spec/conformance/kernel/negative-controls.json" with { type: "json" };
+import {
+  controlOutcomes,
+  controlRunId,
+} from "../../../../tools/conformance/harness/core/control-link.js";
+import { assertConformanceEvidence } from "../../../../tools/scripts/lib/conformance-contract.js";
+import { createSqliteKernelSubstrate } from "../../conformance-adapter/src/host-substrates.js";
+import { certify, createBackendCertification } from "../src/index.js";
+import { createBackendCertificationWithControls } from "../src/lib/backend-certification.js";
+import type { BackendControlRunContext } from "../src/lib/backend-certification.js";
+import { withNodeFixture } from "./fixtures/build-node-fixture.js";
+import { memoryCertificationConfig } from "./fixtures/certification-memory-substrate.js";
+
+const memoryConfig = memoryCertificationConfig();
+const memory = createBackendCertification(memoryConfig);
+
+await memory.register({ describe, test });
+
+test("node:test registers every selected check and the inventory with zero skips", async () => {
+  const inventory = await memory.inventory();
+  expect(inventory.checks.every(({ status }) => status === "applicable")).toBe(
+    true
+  );
+  await withNodeFixture(
+    "certification-node-registration",
+    async (node, entrypoint) => {
+      const child = spawn({
+        cmd: [node, "--test", "--test-reporter=tap", entrypoint],
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [stdout, stderr, exit] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+        child.exited,
+      ]);
+      expect(
+        exit,
+        `${stdout
+          .split("\n")
+          .filter((line) => line.includes("not ok") || line.includes("error:"))
+          .slice(0, 15)
+          .join("\n")}\n${stderr}`
+      ).toBe(0);
+      expect(stdout).toContain(`# pass ${inventory.checks.length + 1}\n`);
+      expect(stdout).toContain("# skipped 0\n");
+    }
+  );
+}, 60_000);
+
+test("filtered registration fails the inventory test", async () => {
+  const { checks } = await memory.inventory();
+  const [first] = checks;
+  expect(first?.status).toBe("applicable");
+  if (first === undefined) {
+    throw new Error("the profile has no checks");
+  }
+  const registered = new Map<string, () => void | Promise<void>>();
+  await memory.register(
+    {
+      // The host registration port accepts the runner's synchronous callbacks.
+      // oxlint-disable-next-line promise/prefer-await-to-callbacks
+      describe: (_name, register) => {
+        register();
+      },
+      test: (name, run) => registered.set(name, run),
+    },
+    { checks: [first.checkId] }
+  );
+  expect([...registered.keys()]).toEqual([
+    first.checkId,
+    "certification inventory",
+  ]);
+  expect(registered.get("certification inventory")).toThrow(
+    "inventory was filtered"
+  );
+});
+
+test("a missing required capability fails the claimed profile without issuing a certificate", async () => {
+  const result = await certify(
+    {
+      ...memoryConfig,
+      substrate: {
+        ...memoryConfig.substrate,
+        capabilities: memoryConfig.substrate.capabilities.filter(
+          (capability) => capability !== "kernel.barrier"
+        ),
+      },
+    },
+    { profile: "kernel.memory" }
+  );
+  expect(result.status).toBe("fail");
+  expect(result.certificate?.complete).toBe(false);
+  expect(
+    result.inventory.checks.some(({ status }) => status === "not_applicable")
+  ).toBe(true);
+  expect(result.inventory.applicability).toEqual({
+    status: "not_applicable",
+    reason: "missing capabilities: kernel.barrier",
+  });
+});
+
+test("a boundary without a forced-death reporter leaves kernel.process-crash unclaimable", async () => {
+  const substrate = createSqliteKernelSubstrate();
+  const certification = createBackendCertification({
+    createKernel: createRuntimeKernel,
+    substrate: {
+      ...substrate,
+      processBoundary: {
+        kind: "example",
+        description: "Test boundary without forced death",
+        transport: "host",
+        start: async () => await Promise.reject(new Error("must not start")),
+      },
+    },
+  });
+  const inventory = await certification.inventory({
+    profile: "kernel.process-crash",
+  });
+  expect(inventory.applicability).toEqual({
+    status: "not_applicable",
+    reason:
+      "requires durable storage and a process boundary that reports forced death",
+  });
+  const evidence = await certification.certify({
+    profile: "kernel.process-crash",
+  });
+  expect(evidence.status).toBe("fail");
+  expect(evidence.checkResults).toHaveLength(1);
+});
+
+test("the public inventory reports the unreachable commit-outcome fault without failing memory or merging profiles", async () => {
+  const evidence = await memory.certify();
+  expect(evidence.status).toBe("pass");
+  expect(evidence.inventory.faultPoints).toContainEqual({
+    point: "commit-outcome-unknown",
+    status: "unsupported",
+    reason:
+      "the RuntimeBackend transaction seam cannot observe this fault point",
+  });
+  const spi = await memory.inventory({ profile: "kernel.backend-spi" });
+  expect(spi.applicability.status).toBe("applicable");
+  expect(spi.checks.length).toBeGreaterThan(0);
+  const memoryIds = new Set(
+    evidence.inventory.checks.map(({ checkId }) => checkId)
+  );
+  expect(spi.checks.some(({ checkId }) => memoryIds.has(checkId))).toBe(false);
+  expect(evidence.adapterManifest.protocol.transport).toBe("in-process");
+  expect(evidence.adapterManifest.storage).toBe("host");
+  assertConformanceEvidence(evidence, "portable memory certification evidence");
+});
+
+const interimMemoryReport = async (
+  { manifest, digests, profile, positiveResults }: BackendControlRunContext,
+  omitObservedBranch = false
+) => {
+  const { implementation, adapterManifest, ...verifierDigests } = digests;
+  const conditionalAssertions = positiveResults.flatMap(
+    ({ assertionResults }) =>
+      assertionResults.filter(
+        ({ when, status }) => when === "applied" && status === "pass"
+      )
+  );
+  expect(conditionalAssertions.length).toBeGreaterThan(0);
+  const controls = new Map(
+    controlAuthority.controls.map((control) => [control.mutantId, control])
+  );
+  const reports = [
+    {
+      mode: "enforcing",
+      counted: true,
+      profile: profile.profileId,
+      control: {
+        adapter: manifest.adapterId,
+        execution: "in-process",
+        status: "pass",
+        conditionalAssertions: omitObservedBranch ? [] : conditionalAssertions,
+        postBaseline: { status: "pass", conditionalAssertions },
+      },
+      findings: [],
+      notRun: [],
+      mutants: profile.negativeControls.map((mutantId) => {
+        const control = controls.get(mutantId);
+        if (control === undefined) {
+          throw new Error(`missing control authority for ${mutantId}`);
+        }
+        return {
+          mutantId,
+          kind: control.kind,
+          outcome: "killed",
+          activated: true,
+          expectedRejection: control.expectedRejection,
+          designatedAssertionsEvaluated: control.designatedAssertions,
+          designatedFailures: control.designatedAssertions,
+          detectionChecks: control.claimIds,
+        };
+      }),
+    },
+  ];
+  const identity = {
+    profile: profile.profileId,
+    status: "pass" as const,
+    verifierDigests,
+    adapters: [
+      { adapter: manifest.adapterId, adapterManifest, implementation },
+    ],
+    outcomes: controlOutcomes(reports),
+  };
+  return {
+    controlRun: { ...identity, id: await controlRunId(identity) },
+    reports,
+  };
+};
+
+test("certificate linkage requires the observed conditional branch only", async () => {
+  const observed = await createBackendCertificationWithControls(
+    memoryConfig,
+    interimMemoryReport
+  ).certify();
+  expect(observed.certificate?.status).toBe("certified");
+  expect(observed.negativeControlRunId).toBeDefined();
+  expect(observed.controlRunExecution).toBe("in-process");
+  expect(
+    observed.checkResults.some(({ assertionResults }) =>
+      assertionResults.some(({ when }) => when === "not_applied")
+    )
+  ).toBe(true);
+
+  const missing = await createBackendCertificationWithControls(
+    memoryConfig,
+    async (context) => await interimMemoryReport(context, true)
+  ).certify();
+  expect(missing.certificate?.status).toBe("uncertified");
+  expect(missing.negativeControlRunId).toBeUndefined();
+});

@@ -5430,7 +5430,9 @@ validate87.evaluated = {
 };
 var AdapterCapabilities = validate89;
 var schema33 = { enum: ["0.1.0", "0.2.0"] };
-var schema34 = { enum: ["none", "sqlite-directory", "postgres-database"] };
+var schema34 = {
+  enum: ["none", "sqlite-directory", "postgres-database", "host"],
+};
 var func0 = require_equal().default;
 function validate89(
   data,
@@ -5808,7 +5810,8 @@ function validate89(
           if (!(
             data9 === "none" ||
             data9 === "sqlite-directory" ||
-            data9 === "postgres-database"
+            data9 === "postgres-database" ||
+            data9 === "host"
           )) {
             const err19 = {
               instancePath: instancePath + "/storageKinds/" + i3,
@@ -10040,7 +10043,8 @@ function validate124(
   if (!(
     data === "none" ||
     data === "sqlite-directory" ||
-    data === "postgres-database"
+    data === "postgres-database" ||
+    data === "host"
   )) {
     const err0 = {
       instancePath,

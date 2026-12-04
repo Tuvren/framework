@@ -9,10 +9,11 @@
     "paths": {
       "@tuvren/kernel-protocol": ["../protocol/dist/index.d.ts"]
     },
-    "rootDir": "./src",
+    "rootDir": "../../..",
     "target": "esnext",
     "types": ["node"],
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["src/**/*.ts"]
 }

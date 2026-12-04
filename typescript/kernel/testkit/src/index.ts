@@ -89,3 +89,25 @@ export {
 export { KernelBindingProtocolError } from "./lib/kernel-conformance-binding-types.js";
 export { createKernelConformanceBinding } from "./lib/kernel-conformance-binding-host.js";
 export { createKernelSyscallBindings } from "./lib/kernel-conformance-binding.js";
+
+export {
+  certify,
+  createBackendCertification,
+} from "./lib/backend-certification.js";
+export type {
+  BackendCertification,
+  BackendCertificationConfig,
+  BackendCertificationEvidence,
+  BackendCertificationOptions,
+  BackendCertificationTestRunner,
+} from "./lib/backend-certification.js";
+export type {
+  BackendCertificationCheck,
+  BackendCertificationFaultPoint,
+  BackendCertificationInventory,
+  BackendCheckApplicability,
+} from "./lib/backend-certification-inventory.js";
+export type {
+  KernelProcessBinding,
+  KernelProcessStart,
+} from "./lib/kernel-binding-substrate.js";

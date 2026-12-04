@@ -1132,6 +1132,7 @@ export const generatedAuthorityInventory = ${JSON.stringify(
       kernelUndetectedRegisters: registerIds,
       packetClosures: inventory.packetClosures,
       packets: inventory.packets,
+      portableHarnessDigest: inventory.portableHarnessDigest,
       verifierAuthorityIds: inventory.verifierAuthorityIds,
       totalBytes: inventory.entries.reduce(
         (total, entry) => total + entry.byteLength,

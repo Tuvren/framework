@@ -21,13 +21,12 @@ import type {
   AuthoritySource,
   SyncAuthoritySource,
 } from "../harness/core/authority-source.js";
-import type { GeneratedValidator } from "../harness/generated/validators/index.js";
-import {
-  adapterProtocolDefinitionValidators,
-  adapterManifestValidator,
-  precompiledSchemaKeys,
-} from "../harness/generated/validators/index.js";
+import { precompiledSchemaKeys } from "../harness/generated/validators/index.js";
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.js";
+import {
+  validatePrecompiledAdapterDefinition,
+  validatePrecompiledAdapterManifest,
+} from "../harness/precompiled-adapter-protocol.js";
 import { assertPrecompiledAuthoritySchema } from "../harness/precompiled-validators.js";
 import type { AdapterFrameKind } from "./pinned-contracts.js";
 import {
@@ -104,25 +103,13 @@ export const createAdapterProtocolSchemaValidation = (
     precompiledSchemaKeys.adapterManifest,
     "adapter-manifest.schema.json"
   );
-  const manifest = adapterManifestValidator;
-  const definition = (name: string): GeneratedValidator => {
-    const validate = Object.hasOwn(adapterProtocolDefinitionValidators, name)
-      ? adapterProtocolDefinitionValidators[name]
-      : undefined;
-
-    if (validate === undefined) {
-      throw new Error(`adapter protocol schema has no definition ${name}`);
-    }
-
-    return validate;
-  };
 
   return {
     documents,
-    validateDefinition: (name, value) => run(definition(name), value),
+    validateDefinition: validatePrecompiledAdapterDefinition,
     validateFrame: (kind, frame) =>
-      run(definition(FRAME_DEFINITIONS[kind]), frame),
-    validateManifest: (value) => run(manifest, value),
+      validatePrecompiledAdapterDefinition(FRAME_DEFINITIONS[kind], frame),
+    validateManifest: validatePrecompiledAdapterManifest,
   };
 };
 
@@ -172,14 +159,6 @@ const repositoryAdapterProtocolValidation =
     );
     return repositoryValidation;
   };
-
-const run = (validate: GeneratedValidator, value: unknown): readonly string[] =>
-  validate(value)
-    ? []
-    : (validate.errors ?? []).map(
-        (error) =>
-          `${error.instancePath || "/"} ${error.message ?? "is invalid"}`
-      );
 
 export const validateAdapterDefinition = (
   name: string,

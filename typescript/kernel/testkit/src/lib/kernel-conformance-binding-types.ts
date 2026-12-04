@@ -43,6 +43,7 @@ export interface KernelBindingAdapterCapabilities {
   readonly profiles?: readonly string[];
   readonly protocolVersion?: "0.1.0" | "0.2.0";
   readonly storageKinds?: readonly (
+    | "host"
     | "none"
     | "postgres-database"
     | "sqlite-directory"
