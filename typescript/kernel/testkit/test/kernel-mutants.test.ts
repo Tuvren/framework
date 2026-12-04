@@ -950,3 +950,45 @@ for (const change of ["finish", "rollback", "retry"] as const) {
     });
   });
 }
+
+const isTransactionStub = (value: unknown): value is RuntimeBackendTx =>
+  typeof value === "object" && value !== null && "stagedResults" in value;
+
+test("an in-place close wrapper installed by a mutant reaches the closed backend", async () => {
+  const cleared: string[] = [];
+  let closes = 0;
+  const stub: unknown = {
+    stagedResults: {
+      clearRun: async (runId: string) => {
+        cleared.push(runId);
+        await Promise.resolve();
+      },
+    },
+  };
+  if (!isTransactionStub(stub)) {
+    throw new Error("transaction stub is unavailable");
+  }
+  const backend: RuntimeBackend = {
+    capabilities: () => ({ "thread.enumeration": false }),
+    health: async () => await Promise.resolve({ ok: true as const }),
+    transact: async (work) => await work(stub),
+  };
+  Reflect.set(backend, "close", async () => {
+    closes += 1;
+    await Promise.resolve();
+  });
+  const wrapped = selectKernelMutant(
+    "kernel.expose-incomplete-checkpoint"
+  ).wrapBackend(backend);
+  await wrapped.transact(async (tx) => {
+    await tx.stagedResults.clearRun("run-1");
+  });
+  expect(cleared).toEqual([]);
+  const close: unknown = Reflect.get(backend, "close");
+  if (typeof close !== "function") {
+    throw new TypeError("backend close is unavailable");
+  }
+  await Reflect.apply(close, backend, []);
+  expect(cleared).toEqual(["run-1"]);
+  expect(closes).toBe(1);
+});

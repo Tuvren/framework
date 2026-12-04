@@ -31,15 +31,22 @@ export interface BackendTransactionGuard {
   readonly runWork: <T>(work: () => Promise<T>) => Promise<T>;
 }
 
-const guardStoreMarkers = new WeakMap<object, ReadonlySet<object>>();
+const GUARD_MARKERS_KEY = Symbol.for(
+  "tuvren.backend-transaction-guard.markers"
+);
+
+const isMarkerSet = (value: unknown): value is ReadonlySet<object> =>
+  value instanceof Set;
 
 const readActiveMarkers = (
   asyncContext: BackendTransactionAsyncContext
 ): ReadonlySet<object> | undefined => {
   const store = asyncContext.getStore();
-  return typeof store === "object" && store !== null
-    ? guardStoreMarkers.get(store)
-    : undefined;
+  if (typeof store !== "object" || store === null) {
+    return undefined;
+  }
+  const markers: unknown = Reflect.get(store, GUARD_MARKERS_KEY);
+  return isMarkerSet(markers) ? markers : undefined;
 };
 
 export const createBackendTransactionGuard = (
@@ -71,10 +78,9 @@ export const createBackendTransactionGuard = (
         return await invoke(work);
       }
       const store = {};
-      guardStoreMarkers.set(
-        store,
-        new Set([...(readActiveMarkers(asyncContext) ?? []), marker])
-      );
+      Object.defineProperty(store, GUARD_MARKERS_KEY, {
+        value: new Set([...(readActiveMarkers(asyncContext) ?? []), marker]),
+      });
       return await asyncContext.run(store, async () => await invoke(work));
     },
   };

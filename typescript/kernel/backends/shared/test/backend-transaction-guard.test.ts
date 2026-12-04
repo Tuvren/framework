@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createBackendTransactionGuard } from "../src/index.ts";
 
@@ -90,4 +91,74 @@ test("guards sharing one async context keep independent markers", async () => {
   store.current = {};
   expect(outer.isReentrant()).toBe(false);
   expect(outer.isWithinTransactionContext()).toBe(false);
+});
+
+const MARKERS_KEY = Symbol.for("tuvren.backend-transaction-guard.markers");
+
+const createSharedContext = () => {
+  const storage = new AsyncLocalStorage<object>();
+  return {
+    current: (): unknown => storage.getStore(),
+    getStore: (): unknown => storage.getStore(),
+    run: <R>(next: object, work: () => R): R => storage.run(next, work),
+  };
+};
+
+const readMarkers = (store: unknown): Set<object> | undefined => {
+  const markers: unknown =
+    typeof store === "object" && store !== null
+      ? Reflect.get(store, MARKERS_KEY)
+      : undefined;
+  return markers instanceof Set ? markers : undefined;
+};
+
+test("guard markers live on the store under a shared symbol key", async () => {
+  const context = createSharedContext();
+  const guard = createBackendTransactionGuard(context);
+  await guard.runWork(async () => {
+    await Promise.resolve();
+    const store = context.current();
+    expect(readMarkers(store)?.size).toBe(1);
+    expect(
+      typeof store === "object" && store !== null
+        ? Object.keys(store)
+        : undefined
+    ).toEqual([]);
+  });
+});
+
+test("a second loaded copy sharing the async context sees and extends the markers", async () => {
+  const context = createSharedContext();
+  const guard = createBackendTransactionGuard(context);
+  const seen: boolean[] = [];
+  await guard.runWork(async () => {
+    await Promise.resolve();
+    const foreignMarker = {};
+    const foreignStore = {};
+    Object.defineProperty(foreignStore, MARKERS_KEY, {
+      value: new Set([
+        ...(readMarkers(context.current()) ?? []),
+        foreignMarker,
+      ]),
+    });
+    await context.run(foreignStore, async () => {
+      await Promise.resolve();
+      seen.push(guard.isReentrant(), guard.isWithinTransactionContext());
+    });
+  });
+  expect(seen).toEqual([true, true]);
+});
+
+test("a foreign store without the marker key counts as no marker", async () => {
+  const context = createSharedContext();
+  const guard = createBackendTransactionGuard(context);
+  await context.run({}, async () => {
+    await Promise.resolve();
+    expect(guard.isReentrant()).toBe(false);
+    expect(guard.isWithinTransactionContext()).toBe(false);
+    await guard.runWork(async () => {
+      await Promise.resolve();
+      expect(guard.isReentrant()).toBe(true);
+    });
+  });
 });

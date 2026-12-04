@@ -812,7 +812,8 @@ export const createKernelSyscallBindings = (
       clearTimeout(timer);
     }
     if (state.backendClosed !== true) {
-      if (instance !== undefined) {
+      const current = state.opened;
+      if (instance !== undefined && current === instance) {
         const [settled] = await Promise.allSettled([instance]);
         if (settled?.status === "fulfilled") {
           settled.value.barrier.close();

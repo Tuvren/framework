@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 
+import type { RuntimeBackend } from "@tuvren/kernel-protocol";
+
 import {
   createKernelConformanceBinding,
   KernelBindingConfigurationError,
@@ -237,4 +239,64 @@ test("accepts explicit profiles the substrate backs", () => {
       substrate: candidate,
     })
   ).toHaveLength(6);
+});
+
+const isKernelStub = (value: unknown): value is KernelMutantKernel =>
+  typeof value === "object" && value !== null;
+
+const createKernelStub = (): KernelMutantKernel => {
+  const stub: unknown = Object.create(null);
+  if (!isKernelStub(stub)) {
+    throw new Error("kernel stub is unavailable");
+  }
+  return stub;
+};
+
+test("destroyInstance does not close a backend a server-clock switch already closed", async () => {
+  const closes: string[] = [];
+  const gate = Promise.withResolvers<undefined>();
+  const closeStarted = Promise.withResolvers<undefined>();
+  const fakeBackend: RuntimeBackend = {
+    capabilities: () => ({ "thread.enumeration": false }),
+    health: async () => await Promise.resolve({ ok: true as const }),
+    transact: async () => await Promise.reject(new Error("unused")),
+  };
+  const candidate: KernelBackendSubstrate = {
+    ...substrate(
+      ["clock.backend-server"],
+      async () => await Promise.resolve(1)
+    ),
+    close: async () => {
+      closes.push("close");
+      closeStarted.resolve(undefined);
+      await gate.promise;
+    },
+    open: async () => await Promise.resolve({ backend: fakeBackend }),
+  };
+  const binding = createKernelConformanceBinding({
+    createKernel: createKernelStub,
+    substrate: candidate,
+  });
+  const handle = await binding.createInstance();
+  await Promise.allSettled([
+    binding.dispatch(
+      "kernel.store.put",
+      { blob: { $bytes: "cafe" } },
+      {},
+      handle
+    ),
+  ]);
+  const switching = binding.dispatch(
+    "kernel.clock.set",
+    { domain: "backend", source: "server" },
+    {},
+    handle
+  );
+  await closeStarted.promise;
+  const destroying = binding.destroyInstance(handle);
+  await Bun.sleep(20);
+  gate.resolve(undefined);
+  await Promise.allSettled([switching]);
+  await destroying;
+  expect(closes).toEqual(["close"]);
 });
