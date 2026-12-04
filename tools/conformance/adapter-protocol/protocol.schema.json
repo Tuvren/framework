@@ -55,9 +55,10 @@
       "enum": [
         "operation_cancelled_before_entry",
         "adapter_instance_busy",
-        "adapter_method_not_implemented"
+        "adapter_method_not_implemented",
+        "backend_transaction_state"
       ],
-      "description": "Protocol failures outside OperationOutcome: cancellation before native entry, a busy instance, or an unsupported method."
+      "description": "Protocol failures outside OperationOutcome: cancellation before native entry, a busy instance, an unsupported method, or a backend transaction handle used in the wrong state."
     },
     "ProtocolVersion": { "enum": ["0.1.0", "0.2.0"] },
     "StorageKind": {

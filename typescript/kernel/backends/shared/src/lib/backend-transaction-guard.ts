@@ -31,6 +31,17 @@ export interface BackendTransactionGuard {
   readonly runWork: <T>(work: () => Promise<T>) => Promise<T>;
 }
 
+const guardStoreMarkers = new WeakMap<object, ReadonlySet<object>>();
+
+const readActiveMarkers = (
+  asyncContext: BackendTransactionAsyncContext
+): ReadonlySet<object> | undefined => {
+  const store = asyncContext.getStore();
+  return typeof store === "object" && store !== null
+    ? guardStoreMarkers.get(store)
+    : undefined;
+};
+
 export const createBackendTransactionGuard = (
   asyncContext?: BackendTransactionAsyncContext
 ): BackendTransactionGuard => {
@@ -48,15 +59,23 @@ export const createBackendTransactionGuard = (
     depth -= 1;
     return await result;
   };
+  const isMarked = (context: BackendTransactionAsyncContext): boolean =>
+    readActiveMarkers(context)?.has(marker) === true;
   return {
     isReentrant: () =>
-      depth > 0 ||
-      (asyncContext !== undefined && asyncContext.getStore() === marker),
+      depth > 0 || (asyncContext !== undefined && isMarked(asyncContext)),
     isWithinTransactionContext: () =>
-      asyncContext === undefined || asyncContext.getStore() === marker,
-    runWork: async (work) =>
-      await (asyncContext === undefined
-        ? invoke(work)
-        : asyncContext.run(marker, async () => await invoke(work))),
+      asyncContext === undefined || isMarked(asyncContext),
+    runWork: async (work) => {
+      if (asyncContext === undefined) {
+        return await invoke(work);
+      }
+      const store = {};
+      guardStoreMarkers.set(
+        store,
+        new Set([...(readActiveMarkers(asyncContext) ?? []), marker])
+      );
+      return await asyncContext.run(store, async () => await invoke(work));
+    },
   };
 };

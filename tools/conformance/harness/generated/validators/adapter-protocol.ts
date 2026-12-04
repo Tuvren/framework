@@ -9156,9 +9156,10 @@ var schema129 = {
     "operation_cancelled_before_entry",
     "adapter_instance_busy",
     "adapter_method_not_implemented",
+    "backend_transaction_state",
   ],
   description:
-    "Protocol failures outside OperationOutcome: cancellation before native entry, a busy instance, or an unsupported method.",
+    "Protocol failures outside OperationOutcome: cancellation before native entry, a busy instance, an unsupported method, or a backend transaction handle used in the wrong state.",
 };
 function validate117(
   data,
@@ -9182,7 +9183,8 @@ function validate117(
   if (!(
     data === "operation_cancelled_before_entry" ||
     data === "adapter_instance_busy" ||
-    data === "adapter_method_not_implemented"
+    data === "adapter_method_not_implemented" ||
+    data === "backend_transaction_state"
   )) {
     const err0 = {
       instancePath,

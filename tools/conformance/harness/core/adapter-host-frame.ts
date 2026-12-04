@@ -157,6 +157,7 @@ const PROTOCOL_ERROR_CODES: ReadonlySet<unknown> = new Set([
   "operation_cancelled_before_entry",
   "adapter_instance_busy",
   "adapter_method_not_implemented",
+  "backend_transaction_state",
 ]);
 
 const readOwnDataValue = (target: object, key: PropertyKey): unknown =>

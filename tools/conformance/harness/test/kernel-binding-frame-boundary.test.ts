@@ -12,7 +12,10 @@ import { handleAdapterHostFrameLine } from "../core/adapter-host-frame.ts";
 import type { StdioConformanceAdapter } from "../core/adapter-host-frame.ts";
 import { selectChecks } from "../core/check-selection.ts";
 import type { ScheduledCheck } from "../core/check-selection.ts";
-import { createSerializedInProcessAdapterSession } from "../core/in-process-adapter-transport.ts";
+import {
+  createSerializedInProcessAdapterSession,
+  SerializedInProcessAdapterTransport,
+} from "../core/in-process-adapter-transport.ts";
 import { readAdapterManifest, readPlans } from "../run-plans.ts";
 import { runScheduledChecks } from "../run.ts";
 
@@ -187,4 +190,27 @@ test("a throwing error getter still yields a correlated adapter_host_error frame
     },
   });
   expect(await errorCodeOf(silent)).toBe("adapter_host_error");
+});
+
+test("the branded transaction-state code survives both serialized host paths", async () => {
+  const stale = new KernelBindingProtocolError(
+    "backend_transaction_state",
+    "unknown backend transaction handle for this instance"
+  );
+  expect(await errorCodeOf(stale)).toBe("backend_transaction_state");
+
+  const frames: string[] = [];
+  const transport = new SerializedInProcessAdapterTransport(
+    createFailingAdapter(stale),
+    (frame) => {
+      frames.push(frame);
+    }
+  );
+  await transport.writeFrame(`${createInstanceFrame}\n`);
+  await transport.close();
+  expect(frames).toHaveLength(1);
+  expect(JSON.parse(frames[0] ?? "null")).toMatchObject({
+    error: { code: "backend_transaction_state" },
+    id: 7,
+  });
 });

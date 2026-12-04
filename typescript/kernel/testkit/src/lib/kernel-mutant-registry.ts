@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+import type { RuntimeBackend } from "@tuvren/kernel-protocol";
+
+import { withSpreadableTransactions } from "./kernel-mutant-backend.js";
 import { EXPIRED_LEASE_KERNEL_MUTANT } from "./kernel-mutant-expired-lease.js";
 import { SHARED_WRITER_KERNEL_MUTANT } from "./kernel-mutant-shared-writer.js";
 import type {
@@ -59,6 +62,15 @@ const SEAM_NAMES: readonly KernelMutantSeamName[] = [
   "kernel",
   "operationBackend",
 ];
+
+const viaSpreadableTransactions = (
+  backend: RuntimeBackend,
+  wrap: (safe: RuntimeBackend) => RuntimeBackend | undefined
+): RuntimeBackend => {
+  const safe = withSpreadableTransactions(backend);
+  const wrapped = wrap(safe);
+  return wrapped === undefined || wrapped === safe ? backend : wrapped;
+};
 
 const summarize = ({
   kind,
@@ -106,13 +118,17 @@ export const selectKernelMutant = (mutantId: string): SelectedKernelMutant => {
     readDiagnostics: () => ({ guardBypassCount }),
     seams: SEAM_NAMES.filter((name) => seams[name] !== undefined),
     wrapBackend: (backend, context = {}) =>
-      seams.backend?.(backend, context, activate) ?? backend,
+      viaSpreadableTransactions(backend, (safe) =>
+        seams.backend?.(safe, context, activate)
+      ),
     wrapCodec: (codec) => seams.codec?.(codec, activate) ?? codec,
     wrapFaultInjection: (factory) =>
       seams.faultInjection?.(factory, activate) ?? factory,
     wrapKernel: (kernel, backend) =>
       seams.kernel?.(kernel, backend, activate) ?? kernel,
     wrapOperationBackend: (backend, context) =>
-      seams.operationBackend?.(backend, context, activate) ?? backend,
+      viaSpreadableTransactions(backend, (safe) =>
+        seams.operationBackend?.(safe, context, activate)
+      ),
   } satisfies SelectedKernelMutant);
 };
