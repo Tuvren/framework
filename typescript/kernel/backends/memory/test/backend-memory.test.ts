@@ -16,7 +16,10 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { createMemoryBackend } from "@tuvren/backend-memory";
+import {
+  createMemoryBackend,
+  createMemoryScopeStore,
+} from "@tuvren/backend-memory";
 import {
   createHashFromIndex,
   createHashSequence,
@@ -28,7 +31,7 @@ import {
   createStoredTurnTreeRecord as createStoredTurnTree,
   delay,
 } from "@tuvren/backend-testkit";
-import { TuvrenPersistenceError } from "@tuvren/core";
+import { DEFAULT_SCOPE, TuvrenPersistenceError } from "@tuvren/core";
 import {
   decodeDeterministicKernelRecord,
   encodeDeterministicKernelRecord,
@@ -167,6 +170,111 @@ const makeAnnotation = (
   createdAtMs: 20,
   runId,
   turnNodeHash,
+});
+
+test("reclaim preserves maintenance diagnostics while commit uses the SPI code", async () => {
+  const { state } = await buildCommittedStateWithRun();
+  const [thread] = state.threads.values();
+  if (thread === undefined) {
+    throw new Error("expected a thread");
+  }
+  const schema = state.schemas.get(thread.schemaId);
+  if (schema === undefined) {
+    throw new Error("expected a schema");
+  }
+  const otherSchemaId = "schema_other";
+  state.schemas.set(otherSchemaId, { ...schema, schemaId: otherSchemaId });
+  state.threads.set(thread.threadId, { ...thread, schemaId: otherSchemaId });
+  const store = createMemoryScopeStore();
+  store.setState(DEFAULT_SCOPE, state);
+  const backend = createMemoryBackend({ store });
+
+  if (backend.reclaim === undefined) {
+    throw new Error("expected reclamation support");
+  }
+  const maintenanceError = await rejectionOf(backend.reclaim());
+  expect(maintenanceError).toBeInstanceOf(TuvrenPersistenceError);
+  expect(maintenanceError).toMatchObject({
+    code: "memory_backend_thread_schema_mismatch",
+    details: { threadId: thread.threadId },
+  });
+  expect(store.getState(DEFAULT_SCOPE)).toBe(state);
+
+  const commitError = await rejectionOf(backend.transact(async () => {}));
+  expect(commitError).toBeInstanceOf(TuvrenPersistenceError);
+  expect(commitError).toMatchObject({
+    code: "thread_schema_mismatch",
+    details: { threadId: thread.threadId },
+  });
+  expect(store.getState(DEFAULT_SCOPE)).toBe(state);
+});
+
+test("a rejected write keeps its canonical reference code and rolls back", async () => {
+  const { runId, state } = await buildCommittedStateWithRun();
+  const store = createMemoryScopeStore();
+  store.setState(DEFAULT_SCOPE, state);
+  const backend = createMemoryBackend({ store });
+  const missingHash = createHashFromIndex(900);
+
+  const error = await rejectionOf(
+    backend.transact(async (tx) => {
+      await tx.stagedResults.set({
+        createdAtMs: 18,
+        objectHash: missingHash,
+        objectType: "application/octet-stream",
+        runId,
+        status: "completed",
+        taskId: "task",
+      });
+    })
+  );
+  expect(error).toMatchObject({
+    code: "missing_object_reference",
+    details: { hash: missingHash, label: "record.objectHash" },
+    message: "record.objectHash must reference an existing object",
+  });
+  expect(store.getState(DEFAULT_SCOPE)).toBe(state);
+  expect(state.stagedResults.size).toBe(0);
+});
+
+test("reclaim retains the terminal-run maintenance diagnostic", async () => {
+  const { runId, state } = await buildCommittedStateWithRun();
+  const object = await createStoredObject(new Uint8Array([1, 2, 3]), 17);
+  state.objects.set(object.hash, object);
+  state.stagedResults.set(
+    runId,
+    new Map([
+      [
+        "task",
+        {
+          createdAtMs: 18,
+          objectHash: object.hash,
+          objectType: "application/octet-stream",
+          runId,
+          status: "completed",
+          taskId: "task",
+        },
+      ],
+    ])
+  );
+  const store = createMemoryScopeStore();
+  store.setState(DEFAULT_SCOPE, state);
+  const backend = createMemoryBackend({ store });
+
+  if (backend.reclaim === undefined) {
+    throw new Error("expected reclamation support");
+  }
+  const maintenanceError = await rejectionOf(backend.reclaim());
+  expect(maintenanceError).toMatchObject({
+    code: "memory_backend_run_has_terminal_staged_results",
+    details: { runId },
+  });
+  expect(store.getState(DEFAULT_SCOPE)).toBe(state);
+  const commitError = await rejectionOf(backend.transact(async () => {}));
+  expect(commitError).toMatchObject({
+    code: "staged_result_run_not_running",
+    details: { runId },
+  });
 });
 
 describe("@tuvren/backend-memory capabilities", () => {

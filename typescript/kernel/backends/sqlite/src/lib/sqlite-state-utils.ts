@@ -41,6 +41,7 @@ import type Database from "better-sqlite3";
 import { cloneEncodedBytes } from "./sqlite-records.js";
 
 const recordUtils = createBackendInvariantRecordUtils({
+  canonicalRejections: true,
   cloneEncodedBytes,
   errorPrefix: "sqlite",
 });

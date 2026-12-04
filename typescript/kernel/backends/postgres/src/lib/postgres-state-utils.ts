@@ -40,6 +40,7 @@ import type { DbSql } from "./postgres-sql.js";
 import { qualifyIdentifier } from "./postgres-sql.js";
 
 const recordUtils = createBackendInvariantRecordUtils({
+  canonicalRejections: true,
   cloneEncodedBytes,
   errorPrefix: "postgres",
 });

@@ -121,6 +121,21 @@ describe("@tuvren/backend-postgres health()/fsck() split (ADR-0067 relational pe
       expect(fsck.ok ? undefined : fsck.reason).toMatch(
         BRANCH_HEAD_MISALIGNMENT_ERROR_PATTERN
       );
+
+      if (backend.reclaim === undefined) {
+        throw new Error("expected reclamation support");
+      }
+      try {
+        await backend.reclaim();
+        throw new Error("expected reclaim to reject the corrupted state");
+      } catch (error: unknown) {
+        expect(error).toMatchObject({
+          code: "postgres_backend_active_run_branch_head_mismatch",
+          details: { branchId: thread.branchId, runId: "run_health_fsck" },
+        });
+      }
+      const fsckAfterReclaim = await backend.fsck();
+      expect(fsckAfterReclaim.ok).toBe(false);
     } finally {
       await backend.destroy({ dropSchema: true });
     }

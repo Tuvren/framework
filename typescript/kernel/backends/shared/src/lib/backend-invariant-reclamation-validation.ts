@@ -197,7 +197,10 @@ export const createBackendInvariantReclamationValidation = (
     ensureTurnTreeExists,
     // oxlint-disable-next-line typescript/unbound-method -- Compatibility: preserve method-signature variance; the injected implementation is a standalone function.
     persistenceError,
-  } = createBackendInvariantRecordUtils(config);
+  } = createBackendInvariantRecordUtils({
+    ...config,
+    canonicalRejections: false,
+  });
 
   const code = (suffix: string): string =>
     `${config.errorPrefix}_backend_${suffix}`;

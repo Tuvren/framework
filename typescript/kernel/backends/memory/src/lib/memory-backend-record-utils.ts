@@ -21,6 +21,7 @@
 import { createBackendInvariantRecordUtils } from "@tuvren/backend-shared";
 
 const recordUtils = createBackendInvariantRecordUtils({
+  canonicalRejections: true,
   errorPrefix: "memory",
 });
 
