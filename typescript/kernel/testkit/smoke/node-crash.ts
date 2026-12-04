@@ -3,12 +3,17 @@ import { pathToFileURL } from "node:url";
 
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
+import { JsonRpcAdapterClient } from "../../../../tools/conformance/harness/adapter-client.js";
 import {
   controlOutcomes,
   controlRunId,
 } from "../../../../tools/conformance/harness/core/control-link.js";
 import { sha256HexDigest } from "../../../../tools/conformance/harness/core/digest.js";
 import type { ConformanceCheckResult } from "../../../../tools/conformance/harness/core/evidence.js";
+import type {
+  StepExecutionHostExit,
+  StepExecutionSupervisor,
+} from "../../../../tools/conformance/harness/core/step-execution.js";
 import { assertConformanceEvidence } from "../../../../tools/scripts/lib/conformance-contract.js";
 import {
   createPostgresKernelSubstrate,
@@ -16,6 +21,7 @@ import {
 } from "../../conformance-adapter/src/host-substrates.js";
 import { createBackendCertificationWithControls } from "../src/lib/backend-certification.js";
 import type { BackendControlRunContext } from "../src/lib/backend-certification.js";
+import type { KernelSubstrateProcessBoundary } from "../src/lib/kernel-binding-substrate.js";
 import { createNodeProcessBoundary } from "../src/node.js";
 import { withNodeFixture } from "../test/fixtures/build-node-fixture.js";
 
@@ -123,6 +129,218 @@ const assertCrashReceipt = (check: ConformanceCheckResult): void => {
   }
 };
 
+// This test boundary uses a real child as an independent host runtime, but
+// exposes an opaque runtime identity and observes the native exit separately.
+const hostBoundary = (
+  nodeBoundary: KernelSubstrateProcessBoundary,
+  mode:
+    | "normal"
+    | "silent"
+    | "early"
+    | "soft"
+    | "wrong-runtime"
+    | "reused-runtime" = "normal"
+): KernelSubstrateProcessBoundary => {
+  const wrap = (
+    supervisor: StepExecutionSupervisor
+  ): StepExecutionSupervisor => {
+    const identities = new Map<number, string>();
+    const runtimeId = (epoch: number) => {
+      let id = identities.get(epoch);
+      if (id === undefined) {
+        id = mode === "reused-runtime" ? "same-runtime" : crypto.randomUUID();
+        identities.set(epoch, id);
+      }
+      return id;
+    };
+    const epoch = (value: StepExecutionSupervisor["current"]) => ({
+      epoch: value.epoch,
+      runtimeId: runtimeId(value.epoch),
+    });
+    return {
+      get client() {
+        return supervisor.client;
+      },
+      get current() {
+        return epoch(supervisor.current);
+      },
+      get history() {
+        return supervisor.history.map(epoch);
+      },
+      fork: async () => wrap(await supervisor.fork()),
+      kill: async () => {
+        await supervisor.kill();
+      },
+      respawn: async () => {
+        await supervisor.respawn();
+      },
+      restart: async () => {
+        await supervisor.restart();
+      },
+      frames: () => supervisor.frames(),
+      stderr: () => supervisor.stderr(),
+      latestClient: () => supervisor.latestClient(),
+      close: async () => {
+        await supervisor.close();
+      },
+    };
+  };
+  return {
+    kind: "observed-host-runtime",
+    description: "Independent host runtime with native exit observation",
+    transport: "host",
+    start: async (options) => wrap(await nodeBoundary.start(options)),
+    kill: async (supervisor) => {
+      const { epoch } = supervisor.current;
+      await supervisor.kill();
+      return { epoch };
+    },
+    observeExit: async (supervisor) => {
+      const { epoch, runtimeId } = supervisor.current;
+      const { client } = supervisor;
+      if (
+        runtimeId === undefined ||
+        !(client instanceof JsonRpcAdapterClient)
+      ) {
+        throw new Error("missing native supervisor");
+      }
+      if (mode === "early") {
+        return {
+          epoch,
+          runtimeId,
+          disposition: "hard-terminated",
+          nativeExit: { requestOnly: true },
+        };
+      }
+      if (mode === "silent") {
+        // oxlint-disable-next-line promise/avoid-new -- Model a supervisor that never emits an exit event.
+        return await new Promise<StepExecutionHostExit>(() => {
+          // Intentionally remain pending.
+        });
+      }
+      const exit = await client.terminationStatus(30_000);
+      if (exit === undefined) {
+        throw new Error("native exit was not observed");
+      }
+      if (exit.code === null && exit.signal === "SIGKILL") {
+        return {
+          epoch,
+          runtimeId: mode === "wrong-runtime" ? "different-runtime" : runtimeId,
+          disposition: mode === "soft" ? "clean" : "hard-terminated",
+          nativeExit: exit,
+        };
+      }
+      if (exit.code === 0 && exit.signal === null) {
+        return { epoch, runtimeId, disposition: "clean", nativeExit: exit };
+      }
+      throw new Error("unexpected native exit");
+    },
+  };
+};
+
+test("host termination is observed independently and retains native exit evidence", async () => {
+  await withNodeFixture(
+    "certification-node-child",
+    async (node, entrypoint) => {
+      const substrate = createSqliteKernelSubstrate();
+      const boundary = hostBoundary(
+        createNodeProcessBoundary({
+          entrypoint: pathToFileURL(entrypoint),
+          executable: node,
+          args: ["sqlite"],
+        })
+      );
+      const certification = createBackendCertificationWithControls(
+        {
+          createKernel: createRuntimeKernel,
+          environment: {
+            toolchainVersion: process.version,
+            backendVersion: "workspace",
+            fingerprint: "host observation fixture",
+          },
+          substrate: { ...substrate, processBoundary: boundary },
+        },
+        interimCrashControlReport
+      );
+      const evidence = await certification.certify({
+        profile: "kernel.process-crash",
+      });
+      expect(evidence.status).toBe("pass");
+      expect(evidence.certificate?.status).toBe("certified");
+      expect(evidence.transport).toBe("host");
+      for (const check of evidence.checkResults) {
+        const [primary] = list(check.details?.processes);
+        if (!isRecord(primary)) {
+          throw new Error("missing host process");
+        }
+        const [dead, fresh] = list(primary.epochs);
+        if (!isRecord(dead) || !isRecord(fresh)) {
+          throw new Error("missing host epochs");
+        }
+        expect(dead.pid).toBeUndefined();
+        expect(dead.runtimeId).not.toBe(fresh.runtimeId);
+        expect(dead.hostExit).toMatchObject({
+          disposition: "hard-terminated",
+          nativeExit: { code: null, signal: "SIGKILL" },
+        });
+        expect(fresh.hostExit).toMatchObject({
+          disposition: "clean",
+          nativeExit: { code: 0, signal: null },
+        });
+      }
+    }
+  );
+}, 180_000);
+
+test("host crash rejects request-only, soft, mismatched, and reused identities", async () => {
+  await withNodeFixture(
+    "certification-node-child",
+    async (node, entrypoint) => {
+      for (const mode of [
+        "silent",
+        "early",
+        "soft",
+        "wrong-runtime",
+        "reused-runtime",
+      ] as const) {
+        const substrate = createSqliteKernelSubstrate();
+        const boundary = hostBoundary(
+          createNodeProcessBoundary({
+            entrypoint: pathToFileURL(entrypoint),
+            executable: node,
+            args: ["sqlite"],
+          }),
+          mode
+        );
+        const certification = createBackendCertificationWithControls(
+          {
+            createKernel: createRuntimeKernel,
+            environment: {
+              toolchainVersion: process.version,
+              backendVersion: "workspace",
+              fingerprint: "host rejection fixture",
+            },
+            substrate: { ...substrate, processBoundary: boundary },
+          },
+          interimCrashControlReport
+        );
+        // Keep one isolated process and storage resource active per rejection case.
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        const evidence = await certification.certify({
+          profile: "kernel.process-crash",
+          checks: ["kernel.syscall.process-crash.before_commit"],
+        });
+        const check = evidence.checkResults.find(
+          ({ checkId }) =>
+            checkId === "kernel.syscall.process-crash.before_commit"
+        );
+        expect(check?.status, mode).toBe("fail");
+        expect(evidence.certificate?.status, mode).toBe("uncertified");
+      }
+    }
+  );
+}, 180_000);
+
 test("SQLite and PostgreSQL Node child deaths match durable fault receipts", async () => {
   await withNodeFixture(
     "certification-node-child",
@@ -136,6 +354,11 @@ test("SQLite and PostgreSQL Node child deaths match durable fault receipts", asy
           const certification = createBackendCertificationWithControls(
             {
               createKernel: createRuntimeKernel,
+              environment: {
+                toolchainVersion: process.version,
+                backendVersion: "workspace",
+                fingerprint: `node crash fixture: ${backend}`,
+              },
               substrate: {
                 ...substrate,
                 processBoundary: createNodeProcessBoundary({

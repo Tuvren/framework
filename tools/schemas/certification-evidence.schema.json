@@ -160,8 +160,13 @@
       "required": ["claimId", "reason"],
       "additionalProperties": false,
       "properties": {
-        "claimId": { "$ref": "#/$defs/nonEmptyString" },
-        "reason": { "type": "string", "pattern": "\\S" }
+        "claimId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        }
       }
     },
     "selectionEntry": {
@@ -385,6 +390,15 @@
               }
             }
           ]
+        },
+        "toolchainVersion": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "backendVersion": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/nonEmptyString"
         }
       }
     },
@@ -405,12 +419,20 @@
       "required": ["kind", "description"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "$ref": "#/$defs/nonEmptyString" },
-        "description": { "$ref": "#/$defs/nonEmptyString" }
+        "kind": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
       }
     },
-    "adapterManifest": { "type": "object" },
-    "inventory": { "type": "object" },
+    "adapterManifest": {
+      "type": "object"
+    },
+    "inventory": {
+      "type": "object"
+    },
     "implementationProvenance": {
       "const": "host-declared"
     },
@@ -419,7 +441,9 @@
     },
     "undetectedClaims": {
       "type": "array",
-      "items": { "$ref": "#/$defs/undetectedClaim" },
+      "items": {
+        "$ref": "#/$defs/undetectedClaim"
+      },
       "uniqueItems": true
     }
   },
@@ -457,5 +481,39 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["digests"],
+        "properties": {
+          "digests": {
+            "required": ["implementation"],
+            "properties": {
+              "implementation": {
+                "not": {
+                  "$ref": "#/$defs/hash"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": ["implementationProvenance"]
+      }
+    },
+    {
+      "if": {
+        "required": ["implementationProvenance", "environment"]
+      },
+      "then": {
+        "properties": {
+          "environment": {
+            "required": ["toolchainVersion", "backendVersion", "fingerprint"]
+          }
+        }
+      }
+    }
+  ]
 }

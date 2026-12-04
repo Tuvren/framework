@@ -11,6 +11,7 @@ import { ADAPTER_PROTOCOL_SCHEMA_PATHS } from "../adapter-protocol/protocol-cont
 import type { AdapterManifest } from "../harness/adapter-client.ts";
 import { selectCheck } from "../harness/check-selection.ts";
 import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
+import { completedProcess } from "../harness/core/certificate.ts";
 import { readAdapterManifest, readPlans } from "../harness/run-plans.ts";
 import {
   postgresServerVersion,
@@ -46,6 +47,109 @@ import {
 } from "./schema-validation.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
+
+test("host completion requires observed hard death and a fresh runtime", () => {
+  const schedule = [{ action: "kill" }];
+  const hostExit = (epoch: number, runtimeId: string, disposition: string) => ({
+    epoch,
+    runtimeId,
+    disposition,
+    nativeExit: { native: "observed" },
+  });
+  const process = {
+    epochs: [
+      {
+        epoch: 1,
+        runtimeId: "first",
+        hostExit: hostExit(1, "first", "hard-terminated"),
+      },
+      {
+        epoch: 2,
+        runtimeId: "second",
+        hostExit: hostExit(2, "second", "clean"),
+      },
+    ],
+  };
+  expect(completedProcess(process, schedule, true)).toBe(true);
+  expect(completedProcess(process, schedule)).toBe(false);
+  expect(
+    completedProcess(
+      {
+        epochs: [
+          {
+            epoch: 1,
+            pid: 5,
+            signal: "SIGKILL",
+            exit: { code: null, signal: "SIGKILL" },
+          },
+          { epoch: 2, pid: 5, signal: null, exit: { code: 0, signal: null } },
+        ],
+      },
+      schedule
+    )
+  ).toBe(false);
+  expect(
+    completedProcess(
+      {
+        epochs: [
+          process.epochs[0],
+          {
+            ...process.epochs[1],
+            runtimeId: "first",
+            hostExit: hostExit(2, "first", "clean"),
+          },
+        ],
+      },
+      schedule,
+      true
+    )
+  ).toBe(false);
+  expect(
+    completedProcess(
+      {
+        epochs: [
+          { ...process.epochs[0], hostExit: hostExit(1, "first", "clean") },
+          process.epochs[1],
+        ],
+      },
+      schedule,
+      true
+    )
+  ).toBe(false);
+  expect(
+    completedProcess(
+      {
+        epochs: [
+          {
+            ...process.epochs[0],
+            hostExit: { ...process.epochs[0]?.hostExit, nativeExit: null },
+          },
+          process.epochs[1],
+        ],
+      },
+      schedule,
+      true
+    )
+  ).toBe(false);
+  expect(
+    completedProcess(
+      {
+        epochs: [
+          {
+            ...process.epochs[0],
+            hostExit: {
+              ...process.epochs[0]?.hostExit,
+              nativeExit: { code: 0, signal: null },
+            },
+          },
+          process.epochs[1],
+        ],
+      },
+      schedule,
+      true
+    )
+  ).toBe(false);
+});
 const adapters = [
   "typescript/kernel/conformance-adapter/adapter.json",
 ] as const;

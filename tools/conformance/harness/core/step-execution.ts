@@ -97,6 +97,14 @@ export interface StepExecutionExit {
   signal: string | null;
 }
 
+/** Exit observed by a host supervisor for a runtime without POSIX process IDs. */
+export interface StepExecutionHostExit {
+  readonly runtimeId: string;
+  readonly epoch: number;
+  readonly disposition: "hard-terminated" | "clean";
+  readonly nativeExit: unknown;
+}
+
 /** Transcript cursor for adapter frame and stderr capture. */
 export interface AdapterTranscriptMark {
   frameSequence: number;
@@ -182,11 +190,13 @@ export interface StepExecutionClient {
 
 /** One supervised process epoch visible to the portable engine. */
 export interface StepExecutionEpoch {
-  executableDigest: string;
-  pid: number;
+  executableDigest?: string;
+  pid?: number;
+  runtimeId?: string;
   epoch: number;
-  signal: string | null;
+  signal?: string | null;
   exit?: StepExecutionExit;
+  hostExit?: StepExecutionHostExit;
 }
 
 /**
@@ -1312,7 +1322,7 @@ export const createStepExecution = (
       throw new SeamDidNotHoldError(`seam did not hold for ${arming.token}`);
     }
     await supervisor.kill();
-    const exit = supervisor.current.exit;
+    const exit = supervisor.current.hostExit ?? supervisor.current.exit;
     if (exit === undefined) {
       throw new Error("supervisor did not record the process exit");
     }
@@ -1661,7 +1671,9 @@ export const createStepExecution = (
           result: {},
           processExits: Object.fromEntries(
             (supervisor?.history ?? []).flatMap((entry) =>
-              entry.exit === undefined ? [] : [[entry.epoch, entry.exit]]
+              ((exit) => (exit === undefined ? [] : [[entry.epoch, exit]]))(
+                entry.hostExit ?? entry.exit
+              )
             )
           ),
         };
@@ -1787,7 +1799,9 @@ export const createStepExecution = (
           faultActivations: recorder.faults.activations,
           processExits: Object.fromEntries(
             (supervisor?.history ?? []).flatMap((entry) =>
-              entry.exit === undefined ? [] : [[entry.epoch, entry.exit]]
+              ((exit) => (exit === undefined ? [] : [[entry.epoch, exit]]))(
+                entry.hostExit ?? entry.exit
+              )
             )
           ),
           fixture: baseInput.fixture,
@@ -2592,7 +2606,9 @@ export const createStepExecution = (
           name,
           Object.fromEntries(
             (traceProcess.supervisor?.history ?? []).flatMap((entry) =>
-              entry.exit === undefined ? [] : [[entry.epoch, entry.exit]]
+              ((exit) => (exit === undefined ? [] : [[entry.epoch, exit]]))(
+                entry.hostExit ?? entry.exit
+              )
             )
           ),
         ])

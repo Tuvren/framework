@@ -858,3 +858,44 @@ test("processExit reads the selected supervisor epoch and requires every specifi
   expect(statuses({ 2: { code: 0, signal: null } })).toEqual(["fail"]);
   expect(statuses({ 2: { code: 1, signal: "SIGKILL" } })).toEqual(["fail"]);
 });
+
+test("host termination is accepted only by an explicitly opted-in crash assertion", () => {
+  const hostExit = {
+    epoch: 1,
+    runtimeId: "worker-1",
+    disposition: "hard-terminated" as const,
+    nativeExit: { status: "terminated" },
+  };
+  const assertion = {
+    kind: "processExit" as const,
+    epoch: 1,
+    signal: "SIGKILL",
+    code: null,
+  };
+  const status = (allow: boolean, exit = hostExit) =>
+    evaluateAssertions(
+      buildCheck([
+        {
+          ...assertion,
+          ...(allow ? { hostHardTermination: true as const } : {}),
+        },
+      ]),
+      { processExits: { 1: exit } }
+    )[0]?.status;
+  expect(status(true)).toBe("pass");
+  expect(status(false)).toBe("fail");
+  expect(status(true, { ...hostExit, epoch: 2 })).toBe("fail");
+  const node = { processExits: { 1: { code: null, signal: "SIGKILL" } } };
+  expect(
+    evaluateAssertions(
+      buildCheck([{ ...assertion, hostHardTermination: true }]),
+      node
+    )[0]?.status
+  ).toBe("pass");
+  expect(
+    evaluateAssertions(
+      buildCheck([{ ...assertion, hostHardTermination: true }]),
+      { processExits: { 1: { code: 0, signal: null } } }
+    )[0]?.status
+  ).toBe("fail");
+});

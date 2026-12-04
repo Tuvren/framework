@@ -14,7 +14,12 @@ export const recordSupervisedCheckCompletion = (
 ): ConformanceCheckResult => {
   const primary = {
     name: "primary",
-    pid: supervisor.current.pid,
+    ...(supervisor.current.pid === undefined
+      ? {}
+      : { pid: supervisor.current.pid }),
+    ...(supervisor.current.runtimeId === undefined
+      ? {}
+      : { runtimeId: supervisor.current.runtimeId }),
     epochs: supervisor.history,
     exit: supervisor.current.exit,
     stderrTail: supervisor.stderr().slice(-STDERR_TAIL_CHARS),

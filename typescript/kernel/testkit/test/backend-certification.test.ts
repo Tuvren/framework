@@ -13,11 +13,121 @@ import { createSqliteKernelSubstrate } from "../../conformance-adapter/src/host-
 import { certify, createBackendCertification } from "../src/index.js";
 import { createBackendCertificationWithControls } from "../src/lib/backend-certification.js";
 import type { BackendControlRunContext } from "../src/lib/backend-certification.js";
+import type {
+  KernelBackendSubstrate,
+  KernelSubstrateInstance,
+  KernelSubstrateOpenOptions,
+  KernelSubstrateStorage,
+} from "../src/lib/kernel-binding-substrate.js";
 import { withNodeFixture } from "./fixtures/build-node-fixture.js";
 import { memoryCertificationConfig } from "./fixtures/certification-memory-substrate.js";
 
 const memoryConfig = memoryCertificationConfig();
 const memory = createBackendCertification(memoryConfig);
+
+test("class substrate lifecycle methods retain their original receiver", async () => {
+  class ClassSubstrate implements KernelBackendSubstrate {
+    readonly #delegate = memoryConfig.substrate;
+    readonly calls: string[] = [];
+    get implementationId() {
+      return this.#delegate.implementationId;
+    }
+    get durability() {
+      return this.#delegate.durability;
+    }
+    get storageKind() {
+      return this.#delegate.storageKind;
+    }
+    get capabilities() {
+      return this.#delegate.capabilities;
+    }
+    async provision() {
+      this.calls.push("provision");
+      return await this.#delegate.provision();
+    }
+    async open(
+      storage: KernelSubstrateStorage,
+      options: KernelSubstrateOpenOptions
+    ) {
+      this.calls.push("open");
+      return await this.#delegate.open(storage, options);
+    }
+    async close(instance: KernelSubstrateInstance) {
+      this.calls.push("close");
+      await this.#delegate.close(instance);
+    }
+    async release(storage: KernelSubstrateStorage) {
+      this.calls.push("release");
+      await this.#delegate.release(storage);
+    }
+  }
+  const substrate = new ClassSubstrate();
+  const certification = createBackendCertification({
+    ...memoryConfig,
+    substrate,
+  });
+  const inventory = await certification.inventory();
+  const selected = inventory.checks.find(({ checkId }) =>
+    checkId.startsWith("kernel.syscall.")
+  );
+  if (selected === undefined) {
+    throw new Error("missing check");
+  }
+  const result = await certification.certify({ checks: [selected.checkId] });
+  expect(
+    result.checkResults.find(({ checkId }) => checkId === selected.checkId)
+      ?.status
+  ).toBe("pass");
+  expect(substrate.calls).toContain("provision");
+  expect(substrate.calls).toContain("open");
+  expect(substrate.calls).toContain("close");
+  expect(substrate.calls).toContain("release");
+});
+
+test("certification requires and records declared environment evidence", async () => {
+  let failure: unknown;
+  try {
+    await certify({ ...memoryConfig, environment: undefined });
+  } catch (error: unknown) {
+    failure = error;
+  }
+  expect(failure).toBeInstanceOf(Error);
+  expect(String(failure)).toContain("environment fingerprint");
+  const { checks } = await memory.inventory();
+  const [selected] = checks;
+  if (selected === undefined) {
+    throw new Error("missing check");
+  }
+  const result = await memory.certify({ checks: [selected.checkId] });
+  expect(result.environment).toMatchObject(memoryConfig.environment ?? {});
+});
+
+test("boundary handshake failures are adapter protocol failures", async () => {
+  const substrate = createSqliteKernelSubstrate();
+  const certification = createBackendCertification({
+    ...memoryConfig,
+    substrate: {
+      ...substrate,
+      processBoundary: {
+        kind: "host",
+        description: "Test handshake failure",
+        transport: "host",
+        start: async () =>
+          await Promise.reject(new TypeError("invalid initialize response")),
+      },
+    },
+  });
+  const { checks } = await certification.inventory();
+  const [selected] = checks;
+  if (selected === undefined) {
+    throw new Error("missing check");
+  }
+  const result = await certification.certify({ checks: [selected.checkId] });
+  expect(
+    result.checkResults.find(({ checkId }) => checkId === selected.checkId)
+      ?.failure?.classification
+  ).toBe("adapter_protocol");
+});
 
 await memory.register({ describe, test });
 
@@ -109,6 +219,7 @@ test("a boundary without a forced-death reporter leaves kernel.process-crash unc
   const substrate = createSqliteKernelSubstrate();
   const certification = createBackendCertification({
     createKernel: createRuntimeKernel,
+    environment: memoryConfig.environment,
     substrate: {
       ...substrate,
       processBoundary: {

@@ -8,6 +8,7 @@ scope:
   paths:
     - "tools/scripts/publish-registry.ts"
     - spec/conformance/kernel/operations.json
+    - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
     - spec/kernel/authority-packet.json
     - spec/kernel/bindings/typescript.md
     - typescript/kernel/testkit
@@ -36,6 +37,7 @@ scope:
     - tools/conformance/adapter-protocol
     - tools/schemas/certification-evidence.schema.json
     - tools/schemas/conformance-operation-catalog.schema.json
+    - tools/schemas/conformance-plan.schema.json
     - tools/scripts/conformance/certification-schema-examples.ts
     - tools/scripts/conformance/certification-schemas.test.ts
     - reports/compatibility
@@ -181,6 +183,12 @@ tickets:
     flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: in_progress
+    deviations:
+      - files:
+          - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
+          - spec/kernel/authority-packet.json
+          - tools/schemas/conformance-plan.schema.json
+        justification: "The shared crash authority now admits independently observed host hard termination under ADR-0082 decision 6. Existing OS supervisors still prove real SIGKILL. The plan and packet versions advance with the additive authority change."
   - id: KRT-DN005
     title: Dogfood the published entry and prove the runtime floor
     type: Chore

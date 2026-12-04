@@ -1,6 +1,6 @@
 {
   "planId": "tuvren.kernel.process-crash.syscall",
-  "planVersion": "0.1.0",
+  "planVersion": "0.2.0",
   "packetId": "tuvren.kernel.protocol",
   "certificationRules": "enforcing",
   "applicability": {
@@ -29,7 +29,8 @@
           "kind": "processExit",
           "epoch": 1,
           "signal": "SIGKILL",
-          "code": null
+          "code": null,
+          "hostHardTermination": true
         },
         {
           "kind": "resultField",
@@ -496,7 +497,8 @@
               "kind": "processExit",
               "epoch": 1,
               "signal": "SIGKILL",
-              "code": null
+              "code": null,
+              "hostHardTermination": true
             }
           ]
         },
@@ -668,7 +670,8 @@
           "kind": "processExit",
           "epoch": 1,
           "signal": "SIGKILL",
-          "code": null
+          "code": null,
+          "hostHardTermination": true
         },
         {
           "kind": "resultField",
@@ -1171,7 +1174,8 @@
               "kind": "processExit",
               "epoch": 1,
               "signal": "SIGKILL",
-              "code": null
+              "code": null,
+              "hostHardTermination": true
             }
           ]
         },
@@ -1363,7 +1367,8 @@
           "kind": "processExit",
           "epoch": 1,
           "signal": "SIGKILL",
-          "code": null
+          "code": null,
+          "hostHardTermination": true
         },
         {
           "kind": "resultField",
@@ -1866,7 +1871,8 @@
               "kind": "processExit",
               "epoch": 1,
               "signal": "SIGKILL",
-              "code": null
+              "code": null,
+              "hostHardTermination": true
             }
           ]
         },
@@ -2056,7 +2062,8 @@
           "kind": "processExit",
           "epoch": 1,
           "signal": "SIGKILL",
-          "code": null
+          "code": null,
+          "hostHardTermination": true
         },
         {
           "kind": "resultField",
@@ -2512,7 +2519,8 @@
               "kind": "processExit",
               "epoch": 1,
               "signal": "SIGKILL",
-              "code": null
+              "code": null,
+              "hostHardTermination": true
             }
           ]
         },

@@ -96,6 +96,28 @@ const stepOf = (draft: typeof plan, stepId: string): Json => {
 };
 
 describe("pinned certification examples", () => {
+  test("requires disclosure for non-hash implementation identities", () => {
+    const legacy = clone(PINNED_CERTIFICATION_EVIDENCE);
+    at(legacy, "digests").implementation = "a".repeat(64);
+    remove(at(legacy), "implementationProvenance");
+    expectValid("certificationEvidence", legacy);
+    const declared = clone(legacy);
+    at(declared, "digests").implementation = "host backend identity";
+    expectInvalid("certificationEvidence", declared);
+    at(declared).implementationProvenance = "host-declared";
+    remove(at(declared, "environment"), "toolchainVersion");
+    remove(at(declared, "environment"), "backendVersion");
+    remove(at(declared, "environment"), "fingerprint");
+    expectInvalid("certificationEvidence", declared);
+    Object.assign(at(declared, "environment"), {
+      toolchainVersion: "runtime 1",
+      backendVersion: "backend 1",
+      fingerprint: "test environment",
+    });
+    expectValid("certificationEvidence", declared);
+    at(declared, "digests").implementation = "";
+    expectInvalid("certificationEvidence", declared);
+  });
   test("validate and reject undeclared root fields", () => {
     expect(() => {
       assertCertificationSchemaContracts();

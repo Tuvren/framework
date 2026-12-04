@@ -7863,7 +7863,7 @@ export const entriesDataKernelPacketTs = [
   },
   {
     base64:
-      "ewogICJwYWNrZXRJZCI6ICJ0dXZyZW4ua2VybmVsLnByb3RvY29sIiwKICAidmVyc2lvbiI6ICIxLjIuMCIsCiAgImJvdW5k" +
+      "ewogICJwYWNrZXRJZCI6ICJ0dXZyZW4ua2VybmVsLnByb3RvY29sIiwKICAidmVyc2lvbiI6ICIxLjMuMCIsCiAgImJvdW5k" +
       "YXJ5IjogImtlcm5lbCIsCiAgInN1cmZhY2UiOiAicHJvdG9jb2wiLAogICJodW1hbkF1dGhvcml0eVJlZnMiOiBbCiAgICAi" +
       "ZG9jcy9LcmFrZW5LZXJuZWxTcGVjaWZpY2F0aW9uLm1kIiwKICAgICJkb2NzL0tyYWtlbktlcm5lbFNwZWNpZmljYXRpb24u" +
       "bWQjMjMtaGFzaCIsCiAgICAiZG9jcy9LcmFrZW5LZXJuZWxTcGVjaWZpY2F0aW9uLm1kIzk0LW1haW50ZW5hbmNlcmVjbGFt" +
@@ -7929,7 +7929,7 @@ export const entriesDataKernelPacketTs = [
       "Y2xvc2UtcmVvcGVuLnN5c2NhbGwiLAogICAgICAicGxhblZlcnNpb24iOiAiMC4xLjAiLAogICAgICAicGF0aCI6ICJzcGVj" +
       "L2NvbmZvcm1hbmNlL2tlcm5lbC9wbGFucy9rZXJuZWwtY2xvc2UtcmVvcGVuLXN5c2NhbGwuanNvbiIKICAgIH0sCiAgICB7" +
       "CiAgICAgICJwbGFuSWQiOiAidHV2cmVuLmtlcm5lbC5wcm9jZXNzLWNyYXNoLnN5c2NhbGwiLAogICAgICAicGxhblZlcnNp" +
-      "b24iOiAiMC4xLjAiLAogICAgICAicGF0aCI6ICJzcGVjL2NvbmZvcm1hbmNlL2tlcm5lbC9wbGFucy9rZXJuZWwtY3Jhc2gt" +
+      "b24iOiAiMC4yLjAiLAogICAgICAicGF0aCI6ICJzcGVjL2NvbmZvcm1hbmNlL2tlcm5lbC9wbGFucy9rZXJuZWwtY3Jhc2gt" +
       "cmVjb3ZlcnktZHVyYWJsZS1zeXNjYWxsLmpzb24iCiAgICB9LAogICAgewogICAgICAicGxhbklkIjogInR1dnJlbi5rZXJu" +
       "ZWwuc2hhcmVkLXdyaXRlci5zeXNjYWxsIiwKICAgICAgInBsYW5WZXJzaW9uIjogIjAuMS4wIiwKICAgICAgInBhdGgiOiAi" +
       "c3BlYy9jb25mb3JtYW5jZS9rZXJuZWwvcGxhbnMva2VybmVsLXNoYXJlZC13cml0ZXItc3lzY2FsbC5qc29uIgogICAgfSwK" +
@@ -8114,7 +8114,7 @@ export const entriesDataKernelPacketTs = [
     id: "spec/kernel/authority-packet.json",
     kind: "packet",
     owner: "kernel",
-    sha256: "ba6ee0871b957ea3ff79b9e6800529578f019aec1ee7b1a73c07ac25997921d1",
+    sha256: "de8184799cabc62c51cfacaf3e350782cb8ca609318d7a912c06e9b5253597f4",
   },
   {
     base64:

@@ -356,6 +356,7 @@
         "epoch": { "type": "integer", "minimum": 1 },
         "process": { "type": "string", "minLength": 1, "default": "primary" },
         "signal": { "type": ["string", "null"], "minLength": 1 },
+        "hostHardTermination": { "const": true },
         "code": { "type": ["integer", "null"] },
         "recordType": {
           "enum": ["opaque-object", "turn-node", "turn-tree", "schema"]
@@ -370,6 +371,17 @@
         "when": { "$ref": "#/$defs/when" }
       },
       "allOf": [
+        {
+          "if": { "required": ["hostHardTermination"] },
+          "then": {
+            "required": ["kind", "signal", "code"],
+            "properties": {
+              "kind": { "const": "processExit" },
+              "signal": { "const": "SIGKILL" },
+              "code": { "const": null }
+            }
+          }
+        },
         {
           "if": {
             "properties": { "kind": { "const": "processExit" } },
