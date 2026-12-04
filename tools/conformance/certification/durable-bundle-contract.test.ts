@@ -54,10 +54,7 @@ test("empty and populated registers round-trip in every certificate, including i
       manifest.authorityPackets,
       profile
     );
-    const registerPath =
-      profile.profileId === "kernel.memory"
-        ? "spec/conformance/kernel/kernel-memory-undetected.json"
-        : `spec/conformance/kernel/${profile.profileId.replace("kernel.", "kernel-")}-undetected.json`;
+    const registerPath = `spec/conformance/kernel/${profile.profileId.replaceAll(".", "-")}-undetected.json`;
     const register = object(JSON.parse(await readFile(registerPath, "utf8")));
     expect<unknown>(
       Object.fromEntries(
@@ -458,6 +455,18 @@ test("durable certificates share a run and link to matching profile control gate
       "kernel.shared-backend",
       "--profile",
       "kernel.memory",
+      "--profile",
+      "kernel.backend-spi",
+      "--profile",
+      "kernel.backend-spi.transaction-clock",
+      "--profile",
+      "kernel.backend-spi.scope-purge",
+      "--profile",
+      "kernel.backend-spi.reclamation",
+      "--profile",
+      "kernel.backend-spi.thread-enumeration",
+      "--profile",
+      "kernel.backend-spi.persistent-reopen",
       "--report-out",
       reportPath,
     ]);
