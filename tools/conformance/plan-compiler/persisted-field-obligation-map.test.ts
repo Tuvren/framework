@@ -134,8 +134,8 @@ const clockInForce = (
     ?.slice(0, readIndex)
     .findLast(
       (step) =>
-        step.action === "setClock" && step.arguments.domain === "backend"
-    )?.arguments.nowMs;
+        step.action === "setClock" && step.arguments?.domain === "backend"
+    )?.arguments?.nowMs;
 
 const isComparableScalar = (value: unknown): boolean =>
   isPlainObject(value)

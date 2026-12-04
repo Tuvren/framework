@@ -143,6 +143,12 @@ const createFailingAdapter = (error: unknown): StdioConformanceAdapter => ({
     throw error;
   },
   dispatch: async () => await Promise.resolve({ kind: "result", value: null }),
+  initialize: (packetId, planVersion) => ({
+    adapterId: "failing-adapter",
+    capabilities: [],
+    packetId,
+    planVersion,
+  }),
 });
 
 const createInstanceFrame = JSON.stringify({
