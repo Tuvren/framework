@@ -397,7 +397,49 @@ const synthetic = (
 
 const checks = (): PlanCheck[] => invariantsPlan.checks;
 const fixtureInputs = (): Record<string, unknown> => invariantsFixtures.input;
-const exemptions = (): Exemption[] => obligationMap.structuralTwinExemptions;
+interface RawDifference {
+  fields?: string[];
+  kind: string;
+  operation?: string;
+  record?: number;
+  write?: number;
+}
+
+const toDifference = (raw: RawDifference): Difference => {
+  const { fields, kind, operation, record, write } = raw;
+  if (
+    kind === "changed-fields" &&
+    fields !== undefined &&
+    write !== undefined
+  ) {
+    return { fields, kind, write };
+  }
+  if (
+    kind === "removed-record" &&
+    operation !== undefined &&
+    record !== undefined
+  ) {
+    return { kind, operation, record };
+  }
+  if (
+    (kind === "added-write" || kind === "removed-write") &&
+    operation !== undefined
+  ) {
+    return { kind, operation };
+  }
+  throw new Error(`unrecognised structural-twin difference ${kind}`);
+};
+
+const exemptions = (): Exemption[] =>
+  obligationMap.structuralTwinExemptions.map(
+    ({ checkId, difference, reason }) => ({
+      checkId,
+      reason,
+      ...(difference === undefined
+        ? {}
+        : { difference: toDifference(difference) }),
+    })
+  );
 const notIsolable = (): { checkId: string; reason: string }[] =>
   obligationMap.notIsolable;
 

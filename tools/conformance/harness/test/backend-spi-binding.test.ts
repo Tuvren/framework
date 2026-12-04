@@ -237,7 +237,7 @@ test("optional backend methods can be absent while core SPI operations remain us
     const unsupported = {
       kind: "result",
       value: { result: { outcome: "unsupported" } },
-    };
+    } as const;
     expect(await dispatch("backend.transaction.now", handle)).toEqual(
       unsupported
     );
@@ -412,7 +412,7 @@ test("a backend with no optional SPI members passes normal core profile selectio
   const substrate = omitOptionalMembers(createMemoryKernelSubstrate());
   const manifest = {
     ...base,
-    capabilities: substrate.capabilities,
+    capabilities: [...substrate.capabilities],
     profiles: [CORE_SPI],
   };
   const plans = await readPlans(manifest, { packets: [], plans: [] });

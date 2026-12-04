@@ -21,8 +21,8 @@ import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import { createKernelConformanceBinding } from "@tuvren/kernel-testkit";
 
 import { createMemoryKernelSubstrate } from "../../../../typescript/kernel/conformance-adapter/src/host-substrates.ts";
+import type { ConformanceCheckResult } from "../../../scripts/lib/conformance-contract.ts";
 import { validateAdapterDefinition } from "../../adapter-protocol/protocol-contract.ts";
-import type { ConformanceCheckResult } from "../../scripts/lib/conformance-contract.ts";
 import { selectChecks } from "../core/check-selection.ts";
 import { createSerializedInProcessAdapterSession } from "../core/in-process-adapter-transport.ts";
 import { readAdapterManifest, readPlans } from "../run-plans.ts";

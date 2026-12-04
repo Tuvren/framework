@@ -264,8 +264,7 @@ test("every cited assertion is owned by an SPI profile and designated by one of 
     const designated = controls.some(
       (control) =>
         control.profiles.some((profileId) => owners.includes(profileId)) &&
-        "designatedAssertions" in control &&
-        control.designatedAssertions.includes(assertionId)
+        (control.designatedAssertions?.includes(assertionId) ?? false)
     );
     if (!designated) {
       undesignated.push(assertionId);
