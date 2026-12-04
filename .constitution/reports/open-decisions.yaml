@@ -1022,3 +1022,100 @@ decisions:
       date: 2026-12-01
       in: EPIC-DK
     proposed_by: EPIC-DL @ e4de51c
+  - id: OD-31
+    question: "The 27 kernel.backend-spi ignore-*-rejection controls activate only when a native error code equals the invariant identifier, ends in _backend_<invariant>, or matches one of two first-party aliases, so an out-of-tree TypeScript backend with its own error codes leaves them unactivated and cannot obtain a kernel.backend-spi certificate. How does an out-of-tree backend make those controls activate?"
+    blocks: [KRT-DN006, KRT-DN007]
+    options:
+      - name: Catalogue neutral invariant identifiers for SPI rejections
+        pros:
+          - "The identifiers become kernel authority: each SPI write and transaction.commit lists the invariant identifiers it may reject with, and the binding appendix states how a TypeScript backend surfaces one (its error code equals the identifier), so an outside implementer learns the rule from the packet."
+          - "The matcher already accepts a code equal to the identifier, the SPI plans assert only the outcome, and control attribution stays exact."
+          - "Matches the contracts index rule that backend-specific failures normalize to stable persistence error codes before surfacing through shared contracts."
+        cons:
+          - "Widens the published SPI contract: the catalogue lists error codes for SPI operations for the first time, the binding appendix changes, and the packet and catalogue take a minor bump."
+          - "SQLite and PostgreSQL emit sqlite_backend_* and postgres_backend_* codes today, so they either change codes or keep the suffix match as a recorded first-party allowance."
+          - "Stage 4 has to plan the catalogue, appendix, and matcher work before KRT-DN006."
+      - name: Substrate-declared rejection classifier
+        pros:
+          - "Backends keep their own error codes; the host supplies a function on the substrate that maps a native error to an invariant identifier."
+          - "No error codes enter the operation catalogue."
+        cons:
+          - "The invariant identifiers still need a published list for the host to map onto."
+          - "Host code decides whether a control activated. Activation and the designated-failure rule still bound it, but it adds a host-side input to control grading and widens the substrate."
+      - name: Code-agnostic activation
+        pros: ["No contract, catalogue, or substrate change; any backend activates the controls."]
+        cons:
+          - "A control can activate on a rejection for a different rule. That matters for the 11 structural twin exemptions and for kernel.backend-spi.reject.cross-thread-archive-source, where two rules fire, and weakens the activation requirement of ADR-0084 decision 3."
+      - name: "Out-of-tree backends do not claim kernel.backend-spi"
+        pros: [No change to the code or authority.]
+        cons:
+          - "Contradicts ADR-0082 decision 7 and ADR-0084 decision 13, under which TypeScript backends claim kernel.backend-spi, and KRT-DN006's acceptance, whose foreign fixture backend claims it."
+    recommendation: Catalogue neutral invariant identifiers for SPI rejections
+    closure: ruling
+    ruler: Framework owner
+    waiting_on: "Owner ruling before KRT-DN006 starts. KRT-DN006's foreign fixture backend must raise error codes that these controls recognize, and KRT-DN007's guide has a stop condition against stating behavior no plan or ADR records. If the ruling picks the first or second option, Stage 3 records it in ADR-0082 and the certification companion, and Stage 4 plans the work ahead of KRT-DN006."
+    status: proposed
+    asked:
+      date: 2026-12-04
+      in: EPIC-DL
+    proposed_by: EPIC-DL @ e4de51c
+  - id: OD-32
+    question: "kernel.persistent-reopen requires only kernel.syscall, kernel.protocol, and kernel.persistence.durable, so reopened lease metadata, liveness-only run fields, and thread creation time are certified only at the SPI seam under kernel.backend-spi.persistent-reopen, which only TypeScript durable backends can claim. Should a durable syscall profile carry kernel.run-liveness and kernel-protocol.thread.enumeration so those fields are certified through syscalls after reopen?"
+    blocks: [tech-spec/adrs/ADR-0084-implementation-matched-negative-controls.md]
+    options:
+      - name: Keep the reopened liveness and thread fields at the SPI seam
+        pros:
+          - "No change. SQLite and PostgreSQL already certify these fields after reopen through kernel.backend-spi.persistent-reopen, and kernel.memory covers them through syscalls on the same instance."
+          - "kernel.persistent-reopen stays claimable by a durable backend without run liveness or thread enumeration."
+          - "No non-TypeScript durable implementation claims kernel.persistent-reopen at e4de51c, so no other implementation loses coverage today."
+        cons:
+          - "A future non-TypeScript durable implementation would get no reopen proof of these fields."
+          - "ADR-0084 decision 13 keeps syscall-observable round trips in syscall profiles; these three field groups are syscall-observable only with capabilities kernel.persistent-reopen does not require."
+      - name: Add an optional durable syscall profile
+        pros:
+          - "A profile requiring kernel.persistence.durable, kernel.run-liveness, and kernel-protocol.thread.enumeration owns the reopen round trips of these fields through syscalls, following the optional-member profile pattern, and any language can claim it."
+          - "kernel.persistent-reopen stays minimal."
+        cons:
+          - "New profile, undetected register, controls, and a packet bump; another port must reproduce the controls."
+          - "Duplicates the SPI-seam coverage the TypeScript durable backends already have."
+      - name: Require both capabilities in kernel.persistent-reopen
+        pros: [One durable reopen profile covers every field through syscalls.]
+        cons:
+          - "A durable backend without run liveness or thread enumeration can no longer claim kernel.persistent-reopen, which changes a certified profile's applicability."
+          - "KRT-DN006's foreign fixture backend would have to implement both capabilities."
+    recommendation: Keep the reopened liveness and thread fields at the SPI seam
+    closure: ruling
+    ruler: Framework owner
+    waiting_on: "Owner ruling; revisit when a non-TypeScript durable implementation claims kernel.persistent-reopen. Nothing in EPIC-DN waits on it: KRT-DN006 certifies kernel.persistent-reopen as the profile stands."
+    status: proposed
+    asked:
+      date: 2026-12-04
+      in: EPIC-DL
+    proposed_by: EPIC-DL @ e4de51c
+  - id: OD-33
+    question: "Defensive cloning of native references is not observable at the serialized SPI seam, and package tests hold it only for the memory backend and the shared backend package. Do the SQLite and PostgreSQL backends need their own native-reference cloning package tests?"
+    blocks: [tech-spec/adrs/ADR-0082-published-runtime-portable-backend-testkit.md]
+    options:
+      - name: Add native-reference cloning package tests to SQLite and PostgreSQL
+        pros:
+          - "Parity with the memory and shared package tests: mutate a written record and a returned record, then read back unchanged bytes."
+          - "Would catch a later record cache or read path in a durable backend that hands out a stored reference."
+          - Small and local to each backend package.
+        cons:
+          - "Both backends return records decoded from database rows, and neither keeps returned records across repository calls at e4de51c, so the tests would mostly prove that decoding."
+          - "Adds two isolated package tests where the project prefers few."
+      - name: Rely on row decoding and record the reason in the obligation map
+        pros:
+          - "No new tests. The retired suites never asserted cloning, so EPIC-DL removed no durable-backend coverage."
+          - "The notExpressibleAtSeam entry in spec/conformance/kernel/backend-suite-obligation-map.json can state why the durable backends need no package test."
+        cons:
+          - "No test observes the durable backends' own read and write paths for reference leaks, so a later cache would go unnoticed until review."
+    recommendation: Rely on row decoding and record the reason in the obligation map
+    closure: ruling
+    ruler: Framework owner
+    waiting_on: "Owner ruling. Nothing in EPIC-DN waits on it. If the ruling adds tests, Stage 4 plans them in the SQLite and PostgreSQL packages; either way the obligation map's notExpressibleAtSeam entry is updated and ADR-0082 decision 9's reference to this entry is resolved."
+    status: proposed
+    asked:
+      date: 2026-12-04
+      in: EPIC-DL
+    proposed_by: EPIC-DL @ e4de51c
