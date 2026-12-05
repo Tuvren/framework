@@ -94,6 +94,8 @@
         "{workspaceRoot}/spec/kernel/**/*",
         "{workspaceRoot}/tools/schemas/negative-control-manifest.schema.json",
         "{workspaceRoot}/docs/KrakenKernelSpecification.md",
+        "{workspaceRoot}/docs/guides/add-a-kernel-backend.md",
+        "{workspaceRoot}/tools/scripts/backend-testkit-consumer-smoke.ts",
         "{workspaceRoot}/.constitution/tech-spec/adrs/**/*",
         "{workspaceRoot}/typescript/**/package.json",
         "{workspaceRoot}/typescript/**/src/**/*",
@@ -127,6 +129,7 @@
         "conformanceEngine",
         "{workspaceRoot}/tsconfig.base.json",
         "{workspaceRoot}/tools/scripts/typecheck-project.ts",
+        "{workspaceRoot}/tools/scripts/backend-testkit-consumer-smoke.ts",
         "{workspaceRoot}/tools/scripts/lib/command-runner.ts"
       ]
     }
