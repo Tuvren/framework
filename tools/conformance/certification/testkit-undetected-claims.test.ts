@@ -125,7 +125,7 @@ test("publication rejects a profile that omits a plan claim", async () => {
     (entry) => entry.profileId === "kernel.memory"
   );
   const claim = profile?.claimIds?.[0];
-  if (typeof claim !== "string") {
+  if (profile === undefined || typeof claim !== "string") {
     throw new TypeError("missing memory profile claim");
   }
   profile.claimIds = profile.claimIds.slice(1);
