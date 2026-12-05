@@ -1,4 +1,13 @@
 entries:
+  - version: v0.51.1
+    date: 2026-12-05
+    by: stage
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+    changed:
+      - "Align ADR-0082 and the certification contract with EPIC-DN as merged through c627152. Record host exit evidence and runtime identities, first-party wrapper validation against discovery declarations, the portable memory diagnostic for failed controls, and the verifier fingerprint's lockfile inputs."
+      - "Record the delivered OD-31 exact-match invariant codes and the measured packed-consumer results. Document the smoke script's automatic cleanup in the guidelines body so reconciliation can resolve the recipe's commands."
   - version: v0.51.0
     date: 2026-12-04
     by: stage
