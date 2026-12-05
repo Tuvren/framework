@@ -1,0 +1,11 @@
+owner: KRT-DN006
+mode: live_probe
+produced:
+  date: 2026-12-05
+  commit: 5350670922dbc537fda0df56da94df1718712867
+  command: bun tools/scripts/backend-testkit-consumer-smoke.ts
+result: pass
+files:
+  - path: probe.log
+    role: log
+pass_criteria: The installed public tarballs certify all four profiles on a foreign backend with complete inventories and matching controls. Reopen and fresh-process recovery preserve the sentinel, and the invalid control withholds certification.

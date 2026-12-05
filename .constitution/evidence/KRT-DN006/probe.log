@@ -1,0 +1,15 @@
+backend-testkit packed consumer recovered its sentinel after close and reopen
+backend-testkit packed consumer running kernel.memory
+backend-testkit packed consumer kernel.memory passed 146 checks and killed 59 controls
+backend-testkit packed consumer running kernel.backend-spi
+backend-testkit packed consumer kernel.backend-spi passed 65 checks and killed 58 controls
+backend-testkit packed consumer running kernel.persistent-reopen
+backend-testkit packed consumer kernel.persistent-reopen passed 10 checks and killed 14 controls
+backend-testkit packed consumer running kernel.process-crash
+backend-testkit packed consumer kernel.process-crash passed 4 checks and killed 2 controls
+backend-testkit packed consumer observed after-commit-before-ack receipt, SIGKILL of the original child, and sentinel recovery in a distinct child
+backend-testkit packed consumer observed after-head-move-before-staging-clear receipt, SIGKILL of the original child, and sentinel recovery in a distinct child
+backend-testkit packed consumer observed after-turn-node-write-before-head receipt, SIGKILL of the original child, and sentinel recovery in a distinct child
+backend-testkit packed consumer observed before-commit receipt, SIGKILL of the original child, and sentinel recovery in a distinct child
+backend-testkit packed consumer withheld certification for a noncanonical control rejection
+backend-testkit packed consumer certified kernel.memory kernel.backend-spi kernel.persistent-reopen kernel.process-crash
