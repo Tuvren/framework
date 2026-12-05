@@ -1,3 +1,4 @@
+// oxlint-disable-next-line eslint/max-classes-per-file -- Exercise both substrate and environment prototype getters.
 import { describe, expect, test } from "bun:test";
 
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
@@ -100,6 +101,70 @@ test("certification requires and records declared environment evidence", async (
   }
   const result = await memory.certify({ checks: [selected.checkId] });
   expect(result.environment).toMatchObject(memoryConfig.environment ?? {});
+});
+
+test("certification snapshots prototype environment getters for evidence and completeness", async () => {
+  class Environment {
+    reads = 0;
+    get toolchainVersion() {
+      this.reads += 1;
+      return "fixture runtime";
+    }
+    get backendVersion() {
+      this.reads += 1;
+      return "fixture backend";
+    }
+    get fingerprint() {
+      this.reads += 1;
+      return "fixture fingerprint";
+    }
+  }
+  const environment = new Environment();
+  const evidence = await createBackendCertificationWithControls(
+    { ...memoryConfig, environment },
+    interimMemoryReport
+  ).certify();
+  expect(environment.reads).toBe(3);
+  expect(evidence.environment).toMatchObject({
+    toolchainVersion: "fixture runtime",
+    backendVersion: "fixture backend",
+    fingerprint: "fixture fingerprint",
+  });
+  expect(evidence.certificate?.complete).toBe(true);
+  expect(evidence.certificate?.status).toBe("certified");
+  assertConformanceEvidence(evidence, "prototype environment evidence");
+});
+
+test("certification rejects missing and blank environment fields", async () => {
+  for (const field of [
+    "toolchainVersion",
+    "backendVersion",
+    "fingerprint",
+  ] as const) {
+    for (const invalid of ["missing", "blank", "non-string"] as const) {
+      const environment = {
+        toolchainVersion: "runtime",
+        backendVersion: "backend",
+        fingerprint: "fingerprint",
+      };
+      if (invalid === "missing") {
+        Reflect.deleteProperty(environment, field);
+      } else if (invalid === "blank") {
+        environment[field] = "  ";
+      } else {
+        Reflect.set(environment, field, 42);
+      }
+      let failure: unknown;
+      try {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- Check each invalid declaration independently.
+        await certify({ ...memoryConfig, environment });
+      } catch (error: unknown) {
+        failure = error;
+      }
+      expect(failure).toBeInstanceOf(Error);
+      expect(String(failure)).toContain("environment fingerprint");
+    }
+  }
 });
 
 test("boundary handshake failures are adapter protocol failures", async () => {
