@@ -1,4 +1,5 @@
 import {
+  assertClaimCoverage,
   claimAssertions,
   profileConditionalAssertions,
   profileSemanticAssertions,
@@ -30,6 +31,7 @@ import type {
   ControlEntry,
   NegativeControlReport,
 } from "../../../../../tools/conformance/harness/core/negative-controls.js";
+import { readUndetectedRegister } from "../../../../../tools/conformance/harness/core/profile.js";
 import type { BackendControlObservations } from "./backend-certification-run.js";
 import type { BackendControlRunContext } from "./backend-certification.js";
 
@@ -175,6 +177,28 @@ export const runBackendCertificationControls = async (
     baseline
   );
   countMutantOutcomes(report);
+  context.recordControlReport(report);
+  if (
+    report.control.status === "pass" &&
+    report.control.postBaseline?.status === "pass"
+  ) {
+    const killed = new Map(
+      report.mutants
+        .filter(({ outcome }) => outcome === "killed")
+        .map(({ mutantId, designatedFailures }) => [
+          mutantId,
+          designatedFailures,
+        ])
+    );
+    assertClaimCoverage(
+      profile.profileId,
+      profile.claimIds,
+      selected,
+      await readUndetectedRegister(packet, profile.profileId, authority.input),
+      checks,
+      killed
+    );
+  }
   const { implementation, adapterManifest, ...verifierDigests } = digests;
   const reports = [report];
   const identity: ControlRunIdentity = {
@@ -189,7 +213,6 @@ export const runBackendCertificationControls = async (
     ],
     outcomes: controlOutcomes(reports),
   };
-  context.recordControlReport(report);
   return {
     controlRun: { ...identity, id: await controlRunId(identity) },
     reports,

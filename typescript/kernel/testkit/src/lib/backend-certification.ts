@@ -10,7 +10,15 @@ import type {
   CertificateTransport,
 } from "../../../../../tools/conformance/harness/core/certificate.js";
 import type { CertificateDigests } from "../../../../../tools/conformance/harness/core/certification-digests.js";
+import {
+  assertClaimCoverage,
+  claimAssertions,
+} from "../../../../../tools/conformance/harness/core/claim-coverage.js";
 import { linkCertificateControlRun } from "../../../../../tools/conformance/harness/core/control-link.js";
+import {
+  readNegativeControlManifestFromAuthority,
+  selectProfileControls,
+} from "../../../../../tools/conformance/harness/core/control-manifest.js";
 import {
   createCheckResult,
   createConformanceEvidenceSummary,
@@ -22,8 +30,10 @@ import type {
 } from "../../../../../tools/conformance/harness/core/evidence.js";
 import type { NegativeControlReport } from "../../../../../tools/conformance/harness/core/negative-controls.js";
 import {
+  assertProfileClaimInventory,
   readProfileScopedControls,
   readProfileUndetectedClaims,
+  readUndetectedRegister,
 } from "../../../../../tools/conformance/harness/core/profile.js";
 import type { CertificationProfile } from "../../../../../tools/conformance/harness/core/profile.js";
 import { validatePrecompiledAdapterManifest } from "../../../../../tools/conformance/harness/precompiled-adapter-protocol.js";
@@ -189,7 +199,8 @@ const requireDeclaredEnvironment = (
 export const createBackendCertificationWithControls = (
   config: BackendCertificationConfig,
   runControls?: RunBackendControls,
-  diagnoseControlFailure?: () => Promise<BackendCertificationControlEvidence>
+  diagnoseControlFailure?: () => Promise<BackendCertificationControlEvidence>,
+  loadAuthority = loadBackendCertificationAuthority
 ): BackendCertification => {
   const declaredBoundary = config.substrate.processBoundary;
   const boundary =
@@ -235,7 +246,7 @@ export const createBackendCertificationWithControls = (
   };
 
   const prepare = async (options: BackendCertificationOptions = {}) => {
-    const authority = await loadBackendCertificationAuthority();
+    const authority = await loadAuthority();
     const profileId = options.profile ?? "kernel.memory";
     const profile = authority.profiles.find(
       (candidate) => candidate.profileId === profileId
@@ -243,6 +254,35 @@ export const createBackendCertificationWithControls = (
     if (profile === undefined) {
       throw new Error(`unknown backend certification profile ${profileId}`);
     }
+    assertProfileClaimInventory(
+      profile,
+      authority.plans,
+      authority.profilesByPacket
+    );
+    const [packet] = authority.authorityPackets;
+    if (packet === undefined) {
+      throw new Error(
+        "backend certification requires a kernel authority packet"
+      );
+    }
+    const { controls } = await readNegativeControlManifestFromAuthority(
+      packet,
+      authority.input
+    );
+    const reasons = await readUndetectedRegister(
+      packet,
+      profile.profileId,
+      authority.input
+    );
+    assertClaimCoverage(
+      profile.profileId,
+      profile.claimIds,
+      selectProfileControls(controls, profile),
+      reasons,
+      authority.plans.flatMap(({ checks }) =>
+        checks.map(({ check }) => ({ assertions: claimAssertions(check) }))
+      )
+    );
     const manifest: AdapterManifest = {
       adapterId: binding.substrate.implementationId,
       implementationId: binding.substrate.implementationId,

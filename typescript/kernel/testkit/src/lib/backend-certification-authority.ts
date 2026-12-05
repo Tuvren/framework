@@ -61,6 +61,7 @@ const loadAuthority = async () => {
     authorityPackets,
     input,
     plans,
+    profilesByPacket,
     profiles: [...profilesByPacket.values()].flat(),
     suiteId: firstPlan.plan.packetId,
     suiteVersion: firstPlan.plan.planVersion,

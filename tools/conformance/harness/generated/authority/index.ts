@@ -312,7 +312,7 @@ export const generatedAuthorityInventory = {
     "spec/kernel/legacy/authority-packet.json",
   ],
   portableHarnessDigest:
-    "fb3771a428b2f308d77e4b0bca0ffe0f64d32cf6cbe412336a8bfda5beac7c24",
+    "6c47c79453c6237cec27efa050843f26a12769d8e86ffcd51685547ab1450fe0",
   verifierAuthorityIds: [
     "spec/conformance/engine/README.md",
     "spec/conformance/engine/fixtures/admission-keyless-user-message.json",

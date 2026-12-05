@@ -1,6 +1,6 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { createSqliteBackend } from "@tuvren/backend-sqlite";
 import type {
@@ -15,6 +15,9 @@ import {
 } from "./durable.ts";
 
 const owned = new WeakSet<KernelSubstrateStorage>();
+const scratch = fileURLToPath(
+  new URL("../../../.cache/certify-sqlite/", import.meta.url)
+);
 const substrate: KernelBackendSubstrate = {
   capabilities: durableCapabilities,
   concurrentAttachment: true,
@@ -37,8 +40,9 @@ const substrate: KernelBackendSubstrate = {
     });
   },
   provision: async () => {
+    await mkdir(scratch, { recursive: true });
     const storage = {
-      storageRef: await mkdtemp(path.join(tmpdir(), "tuvren-certify-sqlite-")),
+      storageRef: await mkdtemp(path.join(scratch, "storage-")),
     };
     owned.add(storage);
     return storage;

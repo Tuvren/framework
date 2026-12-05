@@ -5,6 +5,7 @@ import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import { spawn } from "bun";
 
 import controlAuthority from "../../../../spec/conformance/kernel/negative-controls.json" with { type: "json" };
+import { createAuthorityTextDocumentFromText } from "../../../../tools/conformance/harness/core/authority-source.js";
 import {
   controlOutcomes,
   controlRunId,
@@ -12,6 +13,8 @@ import {
 import { assertConformanceEvidence } from "../../../../tools/scripts/lib/conformance-contract.js";
 import { createSqliteKernelSubstrate } from "../../conformance-adapter/src/host-substrates.js";
 import { certify, createBackendCertification } from "../src/index.js";
+import { loadBackendCertificationAuthority } from "../src/lib/backend-certification-authority.js";
+import { runBackendCertificationControls } from "../src/lib/backend-certification-controls.js";
 import { createBackendCertificationWithControls } from "../src/lib/backend-certification.js";
 import type { BackendControlRunContext } from "../src/lib/backend-certification.js";
 import type {
@@ -25,6 +28,102 @@ import { memoryCertificationConfig } from "./fixtures/certification-memory-subst
 
 const memoryConfig = memoryCertificationConfig();
 const memory = createBackendCertification(memoryConfig);
+
+const expectFailure = async (run: Promise<unknown>, message: string) => {
+  let failure: unknown;
+  try {
+    await run;
+  } catch (error: unknown) {
+    failure = error;
+  }
+  expect(failure).toBeInstanceOf(Error);
+  expect(String(failure)).toContain(message);
+};
+
+test("certification rejects missing and unknown gaps and stale claims proved by its controls", async () => {
+  const authority = await loadBackendCertificationAuthority();
+  const registerPath = "spec/conformance/kernel/kernel-memory-undetected.json";
+  const document = await authority.input.source.readText(registerPath);
+  const register = document.parseJson();
+  if (
+    typeof register !== "object" ||
+    register === null ||
+    Array.isArray(register)
+  ) {
+    throw new Error("invalid memory register");
+  }
+  const entries = Object.entries(register);
+  const [first] = entries;
+  if (first === undefined) {
+    throw new Error("memory register has no gap");
+  }
+  const certification = (value: object) =>
+    createBackendCertificationWithControls(
+      memoryConfig,
+      runBackendCertificationControls,
+      undefined,
+      async () =>
+        await Promise.resolve({
+          ...authority,
+          input: {
+            ...authority.input,
+            source: {
+              ...authority.input.source,
+              readText: async (id) =>
+                id === registerPath
+                  ? createAuthorityTextDocumentFromText(
+                      id,
+                      JSON.stringify(value)
+                    )
+                  : await authority.input.source.readText(id),
+            },
+          },
+        })
+    );
+  await expectFailure(
+    certification(Object.fromEntries(entries.slice(1))).certify(),
+    first[0]
+  );
+  await expectFailure(
+    certification({ ...register, "kernel.unknown": "unknown claim" }).certify(),
+    "kernel.unknown"
+  );
+  const detected = "kernel.syscall.round-trip.same-instance.object";
+  const evidence = await certification({
+    ...register,
+    [detected]: "incorrectly recorded gap",
+  }).certify();
+  expect(evidence.certificate?.status).toBe("uncertified");
+  expect(evidence.negativeControlRunId).toBeUndefined();
+  expect(evidence.inventory.controls?.failure).toContain(
+    `stale detected claims: ${detected}`
+  );
+}, 120_000);
+
+test("certification rejects a profile that omits a plan claim", async () => {
+  const authority = await loadBackendCertificationAuthority();
+  const profile = authority.profiles.find(
+    ({ profileId }) => profileId === "kernel.memory"
+  );
+  const claim = profile?.claimIds[0];
+  if (profile === undefined || claim === undefined) {
+    throw new Error("missing memory profile claim");
+  }
+  const modified = { ...profile, claimIds: profile.claimIds.slice(1) };
+  const certification = createBackendCertificationWithControls(
+    memoryConfig,
+    undefined,
+    undefined,
+    async () =>
+      await Promise.resolve({
+        ...authority,
+        profiles: authority.profiles.map((entry) =>
+          entry === profile ? modified : entry
+        ),
+      })
+  );
+  await expectFailure(certification.certify(), claim);
+});
 
 test("class substrate lifecycle methods retain their original receiver", async () => {
   class ClassSubstrate implements KernelBackendSubstrate {
