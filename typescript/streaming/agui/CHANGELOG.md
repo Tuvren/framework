@@ -1,5 +1,14 @@
 # @tuvren/stream-agui
 
+## 0.5.0
+
+### Patch Changes
+
+- 5ea0784: Refresh the dependency and development toolchain versions used to build and verify these packages. Preserve the existing Tuvren APIs, kernel protocol, and durable data formats.
+- Updated dependencies [5ea0784]
+  - @tuvren/core@0.5.0
+  - @tuvren/stream-core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

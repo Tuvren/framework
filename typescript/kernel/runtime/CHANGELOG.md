@@ -1,5 +1,27 @@
 # @tuvren/kernel-runtime
 
+## 0.5.0
+
+### Patch Changes
+
+- b614032: Use the backend transaction clock for all kernel-stamped durable records on shared-clock backends, keeping lease rebasing and checkpoints in the same time domain. Embedded backends continue to use the injected kernel clock. Add PostgreSQL clock-skew and SQLite clock regression coverage.
+- 5ce5ef7: The kernel backend testkit import path is now free of Node-only APIs. Importing the kernel protocol, runtime, testkit, shared backend and memory backend entries pulls in no `node:` or `bun` specifiers and uses no Node or Bun globals.
+  
+  `@tuvren/backend-shared` adds `createBackendTransactionGuard`, the transaction reentrancy guard the kernel backends now share. It also adds the experimental `@tuvren/backend-shared/bench` subpath: the benchmark helpers moved there, and `readSampleCount` now takes its value as an argument.
+  
+  The memory backend gains an optional `asyncContext` option. Without it, a transaction that is nested after the outer work's first await is no longer rejected: it waits on the scope and never completes. A transaction handle used from an unrelated task while its transaction is active is also accepted. Passing an async context such as `new AsyncLocalStorage()` restores both rejections. `reclaim` and `purgeScope` on the memory backend are now guarded against nesting as well.
+  
+  The runtime kernel's cursor decoding now rejects padded or out-of-alphabet cursors.
+- 8d9af8c: Use the shared backend clock for the default reclamation horizon and document the transaction clock contract.
+- Updated dependencies [91daccc]
+- Updated dependencies [5ce5ef7]
+- Updated dependencies [dc18ffb]
+- Updated dependencies [8d9af8c]
+- Updated dependencies [9664e6f]
+- Updated dependencies [5ea0784]
+  - @tuvren/kernel-protocol@0.5.0
+  - @tuvren/core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

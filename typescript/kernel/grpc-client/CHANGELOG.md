@@ -1,5 +1,19 @@
 # @tuvren/kernel-grpc-client
 
+## 0.5.0
+
+### Patch Changes
+
+- 5ea0784: Refresh the dependency and development toolchain versions used to build and verify these packages. Preserve the existing Tuvren APIs, kernel protocol, and durable data formats.
+- Updated dependencies [91daccc]
+- Updated dependencies [5ce5ef7]
+- Updated dependencies [dc18ffb]
+- Updated dependencies [8d9af8c]
+- Updated dependencies [9664e6f]
+- Updated dependencies [5ea0784]
+  - @tuvren/kernel-protocol@0.5.0
+  - @tuvren/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @tuvren/providers-typescript-certification
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [146a2c6]
+- Updated dependencies [b614032]
+- Updated dependencies [5ce5ef7]
+- Updated dependencies [2a84b80]
+- Updated dependencies [8d9af8c]
+- Updated dependencies [5ea0784]
+  - @tuvren/backend-memory@0.5.0
+  - @tuvren/kernel-runtime@0.5.0
+  - @tuvren/provider-bridge-ai-sdk@0.5.0
+  - @tuvren/runtime@0.5.0
+  - @tuvren/provider-testkit@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

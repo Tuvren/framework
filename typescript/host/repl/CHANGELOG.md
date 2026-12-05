@@ -1,5 +1,34 @@
 # @tuvren/repl-host
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [91daccc]
+- Updated dependencies [146a2c6]
+- Updated dependencies [b614032]
+- Updated dependencies [5ce5ef7]
+- Updated dependencies [2a84b80]
+- Updated dependencies [8d9af8c]
+- Updated dependencies [5ea0784]
+  - @tuvren/backend-sqlite@0.5.0
+  - @tuvren/backend-postgres@0.5.0
+  - @tuvren/backend-memory@0.5.0
+  - @tuvren/provider-bridge-ai-sdk@0.5.0
+  - @tuvren/runner-react@0.5.0
+  - @tuvren/sdk@0.5.0
+  - @tuvren/core@0.5.0
+  - @tuvren/kernel-grpc-client@0.5.0
+  - @tuvren/mcp-client@0.5.0
+  - @tuvren/stream-agui@0.5.0
+  - @tuvren/stream-core@0.5.0
+  - @tuvren/stream-sse@0.5.0
+  - @tuvren/remote-session@0.5.0
+  - @tuvren/stream-ws@0.5.0
+  - @tuvren/host-session@0.5.0
+  - @tuvren/session-client@0.5.0
+  - @tuvren/telemetry-semconv@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

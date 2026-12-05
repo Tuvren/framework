@@ -1,5 +1,12 @@
 # @tuvren/host-session
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [5ea0784]
+  - @tuvren/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes
