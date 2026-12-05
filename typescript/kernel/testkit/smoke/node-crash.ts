@@ -35,6 +35,10 @@ const interimCrashControlReport = async ({
   manifest,
 }: BackendControlRunContext) => {
   const { implementation, adapterManifest, ...verifierDigests } = digests;
+  const assertion =
+    profile.profileId === "kernel.backend-spi.transaction-clock"
+      ? "kernel.backend-spi.transaction-now.1.resultField"
+      : crashAssertion;
   const reports = [
     {
       mode: "enforcing",
@@ -53,8 +57,8 @@ const interimCrashControlReport = async ({
         kind: "implementation",
         outcome: "killed",
         activated: true,
-        designatedAssertionsEvaluated: [crashAssertion],
-        designatedFailures: [crashAssertion],
+        designatedAssertionsEvaluated: [assertion],
+        designatedFailures: [assertion],
       })),
     },
   ];
@@ -139,10 +143,13 @@ const hostBoundary = (
     | "early"
     | "soft"
     | "wrong-runtime"
-    | "reused-runtime" = "normal"
+    | "reused-runtime"
+    | "missing-fork-runtime" = "normal",
+  onForkClose?: () => void
 ): KernelSubstrateProcessBoundary => {
   const wrap = (
-    supervisor: StepExecutionSupervisor
+    supervisor: StepExecutionSupervisor,
+    forked = false
   ): StepExecutionSupervisor => {
     const identities = new Map<number, string>();
     const runtimeId = (epoch: number) => {
@@ -155,7 +162,10 @@ const hostBoundary = (
     };
     const epoch = (value: StepExecutionSupervisor["current"]) => ({
       epoch: value.epoch,
-      runtimeId: runtimeId(value.epoch),
+      runtimeId:
+        mode === "missing-fork-runtime" && forked
+          ? undefined
+          : runtimeId(value.epoch),
     });
     return {
       get client() {
@@ -167,7 +177,7 @@ const hostBoundary = (
       get history() {
         return supervisor.history.map(epoch);
       },
-      fork: async () => wrap(await supervisor.fork()),
+      fork: async () => wrap(await supervisor.fork(), true),
       kill: async () => {
         await supervisor.kill();
       },
@@ -182,6 +192,10 @@ const hostBoundary = (
       latestClient: () => supervisor.latestClient(),
       close: async () => {
         await supervisor.close();
+        if (forked && mode === "missing-fork-runtime") {
+          onForkClose?.();
+          throw new Error("fork cleanup fixture failure");
+        }
       },
     };
   };
@@ -237,6 +251,146 @@ const hostBoundary = (
     },
   };
 };
+
+test("clean-only host observations support non-crash checks and reject crash applicability", async () => {
+  await withNodeFixture(
+    "certification-node-child",
+    async (node, entrypoint) => {
+      const substrate = createSqliteKernelSubstrate();
+      const { kill: _kill, ...boundary } = hostBoundary(
+        createNodeProcessBoundary({
+          entrypoint: pathToFileURL(entrypoint),
+          executable: node,
+          args: ["sqlite"],
+        })
+      );
+      const certification = createBackendCertificationWithControls(
+        {
+          createKernel: createRuntimeKernel,
+          environment: {
+            toolchainVersion: "fixture runtime",
+            backendVersion: "workspace",
+            fingerprint: "clean host fixture",
+          },
+          substrate: { ...substrate, processBoundary: boundary },
+        },
+        interimCrashControlReport
+      );
+      const crash = await certification.inventory({
+        profile: "kernel.process-crash",
+      });
+      expect(crash.applicability.status).toBe("not_applicable");
+      const evidence = await certification.certify({
+        profile: "kernel.backend-spi.transaction-clock",
+      });
+      expect(evidence.status).toBe("pass");
+      expect(evidence.certificate?.complete).toBe(true);
+      expect(evidence.certificate?.status).toBe("certified");
+      expect(evidence.checkResults.length).toBeGreaterThan(0);
+      for (const check of evidence.checkResults) {
+        expect(check.status).toBe("pass");
+        const [primary] = list(check.details?.processes);
+        if (!isRecord(primary)) {
+          throw new Error("missing host process");
+        }
+        const [epoch] = list(primary.epochs);
+        if (!isRecord(epoch)) {
+          throw new Error("missing host epoch");
+        }
+        expect(epoch.hostExit).toMatchObject({
+          disposition: "clean",
+          nativeExit: { code: 0, signal: null },
+        });
+      }
+    }
+  );
+}, 60_000);
+
+test("a fork with a missing runtime identity closes its child and retains the primary failure", async () => {
+  await withNodeFixture(
+    "certification-node-child",
+    async (node, entrypoint) => {
+      let childCloses = 0;
+      const substrate = createPostgresKernelSubstrate();
+      const boundary = hostBoundary(
+        createNodeProcessBoundary({
+          entrypoint: pathToFileURL(entrypoint),
+          executable: node,
+          args: ["postgres"],
+        }),
+        "missing-fork-runtime",
+        () => {
+          childCloses += 1;
+        }
+      );
+      const certification = createBackendCertificationWithControls({
+        createKernel: createRuntimeKernel,
+        environment: {
+          toolchainVersion: "fixture runtime",
+          backendVersion: "workspace",
+          fingerprint: "fork cleanup fixture",
+        },
+        substrate: { ...substrate, processBoundary: boundary },
+      });
+      const evidence = await certification.certify({
+        profile: "kernel.shared-backend",
+        checks: ["kernel.syscall.shared_writer.race"],
+      });
+      const check = evidence.checkResults.find(
+        ({ checkId }) => checkId === "kernel.syscall.shared_writer.race"
+      );
+      expect(check?.status).toBe("fail");
+      expect(childCloses).toBe(1);
+      expect(JSON.stringify(check)).toContain("fresh runtime identity");
+      expect(JSON.stringify(check)).toContain("fork cleanup fixture failure");
+    }
+  );
+}, 60_000);
+
+test("a crash step fails explicitly if host termination becomes unavailable", async () => {
+  await withNodeFixture(
+    "certification-node-child",
+    async (node, entrypoint) => {
+      const substrate = createSqliteKernelSubstrate();
+      const base = hostBoundary(
+        createNodeProcessBoundary({
+          entrypoint: pathToFileURL(entrypoint),
+          executable: node,
+          args: ["sqlite"],
+        })
+      );
+      let available = true;
+      const boundary: KernelSubstrateProcessBoundary = {
+        ...base,
+        get kill() {
+          return available ? base.kill : undefined;
+        },
+        start: async (options) => {
+          const started = await base.start(options);
+          available = false;
+          return started;
+        },
+      };
+      const certification = createBackendCertificationWithControls({
+        createKernel: createRuntimeKernel,
+        environment: {
+          toolchainVersion: "fixture runtime",
+          backendVersion: "workspace",
+          fingerprint: "unavailable termination fixture",
+        },
+        substrate: { ...substrate, processBoundary: boundary },
+      });
+      const evidence = await certification.certify({
+        profile: "kernel.process-crash",
+        checks: ["kernel.syscall.process-crash.before_commit"],
+      });
+      expect(evidence.checkResults[0]?.status).toBe("fail");
+      expect(JSON.stringify(evidence.checkResults[0])).toContain(
+        "the host boundary cannot perform hard termination"
+      );
+    }
+  );
+}, 60_000);
 
 test("host termination is observed independently and retains native exit evidence", async () => {
   await withNodeFixture(

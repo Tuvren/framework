@@ -6,6 +6,7 @@ import {
   readErrorMessage,
   StorageResourceError,
   withCheckCleanup,
+  withCleanup,
 } from "../../../../../tools/conformance/harness/core/check-cleanup.js";
 import type { ScheduledCheck } from "../../../../../tools/conformance/harness/core/check-selection.js";
 import { createCheckResult } from "../../../../../tools/conformance/harness/core/evidence.js";
@@ -76,10 +77,8 @@ const observeHost = (
   supervisor: StepExecutionSupervisor,
   boundary: KernelSubstrateProcessBoundary
 ): StepExecutionSupervisor => {
-  if (boundary.observeExit === undefined || boundary.kill === undefined) {
-    throw new Error(
-      "a host boundary requires exit observation and termination"
-    );
+  if (boundary.observeExit === undefined) {
+    throw new Error("a host boundary requires exit observation");
   }
   const { observeExit } = boundary;
   const { kill } = boundary;
@@ -160,8 +159,14 @@ const observeHost = (
     get history() {
       return supervisor.history.map(withObservedExit);
     },
-    fork: async () => observeHost(await supervisor.fork(), boundary),
+    fork: async () => {
+      const child = await supervisor.fork();
+      return await wrapStarted(child, () => observeHost(child, boundary));
+    },
     kill: async () => {
+      if (kill === undefined) {
+        throw new Error("the host boundary cannot perform hard termination");
+      }
       await Promise.resolve();
       requestStarted = true;
       const receipt = await kill.call(boundary, supervisor);
@@ -189,6 +194,25 @@ const observeHost = (
       }
     },
   };
+};
+
+const wrapStarted = async (
+  supervisor: StepExecutionSupervisor,
+  wrap: () => StepExecutionSupervisor
+): Promise<StepExecutionSupervisor> => {
+  try {
+    return wrap();
+  } catch (error: unknown) {
+    return await withCleanup(
+      async () => {
+        await Promise.resolve();
+        throw error;
+      },
+      async () => {
+        await supervisor.close();
+      }
+    );
+  }
 };
 
 export const runBackendCertificationCheck = async (
@@ -259,18 +283,11 @@ export const runBackendCertificationCheck = async (
               );
             },
           });
-          let supervisor: StepExecutionSupervisor;
-          try {
-            supervisor =
-              boundary.transport === "host" &&
-              boundary.observeExit !== undefined &&
-              boundary.kill !== undefined
-                ? observeHost(started, boundary)
-                : observeKill(started, boundary);
-          } catch (error: unknown) {
-            await started.close();
-            throw error;
-          }
+          const supervisor = await wrapStarted(started, () =>
+            boundary.transport === "host" && boundary.observeExit !== undefined
+              ? observeHost(started, boundary)
+              : observeKill(started, boundary)
+          );
           const result = await withCheckCleanup(
             async () => await check(supervisor.client, supervisor),
             async () => {

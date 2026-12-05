@@ -263,16 +263,19 @@ export const createBackendCertificationWithControls = (
       return { applicability, checks, faultPoints, profile: profile.profileId };
     },
     certify: async (options) => {
-      const { environment } = config;
+      const declaredEnvironment = config.environment;
+      const environment = {
+        toolchainVersion: declaredEnvironment?.toolchainVersion,
+        backendVersion: declaredEnvironment?.backendVersion,
+        fingerprint: declaredEnvironment?.fingerprint,
+      };
       if (
-        environment === undefined ||
-        [
-          environment.toolchainVersion,
-          environment.backendVersion,
-          environment.fingerprint,
-        ].some(
-          (value) => typeof value !== "string" || value.trim().length === 0
-        )
+        typeof environment.toolchainVersion !== "string" ||
+        environment.toolchainVersion.trim().length === 0 ||
+        typeof environment.backendVersion !== "string" ||
+        environment.backendVersion.trim().length === 0 ||
+        typeof environment.fingerprint !== "string" ||
+        environment.fingerprint.trim().length === 0
       ) {
         throw new Error(
           "certification requires toolchain and backend versions and an environment fingerprint"
