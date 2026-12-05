@@ -147,7 +147,6 @@ export const WORKSPACE_TEST_PROJECTS: readonly string[] = [
   // fixture drift cannot hide behind the narrower certification coverage.
   "kernel-testkit",
   "backend-postgres",
-  "kernel-typescript-certification",
   "kernel-typescript-conformance-adapter",
   "framework-typescript-certification",
   "framework-typescript-conformance-adapter",

@@ -7,6 +7,7 @@ priority: 8
 scope:
   paths:
     - "tools/scripts/publish-registry.ts"
+    - tools/scripts/verify.ts
     - spec/conformance/kernel/operations.json
     - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
     - spec/kernel/authority-packet.json
@@ -221,7 +222,8 @@ tickets:
           - tsconfig.base.json
           - tools/scripts/typecheck-source-aliases.test.ts
           - typescript/kernel/backends/memory/project.json
-        justification: "First-party public Node-driver imports need a source alias for Nx and TypeScript. The memory build names its runtime dependencies so its dev dependency on the testkit cannot close a build cycle. The runtime smoke resolves built public exports independently from the alias."
+          - tools/scripts/verify.ts
+        justification: "First-party public Node-driver imports need a source alias for Nx and TypeScript. The memory build names its runtime dependencies so its dev dependency on the testkit cannot close a build cycle. The runtime smoke resolves built public exports independently from the alias. The full verification target list follows the fixture tests moved to kernel-testkit:test."
   - id: KRT-DN008
     title: Define and enforce canonical backend invariant rejection codes
     type: Feature

@@ -56,9 +56,26 @@ import process from "node:process";
 import { parse } from "yaml";
 
 import {
+  assertProfileClaimInventory,
+  readProfileAuthority,
   readUndetectedRegister,
   readUndetectedRegisterReferences,
 } from "../conformance/certification/profile.js";
+import { loadCertificationAuthorityInput } from "../conformance/certification/schema-validation.js";
+import type { CertificationAuthorityInput } from "../conformance/certification/schema-validation.js";
+import {
+  assertClaimCoverage,
+  claimAssertions,
+} from "../conformance/harness/core/claim-coverage.js";
+import {
+  readNegativeControlManifestFromAuthority,
+  selectProfileControls,
+} from "../conformance/harness/core/control-manifest.js";
+import { createRepositoryAuthoritySource } from "../conformance/harness/node-authority-source.js";
+import {
+  readAdapterManifest,
+  readPlans,
+} from "../conformance/harness/run-plans.js";
 import { walkPackageManifests } from "./lib/walk-package-manifests.js";
 
 interface WorkspacePackage {
@@ -706,20 +723,57 @@ export const testkitUndetectedClaimFailures = (
   return failures;
 };
 
-const checkTestkitUndetectedClaims = async (): Promise<string[]> => {
+export const checkTestkitUndetectedClaims = async (
+  authorityInput?: CertificationAuthorityInput
+): Promise<string[]> => {
   const packet = "spec/kernel/authority-packet.json";
-  const references = await readUndetectedRegisterReferences(packet);
-  const required = [...DURABLE_TESTKIT_PROFILES, ...REVIEWED_TESTKIT_PROFILES];
+  const input =
+    authorityInput ??
+    (await loadCertificationAuthorityInput(createRepositoryAuthoritySource()));
+  const { source } = input;
+  const references = await readUndetectedRegisterReferences(packet, input);
   const registers = new Map(
     await Promise.all(
-      required
-        .filter((profile) => references.has(profile))
-        .map(
-          async (profile) =>
-            [profile, await readUndetectedRegister(packet, profile)] as const
-        )
+      [...references.keys()].map(
+        async (profile) =>
+          [
+            profile,
+            await readUndetectedRegister(packet, profile, input),
+          ] as const
+      )
     )
   );
+  const [authority, adapter, { controls }] = await Promise.all([
+    readProfileAuthority([packet], input),
+    readAdapterManifest(
+      "typescript/kernel/conformance-adapter/adapter.json",
+      source
+    ),
+    readNegativeControlManifestFromAuthority(packet, input),
+  ]);
+  const plans = await readPlans(
+    adapter,
+    { packets: [packet], plans: [] },
+    input
+  );
+  const checks = plans.flatMap(({ checks: compiled }) =>
+    compiled.map(({ check }) => ({ assertions: claimAssertions(check) }))
+  );
+  for (const profile of [...authority.values()].flat()) {
+    const { profileId } = profile;
+    const reasons = registers.get(profileId);
+    if (reasons === undefined) {
+      throw new Error(`${profileId} has no undetected register`);
+    }
+    assertProfileClaimInventory(profile, plans, authority);
+    assertClaimCoverage(
+      profileId,
+      profile.claimIds,
+      selectProfileControls(controls, profile),
+      reasons,
+      checks
+    );
+  }
   const decisions: unknown = parse(
     await readFile(
       path.join(REPO_ROOT, ".constitution/reports/open-decisions.yaml"),
