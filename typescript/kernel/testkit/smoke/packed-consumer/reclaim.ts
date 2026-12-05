@@ -1,0 +1,188 @@
+import type { ReclamationSummary } from "@tuvren/kernel-protocol";
+
+import {
+  active,
+  consumedObjects,
+  decodeHashes,
+  pathHashes,
+} from "./invariants.ts";
+import type { BackendState } from "./invariants.ts";
+
+const leaselessAbandonmentMs = 24 * 60 * 60 * 1000;
+
+const prune = <T>(
+  rows: Map<string, T>,
+  keep: (key: string, row: T) => boolean
+): number => {
+  const originalSize = rows.size;
+  for (const [key, row] of rows) {
+    if (!keep(key, row)) {
+      rows.delete(key);
+    }
+  }
+  return originalSize - rows.size;
+};
+
+const markRetainedRuns = (
+  state: BackendState,
+  nodes: ReadonlySet<string>,
+  markNode: (hash: string) => void
+): Set<string> => {
+  const retainedRuns = new Set<string>();
+  let marked = true;
+  while (marked) {
+    marked = false;
+    for (const [id, run] of state.runs) {
+      const turn = state.turns.get(run.turnId);
+      if (
+        !retainedRuns.has(id) &&
+        turn !== undefined &&
+        nodes.has(turn.headTurnNodeHash) &&
+        [
+          run.startTurnNodeHash,
+          ...decodeHashes(run.createdTurnNodesCbor),
+        ].every((hash) => nodes.has(hash))
+      ) {
+        retainedRuns.add(id);
+        for (const row of state.observeAnnotations.get(id) ?? []) {
+          if (row.turnNodeHash !== null) {
+            markNode(row.turnNodeHash);
+          }
+        }
+        marked = true;
+      }
+    }
+  }
+
+  return retainedRuns;
+};
+
+export const sweep = (state: BackendState, now: number): ReclamationSummary => {
+  const horizon = Math.min(
+    ...[...state.runs.values()]
+      .filter(
+        (run) =>
+          active(run) &&
+          (run.status === "paused" ||
+            run.leaseExpiresAtMs !== undefined ||
+            now - run.updatedAtMs < leaselessAbandonmentMs)
+      )
+      .map((run) => run.createdAtMs)
+  );
+  const nodes = new Set<string>();
+  const trees = new Set<string>();
+  const objects = new Set<string>();
+  const chunks = new Set<string>();
+
+  const markChunk = (hash: string): void => {
+    chunks.add(hash);
+    const chunk = state.orderedPathChunks.get(hash);
+    if (chunk !== undefined) {
+      for (const object of decodeHashes(chunk.itemsCbor)) {
+        objects.add(object);
+      }
+    }
+  };
+
+  const markTree = (hash: string): void => {
+    trees.add(hash);
+    for (const row of state.turnTreePaths.get(hash)?.values() ?? []) {
+      if (
+        row.collectionKind === "ordered" &&
+        row.orderedEncoding === "chunked"
+      ) {
+        for (const chunk of decodeHashes(row.orderedChunkListCbor)) {
+          markChunk(chunk);
+        }
+      } else {
+        const value = pathHashes(state, row);
+        for (const object of typeof value === "string"
+          ? [value]
+          : (value ?? [])) {
+          objects.add(object);
+        }
+      }
+    }
+  };
+
+  const markNode = (hash: string): void => {
+    let current: string | null = hash;
+    while (current !== null && !nodes.has(current)) {
+      const node = state.turnNodes.get(current);
+      if (node === undefined) {
+        throw new Error("Snapshot lost a reachable node");
+      }
+      nodes.add(current);
+      markTree(node.turnTreeHash);
+      if (node.eventHash !== null) {
+        objects.add(node.eventHash);
+      }
+      for (const object of consumedObjects(node)) {
+        objects.add(object);
+      }
+      current = node.previousTurnNodeHash;
+    }
+  };
+
+  for (const thread of state.threads.values()) {
+    markNode(thread.rootTurnNodeHash);
+  }
+  for (const branch of state.branches.values()) {
+    if (branch.archivedFromBranchId === undefined) {
+      markNode(branch.headTurnNodeHash);
+    }
+  }
+  for (const run of state.runs.values()) {
+    if (active(run)) {
+      for (const hash of [
+        run.startTurnNodeHash,
+        ...decodeHashes(run.createdTurnNodesCbor),
+      ]) {
+        markNode(hash);
+      }
+      for (const row of state.stagedResults.get(run.runId)?.values() ?? []) {
+        objects.add(row.objectHash);
+      }
+    }
+  }
+  for (const [hash, row] of state.turnNodes) {
+    if (row.createdAtMs >= horizon) {
+      markNode(hash);
+    }
+  }
+  for (const [hash, row] of state.turnTrees) {
+    if (row.createdAtMs >= horizon) {
+      markTree(hash);
+    }
+  }
+  for (const [hash, row] of state.orderedPathChunks) {
+    if (row.createdAtMs >= horizon) {
+      markChunk(hash);
+    }
+  }
+
+  const retainedRuns = markRetainedRuns(state, nodes, markNode);
+  const releasedRunCount = prune(state.runs, (id) => retainedRuns.has(id));
+  prune(state.observeAnnotations, (id) => retainedRuns.has(id));
+  prune(state.stagedResults, (id) => retainedRuns.has(id));
+  prune(state.turnTreePaths, (hash) => trees.has(hash));
+  return {
+    releasedRunCount,
+    releasedArchivedBranchCount: prune(state.branches, (_, branch) =>
+      nodes.has(branch.headTurnNodeHash)
+    ),
+    releasedObjectCount: prune(
+      state.objects,
+      (hash, row) => objects.has(hash) || row.createdAtMs >= horizon
+    ),
+    releasedOrderedPathChunkCount: prune(state.orderedPathChunks, (hash) =>
+      chunks.has(hash)
+    ),
+    releasedTurnCount: prune(state.turns, (_, turn) =>
+      nodes.has(turn.headTurnNodeHash)
+    ),
+    releasedTurnNodeCount: prune(state.turnNodes, (hash) => nodes.has(hash)),
+    releasedTurnTreeCount: prune(state.turnTrees, (hash) => trees.has(hash)),
+    retainedObjectCount: state.objects.size,
+  };
+};

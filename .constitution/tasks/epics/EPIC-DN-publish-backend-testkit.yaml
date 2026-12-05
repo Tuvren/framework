@@ -273,7 +273,7 @@ tickets:
       evidence: "The packed consumer imports only public tarball entries and runs a foreign fixture backend without first-party backend imports or workspace links. It certifies kernel.memory, kernel.backend-spi, kernel.persistent-reopen, and kernel.process-crash with complete inventories and same-implementation control kills. Persist a sentinel before close, read it after fresh reopen, force child death with a matched activation receipt, and observe recovery through a fresh child against retained storage. Invalid or surviving controls prevent certification; certificates list all undetected claims and reasons. Print backend-testkit packed consumer certified kernel.memory kernel.backend-spi kernel.persistent-reopen kernel.process-crash. Cleanup removes the scratch consumer and its owned durable storage."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
   - id: KRT-DN007
     title: Rewrite the backend author guide around the published testkit
     type: Chore
@@ -294,4 +294,4 @@ tickets:
       evidence: "Assert that the guide names the package, the substrate calls, every kernel profile, not_applicable reporting, and the certificate fields, that it explains the supported testkit fault seam without instructing users to implement a production fault-control hook or register the retired suites, and that the README's example compiles in the package's typecheck. The guide and compiling README example show undetectedClaims, matching control identity, failure artifacts, and the failure-only diagnostic, including an invalid control that withholds certification."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
