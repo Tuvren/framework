@@ -1,5 +1,28 @@
 # @tuvren/kernel-protocol
 
+## 0.5.0
+
+### Patch Changes
+
+- 91daccc: Hold checkpoint before-commit faults after the final transactional write, scoped to the armed checkpoint transaction.
+  
+  Recognize harness-owned process lifecycle controls and add a test-only durable checkpoint fault seam with correlated blocking receipts.
+  
+  Remove the legacy symbol-keyed fault injection control from publicly constructed SQLite and PostgreSQL backends. Use the kernel testkit fault seam to inject commit faults.
+- 5ce5ef7: The kernel backend testkit import path is now free of Node-only APIs. Importing the kernel protocol, runtime, testkit, shared backend and memory backend entries pulls in no `node:` or `bun` specifiers and uses no Node or Bun globals.
+  
+  `@tuvren/backend-shared` adds `createBackendTransactionGuard`, the transaction reentrancy guard the kernel backends now share. It also adds the experimental `@tuvren/backend-shared/bench` subpath: the benchmark helpers moved there, and `readSampleCount` now takes its value as an argument.
+  
+  The memory backend gains an optional `asyncContext` option. Without it, a transaction that is nested after the outer work's first await is no longer rejected: it waits on the scope and never completes. A transaction handle used from an unrelated task while its transaction is active is also accepted. Passing an async context such as `new AsyncLocalStorage()` restores both rejections. `reclaim` and `purgeScope` on the memory backend are now guarded against nesting as well.
+  
+  The runtime kernel's cursor decoding now rejects padded or out-of-alphabet cursors.
+- dc18ffb: Follow the canonical kernel packet in the certification-authority test: assert the `kernel.codec` catalog, move the legacy composites to the temporary legacy packet, and restore the plan error-code guard. No runtime surface of this package changed.
+- 8d9af8c: Use the shared backend clock for the default reclamation horizon and document the transaction clock contract.
+- 9664e6f: Support per-process barrier participants and add a worker-clock expiry negative control for shared-backend conformance. Add test-only coverage for `@tuvren/kernel-protocol`; its public surface is unchanged.
+- 5ea0784: Refresh the dependency and development toolchain versions used to build and verify these packages. Preserve the existing Tuvren APIs, kernel protocol, and durable data formats.
+- Updated dependencies [5ea0784]
+  - @tuvren/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

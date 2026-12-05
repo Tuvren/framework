@@ -1,5 +1,19 @@
 # @tuvren/runner-react
 
+## 0.5.0
+
+### Patch Changes
+
+- 2a84b80: Make `@tuvren/backend-testkit` available to Tuvren backend authors. Use `createBackendCertification` or `certify` to run the shared conformance plans against your backend. You can register applicable checks with your test runner or inspect the evidence directly. Use `@tuvren/backend-testkit/node` to run process-crash checks against a supervised Node.js child process.
+  
+  Memory, SQLite, and PostgreSQL use the backend invariant codes defined in the kernel operation catalogue. The codes are stable across implementations, and backend errors retain their diagnostic messages and context.
+  
+  Workspace tests and source aliases use the public package name.
+- 5ea0784: Refresh the dependency and development toolchain versions used to build and verify these packages. Preserve the existing Tuvren APIs, kernel protocol, and durable data formats.
+- Updated dependencies [5ea0784]
+  - @tuvren/core@0.5.0
+  - @tuvren/provider-api@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes
