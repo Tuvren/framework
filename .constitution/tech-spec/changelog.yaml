@@ -1,4 +1,10 @@
 entries:
+  - version: v0.51.2
+    date: 2026-12-05
+    by: reconcile
+    changed:
+      - ".constitution/tech-spec/stack.yaml: Record the verified workerd development dependency and retain the web-standard testkit runtime floor. (0fe96ef941e6d14ca41fb587ec8bc22275f41f0d, EPIC-DN)"
+    added: [Live-verification recipe backend-testkit-packed-consumer now runs]
   - version: v0.51.1
     date: 2026-12-05
     by: stage

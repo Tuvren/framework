@@ -1,0 +1,19 @@
+date: 2026-12-05
+commit: e461167
+epics: [DN]
+routed:
+  - stage: tech-spec
+    item: "code decision (contract_shape): Represent a host runtime's independently observed hard termination and opaque runtime identity separately from native stdio signal and PID evidence. [spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json, tools/schemas/conformance-plan.schema.json, tools/schemas/certification-evidence.schema.json] at 31182ac2b722e57ee052bcd10afcf30f4c9adf41"
+    from: DN
+  - stage: tech-spec
+    item: "code decision (pattern): Validate the first-party public wrapper's substrate identity, storage, and claimed profiles against the existing discovery adapter declaration. [tools/conformance/certification/validate-certification-discovery.ts, typescript/kernel/certification/adapter-identity.ts] at 4c8a98be94b2baa98bc29ce41d0b9aa66c04af80"
+    from: DN
+  - stage: tech-spec
+    item: "code decision (dependency): Load the reference memory diagnostic after host control failure using portable published memory and runtime dependencies. [typescript/kernel/testkit/package.json, typescript/kernel/testkit/src/lib/backend-reference-memory.ts] at e88245a1ecc13ceae9a72761cdb1af27972e2086"
+    from: DN
+  - stage: tech-spec
+    item: "code decision (pattern): Exclude fixed-group workspace version fields from the portable verifier dependency fingerprint and retain dependency resolutions. [tools/conformance/harness/authority-inventory.ts, tools/conformance/harness/test/portable-lockfile.test.ts] at ef2245c7decaf9f076ac936d434fd174154bfe91"
+    from: DN
+proposed_decisions: []
+candidate_terms: []
+stale_owners: [".constitution/evidence/KRT-DN006/manifest.yaml: KRT-DN006"]

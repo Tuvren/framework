@@ -6,7 +6,7 @@ depends_on: [DL]
 priority: 8
 scope:
   paths:
-    - "tools/scripts/publish-registry.ts"
+    - tools/scripts/publish-registry.ts
     - tools/scripts/verify.ts
     - spec/conformance/kernel/operations.json
     - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
@@ -64,7 +64,6 @@ scope:
     - ".constitution/tech-spec/stack.yaml"
 estimated_diff_lines: 18500
 estimate_source: planned
-# Estimate: 26 points at about 711 diff lines per point. The estimate includes generated evidence and exceeds the 15,000-line review guide. Review the authority and emitter changes as a focused milestone and measure the full diff at closeout.
 tickets:
   - id: KRT-DN001
     title: Rename the kernel testkit to @tuvren/backend-testkit and make it publishable
@@ -99,7 +98,7 @@ tickets:
         - package.json
         - bun.lock
     verification:
-      command: bun run publish:preflight
+      command: "bun run publish:preflight"
       expected: "Exit 0; the package is publishable with public dependencies."
     stop_conditions:
       - "STOP if the package would depend on a private package; don't improvise."
@@ -111,7 +110,7 @@ tickets:
     certainty: assumed
     status: done
   - id: KRT-DN002
-    title: Add certify, runner registration, applicability, and the certificate fields
+    title: "Add certify, runner registration, applicability, and the certificate fields"
     type: Feature
     effort: 5
     depends_on: [KRT-DN001]
@@ -127,7 +126,7 @@ tickets:
         - reports/compatibility
         - ".changeset/kernel-dn-publish-backend-testkit.md"
     verification:
-      command: bun run verify:kernel
+      command: "bun run verify:kernel"
       expected: "Exit 0; registration, applicability, and certificate checks pass."
     description: "ADR-0082 decisions 7, 11, and 12. Expose createBackendCertification, certify, and a { describe, test } registration. Inventory values are applicable, not_applicable with a reason, and unsupported with a reason; a claimed profile with a not_applicable required check fails. The certificate records the host-declared implementation identity, transport, processBoundary, and the digest of the binding's generated adapter manifest. Update the certification-evidence schema and the adapter protocol and manifest schemas for an in-process transport and host storage. Bundle the core, generated authority modules, and precompiled validators."
     acceptance:
@@ -137,7 +136,7 @@ tickets:
     certainty: assumed
     status: done
   - id: KRT-DN003
-    title: Run the negative controls in the backend's own runtime
+    title: "Run the negative controls in the backend's own runtime"
     type: Feature
     effort: 3
     depends_on: [KRT-DN002, KRT-DN004]
@@ -147,10 +146,10 @@ tickets:
         - tools/conformance/meta-conformance
         - tools/conformance/harness
         - reports/compatibility
-        - "tools/scripts/publish-registry.ts"
-        - "tools/conformance/certification"
+        - tools/scripts/publish-registry.ts
+        - tools/conformance/certification
     verification:
-      command: bun run verify:kernel
+      command: "bun run verify:kernel"
       expected: "Exit 0; the in-process control gate passes."
     stop_conditions:
       - "STOP if a control cannot wrap a frozen backend or load without node:async_hooks, if a host can declare a required control unsupported, or if a failed control can produce a certificate; don't improvise."
@@ -161,8 +160,7 @@ tickets:
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DP#follow-up:e332d6c0b90f"
+    replaces: ["EPIC-DP#follow-up:e332d6c0b90f"]
   - id: KRT-DN004
     title: Certify the crash profile through a Node process boundary
     type: Feature
@@ -175,15 +173,17 @@ tickets:
         - typescript/kernel/certification-postgres
         - reports/compatibility
     verification:
-      command: bun run verify:kernel
+      command: "bun run verify:kernel"
       expected: "Exit 0; SQLite and PostgreSQL certify kernel.process-crash through the package's Node driver boundary with fault-activation receipts."
     stop_conditions:
       - "STOP if the Node driver entry leaks into the core entry's import graph; don't improvise."
     description: "ADR-0082 decision 6. Ship an operating-system process boundary in the package's separate Node driver entry, using the child-process transport and the harness process supervision. The process-boundary interface other hosts implement already exists on the substrate (KernelSubstrateProcessBoundary, exported from the testkit entry by EPIC-DL) and becomes public with KRT-DN001; build the operating-system boundary against it. Record the boundary kind in the certificate."
     acceptance:
       mode: contract_test
-      evidence: "Assert that kernel.process-crash certifies SQLite and PostgreSQL through the driver boundary with receipts matched to the observed forced death. A host-supplied boundary that cannot report a kill makes kernel.process-crash not_applicable with a reason."
-    flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
+      evidence: Assert that kernel.process-crash certifies SQLite and PostgreSQL through the driver boundary with receipts matched to the observed forced death. A host-supplied boundary that cannot report a kill makes kernel.process-crash not_applicable with a reason.
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
     deviations:
@@ -191,7 +191,7 @@ tickets:
           - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
           - spec/kernel/authority-packet.json
           - tools/schemas/conformance-plan.schema.json
-        justification: "The shared crash authority now admits independently observed host hard termination under ADR-0082 decision 6. Existing OS supervisors still prove real SIGKILL. The plan and packet versions advance with the additive authority change."
+        justification: The shared crash authority now admits independently observed host hard termination under ADR-0082 decision 6. Existing OS supervisors still prove real SIGKILL. The plan and packet versions advance with the additive authority change.
   - id: KRT-DN005
     title: Dogfood the published entry and prove the runtime floor
     type: Chore
@@ -246,7 +246,7 @@ tickets:
         - reports/compatibility
         - ".changeset/kernel-dn-publish-backend-testkit.md"
     verification:
-      command: bun run verify:kernel
+      command: "bun run verify:kernel"
       expected: "Exit 0. Generated validators, kernel authority, and compatibility evidence are current. First-party SPI controls and both dependent stale-head controls are killed."
     description: "Implement OD-31 and ADR-0082 decision 16. Add optional per-operation invariantRejections metadata to the operation catalogue schema and register the stable identifiers for affected writes and commit in the kernel catalogue. Reserve errors for kind: error operation envelopes and their existing grading. Document the TypeScript code contract and existing result shape in the binding appendix and increment the catalogue and authority packet minor versions. Migrate memory, SQLite, and PostgreSQL, including shared turn-tree path validation, to emit the documented codes while preserving diagnostic context, unrelated error handling, and storage behavior. Replace suffix and alias matching for the SPI ignore-* controls with exact invariant identifiers. Migrate kernel.accept-stale-shared-writer and kernel.accept-stale-head-update to match branch_head_lateral_move at the backend seam. Retain the shared-writer control’s runtime-specific fallback for kernel_runtime_lateral_head_movement. Regenerate verifier authority and precompiled validators, and refresh compatibility evidence and release notes."
     acceptance:
@@ -277,16 +277,14 @@ tickets:
     status: done
     deviations:
       - files: [tools/biome-coverage/bv.json]
-        justification: "Register the new smoke driver in the existing tools lint inventory."
+        justification: Register the new smoke driver in the existing tools lint inventory.
   - id: KRT-DN007
     title: Rewrite the backend author guide around the published testkit
     type: Chore
     effort: 2
     depends_on: [KRT-DN006]
     scope:
-      in:
-        - docs/guides/add-a-kernel-backend.md
-        - typescript/kernel/testkit
+      in: [docs/guides/add-a-kernel-backend.md, typescript/kernel/testkit]
     verification:
       command: bun run check
       expected: "Exit 0; the guide and the package README describe the published workflow and no longer mention the retired suite registrars or the fault-injection control symbol."
@@ -299,13 +297,20 @@ tickets:
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: done
-
 closeout:
-  tickets_completed: [KRT-DN001, KRT-DN002, KRT-DN003, KRT-DN004, KRT-DN005, KRT-DN008, KRT-DN006, KRT-DN007]
+  tickets_completed:
+    - KRT-DN001
+    - KRT-DN002
+    - KRT-DN003
+    - KRT-DN004
+    - KRT-DN005
+    - KRT-DN008
+    - KRT-DN006
+    - KRT-DN007
   tickets_deferred: []
   points_completed: 26
   spec_patches:
-    - path: .constitution/tech-spec/stack.yaml
+    - path: ".constitution/tech-spec/stack.yaml"
       summary: Record the verified workerd development dependency and retain the web-standard testkit runtime floor.
       commit: 0fe96ef941e6d14ca41fb587ec8bc22275f41f0d
   changelog_entries:
@@ -315,7 +320,7 @@ closeout:
   candidate_terms: []
   routed_upstream: []
   follow_ups:
-    - Publish the next fixed-group release through the owner-triggered registry workflow, then verify provenance and the installed consumer.
+    - "Publish the next fixed-group release through the owner-triggered registry workflow, then verify provenance and the installed consumer."
   obligation_resolutions:
     - source: "EPIC-DP#follow-up:e332d6c0b90f"
       outcome: delivered
@@ -324,14 +329,14 @@ closeout:
         ref: evidence/KRT-DN006
         date: 2026-12-05
   code_decisions:
-    - summary: Represent a host runtime's independently observed hard termination and opaque runtime identity separately from native stdio signal and PID evidence.
+    - summary: "Represent a host runtime's independently observed hard termination and opaque runtime identity separately from native stdio signal and PID evidence."
       kind: contract_shape
       paths:
         - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
         - tools/schemas/conformance-plan.schema.json
         - tools/schemas/certification-evidence.schema.json
       commit: 31182ac2b722e57ee052bcd10afcf30f4c9adf41
-    - summary: Validate the first-party public wrapper's substrate identity, storage, and claimed profiles against the existing discovery adapter declaration.
+    - summary: "Validate the first-party public wrapper's substrate identity, storage, and claimed profiles against the existing discovery adapter declaration."
       kind: pattern
       paths:
         - tools/conformance/certification/validate-certification-discovery.ts
@@ -355,3 +360,35 @@ closeout:
         kind: measurement
         ref: evidence/KRT-DN006
         date: 2026-12-05
+  actuals:
+    diff_lines: 30714
+    files_touched: 221
+    milestones: 13
+    review_rounds: 0
+    per_ticket:
+      - id: KRT-DN001
+        diff_lines: 4949
+        review_rounds: 0
+      - id: KRT-DN002
+        diff_lines: 20865
+        review_rounds: 0
+      - id: KRT-DN003
+        diff_lines: 2204
+        review_rounds: 0
+      - id: KRT-DN004
+        diff_lines: 0
+        review_rounds: 0
+      - id: KRT-DN005
+        diff_lines: 0
+        review_rounds: 0
+      - id: KRT-DN008
+        diff_lines: 360
+        review_rounds: 0
+      - id: KRT-DN006
+        diff_lines: 2336
+        review_rounds: 0
+      - id: KRT-DN007
+        diff_lines: 0
+        review_rounds: 0
+    merged_commit: e461167
+    measured_at: 2026-12-05

@@ -1,4 +1,17 @@
 entries:
+  - version: v0.53.1
+    date: 2026-12-05
+    changed:
+      - "EPIC-DN Publish the runtime-portable backend testkit archived: 8 tickets, 26 points, 30714 diff lines, 0 review rounds"
+    added:
+      - "Epic DN delivers the runtime-portable backend testkit, implementation-matched control execution, the Node crash driver, canonical backend invariant rejections, and a measured external packed-consumer workflow."
+      - "Follow-up from EPIC-DN: Publish the next fixed-group release through the owner-triggered registry workflow, then verify provenance and the installed consumer."
+    by: reconcile
+    fast_lane_through: e4611679894f1bae87e2ba6c0287ec6bb7744b4c
+    upstream:
+      prd: v0.13.1
+      architecture: v0.16.0
+      tech-spec: v0.51.2
   - version: v0.53.0
     date: 2026-12-04
     by: stage

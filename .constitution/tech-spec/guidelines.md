@@ -12,7 +12,7 @@ verification_commands:
     exists: true
   - name: format
     label: Read-only native format check
-    command: bun run format:check
+    command: "bun run format:check"
     exists: true
   - name: typecheck
     command: bun run typecheck
@@ -159,7 +159,7 @@ layout:
   - path: dart
     purpose: The Dart kernel-port line as pub workspace members under the root pubspec.yaml.
   - path: tools/conformance/harness
-    purpose: The shared semantic conformance engine that every implementation adapter runs against. It owns verdicts, scheduling, storage provisioning, process supervision, and fault arming (ADR-0075 to ADR-0077).
+    purpose: "The shared semantic conformance engine that every implementation adapter runs against. It owns verdicts, scheduling, storage provisioning, process supervision, and fault arming (ADR-0075 to ADR-0077)."
   - path: tools/conformance/adapter-protocol
     purpose: "The JSON-RPC adapter protocol: protocol and adapter-manifest schemas, binding guides, the reference TypeScript stdio host, and the protocol validator."
   - path: tools/conformance/meta-conformance
@@ -244,13 +244,12 @@ live_verification:
     surface: library
     launch: "bun run nx run kernel-testkit:build"
     doctor: bun --version
-    drive: "bun tools/scripts/backend-testkit-consumer-smoke.ts"
+    drive: bun tools/scripts/backend-testkit-consumer-smoke.ts
     drive_kind: command
     evidence:
       kind: log_line
       ref: backend-testkit packed consumer certified kernel.memory kernel.backend-spi kernel.persistent-reopen kernel.process-crash
-    exists: false
-    owner: KRT-DN006
+    exists: true
 commit_convention: "Conventional Commits with a scope naming the ticket, epic, or area: feat(BJ004), fix(kernel-protocol), chore(constitution), docs(tsdoc). The subject stays imperative and under about 72 characters; the body explains what changed and why."
 safety_standard: "Untrusted edges — provider responses, MCP servers, tool inputs, and client-reported results — are validated at the boundary and surfaced as agent-visible results rather than trusted. Every turn runs under a configured execution bound. Credentials never reach durable state, operational telemetry, or a transcript."
 ---
