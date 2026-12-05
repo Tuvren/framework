@@ -135,7 +135,7 @@ tickets:
       evidence: "Registration is proven with bun:test and node:test, with one test per applicable check and no skipped tests. The inventory test fails a filtered or unclaimable run; a claimed profile with a not_applicable required check fails certify(), and an unsupported fault point never fails a claimed profile. Assert that the certificate carries the declared implementation identity, transport, processBoundary when a boundary is used, the generated adapter-manifest digest, and the linked control-run id, and that the pinned evidence example validates against the updated schema. certify() evaluates the conditional branch selected by observed backend capability and does not require the other branch; fleet-wide branch coverage remains release-CI evidence. TypeScript backends already claim kernel.backend-spi separately from kernel.memory and durable profiles (the EPIC-DL adapter manifests and their per-profile certificates); certify() keeps that separation."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
   - id: KRT-DN003
     title: Run the negative controls in the backend's own runtime
     type: Feature
@@ -160,7 +160,7 @@ tickets:
       evidence: "A certificate produced through the published package's certify entry carries controlRunExecution in-process, and one without it is rejected. For each claimed profile, every control the manifest tags for that profile is killed in the same runtime and configuration as the certificate's positive run; unsupported is not admitted for out-of-tree runs. Invalid, unactivated, surviving, mismatched, or missing controls withhold the certificate. Designated unmutated checks pass before and after mutation. Every required backend wrapper accepts a frozen backend, and the core import path still has no node:async_hooks; tools/conformance/harness/test/kernel-portable-entries.test.ts has enforced that since EPIC-DL, so reuse it rather than adding a second check. A failing control triggers the reference-memory diagnostic, a successful control run does not, and the diagnostic never changes the certificate result or its link. The certificate states that the control run ran in-process. Durable undetected registers are empty. The memory register is empty, or each remaining entry's reason names a closed OD. Certificates list all remaining undetected claims and reasons. Exercise process-crash and shared-backend control kills through the public package entries over the actual durable backends, with the process boundary supplied by DN004. Add the named testkit-undetected-claims gate to tools/scripts/publish-registry.ts preflight. Fail on any nonempty durable register or memory reason without a referenced closed OD in .constitution/reports/open-decisions.yaml; reject missing, unknown, or open OD ids. Remaining memory reasons carry their closed OD id. Tests cover empty registers, an allowed closed OD, and missing or open rulings. Apply the same memory rule to spec/conformance/kernel/kernel-backend-spi-undetected.json: it is empty, or each remaining entry's reason names a closed OD; reject missing, unknown, or open OD ids."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
     replaces:
       - "EPIC-DP#follow-up:e332d6c0b90f"
   - id: KRT-DN004
@@ -185,7 +185,7 @@ tickets:
       evidence: "Assert that kernel.process-crash certifies SQLite and PostgreSQL through the driver boundary with receipts matched to the observed forced death. A host-supplied boundary that cannot report a kill makes kernel.process-crash not_applicable with a reason."
     flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files:
           - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
@@ -217,7 +217,7 @@ tickets:
       evidence: "Assert that the first-party lanes import only public entries and that each portability lane produces a passing kernel.memory certificate in its runtime. In the workerd and Node no-codegen lanes, the in-process run kills every control tagged for kernel.memory. The three durable undetected registers are empty; every certificate lists the remaining claims and reasons."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files:
           - tsconfig.base.json
@@ -254,7 +254,7 @@ tickets:
       evidence: "Affected first-party writes and commit-time rejections carry the identifiers documented for those operations. A commit that rolls back after a rejected write carries that write’s original code. A focused harness contract test validates the catalogue with generated validators, grades a declared SPI rejection through the existing result observation, and verifies that returning the same code as a kind: error envelope is undeclared when the operation only lists it in invariantRejections. The plan compiler also rejects an adapterError assertion on that code. A canonical rejection activates its targeted SPI control. Unrelated codes, legacy suffixes, and aliases leave it unactivated. All 27 ignore-* controls activate and are killed across the first-party SPI lanes. Both kernel.accept-stale-shared-writer and kernel.accept-stale-head-update exercise the canonical backend rejection path, with activation receipts and kills in their applicable first-party lanes. The unmutated checks pass before and after the batch."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
   - id: KRT-DN006
     title: Prove the packed package works outside the workspace
     type: Chore
@@ -274,7 +274,7 @@ tickets:
       evidence: "The packed consumer imports only public tarball entries and runs a foreign fixture backend without first-party backend imports or workspace links. It certifies kernel.memory, kernel.backend-spi, kernel.persistent-reopen, and kernel.process-crash with complete inventories and same-implementation control kills. Persist a sentinel before close, read it after fresh reopen, force child death with a matched activation receipt, and observe recovery through a fresh child against retained storage. Invalid or surviving controls prevent certification; certificates list all undetected claims and reasons. Print backend-testkit packed consumer certified kernel.memory kernel.backend-spi kernel.persistent-reopen kernel.process-crash. Cleanup removes the scratch consumer and its owned durable storage."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files: [tools/biome-coverage/bv.json]
         justification: "Register the new smoke driver in the existing tools lint inventory."
@@ -298,4 +298,54 @@ tickets:
       evidence: "Assert that the guide names the package, the substrate calls, every kernel profile, not_applicable reporting, and the certificate fields, that it explains the supported testkit fault seam without instructing users to implement a production fault-control hook or register the retired suites, and that the README's example compiles in the package's typecheck. The guide and compiling README example show undetectedClaims, matching control identity, failure artifacts, and the failure-only diagnostic, including an invalid control that withholds certification."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
+
+closeout:
+  tickets_completed: [KRT-DN001, KRT-DN002, KRT-DN003, KRT-DN004, KRT-DN005, KRT-DN008, KRT-DN006, KRT-DN007]
+  tickets_deferred: []
+  points_completed: 26
+  spec_patches:
+    - path: .constitution/tech-spec/stack.yaml
+      summary: Record the verified workerd development dependency and retain the web-standard testkit runtime floor.
+      commit: 0fe96ef941e6d14ca41fb587ec8bc22275f41f0d
+  changelog_entries:
+    - directory: tasks
+      type: added
+      text: "Epic DN delivers the runtime-portable backend testkit, implementation-matched control execution, the Node crash driver, canonical backend invariant rejections, and a measured external packed-consumer workflow."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups:
+    - Publish the next fixed-group release through the owner-triggered registry workflow, then verify provenance and the installed consumer.
+  obligation_resolutions:
+    - source: "EPIC-DP#follow-up:e332d6c0b90f"
+      outcome: delivered
+      evidence:
+        kind: measurement
+        ref: evidence/KRT-DN006
+        date: 2026-12-05
+  code_decisions:
+    - summary: Represent a host runtime's independently observed hard termination and opaque runtime identity separately from native stdio signal and PID evidence.
+      kind: contract_shape
+      paths:
+        - spec/conformance/kernel/plans/kernel-crash-recovery-durable-syscall.json
+        - tools/schemas/conformance-plan.schema.json
+        - tools/schemas/certification-evidence.schema.json
+      commit: 31182ac2b722e57ee052bcd10afcf30f4c9adf41
+    - summary: Validate the first-party public wrapper's substrate identity, storage, and claimed profiles against the existing discovery adapter declaration.
+      kind: pattern
+      paths:
+        - tools/conformance/certification/validate-certification-discovery.ts
+        - typescript/kernel/certification/adapter-identity.ts
+      commit: 4c8a98be94b2baa98bc29ce41d0b9aa66c04af80
+    - summary: Load the reference memory diagnostic after host control failure using portable published memory and runtime dependencies.
+      kind: dependency
+      paths:
+        - typescript/kernel/testkit/package.json
+        - typescript/kernel/testkit/src/lib/backend-reference-memory.ts
+      commit: e88245a1ecc13ceae9a72761cdb1af27972e2086
+  settled:
+    - record: tech-spec/contracts/backend-testkit.meta.yaml
+      evidence:
+        kind: measurement
+        ref: evidence/KRT-DN006
+        date: 2026-12-05
