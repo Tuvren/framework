@@ -42,6 +42,8 @@ import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import nodePath from "node:path";
 
+import { JSONC } from "bun";
+
 import { listRepositoryVerifierAuthorityIds } from "../certification/repository-authority-files.js";
 import {
   normalizeAuthorityId,
@@ -342,8 +344,8 @@ export async function collectAuthorityInventory(
 
 /** Exclude workspace package versions, retaining all dependency resolutions. */
 export const normalizePortableLockfile = (text: string): Uint8Array => {
-  const lock: unknown = Bun.JSONC.parse(text);
-  if (!isRecord(lock) || !isRecord(lock.workspaces)) {
+  const lock: unknown = JSONC.parse(text);
+  if (!(isRecord(lock) && isRecord(lock.workspaces))) {
     throw new Error("bun.lock has no workspace inventory");
   }
   const workspaces = Object.fromEntries(
