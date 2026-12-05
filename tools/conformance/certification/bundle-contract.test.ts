@@ -11,7 +11,10 @@ import { ADAPTER_PROTOCOL_SCHEMA_PATHS } from "../adapter-protocol/protocol-cont
 import type { AdapterManifest } from "../harness/adapter-client.ts";
 import { selectCheck } from "../harness/check-selection.ts";
 import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts";
-import { completedProcess } from "../harness/core/certificate.ts";
+import {
+  completedProcess,
+  completedProcesses,
+} from "../harness/core/certificate.ts";
 import { readAdapterManifest, readPlans } from "../harness/run-plans.ts";
 import {
   postgresServerVersion,
@@ -47,6 +50,34 @@ import {
 } from "./schema-validation.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
+
+test("host runtime identities are distinct across a check's process tree", () => {
+  const epoch = (runtimeId: string) => ({
+    epoch: 1,
+    runtimeId,
+    hostExit: {
+      epoch: 1,
+      runtimeId,
+      disposition: "clean",
+      nativeExit: { observed: true },
+    },
+  });
+  const result = {
+    checkId: "identity",
+    status: "pass" as const,
+    assertionResults: [],
+    details: {
+      schedule: [],
+      processes: [
+        { name: "primary", epochs: [epoch("first")] },
+        { name: "fork", epochs: [epoch("second")] },
+      ],
+    },
+  };
+  expect(completedProcesses(result, true)).toBe(true);
+  result.details.processes[1] = { name: "fork", epochs: [epoch("first")] };
+  expect(completedProcesses(result, true)).toBe(false);
+});
 
 test("host completion requires observed hard death and a fresh runtime", () => {
   const schedule = [{ action: "kill" }];

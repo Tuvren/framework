@@ -28,6 +28,7 @@ import type {
 
 export type KernelSubstrateDurability = "process" | "durable";
 export type KernelSubstrateStorageKind =
+  | "host"
   | "none"
   | "postgres-database"
   | "sqlite-directory";
@@ -225,10 +226,18 @@ const supportsProcessCrash = (config: KernelProfileInputs): boolean => {
   );
 };
 
-const supportsSharedBackend = (config: KernelProfileInputs): boolean =>
-  config.substrate.readServerClockMs !== undefined &&
-  config.substrate.concurrentAttachment === true &&
-  resolveKernelBindingCapabilities(config).includes("clock.backend-server");
+const supportsSharedBackend = (config: KernelProfileInputs): boolean => {
+  const boundary = config.processBoundary ?? config.substrate.processBoundary;
+  return (
+    config.substrate.readServerClockMs !== undefined &&
+    config.substrate.concurrentAttachment === true &&
+    boundary !== undefined &&
+    (!("start" in boundary) ||
+      boundary.transport !== "host" ||
+      typeof boundary.observeExit === "function") &&
+    resolveKernelBindingCapabilities(config).includes("clock.backend-server")
+  );
+};
 
 const supportsBackendSpiReopen = (
   config: KernelProfileInputs,
@@ -311,7 +320,7 @@ const describeUnmetRequirement = (
     return "a killable process boundary";
   }
   if (requirement.sharedBackend === true && !supportsSharedBackend(config)) {
-    return "a server-clock reader, concurrent attachment, and the clock.backend-server capability";
+    return "an independent process boundary, a server-clock reader, concurrent attachment, and the clock.backend-server capability";
   }
   return undefined;
 };

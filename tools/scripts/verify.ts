@@ -407,6 +407,7 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/conformance/harness/test/step-arguments.test.ts",
   "tools/conformance/harness/test/kernel-integrity.test.ts",
   "tools/conformance/harness/test/kernel-portable-entries.test.ts",
+  "tools/conformance/harness/test/portable-lockfile.test.ts",
   "tools/conformance/harness/test/integrity-plan-contract.test.ts",
   "tools/conformance/harness/test/observation-encoding.test.ts",
   "tools/conformance/harness/test/operation-plan.test.ts",

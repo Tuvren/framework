@@ -153,7 +153,8 @@ const observeKill = (
 
 const observeHost = (
   supervisor: StepExecutionSupervisor,
-  boundary: KernelSubstrateProcessBoundary
+  boundary: KernelSubstrateProcessBoundary,
+  identities = new Set<string>()
 ): StepExecutionSupervisor => {
   if (boundary.observeExit === undefined) {
     throw new Error("a host boundary requires exit observation");
@@ -161,7 +162,6 @@ const observeHost = (
   const { observeExit } = boundary;
   const { kill } = boundary;
   const exits = new Map<number, StepExecutionHostExit>();
-  const identities = new Set<string>();
   let requestStarted = false;
   let observationFailed = false;
   const watch = () => {
@@ -239,7 +239,9 @@ const observeHost = (
     },
     fork: async () => {
       const child = await supervisor.fork();
-      return await wrapStarted(child, () => observeHost(child, boundary));
+      return await wrapStarted(child, () =>
+        observeHost(child, boundary, identities)
+      );
     },
     kill: async () => {
       if (kill === undefined) {
@@ -291,6 +293,58 @@ const wrapStarted = async (
       }
     );
   }
+};
+
+const verifySupervisedSessions = async (
+  supervisor: StepExecutionSupervisor,
+  validate: (client: StepExecutionSupervisor["client"]) => Promise<void>
+): Promise<StepExecutionSupervisor> => {
+  const verify = async () => {
+    try {
+      await validate(supervisor.client);
+    } catch (error: unknown) {
+      await withCleanup(
+        async () => {
+          await Promise.resolve();
+          throw error;
+        },
+        async () => {
+          await supervisor.close();
+        }
+      );
+    }
+  };
+  await verify();
+  return {
+    get client() {
+      return supervisor.client;
+    },
+    get current() {
+      return supervisor.current;
+    },
+    get history() {
+      return supervisor.history;
+    },
+    fork: async () =>
+      await verifySupervisedSessions(await supervisor.fork(), validate),
+    kill: async () => {
+      await supervisor.kill();
+    },
+    respawn: async () => {
+      await supervisor.respawn();
+      await verify();
+    },
+    restart: async () => {
+      await supervisor.restart();
+      await verify();
+    },
+    frames: () => supervisor.frames(),
+    stderr: () => supervisor.stderr(),
+    latestClient: () => supervisor.latestClient(),
+    close: async () => {
+      await supervisor.close();
+    },
+  };
 };
 
 export const runBackendCertificationCheck = async (
@@ -367,10 +421,25 @@ export const runBackendCertificationCheck = async (
               ? observeHost(started, boundary)
               : observeKill(started, boundary)
           );
+          const validatedSupervisor = await verifySupervisedSessions(
+            observedSupervisor,
+            async (client) => {
+              const declaration = await client.initialize(
+                plan.plan.packetId,
+                plan.plan.planVersion
+              );
+              execution.validateAdapterHandshake(
+                declaration,
+                runManifest,
+                plan.plan.packetId,
+                plan.plan.planVersion
+              );
+            }
+          );
           const supervisor =
             controlObservations === undefined
-              ? observedSupervisor
-              : observeActivation(observedSupervisor, controlObservations);
+              ? validatedSupervisor
+              : observeActivation(validatedSupervisor, controlObservations);
           const result = await withCheckCleanup(
             async () => await check(supervisor.client, supervisor),
             async () => {

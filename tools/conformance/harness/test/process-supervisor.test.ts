@@ -367,3 +367,36 @@ test("missing and non-executable adapters produce clear environment errors", asy
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("process enumeration failures reject startup and still terminate a running child", async () => {
+  const originalPath = process.env.PATH;
+  const node = which("node");
+  if (node === null) {
+    throw new Error("node executable is required");
+  }
+  const options = {
+    executable: node,
+    args: [
+      "--input-type=module",
+      "--eval",
+      `import { createInterface } from "node:readline"; setInterval(() => {}, 1000); for await (const line of createInterface({ input: process.stdin })) { ${handshake} process.stdout.write(response); }`,
+    ],
+    cwd: process.cwd(),
+    packetId: "probe",
+    planVersion: "0.1.0",
+  };
+  try {
+    process.env.PATH = "";
+    await expect(ProcessSupervisor.start(options)).rejects.toThrow();
+    process.env.PATH = originalPath;
+    for (const method of ["kill", "close"] as const) {
+      const supervisor = await ProcessSupervisor.start(options);
+      process.env.PATH = "";
+      await expect(supervisor[method]()).rejects.toThrow();
+      expect(supervisor.current.exit?.signal).toBe("SIGKILL");
+      process.env.PATH = originalPath;
+    }
+  } finally {
+    process.env.PATH = originalPath;
+  }
+}, 20_000);

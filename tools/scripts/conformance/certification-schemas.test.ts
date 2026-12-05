@@ -1385,6 +1385,28 @@ describe("certification evidence schema", () => {
     });
   });
 
+  test("certified host declarations require in-process control execution", () => {
+    const {
+      controlRunExecution: _execution,
+      implementationProvenance: _provenance,
+      ...rest
+    } = PINNED_CERTIFICATION_EVIDENCE;
+    const legacy = {
+      ...rest,
+      digests: { ...rest.digests, implementation: "a".repeat(64) },
+    };
+    const host = {
+      ...legacy,
+      implementationProvenance: "host-declared",
+    };
+    expectInvalid("certificationEvidence", host);
+    expectValid("certificationEvidence", {
+      ...host,
+      controlRunExecution: "in-process",
+    });
+    expectValid("certificationEvidence", legacy);
+  });
+
   test("rejects a certified certificate from an incomplete run", () => {
     expectInvalid(
       "certificationEvidence",

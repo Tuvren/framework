@@ -199,7 +199,8 @@ const completedChildEpoch = (
 export const completedProcess = (
   value: unknown,
   schedule: unknown,
-  allowHost = false
+  allowHost = false,
+  identities = new Set<string>()
 ): boolean => {
   if (isRecord(value) && Array.isArray(value.epochs)) {
     if (!Array.isArray(schedule)) {
@@ -219,7 +220,6 @@ export const completedProcess = (
     if (hostEpochs && !allowHost) {
       return false;
     }
-    const identities = new Set<string>();
     const pids = new Set<number>();
     return value.epochs.every((epoch: unknown, index: number) =>
       hostEpochs
@@ -249,6 +249,7 @@ export const completedProcesses = (
 ): boolean => {
   const details = result.details;
   const schedule = details?.schedule;
+  const identities = new Set<string>();
   if (!Array.isArray(details?.processes)) {
     return completedProcess(details?.process, schedule, allowHost);
   }
@@ -266,7 +267,12 @@ export const completedProcesses = (
         (step: unknown) =>
           isRecord(step) && (step.process ?? "primary") === processRecord.name
       );
-      return completedProcess(processRecord, ownSchedule, allowHost);
+      return completedProcess(
+        processRecord,
+        ownSchedule,
+        allowHost,
+        identities
+      );
     })
   );
 };

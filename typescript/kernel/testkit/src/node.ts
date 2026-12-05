@@ -53,6 +53,7 @@ export const createNodeProcessBoundary = ({
         planVersion,
         validateDefinition: validatePrecompiledAdapterDefinition,
         validateHandshake,
+        deferHandshake: true,
       }),
     kill: async (supervisor) => {
       await supervisor.kill();

@@ -22,6 +22,8 @@ Declare the substrate's `storageKind`, `durability`, and `capabilities`. The tes
 
 For the process-crash profile on Node.js, set `substrate.processBoundary` to `createNodeProcessBoundary({ entrypoint })` from `@tuvren/backend-testkit/node`. In the child entry point, call `serveNodeBackendCertification({ substrate, createKernel })` from the same subpath. Use the same backend identity, capabilities, configuration, and storage attachment code in both processes. Send any child diagnostics to standard error so the driver can use standard input and output for protocol frames. The Node driver observes a real forced exit after the armed fault reaches its hold, then starts a fresh process against the retained storage. Other hosts can supply a `KernelSubstrateProcessBoundary` that observes hard termination independently of the request to kill.
 
+The Node process boundary requires `ps` on the supervising host's `PATH` to enumerate descendants during cleanup. It checks this prerequisite before starting a child and fails the check if descendant enumeration later fails.
+
 ## Choose a profile
 
 A profile defines a set of claims and the capabilities needed to evaluate them. Request one profile per certification run. Use `inventory({ profile })` to inspect the selection in advance. See the [certification profiles](../../spec/conformance/kernel/profiles.json).
@@ -32,7 +34,7 @@ A profile defines a set of claims and the capabilities needed to evaluate them. 
 | `kernel.backend-spi` | The backend service provider interface (SPI), including transaction handles, record repositories, and invariant rejections. |
 | `kernel.persistent-reopen` | Kernel operations after closing and reopening the same durable storage. |
 | `kernel.process-crash` | Durable crash recovery through an independently supervised process. |
-| `kernel.shared-backend` | Concurrent durable attachments with a measured storage-server clock. |
+| `kernel.shared-backend` | Concurrent durable attachments in independent runtimes with a measured storage-server clock. Supply a process boundary that can fork independent runtimes; hard termination is not required. |
 | `kernel.backend-spi.transaction-clock` | The optional backend transaction clock. |
 | `kernel.backend-spi.scope-removal` | The optional scope-removal operation. |
 | `kernel.backend-spi.reclamation` | The optional backend reclamation operation. |
