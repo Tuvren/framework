@@ -1407,6 +1407,56 @@ describe("certification evidence schema", () => {
     expectValid("certificationEvidence", legacy);
   });
 
+  test("certified public evidence requires provenance and control execution even for hash-shaped identities", () => {
+    const publicEvidence = {
+      ...PINNED_CERTIFICATION_EVIDENCE,
+      adapterManifest: {},
+      inventory: {},
+      digests: {
+        ...PINNED_CERTIFICATION_EVIDENCE.digests,
+        implementation: "a".repeat(64),
+      },
+    };
+    expectValid("certificationEvidence", publicEvidence);
+    for (const marker of ["adapterManifest", "inventory"]) {
+      const singleMarker = mutated(publicEvidence, (draft) => {
+        remove(
+          at(draft),
+          marker === "adapterManifest" ? "inventory" : "adapterManifest"
+        );
+      });
+      for (const omitted of [
+        "implementationProvenance",
+        "controlRunExecution",
+      ]) {
+        expectInvalid(
+          "certificationEvidence",
+          mutated(singleMarker, (draft) => {
+            remove(at(draft), omitted);
+          })
+        );
+      }
+      expectInvalid(
+        "certificationEvidence",
+        mutated(singleMarker, (draft) => {
+          remove(at(draft), "implementationProvenance");
+          remove(at(draft), "controlRunExecution");
+        })
+      );
+    }
+    const legacy = mutated(publicEvidence, (draft) => {
+      for (const field of [
+        "adapterManifest",
+        "inventory",
+        "implementationProvenance",
+        "controlRunExecution",
+      ]) {
+        remove(at(draft), field);
+      }
+    });
+    expectValid("certificationEvidence", legacy);
+  });
+
   test("rejects a certified certificate from an incomplete run", () => {
     expectInvalid(
       "certificationEvidence",

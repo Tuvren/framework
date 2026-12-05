@@ -79,6 +79,36 @@ test("host runtime identities are distinct across a check's process tree", () =>
   expect(completedProcesses(result, true)).toBe(false);
 });
 
+test("native PIDs are distinct across a check's process tree", () => {
+  const epoch = (pid: number) => ({
+    epoch: 1,
+    pid,
+    signal: null,
+    exit: { code: 0, signal: null },
+  });
+  const result = {
+    checkId: "identity",
+    status: "pass" as const,
+    assertionResults: [],
+    details: {
+      schedule: [],
+      processes: [
+        { name: "primary", epochs: [epoch(5)] },
+        { name: "fork", epochs: [epoch(6)] },
+      ],
+    },
+  };
+  expect(completedProcesses(result)).toBe(true);
+  result.details.processes[1] = { name: "fork", epochs: [epoch(5)] };
+  expect(completedProcesses(result)).toBe(false);
+
+  const legacy = {
+    ...result,
+    details: { process: { pid: 5, exit: { code: 0 } } },
+  };
+  expect(completedProcesses(legacy)).toBe(true);
+});
+
 test("host completion requires observed hard death and a fresh runtime", () => {
   const schedule = [{ action: "kill" }];
   const hostExit = (epoch: number, runtimeId: string, disposition: string) => ({

@@ -485,16 +485,22 @@
   "allOf": [
     {
       "if": {
-        "required": ["implementationProvenance", "certificate"],
+        "required": ["certificate"],
+        "anyOf": [
+          { "required": ["implementationProvenance"] },
+          { "required": ["adapterManifest"] },
+          { "required": ["inventory"] }
+        ],
         "properties": {
-          "implementationProvenance": { "const": "host-declared" },
           "certificate": {
             "required": ["status"],
             "properties": { "status": { "const": "certified" } }
           }
         }
       },
-      "then": { "required": ["controlRunExecution"] }
+      "then": {
+        "required": ["implementationProvenance", "controlRunExecution"]
+      }
     },
     {
       "if": {
