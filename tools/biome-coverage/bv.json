@@ -1,4 +1,5 @@
 [
+  "tools/scripts/backend-testkit-consumer-smoke.ts",
   "tools/scripts/kernel-interop-governance.ts",
   "tools/scripts/compile-with-migrations.ts",
   "tools/scripts/docs-authority-freeze-gate.ts",

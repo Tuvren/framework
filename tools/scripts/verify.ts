@@ -377,6 +377,7 @@ export const FOLLOWUP_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
 ];
 
 export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
+  "typescript/kernel/certification/adapter-identity.test.ts",
   "tools/conformance/adapter-protocol/protocol-contract.test.ts",
   "tools/conformance/certification/certification-manifest.test.ts",
   "tools/conformance/certification/conformance-gate.test.ts",

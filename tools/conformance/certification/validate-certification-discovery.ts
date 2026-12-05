@@ -48,12 +48,14 @@
  *
  * Discovery reads `project.json` files directly (filesystem walk via the
  * shared tools/scripts/lib/nx-projects.ts index, no Nx daemon) so the gate
- * stays sub-second and sees unstaged working-tree state. Projects declared
+ * sees unstaged working-tree state. Public wrapper probes resolve workspace
+ * source and do not require prebuilt package artifacts. Projects declared
  * without a `project.json` would be invisible to it; this repo defines every
  * Nx project through `project.json`, and the manifest cross-check catches a
  * runner disappearing from discovery for any reason.
  */
 
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import nodePath from "node:path";
 
@@ -80,6 +82,7 @@ const SHARED_ENGINE_PATH = "tools/conformance/harness/run.ts";
 
 interface ProjectRecord {
   engineCommands: readonly string[];
+  conformanceCommands: readonly string[];
   /**
    * Names of targets (any target, not just `conformance`) whose command
    * strings — base `options` plus `configurations` overrides, both the
@@ -107,6 +110,8 @@ const readJsonRecord = (path: string): Record<string, unknown> | undefined => {
 };
 
 const WHITESPACE = /\s+/u;
+const PUBLIC_WRAPPER_COMMAND =
+  /^(?:node [\w./-]+\.ts|bun --tsconfig-override [\w./-]+\.json [\w./-]+\.ts) --adapter [\w./-]+\.json$/u;
 
 const drivesAdapter = (command: string, adapter: string): boolean => {
   const tokens = command.split(WHITESPACE);
@@ -121,6 +126,53 @@ const drivenAdapters = (command: string): string[] => {
     const adapter = tokens[index + 1];
     return token === "--adapter" && adapter !== undefined ? [adapter] : [];
   });
+};
+
+// Public wrappers accept an adapter declaration and validate it against the
+// substrate before either certifying or entering this side-effect-free probe.
+const publicWrapperDrivesAdapter = (
+  command: string,
+  adapter: string,
+  otherAdapter: string | undefined
+): boolean => {
+  const tokens = command.split(WHITESPACE);
+  if (!(
+    PUBLIC_WRAPPER_COMMAND.test(command) && drivesAdapter(command, adapter)
+  )) {
+    return false;
+  }
+  const entrypoint = tokens.find((token) => token.endsWith(".ts"));
+  if (entrypoint === undefined || otherAdapter === undefined) {
+    return false;
+  }
+  // Resolve the same wrapper against workspace source, so this read-only gate
+  // does not depend on pre-existing package builds. The normal target still
+  // invokes the command above and validates the same adapter before certifying.
+  const probe = (manifestPath: string) =>
+    spawnSync(
+      "bun",
+      [
+        "--tsconfig-override",
+        "typescript/kernel/certification/tsconfig.typecheck.json",
+        entrypoint,
+        "--adapter",
+        manifestPath,
+        "--check-adapter",
+      ],
+      { cwd: ROOT, encoding: "utf-8", timeout: 30_000 }
+    );
+  const result = probe(adapter);
+  const rejected = probe(otherAdapter);
+  const adapterManifest = readJsonRecord(nodePath.join(ROOT, adapter));
+  return (
+    result.status === 0 &&
+    rejected.status !== null &&
+    rejected.status !== 0 &&
+    rejected.stderr.includes("adapter manifest does not match substrate") &&
+    typeof adapterManifest?.implementationId === "string" &&
+    result.stdout.trim() ===
+      `public-backend-adapter: ${adapter} ${adapterManifest.implementationId}`
+  );
 };
 
 const launchesMutant = (adapter: string): boolean => {
@@ -145,6 +197,10 @@ const loadProjects = (): ProjectRecord[] =>
     );
     return {
       engineCommands,
+      conformanceCommands:
+        targets.conformance === undefined
+          ? []
+          : targetCommandStrings(targets.conformance),
       engineInvokingTargets,
       hasConformanceTarget: targets.conformance !== undefined,
       name: file.name,
@@ -264,10 +320,27 @@ for (const entry of manifest.inventory) {
     project !== undefined &&
     !project.engineCommands.some((command) =>
       drivesAdapter(command, entry.adapter)
-    )
+    ) &&
+    (project.conformanceCommands.length === 0 ||
+      !project.conformanceCommands.every((command) =>
+        publicWrapperDrivesAdapter(
+          command,
+          entry.adapter,
+          manifest.inventory.find((other) => {
+            const candidate = readJsonRecord(
+              nodePath.join(ROOT, other.adapter)
+            );
+            const declared = readJsonRecord(nodePath.join(ROOT, entry.adapter));
+            return (
+              typeof candidate?.implementationId === "string" &&
+              candidate.implementationId !== declared?.implementationId
+            );
+          })?.adapter
+        )
+      ))
   ) {
     problems.push(
-      `inventory lists adapter ${entry.adapter} for ${entry.project}, but no engine command of that project passes --adapter ${entry.adapter}`
+      `inventory lists adapter ${entry.adapter} for ${entry.project}, but no engine command or verified public wrapper of that project passes --adapter ${entry.adapter}`
     );
   }
 

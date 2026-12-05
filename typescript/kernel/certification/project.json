@@ -12,7 +12,8 @@
         "^production",
         "conformanceEngine",
         "{workspaceRoot}/spec/conformance/kernel/**/*",
-        "{workspaceRoot}/spec/kernel/**/*"
+        "{workspaceRoot}/spec/kernel/**/*",
+        "{workspaceRoot}/typescript/kernel/conformance-adapter/adapter.json"
       ],
       "dependsOn": [
         {
@@ -23,7 +24,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "bun --tsconfig-override typescript/kernel/certification/tsconfig.runtime.json typescript/kernel/certification/certify.ts"
+        "command": "bun --tsconfig-override typescript/kernel/certification/tsconfig.runtime.json typescript/kernel/certification/certify.ts --adapter typescript/kernel/conformance-adapter/adapter.json"
       }
     },
     "lint": {

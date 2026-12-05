@@ -18,7 +18,7 @@ Supply a `KernelBackendSubstrate` and a `createKernel` factory to `createBackend
 - `release(storage)` removes the check's storage after the runner finishes.
 - `readServerClockMs(storage)` measures the storage server's clock. Provide it for the shared-backend profile and declare `concurrentAttachment` when the storage supports simultaneous attachments.
 
-Declare the substrate's `storageKind`, `durability`, and `capabilities`. The testkit wraps your backend's transaction seam to exercise faults such as `before_commit` and `after_commit_before_ack`. Keep the fault control in the testkit. Your production backend only needs its normal transaction API.
+Declare the substrate's `storageKind`, `durability`, and `capabilities`. The testkit wraps your backend's transaction seam to exercise faults such as `before-commit` and `after-commit-before-ack`. Keep the fault control in the testkit. Your production backend only needs its normal transaction API.
 
 For the process-crash profile on Node.js, set `substrate.processBoundary` to `createNodeProcessBoundary({ entrypoint })` from `@tuvren/backend-testkit/node`. In the child entry point, call `serveNodeBackendCertification({ substrate, createKernel })` from the same subpath. Use the same backend identity, capabilities, configuration, and storage attachment code in both processes. Send any child diagnostics to standard error so the driver can use standard input and output for protocol frames. The Node driver observes a real forced exit after the armed fault reaches its hold, then starts a fresh process against the retained storage. Other hosts can supply a `KernelSubstrateProcessBoundary` that observes hard termination independently of the request to kill.
 

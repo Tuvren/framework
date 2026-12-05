@@ -103,7 +103,7 @@
         "{workspaceRoot}/.constitution/reports/open-decisions.yaml",
         "{workspaceRoot}/tools/scripts/publish-registry.ts",
         "{workspaceRoot}/tools/conformance/harness/test/kernel-portable-entries.test.ts",
-        "{workspaceRoot}/typescript/kernel/certification/{certify.ts,memory.ts,runner.ts,tsconfig.runtime.json}",
+        "{workspaceRoot}/typescript/kernel/certification/{adapter-identity.ts,certify.ts,memory.ts,runner.ts,tsconfig.runtime.json}",
         "{workspaceRoot}/package.json",
         "{workspaceRoot}/bun.lock"
       ],

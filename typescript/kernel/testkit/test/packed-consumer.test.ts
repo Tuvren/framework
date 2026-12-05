@@ -79,6 +79,8 @@ test("the backend author guide covers the profile authority and published API", 
     "referenceMemory",
     "processBoundary",
     "implementationProvenance",
+    "before-commit",
+    "after-commit-before-ack",
     "replay",
   ]) {
     expect(guide).toContain(name);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { lstat, realpath } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -244,16 +244,28 @@ const assertCertificate = async (
       .toSorted()
   );
   assert.ok(checkResults.length > 0);
+  const registers = object(
+    JSON.parse(await readFile("authority-registers.json", "utf-8"))
+  );
+  assert.ok(
+    Object.hasOwn(registers, profile),
+    `Missing authority register for ${profile}`
+  );
+  const register = object(registers[profile]);
+  const expected = Object.entries(register)
+    .map(([claimId, reason]) => {
+      assert.ok(typeof reason === "string" && reason.length > 0);
+      return { claimId, reason };
+    })
+    .toSorted((a, b) => a.claimId.localeCompare(b.claimId));
   assert.ok(evidence.undetectedClaims !== undefined);
-  for (const claim of evidence.undetectedClaims) {
-    assert.ok(claim.claimId.length > 0 && claim.reason.length > 0);
-  }
-  if (
-    profile === "kernel.process-crash" ||
-    profile === "kernel.persistent-reopen"
-  ) {
-    assert.deepEqual(evidence.undetectedClaims, []);
-  }
+  assert.deepEqual(
+    [...evidence.undetectedClaims].toSorted((a, b) =>
+      a.claimId.localeCompare(b.claimId)
+    ),
+    expected,
+    profile
+  );
   assert.equal(evidence.controlRunExecution, "in-process");
   assert.match(evidence.negativeControlRunId ?? "", /^[0-9a-f]{64}$/u);
   assert.equal(inventory.controls?.referenceMemory, undefined);

@@ -1,14 +1,18 @@
 import process from "node:process";
 
+import { validateAdapterIdentity } from "./adapter-identity.ts";
 import { memoryCertificationConfig } from "./memory.ts";
 import { runCertification } from "./runner.ts";
 
-const profiles = process.argv.slice(2);
-await runCertification(
-  memoryCertificationConfig(
-    process.versions.bun === undefined
-      ? process.version
-      : `Bun ${process.versions.bun}`
-  ),
-  profiles.length === 0 ? undefined : profiles
+const config = memoryCertificationConfig(
+  process.versions.bun === undefined
+    ? process.version
+    : `Bun ${process.versions.bun}`
 );
+const { profiles, checkOnly } = await validateAdapterIdentity(
+  config,
+  process.argv.slice(2)
+);
+if (!checkOnly) {
+  await runCertification(config, profiles.length === 0 ? undefined : profiles);
+}
