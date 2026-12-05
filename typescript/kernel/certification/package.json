@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@tuvren/backend-memory": "workspace:*",
+    "@tuvren/backend-postgres": "workspace:*",
     "@tuvren/backend-sqlite": "workspace:*",
     "@tuvren/backend-testkit": "workspace:*",
     "@tuvren/kernel-protocol": "workspace:*",

@@ -27,7 +27,7 @@ import type {
 } from "./kernel-conformance-binding-types.js";
 import { createKernelSyscallBindings } from "./kernel-conformance-binding.js";
 
-const MUTANT_ACTIVATION_OPERATION = "kernel.mutant.activation";
+export const MUTANT_ACTIVATION_OPERATION = "kernel.mutant.activation";
 
 const createErrorEnvelope = (
   error: unknown,

@@ -245,3 +245,21 @@ test("only published testkit links require an in-process control statement", asy
     await matchesControlRun(disclosed, { ...expected, publishedTestkit: true })
   ).toBe(disclosed.controlRun.id);
 });
+
+test("published linkage rejects killed reports without activation or required controls", async () => {
+  const own = report(typescript.adapter);
+  const control = { ...own.control, execution: "in-process" };
+  const unactivated = {
+    ...own,
+    control,
+    mutants: own.mutants.map((mutant) => ({ ...mutant, activated: false })),
+  };
+  const missing = { ...own, control, mutants: own.mutants.slice(0, 1) };
+  const published = { ...expected, publishedTestkit: true };
+  expect(
+    await matchesControlRun(await document([unactivated]), published)
+  ).toBeUndefined();
+  expect(
+    await matchesControlRun(await document([missing]), published)
+  ).toBeUndefined();
+});

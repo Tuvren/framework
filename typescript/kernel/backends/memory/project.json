@@ -8,7 +8,17 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        {
+          "projects": [
+            "backend-shared",
+            "kernel-contract-protocol",
+            "shared-core"
+          ],
+          "target": "build",
+          "params": "ignore"
+        }
+      ],
       "options": {
         "cwd": "typescript/kernel/backends/memory",
         "command": "bunx --bun tsup --config tsup.config.ts && bunx --bun tsc --project tsconfig.dts.json --pretty false"

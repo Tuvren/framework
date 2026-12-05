@@ -12,22 +12,18 @@
         "^production",
         "conformanceEngine",
         "{workspaceRoot}/spec/conformance/kernel/**/*",
-        "{workspaceRoot}/typescript/kernel/conformance-adapter/**/*"
+        "{workspaceRoot}/spec/kernel/**/*"
       ],
       "dependsOn": [
         {
-          "projects": [
-            "backend-memory",
-            "kernel-runtime",
-            "kernel-typescript-conformance-adapter"
-          ],
+          "projects": ["backend-memory", "kernel-runtime", "kernel-testkit"],
           "target": "build",
           "params": "ignore"
         }
       ],
       "options": {
         "cwd": ".",
-        "command": "bun tools/conformance/harness/run.ts --adapter typescript/kernel/conformance-adapter/adapter.json --concurrency 4 --summary-only"
+        "command": "bun --tsconfig-override typescript/kernel/certification/tsconfig.runtime.json typescript/kernel/certification/certify.ts"
       }
     },
     "lint": {
@@ -63,13 +59,6 @@
           "bun tools/scripts/json-check.ts typescript/kernel/certification"
         ],
         "parallel": false
-      }
-    },
-    "test": {
-      "executor": "nx:run-commands",
-      "options": {
-        "cwd": "typescript/kernel/certification",
-        "command": "bun test"
       }
     },
     "typecheck": {

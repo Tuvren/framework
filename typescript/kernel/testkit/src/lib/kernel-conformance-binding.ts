@@ -38,6 +38,7 @@ import type {
   KernelBindingAdapterErrorEnvelope,
   KernelBindingOperationOutcome,
 } from "./kernel-conformance-binding-types.js";
+import { flushBackendDecoration } from "./kernel-mutant-backend.js";
 import type { KernelMutantKernel } from "./kernel-mutant-types.js";
 import {
   encodeObservationInteger,
@@ -907,7 +908,11 @@ export const createKernelSyscallBindings = (
         const backend = {
           backend: wrappedBackend,
           cleanup: async () => {
-            await config.substrate.close(openedBackend);
+            try {
+              await flushBackendDecoration(wrappedBackend);
+            } finally {
+              await config.substrate.close(openedBackend);
+            }
           },
         };
         const fault =

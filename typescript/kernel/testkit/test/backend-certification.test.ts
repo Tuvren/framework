@@ -313,6 +313,23 @@ test("a boundary without a forced-death reporter leaves kernel.process-crash unc
 test("the public inventory reports the unreachable commit-outcome fault without failing memory or merging profiles", async () => {
   const evidence = await memory.certify();
   expect(evidence.status).toBe("pass");
+  expect(evidence.certificate?.complete).toBe(true);
+  expect(evidence.negativeControlRunId).toBeDefined();
+  expect(evidence.controlRunExecution).toBe("in-process");
+  expect(evidence.inventory.controls?.referenceMemory).toBeUndefined();
+  expect(evidence.inventory.controls?.run?.control.postBaseline?.status).toBe(
+    "pass"
+  );
+  const required = controlAuthority.controls
+    .filter(({ profiles }) => profiles.includes("kernel.memory"))
+    .map(({ mutantId }) => mutantId)
+    .toSorted();
+  expect(
+    evidence.inventory.controls?.run?.mutants
+      .filter(({ outcome }) => outcome === "killed")
+      .map(({ mutantId }) => mutantId)
+      .toSorted()
+  ).toEqual(required);
   expect(evidence.inventory.faultPoints).toContainEqual({
     point: "commit-outcome-unknown",
     status: "unsupported",
@@ -329,6 +346,41 @@ test("the public inventory reports the unreachable commit-outcome fault without 
   expect(evidence.adapterManifest.protocol.transport).toBe("in-process");
   expect(evidence.adapterManifest.storage).toBe("host");
   assertConformanceEvidence(evidence, "portable memory certification evidence");
+});
+
+test("a host control setup failure withholds the certificate and runs reference memory only for diagnosis", async () => {
+  const options = { profile: "kernel.backend-spi.transaction-clock" };
+  const inventory = await memory.inventory(options);
+  const baselineChecks = inventory.checks.filter(
+    ({ status }) => status === "applicable"
+  ).length;
+  let provisions = 0;
+  const substrate: KernelBackendSubstrate = {
+    ...memoryConfig.substrate,
+    provision: async () => {
+      provisions += 1;
+      if (provisions === baselineChecks + 1) {
+        throw new Error("injected control provisioning failure");
+      }
+      return await memoryConfig.substrate.provision();
+    },
+  };
+  const evidence = await certify({ ...memoryConfig, substrate }, options);
+  expect(evidence.checkResults.every(({ status }) => status === "pass")).toBe(
+    true
+  );
+  expect(evidence.certificate?.status).toBe("uncertified");
+  expect(evidence.negativeControlRunId).toBeUndefined();
+  expect(evidence.controlRunExecution).toBeUndefined();
+  expect(evidence.inventory.controls?.run?.profile).toBe(options.profile);
+  expect(evidence.inventory.controls?.run?.totals.invalid).toBe(1);
+  expect(evidence.inventory.controls?.referenceMemory?.profile).toBe(
+    "kernel.memory"
+  );
+  expect(evidence.inventory.controls?.referenceMemory?.totals.invalid).toBe(0);
+  expect(
+    evidence.inventory.controls?.referenceMemory?.totals.killed
+  ).toBeGreaterThan(0);
 });
 
 const interimMemoryReport = async (

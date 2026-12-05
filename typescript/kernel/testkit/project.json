@@ -11,7 +11,9 @@
       "dependsOn": [
         {
           "projects": [
+            "backend-memory",
             "backend-shared",
+            "kernel-runtime",
             "kernel-contract-protocol",
             "shared-core"
           ],
@@ -95,12 +97,23 @@
         "{workspaceRoot}/.constitution/tech-spec/adrs/**/*",
         "{workspaceRoot}/typescript/**/package.json",
         "{workspaceRoot}/typescript/**/src/**/*",
-        "conformanceEngine"
+        "conformanceEngine",
+        "{workspaceRoot}/.constitution/reports/open-decisions.yaml",
+        "{workspaceRoot}/tools/scripts/publish-registry.ts",
+        "{workspaceRoot}/tools/conformance/harness/test/kernel-portable-entries.test.ts",
+        "{workspaceRoot}/typescript/kernel/certification/{certify.ts,memory.ts,runner.ts,tsconfig.runtime.json}",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/bun.lock"
       ],
       "options": {
-        "cwd": "typescript/kernel/testkit",
-        "command": "bun test"
-      }
+        "cwd": ".",
+        "commands": [
+          "bun test ./typescript/kernel/testkit/test",
+          "bun test typescript/kernel/testkit/smoke/portable-certification.test.ts tools/conformance/harness/test/kernel-portable-entries.test.ts tools/conformance/certification/testkit-undetected-claims.test.ts"
+        ],
+        "parallel": false
+      },
+      "dependsOn": ["build"]
     },
     "typecheck": {
       "executor": "nx:run-commands",

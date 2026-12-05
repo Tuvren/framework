@@ -33,17 +33,8 @@ export const DURABLE_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
           });
           pending = [];
         };
-        const close: unknown = Reflect.get(backend, "close");
-        if (typeof close === "function") {
-          const closeWithFlush = async (...args: unknown[]): Promise<void> => {
-            await flushPending();
-            await Reflect.apply(close, backend, args);
-          };
-          if (!Reflect.set(backend, "close", closeWithFlush)) {
-            throw new Error("cannot wrap durable mutant backend close");
-          }
-        }
         return decorateBackend(backend, {
+          beforeClose: flushPending,
           transact: async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => {
             if (pending.length > 0) {
               await flushPending();
