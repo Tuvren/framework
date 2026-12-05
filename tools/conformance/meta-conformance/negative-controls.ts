@@ -145,6 +145,7 @@ const readControlManifest = async (
     await certificationInput(authority)
   );
 
+// biome-ignore lint/performance/noBarrelFile: preserve the compatibility entry point for existing callers.
 export { readNegativeControlManifestFromAuthority } from "../harness/core/control-manifest.js";
 
 const readProfileObligations = async (
@@ -1303,7 +1304,6 @@ if (import.meta.main) {
   await main();
 }
 
-// biome-ignore lint/performance/noBarrelFile: compatibility facade re-exporting portable-core mutant classification at the stable legacy import path
 export {
   baselinesCoverKills,
   classifyMutantRun,

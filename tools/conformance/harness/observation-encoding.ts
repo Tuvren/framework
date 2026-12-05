@@ -23,6 +23,7 @@ import {
   OBSERVATION_ENCODING_SCHEMA_PATH,
 } from "./precompiled-observation.js";
 
+// biome-ignore lint/performance/noBarrelFile: preserve the compatibility entry point for existing callers.
 export {
   ObservationEncodingError,
   assertLosslessFrame,

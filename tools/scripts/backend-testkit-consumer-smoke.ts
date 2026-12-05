@@ -1,6 +1,16 @@
-import { cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+
+import { spawn } from "bun";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const packageDirectories = [
@@ -28,7 +38,7 @@ const run = async (
   quiet = false
 ): Promise<void> => {
   signal.throwIfAborted();
-  const child = Bun.spawn(command, {
+  const child = spawn(command, {
     cwd,
     stdin: "ignore",
     stdout: quiet ? "ignore" : "inherit",
@@ -65,12 +75,6 @@ const main = async (): Promise<void> => {
     "tuvren",
     "backend-testkit-consumer"
   );
-  await mkdir(cache, { recursive: true });
-  const scratchRoot = await realpath(cache);
-  if (isInside(await realpath(root), scratchRoot)) {
-    throw new Error("The packed consumer cache must be outside the workspace");
-  }
-  const scratch = await mkdtemp(path.join(scratchRoot, "probe-"));
   const cancellation = new AbortController();
   const { signal } = cancellation;
   const abort = () => {
@@ -78,7 +82,53 @@ const main = async (): Promise<void> => {
   };
   process.on("SIGTERM", abort);
   process.on("SIGINT", abort);
+  let scratch: string | undefined;
   try {
+    await mkdir(cache, { recursive: true });
+    const scratchRoot = await realpath(cache);
+    if (isInside(await realpath(root), scratchRoot)) {
+      throw new Error(
+        "The packed consumer cache must be outside the workspace"
+      );
+    }
+    signal.throwIfAborted();
+    scratch = await mkdtemp(path.join(scratchRoot, "probe-"));
+    signal.throwIfAborted();
+    const packet: unknown = JSON.parse(
+      await readFile(
+        path.join(root, "spec/kernel/authority-packet.json"),
+        "utf-8"
+      )
+    );
+    if (
+      typeof packet !== "object" ||
+      packet === null ||
+      !("undetectedRegisters" in packet) ||
+      typeof packet.undetectedRegisters !== "object" ||
+      packet.undetectedRegisters === null ||
+      Array.isArray(packet.undetectedRegisters)
+    ) {
+      throw new TypeError("Invalid authority packet registers");
+    }
+    const registers = Object.fromEntries<unknown>(
+      await Promise.all(
+        Object.entries(packet.undetectedRegisters).map(
+          async ([profile, register]) => {
+            if (typeof register !== "string") {
+              throw new TypeError(`Invalid register for ${profile}`);
+            }
+            const value: unknown = JSON.parse(
+              await readFile(path.join(root, register), "utf-8")
+            );
+            return [profile, value] as const;
+          }
+        )
+      )
+    );
+    await writeFile(
+      path.join(scratch, "authority-registers.json"),
+      JSON.stringify(registers)
+    );
     const tarballs: string[] = [];
     for (const directory of packageDirectories) {
       const filename = `${directory.replaceAll("/", "-")}.tgz`;
@@ -125,9 +175,15 @@ const main = async (): Promise<void> => {
       signal
     );
   } finally {
-    process.off("SIGTERM", abort);
-    process.off("SIGINT", abort);
-    await rm(scratch, { recursive: true, force: true });
+    try {
+      if (scratch !== undefined) {
+        await rm(scratch, { recursive: true, force: true });
+      }
+    } finally {
+      process.off("SIGTERM", abort);
+      process.off("SIGINT", abort);
+    }
+    signal.throwIfAborted();
   }
 };
 

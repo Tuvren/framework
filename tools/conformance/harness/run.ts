@@ -158,9 +158,6 @@ const _ENVIRONMENT_FAILURE =
 const SHELL_SAFE = /^[\w@%+=:,./-]+$/u;
 
 const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../..");
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const requireValue = (value: string | undefined, flag: string): string => {
   if (value === undefined || value.startsWith("--")) {
     throw new Error(`${flag} requires a value`);

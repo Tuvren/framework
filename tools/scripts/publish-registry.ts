@@ -669,14 +669,12 @@ const REVIEWED_TESTKIT_PROFILES = [
 ] as const;
 const DECISION_ID = /\bOD-\d+\b/gu;
 
-export const testkitUndetectedClaimFailures = (
-  registers: ReadonlyMap<string, Readonly<Record<string, string>>>,
+const readDecisionStatuses = (
   decisionRegister: unknown
-): string[] => {
-  if (
-    !isRecord(decisionRegister) ||
-    !Array.isArray(decisionRegister.decisions)
-  ) {
+): Map<string, string> => {
+  if (!(
+    isRecord(decisionRegister) && Array.isArray(decisionRegister.decisions)
+  )) {
     throw new Error("invalid open-decisions register");
   }
   const decisions = new Map<string, string>();
@@ -691,6 +689,14 @@ export const testkitUndetectedClaimFailures = (
     }
     decisions.set(decision.id, decision.status);
   }
+  return decisions;
+};
+
+export const testkitUndetectedClaimFailures = (
+  registers: ReadonlyMap<string, Readonly<Record<string, string>>>,
+  decisionRegister: unknown
+): string[] => {
+  const decisions = readDecisionStatuses(decisionRegister);
   const failures: string[] = [];
   for (const profile of DURABLE_TESTKIT_PROFILES) {
     const register = registers.get(profile);

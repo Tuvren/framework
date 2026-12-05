@@ -13,7 +13,8 @@
         "conformanceEngine",
         "{workspaceRoot}/spec/conformance/kernel/**/*",
         "{workspaceRoot}/spec/kernel/**/*",
-        "{workspaceRoot}/typescript/kernel/certification/{certify-postgres,durable,runner}.ts"
+        "{workspaceRoot}/typescript/kernel/conformance-adapter/adapter-postgres.json",
+        "{workspaceRoot}/typescript/kernel/certification/{adapter-identity,certify-postgres,durable,runner}.ts"
       ],
       "dependsOn": [
         {
@@ -24,7 +25,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node typescript/kernel/certification/certify-postgres.ts"
+        "command": "node typescript/kernel/certification/certify-postgres.ts --adapter typescript/kernel/conformance-adapter/adapter-postgres.json"
       }
     },
     "lint": {

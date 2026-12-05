@@ -9,6 +9,7 @@ import {
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
+import { validateAdapterIdentity } from "./adapter-identity.ts";
 import { runCertification } from "./runner.ts";
 
 export const durableCapabilities = [
@@ -66,8 +67,14 @@ export const certifyDurable = async (
     await serveNodeBackendCertification(config);
     return;
   }
+  const validated = await validateAdapterIdentity(config, requested);
+  if (validated.checkOnly) {
+    return;
+  }
   const profiles =
-    requested.length === 0 ? deriveKernelSubstrateProfiles(config) : requested;
+    validated.profiles.length === 0
+      ? deriveKernelSubstrateProfiles(config)
+      : validated.profiles;
   // Reopen and cross-process profiles exercise the independent child. The other
   // profiles use the same Node runtime and durable storage through the core entry.
   const supervised = new Set([

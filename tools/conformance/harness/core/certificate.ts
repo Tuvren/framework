@@ -142,6 +142,60 @@ export const hasProfileEvidence = (
   return paths.every((path) => satisfied.has(path));
 };
 
+const completedHostEpoch = (
+  epoch: unknown,
+  index: number,
+  ending: unknown,
+  identities: Set<string>
+): boolean => {
+  if (!(isRecord(epoch) && isRecord(epoch.hostExit))) {
+    return false;
+  }
+  const identity = epoch.runtimeId;
+  if (
+    typeof identity !== "string" ||
+    identity.length === 0 ||
+    identities.has(identity) ||
+    epoch.epoch !== index + 1 ||
+    epoch.hostExit.epoch !== epoch.epoch ||
+    epoch.hostExit.runtimeId !== identity ||
+    !isObservedHostExit(
+      epoch.hostExit,
+      ending === "kill" ? "hard-terminated" : "clean"
+    )
+  ) {
+    return false;
+  }
+  identities.add(identity);
+  return (
+    epoch.hostExit.disposition ===
+    (ending === "kill" ? "hard-terminated" : "clean")
+  );
+};
+
+const completedChildEpoch = (
+  epoch: unknown,
+  index: number,
+  ending: unknown,
+  pids: Set<number>
+): boolean => {
+  if (
+    !(isRecord(epoch) && isRecord(epoch.exit)) ||
+    typeof epoch.pid !== "number" ||
+    !Number.isSafeInteger(epoch.pid) ||
+    epoch.pid <= 0 ||
+    pids.has(epoch.pid) ||
+    epoch.epoch !== index + 1 ||
+    epoch.signal !== epoch.exit.signal
+  ) {
+    return false;
+  }
+  pids.add(epoch.pid);
+  return ending === "kill"
+    ? epoch.exit.code === null && epoch.exit.signal === "SIGKILL"
+    : epoch.exit.code === 0 && epoch.exit.signal === null;
+};
+
 export const completedProcess = (
   value: unknown,
   schedule: unknown,
@@ -167,48 +221,11 @@ export const completedProcess = (
     }
     const identities = new Set<string>();
     const pids = new Set<number>();
-    return value.epochs.every((epoch: unknown, index: number) => {
-      if (hostEpochs) {
-        if (!(isRecord(epoch) && isRecord(epoch.hostExit))) {
-          return false;
-        }
-        const identity = epoch.runtimeId;
-        if (
-          typeof identity !== "string" ||
-          identity.length === 0 ||
-          identities.has(identity) ||
-          epoch.epoch !== index + 1 ||
-          epoch.hostExit.epoch !== epoch.epoch ||
-          epoch.hostExit.runtimeId !== identity ||
-          !isObservedHostExit(
-            epoch.hostExit,
-            endings[index] === "kill" ? "hard-terminated" : "clean"
-          )
-        ) {
-          return false;
-        }
-        identities.add(identity);
-        return (
-          epoch.hostExit.disposition ===
-          (endings[index] === "kill" ? "hard-terminated" : "clean")
-        );
-      }
-      if (
-        !(isRecord(epoch) && isRecord(epoch.exit)) ||
-        typeof epoch.pid !== "number" ||
-        !Number.isSafeInteger(epoch.pid) ||
-        epoch.pid <= 0 ||
-        pids.has(epoch.pid) ||
-        epoch.epoch !== index + 1 ||
-        epoch.signal !== epoch.exit.signal
-      ) {
-        return false;
-      }
-      pids.add(epoch.pid);
-      return endings[index] === "kill"
-        ? epoch.exit.code === null && epoch.exit.signal === "SIGKILL"
-        : epoch.exit.code === 0 && epoch.exit.signal === null;
-    });
+    return value.epochs.every((epoch: unknown, index: number) =>
+      hostEpochs
+        ? completedHostEpoch(epoch, index, endings[index], identities)
+        : completedChildEpoch(epoch, index, endings[index], pids)
+    );
   }
   if (!(isRecord(value) && isRecord(value.exit))) {
     return false;

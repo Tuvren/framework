@@ -32,6 +32,7 @@ scope:
     - tools/scripts/portability-check.ts
     - tools/scripts/typecheck-source-aliases.test.ts
     - tools/scripts/backend-testkit-consumer-smoke.ts
+    - tools/biome-coverage/bv.json
     - tools/conformance/harness
     - tools/conformance/certification
     - tools/conformance/meta-conformance
@@ -274,6 +275,9 @@ tickets:
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: in_progress
+    deviations:
+      - files: [tools/biome-coverage/bv.json]
+        justification: "Register the new smoke driver in the existing tools lint inventory."
   - id: KRT-DN007
     title: Rewrite the backend author guide around the published testkit
     type: Chore
