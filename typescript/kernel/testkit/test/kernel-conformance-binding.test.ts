@@ -112,13 +112,28 @@ test("derives kernel.process-crash only from a killable boundary", () => {
   ).toThrow(KernelBindingConfigurationError);
 });
 
-test("derives kernel.shared-backend only with a reader, concurrent attachment and the server-clock capability", () => {
-  expect(profilesFor({ substrate: durableSubstrate() })).toContain(
+test("derives kernel.shared-backend only with an independent boundary, reader, concurrent attachment and server clock", () => {
+  expect(profilesFor({ substrate: durableSubstrate() })).not.toContain(
     "kernel.shared-backend"
   );
+  const independent = {
+    kind: "host",
+    description: "Independent runtimes",
+    transport: "host" as const,
+    start: async () => await Promise.reject(new Error("not started")),
+    observeExit: async () => await Promise.reject(new Error("not observed")),
+  };
+  expect(
+    profilesFor({
+      substrate: durableSubstrate({ processBoundary: independent }),
+    })
+  ).toContain("kernel.shared-backend");
   const unsupported = [
-    durableSubstrate({ concurrentAttachment: false }),
-    durableSubstrate({ capabilities: [] }),
+    durableSubstrate({
+      processBoundary: independent,
+      concurrentAttachment: false,
+    }),
+    durableSubstrate({ processBoundary: independent, capabilities: [] }),
   ];
   for (const candidate of unsupported) {
     expect(profilesFor({ substrate: candidate })).not.toContain(

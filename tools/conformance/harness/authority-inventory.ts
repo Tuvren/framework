@@ -314,10 +314,16 @@ export async function collectAuthorityInventory(
 
   const portableHarnessInputs = await listPortableHarnessInputs(root);
   const portableHarnessSources = await Promise.all(
-    portableHarnessInputs.map(async (id) => [
-      id,
-      sha256Hex(await readFile(nodePath.join(root, id))),
-    ])
+    portableHarnessInputs.map(async (id) => {
+      const bytes = await readFile(nodePath.join(root, id));
+      if (id !== "bun.lock") {
+        return [id, sha256Hex(bytes)];
+      }
+      return [
+        id,
+        sha256Hex(normalizePortableLockfile(bytes.toString("utf-8"))),
+      ];
+    })
   );
   return {
     entries: [...entries.values()].toSorted((left, right) =>
@@ -333,3 +339,27 @@ export async function collectAuthorityInventory(
       .digest("hex"),
   };
 }
+
+/** Exclude workspace package versions, retaining all dependency resolutions. */
+export const normalizePortableLockfile = (text: string): Uint8Array => {
+  const lock: unknown = Bun.JSONC.parse(text);
+  if (!isRecord(lock) || !isRecord(lock.workspaces)) {
+    throw new Error("bun.lock has no workspace inventory");
+  }
+  const workspaces = Object.fromEntries(
+    Object.entries(lock.workspaces).map(([name, workspace]) => {
+      if (!isRecord(workspace)) {
+        throw new Error(`invalid bun.lock workspace: ${name}`);
+      }
+      if (
+        typeof workspace.name !== "string" ||
+        !workspace.name.startsWith("@tuvren/")
+      ) {
+        return [name, workspace];
+      }
+      const { version: _version, ...rest } = workspace;
+      return [name, rest];
+    })
+  );
+  return new TextEncoder().encode(JSON.stringify({ ...lock, workspaces }));
+};

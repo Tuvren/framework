@@ -485,6 +485,19 @@
   "allOf": [
     {
       "if": {
+        "required": ["implementationProvenance", "certificate"],
+        "properties": {
+          "implementationProvenance": { "const": "host-declared" },
+          "certificate": {
+            "required": ["status"],
+            "properties": { "status": { "const": "certified" } }
+          }
+        }
+      },
+      "then": { "required": ["controlRunExecution"] }
+    },
+    {
+      "if": {
         "required": ["digests"],
         "properties": {
           "digests": {

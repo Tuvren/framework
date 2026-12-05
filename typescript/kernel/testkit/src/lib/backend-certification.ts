@@ -157,7 +157,7 @@ const applicabilityFor = (
       "kernel.process-crash":
         "requires durable storage and a process boundary that reports forced death",
       "kernel.shared-backend":
-        "requires durable storage, concurrent attachments, and a server-clock reader",
+        "requires durable storage, an independent process boundary, concurrent attachments, and a server-clock reader",
     };
     return {
       status: "not_applicable",

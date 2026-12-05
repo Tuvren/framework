@@ -31,6 +31,7 @@ interface SupervisorOptions {
   validateDefinition?: AdapterDefinitionValidator;
   env?: NodeJS.ProcessEnv;
   validateHandshake?: (capabilities: AdapterCapabilities) => void;
+  deferHandshake?: boolean;
 }
 
 import { ProcessStartError } from "./core/check-cleanup.js";
@@ -52,7 +53,7 @@ const processEntries = async (): Promise<ProcessEntry[]> => {
     "-eo",
     "pid=,ppid=,pgid=,stat=",
   ]);
-  return stdout
+  const entries = stdout
     .trim()
     .split("\n")
     .flatMap((line) => {
@@ -66,10 +67,18 @@ const processEntries = async (): Promise<ProcessEntry[]> => {
       ) {
         return [];
       }
+      const values = [Number(pid), Number(parent), Number(group)];
+      if (!values.every((value) => Number.isSafeInteger(value) && value >= 0)) {
+        throw new Error("ps returned an invalid process entry");
+      }
       return [
         { pid: Number(pid), parent: Number(parent), group: Number(group) },
       ];
     });
+  if (!entries.some((entry) => entry.pid === process.pid)) {
+    throw new Error("ps did not report the supervising process");
+  }
+  return entries;
 };
 
 export const descendantPids = async (pid: number): Promise<number[]> => {
@@ -129,13 +138,25 @@ export class ProcessSupervisor {
   async kill(): Promise<void> {
     const client = this.client;
     const pid = this.current.pid;
-    const descendants = await descendantPids(pid);
+    let descendants: number[] = [];
+    let enumerationError: Error | undefined;
+    try {
+      descendants = await descendantPids(pid);
+    } catch (error: unknown) {
+      enumerationError =
+        error instanceof Error
+          ? error
+          : new Error("process enumeration failed", { cause: error });
+    }
     try {
       await withCleanup(
         async () => {
           this.current.exit = await client.terminate("SIGKILL");
           this.current.signal = this.current.exit.signal;
           await client.shutdown();
+          if (enumerationError !== undefined) {
+            throw enumerationError;
+          }
         },
         async () => await this.ensureNoSurvivors(client, pid, descendants)
       );
@@ -176,6 +197,7 @@ export class ProcessSupervisor {
     }
     let executableDigest: string;
     try {
+      await processEntries();
       await access(this.options.executable, constants.X_OK);
       executableDigest = createHash("sha256")
         .update(await readFile(this.options.executable))
@@ -214,11 +236,13 @@ export class ProcessSupervisor {
       signal: null,
     });
     try {
-      const capabilities = await client.initialize(
-        this.options.packetId,
-        this.options.planVersion
-      );
-      this.options.validateHandshake?.(capabilities);
+      if (this.options.deferHandshake !== true) {
+        const capabilities = await client.initialize(
+          this.options.packetId,
+          this.options.planVersion
+        );
+        this.options.validateHandshake?.(capabilities);
+      }
     } catch (error: unknown) {
       try {
         await this.close();
@@ -263,10 +287,25 @@ export class ProcessSupervisor {
     }
     const client = this.active;
     const pid = this.current.pid;
-    const descendants = await descendantPids(pid);
+    let descendants: number[] = [];
+    let enumerationError: Error | undefined;
+    try {
+      descendants = await descendantPids(pid);
+    } catch (error: unknown) {
+      enumerationError =
+        error instanceof Error
+          ? error
+          : new Error("process enumeration failed", { cause: error });
+    }
     try {
       await withCleanup(
         async () => {
+          if (enumerationError !== undefined) {
+            this.current.exit = await client.terminate("SIGKILL");
+            this.current.signal = this.current.exit.signal;
+            await client.shutdown();
+            throw enumerationError;
+          }
           await client.shutdown();
           const exit = await client.terminationStatus();
           if (exit === undefined) {

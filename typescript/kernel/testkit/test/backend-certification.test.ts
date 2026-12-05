@@ -565,3 +565,76 @@ test("certificate linkage requires the observed conditional branch only", async 
   expect(missing.certificate?.status).toBe("uncertified");
   expect(missing.negativeControlRunId).toBeUndefined();
 });
+
+test("the runner rejects an undelegated mismatching handshake and closes the child", async () => {
+  await withNodeFixture(
+    "certification-node-child",
+    async (node, entrypoint) => {
+      const { pathToFileURL } = await import("node:url");
+      const { createNodeProcessBoundary } = await import("../src/node.js");
+      const substrate = createSqliteKernelSubstrate();
+      const delegate = createNodeProcessBoundary({
+        entrypoint: pathToFileURL(entrypoint),
+        executable: node,
+        args: ["sqlite"],
+      });
+      let closed = false;
+      const certification = createBackendCertification({
+        ...memoryConfig,
+        substrate: {
+          ...substrate,
+          processBoundary: {
+            ...delegate,
+            start: async (options) => {
+              const supervisor = await delegate.start({
+                ...options,
+                validateHandshake: () => {},
+              });
+              return new Proxy(supervisor, {
+                get(target, key, receiver) {
+                  if (key === "client") {
+                    return new Proxy(target.client, {
+                      get(client, member, clientReceiver) {
+                        if (member === "initialize") {
+                          return async (packet: string, version: string) => ({
+                            ...(await client.initialize(packet, version)),
+                            adapterId: "mismatched-adapter",
+                          });
+                        }
+                        const value: unknown = Reflect.get(
+                          client,
+                          member,
+                          clientReceiver
+                        );
+                        return value;
+                      },
+                    });
+                  }
+                  if (key === "close") {
+                    return async () => {
+                      await target.close();
+                      closed = target.current.exit !== undefined;
+                    };
+                  }
+                  const value: unknown = Reflect.get(target, key, receiver);
+                  return value;
+                },
+              });
+            },
+          },
+        },
+      });
+      const inventory = await certification.inventory();
+      const [check] = inventory.checks;
+      if (check === undefined) {
+        throw new Error("missing check");
+      }
+      const evidence = await certification.certify({ checks: [check.checkId] });
+      expect(evidence.status).toBe("fail");
+      expect(evidence.checkResults[0]?.failure?.classification).toBe(
+        "adapter_protocol"
+      );
+      expect(closed).toBe(true);
+    }
+  );
+}, 30_000);

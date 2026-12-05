@@ -189,7 +189,7 @@ export const snapshotSubstrate = (
     : "foreign-snapshot",
   durability: "durable",
   concurrentAttachment: true,
-  storageKind: "sqlite-directory",
+  storageKind: "host",
   capabilities: [
     "kernel-protocol.thread.enumeration",
     "kernel.barrier",
