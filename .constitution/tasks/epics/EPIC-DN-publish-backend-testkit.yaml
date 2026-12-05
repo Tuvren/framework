@@ -59,6 +59,7 @@ scope:
   tech_spec_patchable:
     - ".constitution/tech-spec/adrs/ADR-0082-published-runtime-portable-backend-testkit.md"
     - ".constitution/tech-spec/contracts/backend-testkit.meta.yaml"
+    - ".constitution/tech-spec/stack.yaml"
 estimated_diff_lines: 18500
 estimate_source: planned
 # Estimate: 26 points at about 711 diff lines per point. The estimate includes generated evidence and exceeds the 15,000-line review guide. Review the authority and emitter changes as a focused milestone and measure the full diff at closeout.
@@ -157,7 +158,7 @@ tickets:
       evidence: "A certificate produced through the published package's certify entry carries controlRunExecution in-process, and one without it is rejected. For each claimed profile, every control the manifest tags for that profile is killed in the same runtime and configuration as the certificate's positive run; unsupported is not admitted for out-of-tree runs. Invalid, unactivated, surviving, mismatched, or missing controls withhold the certificate. Designated unmutated checks pass before and after mutation. Every required backend wrapper accepts a frozen backend, and the core import path still has no node:async_hooks; tools/conformance/harness/test/kernel-portable-entries.test.ts has enforced that since EPIC-DL, so reuse it rather than adding a second check. A failing control triggers the reference-memory diagnostic, a successful control run does not, and the diagnostic never changes the certificate result or its link. The certificate states that the control run ran in-process. Durable undetected registers are empty. The memory register is empty, or each remaining entry's reason names a closed OD. Certificates list all remaining undetected claims and reasons. Exercise process-crash and shared-backend control kills through the public package entries over the actual durable backends, with the process boundary supplied by DN004. Add the named testkit-undetected-claims gate to tools/scripts/publish-registry.ts preflight. Fail on any nonempty durable register or memory reason without a referenced closed OD in .constitution/reports/open-decisions.yaml; reject missing, unknown, or open OD ids. Remaining memory reasons carry their closed OD id. Tests cover empty registers, an allowed closed OD, and missing or open rulings. Apply the same memory rule to spec/conformance/kernel/kernel-backend-spi-undetected.json: it is empty, or each remaining entry's reason names a closed OD; reject missing, unknown, or open OD ids."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
     replaces:
       - "EPIC-DP#follow-up:e332d6c0b90f"
   - id: KRT-DN004
@@ -214,7 +215,13 @@ tickets:
       evidence: "Assert that the first-party lanes import only public entries and that each portability lane produces a passing kernel.memory certificate in its runtime. In the workerd and Node no-codegen lanes, the in-process run kills every control tagged for kernel.memory. The three durable undetected registers are empty; every certificate lists the remaining claims and reasons."
     flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
+    deviations:
+      - files:
+          - tsconfig.base.json
+          - tools/scripts/typecheck-source-aliases.test.ts
+          - typescript/kernel/backends/memory/project.json
+        justification: "First-party public Node-driver imports need a source alias for Nx and TypeScript. The memory build names its runtime dependencies so its dev dependency on the testkit cannot close a build cycle. The runtime smoke resolves built public exports independently from the alias."
   - id: KRT-DN008
     title: Define and enforce canonical backend invariant rejection codes
     type: Feature

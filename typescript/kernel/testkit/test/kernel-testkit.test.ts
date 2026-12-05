@@ -497,7 +497,7 @@ describe("@tuvren/backend-testkit fixtures", () => {
       "rg",
       [
         "-n",
-        "@tuvren/backend-testkit|createFaultInjectingBackend|FaultPlan",
+        "@tuvren/backend-testkit|createFaultInjectingBackend|FaultPlan|[.][.]/testkit/(src|dist)",
         "typescript",
         "-g",
         "!**/dist/**",
@@ -512,22 +512,40 @@ describe("@tuvren/backend-testkit fixtures", () => {
       throw search.error;
     }
 
-    const unexpectedMatches = search.stdout
-      .split("\n")
-      .filter((line) => line.length > 0)
-      .filter(
+    const matches = search.stdout.split("\n").filter((line) => line.length > 0);
+    const certificationImports = matches.filter((line) =>
+      line.startsWith("typescript/kernel/certification/")
+    );
+    expect(
+      certificationImports.some((line) =>
+        line.includes('"@tuvren/backend-testkit"')
+      )
+    ).toBe(true);
+    expect(
+      certificationImports.some((line) =>
+        line.includes('"@tuvren/backend-testkit/node"')
+      )
+    ).toBe(true);
+    expect(
+      certificationImports.every(
         (line) =>
-          !(
-            line.includes("/testkit/") ||
-            line.includes("/conformance-adapter/") ||
-            line.includes("/test/") ||
-            line.includes("/bench/") ||
-            line.includes("package.json:") ||
-            // Changeset-generated release notes list dependency bumps by
-            // package name; documentation, not a production import path.
-            line.includes("CHANGELOG.md:")
-          )
-      );
+          line.includes('"@tuvren/backend-testkit"') ||
+          line.includes('"@tuvren/backend-testkit/node"')
+      )
+    ).toBe(true);
+    const unexpectedMatches = matches.filter(
+      (line) =>
+        !(
+          certificationImports.includes(line) ||
+          line.includes("/testkit/") ||
+          line.includes("/conformance-adapter/") ||
+          line.includes("/test/") ||
+          line.includes("/bench/") ||
+          line.includes("package.json:") ||
+          // Changeset-generated release notes list dependency bumps by package name.
+          line.includes("CHANGELOG.md:")
+        )
+    );
 
     expect(unexpectedMatches).toEqual([]);
   });

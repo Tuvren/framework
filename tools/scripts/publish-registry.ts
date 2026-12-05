@@ -53,6 +53,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
+import { parse } from "yaml";
+
+import {
+  readUndetectedRegister,
+  readUndetectedRegisterReferences,
+} from "../conformance/certification/profile.js";
 import { walkPackageManifests } from "./lib/walk-package-manifests.js";
 
 interface WorkspacePackage {
@@ -635,6 +641,94 @@ const topologicalOrder = (packages: WorkspacePackage[]): WorkspacePackage[] => {
   return ordered;
 };
 
+const DURABLE_TESTKIT_PROFILES = [
+  "kernel.persistent-reopen",
+  "kernel.process-crash",
+  "kernel.shared-backend",
+] as const;
+const REVIEWED_TESTKIT_PROFILES = [
+  "kernel.memory",
+  "kernel.backend-spi",
+] as const;
+const DECISION_ID = /\bOD-\d+\b/gu;
+
+export const testkitUndetectedClaimFailures = (
+  registers: ReadonlyMap<string, Readonly<Record<string, string>>>,
+  decisionRegister: unknown
+): string[] => {
+  if (
+    !isRecord(decisionRegister) ||
+    !Array.isArray(decisionRegister.decisions)
+  ) {
+    throw new Error("invalid open-decisions register");
+  }
+  const decisions = new Map<string, string>();
+  for (const decision of decisionRegister.decisions) {
+    if (
+      !isRecord(decision) ||
+      typeof decision.id !== "string" ||
+      typeof decision.status !== "string" ||
+      decisions.has(decision.id)
+    ) {
+      throw new Error("invalid or duplicate open decision");
+    }
+    decisions.set(decision.id, decision.status);
+  }
+  const failures: string[] = [];
+  for (const profile of DURABLE_TESTKIT_PROFILES) {
+    const register = registers.get(profile);
+    if (register === undefined || Object.keys(register).length > 0) {
+      failures.push(
+        `${profile} must declare an empty undetected-claims register`
+      );
+    }
+  }
+  for (const profile of REVIEWED_TESTKIT_PROFILES) {
+    const register = registers.get(profile);
+    if (register === undefined) {
+      failures.push(`${profile} is missing an undetected-claims register`);
+      continue;
+    }
+    for (const [claim, reason] of Object.entries(register)) {
+      const rulings = reason.match(DECISION_ID) ?? [];
+      if (rulings.length === 0) {
+        failures.push(`${profile} ${claim} must cite a closed OD id`);
+      }
+      for (const id of rulings) {
+        if (decisions.get(id) !== "closed") {
+          failures.push(
+            `${profile} ${claim} cites ${id}, which is unknown or open`
+          );
+        }
+      }
+    }
+  }
+  return failures;
+};
+
+const checkTestkitUndetectedClaims = async (): Promise<string[]> => {
+  const packet = "spec/kernel/authority-packet.json";
+  const references = await readUndetectedRegisterReferences(packet);
+  const required = [...DURABLE_TESTKIT_PROFILES, ...REVIEWED_TESTKIT_PROFILES];
+  const registers = new Map(
+    await Promise.all(
+      required
+        .filter((profile) => references.has(profile))
+        .map(
+          async (profile) =>
+            [profile, await readUndetectedRegister(packet, profile)] as const
+        )
+    )
+  );
+  const decisions: unknown = parse(
+    await readFile(
+      path.join(REPO_ROOT, ".constitution/reports/open-decisions.yaml"),
+      "utf-8"
+    )
+  );
+  return testkitUndetectedClaimFailures(registers, decisions);
+};
+
 const runPreflight = async (): Promise<WorkspacePackage[]> => {
   const failures: string[] = [];
   const all = await readWorkspacePackages();
@@ -652,6 +746,17 @@ const runPreflight = async (): Promise<WorkspacePackage[]> => {
   if (freezeGate.status !== 0) {
     failures.push(
       `the ADR-0054/0056 freeze gate does not pass on this commit:\n${String(freezeGate.stdout ?? "")}${String(freezeGate.stderr ?? "")}`
+    );
+  }
+
+  try {
+    const undetected = await checkTestkitUndetectedClaims();
+    failures.push(
+      ...undetected.map((failure) => `testkit-undetected-claims: ${failure}`)
+    );
+  } catch (error: unknown) {
+    failures.push(
+      `testkit-undetected-claims: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 
@@ -810,4 +915,6 @@ const main = async (): Promise<void> => {
   }
 };
 
-await main();
+if (import.meta.main) {
+  await main();
+}

@@ -20,6 +20,7 @@ import type {
   ConformanceCheckResult,
   ConformanceEvidence,
 } from "../../../../../tools/conformance/harness/core/evidence.js";
+import type { NegativeControlReport } from "../../../../../tools/conformance/harness/core/negative-controls.js";
 import {
   readProfileScopedControls,
   readProfileUndetectedClaims,
@@ -31,6 +32,8 @@ import {
   digestBackendAdapterManifest,
   loadBackendCertificationAuthority,
 } from "./backend-certification-authority.js";
+import type { BackendCertificationAuthority } from "./backend-certification-authority.js";
+import { runBackendCertificationControls } from "./backend-certification-controls.js";
 import {
   applyBackendCheckOutcomes,
   readBackendFaultPointInventory,
@@ -40,7 +43,9 @@ import type {
   BackendCheckApplicability,
   BackendCertificationInventory,
 } from "./backend-certification-inventory.js";
+import type { BackendControlObservations } from "./backend-certification-run.js";
 import { runBackendCertificationCheck } from "./backend-certification-run.js";
+import { createReferenceMemoryConfig } from "./backend-reference-memory.js";
 import {
   deriveKernelSubstrateProfiles,
   resolveKernelBindingCapabilities,
@@ -74,11 +79,20 @@ export interface BackendCertificationTestRunner {
   readonly test: (name: string, run: () => void | Promise<void>) => unknown;
 }
 
+export interface BackendCertificationControlEvidence {
+  readonly run?: NegativeControlReport;
+  readonly failure?: string;
+  readonly referenceMemory?: NegativeControlReport;
+  readonly referenceMemoryFailure?: string;
+}
+
 export interface BackendCertificationEvidence
   extends ConformanceEvidence, BundleFields {
   readonly adapterManifest: AdapterManifest;
   readonly implementationProvenance: "host-declared";
-  readonly inventory: BackendCertificationInventory;
+  readonly inventory: BackendCertificationInventory & {
+    readonly controls?: BackendCertificationControlEvidence;
+  };
   readonly transport: CertificateTransport;
   readonly processBoundary?: CertificateProcessBoundary;
 }
@@ -98,13 +112,16 @@ export interface BackendCertification {
 
 /** Internal composition point for the implementation-matched control runner. */
 export interface BackendControlRunContext {
+  readonly authority: BackendCertificationAuthority;
+  readonly recordControlReport: (report: NegativeControlReport) => void;
   readonly digests: CertificateDigests;
   readonly profile: CertificationProfile;
   readonly positiveResults: readonly ConformanceCheckResult[];
   readonly manifest: AdapterManifest;
   readonly runChecks: (
     checkIds: readonly string[],
-    mutantId?: string
+    mutantId?: string,
+    controlObservations?: BackendControlObservations
   ) => Promise<readonly ConformanceCheckResult[]>;
 }
 
@@ -142,9 +159,37 @@ const applicabilityFor = (
   return { status: "applicable" };
 };
 
+const requireDeclaredEnvironment = (
+  declaredEnvironment: BackendCertificationEnvironment | undefined
+): BackendCertificationEnvironment => {
+  const environment = {
+    toolchainVersion: declaredEnvironment?.toolchainVersion,
+    backendVersion: declaredEnvironment?.backendVersion,
+    fingerprint: declaredEnvironment?.fingerprint,
+  };
+  if (
+    typeof environment.toolchainVersion !== "string" ||
+    environment.toolchainVersion.trim().length === 0 ||
+    typeof environment.backendVersion !== "string" ||
+    environment.backendVersion.trim().length === 0 ||
+    typeof environment.fingerprint !== "string" ||
+    environment.fingerprint.trim().length === 0
+  ) {
+    throw new Error(
+      "certification requires toolchain and backend versions and an environment fingerprint"
+    );
+  }
+  return {
+    toolchainVersion: environment.toolchainVersion,
+    backendVersion: environment.backendVersion,
+    fingerprint: environment.fingerprint,
+  };
+};
+
 export const createBackendCertificationWithControls = (
   config: BackendCertificationConfig,
-  runControls?: RunBackendControls
+  runControls?: RunBackendControls,
+  diagnoseControlFailure?: () => Promise<BackendCertificationControlEvidence>
 ): BackendCertification => {
   const declaredBoundary = config.substrate.processBoundary;
   const boundary =
@@ -244,14 +289,19 @@ export const createBackendCertificationWithControls = (
         authority.plans,
         manifest.capabilities
       ),
-      run: async (check: (typeof scheduled)[number], mutantId?: string) =>
+      run: async (
+        check: (typeof scheduled)[number],
+        mutantId?: string,
+        controlObservations?: BackendControlObservations
+      ) =>
         await runBackendCertificationCheck(
           authority,
           binding,
           manifest,
           boundary,
           check,
-          mutantId
+          mutantId,
+          controlObservations
         ),
     };
   };
@@ -263,24 +313,7 @@ export const createBackendCertificationWithControls = (
       return { applicability, checks, faultPoints, profile: profile.profileId };
     },
     certify: async (options) => {
-      const declaredEnvironment = config.environment;
-      const environment = {
-        toolchainVersion: declaredEnvironment?.toolchainVersion,
-        backendVersion: declaredEnvironment?.backendVersion,
-        fingerprint: declaredEnvironment?.fingerprint,
-      };
-      if (
-        typeof environment.toolchainVersion !== "string" ||
-        environment.toolchainVersion.trim().length === 0 ||
-        typeof environment.backendVersion !== "string" ||
-        environment.backendVersion.trim().length === 0 ||
-        typeof environment.fingerprint !== "string" ||
-        environment.fingerprint.trim().length === 0
-      ) {
-        throw new Error(
-          "certification requires toolchain and backend versions and an environment fingerprint"
-        );
-      }
+      const environment = requireDeclaredEnvironment(config.environment);
       const prepared = await prepare(options);
       const {
         authority,
@@ -299,6 +332,9 @@ export const createBackendCertificationWithControls = (
         implementation: manifest.implementationId,
       };
       let controlReport: unknown;
+      let controlAttempted = false;
+      let controlEvidence: BackendCertificationControlEvidence = {};
+
       const observations: CertificateObservations = {
         captureDigests: async () => await Promise.resolve(digests),
         readEnvironment: async () =>
@@ -341,7 +377,8 @@ export const createBackendCertificationWithControls = (
       );
       const runChecks: BackendControlRunContext["runChecks"] = async (
         ids,
-        mutantId
+        mutantId,
+        controlObservations
       ) => {
         const results: ConformanceCheckResult[] = [];
         for (const id of ids) {
@@ -352,7 +389,12 @@ export const createBackendCertificationWithControls = (
             throw new Error(`control run requested an unavailable check ${id}`);
           }
           // oxlint-disable-next-line eslint/no-await-in-loop -- Keep one storage resource and process tree active per certification invocation.
-          results.push(await prepared.run(check, mutantId));
+          const result = await prepared.run(
+            check,
+            mutantId,
+            controlObservations
+          );
+          results.push(result);
         }
         return results;
       };
@@ -380,13 +422,25 @@ export const createBackendCertificationWithControls = (
         runControls !== undefined &&
         checkResults.every(({ status }) => status !== "fail")
       ) {
-        controlReport = await runControls({
-          digests,
-          profile,
-          manifest,
-          runChecks,
-          positiveResults: checkResults,
-        });
+        controlAttempted = true;
+        try {
+          controlReport = await runControls({
+            authority,
+            digests,
+            profile,
+            manifest,
+            runChecks,
+            positiveResults: checkResults,
+            recordControlReport: (run) => {
+              controlEvidence = { run };
+            },
+          });
+        } catch (error: unknown) {
+          controlEvidence = {
+            ...controlEvidence,
+            failure: error instanceof Error ? error.message : String(error),
+          };
+        }
       }
       const selection = checks.map((entry) =>
         entry.status === "applicable"
@@ -417,6 +471,14 @@ export const createBackendCertificationWithControls = (
         status,
         before
       );
+      if (controlAttempted && fields.negativeControlRunId === undefined) {
+        controlEvidence = {
+          failure:
+            "implementation-matched controls did not qualify for certificate linkage",
+          ...controlEvidence,
+          ...(await diagnoseControlFailure?.()),
+        };
+      }
       return {
         ...fields,
         adapterId: manifest.adapterId,
@@ -433,6 +495,9 @@ export const createBackendCertificationWithControls = (
         implementationProvenance: "host-declared",
         inventory: {
           applicability,
+          ...(Object.keys(controlEvidence).length === 0
+            ? {}
+            : { controls: controlEvidence }),
           checks: applyBackendCheckOutcomes(checks, checkResults),
           faultPoints,
           profile: profile.profileId,
@@ -481,7 +546,32 @@ export const createBackendCertificationWithControls = (
 /** Prepare a host backend for portable certification and test-runner registration. */
 export const createBackendCertification = (
   config: BackendCertificationConfig
-): BackendCertification => createBackendCertificationWithControls(config);
+): BackendCertification =>
+  createBackendCertificationWithControls(
+    config,
+    runBackendCertificationControls,
+    async () => {
+      try {
+        const diagnostic = await createBackendCertificationWithControls(
+          createReferenceMemoryConfig(),
+          runBackendCertificationControls
+        ).certify();
+        const report = diagnostic.inventory.controls?.run;
+        return report === undefined
+          ? {
+              referenceMemoryFailure:
+                diagnostic.inventory.controls?.failure ??
+                "reference memory baseline did not pass",
+            }
+          : { referenceMemory: report };
+      } catch (error: unknown) {
+        return {
+          referenceMemoryFailure:
+            error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+  );
 
 /** Run one backend profile and return its evidence. */
 export const certify = async (

@@ -129,6 +129,39 @@ export interface Activation {
   signal: unknown;
 }
 
+/** Validate the raw reply from the mutant activation operation. */
+export const parseControlActivation = (
+  outcome: unknown
+): Activation | undefined => {
+  if (
+    !isRecord(outcome) ||
+    outcome.kind !== "result" ||
+    !isRecord(outcome.value) ||
+    !isRecord(outcome.value.result)
+  ) {
+    return undefined;
+  }
+  const { activation } = outcome.value.result;
+  if (
+    !isRecord(activation) ||
+    typeof activation.mutantId !== "string" ||
+    typeof activation.signal !== "string" ||
+    typeof activation.activated !== "boolean" ||
+    typeof activation.activationCount !== "number" ||
+    !Number.isSafeInteger(activation.activationCount) ||
+    activation.activationCount < 0 ||
+    activation.activated !== activation.activationCount > 0
+  ) {
+    return undefined;
+  }
+  return {
+    activated: activation.activated,
+    activationCount: activation.activationCount,
+    mutantId: activation.mutantId,
+    signal: activation.signal,
+  };
+};
+
 export interface HarnessRun {
   activations: Activation[];
   artifacts?: string[];

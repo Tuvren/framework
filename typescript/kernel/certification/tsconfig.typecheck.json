@@ -5,12 +5,7 @@
     "composite": false,
     "noEmit": true,
     "rootDir": "../../../",
-    "types": ["bun"]
+    "types": ["bun", "node"]
   },
-  "include": [
-    "src/**/*.ts",
-    "test/**/*.ts",
-    "../testkit/src/**/*.ts",
-    "../conformance-adapter/src/**/*.ts"
-  ]
+  "include": ["*.ts"]
 }

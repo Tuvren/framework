@@ -57,6 +57,9 @@
         "./typescript/kernel/backends/postgres/src/index.ts"
       ],
       "@tuvren/backend-testkit": ["./typescript/kernel/testkit/src/index.ts"],
+      "@tuvren/backend-testkit/node": [
+        "./typescript/kernel/testkit/src/node.ts"
+      ],
       "@tuvren/framework-testkit": ["./typescript/testkit/src/index.ts"],
       "@tuvren/runtime": ["./typescript/runtime/src/index.ts"],
       "@tuvren/repl-host": ["./typescript/host/repl/src/index.ts"],

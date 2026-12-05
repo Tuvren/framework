@@ -27,8 +27,10 @@
     }
   },
   "dependencies": {
+    "@tuvren/backend-memory": "workspace:*",
     "@tuvren/backend-shared": "workspace:*",
     "@tuvren/kernel-protocol": "workspace:*",
+    "@tuvren/kernel-runtime": "workspace:*",
     "ajv": "8.20.0"
   },
   "peerDependencies": {

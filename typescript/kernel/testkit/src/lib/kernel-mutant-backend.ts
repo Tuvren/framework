@@ -21,7 +21,16 @@ import type {
   StoredBranch,
 } from "@tuvren/kernel-protocol";
 
+const beforeClose = new WeakMap<RuntimeBackend, () => Promise<void>>();
+
+export const flushBackendDecoration = async (
+  backend: RuntimeBackend
+): Promise<void> => {
+  await beforeClose.get(backend)?.();
+};
+
 export interface BackendDecoration {
+  readonly beforeClose?: () => Promise<void>;
   readonly health?: RuntimeBackend["health"];
   readonly purgeScope?: RuntimeBackend["purgeScope"];
   readonly reclaim?: RuntimeBackend["reclaim"];
@@ -39,11 +48,13 @@ export const readErrorCode = (error: unknown): string | undefined => {
 const forwardOptionalMethod = (
   inner: RuntimeBackend,
   decorated: RuntimeBackend,
-  key: "close" | "destroy"
+  key: "close" | "destroy",
+  before?: () => Promise<void>
 ): void => {
   const method: unknown = Reflect.get(inner, key);
   if (typeof method === "function") {
     Reflect.set(decorated, key, async (...args: unknown[]): Promise<void> => {
+      await before?.();
       await Reflect.apply(method, inner, args);
     });
   }
@@ -67,7 +78,10 @@ export const decorateBackend = (
     ...(purgeScope === undefined ? {} : { purgeScope }),
   };
 
-  forwardOptionalMethod(inner, decorated, "close");
+  if (decoration.beforeClose !== undefined) {
+    beforeClose.set(decorated, decoration.beforeClose);
+  }
+  forwardOptionalMethod(inner, decorated, "close", decoration.beforeClose);
   forwardOptionalMethod(inner, decorated, "destroy");
   return decorated;
 };

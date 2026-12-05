@@ -1016,7 +1016,7 @@ for (const change of ["finish", "rollback", "retry"] as const) {
 const isTransactionStub = (value: unknown): value is RuntimeBackendTx =>
   typeof value === "object" && value !== null && "stagedResults" in value;
 
-test("an in-place close wrapper installed by a mutant reaches the closed backend", async () => {
+test("the durable mutant decorates close on a frozen backend", async () => {
   const cleared: string[] = [];
   let closes = 0;
   const stub: unknown = {
@@ -1030,15 +1030,16 @@ test("an in-place close wrapper installed by a mutant reaches the closed backend
   if (!isTransactionStub(stub)) {
     throw new Error("transaction stub is unavailable");
   }
-  const backend: RuntimeBackend = {
+  const originalClose = async () => {
+    closes += 1;
+    await Promise.resolve();
+  };
+  const backend = Object.freeze({
     capabilities: () => ({ "thread.enumeration": false }),
     health: async () => await Promise.resolve({ ok: true as const }),
     transact: async (work) => await work(stub),
-  };
-  Reflect.set(backend, "close", async () => {
-    closes += 1;
-    await Promise.resolve();
-  });
+    close: originalClose,
+  } satisfies RuntimeBackend & { close: () => Promise<void> });
   const wrapped = selectKernelMutant(
     "kernel.expose-incomplete-checkpoint"
   ).wrapBackend(backend);
@@ -1046,11 +1047,12 @@ test("an in-place close wrapper installed by a mutant reaches the closed backend
     await tx.stagedResults.clearRun("run-1");
   });
   expect(cleared).toEqual([]);
-  const close: unknown = Reflect.get(backend, "close");
+  const close: unknown = Reflect.get(wrapped, "close");
   if (typeof close !== "function") {
     throw new TypeError("backend close is unavailable");
   }
-  await Reflect.apply(close, backend, []);
+  expect(backend.close).toBe(originalClose);
+  await Reflect.apply(close, wrapped, []);
   expect(cleared).toEqual(["run-1"]);
   expect(closes).toBe(1);
 });

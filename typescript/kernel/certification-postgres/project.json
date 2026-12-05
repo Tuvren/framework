@@ -12,23 +12,19 @@
         "^production",
         "conformanceEngine",
         "{workspaceRoot}/spec/conformance/kernel/**/*",
-        "{workspaceRoot}/typescript/kernel/conformance-adapter/**/*",
-        "{workspaceRoot}/rust/kernel-conformance-adapter/**/*"
+        "{workspaceRoot}/spec/kernel/**/*",
+        "{workspaceRoot}/typescript/kernel/certification/{certify-postgres,durable,runner}.ts"
       ],
       "dependsOn": [
         {
-          "projects": [
-            "backend-postgres",
-            "kernel-runtime",
-            "kernel-typescript-conformance-adapter"
-          ],
+          "projects": ["backend-postgres", "kernel-runtime", "kernel-testkit"],
           "target": "build",
           "params": "ignore"
         }
       ],
       "options": {
         "cwd": ".",
-        "command": "bun tools/conformance/harness/run.ts --adapter typescript/kernel/conformance-adapter/adapter-postgres.json --concurrency 4 --summary-only"
+        "command": "node typescript/kernel/certification/certify-postgres.ts"
       }
     },
     "lint": {
@@ -38,5 +34,6 @@
         "command": "bun tools/scripts/json-check.ts --json-only typescript/kernel/certification-postgres"
       }
     }
-  }
+  },
+  "implicitDependencies": ["kernel-typescript-certification"]
 }

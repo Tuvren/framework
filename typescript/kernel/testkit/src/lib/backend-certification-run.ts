@@ -13,6 +13,8 @@ import { createCheckResult } from "../../../../../tools/conformance/harness/core
 import type { ConformanceCheckResult } from "../../../../../tools/conformance/harness/core/evidence.js";
 import { isObservedHostExit } from "../../../../../tools/conformance/harness/core/host-exit.js";
 import { createSerializedInProcessAdapterSession } from "../../../../../tools/conformance/harness/core/in-process-adapter-transport.js";
+import { parseControlActivation } from "../../../../../tools/conformance/harness/core/negative-controls.js";
+import type { Activation } from "../../../../../tools/conformance/harness/core/negative-controls.js";
 import { recordSupervisedCheckCompletion } from "../../../../../tools/conformance/harness/core/process-evidence.js";
 import type {
   StepExecutionHostExit,
@@ -24,8 +26,84 @@ import type {
   KernelConformanceBindingConfig,
   KernelSubstrateProcessBoundary,
 } from "./kernel-binding-substrate.js";
-import { createKernelConformanceBinding } from "./kernel-conformance-binding-host.js";
+import {
+  createKernelConformanceBinding,
+  MUTANT_ACTIVATION_OPERATION,
+} from "./kernel-conformance-binding-host.js";
 import { selectKernelMutant } from "./kernel-mutant-registry.js";
+
+export interface BackendControlObservations {
+  readonly activations: Activation[];
+  readonly unanswered: string[];
+}
+
+const recordActivation = async (
+  client: StepExecutionSupervisor["client"],
+  observations: BackendControlObservations
+): Promise<void> => {
+  try {
+    const outcome = await client.dispatch(
+      MUTANT_ACTIVATION_OPERATION,
+      {},
+      {},
+      undefined,
+      10_000
+    );
+    const activation = parseControlActivation(outcome);
+    if (activation === undefined) {
+      observations.unanswered.push("invalid mutant activation response");
+    } else {
+      observations.activations.push(activation);
+    }
+  } catch (error: unknown) {
+    observations.unanswered.push(readErrorMessage(error));
+  }
+};
+
+const observeActivation = (
+  supervisor: StepExecutionSupervisor,
+  observations: BackendControlObservations
+): StepExecutionSupervisor => {
+  const sampled = new Set<number>();
+  const sample = async () => {
+    const { epoch } = supervisor.current;
+    if (!sampled.has(epoch)) {
+      sampled.add(epoch);
+      await recordActivation(supervisor.client, observations);
+    }
+  };
+  return {
+    get client() {
+      return supervisor.client;
+    },
+    get current() {
+      return supervisor.current;
+    },
+    get history() {
+      return supervisor.history;
+    },
+    fork: async () => observeActivation(await supervisor.fork(), observations),
+    kill: async () => {
+      // The fault receipt and hold are verified by the harness before kill.
+      await sample();
+      await supervisor.kill();
+    },
+    restart: async () => {
+      await sample();
+      await supervisor.restart();
+    },
+    respawn: async () => {
+      await supervisor.respawn();
+    },
+    frames: () => supervisor.frames(),
+    stderr: () => supervisor.stderr(),
+    latestClient: () => supervisor.latestClient(),
+    close: async () => {
+      await sample();
+      await supervisor.close();
+    },
+  };
+};
 
 const observeKill = (
   supervisor: StepExecutionSupervisor,
@@ -221,7 +299,8 @@ export const runBackendCertificationCheck = async (
   manifest: AdapterManifest,
   boundary: KernelSubstrateProcessBoundary | undefined,
   { compiledCheck, plan }: ScheduledCheck,
-  mutantId?: string
+  mutantId?: string,
+  controlObservations?: BackendControlObservations
 ): Promise<ConformanceCheckResult> => {
   const { checkId } = compiledCheck.check;
   const replay = `certify ${manifest.implementationId} ${checkId}`;
@@ -283,11 +362,15 @@ export const runBackendCertificationCheck = async (
               );
             },
           });
-          const supervisor = await wrapStarted(started, () =>
+          const observedSupervisor = await wrapStarted(started, () =>
             boundary.transport === "host" && boundary.observeExit !== undefined
               ? observeHost(started, boundary)
               : observeKill(started, boundary)
           );
+          const supervisor =
+            controlObservations === undefined
+              ? observedSupervisor
+              : observeActivation(observedSupervisor, controlObservations);
           const result = await withCheckCleanup(
             async () => await check(supervisor.client, supervisor),
             async () => {
@@ -333,6 +416,9 @@ export const runBackendCertificationCheck = async (
         return await withCheckCleanup(
           async () => await check(session),
           async () => {
+            if (controlObservations !== undefined) {
+              await recordActivation(session, controlObservations);
+            }
             await session.shutdown();
           },
           (result, error) => appendCleanupFailure(result, error, replay)

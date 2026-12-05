@@ -18,6 +18,7 @@ const packageAliases: Record<string, string> = {
   "@tuvren/backend-shared/bench":
     "typescript/kernel/backends/shared/src/bench.ts",
   "@tuvren/core": "typescript/core/src/index.ts",
+  "@tuvren/kernel-runtime": "typescript/kernel/runtime/src/index.ts",
   "@tuvren/kernel-protocol": "typescript/kernel/protocol/src/index.ts",
 };
 const escapeRegExp = (value: string): string =>

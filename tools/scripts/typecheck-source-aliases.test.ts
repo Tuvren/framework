@@ -20,8 +20,8 @@
 // self-reference resolves that import through package.json `exports` to
 // `dist/index.d.ts`, which does not exist on a fresh checkout — so the configs
 // must carry a source `paths` alias for their own package. This suite proves
-// resolution lands on `src/index.ts` and, with the alias removed, reproduces
-// the fresh-checkout failure even though this machine has warmed `dist/`.
+// resolution lands on `src/index.ts` when `dist/` is hidden. Removing the
+// alias also checks the compiler's fallback for each package export layout.
 //
 // The hiding host is read-only: it reports the three `dist/` trees as absent to
 // the compiler without touching them.
@@ -39,6 +39,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 interface TestkitCase {
   config: string;
   packageName: string;
+  mapsOutputToSource?: true;
   smokeFile: string;
 }
 
@@ -51,6 +52,7 @@ const TESTKITS: readonly TestkitCase[] = [
   {
     config: "typescript/kernel/testkit/tsconfig.typecheck.json",
     packageName: "@tuvren/backend-testkit",
+    mapsOutputToSource: true,
     smokeFile: "typescript/kernel/testkit/smoke/package-exports.ts",
   },
   {
@@ -111,6 +113,7 @@ describe("testkit source-only self aliases", () => {
       await using api = new API();
       const parsed = await api.parseConfigFile(path.join(REPO_ROOT, config));
       expect(parsed.errors).toEqual([]);
+      expect(parsed.options.paths?.[packageName]).toBeDefined();
       await using snapshot = await api.createSnapshot({
         fileSystem: createFileSystemLayer([], {
           removedPaths: HIDDEN_DIST_DIRECTORIES,
@@ -140,17 +143,28 @@ describe("testkit source-only self aliases", () => {
         )
       ).toEqual([]);
 
-      // The alias is the only source resolution: without it, the self
-      // reference falls back to the absent `dist` declarations and fails, so
-      // this reproduces the fresh-checkout TS2307 while warmed `dist/` exists.
-      expect(
-        await resolveSelfImport(withoutAlias, smokeAbsolute, packageName)
-      ).toBeUndefined();
-      expect(
-        (await withoutAlias.getSemanticDiagnostics()).filter(
-          ({ code }) => code === UNRESOLVED_MODULE_CODE
-        )
-      ).toHaveLength(1);
+      const resolvedWithoutAlias = await resolveSelfImport(
+        withoutAlias,
+        smokeAbsolute,
+        packageName
+      );
+      const unresolved = (await withoutAlias.getSemanticDiagnostics()).filter(
+        ({ code }) => code === UNRESOLVED_MODULE_CODE
+      );
+      if (testkit.mapsOutputToSource === true) {
+        // The backend testkit's declaration export mirrors the source path
+        // under its compiler rootDir, allowing TypeScript's self-reference remap.
+        expect(resolvedWithoutAlias?.resolvedFileName).toBe(selfSourceIndex);
+        expect(
+          unresolved.some(({ fileName }) => fileName === smokeAbsolute)
+        ).toBe(false);
+        expect(
+          unresolved.some(({ fileName }) => fileName !== smokeAbsolute)
+        ).toBe(true);
+      } else {
+        expect(resolvedWithoutAlias).toBeUndefined();
+        expect(unresolved).toHaveLength(1);
+      }
     });
   }
 });

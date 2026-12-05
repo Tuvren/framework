@@ -55,11 +55,16 @@ import {
 import type { CertificationAuthorityInput } from "../certification/schema-validation.ts";
 import { loadCertificationAuthorityInput } from "../certification/schema-validation.ts";
 import {
+  readNegativeControlManifestFromAuthority,
+  selectProfileControls,
+} from "../harness/core/control-manifest.js";
+import {
   classifyMutantRun,
   requiresEveryDesignatedFailure,
   countMutantOutcomes,
   describeControl,
   recordPostBaseline,
+  parseControlActivation,
 } from "../harness/core/negative-controls.js";
 import type {
   Activation,
@@ -111,32 +116,10 @@ const display = (path: string): string => {
   return relative.startsWith("..") ? fromRoot(path) : relative;
 };
 
-const readString = (value: unknown): string =>
-  typeof value === "string" ? value : "";
-
 const readStrings = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === "string")
     : [];
-
-const readControlEntries = (value: unknown): ControlEntry[] =>
-  (Array.isArray(value) ? value : []).filter(isRecord).map((control) => ({
-    activation: {
-      signal: isRecord(control.activation)
-        ? readString(control.activation.signal)
-        : "",
-    },
-    claimIds: readStrings(control.claimIds),
-    ...(control.designatedAssertions === undefined
-      ? {}
-      : { designatedAssertions: readStrings(control.designatedAssertions) }),
-    ...(typeof control.expectedRejection === "string"
-      ? { expectedRejection: control.expectedRejection }
-      : {}),
-    kind: readString(control.kind),
-    mutantId: readString(control.mutantId),
-    profiles: readStrings(control.profiles),
-  }));
 
 const repositoryAuthoritySource = createRepositoryAuthoritySource();
 
@@ -148,47 +131,21 @@ const certificationInput = async (
 const readJson = async (
   input: CertificationAuthorityInput,
   path: string
-): Promise<unknown> => (await input.source.readText(path)).parseJson();
+): Promise<unknown> => {
+  const source = await input.source.readText(path);
+  return source.parseJson();
+};
 
 const readControlManifest = async (
   packetPath: string,
   authority?: CertificationAuthorityInput
-): Promise<{ controls: ControlEntry[]; path: string }> => {
-  const input = await certificationInput(authority);
-  const packet = await readJson(input, packetPath);
-  const manifestPath = isRecord(packet)
-    ? packet.negativeControlManifest
-    : undefined;
-  if (typeof manifestPath !== "string") {
-    throw new TypeError(
-      `${display(packetPath)} does not reference a negativeControlManifest`
-    );
-  }
-  const manifest = await readJson(input, manifestPath);
-  const failures = [
-    ...input.schemas.validateDocument("negativeControlManifest", manifest),
-    ...input.schemas.collectIntegrityFailures(
-      "negativeControlManifest",
-      manifest
-    ),
-  ];
-  if (failures.length > 0 || !isRecord(manifest)) {
-    throw new Error(
-      `${display(manifestPath)} is not a valid negative-control manifest: ${failures.join("; ")}`
-    );
-  }
-  return {
-    controls: readControlEntries(manifest.controls),
-    path: manifestPath,
-  };
-};
+) =>
+  await readNegativeControlManifestFromAuthority(
+    packetPath,
+    await certificationInput(authority)
+  );
 
-/** Read negative-control selection authority explicitly through an injected input port. */
-export const readNegativeControlManifestFromAuthority = async (
-  packetPath: string,
-  input: CertificationAuthorityInput
-): Promise<{ controls: ControlEntry[]; path: string }> =>
-  readControlManifest(packetPath, input);
+export { readNegativeControlManifestFromAuthority } from "../harness/core/control-manifest.js";
 
 const readProfileObligations = async (
   config: NegativeControlPortConfig,
@@ -230,20 +187,7 @@ const readProfileObligations = async (
     input
   );
   const negativeControls = profile.negativeControls;
-  const declared = controls.filter((control) =>
-    control.profiles.includes(config.profile)
-  );
-  const missing = declared
-    .map((control) => control.mutantId)
-    .filter((id) => !negativeControls.includes(id));
-  const unknown = negativeControls.filter(
-    (id) => !declared.some((control) => control.mutantId === id)
-  );
-  if (missing.length > 0 || unknown.length > 0) {
-    throw new Error(
-      `${config.profile} negative-control inventory mismatch: ${[...missing, ...unknown].join(", ")}`
-    );
-  }
+  const declared = selectProfileControls(controls, profile);
   const plans = await readPlans(
     adapter,
     {
@@ -350,28 +294,12 @@ const readActivation = (
     return { problem: probe.error };
   }
   const reply = isRecord(probe.reply) ? probe.reply : {};
-  const outcome = isRecord(reply.result) ? reply.result : {};
-  const value = isRecord(outcome.value) ? outcome.value : {};
-  const result = isRecord(value.result) ? value.result : {};
-  const { activation } = result;
-  if (
-    outcome.kind !== "result" ||
-    !isRecord(activation) ||
-    typeof activation.activated !== "boolean" ||
-    typeof activation.activationCount !== "number"
-  ) {
-    return {
-      problem: `activation control did not answer: ${JSON.stringify(reply.error ?? outcome)}`,
-    };
-  }
-  return {
-    activation: {
-      activated: activation.activated,
-      activationCount: activation.activationCount,
-      mutantId: activation.mutantId,
-      signal: activation.signal,
-    },
-  };
+  const activation = parseControlActivation(reply.result);
+  return activation === undefined
+    ? {
+        problem: `activation control did not answer: ${JSON.stringify(reply.error ?? reply.result)}`,
+      }
+    : { activation };
 };
 
 const runProcess = async (
