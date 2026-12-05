@@ -2,7 +2,7 @@ owner: KRT-DN006
 mode: live_probe
 produced:
   date: 2026-12-05
-  commit: 5350670922dbc537fda0df56da94df1718712867
+  commit: ef2245c7decaf9f076ac936d434fd174154bfe91
   command: bun tools/scripts/backend-testkit-consumer-smoke.ts
 result: pass
 files:

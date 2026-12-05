@@ -343,6 +343,12 @@ closeout:
         - typescript/kernel/testkit/package.json
         - typescript/kernel/testkit/src/lib/backend-reference-memory.ts
       commit: e88245a1ecc13ceae9a72761cdb1af27972e2086
+    - summary: Exclude fixed-group workspace version fields from the portable verifier dependency fingerprint and retain dependency resolutions.
+      kind: pattern
+      paths:
+        - tools/conformance/harness/authority-inventory.ts
+        - tools/conformance/harness/test/portable-lockfile.test.ts
+      commit: ef2245c7decaf9f076ac936d434fd174154bfe91
   settled:
     - record: tech-spec/contracts/backend-testkit.meta.yaml
       evidence:
