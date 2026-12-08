@@ -37,7 +37,7 @@
     "@tuvren/telemetry-semconv": "workspace:*"
   },
   "devDependencies": {
-    "@copilotkit/aimock": "1.49.0",
+    "@copilotkit/aimock": "1.49.1",
     "postgres": "4.2.0"
   }
 }
