@@ -24,7 +24,7 @@
   "dependencies": {
     "@ai-sdk/provider": "3.0.19",
     "@tuvren/provider-api": "workspace:*",
-    "ai": "6.0.342",
+    "ai": "6.0.343",
     "ajv": "8.20.0"
   },
   "devDependencies": {
