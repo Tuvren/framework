@@ -24,7 +24,7 @@
   "dependencies": {
     "@tuvren/backend-shared": "workspace:*",
     "@tuvren/kernel-protocol": "workspace:*",
-    "postgres": "4.2.0"
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "@tuvren/backend-testkit": "workspace:*",
