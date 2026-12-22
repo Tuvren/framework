@@ -55,7 +55,7 @@
     "@bufbuild/protoc-gen-es": "2.17.0",
     "@changesets/cli": "3.1.0",
     "@standard-schema/spec": "1.1.0",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.11",
     "@typespec/compiler": "1.18.0",
     "@typespec/events": "0.88.0",
