@@ -14,9 +14,9 @@
   },
   "dependencies": {
     "@ag-ui/core": "1.0.5",
-    "@ai-sdk/anthropic": "3.0.146",
-    "@ai-sdk/google": "3.0.152",
-    "@ai-sdk/openai": "3.0.147",
+    "@ai-sdk/anthropic": "3.0.148",
+    "@ai-sdk/google": "3.0.156",
+    "@ai-sdk/openai": "3.0.150",
     "@ai-sdk/provider": "3.0.19",
     "@tuvren/backend-memory": "workspace:*",
     "@tuvren/backend-postgres": "workspace:*",
@@ -37,7 +37,7 @@
     "@tuvren/telemetry-semconv": "workspace:*"
   },
   "devDependencies": {
-    "@copilotkit/aimock": "1.49.0",
-    "postgres": "4.2.0"
+    "@copilotkit/aimock": "1.59.2",
+    "postgres": "4.3.0"
   }
 }
