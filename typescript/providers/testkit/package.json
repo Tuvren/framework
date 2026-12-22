@@ -13,7 +13,7 @@
     }
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@modelcontextprotocol/server-everything": "2026.1.26",
     "@tuvren/core": "workspace:*",
     "@tuvren/provider-api": "workspace:*",
