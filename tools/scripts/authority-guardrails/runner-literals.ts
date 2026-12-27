@@ -250,17 +250,20 @@ const operationText = (
   if (RAW_PREFIX.test(prefix) || (label.endsWith(".go") && quote === "`")) {
     return body;
   }
-  return body.replaceAll(ESCAPE, (escape) => {
-    if (escape.includes("\n")) {
+  return body.replaceAll(ESCAPE, (escapeSequence) => {
+    if (escapeSequence.includes("\n")) {
       return "";
     }
-    if (escape.length === 2) {
-      return escape.slice(1);
+    if (escapeSequence.length === 2) {
+      return escapeSequence.slice(1);
     }
-    const code = OCTAL_ESCAPE.test(escape)
-      ? Number.parseInt(escape.slice(1), 8)
-      : Number.parseInt(escape.slice(2).replaceAll(DIGIT_SEPARATOR, ""), 16);
-    return code <= 0x10_ff_ff ? String.fromCodePoint(code) : escape;
+    const code = OCTAL_ESCAPE.test(escapeSequence)
+      ? Number.parseInt(escapeSequence.slice(1), 8)
+      : Number.parseInt(
+          escapeSequence.slice(2).replaceAll(DIGIT_SEPARATOR, ""),
+          16
+        );
+    return code <= 0x10_ff_ff ? String.fromCodePoint(code) : escapeSequence;
   });
 };
 
