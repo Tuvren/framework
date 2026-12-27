@@ -235,7 +235,9 @@ const ESCAPE =
 const OCTAL_ESCAPE = /^\\[0-7]/u;
 const DIGIT_SEPARATOR = /[{}_]/gu;
 const RAW_PREFIX = /r/iu;
-const ROUTING_SUFFIX = /^\s*(?::|=>)/u;
+const MATCH_ARM = /^\s*=>/u;
+const CASE_OR_MAP_KEY = /(?:\bcase|[{,])\s*$/u;
+const COLON = /^\s*:/u;
 const SCENARIO_CALL = /readOperationScenario\(\s*input,\s*$/u;
 const SCENARIO_END = /^\s*,?\s*\)/u;
 
@@ -269,7 +271,8 @@ const isOperationRouting = (
 ): boolean => {
   const after = source.slice(end);
   return (
-    ROUTING_SUFFIX.test(after) ||
+    MATCH_ARM.test(after) ||
+    (COLON.test(after) && CASE_OR_MAP_KEY.test(source.slice(0, start))) ||
     (SCENARIO_END.test(after) && SCENARIO_CALL.test(source.slice(0, start)))
   );
 };

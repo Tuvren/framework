@@ -35,6 +35,7 @@ import { calculateFileChanges } from "nx/src/project-graph/file-utils.js";
 import { createProjectGraphAsync } from "nx/src/project-graph/project-graph.js";
 import { createTaskGraph } from "nx/src/tasks-runner/create-task-graph.js";
 
+import { certificationRegistryValidators } from "../conformance/harness/generated/validators/index.js";
 import { createCheckPhases } from "./check.js";
 import { createCodegenPhases } from "./codegen.js";
 import { runCommand } from "./lib/command-runner.js";
@@ -433,21 +434,36 @@ const LITERAL_PROBES = [
     `dispatch("${OPERATION}");`,
     `dispatch(\`${OPERATION}\`);`,
     `dispatch('kernel.codec.hash\\x4fpaque');`,
+    `const select = (hash: boolean) => hash ? "${OPERATION}" : fallback;`,
+    `const other = (hash: boolean) => hash ? fallback : "${OPERATION}";`,
   ],
 ] as const;
 
+const METRICS = "spec/telemetry/artifacts/otel-metrics.json";
+const TELEMETRY = "spec/telemetry/authority-packet.json";
+const ADAPTER_FIXTURE = "spec/conformance/kernel/fixtures/adapter.json";
+const readRepo = (file: string) =>
+  readFileSync(path.join(REPO_ROOT, file), "utf-8");
+const writeFixture = (root: string, file: string, text: string) => {
+  mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
+  writeFileSync(path.join(root, file), text);
+};
+
+const validated = (schema: string, text: string): string => {
+  const validate = certificationRegistryValidators[schema];
+  if (!validate(JSON.parse(text))) {
+    throw new Error(`${schema}: ${JSON.stringify(validate.errors)}`);
+  }
+  return text;
+};
+const kernel = (file: string) =>
+  readRepo(`spec/conformance/kernel/${file}.json`);
+
 const createGuardrailFixture = (): string => {
   const root = createScratchDirectory();
-  for (const directory of [
-    "go",
-    "python",
-    "dart",
-    "typescript",
-    "reports/compatibility/evidence",
-  ]) {
-    mkdirSync(path.join(root, directory), { recursive: true });
-  }
-  const plan = "spec/conformance/kernel/plans/kernel-codec.json";
+  mkdirSync(path.join(root, "reports/compatibility/evidence"), {
+    recursive: true,
+  });
   for (const file of [
     path.dirname(GUARDRAIL),
     "tools/scripts/lib/regenerate-command-argv.ts",
@@ -472,85 +488,93 @@ const createGuardrailFixture = (): string => {
     PYTHON_ADAPTER,
     DART_ADAPTER,
     CERTIFICATION_RUNNER,
-    ...[
-      "core",
-      "host",
-      "interop",
-      "providers",
-      "runners",
-      "streaming",
-      "telemetry",
-      "tools",
-    ].map((port) => `spec/${port}/project.json`),
+    "spec/core/project.json",
+    "spec/host/project.json",
+    "spec/interop/project.json",
+    "spec/providers/project.json",
+    "spec/runners/project.json",
+    "spec/streaming/project.json",
+    "spec/telemetry/project.json",
+    "spec/tools/project.json",
     SYSCALLS,
     GENERATED_SCHEMA,
-    VALIDATOR,
-    plan,
+    path.dirname(VALIDATOR),
   ]) {
     cpSync(path.join(REPO_ROOT, file), path.join(root, file), {
       recursive: true,
     });
   }
-  appendFileSync(
-    path.join(root, PYTHON_ADAPTER),
-    `\nroutes = {'${OPERATION}': handler}\n`
-  );
-  appendFileSync(
-    path.join(root, GO_ADAPTER),
-    `\nswitch op { case \`${OPERATION}\`: handler() }\n`
-  );
-  appendFileSync(
-    path.join(root, DART_ADAPTER),
-    `\nfinal routes = {r'${OPERATION}': handler};\n`
-  );
-  appendFileSync(
-    path.join(root, CERTIFICATION_RUNNER),
-    `\nreadOperationScenario(input, '${OPERATION}');\nreadOperationScenario(\n  input,\n  \`${OPERATION}\`,\n);\n`
-  );
-  for (const file of [
-    "python/setup.cfg",
-    "typescript/client.js.map",
-    "rust/client.pb.cc",
+  for (const [file, routing] of [
+    [PYTHON_ADAPTER, `routes = {'${OPERATION}': handler}`],
+    [GO_ADAPTER, `switch op { case \`${OPERATION}\`: handler() }`],
+    [DART_ADAPTER, `final routes = {r'${OPERATION}': handler};`],
+    [
+      CERTIFICATION_RUNNER,
+      `switch (op) { case '${OPERATION}': break; }\nconst routes = {'${OPERATION}': handler};\nreadOperationScenario(input, '${OPERATION}');\nreadOperationScenario(\n  input,\n  \`${OPERATION}\`,\n);`,
+    ],
   ]) {
-    writeFileSync(path.join(root, file), "");
+    appendFileSync(path.join(root, file), `\n${routing}\n`);
   }
-  mkdirSync(path.join(root, "tests/workspace"));
-  writeFileSync(
-    path.join(root, "tests/workspace/config.json"),
-    '{"operation":"lint"}'
+  for (const [file, text] of Object.entries({
+    "python/setup.cfg": "",
+    "typescript/client.js.map": "",
+    "rust/client.pb.cc": "",
+    "tests/workspace/test.config.yaml": "retries: 2",
+    "tests/workspace/tsconfig.test.json": "{}",
+    "tests/workspace/project.json": '{"name":"workspace"}',
+    "tests/workspace/package.json": '{"private":true}',
+    "tests/workspace/pytest.ini": "[pytest]",
+    "tests/workspace/bunfig.toml": "[test]",
+    "tests/workspace.test.ts":
+      'import { expect, test } from "bun:test";\ntest("workspace metadata", () => expect(Bun.version).toBeDefined());\n',
+    "spec/interop/proto/BUILD.bazel": "proto_library(name = 'kernel')\n",
+    "regenerate.ts": `await Bun.write("generator-ran", "yes"); await Bun.write("${METRICS}", "{}");`,
+    [METRICS]: '{"metrics":[{"name":"tuvren.duration"}]}',
+    [ADAPTER_FIXTURE]: '{"language":"typescript","command":["example"]}',
+  })) {
+    writeFixture(root, file, text);
+  }
+  const packet = readRepo(TELEMETRY)
+    .replaceAll("otel-attributes.json", "otel-metrics.json")
+    .replace("attributes.*.key", "metrics.*.name")
+    .replaceAll("bun run nx run telemetry-spec:codegen", "bun regenerate.ts");
+  writeFixture(root, TELEMETRY, validated("authorityPacket", packet));
+  const codec = validated("conformancePlan", kernel("plans/kernel-codec"));
+  const catalog = validated("operationCatalog", kernel("operations"));
+  const controls = validated(
+    "negativeControlManifest",
+    kernel("negative-controls")
   );
-  writeFileSync(
-    path.join(root, "tests/workspace/test.config.yaml"),
-    "retries: 2"
-  );
-  writeFileSync(
-    path.join(root, "spec/interop/proto/BUILD.bazel"),
-    "proto_library(name = 'kernel')\n"
-  );
-  writeFileSync(
-    path.join(root, "tests/workspace.test.ts"),
-    'import { expect, test } from "bun:test";\ntest("workspace metadata", () => expect(Bun.version).toBeDefined());\n'
-  );
-  writeFileSync(path.join(root, "tests/config.json"), '{"retries": 2}');
-  writeFileSync(
-    path.join(root, "regenerate.ts"),
-    `await Bun.write("generator-ran", "yes"); await Bun.write("${GENERATED_SCHEMA}", "{}");`
-  );
-  writeFileSync(
-    path.join(root, "spec/kernel/authority-packet.json"),
-    JSON.stringify({
-      packetId: "fixture.kernel",
-      authoritativeSources: [],
-      forbiddenAuthoritySources: [],
-      conformancePlans: [{ path: plan, planId: "tuvren.kernel.codec" }],
-      generatedArtifacts: [
-        { path: GENERATED_SCHEMA, generatedFrom: "spec/core" },
+  for (const port of ["streaming", "engine", "interop"]) {
+    const base = `spec/conformance/${port}`;
+    const surface = port === "interop" ? `${base}/channel` : base;
+    const manifest = port === "interop" ? `${surface}/spec` : surface;
+    const plan = `${surface}/plans/codec.json`;
+    const operationCatalog = `${base}/operations.json`;
+    const negativeControlManifest = `${base}/negative-controls.json`;
+    writeFixture(root, plan, codec);
+    writeFixture(root, operationCatalog, catalog);
+    writeFixture(root, negativeControlManifest, controls);
+    const behavior = JSON.stringify({
+      packetId: "tuvren.kernel.protocol",
+      version: "0.1.0",
+      boundary: "kernel",
+      surface: port,
+      authoritativeSources: [{ path: plan, format: "conformance-plan" }],
+      forbiddenAuthoritySources: ["docs"],
+      conformancePlans: [
+        { path: plan, planId: "tuvren.kernel.codec", planVersion: "0.1.0" },
       ],
-      freshnessChecks: [
-        { artifact: GENERATED_SCHEMA, regenerateCommand: "bun regenerate.ts" },
-      ],
-    })
-  );
+      verificationPaths: [{ kind: "conformance-plan", target: plan }],
+      operationCatalog,
+      negativeControlManifest,
+    });
+    writeFixture(
+      root,
+      `${manifest}/authority-packet.json`,
+      validated("authorityPacket", behavior)
+    );
+  }
   return root;
 };
 
@@ -599,7 +623,7 @@ describe("read-only authority guardrails", () => {
       const run = async () =>
         await runCommand(guard.command, { cwd: root, captureOutput: true });
       const bytes = () =>
-        [GENERATED_SCHEMA, VALIDATOR].map((file) =>
+        [GENERATED_SCHEMA, VALIDATOR, METRICS].map((file) =>
           readFileSync(path.join(root, file))
         );
       const before = bytes();
@@ -644,80 +668,64 @@ describe("read-only authority guardrails", () => {
       }
       expect(promoted.stderr).not.toContain("runner-or-adapter-authority");
 
-      const manifests = [
-        "Cargo.toml",
-        "package.json",
-        "tsconfig.build.json",
-        "go.mod",
-        "pyproject.toml",
-        "pubspec.yaml",
-        "setup.cfg",
-        "bindings/service.pb.go",
-        "bindings/client.js.map",
-        "bindings/client.pb.cc",
-        "other.json",
-        "unrecognized.output",
-      ];
-      for (const file of [
-        ...manifests.map((name) => `spec/kernel/${name}`),
-        "spec/conformance/kernel/src/main.ts",
-        "spec/kernel/BUILD.bazel",
-      ]) {
-        const target = path.join(root, file);
-        mkdirSync(path.dirname(target), { recursive: true });
-        writeFileSync(target, "{}");
+      const telemetry = readFileSync(path.join(root, TELEMETRY), "utf-8");
+      writeFixture(
+        root,
+        TELEMETRY,
+        telemetry.replace("metrics.*.name", "metrics.*.missing")
+      );
+      writeFixture(root, "spec/conformance/kernel/src/main.ts", "");
+      const options = readRepo("dart/kernel/analysis_options.yaml");
+      const misplaced = {
+        "spec/kernel/Cargo.toml": "",
+        "spec/kernel/package.json": "{}",
+        "spec/kernel/tsconfig.build.json": "{}",
+        "spec/kernel/go.mod": "",
+        "spec/kernel/pyproject.toml": "",
+        "spec/kernel/pubspec.yaml": "",
+        "spec/kernel/setup.cfg": "",
+        "spec/kernel/bindings/service.pb.go": "",
+        "spec/kernel/bindings/client.js.map": "",
+        "spec/kernel/bindings/client.pb.cc": "",
+        "spec/kernel/other.json": "{}",
+        "spec/kernel/unrecognized.output": "",
+        "spec/kernel/BUILD.bazel": "",
+        [ADAPTER_FIXTURE]: readRepo(
+          "typescript/kernel/conformance-adapter/adapter.json"
+        ),
+        "spec/kernel/analysis_options.yaml": options,
+        "spec/kernel/rust-toolchain.toml": readRepo("rust-toolchain.toml"),
+        "spec/telemetry/semconv/analysis_options.yaml": options,
+        "spec/kernel/malformed.json": "{",
+      };
+      for (const [file, text] of Object.entries(misplaced)) {
+        writeFixture(root, file, text);
       }
-      for (const file of [
-        "dart/kernel/analysis_options.yaml",
-        "rust-toolchain.toml",
-      ]) {
-        copyFileSync(
-          path.join(REPO_ROOT, file),
-          path.join(root, "spec/kernel", path.basename(file))
-        );
-        manifests.push(path.basename(file));
-      }
-      copyFileSync(
-        path.join(root, "dart/kernel/analysis_options.yaml"),
-        path.join(root, "spec/telemetry/semconv/analysis_options.yaml")
-      );
-      mkdirSync(path.join(root, "tests/shared"));
-      copyFileSync(
-        path.join(root, WIRE_FIXTURE),
-        path.join(root, "tests/shared/wire.json")
-      );
-      copyFileSync(
-        path.join(root, WIRE_FIXTURE),
-        path.join(root, "tests/shared/config.yaml")
-      );
-      copyFileSync(
-        path.join(root, EVENT_FIXTURE),
-        path.join(root, "tests/shared/config.json")
-      );
-      writeFileSync(path.join(root, "tests/config.json"), "{");
       const scenario =
-        '{"completed-turn":{"operation":"runtime.execute-turn"}}';
-      const scenarioPaths = [
-        "scenarios/turn.json",
-        "scenarios/turn.jsonl",
-        "shared.json",
-        "shared/turn.ndjson",
-        "shared/tape.bin",
-      ];
-      for (const file of scenarioPaths) {
-        writeFileSync(path.join(root, "tests", file), scenario);
+        '{"completed-turn":{"operation":"runtime.execute-turn"},"input-signal-empty-parts":{"operation":"runtime.execute-turn","case":"empty_parts"}}';
+      const data = {
+        "scenarios/turn.json": scenario,
+        "scenarios/turn.jsonl": scenario,
+        "shared.json": scenario,
+        "shared/turn.ndjson": scenario,
+        "shared/tape.bin": scenario,
+        "shared/wire.json": readRepo(WIRE_FIXTURE),
+        "shared/config.yaml": readRepo(WIRE_FIXTURE),
+        "shared/config.json": readRepo(EVENT_FIXTURE),
+        "workspace/config.json": '{"operation":"lint"}',
+        "config.json": '{"retries": 2}',
+        "shared/malformed.json": "{",
+        "shared/subset/config.json": scenario,
+      };
+      for (const [file, text] of Object.entries(data)) {
+        writeFixture(root, `tests/${file}`, text);
       }
       const rejected = await run();
       expect(rejected.code, rejected.stderr).toBe(1);
       expect(rejected.stderr).not.toContain("runner-oracle:");
-      for (const name of manifests) {
-        expect(rejected.stderr).toContain(
-          `spec-placement: spec/kernel/${name}`
-        );
+      for (const file of [METRICS, ...Object.keys(misplaced)]) {
+        expect(rejected.stderr).toContain(`spec-placement: ${file}`);
       }
-      expect(rejected.stderr).toContain(
-        "spec-placement: spec/telemetry/semconv/analysis_options.yaml"
-      );
       expect(rejected.stderr).toContain("rust/<area>/");
       expect(rejected.stderr).toContain(
         "spec-placement: spec/conformance/kernel/src"
@@ -726,13 +734,10 @@ describe("read-only authority guardrails", () => {
       expect(rejected.stderr).toContain(
         "spec-placement: spec/kernel/BUILD.bazel is not an ADR-0073 exception"
       );
-      expect(rejected.stderr).toContain("malformed-json: tests/config.json:");
-      for (const file of [
-        ...scenarioPaths,
-        "shared/wire.json",
-        "shared/config.json",
-        "shared/config.yaml",
-      ]) {
+      expect(rejected.stderr).toContain(
+        "malformed-json: spec/kernel/malformed.json:"
+      );
+      for (const file of Object.keys(data)) {
         expect(rejected.stderr).toContain(
           `root-semantic-fixture: tests/${file}`
         );

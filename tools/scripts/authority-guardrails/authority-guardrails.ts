@@ -927,10 +927,9 @@ const main = async (args: readonly string[]): Promise<void> => {
     );
   }
   failures.push(
-    ...(await checkTestPlacement(
-      existsSync(ROOT_TESTS_ROOT) ? await findFiles(ROOT_TESTS_ROOT) : [],
-      documents
-    )),
+    ...checkTestPlacement(
+      existsSync(ROOT_TESTS_ROOT) ? await findFiles(ROOT_TESTS_ROOT) : []
+    ),
     ...(await checkForbiddenAuthorityEvidence(manifests)),
     ...(await checkTypescriptOwnedFrameworkFixtures()),
     ...(await checkPlansAndRunnerSources(manifests, documents)),
