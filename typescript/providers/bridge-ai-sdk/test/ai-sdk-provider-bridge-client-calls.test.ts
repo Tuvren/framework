@@ -16,7 +16,10 @@
 
 import { expect, test } from "bun:test";
 
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
+import type {
+  LanguageModelV3GenerateResult,
+  LanguageModelV3StreamPart,
+} from "@ai-sdk/provider";
 import { createReActRunner } from "@tuvren/runner-react";
 import { createRunnerRegistry, createTuvrenRuntime } from "@tuvren/runtime";
 
@@ -24,7 +27,9 @@ import { createFakeKernelHarness } from "../../../runtime/test/fake-kernel.ts";
 import { createAiSdkProviderBridge } from "../src/index.ts";
 import { stop } from "./ai-sdk-provider-bridge-runtime-helpers.ts";
 import {
+  captureRejection,
   collectAsyncIterable,
+  createGenerateResult,
   createMockModel,
   streamFromParts,
 } from "./ai-sdk-provider-bridge-test-helpers.ts";
@@ -58,21 +63,56 @@ const document = {
 } as const;
 const textEnd = { type: "text-end", id: "doc" } as const;
 
+const finish = {
+  ...stop,
+  finishReason: { raw: "tool-calls", unified: "tool-calls" },
+} as const;
+const responseFormat = { schema: { type: "object" } };
+
+const streamCalls = (parts: LanguageModelV3StreamPart[]) =>
+  createAiSdkProviderBridge({
+    model: createMockModel({
+      provider: "openai",
+      doStream: () => ({ stream: streamFromParts(parts) }),
+    }),
+  }).stream({
+    messages: [],
+    providerNativeTools: [declaration],
+    responseFormat,
+  });
+
 const runTurn = async (
   parts: LanguageModelV3StreamPart[],
   localName?: string,
-  structured = true
+  structured = true,
+  generateContent?: LanguageModelV3GenerateResult["content"]
 ) => {
   const runtime = createTuvrenRuntime({
     defaultRunnerId: "react",
     kernel: createFakeKernelHarness().kernel,
-    runnerRegistry: createRunnerRegistry([createReActRunner()]),
+    runnerRegistry: createRunnerRegistry([
+      createReActRunner({
+        providerCallMode: generateContent === undefined ? "stream" : "generate",
+        toolExecutionMode: "sequential",
+      }),
+    ]),
   });
   const thread = await runtime.createThread({});
   let iterations = 0;
   const model = createAiSdkProviderBridge({
     model: createMockModel({
       provider: "openai",
+      doGenerate() {
+        iterations += 1;
+        return iterations === 1
+          ? createGenerateResult({
+              content: generateContent,
+              finishReason: finish.finishReason,
+            })
+          : createGenerateResult({
+              content: [{ type: "text", text: document.delta }],
+            });
+      },
       doStream() {
         iterations += 1;
         return {
@@ -90,7 +130,7 @@ const runTurn = async (
       model,
       name: "primary",
       providerNativeTools: [declaration],
-      ...(structured ? { responseFormat: { schema: { type: "object" } } } : {}),
+      ...(structured ? { responseFormat } : {}),
       tools:
         localName === undefined
           ? []
@@ -137,8 +177,15 @@ test.each([
   ["document", [document, textEnd, start, partial]],
   ["document and ended input", [document, textEnd, start, delta, end]],
 ] as const)(
-  "ReAct rejects undecided input at EOF after a completed %s",
+  "control: bridge and ReAct reject unfinished patch input at EOF after a completed %s",
   async (_, parts) => {
+    const error = await captureRejection(
+      collectAsyncIterable(streamCalls([...parts]))
+    );
+    expect(error).toMatchObject({
+      code: "unsupported_ai_sdk_stream_part",
+      details: { providerCallId: input.callId },
+    });
     const turn = await runTurn([...parts], "local");
     expect(turn.executions).toEqual([]);
     expect(turn.events.filter((event) => event.type === "error")).toMatchObject(
@@ -157,7 +204,28 @@ test.each([
   }
 );
 
-test("control: ReAct executes a completed withheld client call once at EOF", async () => {
+test("bridge and ReAct reject unfinished local input at EOF even after a complete patch call", async () => {
+  const parts = [
+    start,
+    delta,
+    end,
+    call,
+    { ...start, id: "local-1", toolName: "local" },
+    { ...partial, id: "local-1" },
+  ];
+  const turn = await runTurn(parts, "patch");
+  expect(turn.phase).toBe("failed");
+  expect(turn.executions).toEqual([]);
+  const error = await captureRejection(
+    collectAsyncIterable(streamCalls(parts))
+  );
+  expect(error).toMatchObject({
+    code: "unsupported_ai_sdk_stream_part",
+    details: { providerCallId: "local-1" },
+  });
+});
+
+test("control: ReAct executes a completed client call once at EOF", async () => {
   const turn = await runTurn([start, delta, end, call], "patch");
   expect(turn.phase).toBe("completed");
   expect(turn.executions).toEqual([input]);
@@ -167,7 +235,7 @@ test("control: ReAct executes a completed withheld client call once at EOF", asy
 });
 
 test.each(["text", "reasoning"] as const)(
-  "control: ReAct closes open %s before a withheld client call",
+  "ReAct preserves a live client call before interleaved %s",
   async (kind) => {
     const turn = await runTurn(
       [
@@ -183,15 +251,15 @@ test.each(["text", "reasoning"] as const)(
     expect(turn.phase).toBe("completed");
     expect(turn.assistant).toMatchObject({
       parts: [
-        { type: kind, text: "before" },
         { type: "tool_call", name: "patch", input },
+        { type: kind, text: "before" },
       ],
     });
     expect(turn.executions).toEqual([input]);
   }
 );
 
-test("control: stopping during undecided input cancels the reader without EOF validation", async () => {
+test("stopping during live patch input cancels the reader without EOF validation", async () => {
   let cancelled = false;
   const stream = new ReadableStream<LanguageModelV3StreamPart>({
     start(controller) {
@@ -215,11 +283,12 @@ test("control: stopping during undecided input cancels the reader without EOF va
   });
   const iterator = chunks[Symbol.asyncIterator]();
   const first = await iterator.next();
-  expect(first.value).toEqual({
-    type: "structured_delta",
-    delta: document.delta,
-  });
   await iterator.return?.();
+  expect(first.value).toEqual({
+    type: "tool_call_start",
+    providerCallId: input.callId,
+    name: "patch",
+  });
   expect(cancelled).toBe(true);
   expect(stream.locked).toBe(false);
 });
@@ -231,7 +300,7 @@ test.each([
   ["finish closes document and ended input", "patch", [stop]],
   ["EOF after document", "patch", [call, textEnd]],
 ] as const)(
-  "ReAct keeps a structured document together across a withheld client call (%s)",
+  "ReAct keeps a structured document together after live patch input (%s)",
   async (_, local, tail) => {
     const turn = await runTurn([start, delta, document, end, ...tail], local);
     expect(turn.events.filter((event) => event.type === "error")).toEqual([]);
@@ -245,25 +314,134 @@ test.each([
         )
         .map((event) => event.type)
     ).toEqual([
-      "structured.delta",
-      "structured.done",
       "tool_call.start",
       "tool_call.args_delta",
       "tool_call.done",
       "structured.delta",
       "structured.done",
+      "structured.delta",
+      "structured.done",
     ]);
     expect(turn.assistant).toMatchObject({
       parts: [
-        { type: "structured", data: { ok: true } },
         {
           type: "tool_call",
           name: "patch",
           input,
           providerMetadata: { providerCallId: input.callId },
         },
+        { type: "structured", data: { ok: true } },
       ],
     });
     expect(turn.executions).toEqual(local === undefined ? [] : [input]);
   }
 );
+
+test.each([
+  ["generate", false],
+  ["generate", true],
+  ["stream", false],
+  ["stream", true],
+] as const)(
+  "control: ReAct executes unflagged apply_patch once (%s, document: %s)",
+  async (mode, withDocument) => {
+    const content: LanguageModelV3GenerateResult["content"] = [call];
+    const parts: LanguageModelV3StreamPart[] = [start, delta, end, call];
+    const expected = [{ type: "tool_call", name: "patch", input }];
+    if (withDocument) {
+      content.push({ type: "text", text: document.delta });
+      parts.push(document, textEnd);
+    }
+    const turn = await runTurn(
+      [...parts, finish],
+      "patch",
+      true,
+      mode === "generate" ? content : undefined
+    );
+    expect(turn.phase).toBe("completed");
+    expect(turn.iterations).toBe(2);
+    expect(turn.executions).toEqual([input]);
+    expect(turn.assistant).toMatchObject({
+      parts: withDocument
+        ? [...expected, { type: "structured", data: { ok: true } }]
+        : expected,
+    });
+  }
+);
+
+const replacement = {
+  callId: "patch-2",
+  operation: { type: "create_file", path: "old.txt", diff: "+new" },
+};
+const reverseCompletion = [
+  start,
+  delta,
+  end,
+  { ...start, id: replacement.callId },
+  { ...delta, id: replacement.callId, delta: JSON.stringify(replacement) },
+  { ...end, id: replacement.callId },
+  document,
+  {
+    ...call,
+    toolCallId: replacement.callId,
+    input: JSON.stringify(replacement),
+  },
+  call,
+];
+
+test.each([
+  ["text-end", [textEnd, finish]],
+  ["finish", [finish]],
+  ["bare EOF", []],
+] as const)(
+  "bridge keeps start order across reverse patch completions beside a document (%s)",
+  async (boundary, tail) => {
+    const chunks = await collectAsyncIterable(
+      streamCalls([...reverseCompletion, ...tail])
+    );
+    expect(chunks).toMatchObject([
+      ...[input, replacement].flatMap((patch) => [
+        { type: "tool_call_start", providerCallId: patch.callId },
+        {
+          type: "tool_call_args_delta",
+          providerCallId: patch.callId,
+          delta: JSON.stringify(patch),
+        },
+        { type: "tool_call_done", providerCallId: patch.callId, input: patch },
+      ]),
+      { type: "structured_delta", delta: document.delta },
+      ...(boundary === "bare EOF"
+        ? []
+        : [
+            { type: "structured_done", data: { ok: true } },
+            { type: "finish" },
+          ]),
+    ]);
+  }
+);
+
+test.each([
+  ["text-end", [textEnd, finish]],
+  ["finish", [finish]],
+] as const)(
+  "sequential ReAct executes and persists reverse completions in start order (%s)",
+  async (_, tail) => {
+    const turn = await runTurn([...reverseCompletion, ...tail], "patch");
+    expect(turn.phase).toBe("completed");
+    expect(turn.executions).toEqual([input, replacement]);
+    expect(turn.assistant).toMatchObject({
+      parts: [
+        { type: "tool_call", name: "patch", input },
+        { type: "tool_call", name: "patch", input: replacement },
+        { type: "structured", data: { ok: true } },
+      ],
+    });
+  }
+);
+
+test("control: ReAct rejects bare EOF with an open document after completed calls", async () => {
+  const turn = await runTurn(reverseCompletion, "patch");
+  expect(turn.phase).toBe("failed");
+  expect(turn.executions).toEqual([]);
+  expect(turn.assistant).toBeUndefined();
+});

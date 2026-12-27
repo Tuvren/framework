@@ -57,9 +57,16 @@ export interface StreamToolState {
   inputBuffer: string;
   name: string;
   providerMetadata?: Record<string, unknown>;
-  /** Set by SDK execution flags on the input start or complete call. */
+  /**
+   * True when the streamed tool input belongs to a declared provider-executed
+   * (`providerExecuted`/`dynamic`) tool. Real providers stream provider-executed
+   * tools as `tool-input-start` → `tool-input-delta` → `tool-input-end` →
+   * `tool-call` → `tool-result`; only `tool-input-start` carries the
+   * `providerExecuted`/`dynamic` flags, so the marker is seeded there and read by
+   * the later input parts to keep them out of the client tool_call stream
+   * (KRT-BH005 / ADR-0055).
+   */
   providerOwned?: boolean;
-  /** Whether a client-facing tool_call_start was emitted. */
   started: boolean;
 }
 
