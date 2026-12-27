@@ -17,7 +17,6 @@ tickets:
     type: Chore
     effort: 1
     depends_on: []
-    category: Correctness
     verification:
       command: "bun run check"
       expected: "Exit 0 with the kernel-testkit suite passing."
