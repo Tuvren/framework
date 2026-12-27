@@ -107,7 +107,7 @@ tickets:
     flows: ["flow-react-runner-turn-execution", "flow-tenant-offboarding-erasure"]
     spike: SPK-KRT-C004
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DL#follow-up:c3137867cb27"
   - id: KRT-C005
