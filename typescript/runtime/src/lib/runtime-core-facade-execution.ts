@@ -571,8 +571,9 @@ export const createRuntimeCoreRunnerHandoffContextPlan = (
  */
 export const executeRuntimeCoreRunnerCall = async (
   runner: RuntimeRunner,
-  context: RunnerExecutionContext
-) => await executeRuntimeRunner(runner, context);
+  context: RunnerExecutionContext,
+  deadline?: LoopState["deadline"]
+) => await executeRuntimeRunner(runner, context, deadline);
 
 /**
  * Completes the tracked kernel run for an iteration and advances turn

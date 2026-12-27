@@ -14,6 +14,38 @@
  * limitations under the License.
  */
 
+import type { TurnDeadline } from "./runtime-core-bounds.js";
+
+/** Only the turn timer interrupts the wait. Cancellation and lease loss still
+ * let cooperative work return to the normal progress/authority checks. */
+export const awaitBeforeDeadline = async <T>(
+  work: Promise<T>,
+  deadline?: TurnDeadline
+): Promise<T | undefined> => {
+  if (deadline === undefined) {
+    return await work;
+  }
+  const expiry = Promise.withResolvers<undefined>();
+  const stop = () => expiry.resolve(undefined);
+  const { signal } = deadline;
+  if (signal.aborted) {
+    stop();
+  } else {
+    signal.addEventListener("abort", stop, { once: true });
+  }
+  try {
+    const result = await Promise.race([expiry.promise, work]);
+    return deadline.sample() ? undefined : result;
+  } catch (error: unknown) {
+    if (!deadline.sample()) {
+      throw error;
+    }
+    return undefined;
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+};
+
 /**
  * True when the value is an enforceable timeout: defined, finite, and
  * strictly positive. Anything else means "no timeout".
@@ -29,7 +61,7 @@ const hasTimeout = (timeoutMilliseconds: number | undefined): boolean =>
  * gateway as well as extension hook invocations in extension-runtime.ts.
  *
  * When `timeoutMilliseconds` is undefined, non-finite, or not positive, the
- * action runs unbounded. Otherwise the action races a timer: on expiry,
+ * action has only the turn deadline. Otherwise it also races a timer: on expiry,
  * `options.onTimeout` fires first with the created error (callers use it to
  * abort the signal handed to the action) and the returned promise then
  * rejects with that error. The race does not cancel the underlying action by
@@ -43,7 +75,7 @@ const hasTimeout = (timeoutMilliseconds: number | undefined): boolean =>
  *   on expiry so messages can embed call-specific context.
  * @param options - Optional `onTimeout` hook invoked with the created error
  *   before rejection.
- * @returns The action's result when it settles before the deadline.
+ * @returns The action's result, or `undefined` if the turn deadline elapsed.
  * @throws {Error} The `createTimeoutError()` error on expiry, or whatever the action
  *   itself rejects with.
  */
@@ -52,11 +84,15 @@ export const runWithTimeout = async <T>(
   timeoutMilliseconds: number | undefined,
   createTimeoutError: () => Error,
   options?: {
+    deadline?: TurnDeadline;
     onTimeout?: (error: Error) => void;
   }
-): Promise<T> => {
+): Promise<T | undefined> => {
   if (!hasTimeout(timeoutMilliseconds)) {
-    return await action();
+    return await awaitBeforeDeadline(
+      Promise.resolve(action()),
+      options?.deadline
+    );
   }
 
   const { promise: timeoutPromise, reject: rejectTimeout } =
@@ -68,7 +104,10 @@ export const runWithTimeout = async <T>(
   }, timeoutMilliseconds);
 
   try {
-    return await Promise.race([Promise.resolve(action()), timeoutPromise]);
+    return await awaitBeforeDeadline(
+      Promise.race([Promise.resolve(action()), timeoutPromise]),
+      options?.deadline
+    );
   } finally {
     clearTimeout(timeoutId);
   }

@@ -21,7 +21,9 @@ import type {
 } from "@tuvren/core/execution";
 import type { PathValue, RunCompletionStatus } from "@tuvren/kernel-protocol";
 
+import { isDeadlineAbort } from "./runtime-core-bounds.js";
 import type { LoopState } from "./runtime-core-loop.js";
+import { failActiveRunIfNeeded } from "./runtime-core-status.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
 /**
@@ -82,8 +84,9 @@ export interface RuntimeCoreTurnProgressHost {
 /**
  * Complete an iteration's tracked kernel run according to its resolution.
  *
- * Hard failures complete the run as `failed` with an `iteration_failed`
- * event and never commit the iteration tree. All other resolutions first
+ * Hard failures close as `failed` with an `iteration_failed` event. On
+ * deadline expiry the ordered tree checkpoints already admitted results
+ * before the failed close. Non-hard resolutions likewise first
  * complete the `iterate` step (committing `treeHash` when provided and
  * syncing the run lease), then complete the run as `paused` (with a
  * `paused` event) or `completed` (with an `iteration_completed` event).
@@ -107,28 +110,12 @@ export const completeIterationRun = async (
 ): Promise<HashString | undefined> => {
   let turnNodeHash: HashString | undefined;
 
-  if (resolution.type === "fail" && resolution.fatality === "hard") {
-    const close = async () =>
-      await host.completeTrackedRun(handle, runId, "failed", {
-        fatality: resolution.fatality,
-        message: resolution.error.message,
-        turnId: handle.turnId,
-        type: "iteration_failed",
-      });
-    try {
-      ({ turnNodeHash } = await close());
-    } catch (error: unknown) {
-      if (
-        !loopState.deadline?.resolution ||
-        handle.getActiveRunId() !== runId
-      ) {
-        throw error;
-      }
-      // Consume the failure-cleanup attempt here, not again in failActiveRunIfNeeded.
-      handle.takeActiveRunId();
-      ({ turnNodeHash } = await close());
-    }
-  } else {
+  const hardFailure =
+    resolution.type === "fail" && resolution.fatality === "hard";
+  if (
+    !hardFailure ||
+    (treeHash !== undefined && isDeadlineAbort(loopState.deadline))
+  ) {
     const stepEventHash = await host.storeEventRecord({
       iteration: iterationCount,
       turnId: handle.turnId,
@@ -141,6 +128,34 @@ export const completeIterationRun = async (
       treeHash
     );
     host.syncRunLeaseStateFromStepResult(handle, runId, stepResult);
+    turnNodeHash = stepResult.turnNodeHash;
+  }
+
+  if (hardFailure) {
+    try {
+      const completion = await host.completeTrackedRun(
+        handle,
+        runId,
+        "failed",
+        {
+          fatality: resolution.fatality,
+          message: resolution.error.message,
+          turnId: handle.turnId,
+          type: "iteration_failed",
+        }
+      );
+      turnNodeHash = completion.turnNodeHash ?? turnNodeHash;
+    } catch (error: unknown) {
+      if (
+        !loopState.deadline?.resolution ||
+        handle.getActiveRunId() !== runId
+      ) {
+        throw error;
+      }
+      const cleanup = await failActiveRunIfNeeded(host, handle);
+      turnNodeHash = cleanup.turnNodeHash ?? turnNodeHash;
+    }
+  } else {
     const completion = await host.completeTrackedRun(
       handle,
       runId,
@@ -157,7 +172,7 @@ export const completeIterationRun = async (
             type: "iteration_completed",
           }
     );
-    turnNodeHash = completion.turnNodeHash ?? stepResult.turnNodeHash;
+    turnNodeHash = completion.turnNodeHash ?? turnNodeHash;
   }
 
   if (turnNodeHash !== undefined) {

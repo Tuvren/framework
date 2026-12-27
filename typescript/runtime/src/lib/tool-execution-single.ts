@@ -227,7 +227,7 @@ const runAroundToolHandlers = async (
   toolStartState: ToolStartState,
   startBarrier: ToolStartBarrier
 ): Promise<RawSingleToolOutcome> => {
-  if (environment.checkDeadline?.()) {
+  if (environment.deadline?.sample()) {
     environment.signal?.throwIfAborted();
   }
   if (index >= handlers.length) {
@@ -263,6 +263,7 @@ const runAroundToolHandlers = async (
             `tool "${toolCall.tool.name}" timed out after ${toolCall.tool.timeout}ms`
           ),
         {
+          deadline: environment.deadline,
           onTimeout: (error) => {
             timeoutController.abort(error);
           },
@@ -274,6 +275,7 @@ const runAroundToolHandlers = async (
     }
 
     await startPromise;
+    environment.deadline?.signal.throwIfAborted();
 
     // Output validation per §4.21 / AX001. Extracted to applyOutputValidation
     // to keep runAroundToolHandlers below the cognitive-complexity threshold.
@@ -341,11 +343,15 @@ const runAroundToolHandlers = async (
           `aroundTool handler for extension "${extensionName}" timed out after ${timeout}ms`
         ),
       {
+        deadline: environment.deadline,
         onTimeout: (error) => {
           timeoutController.abort(error);
         },
       }
     );
+    if (handlerResult === undefined) {
+      throw normalizeError(environment.signal?.reason);
+    }
 
     return await normalizeAroundToolResult(
       extensionName,
@@ -358,6 +364,9 @@ const runAroundToolHandlers = async (
       startBarrier
     );
   } catch (error: unknown) {
+    if (environment.deadline?.sample()) {
+      throw error;
+    }
     if (error instanceof ToolPauseSignalError) {
       throw new ToolPauseSignalError(error.approval, [
         ...nestedUpdates,
@@ -400,7 +409,7 @@ const stageSingleToolOutcome = async (
   if (outcome.approval !== undefined) {
     return {
       approval: outcome.approval,
-      completedStagedResults: await stageAndEmitResults(
+      stagedResults: await stageAndEmitResults(
         environment,
         outcome.approval.completedResults,
         orderIndex,
@@ -425,14 +434,9 @@ const stageSingleToolOutcome = async (
     executionClass,
     outcome.updates
   );
-  if (staged === undefined) {
-    return { ignored: true };
-  }
-  return {
-    result: staged.result,
-    resultHash: staged.hash,
-    updates: outcome.updates,
-  };
+  return staged === undefined
+    ? { stagedResults: [], updates: [] }
+    : { stagedResults: [staged], updates: outcome.updates };
 };
 
 /**
@@ -523,10 +527,6 @@ export const executeSingleTool = async (
         startBarrier
       );
 
-      if (environment.checkDeadline?.()) {
-        await settleToolStartIfNeeded(startState, startBarrier);
-        return { ignored: true };
-      }
       return await stageSingleToolOutcome(
         outcome,
         toolCall,
@@ -536,9 +536,9 @@ export const executeSingleTool = async (
         executionClass
       );
     } catch (error: unknown) {
-      if (environment.checkDeadline?.()) {
+      if (environment.deadline?.sample()) {
         await settleToolStartIfNeeded(startState, startBarrier);
-        return { ignored: true };
+        return { stagedResults: [], updates: [] };
       }
       if (error instanceof ToolBatchStagingError) {
         throw error;
@@ -546,7 +546,7 @@ export const executeSingleTool = async (
 
       if (error instanceof ToolPauseSignalError) {
         await settleToolStartIfNeeded(startState, startBarrier);
-        const completedStagedResults = await stageAndEmitResults(
+        const stagedResults = await stageAndEmitResults(
           environment,
           error.approval.completedResults,
           orderIndex,
@@ -556,7 +556,7 @@ export const executeSingleTool = async (
         );
         return {
           approval: error.approval,
-          completedStagedResults,
+          stagedResults,
           updates: error.updates,
         };
       }
@@ -590,13 +590,5 @@ export const executeSingleTool = async (
     startBarrier,
     executionClass
   );
-  if (staged === undefined) {
-    return { ignored: true };
-  }
-
-  return {
-    result: staged.result,
-    resultHash: staged.hash,
-    updates: [],
-  };
+  return { stagedResults: staged === undefined ? [] : [staged], updates: [] };
 };

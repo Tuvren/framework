@@ -29,6 +29,7 @@ import type {
 import type { TuvrenMessage } from "@tuvren/core/messages";
 
 import { runWithTimeout } from "./execution-timeouts.js";
+import type { TurnDeadline } from "./runtime-core-bounds.js";
 
 /**
  * A state patch returned by one extension's hook, keyed by extension name.
@@ -57,7 +58,7 @@ interface HookRunResult {
 }
 
 interface HookExecutionOptions {
-  checkDeadline?: () => RuntimeResolution | undefined;
+  deadline?: TurnDeadline;
   emit: (event: { data: unknown; name: string }) => void;
   extensions: TuvrenExtension[];
   iterationCount: number;
@@ -178,11 +179,11 @@ export const collectSystemPrompts = (
 
 const createTimedEmit =
   (
-    emit: (event: { data: unknown; name: string }) => void,
+    { emit, deadline }: HookExecutionOptions,
     timeoutSignal: AbortSignal
   ): ((event: { data: unknown; name: string }) => void) =>
   (event) => {
-    if (timeoutSignal.aborted) {
+    if (timeoutSignal.aborted || deadline?.sample()) {
       return;
     }
 
@@ -194,7 +195,7 @@ const createInterceptContext = (
   options: HookExecutionOptions,
   timeoutSignal: AbortSignal
 ): InterceptContext => ({
-  emit: createTimedEmit(options.emit, timeoutSignal),
+  emit: createTimedEmit(options, timeoutSignal),
   extensionState: cloneRecord(options.manifest.extensions[extension.name]),
   iterationCount: options.iterationCount,
   manifest: cloneValue(options.manifest),
@@ -353,6 +354,7 @@ const runInterceptHooks = async (
             `extension "${extension.name}" ${hookName} timed out after ${extension.timeout}ms`
           ),
         {
+          deadline: options.deadline,
           onTimeout: (error) => {
             timeoutController.abort(error);
           },
@@ -379,7 +381,7 @@ const runInterceptHooks = async (
       );
     }
 
-    if (!options.checkDeadline?.()) {
+    if (hookName === "afterTurn" || !options.deadline?.sample()) {
       await runHookAt(nextIndex + 1);
     }
   };
@@ -388,7 +390,10 @@ const runInterceptHooks = async (
 
   return {
     cePlan,
-    resolution: options.checkDeadline?.() ?? resolution,
+    resolution:
+      hookName === "afterTurn"
+        ? resolution
+        : (options.deadline?.sample() ?? resolution),
     updates,
   };
 };
@@ -459,7 +464,7 @@ export const runAfterIterationHooks = async (
       const result = await runWithTimeout(
         async () =>
           await handler.call(extension, {
-            emit: createTimedEmit(options.emit, timeoutController.signal),
+            emit: createTimedEmit(options, timeoutController.signal),
             extensionState: cloneRecord(
               options.manifest.extensions[extension.name]
             ),
@@ -482,6 +487,7 @@ export const runAfterIterationHooks = async (
             `extension "${extension.name}" afterIteration timed out after ${extension.timeout}ms`
           ),
         {
+          deadline: options.deadline,
           onTimeout: (error) => {
             timeoutController.abort(error);
           },
@@ -500,7 +506,7 @@ export const runAfterIterationHooks = async (
       );
     }
 
-    if (!options.checkDeadline?.()) {
+    if (!options.deadline?.sample()) {
       await runHookAt(nextIndex + 1);
     }
   };
@@ -508,7 +514,7 @@ export const runAfterIterationHooks = async (
   await runHookAt(0);
 
   return {
-    resolution: options.checkDeadline?.() ?? resolution,
+    resolution: options.deadline?.sample() ?? resolution,
     updates,
   };
 };

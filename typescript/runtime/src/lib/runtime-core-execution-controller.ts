@@ -562,7 +562,10 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
           const startMs = this.now();
 
           try {
-            const result = await executeRuntimeCoreRunnerCall(...args);
+            const result = await executeRuntimeCoreRunnerCall(
+              ...args,
+              loopState.deadline
+            );
             this.dependencies.telemetry.span({
               handle,
               kind: "model_call",
@@ -571,10 +574,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
               startMs,
               status: "ok",
             });
-            const interrupted = loopState.deadline?.resolution;
-            return interrupted === undefined
-              ? result
-              : { resolution: interrupted };
+            return result;
           } catch (error: unknown) {
             this.dependencies.telemetry.span({
               error,

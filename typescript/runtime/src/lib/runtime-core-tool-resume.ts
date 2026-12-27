@@ -222,7 +222,7 @@ const createToolBatchEnvironment = (
     activeAgent: loopState.activeConfig.name,
     branchId: handle.request.branchId,
     capabilityPolicyEngine: policyEngine ?? undefined,
-    checkDeadline: loopState.deadline?.sample,
+    deadline: loopState.deadline,
     extensions: loopState.activeConfig.extensions ?? [],
     iterationCount,
     manifest,
@@ -462,7 +462,7 @@ export const resumePausedToolExecution = async (
   const latestHeadState = await host.loadHeadState(handle.request.branchId);
   const checkpointedPause = resolution.type === "pause";
   const afterIteration = await runAfterIterationHooks({
-    checkDeadline: loopState.deadline?.sample,
+    deadline: loopState.deadline,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },

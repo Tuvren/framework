@@ -714,7 +714,9 @@ class RuntimeCore implements TuvrenRuntime {
     const state = this.getBoundsTurnState(handle);
     const limit = this.options.bounds.maxWallClockMs;
     const remaining = () => state.deadlineMs - this.options.now();
+    const expiry = new AbortController();
     const deadline: TurnDeadline = {
+      signal: expiry.signal,
       disarm: () => this.disarmWallClockBound(handle),
       sample: () => {
         if (
@@ -722,10 +724,18 @@ class RuntimeCore implements TuvrenRuntime {
           !deadline.resolution &&
           remaining() <= 0
         ) {
-          handle.abortWithError(
-            createBoundExceededError("maxWallClockMs", limit, limit)
+          const error = createBoundExceededError(
+            "maxWallClockMs",
+            limit,
+            limit
           );
-          deadline.resolution = createCancelledResolution(handle);
+          deadline.resolution = createCancelledResolution(handle) ?? {
+            error,
+            fatality: "hard",
+            type: "fail",
+          };
+          expiry.abort(error);
+          handle.abortWithError(error);
         }
         return deadline.resolution;
       },

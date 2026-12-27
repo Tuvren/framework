@@ -106,7 +106,7 @@ const runSequentialToolBatch = async (
   const pendingToolCalls: PendingToolCall[] = [];
   const updates: ExtensionStateUpdate[] = [];
   const runCallAtIndex = async (index: number): Promise<void> => {
-    if (index >= totalCalls) {
+    if (index >= totalCalls || environment.deadline?.sample()) {
       return;
     }
     const resolved = await resolveStep(index);
@@ -139,21 +139,14 @@ const runSequentialToolBatch = async (
       environment,
       createToolStartBarrier(1)
     );
-    if ("ignored" in outcome) {
-      return;
-    }
+    orderedResults[index].push(...outcome.stagedResults);
     updates.push(...outcome.updates);
 
     if (outcome.approval !== undefined) {
       pendingToolCalls.push(...outcome.approval.toolCalls);
-      orderedResults[index].push(...outcome.completedStagedResults);
       return;
     }
 
-    orderedResults[index].push({
-      hash: outcome.resultHash,
-      result: outcome.result,
-    });
     await runCallAtIndex(index + 1);
   };
 
@@ -272,7 +265,10 @@ const executeConcurrentToolCalls = async (
   );
   const outcomes: SingleToolOutcome[] = [];
   const executeWaveAtIndex = async (index: number): Promise<void> => {
-    if (index >= executable.length) {
+    if (
+      index >= executable.length ||
+      (index > 0 && environment.deadline?.sample())
+    ) {
       return;
     }
     const wave = executable.slice(
@@ -365,9 +361,6 @@ const runParallelToolBatch = async (
         );
 
   for (const [outcomeIndex, outcome] of executableOutcomes.entries()) {
-    if ("ignored" in outcome) {
-      continue;
-    }
     updates.push(...outcome.updates);
     const resultIndex = executable[outcomeIndex]?.index;
 
@@ -377,14 +370,8 @@ const runParallelToolBatch = async (
 
     if (outcome.approval !== undefined) {
       pendingToolCalls.push(...outcome.approval.toolCalls);
-      orderedResults[resultIndex].push(...outcome.completedStagedResults);
-      continue;
     }
-
-    orderedResults[resultIndex].push({
-      hash: outcome.resultHash,
-      result: outcome.result,
-    });
+    orderedResults[resultIndex].push(...outcome.stagedResults);
   }
 
   return buildToolBatchOutcome(orderedResults, pendingToolCalls, updates);

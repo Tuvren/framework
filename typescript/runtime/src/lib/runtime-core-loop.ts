@@ -342,7 +342,7 @@ const prepareIterationState = async (
   });
 
   const beforeIteration = await runBeforeIterationHooks({
-    checkDeadline: loopState.deadline?.sample,
+    deadline: loopState.deadline,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },

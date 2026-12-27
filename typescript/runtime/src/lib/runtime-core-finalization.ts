@@ -359,6 +359,7 @@ export const completeExecution = async (
   if (enteredIterationLoop) {
     const headState = await host.loadHeadState(handle.request.branchId);
     const afterTurn = await runAfterTurnHooks({
+      deadline: loopState.deadline,
       emit: (event) => {
         host.publishCustomEvent(handle, event, loopState);
       },

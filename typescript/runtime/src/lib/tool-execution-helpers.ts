@@ -37,7 +37,7 @@ import { assertApprovalRequest } from "@tuvren/core/tools";
 import { buildToolAttribution } from "./capability-attribution.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import { deriveIdempotencyKey } from "./idempotency-identity.js";
-import { getBoundExceededDetails } from "./runtime-core-bounds.js";
+import { isDeadlineAbort } from "./runtime-core-bounds.js";
 import { cloneSnapshotPreservingFunctions } from "./runtime-core-shared.js";
 import type {
   ExecutableToolCall,
@@ -100,16 +100,13 @@ export const createBatchScopedEnvironment = (
     environment.signal === undefined
       ? batchSignal
       : AbortSignal.any([environment.signal, batchSignal]);
-  const canFinishStagedResult = () =>
-    !batchSignal.aborted &&
-    getBoundExceededDetails(environment.signal?.reason)?.bound ===
-      "maxWallClockMs";
-  const throwIfAborted = () => {
-    if (!fenceSignal.aborted) {
-      return;
+  const authorityLost = () =>
+    batchSignal.aborted ||
+    (environment.signal?.aborted && !isDeadlineAbort(environment.deadline));
+  const assertAuthority = () => {
+    if (authorityLost()) {
+      throw normalizeError(fenceSignal.reason);
     }
-
-    throw normalizeError(fenceSignal.reason);
   };
 
   return {
@@ -122,10 +119,7 @@ export const createBatchScopedEnvironment = (
       environment.publishCustom(event);
     },
     publishEvent(event) {
-      if (
-        fenceSignal.aborted &&
-        !(event.type === "tool.result" && canFinishStagedResult())
-      ) {
+      if (authorityLost()) {
         return;
       }
 
@@ -140,17 +134,29 @@ export const createBatchScopedEnvironment = (
     },
     signal: fenceSignal,
     async stageResult(result, orderIndex, updates = []) {
-      // Commit-under-valid-authority gate (ADR-0052: a result becomes durable
-      // state only through a commit performed while the run still holds write
-      // authority). The fence signal aborts on lease loss, cancellation, or the
-      // wall-clock deadline, so a result produced after authority is lost is not
-      // committed to history under the dead owner. (KRT-BG004)
-      throwIfAborted();
+      assertAuthority();
       const hash = await environment.stageResult(result, orderIndex, updates);
-      if (!canFinishStagedResult()) {
-        throwIfAborted();
-      }
+      assertAuthority();
       return hash;
+    },
+  };
+};
+
+const toolEventCallbacks = (
+  environment: ToolBatchEnvironment,
+  signal: AbortSignal | undefined
+) => {
+  const closed = () => signal?.aborted || environment.deadline?.sample();
+  return {
+    emit: (event: { data: unknown; name: string }) => {
+      if (!closed()) {
+        environment.publishCustom(event);
+      }
+    },
+    forward: (event: TuvrenStreamEvent, source: EventSource) => {
+      if (!closed()) {
+        environment.publishEvent({ ...event, source });
+      }
     },
   };
 };
@@ -178,23 +184,7 @@ export const createToolExecutionContext = (
   timeoutSignal: AbortSignal | undefined
 ): ToolExecutionContext => ({
   callId: toolCall.callId,
-  emit: (event: { data: unknown; name: string }) => {
-    if (timeoutSignal?.aborted === true) {
-      return;
-    }
-
-    environment.publishCustom(event);
-  },
-  forward: (event: TuvrenStreamEvent, source: EventSource) => {
-    if (timeoutSignal?.aborted === true) {
-      return;
-    }
-
-    environment.publishEvent({
-      ...event,
-      source,
-    });
-  },
+  ...toolEventCallbacks(environment, timeoutSignal),
   idempotencyKey: deriveIdempotencyKey(environment.turnId, toolCall.callId),
   metadata:
     tool.metadata === undefined
@@ -242,24 +232,8 @@ export const createAroundToolContext = (
 ): AroundToolContext => ({
   approvalDecision: toolCall.approvalDecision,
   callId: toolCall.toolCall.callId,
-  emit: (event: { data: unknown; name: string }) => {
-    if (timeoutSignal?.aborted === true) {
-      return;
-    }
-
-    environment.publishCustom(event);
-  },
+  ...toolEventCallbacks(environment, timeoutSignal),
   extensionState: cloneRecord(environment.manifest.extensions[extensionName]),
-  forward: (event: TuvrenStreamEvent, source: EventSource) => {
-    if (timeoutSignal?.aborted === true) {
-      return;
-    }
-
-    environment.publishEvent({
-      ...event,
-      source,
-    });
-  },
   input: cloneValue(toolCall.input),
   iterationCount: environment.iterationCount,
   manifest: cloneValue(environment.manifest),
@@ -327,14 +301,16 @@ export const emitToolStartIfNeeded = async (
 
   toolStartState.emitted = true;
   toolStartState.settled = true;
-  environment.publishEvent({
-    attribution: buildToolAttribution(toolCall.tool),
-    callId: toolCall.toolCall.callId,
-    input: toolCall.input,
-    name: toolCall.tool.name,
-    timestamp: environment.now(),
-    type: "tool.start",
-  });
+  if (!environment.deadline?.resolution) {
+    environment.publishEvent({
+      attribution: buildToolAttribution(toolCall.tool),
+      callId: toolCall.toolCall.callId,
+      input: toolCall.input,
+      name: toolCall.tool.name,
+      timestamp: environment.now(),
+      type: "tool.start",
+    });
+  }
   startBarrier.markSettled();
   toolStartState.releaseTurn();
 };

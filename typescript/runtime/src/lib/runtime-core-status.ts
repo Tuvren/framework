@@ -112,16 +112,16 @@ export interface RuntimeCoreStatusHost {
  * terminates abnormally.
  */
 export const failActiveRunIfNeeded = async (
-  host: RuntimeCoreStatusHost,
+  host: Pick<RuntimeCoreStatusHost, "completeTrackedRun">,
   handle: RuntimeExecutionHandle
-): Promise<void> => {
+): Promise<{ turnNodeHash?: HashString }> => {
   const activeRunId = handle.takeActiveRunId();
 
   if (activeRunId === undefined) {
-    return;
+    return {};
   }
 
-  await host.completeTrackedRun(handle, activeRunId, "failed");
+  return await host.completeTrackedRun(handle, activeRunId, "failed");
 };
 
 /**

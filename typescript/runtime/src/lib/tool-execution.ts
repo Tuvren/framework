@@ -24,7 +24,6 @@ import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import type {
   CapabilityPolicyContextInputs,
   ContextManifest,
-  RuntimeResolution,
   SanitizeToolResultHook,
 } from "@tuvren/core/execution";
 import type { TuvrenExtension } from "@tuvren/core/extensions";
@@ -37,7 +36,9 @@ import type {
   TuvrenToolDefinition,
 } from "@tuvren/core/tools";
 
+import { awaitBeforeDeadline } from "./execution-timeouts.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
+import type { TurnDeadline } from "./runtime-core-bounds.js";
 import type { ServerRateLimiter } from "./server-rate-limiter.js";
 import { runToolBatch } from "./tool-execution-batch.js";
 import {
@@ -70,7 +71,7 @@ export interface ToolBatchEnvironment {
    * being executed. When absent, all invocations are admitted (default).
    */
   capabilityPolicyEngine?: CapabilityPolicyEngine;
-  checkDeadline?: () => RuntimeResolution | undefined;
+  deadline?: TurnDeadline;
   /**
    * Extensions whose `aroundTool` handlers wrap tool execution (framework
    * spec §6.6/§9) and whose returned state updates are collected into
@@ -316,34 +317,12 @@ export interface ToolStartBarrier {
  */
 export type ToolExecutionMode = "parallel" | "sequential";
 
-/**
- * Expired calls are ignored. Otherwise a call yields a completed result with its
- * durable hash, or a pause carrying an `ApprovalRequest` plus the hashes of
- * sibling results that completed (and were staged) before the pause. Both
- * arms carry the extension state updates collected from the `aroundTool`
- * chain.
- */
-export type SingleToolOutcome =
-  | { ignored: true }
-  | {
-      approval?: never;
-      resultHash: HashString;
-      result: ToolResultPart;
-      updates: ExtensionStateUpdate[];
-    }
-  | {
-      approval: ApprovalRequest;
-      /**
-       * The staged (sanitized, ADR-0064) forms of the sibling results that
-       * completed before the pause, paired with their durable hashes. Carried
-       * as pairs — not bare hashes — so downstream in-memory consumers see
-       * exactly what was durably staged, never the pre-sanitization parts
-       * still reachable via `approval.completedResults`.
-       */
-      completedStagedResults: StagedToolResult[];
-      result?: never;
-      updates: ExtensionStateUpdate[];
-    };
+/** Only admitted, sanitized results and their hashes enter the checkpoint. */
+export interface SingleToolOutcome {
+  approval?: ApprovalRequest;
+  stagedResults: StagedToolResult[];
+  updates: ExtensionStateUpdate[];
+}
 
 /**
  * Pre-staging outcome of the `aroundTool` chain for one call: a result or an
@@ -398,12 +377,13 @@ export const executeToolBatch = async (
   environment: ToolBatchEnvironment,
   mode: ToolExecutionMode
 ): Promise<ToolBatchOutcome> =>
-  await runToolBatch(
-    toolCalls.length,
-    environment,
-    mode,
-    async (index) =>
-      await resolveExecutableToolCall(toolCalls[index], environment)
+  await runToolBatch(toolCalls.length, environment, mode, async (index) =>
+    environment.deadline?.sample()
+      ? undefined
+      : await awaitBeforeDeadline(
+          resolveExecutableToolCall(toolCalls[index], environment),
+          environment.deadline
+        )
   );
 
 /**

@@ -691,9 +691,15 @@ describe("framework-runtime-core", () => {
     ["resumed parallel", "parallel", true, false],
     ["fresh sequential", "sequential", false, false],
     ["parallel with a finished sibling", "parallel", false, true],
+    ["reverse fresh", "parallel", false, true],
+    ["reverse resumed", "parallel", true, true],
+    ["mixed approval", "parallel", true, true],
   ] as const)(
     "expiry while sanitizing preserves staged results: %s",
-    async (_scenario, toolExecutionMode, approval, hasFinishedSibling) => {
+    async (scenario, toolExecutionMode, approval, hasFinishedSibling) => {
+      const reverse = scenario.startsWith("reverse");
+      const mixed = scenario === "mixed approval";
+      const first = reverse ? "b" : "a";
       let clock = 0;
       const gate: PromiseWithResolvers<void> = Promise.withResolvers();
       const calls = assistantToolCalls([
@@ -745,17 +751,18 @@ describe("framework-runtime-core", () => {
           maxParallelToolCalls: 3,
           name: "agent",
           sanitizeToolResult(result) {
-            if (result.callId === (hasFinishedSibling ? "c" : "b")) {
+            if (result.callId === (hasFinishedSibling && !mixed ? "c" : "b")) {
               clock = 1001;
             }
             return { ...result, output: `sanitized ${result.callId}` };
           },
           tools: [
             {
-              approval,
+              approval: (_input, { callId }) =>
+                approval && !(mixed && callId === "c"),
               description: "work",
               async execute(_input, { callId }) {
-                if (hasFinishedSibling && callId !== "a") {
+                if (hasFinishedSibling && !mixed && callId !== first) {
                   await gate.promise;
                 }
                 return callId;
@@ -769,20 +776,21 @@ describe("framework-runtime-core", () => {
         threadId,
       });
       let active = handle;
+      const events: TuvrenStreamEvent[] = [];
       if (approval) {
-        await collectEvents(handle.events());
+        events.push(...(await collectEvents(handle.events())));
         expect(handle.status().phase).toBe("paused");
         active = handle.resolveApproval({
           decisions: [
             { callId: "a", type: "approve" },
             { callId: "b", type: "approve" },
+            ...(reverse ? [{ callId: "c", type: "approve" as const }] : []),
           ],
         });
       }
-      const events: TuvrenStreamEvent[] = [];
       for await (const event of active.events()) {
         events.push(event);
-        if (event.type === "tool.result" && event.callId === "a") {
+        if (event.type === "tool.result" && event.callId === first) {
           gate.resolve();
         }
       }
@@ -793,13 +801,13 @@ describe("framework-runtime-core", () => {
         },
         status: "failed",
       });
-      const expected = (hasFinishedSibling ? ["a", "b"] : ["a"]).map(
-        (callId) => ({
-          callId,
-          name: "work",
-          output: `sanitized ${callId}`,
-        })
-      );
+      const expected = (
+        hasFinishedSibling ? ["a", mixed ? "c" : "b"] : ["a"]
+      ).map((callId) => ({
+        callId,
+        name: "work",
+        output: `sanitized ${callId}`,
+      }));
       const toolResults = expected.map((result) => ({
         ...result,
         type: "tool_result" as const,
@@ -827,7 +835,7 @@ describe("framework-runtime-core", () => {
       const history = await checkHistory(2 + expected.length);
       expect(
         events.filter((event) => event.type === "tool.result")
-      ).toMatchObject(expected);
+      ).toMatchObject(reverse || mixed ? expected.toReversed() : expected);
       expect(hooks).toMatchObject([{ ...history, toolResults }]);
       const next = runtime.executeTurn({
         branchId,

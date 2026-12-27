@@ -22,11 +22,8 @@
  * above the runner's `LoopPolicy` so a misbehaving or adversarial runner cannot
  * raise or disable a bound.
  *
- * Model or tool work whose completion arrives after the framework has stopped
- * awaiting it at a bounded abort reaches the `"ignored"` `InvocationLifecycleState`
- * (forward-declared in Epic BA): the late result is discarded by the terminal
- * settle guard and cannot reopen or mutate the bounded turn. See
- * `RuntimeExecutionHandle.settleResult`.
+ * A turn deadline stops admission of external work, not the kernel writes
+ * needed to checkpoint results already admitted and finalize the turn.
  */
 
 import { TuvrenRuntimeError } from "@tuvren/core";
@@ -43,7 +40,13 @@ export interface TurnDeadline {
   disarm: () => void;
   resolution?: RuntimeResolution;
   sample: () => RuntimeResolution | undefined;
+  readonly signal: AbortSignal;
 }
+
+/** A prior cancellation or lease loss keeps its own authority semantics. */
+export const isDeadlineAbort = (deadline?: TurnDeadline): boolean =>
+  deadline?.resolution?.type === "fail" &&
+  deadline.resolution.error === deadline.signal.reason;
 
 /** Fully-resolved bounds with every field present (defaults applied). */
 export interface ResolvedExecutionBounds {

@@ -29,6 +29,7 @@ import type {
 import { TUVREN_SANDBOX_ENDPOINT_ID_PREFIX } from "./binding-resolver.js";
 import { buildCapabilityMetadataFromTools } from "./capability-policy-engine.js";
 import { updateContextManifest } from "./context-manifest.js";
+import { awaitBeforeDeadline } from "./execution-timeouts.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import {
   projectContextEngineeringHelpersForRunner,
@@ -181,7 +182,7 @@ export const createToolBatchEnvironment = (
     activeAgent: loopState.activeConfig.name,
     branchId: handle.request.branchId,
     capabilityPolicyEngine: policyEngine ?? undefined,
-    checkDeadline: loopState.deadline?.sample,
+    deadline: loopState.deadline,
     extensions: loopState.activeConfig.extensions ?? [],
     iterationCount,
     manifest,
@@ -302,13 +303,17 @@ export const createRunnerHandoffContextPlan = (
  */
 export const executeRunner = async (
   runner: RuntimeRunner,
-  context: RunnerExecutionContext
+  context: RunnerExecutionContext,
+  deadline?: LoopState["deadline"]
 ): Promise<
   | Awaited<ReturnType<RuntimeRunner["execute"]>>
   | { resolution: RuntimeResolution }
 > => {
   try {
-    const result = await runner.execute(context);
+    const result = await awaitBeforeDeadline(runner.execute(context), deadline);
+    if (deadline?.resolution !== undefined) {
+      return { resolution: deadline.resolution };
+    }
     assertRunnerExecutionResult(result, "runnerResult");
     return result;
   } catch (error: unknown) {

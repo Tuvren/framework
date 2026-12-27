@@ -339,7 +339,7 @@ export const prepareFreshExecutionStart = async (
   }
 
   const beforeTurn = await runBeforeTurnHooks({
-    checkDeadline: loopState.deadline?.sample,
+    deadline: loopState.deadline,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },

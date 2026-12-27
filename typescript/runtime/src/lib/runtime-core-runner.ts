@@ -36,6 +36,7 @@ import type { ToolRegistry } from "@tuvren/core/tools";
 import { isClientEndpointTool } from "./binding-resolver.js";
 import { buildCapabilityMetadataFromTools } from "./capability-policy-engine.js";
 import { runAfterIterationHooks } from "./extension-runtime.js";
+import { isDeadlineAbort } from "./runtime-core-bounds.js";
 import { projectMessagesForRunner } from "./runtime-core-context.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
@@ -296,6 +297,9 @@ export const createRunnerExecutionContext = (
     messages: createFrozenSnapshot(runnerMessages),
     runtime: {
       emit: (event) => {
+        if (loopState.deadline?.sample()) {
+          return;
+        }
         let clonedEvent: TuvrenStreamEvent;
 
         try {
@@ -480,8 +484,8 @@ export const applyRequestedToolBatchIfNeeded = async (
 /**
  * Commits the durable artifacts for a finished iteration: stages the
  * manifest, stages a paused runtime status when the resolution is a pause,
- * creates the next iteration tree (skipped for hard failures, which must not
- * advance the branch), and completes the tracked run.
+ * creates the next iteration tree (including admitted progress on wall-clock
+ * expiry), and completes the tracked run.
  *
  * @returns The committed turn node hash, or `undefined` when the run did not
  * advance the branch.
@@ -522,7 +526,9 @@ export const completeIterationArtifacts = async (
     resolution.type === "pause" ? interruptedToolBatch : undefined
   );
   const nextTreeHash =
-    resolution.type === "fail" && resolution.fatality === "hard"
+    resolution.type === "fail" &&
+    resolution.fatality === "hard" &&
+    !(isDeadlineAbort(loopState.deadline) && appendedMessageHashes.length > 0)
       ? undefined
       : await host.createIterationTree(
           schemaId,
@@ -568,7 +574,7 @@ export const applyAfterIterationResolution = async (
   manifest: ContextManifest
 ): Promise<RuntimeResolution> => {
   const afterIteration = await runAfterIterationHooks({
-    checkDeadline: loopState.deadline?.sample,
+    deadline: loopState.deadline,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },
