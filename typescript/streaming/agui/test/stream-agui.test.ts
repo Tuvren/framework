@@ -25,7 +25,15 @@ import {
   teeTuvrenStreamEvents,
 } from "@tuvren/stream-core";
 
+import { testAdapterClaims } from "../../core/test/adapter-claims.ts";
 import { toAgUiEvents } from "../src/index.ts";
+
+testAdapterClaims({
+  adapt: (branch) => toAgUiEvents(branch),
+  first: { runId: "turn", type: EventType.RUN_STARTED },
+  name: "toAgUiEvents",
+  tee: teeTuvrenStreamEvents,
+});
 
 const readErrorCode = (error: unknown): unknown => {
   if (typeof error !== "object" || error === null || !("code" in error)) {

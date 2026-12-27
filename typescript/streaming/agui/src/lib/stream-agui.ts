@@ -132,14 +132,45 @@ const throwUnreachableEvent = (event: never): never => {
   );
 };
 
-/** Wraps an already-obtained iterator as a single-use `AsyncIterable` that always returns the same iterator. */
-const createIteratorIterable = <T>(
-  iterator: AsyncIterator<T>
-): AsyncIterable<T> => ({
-  [Symbol.asyncIterator](): AsyncIterator<T> {
-    return iterator;
-  },
-});
+/** Before the first next(), the generator's for-await loop cannot close its input. */
+const projectClaimed = <T, U>(
+  input: AsyncIterator<T>,
+  project: (events: AsyncIterable<T>) => AsyncGenerator<U, unknown>
+): AsyncIterableIterator<U> => {
+  const output = project({ [Symbol.asyncIterator]: () => input });
+  let unread = true;
+  const release = async (value: unknown): Promise<unknown> => {
+    unread = false;
+    try {
+      return await value;
+    } finally {
+      await input.return?.();
+    }
+  };
+
+  return {
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    async next() {
+      unread = false;
+      return await output.next();
+    },
+    async return(value?: unknown) {
+      // The native generator queues subsequent requests behind the cleanup promise.
+      return await output.return(unread ? release(value) : value);
+    },
+    async throw(reason?: unknown) {
+      if (!unread) {
+        return await output.throw(reason);
+      }
+      const closing = output.return(release(undefined));
+      const thrown = output.throw(reason);
+      await Promise.allSettled([closing]);
+      return await thrown;
+    },
+  };
+};
 
 /**
  * @throws {TuvrenRuntimeError} With code `invalid_stream_adapter_state` when
@@ -356,7 +387,7 @@ const flushPendingAgUiSubstreams = (
 const toAgUiEventsSubscribed = async function* toAgUiEventsSubscribed(
   events: AsyncIterable<TuvrenStreamEvent>,
   options?: StreamAdapterOptions
-): AsyncIterable<AGUIEvent> {
+): AsyncGenerator<AGUIEvent> {
   const reportWarning = createStreamAdapterWarningReporter(options);
   const reasoningStates = new Map<string, PendingReasoningState>();
   const textStates = new Map<string, PendingTextState>();
@@ -884,7 +915,6 @@ export const toAgUiEvents = (
 ): AsyncIterable<AGUIEvent> =>
   // Claim tee-backed sources immediately so sibling adapter branches can still
   // subscribe before any one consumer starts pulling the shared source stream.
-  toAgUiEventsSubscribed(
-    createIteratorIterable(events[Symbol.asyncIterator]()),
-    options
+  projectClaimed(events[Symbol.asyncIterator](), (claimed) =>
+    toAgUiEventsSubscribed(claimed, options)
   );

@@ -40,14 +40,45 @@ export interface TuvrenSseFrame {
   retry?: number;
 }
 
-/** Wraps an already-obtained iterator as a single-use `AsyncIterable` that always returns the same iterator. */
-const createIteratorIterable = <T>(
-  iterator: AsyncIterator<T>
-): AsyncIterable<T> => ({
-  [Symbol.asyncIterator](): AsyncIterator<T> {
-    return iterator;
-  },
-});
+/** Before the first next(), the generator's for-await loop cannot close its input. */
+const projectClaimed = <T, U>(
+  input: AsyncIterator<T>,
+  project: (events: AsyncIterable<T>) => AsyncGenerator<U, unknown>
+): AsyncIterableIterator<U> => {
+  const output = project({ [Symbol.asyncIterator]: () => input });
+  let unread = true;
+  const release = async (value: unknown): Promise<unknown> => {
+    unread = false;
+    try {
+      return await value;
+    } finally {
+      await input.return?.();
+    }
+  };
+
+  return {
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    async next() {
+      unread = false;
+      return await output.next();
+    },
+    async return(value?: unknown) {
+      // The native generator queues subsequent requests behind the cleanup promise.
+      return await output.return(unread ? release(value) : value);
+    },
+    async throw(reason?: unknown) {
+      if (!unread) {
+        return await output.throw(reason);
+      }
+      const closing = output.return(release(undefined));
+      const thrown = output.throw(reason);
+      await Promise.allSettled([closing]);
+      return await thrown;
+    },
+  };
+};
 
 /** Replaces embedded line breaks in an `event`/`id` field value with spaces, since SSE fields are single-line. */
 const sanitizeSseField = (value: string): string =>
@@ -111,7 +142,7 @@ const toResumableSseFramesSubscribed =
   async function* toResumableSseFramesSubscribed(
     sequencedEvents: AsyncIterable<SequencedTuvrenStreamEvent>,
     options?: StreamAdapterOptions
-  ): AsyncIterable<TuvrenSseFrame> {
+  ): AsyncGenerator<TuvrenSseFrame> {
     const reportWarning = createStreamAdapterWarningReporter(options);
 
     for await (const sequenced of sequencedEvents) {
@@ -139,7 +170,7 @@ const toResumableSseFramesSubscribed =
 const toSseFramesSubscribed = async function* toSseFramesSubscribed(
   events: AsyncIterable<TuvrenStreamEvent>,
   options?: StreamAdapterOptions
-): AsyncIterable<TuvrenSseFrame> {
+): AsyncGenerator<TuvrenSseFrame> {
   const reportWarning = createStreamAdapterWarningReporter(options);
 
   for await (const event of events) {
@@ -184,9 +215,8 @@ export const toSseFrames = (
 ): AsyncIterable<TuvrenSseFrame> =>
   // Claim tee-backed sources immediately so sibling adapter branches can still
   // subscribe before any one consumer starts pulling the shared source stream.
-  toSseFramesSubscribed(
-    createIteratorIterable(events[Symbol.asyncIterator]()),
-    options
+  projectClaimed(events[Symbol.asyncIterator](), (claimed) =>
+    toSseFramesSubscribed(claimed, options)
   );
 
 /* oxlint-disable jsdoc/check-tag-names -- Preserve the established @experimental API stability marker. */
@@ -212,9 +242,8 @@ export const toResumableSseFrames = (
 ): AsyncIterable<TuvrenSseFrame> =>
   // Claim tee-backed sources immediately so sibling adapter branches can still
   // subscribe before any one consumer starts pulling the shared source stream.
-  toResumableSseFramesSubscribed(
-    createIteratorIterable(sequencedEvents[Symbol.asyncIterator]()),
-    options
+  projectClaimed(sequencedEvents[Symbol.asyncIterator](), (claimed) =>
+    toResumableSseFramesSubscribed(claimed, options)
   );
 /* oxlint-enable jsdoc/check-tag-names */
 

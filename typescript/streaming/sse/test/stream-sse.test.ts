@@ -27,6 +27,7 @@ import {
   teeTuvrenStreamEvents,
 } from "@tuvren/stream-core";
 
+import { testAdapterClaims } from "../../core/test/adapter-claims.ts";
 import {
   decodeSseStream,
   toResumableSseFrames,
@@ -34,6 +35,22 @@ import {
   toSseResponse,
 } from "../src/index.ts";
 import type { TuvrenSseFrame } from "../src/index.ts";
+
+testAdapterClaims({
+  adapt: (branch) => toSseFrames(branch),
+  first: { event: "turn.start" },
+  name: "toSseFrames",
+  tee: teeTuvrenStreamEvents,
+});
+
+const cursor: unknown = expect.any(String);
+testAdapterClaims({
+  adapt: (branch, observe) =>
+    toResumableSseFrames(observe(createSequencedTuvrenStreamEvents(branch))),
+  first: { event: "turn.start", id: cursor },
+  name: "sequencer + toResumableSseFrames",
+  tee: teeTuvrenStreamEvents,
+});
 
 const collectStreamValues = async <T>(
   values: AsyncIterable<T>

@@ -104,14 +104,45 @@ const base64UrlDecode = (token: string): string => {
   return Buffer.from(token, "base64url").toString("utf-8");
 };
 
-/** Wraps an already-claimed iterator as a single-use `AsyncIterable`, so `for await` drives (and cleans up) that exact iterator. */
-const createIteratorIterable = <T>(
-  iterator: AsyncIterator<T>
-): AsyncIterable<T> => ({
-  [Symbol.asyncIterator](): AsyncIterator<T> {
-    return iterator;
-  },
-});
+/** Before the first next(), the generator's for-await loop cannot close its input. */
+const projectClaimed = <T, U>(
+  input: AsyncIterator<T>,
+  project: (events: AsyncIterable<T>) => AsyncGenerator<U, unknown>
+): AsyncIterableIterator<U> => {
+  const output = project({ [Symbol.asyncIterator]: () => input });
+  let unread = true;
+  const release = async (value: unknown): Promise<unknown> => {
+    unread = false;
+    try {
+      return await value;
+    } finally {
+      await input.return?.();
+    }
+  };
+
+  return {
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    async next() {
+      unread = false;
+      return await output.next();
+    },
+    async return(value?: unknown) {
+      // The native generator queues subsequent requests behind the cleanup promise.
+      return await output.return(unread ? release(value) : value);
+    },
+    async throw(reason?: unknown) {
+      if (!unread) {
+        return await output.throw(reason);
+      }
+      const closing = output.return(release(undefined));
+      const thrown = output.throw(reason);
+      await Promise.allSettled([closing]);
+      return await thrown;
+    },
+  };
+};
 
 /* oxlint-disable jsdoc/check-tag-names -- Preserve the established @experimental API stability marker. */
 /**
@@ -221,7 +252,9 @@ export const createSequencedTuvrenStreamEvents = (
   // tee branch) observe the subscription before any awaiting begins.
   const sourceIterator = events[Symbol.asyncIterator]();
 
-  return (async function* createSequencedStream() {
+  const createSequencedStream = async function* createSequencedStream(
+    claimed: AsyncIterable<TuvrenStreamEvent>
+  ) {
     let turnId: string | undefined;
     let turnNodeHash: string | undefined;
     let sequence = 0;
@@ -230,7 +263,7 @@ export const createSequencedTuvrenStreamEvents = (
     // (consumer break/throw/return) to `sourceIterator.return()`, releasing
     // upstream resources such as a tee branch — the disconnect scenario this
     // module exists to serve.
-    for await (const event of createIteratorIterable(sourceIterator)) {
+    for await (const event of claimed) {
       if (event.type === "turn.start") {
         ({ turnId } = event);
         turnNodeHash = undefined;
@@ -269,7 +302,9 @@ export const createSequencedTuvrenStreamEvents = (
 
       sequence += 1;
     }
-  })();
+  };
+
+  return projectClaimed(sourceIterator, createSequencedStream);
 };
 /* oxlint-enable jsdoc/check-tag-names */
 

@@ -31,6 +31,14 @@ import type {
   SequencedTuvrenStreamEvent,
   StreamAdapterWarning,
 } from "../src/index.ts";
+import { testAdapterClaims } from "./adapter-claims.ts";
+
+testAdapterClaims({
+  adapt: (branch) => createSequencedTuvrenStreamEvents(branch),
+  first: { event: { type: "turn.start" }, sequence: 0, turnId: "turn" },
+  name: "createSequencedTuvrenStreamEvents",
+  tee: teeTuvrenStreamEvents,
+});
 
 const HASH_ONE = "1".repeat(64);
 const HASH_EARLY = "e".repeat(64);

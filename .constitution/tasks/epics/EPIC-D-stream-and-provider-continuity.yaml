@@ -60,7 +60,7 @@ tickets:
       evidence: "Claim both tee branches before the first pull, adapting one with toSseFrames, toAgUiEvents, createSequencedTuvrenStreamEvents or the sequencer followed by toResumableSseFrames. Return the adapter unread without starting the source, read two events from its sibling without touching the adapter again, then return the sibling while more data remains. The adapter releases its input once and the source closes exactly once, only after the sibling leaves. Repeat after consumption starts and with repeated returns, checking that source errors still surface. As a control, leave the adapter unstarted but open while its sibling pulls: it retains the first event for projection and backpressures the next pull rather than subscribing late."
     flows: ["flow-reference-host-proves-sdk", "flow-stream-resume-and-ws-transport"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-D003
     title: "Keep remote sessions reattachable after WebSocket send failures"
     type: Chore
