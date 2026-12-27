@@ -38,6 +38,10 @@ verification_commands:
     command: bun run verify
     exists: true
   - name: other
+    label: Full release gate with compact output (same work and logs, ordered step results instead of the default full replay)
+    command: "bun run verify --compact"
+    exists: true
+  - name: other
     label: Semantic conformance lanes
     command: bun run conformance
     exists: true
@@ -854,7 +858,9 @@ Authority readers remain parallel and read-only, except for the machine-authorit
 
 Seven artifact generators use Oxfmt: six TypeSpec targets (`core`, `providers`, `runners`, `tools`, `host`, and `streaming`) and the telemetry generator. Compatibility evidence refresh is a separate writer. Every target retains all pre-Oxfmt inputs and adds `oxfmt.config.ts` and `package.json` to its inputs. Kernel plan `--format-only` must preserve the parsed plan, and normal generation must refuse to overwrite promoted checks.
 
-The exported, import-safe `writeApiSnapshot` helper operates on an explicit snapshot path. Its regression test copies the complete checked-in snapshot, preserves its three ledger entries, appends a fourth entry, preserves every other parsed field, and leaves the repository snapshot unchanged. At commit `6ab5e36`, that snapshot has SHA-256 `86bf4487413e99f6c00d5496bdcec6be1d824cc2954abe48ec7a2a6f7b2e3ea1`, 113,895 bytes, 14 entrypoints, and 404 exports. An unchanged public surface keeps `api-freeze --update` as a no-op; don't delete or rebaseline history to force a write. When an actual public package changes, run its direct API-freeze coverage in addition to the aggregate gate.
+The [API freeze extractor](../../tools/scripts/lib/api-freeze-extractor.ts) records a `reachable` SHA-256 digest for each export. It hashes normalized TypeScript declaration tokens and follows references transitively through consumer-visible types in the repository, including non-exported aliases and local type arguments. External declarations contribute only their names. Concrete `Pick`, `Omit`, and indexed access projections include only the selected fields. Implementation bodies, comments, and private member types stay out of the digest. The [freeze comparison](../../tools/scripts/lib/api-freeze-model.ts) reports a digest change on a stable export as `stable-signature-changed` even when its printed signature and kind are unchanged. The extractor is an input to the cached [shared-core:api-freeze-check target](../../typescript/core/project.json).
+
+A representation-only refresh changes only the `reachable` digests. It adds no ledger entry and does not approve a public API change. The exported, import-safe `writeApiSnapshot` helper operates on an explicit snapshot path. Its regression test copies the complete checked-in snapshot, preserves its six ledger entries, appends a seventh entry, preserves every other parsed field, and leaves the repository snapshot unchanged. At commit `6ab5e36`, that snapshot has SHA-256 `86bf4487413e99f6c00d5496bdcec6be1d824cc2954abe48ec7a2a6f7b2e3ea1`, 113,895 bytes, 14 entrypoints, and 404 exports. An unchanged public surface keeps `api-freeze --update` as a no-op; don't delete or rebaseline history to force a write. When an actual public package changes, run its direct API-freeze coverage in addition to the aggregate gate.
 
 #### Source-only type-aware coverage
 
