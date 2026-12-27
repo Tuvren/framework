@@ -576,9 +576,29 @@ export const mapProviderNativeToolDeclarations = (
     };
   });
 
+const restrictMcpAllowedTools = (name: string, allowedTools: unknown) => {
+  const filter = isPlainObject(allowedTools) ? allowedTools : undefined;
+  const names = filter === undefined ? allowedTools : filter.toolNames;
+  const readOnly = filter?.readOnly;
+  if (
+    (names !== undefined &&
+      (!Array.isArray(names) ||
+        !names.every((entry) => typeof entry === "string") ||
+        !names.includes(name))) ||
+    (readOnly !== undefined && typeof readOnly !== "boolean")
+  ) {
+    throw bridgeError(
+      "MCP allowedTools must be a valid filter permitting the declared tool",
+      "invalid_ai_sdk_bridge_config",
+      { key: "allowedTools", name }
+    );
+  }
+  return readOnly === undefined ? [name] : { readOnly, toolNames: [name] };
+};
+
 /**
  * Maps provider-mediated MCP configs to the OpenAI `openai.mcp` provider
- * tool (AY004). The declaration owns the endpoint, label and allow-list.
+ * tool (AY004). The declaration owns the endpoint, label and maximum exposure.
  *
  * @throws {Error} When a config's `mediationType` is not `"mcp"`.
  */
@@ -597,7 +617,10 @@ export const mapProviderMediatedToolConfigs = (
     return {
       args: {
         ...options,
-        allowedTools: [config.name],
+        allowedTools: restrictMcpAllowedTools(
+          config.name,
+          options.allowedTools
+        ),
         serverLabel: config.name,
         ...(URL.canParse(config.endpoint)
           ? { serverUrl: config.endpoint }
@@ -672,11 +695,18 @@ export const buildProviderToolClassLookup = (
   prompt: TuvrenPrompt
 ): ProviderToolClassLookup | undefined => {
   const declared = new Map<string, ProviderToolIdentity>();
-  for (const { name } of prompt.providerMediatedTools ?? []) {
-    declared.set(name, { executionClass: "provider-mediated", name });
-  }
   for (const { name } of prompt.providerNativeTools ?? []) {
     declared.set(name, { executionClass: "provider-native", name });
+  }
+  for (const { name } of prompt.providerMediatedTools ?? []) {
+    if (declared.has(name)) {
+      throw bridgeError(
+        "provider-mediated tool names must be unique among provider tools",
+        "invalid_ai_sdk_bridge_config",
+        { name, reason: "duplicate_provider_tool_name" }
+      );
+    }
+    declared.set(name, { executionClass: "provider-mediated", name });
   }
   if (declared.size === 0) {
     return undefined;
@@ -685,7 +715,7 @@ export const buildProviderToolClassLookup = (
   const dynamic = new Map<string, string | null>();
   for (const { name } of prompt.providerMediatedTools ?? []) {
     const alias = `mcp.${name}`;
-    dynamic.set(alias, declared.has(alias) || dynamic.has(alias) ? null : name);
+    dynamic.set(alias, declared.has(alias) ? null : name);
   }
 
   // Responses supplies the server label only on the result. Retain IDs, not parts.

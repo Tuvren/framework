@@ -303,6 +303,87 @@ for (const mode of ["generate", "stream"] as const) {
     }
   });
 
+  test(`Responses MCP ${mode} preserves read-only and approval filters for distinct names on one endpoint`, async () => {
+    const names = [declaration.name, "inspect"];
+    const { model, requests } = offlineResponses(
+      items.map((item, index) => ({
+        ...item,
+        name: names[index],
+        server_label: names[index],
+      }))
+    );
+    const bridge = createAiSdkProviderBridge({ model });
+    const prompt = {
+      messages: [],
+      providerMediatedTools: [
+        {
+          ...declaration,
+          providerOptions: {
+            allowedTools: { readOnly: true, toolNames: names },
+            requireApproval: "always",
+          },
+        },
+        {
+          ...declaration,
+          name: "inspect",
+          providerOptions: {
+            allowedTools: { readOnly: true },
+            requireApproval: { never: { toolNames: ["inspect"] } },
+          },
+        },
+      ],
+    };
+    const response =
+      mode === "generate"
+        ? await bridge.generate(prompt)
+        : await Array.fromAsync(bridge.stream(prompt));
+    const results = Array.isArray(response)
+      ? response.filter((chunk) => chunk.type === "provider_tool_result")
+      : response.providerToolResults;
+    expect(results?.map(({ name }) => name)).toEqual(names);
+    expect(requests[0]).toHaveProperty(
+      "tools",
+      names.map((name) => ({
+        allowed_tools: { read_only: true, tool_names: [name] },
+        require_approval:
+          name === declaration.name
+            ? "always"
+            : { never: { tool_names: [name] } },
+        server_label: name,
+        server_url: declaration.endpoint,
+        type: "mcp",
+      }))
+    );
+  });
+
+  test(`Responses MCP ${mode} refuses supplemental lists excluding the declaration before fetch`, async () => {
+    const { model, requests } = offlineResponses();
+    const bridge = createAiSdkProviderBridge({ model });
+    const filters = [["other"], { readOnly: true, toolNames: [] }];
+    const errors = await Promise.all(
+      filters.map(async (allowedTools) => {
+        const prompt = {
+          messages: [],
+          providerMediatedTools: [
+            { ...declaration, providerOptions: { allowedTools } },
+          ],
+        };
+        const result =
+          mode === "generate"
+            ? bridge.generate(prompt)
+            : Array.fromAsync(bridge.stream(prompt));
+        return await captureRejection(result);
+      })
+    );
+    for (const error of errors) {
+      expect(error).toMatchObject({
+        code: "invalid_ai_sdk_bridge_config",
+        details: { key: "allowedTools", name: declaration.name },
+      });
+    }
+    expect(requests).toHaveLength(0);
+  });
+
   for (const endpoint of [declaration.endpoint, "connector_dropbox"]) {
     test(`Responses MCP ${mode} restricts ${endpoint} to the admitted tool despite overrides`, async () => {
       const { model, requests } = offlineResponses();

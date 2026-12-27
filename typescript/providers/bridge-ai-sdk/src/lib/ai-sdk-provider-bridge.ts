@@ -998,17 +998,15 @@ class AiSdkProviderBridge implements TuvrenProvider {
    */
   async generate(prompt: TuvrenPrompt): Promise<TuvrenModelResponse> {
     try {
-      const result = await this.model.doGenerate(
-        createCallOptions({
-          bridgeId: this.id,
-          defaultHeaders: this.defaultHeaders,
-          defaultProviderOptions: this.defaultProviderOptions,
-          model: this.model,
-          prompt,
-        })
-      );
-
+      const callOptions = createCallOptions({
+        bridgeId: this.id,
+        defaultHeaders: this.defaultHeaders,
+        defaultProviderOptions: this.defaultProviderOptions,
+        model: this.model,
+        prompt,
+      });
       const providerToolClassLookup = buildProviderToolClassLookup(prompt);
+      const result = await this.model.doGenerate(callOptions);
       return mapGenerateResult(
         result,
         prompt.responseFormat,
@@ -1050,8 +1048,8 @@ class AiSdkProviderBridge implements TuvrenProvider {
       model: this.model,
       prompt,
     });
-    const streamResult = await loadStreamResult(this.model, callOptions);
     const providerToolClassLookup = buildProviderToolClassLookup(prompt);
+    const streamResult = await loadStreamResult(this.model, callOptions);
     const state = createStreamMappingState({
       model: this.model,
       ...(providerToolClassLookup === undefined

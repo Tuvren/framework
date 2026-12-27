@@ -152,19 +152,75 @@ test("control: a dynamic MCP alias cannot select a colliding native declaration"
   });
 });
 
+const ambiguous = {
+  messages: [],
+  providerMediatedTools: [
+    declaration,
+    { ...declaration, endpoint: "https://other.example.org/mcp" },
+  ],
+};
+const duplicateError = {
+  code: "invalid_ai_sdk_bridge_config",
+  details: { name: declaration.name, reason: "duplicate_provider_tool_name" },
+};
+
+const mixed = {
+  ...prompt,
+  providerNativeTools: [{ id: "openai.web_search", name: declaration.name }],
+};
+
+for (const mode of ["generate", "stream"] as const) {
+  for (const [scenario, duplicate] of [
+    ["two mediated declarations", ambiguous],
+    ["native and mediated declarations", mixed],
+  ] as const) {
+    test(`${mode} refuses ${scenario} sharing an exact name before calling the model`, async () => {
+      const exact = {
+        dynamic: true,
+        result: { data: "fetched from MCP endpoint" },
+        toolCallId: "ay007-mcp-call-1",
+        toolName: declaration.name,
+        type: "tool-result",
+      } as const;
+      let calls = 0;
+      const bridge = createAiSdkProviderBridge({
+        model: createMockModel({
+          doGenerate() {
+            calls += 1;
+            return createGenerateResult({ content: [exact] });
+          },
+          doStream() {
+            calls += 1;
+            return {
+              stream: streamFromParts([
+                exact,
+                {
+                  finishReason: { raw: "stop", unified: "stop" },
+                  type: "finish",
+                  usage: createUsage(1, 1),
+                },
+              ]),
+            };
+          },
+          provider: "openai",
+        }),
+      });
+      const response =
+        mode === "generate"
+          ? bridge.generate(duplicate)
+          : Array.fromAsync(bridge.stream(duplicate));
+      expect(await captureRejection(response)).toMatchObject(duplicateError);
+      expect(calls).toBe(0);
+    });
+  }
+}
+
 test("control: an ambiguous dynamic MCP name cannot select between endpoints", async () => {
   const bridge = withParts(call, result);
-  const ambiguous = {
-    messages: [],
-    providerMediatedTools: [
-      declaration,
-      { ...declaration, endpoint: "https://other.example.org/mcp" },
-    ],
-  };
   const generateError = await captureRejection(bridge.generate(ambiguous));
   const streamError = await captureRejection(
     Array.fromAsync(bridge.stream(ambiguous))
   );
-  expect(generateError).toMatchObject({ code: "unsupported_ai_sdk_content" });
-  expect(streamError).toMatchObject({ code: "unsupported_ai_sdk_content" });
+  expect(generateError).toMatchObject(duplicateError);
+  expect(streamError).toMatchObject(duplicateError);
 });
