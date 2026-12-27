@@ -152,7 +152,7 @@ tickets:
       evidence: "For every cached certification target, the Nx resolved-input report covers common harness reads and all packets selected by its manifest; warm and fresh runs agree on selected plans and verdicts for identical inputs. In separate disposable trees, a certification schema change without validator regeneration invalidates the Go pass and exposes the mismatch, a log-helper edit forces a rerun, and an unrelated document edit retains the hit. Changing only the selected plan paths in spec/tools/mcp/authority-packet.json forces providers to rerun and name the new selection in harness evidence. Restoring each input restores the original result."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-CZ#follow-up:2d5b858807d3"
   - id: KRT-A006

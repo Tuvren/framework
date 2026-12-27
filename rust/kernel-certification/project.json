@@ -34,6 +34,7 @@
         "default",
         "^production",
         "conformanceEngine",
+        "{workspaceRoot}/spec/kernel/authority-packet.json",
         "{workspaceRoot}/spec/conformance/kernel/**/*",
         "{workspaceRoot}/rust/kernel/**/*",
         "{workspaceRoot}/rust/kernel-conformance-adapter/**/*",

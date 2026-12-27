@@ -11,6 +11,8 @@
         "default",
         "^production",
         "conformanceEngine",
+        "{workspaceRoot}/spec/providers/authority-packet.json",
+        "{workspaceRoot}/spec/tools/mcp/authority-packet.json",
         "{workspaceRoot}/spec/conformance/providers/**/*",
         "{workspaceRoot}/spec/conformance/tools/**/*",
         "{workspaceRoot}/typescript/providers/conformance-adapter/**/*"

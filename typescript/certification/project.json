@@ -12,12 +12,7 @@
         "default",
         "^production",
         "conformanceEngine",
-        "{workspaceRoot}/spec/conformance/schemas/**/*",
-        "{workspaceRoot}/spec/conformance/engine/**/*",
-        "{workspaceRoot}/spec/conformance/tools/**/*",
-        "{workspaceRoot}/spec/conformance/runners/**/*",
-        "{workspaceRoot}/spec/conformance/streaming/**/*",
-        "{workspaceRoot}/spec/conformance/telemetry/**/*",
+        "frameworkConformanceAuthority",
         "{workspaceRoot}/typescript/conformance-adapter/**/*"
       ],
       "dependsOn": [
