@@ -17,12 +17,13 @@
 import { describe, expect, test } from "bun:test";
 
 import { EventType } from "@ag-ui/core";
+import { isTuvrenStreamEvent, type TuvrenStreamEvent } from "@tuvren/core/events";
 import type { RuntimeRunner } from "@tuvren/core/runner";
 import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 import { startAsyncCapture } from "@tuvren/framework-testkit";
 import { toAgUiEvents } from "@tuvren/stream-agui";
 import { teeTuvrenStreamEvents } from "@tuvren/stream-core";
-import { toSseFrames } from "@tuvren/stream-sse";
+import { toSseFrames, type TuvrenSseFrame } from "@tuvren/stream-sse";
 
 import { createRunnerRegistry, createTuvrenRuntime } from "../src/index.ts";
 import { createFakeKernelHarness } from "./fake-kernel.ts";
@@ -31,6 +32,7 @@ import {
   assistantText,
   assistantToolCalls,
   collectEvents,
+  extractTurnId,
   fromSynchronousVariadicAwaited,
   hasAssistantText,
   textSignal,
@@ -51,6 +53,20 @@ const readStringProperty = (value: unknown, propertyName: string): string => {
 
   return propertyValue;
 };
+
+const readTurnStarts = (events: TuvrenStreamEvent[], frames: TuvrenSseFrame[]) => {
+  const live = events.find((event) => event.type === "turn.start");
+  const frame = frames.find((entry) => entry.event === "turn.start");
+  if (live === undefined || frame === undefined) {
+    throw new Error("expected turn.start on both live and SSE streams");
+  }
+  const decoded: unknown = JSON.parse(frame.data);
+  if (!isTuvrenStreamEvent(decoded) || decoded.type !== "turn.start") {
+    throw new Error("expected a turn.start payload in the SSE frame");
+  }
+  return [live, decoded] as const;
+};
+
 describe("stream adapter integration", () => {
   test("fans one completed execution stream into canonical, SSE, and AG-UI consumers", async () => {
     const harness = createFakeKernelHarness();
@@ -105,15 +121,10 @@ describe("stream adapter integration", () => {
         (event) => event.type === "custom" && event.name === "runner.executed"
       )
     ).toBe(true);
-    expect(
-      sseFrames.some((frame) => {
-        if (frame.event !== "turn.start") {
-          return false;
-        }
-        const frameData: unknown = JSON.parse(frame.data);
-        return readStringProperty(frameData, "threadId") === thread.threadId;
-      })
-    ).toBe(true);
+    for (const start of readTurnStarts(canonicalEvents, sseFrames)) {
+      expect(start.threadId).toBe(thread.threadId);
+      expect(Object.hasOwn(start, "resumedFrom")).toBe(false);
+    }
     expect(aguiEvents.map((event) => event.type)).toContain(
       EventType.RUN_STARTED
     );
@@ -284,23 +295,37 @@ describe("stream adapter integration", () => {
       )
     ).toBe(true);
 
+    const turnId = extractTurnId(pausedCanonicalEvents);
+    const { turnNodeHash: pauseHash } = await runtime.getTurnState({
+      branchId: thread.branchId,
+      threadId: thread.threadId,
+    });
     const resumedHandle = pausedHandle.resolveApproval({
       decisions: [{ callId: "call-email", type: "approve" }],
     });
-    const [resumedCanonicalBranch, resumedAguiBranch] = teeTuvrenStreamEvents(
-      resumedHandle.events(),
-      2
-    );
-    const [resumedCanonicalEvents, resumedAguiEvents] = await Promise.all([
-      collectEvents(resumedCanonicalBranch),
-      collectEvents(toAgUiEvents(resumedAguiBranch)),
-    ]);
+    const [resumedCanonicalBranch, resumedSseBranch, resumedAguiBranch] =
+      teeTuvrenStreamEvents(resumedHandle.events(), 3);
+    const [resumedCanonicalEvents, resumedSseFrames, resumedAguiEvents] =
+      await Promise.all([
+        collectEvents(resumedCanonicalBranch),
+        collectEvents(toSseFrames(resumedSseBranch)),
+        collectEvents(toAgUiEvents(resumedAguiBranch)),
+      ]);
 
     expect(emailCalls).toBe(1);
     expect(resumedHandle.status().phase).toBe("completed");
     expect(
       resumedCanonicalEvents.slice(0, 2).map((event) => event.type)
     ).toEqual(["turn.start", "approval.resolved"]);
+    expect(resumedSseFrames.slice(0, 2).map((frame) => frame.event)).toEqual([
+      "turn.start",
+      "approval.resolved",
+    ]);
+    for (const start of readTurnStarts(resumedCanonicalEvents, resumedSseFrames)) {
+      expect(start.turnId).toBe(turnId);
+      expect(Object.hasOwn(start, "resumedFrom")).toBe(true);
+      expect(start.resumedFrom).toBe(pauseHash);
+    }
     expect(
       resumedCanonicalEvents.some(
         (event) => event.type === "tool.result" && event.callId === "call-email"

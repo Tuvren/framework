@@ -269,7 +269,9 @@ export const publishTurnStart = (
   host.publishEvent(
     handle,
     {
-      resumedFrom: handle.resumedFrom?.pausedTurnNodeHash,
+      ...(handle.resumedFrom === undefined
+        ? {}
+        : { resumedFrom: handle.resumedFrom.pausedTurnNodeHash }),
       threadId: handle.request.threadId,
       timestamp: host.now(),
       turnId: handle.turnId,
