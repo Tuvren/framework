@@ -92,6 +92,7 @@ export interface OrchestrationRuntimeNodeHost {
 }
 
 interface BindingGeneration {
+  observingPausedCancellation?: boolean;
   selfEventsClaimed: boolean;
   selfEventsEnded: boolean;
   selfEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>;
@@ -257,13 +258,20 @@ export class OrchestrationNode {
     }
   }
 
-  /**
-   * Cancels the bound execution, or — when the binding has not resolved yet —
-   * records the intent so the handle is cancelled as soon as it exists.
-   */
+  /** Cancels the bound execution now or as soon as its binding resolves. */
   cancel(): void {
-    if (this.currentBinding !== undefined) {
-      this.currentBinding.handle.cancel();
+    const { currentBinding, bindingGeneration } = this;
+    if (currentBinding !== undefined) {
+      const observePausedCancellation =
+        this.startedExecution &&
+        !this.selfResultResolved &&
+        !bindingGeneration.observingPausedCancellation &&
+        currentBinding.handle.status().phase === "paused";
+      currentBinding.handle.cancel();
+      if (observePausedCancellation) {
+        bindingGeneration.observingPausedCancellation = true;
+        detachPromise(this.observePausedCancellation(currentBinding));
+      }
       return;
     }
 
@@ -714,6 +722,23 @@ export class OrchestrationNode {
 
     this.selfResultResolved = true;
     this.resultState.resolve(true);
+  }
+
+  private async observePausedCancellation(
+    binding: ExecutionBinding
+  ): Promise<void> {
+    try {
+      await binding.handle.awaitResult();
+    } finally {
+      // Only a watcher that already ended paused needs help closing its subtree.
+      if (binding === this.currentBinding && this.selfPhase === "paused") {
+        const { phase } = binding.handle.status();
+        if (phase === "completed" || phase === "failed") {
+          this.selfPhase = phase;
+          this.maybeCloseSubtree();
+        }
+      }
+    }
   }
 
   private async observeChildSettlement(

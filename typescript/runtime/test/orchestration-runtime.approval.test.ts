@@ -248,13 +248,14 @@ describe("orchestration-runtime approval", () => {
 });
 
 const startApprovalTurn = async (
-  target: "root" | "child",
+  target: "root" | "child" | "grandchild",
   beforeForward?: (
     type: TuvrenStreamEvent["type"] | "tail"
   ) => void | Promise<void>
 ) => {
   const harness = createFakeKernelHarness();
   const requested = Promise.withResolvers<void>();
+  const middleGate = Promise.withResolvers<void>();
   let executeCalls = 0;
   const framework = createTuvrenRuntime({
     defaultRunnerId: "fake",
@@ -270,7 +271,14 @@ const startApprovalTurn = async (
       },
     },
     runnerRegistry: createRunnerRegistry([
-      createStaticRunner((context) => {
+      createStaticRunner(async (context) => {
+        if (context.config.name === "worker") {
+          await middleGate.promise;
+          return {
+            messages: [assistantText("Middle finished.")],
+            resolution: { reason: "done", type: "end_turn" },
+          };
+        }
         if (context.config.name === "parent") {
           return {
             messages: [assistantText("Parent finished.")],
@@ -296,11 +304,13 @@ const startApprovalTurn = async (
     ]),
   });
   let branchId: string | undefined;
+  let bound: ExecutionHandle | undefined;
   const executeTurn = framework.executeTurn.bind(framework);
   framework.executeTurn = (input) => {
     const handle = executeTurn(input);
     if (input.config.name === "primary") {
       branchId = input.branchId;
+      bound = handle;
       if (beforeForward !== undefined) {
         const events = handle.events.bind(handle);
         handle.events = () => ({
@@ -345,14 +355,34 @@ const startApprovalTurn = async (
     threadId: thread.threadId,
   });
   const parentEvents =
-    target === "child" ? collectEvents(root.events()) : undefined;
+    target === "root" ? undefined : collectEvents(root.events());
+  const middle =
+    target === "grandchild"
+      ? root.spawn({ agent: "worker", signal: textSignal("Middle") })
+      : undefined;
   const handle =
-    target === "child"
-      ? root.spawn({ agent: "primary", signal: textSignal("Pause child") })
-      : root;
+    target === "root"
+      ? root
+      : (middle ?? root).spawn({
+          agent: "primary",
+          signal: textSignal("Pause child"),
+        });
   return {
     calls: () => executeCalls,
     handle,
+    middle,
+    releaseMiddle: middleGate.resolve,
+    root,
+    async cancellationOutcome() {
+      if (bound === undefined || branchId === undefined) {
+        throw new Error("missing primary binding");
+      }
+      const result = await bound.awaitResult();
+      return {
+        result,
+        durable: await harness.readBranchRuntimeStatus(branchId),
+      };
+    },
     parentEvents,
     requested: requested.promise,
     messages() {
@@ -377,6 +407,81 @@ const capturePausedTurn = async (target: "root" | "child") => {
 };
 
 describe("orchestration-runtime approval generations", () => {
+  test.each(["middle first", "cancellation first"])(
+    "closes both ancestor streams after paused grandchild cancellation: %s",
+    async (order) => {
+      const turn = await startApprovalTurn("grandchild");
+      const { handle, middle, root } = turn;
+      if (middle === undefined) {
+        throw new Error("missing middle worker");
+      }
+      const ancestors = [root, middle].map((ancestor) => {
+        const stream = startEventCapture(ancestor.allEvents());
+        return {
+          events: stream.events,
+          closedAt: stream.done.then(() => [
+            middle.status().phase,
+            handle.status().phase,
+          ]),
+        };
+      });
+      const middleSelf = collectEvents(middle.events());
+      const paused = await collectEvents(handle.events());
+      await turn.parentEvents;
+      expect(paused.at(-1)).toMatchObject({
+        type: "turn.end",
+        status: "paused",
+      });
+      if (order === "middle first") {
+        turn.releaseMiddle();
+        await middleSelf;
+        expect(middle.status().phase).toBe("completed");
+      }
+
+      handle.cancel();
+      if (order === "cancellation first") {
+        expect(() => approve(handle)).toThrow(
+          expect.objectContaining({ code: "invalid_approval_resolution" })
+        );
+        handle.cancel();
+      }
+      expect(await turn.cancellationOutcome()).toMatchObject({
+        durable: { state: "completed" },
+        result: { status: "completed" },
+      });
+      expect(handle.status().phase).toBe("completed");
+      if (order === "cancellation first") {
+        expect(middle.status().phase).toBe("running");
+        turn.releaseMiddle();
+        await middleSelf;
+      }
+      const result = await root.awaitResult();
+      expect(result.status).toBe("completed");
+      expect(Object.values(result.childResults)).toMatchObject([
+        {
+          status: "completed",
+          finalAssistantMessage: assistantText("Middle finished."),
+        },
+      ]);
+      for (const { events, closedAt } of ancestors) {
+        expect(await settleWithin(closedAt, 1000)).toEqual([
+          "completed",
+          "completed",
+        ]);
+        expect(
+          events.filter((event) => event.source?.agent === "primary")
+        ).toEqual(paused);
+      }
+      expect(turn.calls()).toBe(1);
+      expect(
+        await settleWithin(
+          Promise.race([handle.awaitResult(), middle.awaitResult()]),
+          100
+        )
+      ).toBe(TIMEOUT_TOKEN);
+    }
+  );
+
   for (const target of ["root", "child"] as const) {
     test(`preserves buffered ${target} events() and isolates the replacement on status-first approval`, async () => {
       const { handle, parentEvents, requested } =
