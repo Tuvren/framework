@@ -42,8 +42,16 @@ import {
   createPendingKernelHash,
   encodeKernelRecord,
 } from "./runtime-core-facade-utils.js";
+import { FinalizationFailureError } from "./runtime-core-finalization.js";
+import { requireTurnHeadHash } from "./runtime-core-head-state.js";
 import type { LoopState } from "./runtime-core-loop.js";
-import { createFrozenSnapshot } from "./runtime-core-shared.js";
+import { isRunLeaseLostError } from "./runtime-core-recovery.js";
+import { isRunLeaseFenceError } from "./runtime-core-response.js";
+import {
+  createFrozenSnapshot,
+  isRecord,
+  normalizeError,
+} from "./runtime-core-shared.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
 /**
@@ -130,7 +138,7 @@ export const createRuntimeCoreContextHelperBundle = (
  * endpoint boundary are replaced and carried state updates are cleared, and
  * the function returns `true` so the loop continues under the new agent.
  *
- * If applying the handoff throws and a stable head hash is provided, the
+ * If applying the handoff fails while this turn still owns the branch, the
  * branch head is rolled back to `stableHeadTurnNodeHash` and the handle's
  * status manifest is restored from the rolled-back head before the error is
  * rethrown.
@@ -173,7 +181,22 @@ export const applyRuntimeCoreTerminalAgentTransitionIfNeeded = async (
       loopState.carriedStateUpdates
     );
   } catch (error: unknown) {
+    if (error instanceof FinalizationFailureError) {
+      throw error;
+    }
+    if (
+      isRunLeaseFenceError(error) ||
+      isRunLeaseLostError(error) ||
+      (isRecord(error) &&
+        (error.code === "kernel_runtime_run_branch_head_mismatch" ||
+          error.code === "kernel_runtime_branch_already_active" ||
+          error.code === "kernel_runtime_run_not_active" ||
+          error.code === "kernel_runtime_run_not_running"))
+    ) {
+      throw new FinalizationFailureError(normalizeError(error));
+    }
     if (stableHeadTurnNodeHash !== undefined) {
+      await requireTurnHeadHash(dependencies.kernel, handle, loopState);
       await dependencies.kernel.branch.setHead(
         handle.request.branchId,
         stableHeadTurnNodeHash

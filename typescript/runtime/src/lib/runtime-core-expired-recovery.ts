@@ -47,7 +47,13 @@ import { isRecord } from "./runtime-core-shared.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
 export interface PositionedRecovery extends ExpiredExecutionRecovery {
+  pendingInputMetadata?: LoopState["pendingInputMetadata"];
   recoveredHeadHash?: HashString;
+}
+
+interface RecoveredInput {
+  hash: HashString;
+  message: TuvrenMessage;
 }
 
 /**
@@ -108,7 +114,7 @@ const readRecoveredTurnInitialInputMessage = async (
   payloadCodecBinding: PayloadCodecBinding,
   turnId: string,
   recoveredHeadTurnNodeHash: HashString
-): Promise<TuvrenMessage | undefined> => {
+): Promise<RecoveredInput | undefined> => {
   const turn = await kernel.turn.get(turnId);
 
   if (turn === null) {
@@ -120,8 +126,8 @@ const readRecoveredTurnInitialInputMessage = async (
   let iteratorExhausted = false;
 
   const readNextTurnNode = async (
-    initialInputMessage?: TuvrenMessage
-  ): Promise<TuvrenMessage | undefined> => {
+    initialInputMessage?: RecoveredInput
+  ): Promise<RecoveredInput | undefined> => {
     const nextTurnNode = await turnNodeIterator.next();
     if (nextTurnNode.done === true) {
       iteratorExhausted = true;
@@ -138,7 +144,7 @@ const readRecoveredTurnInitialInputMessage = async (
     );
     const readStagedInput = async (
       index: number
-    ): Promise<TuvrenMessage | undefined> => {
+    ): Promise<RecoveredInput | undefined> => {
       const stagedResult = stagedInputs[index];
       if (stagedResult === undefined) {
         return undefined;
@@ -150,7 +156,7 @@ const readRecoveredTurnInitialInputMessage = async (
         stagedResult.objectHash
       );
       return message.role === "user"
-        ? message
+        ? { hash: stagedResult.objectHash, message }
         : await readStagedInput(index + 1);
     };
 
@@ -158,7 +164,7 @@ const readRecoveredTurnInitialInputMessage = async (
     return await readNextTurnNode(recoveredInput ?? initialInputMessage);
   };
 
-  let initialInputMessage: TuvrenMessage | undefined;
+  let initialInputMessage: RecoveredInput | undefined;
   let recoveryError: unknown;
   let recoveryFailed = false;
 
@@ -184,6 +190,60 @@ const readRecoveredTurnInitialInputMessage = async (
   }
 
   return initialInputMessage;
+};
+
+const recoverInputStep = (
+  signal: InputSignal,
+  head: HeadState,
+  turnId: string,
+  initialInput?: RecoveredInput
+): PositionedRecovery => {
+  const state = classifyRecoveredTurnSignalState(
+    signal,
+    head.messages,
+    initialInput?.message
+  );
+  if (state === "mismatch") {
+    return { preempted: true };
+  }
+  const pending =
+    state === "match"
+      ? pendingInputMetadata(head, turnId, initialInput)
+      : undefined;
+  return {
+    ...(pending === undefined ? {} : { pendingInputMetadata: pending }),
+    iterationCount: 0,
+    mode: "reuse_turn",
+    needsInputReincorporation: state === "missing",
+    recoveredHeadHash: head.branchHeadHash,
+    preempted: true,
+    turnId,
+  };
+};
+
+const pendingInputMetadata = (
+  head: HeadState,
+  turnId: string,
+  initialInput?: RecoveredInput
+): LoopState["pendingInputMetadata"] => {
+  const inputHash =
+    initialInput?.hash ??
+    head.turnNode.consumedStagedResults.find(
+      (result) =>
+        result.objectType === "message" && result.taskId === "input_message"
+    )?.objectHash;
+  const message = head.messages.at(-1);
+  const missing = head.messages.length - head.manifest.messageCount;
+  if (
+    inputHash === undefined ||
+    inputHash !== head.messageHashes.at(-1) ||
+    message?.role !== "user" ||
+    head.turnLineage?.activeTurnId === turnId ||
+    (missing !== 0 && missing !== 1)
+  ) {
+    return undefined;
+  }
+  return { message, needsManifest: missing === 1 };
 };
 
 /**
@@ -392,7 +452,7 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
     throw error;
   }
 
-  const initialInputMessage =
+  const initialInput =
     signal.admissionKey === undefined
       ? undefined
       : await readRecoveredTurnInitialInputMessage(
@@ -403,51 +463,19 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
         );
 
   if (recoveredMode === "reuse_turn") {
-    switch (
-      classifyRecoveredTurnSignalState(
-        signal,
-        recoveredHeadState.messages,
-        initialInputMessage
-      )
-    ) {
-      case "match": {
-        return {
-          iterationCount: 0,
-          mode: recoveredMode,
-          needsInputReincorporation: false,
-          recoveredHeadHash: recoveryState.lastTurnNodeHash,
-          preempted: true,
-          turnId: expiredRun.turnId,
-        };
-      }
-      case "missing": {
-        return {
-          iterationCount: 0,
-          mode: recoveredMode,
-          needsInputReincorporation: true,
-          recoveredHeadHash: recoveryState.lastTurnNodeHash,
-          preempted: true,
-          turnId: expiredRun.turnId,
-        };
-      }
-      case "mismatch": {
-        return {
-          preempted: true,
-        };
-      }
-      default: {
-        return {
-          preempted: true,
-        };
-      }
-    }
+    return recoverInputStep(
+      signal,
+      recoveredHeadState,
+      expiredRun.turnId,
+      initialInput
+    );
   }
 
   if (
     !doesSignalMatchRecoveredTurn(
       signal,
       recoveredHeadState.messages,
-      initialInputMessage
+      initialInput?.message
     )
   ) {
     return {

@@ -145,23 +145,30 @@ export const incorporateInput = async (
   loopState: LoopState
 ): Promise<void> => {
   const runId = host.createId();
-  const headState = await loadTurnContent(host, handle, loopState);
-  const userMessage: TuvrenMessage = {
+  const pending = loopState.pendingInputMetadata;
+  const headState =
+    pending !== undefined && loopState.loadIterationHead !== undefined
+      ? await loopState.loadIterationHead(handle)
+      : await loadTurnContent(host, handle, loopState);
+  const needsManifest = pending?.needsManifest ?? true;
+  const userMessage: TuvrenMessage = pending?.message ?? {
     ...(handle.request.signal.admissionKey === undefined
       ? {}
       : { admissionKey: handle.request.signal.admissionKey }),
     parts: handle.request.signal.parts,
     role: "user",
   };
-  const manifest = updateContextManifest(
-    headState.manifest,
-    [userMessage],
-    host.collectInitialExtensionStateUpdates(
-      loopState.activeConfig.extensions ?? [],
-      headState.manifest
-    ),
-    [0]
-  );
+  const manifest = needsManifest
+    ? updateContextManifest(
+        headState.manifest,
+        [userMessage],
+        host.collectInitialExtensionStateUpdates(
+          loopState.activeConfig.extensions ?? [],
+          headState.manifest
+        ),
+        [0]
+      )
+    : headState.manifest;
 
   await host.createTrackedRun(
     handle,
@@ -179,11 +186,12 @@ export const incorporateInput = async (
     ]
   );
   await host.kernelRunBeginStep(runId, "incorporate_input");
-  await host.stageMessage(runId, userMessage, "input_message");
-  await host.stageManifest(runId, manifest, {
-    handle,
-    loopState,
-  });
+  if (pending === undefined) {
+    await host.stageMessage(runId, userMessage, "input_message");
+  }
+  if (needsManifest) {
+    await host.stageManifest(runId, manifest, { handle, loopState });
+  }
   await host.stageTurnLineage(runId, handle.turnId, "turn_lineage");
   await host.stageRuntimeStatus(
     runId,
@@ -207,6 +215,7 @@ export const incorporateInput = async (
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
     loopState.knownHeadHash = stepResult.turnNodeHash;
+    loopState.pendingInputMetadata = undefined;
     handle.updateStatus({ manifest });
     host.emitStateObservability(
       handle,

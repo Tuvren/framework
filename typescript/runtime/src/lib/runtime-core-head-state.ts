@@ -247,6 +247,25 @@ const isPauseOverride = async (
   );
 };
 
+const branchHeadMismatch = () =>
+  new FinalizationFailureError(
+    new TuvrenRuntimeError("run start turn node must match branch head", {
+      code: "kernel_runtime_run_branch_head_mismatch",
+    })
+  );
+
+export const restoreFailedRunHead = async (
+  kernel: RuntimeKernel,
+  branchId: string,
+  failedHead: HashString,
+  stableHead: HashString
+): Promise<void> => {
+  if ((await readBranchHeadHash(kernel, branchId)) !== failedHead) {
+    throw branchHeadMismatch();
+  }
+  await kernel.branch.setHead(branchId, stableHead);
+};
+
 export const requireTurnHeadHash = async (
   kernel: RuntimeKernel,
   handle: RuntimeExecutionHandle,
@@ -264,11 +283,7 @@ export const requireTurnHeadHash = async (
         handle.turnId
       ))
     ) {
-      throw new FinalizationFailureError(
-        new TuvrenRuntimeError("run start turn node must match branch head", {
-          code: "kernel_runtime_run_branch_head_mismatch",
-        })
-      );
+      throw branchHeadMismatch();
     }
     loopState.knownHeadHash = hash;
   }

@@ -335,6 +335,7 @@ const prepareRuntimeExecutionStartContext = async (
     handle.resumedFrom?.pausedTurnNodeHash ?? branchHeadHash;
 
   if (recoveredExecution?.preempted === true) {
+    loopState.pendingInputMetadata = recoveredExecution.pendingInputMetadata;
     dependencies.emitRecoveryResumed(handle, loopState, recoveredExecution);
   }
 

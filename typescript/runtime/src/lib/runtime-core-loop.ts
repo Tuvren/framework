@@ -109,6 +109,8 @@ export interface LoopState {
   enteredIterationLoop: boolean;
   /** Start, takeover or most recent checkpoint of this turn. */
   knownHeadHash?: HashString;
+  /** Preemption committed the input but stopped before its lineage. */
+  pendingInputMetadata?: { message: TuvrenMessage; needsManifest: boolean };
   /** Deferred, turn-scoped reader shared by the prelude, loop and finalization. */
   loadIterationHead?: RuntimeCoreLoopHost["loadHeadState"];
   /** One-shot durable batch plan consumed before the first recovered model call. */

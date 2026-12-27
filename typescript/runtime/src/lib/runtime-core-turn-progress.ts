@@ -40,7 +40,11 @@ export interface RuntimeCoreTurnProgressHost {
     handle: RuntimeExecutionHandle,
     turnNodeHash: HashString
   ) => Promise<void>;
-  branchSetHead: (branchId: string, turnNodeHash: HashString) => Promise<void>;
+  restoreFailedRunHead: (
+    branchId: string,
+    failedHead: HashString,
+    stableHead: HashString
+  ) => Promise<void>;
   completeKernelRun: (
     runId: string,
     status: RunCompletionStatus,
@@ -243,7 +247,11 @@ export const failTrackedRunWithoutBranchAdvance = async (
     return;
   }
 
-  await host.branchSetHead(handle.request.branchId, stableHeadTurnNodeHash);
+  await host.restoreFailedRunHead(
+    handle.request.branchId,
+    completion.turnNodeHash,
+    stableHeadTurnNodeHash
+  );
 };
 
 /**

@@ -40,7 +40,10 @@ import type { HelperBundle } from "./runtime-core-context.js";
 import type { RuntimeCoreEventsHost } from "./runtime-core-events.js";
 import type { RuntimeCoreExpiredRecoveryHost } from "./runtime-core-expired-recovery.js";
 import type { RuntimeCoreFinalizationHost } from "./runtime-core-finalization.js";
-import { loadHeadMetadata } from "./runtime-core-head-state.js";
+import {
+  loadHeadMetadata,
+  restoreFailedRunHead,
+} from "./runtime-core-head-state.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type {
   ActiveRunLease,
@@ -655,8 +658,8 @@ export const buildRuntimeCoreTurnProgressHost = (
   advanceTurnAndBranchHead: async (...args) => {
     await dependencies.advanceTurnAndBranchHead(...args);
   },
-  branchSetHead: async (branchId, turnNodeHash) => {
-    await dependencies.kernel.branch.setHead(branchId, turnNodeHash);
+  restoreFailedRunHead: async (...args) => {
+    await restoreFailedRunHead(dependencies.kernel, ...args);
   },
   completeKernelRun: async (runId, status, eventHash) =>
     await dependencies.kernel.run.complete(runId, status, eventHash),

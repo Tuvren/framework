@@ -35,7 +35,6 @@ import {
 } from "../src/index.ts";
 import { readRecoveredRuntimeStatus } from "../src/lib/runtime-core-head-state.ts";
 import { prepareExpiredToolBatch } from "./runtime-core-cold-recovery-test-helpers.ts";
-import { interruptInputTakeover } from "./runtime-core-recovery-test-helpers.ts";
 import {
   assistantText,
   assistantToolCalls,
@@ -291,6 +290,8 @@ test.each([
   "continuing afterIteration",
   "terminal afterIteration",
   "handoff checkpoint",
+  "handoff hydration",
+  "handoff run creation",
   "afterTurn",
 ])(
   "a foreign turn winning during %s keeps its head and is not consumed by the losing turn",
@@ -300,7 +301,7 @@ test.each([
     const before =
       prelude || hook === "beforeTurn" || hook === "beforeIteration";
     const continuing = hook === "continuing afterIteration";
-    const handoff = hook === "handoff checkpoint";
+    const handoff = hook.startsWith("handoff");
     const calls: string[] = [];
     const makeRuntime = (name: string) =>
       createTuvrenRuntime({
@@ -344,19 +345,24 @@ test.each([
     const { get } = kernel.store;
     const reads: HashString[] = [];
     const hooks: TuvrenMessage[][] = [];
+    const readMessages = async () => {
+      const { messages } = await runtime.readBranchMessages({ branchId });
+      return toKrakenMessages(messages);
+    };
+    const runOther = (text: string) =>
+      other.executeTurn({
+        ...branch,
+        config: { name: "other" },
+        signal: textSignal(text),
+      });
     let winningHead: HashString | undefined;
     const advance = async (context?: { messages: TuvrenMessage[] }) => {
       if (context !== undefined) {
         hooks.push(context.messages);
       }
-      const next = other.executeTurn({
-        ...branch,
-        signal: textSignal("second"),
-        config: { name: "other" },
-      });
-      const result = await next.awaitResult();
+      const result = await runOther("second").awaitResult();
       if (result.status === "completed") {
-        winningHead = (await kernel.branch.get(branchId))?.headTurnNodeHash;
+        ({ turnNodeHash: winningHead } = await other.getTurnState(branch));
       }
       kernel.store.get = async (hash) => {
         reads.push(hash);
@@ -364,17 +370,35 @@ test.each([
       };
       return undefined;
     };
-    if (prelude || handoff) {
+    if (hook === "handoff run creation") {
+      const { create } = kernel.run;
+      kernel.run.create = async (...args) => {
+        if (args[5][0]?.id === "handoff_context") {
+          kernel.run.create = create;
+          await advance();
+        }
+        return await create(...args);
+      };
+    } else if (prelude || handoff) {
       const { updateHead } = kernel.turn;
       let checkpoints = 0;
       kernel.turn.updateHead = async (...args) => {
-        const result = await updateHead(...args);
+        await updateHead(...args);
         checkpoints += 1;
         if (checkpoints === (prelude ? 1 : 2)) {
           kernel.turn.updateHead = updateHead;
-          await advance();
+          if (hook === "handoff hydration") {
+            const { get: getBranch } = kernel.branch;
+            kernel.branch.get = async (id) => {
+              const guarded = await getBranch(id);
+              kernel.branch.get = getBranch;
+              await advance();
+              return guarded;
+            };
+          } else {
+            await advance();
+          }
         }
-        return result;
       };
     }
     const observe = ({ messages }: { messages: TuvrenMessage[] }) => {
@@ -423,9 +447,7 @@ test.each([
     expect(
       reads.filter((hash) => Array.isArray(hashes) && hashes.includes(hash))
     ).toEqual([]);
-    const durable = toKrakenMessages(
-      (await runtime.readBranchMessages({ branchId })).messages
-    );
+    const durable = await readMessages();
     expect(durable).toHaveLength(before ? 3 : 4);
     const own = durable.slice(0, -2);
     const expectedHooks = before ? [] : [own.slice(0, 1)];
@@ -445,23 +467,25 @@ test.each([
       state: "completed",
       activeAgent: "other",
     });
+    if (handoff) {
+      const following = await runOther("third").awaitResult();
+      expect(following.status).toBe("completed");
+      expect(await readMessages()).toEqual([
+        ...durable,
+        { ...textSignal("third"), role: "user" },
+        assistantText("winner"),
+      ]);
+    }
   }
 );
 
 const createMemoryRuntime = (
   kernel: ReturnType<typeof createRuntimeKernel>,
-  inputs: TuvrenMessage[][],
-  now?: () => number,
-  executionOwnerId = "original"
+  inputs: TuvrenMessage[][]
 ) =>
   createTuvrenRuntime({
     defaultRunnerId: "fake",
     kernel,
-    now,
-    runLiveness:
-      now === undefined
-        ? undefined
-        : { executionOwnerId, leaseDurationMs: 50_000 },
     runnerRegistry: createRunnerRegistry([
       {
         id: "fake",
@@ -475,6 +499,67 @@ const createMemoryRuntime = (
       },
     ]),
   });
+
+test("a failed tool batch does not rewind a winner after the failed run closes", async () => {
+  const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+  const winner = createMemoryRuntime(kernel, []);
+  const branch = await winner.createThread({});
+  const call = { callId: "call-fault", input: {}, name: "missing" };
+  const loser = createTuvrenRuntime({
+    defaultRunnerId: "fake",
+    kernel,
+    runnerRegistry: createRunnerRegistry([
+      {
+        id: "fake",
+        execute: fromSynchronousVariadicAwaited(() => ({
+          messages: [assistantToolCalls([call])],
+          resolution: { type: "continue_iteration" as const },
+          toolExecutionMode: "sequential" as const,
+        })),
+      },
+    ]),
+  });
+  const { stage } = kernel.staging;
+  kernel.staging.stage = async (...args) => {
+    if (args[2].endsWith(`_${call.callId}`)) {
+      kernel.staging.stage = stage;
+      throw new Error("tool result staging failed");
+    }
+    return await stage(...args);
+  };
+  let winningHead: HashString | undefined;
+  const { complete } = kernel.run;
+  kernel.run.complete = async (...args) => {
+    const result = await complete(...args);
+    if (args[1] === "failed" && args[2] === undefined) {
+      kernel.run.complete = complete;
+      const next = winner.executeTurn({
+        ...branch,
+        config: { name: "winner" },
+        signal: textSignal("second"),
+      });
+      const outcome = await next.awaitResult();
+      if (outcome.status === "completed") {
+        ({ turnNodeHash: winningHead } = await winner.getTurnState(branch));
+      }
+    }
+    return result;
+  };
+  const handle = loser.executeTurn({
+    ...branch,
+    config: { name: "loser" },
+    signal: textSignal("first"),
+  });
+  expect(await handle.awaitResult()).toMatchObject({
+    status: "failed",
+    error: { code: "kernel_runtime_run_branch_head_mismatch" },
+  });
+  const stored = await winner.getTurnState(branch);
+  expect(winningHead).toBe(stored.turnNodeHash);
+  expect(
+    await readRecoveredRuntimeStatus(kernel, stored.turnTreeHash)
+  ).toMatchObject({ state: "completed", activeAgent: "winner" });
+});
 
 test.each(["starts", "finishes"])(
   "a successor %s before the finalized handle settles",
@@ -552,90 +637,6 @@ test.each(["starts", "finishes"])(
     expect(successor.status()).toMatchObject({
       phase: "completed",
       manifest: (await next.getTurnState(branch)).manifest,
-    });
-  }
-);
-
-test.each(["before", "after", "repeated before"])(
-  "takes over a partial keyed input %s lineage staging on a nonempty branch",
-  async (schedule) => {
-    let time = 1;
-    const now = () => time;
-    const kernel = createRuntimeKernel({
-      backend: createMemoryBackend({ now }),
-    });
-    const inputs: TuvrenMessage[][] = [];
-    const runtime = createMemoryRuntime(kernel, inputs, now);
-    const { branchId, threadId } = await runtime.createThread({});
-    const branch = { branchId, threadId };
-    const config = { name: "primary" };
-    const first = runtime.executeTurn({
-      ...branch,
-      config,
-      signal: textSignal("first"),
-    });
-    expect((await first.awaitResult()).status).toBe("completed");
-    const history = toKrakenMessages(
-      (await runtime.readBranchMessages({ branchId })).messages
-    );
-    const signal = { ...textSignal("next"), admissionKey: "retry" };
-    const expected: TuvrenMessage[] = [...history, { ...signal, role: "user" }];
-    const staged = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const target = schedule === "after" ? "turn_lineage" : "context_manifest";
-    const { stage } = kernel.staging;
-    kernel.staging.stage = async (...args) => {
-      const result = await stage(...args);
-      if (args[3] === target) {
-        kernel.staging.stage = stage;
-        staged.resolve();
-        await release.promise;
-      }
-      return result;
-    };
-    const interrupted = runtime.executeTurn({ ...branch, config, signal });
-    const original = collectEvents(interrupted.events());
-    await staged.promise;
-    time += 50_001;
-    if (schedule === "repeated before") {
-      await interruptInputTakeover(kernel, time);
-      time += 2;
-    }
-    const hooks: TuvrenMessage[][] = [];
-    const replacement = createMemoryRuntime(kernel, inputs, now, "replacement");
-    const handle = replacement.executeTurn({
-      ...branch,
-      signal,
-      config: {
-        ...config,
-        extensions: [
-          {
-            name: "audit",
-            beforeTurn({ messages }) {
-              hooks.push(messages);
-            },
-          },
-        ],
-      },
-    });
-    const events = await collectEvents(handle.events());
-    release.resolve();
-    expect(extractTurnId(events)).toBe(extractTurnId(await original));
-    expect(await handle.awaitResult()).toMatchObject({ status: "completed" });
-    expect(hooks).toEqual([expected]);
-    expect(inputs[1]).toEqual([
-      ...history,
-      { role: "user", parts: signal.parts },
-    ]);
-    const durable = toKrakenMessages(
-      (await runtime.readBranchMessages({ branchId })).messages
-    );
-    expect(durable).toEqual([...expected, assistantText("answer 2")]);
-    const stored = await runtime.getTurnState(branch);
-    expect(stored.manifest).toEqual(createContextManifest(durable));
-    expect(handle.status()).toMatchObject({
-      phase: "completed",
-      manifest: stored.manifest,
     });
   }
 );

@@ -329,7 +329,9 @@ export const prepareFreshExecutionStart = async (
   ) => Promise<void>
 ): Promise<boolean> => {
   if (
-    (recoveredExecutionMode === undefined || needsInputReincorporation) &&
+    (recoveredExecutionMode === undefined ||
+      needsInputReincorporation ||
+      loopState.pendingInputMetadata !== undefined) &&
     incorporateInput !== undefined
   ) {
     await incorporateInput(handle, schemaId, loopState);
