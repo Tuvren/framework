@@ -105,6 +105,7 @@ export interface VerificationPhase {
 }
 
 export interface VerificationRunOptions {
+  compact?: boolean;
   /** Executes the assembled plan without rewriting its phases in regression tests. */
   executeStep?: (step: VerificationStep) => number | Promise<number>;
   logDirectory?: string;
@@ -791,7 +792,8 @@ export const DEFAULT_VERIFICATION_PHASES: readonly VerificationPhase[] =
   createVerificationPhases();
 
 interface StepRun extends VerificationResult {
-  logFile?: string;
+  interruption?: "cancelled" | "not run";
+  log?: { bodyOffset: number; file: string };
 }
 
 interface StepRunOptions extends VerificationRunOptions {
@@ -806,16 +808,39 @@ const isVanishedConsumer = (error: unknown): boolean =>
   "code" in error &&
   (error.code === "EPIPE" || error.code === "EIO");
 
-/** Replays a step log; a repeated cancellation abandons it without failing. */
-const replayStepLog = async (
-  logFile: string,
+const compactResult = (run: StepRun): string => {
+  if (run.interruption === "not run") {
+    return `- ${run.id}: not run (cancelled)\n`;
+  }
+  const status =
+    run.code === 0 ? "pass" : `${run.interruption ?? "fail"} (${run.code})`;
+  const location =
+    run.code !== 0 && run.log !== undefined ? `; Log: ${run.log.file}` : "";
+  return `- ${run.id}: ${status} in ${run.durationMs}ms${location}\n`;
+};
+
+const presentStep = async (
+  run: StepRun,
   options: StepRunOptions
 ): Promise<void> => {
   if (options.replaySignal.aborted) {
     return;
   }
   try {
-    await replayVerificationLog(logFile, process.stdout, options.replaySignal);
+    if (options.compact === true) {
+      process.stdout.write(compactResult(run));
+      if (run.code === 0) {
+        return;
+      }
+    }
+    if (run.log !== undefined) {
+      await replayVerificationLog(
+        run.log.file,
+        process.stdout,
+        options.replaySignal,
+        options.compact === true ? run.log : undefined
+      );
+    }
   } catch (error: unknown) {
     // Once cancelled, a vanished consumer (closed pipe, hung-up terminal) is
     // expected and must not replace the cancellation status.
@@ -846,6 +871,7 @@ const runVerificationStep = async (
       code: abortExitCode(options.signal),
       durationMs: 0,
       id: step.id,
+      interruption: "not run",
     };
   }
   if (options.executeStep !== undefined) {
@@ -861,7 +887,11 @@ const runVerificationStep = async (
     throw new Error("verification requires a log session");
   }
   const logFile = await options.logs.create(header);
-  process.stdout.write(`${header}Log: ${logFile}\n`);
+  process.stdout.write(
+    options.compact === true
+      ? `==> ${step.id} | Log: ${logFile}\n`
+      : `${header}Log: ${logFile}\n`
+  );
   let code: number;
   try {
     const result = await runCommand(step.command, {
@@ -884,7 +914,11 @@ const runVerificationStep = async (
     code,
     durationMs: Date.now() - startedAt,
     id: step.id,
-    logFile,
+    interruption:
+      options.signal.aborted && code === abortExitCode(options.signal)
+        ? "cancelled"
+        : undefined,
+    log: { file: logFile, bodyOffset: Buffer.byteLength(header) },
   };
 };
 
@@ -905,9 +939,7 @@ const runPhaseSerially = async (
       return;
     }
     const run = await runVerificationStep(step, options);
-    if (run.logFile !== undefined) {
-      await replayStepLog(run.logFile, options);
-    }
+    await presentStep(run, options);
     results.push(toResult(run));
 
     if (run.code === 0 && !options.signal.aborted) {
@@ -977,9 +1009,7 @@ const runPhase = async (
   );
 
   for (const run of runs) {
-    if (run.logFile !== undefined) {
-      await replayStepLog(run.logFile, options);
-    }
+    await presentStep(run, options);
   }
 
   return runs.map(toResult);
@@ -1047,6 +1077,7 @@ export const runVerificationPhases = async (
   }
   let logs: VerificationLogs | undefined;
   let success = false;
+  let firstUnstarted = 0;
   const runPhaseAt = async (index: number): Promise<boolean> => {
     const phase = phases[index];
     if (phase === undefined || controller.signal.aborted) {
@@ -1056,6 +1087,7 @@ export const runVerificationPhases = async (
       phase.mutatesWorktree === true
         ? undefined
         : await readWorktreeSnapshot(process.cwd());
+    firstUnstarted = results.length + phase.steps.length;
     const phaseResults = await runPhase(phase, {
       ...options,
       logs,
@@ -1063,6 +1095,7 @@ export const runVerificationPhases = async (
       signal: controller.signal,
     });
     results.push(...phaseResults);
+    firstUnstarted = results.length;
 
     if (before !== undefined) {
       await assertWorktreeUnchanged(before, {
@@ -1085,7 +1118,23 @@ export const runVerificationPhases = async (
     if (options.executeStep === undefined) {
       logs = await createVerificationLogs(options.logDirectory);
     }
-    await runPhaseAt(0);
+    try {
+      await runPhaseAt(0);
+    } finally {
+      if (options.compact === true && !replayController.signal.aborted) {
+        const remaining = phases
+          .flatMap((phase) => phase.steps)
+          .slice(firstUnstarted);
+        for (const step of remaining) {
+          process.stdout.write(`- ${step.id}: not run\n`);
+        }
+        if (controller.signal.aborted) {
+          process.stdout.write(
+            `Verification cancelled (${abortExitCode(controller.signal)})\n`
+          );
+        }
+      }
+    }
     // Cancellation between phases must still produce a failing result.
     if (
       controller.signal.aborted &&
@@ -1158,7 +1207,7 @@ export const runVerificationMain = async (
       options.onReplayAbandoned?.();
     },
   });
-  if (!replayAbandoned) {
+  if (!replayAbandoned && options.compact !== true) {
     printVerificationSummary(results);
   }
   if (hasVerificationFailure(results)) {
@@ -1170,6 +1219,18 @@ export const runVerificationMain = async (
   return results;
 };
 
+export const runVerificationCli = async (
+  phases: readonly VerificationPhase[] = DEFAULT_VERIFICATION_PHASES
+): Promise<VerificationResult[]> => {
+  const args = process.argv.slice(2);
+  if (args.some((arg) => arg !== "--compact")) {
+    throw new Error("usage: bun run verify [--compact]");
+  }
+  return await runVerificationMain(phases, {
+    compact: args.includes("--compact"),
+  });
+};
+
 if (import.meta.main) {
-  await runVerificationMain();
+  await runVerificationCli();
 }

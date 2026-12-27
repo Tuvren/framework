@@ -229,7 +229,7 @@ tickets:
       evidence: "For each serial and parallel lifecycle fixture, compare the verification process output, statuses and log directory across default and compact views: ordered results, work started, exit and signal codes, queued-work cancellation and descendant cleanup must agree. With a verbose passing step and a failing sibling, compact output omits bulk passing text but shows the original diagnostic, step statuses, durations and valid log locations; default replay remains complete in plan order. A first SIGTERM still permits replay, while hang-up or repeated cancellation abandons replay without hanging on a stalled or vanished consumer. Success removes the run; failures and interruptions retain complete logs for every started step, including successful siblings, for the existing CI upload. Record bytes delivered and latency to the first useful diagnostic for matched runs without assuming a saving."
     flows: ["flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A009
     title: "Use one readiness-aware PostgreSQL startup instruction for verification"
     type: Chore

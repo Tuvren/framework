@@ -14,7 +14,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import { Writable } from "node:stream";
+import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -148,6 +148,34 @@ export const pruneVerificationLogs = async (
   }
 };
 
+const EXCERPT_BYTES = 4096;
+
+const diagnosticExcerpt = async function* diagnosticExcerpt(
+  file: string,
+  bodyOffset: number
+): AsyncGenerator<Uint8Array | string> {
+  const { size } = await lstat(file);
+  const length = size - bodyOffset;
+  if (length <= 0) {
+    yield "[no command output]\n";
+    return;
+  }
+  if (length <= 2 * EXCERPT_BYTES) {
+    yield* createReadStream(file, { start: bodyOffset, end: size - 1 });
+  } else {
+    yield* createReadStream(file, {
+      start: bodyOffset,
+      end: bodyOffset + EXCERPT_BYTES - 1,
+    });
+    yield `\n[${length - 2 * EXCERPT_BYTES} bytes omitted; see full log]\n`;
+    yield* createReadStream(file, {
+      start: size - EXCERPT_BYTES,
+      end: size - 1,
+    });
+  }
+  yield "\n";
+};
+
 /**
  * Streams fixed-size chunks with backpressure; never reads an entire log.
  * Aborting `signal` stops the replay and rejects with an AbortError.
@@ -155,7 +183,8 @@ export const pruneVerificationLogs = async (
 export const replayVerificationLog = async (
   file: string,
   output: Writable = process.stdout,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  excerpt?: { bodyOffset: number }
 ): Promise<void> => {
   // pipeline retains listeners on its streams. Give each replay a disposable
   // destination instead of accumulating pipeline state on process.stdout.
@@ -169,7 +198,11 @@ export const replayVerificationLog = async (
   };
   output.on("error", onError);
   try {
-    await pipeline(createReadStream(file), forward, { signal });
+    const source =
+      excerpt === undefined
+        ? createReadStream(file)
+        : Readable.from(diagnosticExcerpt(file, excerpt.bodyOffset));
+    await pipeline(source, forward, { signal });
   } finally {
     output.removeListener("error", onError);
   }
