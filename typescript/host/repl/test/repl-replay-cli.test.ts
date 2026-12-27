@@ -31,7 +31,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const recording = (
   stdin: string | ((directory: string) => string),
-  provider = "fixture"
+  provider = "fixture",
+  options: { argv?: string[]; pgDatabase?: string } = {}
 ) => {
   let directory: string;
   let records: ReplTranscriptRecord[];
@@ -46,12 +47,14 @@ const recording = (
         "memory",
         "--provider",
         provider,
+        ...(options.argv ?? []),
         "--record",
         path,
       ],
       envOverrides: {
         HOME: nodePath.join(directory, "record-home"),
         NODE_OPTIONS: undefined,
+        PGDATABASE: options.pgDatabase,
         TMPDIR: directory,
       },
       stdin: typeof stdin === "string" ? stdin : stdin(directory),
@@ -137,7 +140,9 @@ const expectMismatch = (
 
 describe("CLI transcript replay across active identities", () => {
   const session = recording(
-    ".thread new\n.status\n.thread new\n.status\n.branch fork\n.status\n"
+    ".thread new\n.status\n.thread new\n.status\n.branch fork\n.status\n",
+    "fixture",
+    { argv: ["--postgres-database", "otherdb"] }
   );
 
   test("matches both threads and changes only the active branch on fork", async () => {
@@ -156,6 +161,7 @@ describe("CLI transcript replay across active identities", () => {
     expect(session.output(1)).toMatchObject({
       activeThreadId: first.threadId,
       activeBranchId: first.branchId,
+      postgresDatabase: "otherdb",
     });
     expect(session.output(3)).toMatchObject({
       activeThreadId: second.threadId,
@@ -168,7 +174,6 @@ describe("CLI transcript replay across active identities", () => {
 
     const result = await session.replay();
     expect(result.stderr).toBe("");
-    expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
       backend: { kind: "memory" },
       deterministicAsserted: true,
@@ -179,6 +184,7 @@ describe("CLI transcript replay across active identities", () => {
       status: "passed",
       warnings: [],
     });
+    expect(result.exitCode).toBe(0);
   });
 
   test.each([
@@ -240,12 +246,39 @@ describe("CLI transcript replay across active identities", () => {
   });
 });
 
+describe("CLI inactive backend replay", () => {
+  const session = recording(
+    ".thread new\n.status my-project\n",
+    "ai-sdk-mock",
+    {
+      pgDatabase: "otherdb",
+    }
+  );
+
+  test("replays historical status without the recording's PGDATABASE", async () => {
+    expect(session.output(1).postgresDatabase).toBe("otherdb");
+    const result = await session.replay();
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      backend: { kind: "memory" },
+      deterministicAsserted: true,
+      mismatches: [],
+      providerMode: "ai-sdk-mock",
+      status: "passed",
+    });
+    expect(result.exitCode).toBe(0);
+  });
+});
+
 describe("CLI historical command dispatch", () => {
   const session = recording(
-    ".thread new my-project\n.thread show my-project\n.branch fork my-project\n.status my-project\n"
+    ".thread new my-project\n.thread show my-project\n.branch fork my-project\n.status my-project\n",
+    "fixture",
+    { argv: ["--postgres-schema", "auto", "--sqlite-path", "auto"] }
   );
 
   test("replays commands with trailing words ignored by the shell", async () => {
+    expect(session.output(3).postgresSchemaName).toBeString();
+    expect(session.output(3).sqlitePath).toBeString();
     const result = await session.replay((record) =>
       record.recordKind === "header"
         ? { ...record, runtimeVersion: "@tuvren/runtime@0.0.0" }
@@ -303,6 +336,22 @@ describe("CLI historical PostgreSQL schema replay", () => {
   const session = recording(
     ".backend postgres tuvren_runtime auto\n.status my-project\n",
     "ai-sdk-mock"
+  );
+
+  test.each(["postgresDatabase", "postgresSchemaName"])(
+    "control: rejects changed active %s after switching from memory",
+    async (field) => {
+      const output = JSON.stringify({
+        ...session.output(1),
+        [field]: "changed",
+      });
+      const result = await session.replay((record) =>
+        record.recordKind === "output" && record.ordinal === 1
+          ? { ...record, output }
+          : record
+      );
+      expectMismatch(result, 1);
+    }
   );
 
   test("matches a regenerated PostgreSQL schema in historical status", async () => {

@@ -405,6 +405,12 @@ const createIdentityIndex = (liveToRecorded = new Map<string, string>()) => {
   };
 };
 
+const STATUS_SETTING_BACKENDS = {
+  postgresDatabase: "postgres",
+  postgresSchemaName: "postgres",
+  sqlitePath: "sqlite",
+} as const;
+
 const createBackendValueIndex = () => {
   const values = new Map<string, string>();
   return {
@@ -522,13 +528,20 @@ const createReplayNormalizer = () => {
       };
     }
     if (input === ".status") {
-      return {
+      const status: Record<string, unknown> = {
         ...live,
         activeBranchId: branch(live.activeBranchId, recorded.activeBranchId),
         activeThreadId: thread(live.activeThreadId, recorded.activeThreadId),
         postgresSchemaName: postgresSchemaName.status(live.postgresSchemaName),
         sqlitePath: sqlitePath.status(live.sqlitePath),
       };
+      // The header omits startup settings for inactive backends.
+      for (const [field, backend] of Object.entries(STATUS_SETTING_BACKENDS)) {
+        if (live.backend !== backend && live[field] === undefined) {
+          status[field] = recorded[field];
+        }
+      }
+      return status;
     }
     if (input === ".turn start" || input === ".orch start") {
       return {
