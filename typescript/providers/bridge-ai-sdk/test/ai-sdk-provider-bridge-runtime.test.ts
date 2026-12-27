@@ -18,6 +18,7 @@ import { describe, expect, test } from "bun:test";
 
 import type {
   LanguageModelV3CallOptions,
+  LanguageModelV3StreamPart,
   ProviderV3,
   SharedV3ProviderOptions,
 } from "@ai-sdk/provider";
@@ -34,6 +35,11 @@ import {
   createAiSdkProviderBridgeFromProvider,
 } from "../src/index.ts";
 import {
+  runSearchTurn,
+  stop,
+  streamAndReplay,
+} from "./ai-sdk-provider-bridge-runtime-helpers.ts";
+import {
   collectAsyncIterable,
   createGenerateResult,
   createMockModel,
@@ -41,7 +47,361 @@ import {
   streamFromParts,
 } from "./ai-sdk-provider-bridge-test-helpers.ts";
 
+const reasoning = (
+  text: string,
+  providerMetadata: SharedV3ProviderOptions | { signature: string }
+) => ({
+  type: "reasoning" as const,
+  redacted: false,
+  text,
+  providerMetadata,
+});
+
+const delta = (
+  id: string,
+  text: string,
+  providerMetadata: SharedV3ProviderOptions
+): LanguageModelV3StreamPart => ({
+  type: "reasoning-delta",
+  id,
+  delta: text,
+  providerMetadata,
+});
+
+const reasoningThenText = (): LanguageModelV3StreamPart[] => [
+  { type: "reasoning-start", id: "a" },
+  delta("a", "first", { anthropic: { signature: "A" } }),
+  { type: "text-delta", id: "t", delta: "answer" },
+];
+
 describe("provider-bridge-ai-sdk runtime", () => {
+  test("serializes interleaved SDK ids through committed reasoning and a fresh request", async () => {
+    const { assistant, chunks, replayed } = await streamAndReplay([
+      { id: "1", type: "reasoning-start" },
+      { id: "2", type: "reasoning-start" },
+      {
+        id: "1",
+        type: "reasoning-delta",
+        delta: "one",
+        providerMetadata: { anthropic: { signature: "A" } },
+      },
+      {
+        id: "2",
+        type: "reasoning-delta",
+        delta: "two",
+        providerMetadata: { google: { thoughtSignature: "B" } },
+      },
+      { id: "1", type: "reasoning-delta", delta: "!" },
+      { id: "1", type: "reasoning-end" },
+      { id: "2", type: "reasoning-delta", delta: "?" },
+      { id: "2", type: "reasoning-end" },
+      stop,
+    ]);
+    expect([...assistant.parts]).toEqual([
+      {
+        type: "reasoning",
+        text: "one!",
+        redacted: false,
+        providerMetadata: { anthropic: { signature: "A" } },
+      },
+      {
+        type: "reasoning",
+        text: "two?",
+        redacted: false,
+        providerMetadata: { google: { thoughtSignature: "B" } },
+      },
+    ]);
+    expect(chunks.slice(0, -1)).toEqual([
+      { type: "reasoning_delta", text: "one", signature: "A" },
+      { type: "reasoning_delta", text: "!" },
+      { type: "reasoning_done" },
+      { type: "reasoning_delta", text: "two", signature: "B" },
+      { type: "reasoning_delta", text: "?" },
+      { type: "reasoning_done" },
+    ]);
+    expect(replayed).toEqual([
+      {
+        type: "reasoning",
+        text: "one!",
+        providerOptions: { anthropic: { signature: "A" } },
+      },
+      {
+        type: "reasoning",
+        text: "two?",
+        providerOptions: { google: { thoughtSignature: "B" } },
+      },
+    ]);
+  });
+
+  test("replays all allowlisted reasoning fields from starts, deltas and ends without diagnostics", async () => {
+    const encrypted = "X".repeat(180);
+    const { assistant, chunks, replayed } = await streamAndReplay(
+      [
+        {
+          type: "reasoning-start",
+          id: "a",
+          providerMetadata: {
+            vertex: { thoughtSignature: "V", note: "noise" },
+            azure: { reasoningEncryptedContent: "azure" },
+          },
+        },
+        {
+          type: "reasoning-delta",
+          id: "a",
+          delta: "one",
+          providerMetadata: {
+            anthropic: { signature: "A" },
+            openai: { reasoningEncryptedContent: "enc-1", note: "noise" },
+          },
+        },
+        {
+          type: "reasoning-end",
+          id: "a",
+          providerMetadata: { google: { thoughtSignature: "G" } },
+        },
+        { type: "reasoning-start", id: "b" },
+        { type: "reasoning-delta", id: "b", delta: "two" },
+        {
+          type: "reasoning-end",
+          id: "b",
+          providerMetadata: {
+            openai: { reasoningEncryptedContent: encrypted, itemId: "noise" },
+          },
+        },
+        {
+          type: "reasoning-start",
+          id: "c",
+          providerMetadata: { anthropic: { redactedData: "sealed" } },
+        },
+        {
+          type: "reasoning-end",
+          id: "c",
+          providerMetadata: { anthropic: { redactedData: "sealed-final" } },
+        },
+        stop,
+      ],
+      (chunk) => {
+        if (chunk.type === "finish") {
+          delete chunk.providerMetadata?.aiSdkBridge;
+        }
+        return chunk;
+      }
+    );
+    const fields = {
+      anthropic: { signature: "A" },
+      azure: { reasoningEncryptedContent: "azure" },
+      google: { thoughtSignature: "G" },
+      vertex: { thoughtSignature: "V" },
+      openai: { reasoningEncryptedContent: "enc-1" },
+    };
+    const blocks: {
+      text: string;
+      providerMetadata: SharedV3ProviderOptions;
+    }[] = [
+      { text: "one", providerMetadata: fields },
+      {
+        text: "two",
+        providerMetadata: { openai: { reasoningEncryptedContent: encrypted } },
+      },
+      {
+        text: "",
+        providerMetadata: { anthropic: { redactedData: "sealed-final" } },
+      },
+    ];
+    expect([...assistant.parts]).toEqual(
+      blocks.map((block) => ({
+        ...block,
+        type: "reasoning",
+        redacted: block.text === "",
+      }))
+    );
+    expect(replayed).toEqual(
+      blocks.map(({ text, providerMetadata }) => ({
+        text,
+        type: "reasoning",
+        providerOptions: providerMetadata,
+      }))
+    );
+    expect(
+      chunks.flatMap((chunk) =>
+        chunk.type === "reasoning_delta" && chunk.signature !== undefined
+          ? [[chunk.text, chunk.signature]]
+          : []
+      )
+    ).toEqual([
+      ["one", "A"],
+      ["", "V"],
+      ["", "G"],
+    ]);
+  });
+
+  test("persists live text between reasoning deltas and binds the late end to the right part", async () => {
+    const first = { anthropic: { signature: "A" } };
+    const second = { google: { thoughtSignature: "B" } };
+    const { assistant } = await streamAndReplay([
+      ...reasoningThenText(),
+      { type: "reasoning-delta", id: "a", delta: "second" },
+      { type: "text-delta", id: "t", delta: "more" },
+      { type: "reasoning-end", id: "a", providerMetadata: second },
+      stop,
+    ]);
+    expect([...assistant.parts]).toEqual([
+      reasoning("first", first),
+      { type: "text", text: "answer" },
+      reasoning("second", second),
+      { type: "text", text: "more" },
+    ]);
+  });
+
+  test("completes a streamed tool turn when reasoning ends after text and the call", async () => {
+    const input = '{"query":"one"}';
+    const { calls, events, messages, result } = await runSearchTurn([
+      ...reasoningThenText(),
+      { type: "tool-input-start", id: "call-1", toolName: "search" },
+      { type: "tool-input-delta", id: "call-1", delta: input },
+      { type: "tool-input-end", id: "call-1" },
+      { type: "tool-call", toolCallId: "call-1", toolName: "search", input },
+      { type: "reasoning-end", id: "a" },
+      {
+        type: "finish",
+        finishReason: { raw: "tool-calls", unified: "tool-calls" },
+        usage: createUsage(4, 3),
+      },
+    ]);
+    expect(result.status).toBe("completed");
+    expect(
+      events
+        .map((event) => event.type)
+        .filter(
+          (type) =>
+            type.startsWith("message.") ||
+            type.startsWith("reasoning.") ||
+            type.startsWith("text.") ||
+            type.startsWith("tool_call.") ||
+            type === "tool.start" ||
+            type === "tool.result"
+        )
+    ).toEqual([
+      "message.start",
+      "reasoning.delta",
+      "reasoning.done",
+      "text.delta",
+      "text.done",
+      "tool_call.start",
+      "tool_call.args_delta",
+      "tool_call.done",
+      "message.done",
+      "tool.start",
+      "tool.result",
+      "message.start",
+      "text.delta",
+      "text.done",
+      "message.done",
+    ]);
+    expect(calls).toEqual([{ query: "one" }]);
+    const call = events.find((event) => event.type === "tool_call.start");
+    if (!call) {
+      throw new Error("missing streamed tool call");
+    }
+    expect(
+      messages.flatMap((message) =>
+        "role" in message && message.role === "assistant"
+          ? [[...message.parts]]
+          : []
+      )
+    ).toEqual([
+      [
+        reasoning("first", { anthropic: { signature: "A" } }),
+        { type: "text", text: "answer" },
+        {
+          type: "tool_call",
+          name: "search",
+          input: { query: "one" },
+          callId: call.callId,
+          providerMetadata: { providerCallId: "call-1" },
+        },
+      ],
+      [{ type: "text", text: "Done" }],
+    ]);
+  });
+
+  test.each(["drop", "destination", "malformed", "extra signature"])(
+    "rejects an entire binding record after stream mutation: %s",
+    async (change) => {
+      const { assistant } = await streamAndReplay(
+        [
+          { type: "reasoning-delta", id: "a", delta: "" },
+          delta("a", "one", { anthropic: { signature: "A" } }),
+          { type: "reasoning-end", id: "a" },
+          delta("b", "two", { google: { thoughtSignature: "B" } }),
+          { type: "reasoning-end", id: "b" },
+          stop,
+        ],
+        (chunk) => {
+          if (chunk.type === "reasoning_delta" && chunk.text === "") {
+            if (change === "drop") {
+              return null;
+            }
+            if (change === "extra signature") {
+              return { ...chunk, signature: "extra" };
+            }
+          }
+          if (
+            (change === "destination" || change === "malformed") &&
+            chunk.type === "finish" &&
+            chunk.providerMetadata
+          ) {
+            const metadata = chunk.providerMetadata;
+            metadata.reasoningDeltaBindings = JSON.parse(
+              JSON.stringify(metadata.reasoningDeltaBindings).replace(
+                '"google"',
+                change === "malformed" ? "null" : '"openai"'
+              )
+            );
+          }
+          return chunk;
+        }
+      );
+      expect(
+        assistant.providerMetadata?.reasoningDeltaBindings
+      ).toBeUndefined();
+      expect([...assistant.parts]).toEqual([
+        reasoning("one", { signature: "A" }),
+        reasoning("two", { signature: "B" }),
+      ]);
+    }
+  );
+
+  test.each([false, true])(
+    "preserves opaque finish metadata with signed reasoning: %s",
+    async (signed) => {
+      const opaque = { original: "value" };
+      const { assistant, chunks } = await streamAndReplay([
+        signed
+          ? delta("a", "one", { google: { thoughtSignature: "G" } })
+          : { type: "text-delta", id: "a", delta: "one" },
+        ...(signed ? [{ id: "a", type: "reasoning-end" } as const] : []),
+        { ...stop, providerMetadata: { reasoningDeltaBindings: opaque } },
+      ]);
+      const finish = chunks.find((chunk) => chunk.type === "finish");
+      for (const metadata of [
+        finish?.providerMetadata,
+        assistant.providerMetadata,
+      ]) {
+        expect(metadata?.reasoningDeltaBindings).toEqual(opaque);
+        expect(Object.keys(metadata ?? {}).toSorted()).toEqual([
+          "aiSdkBridge",
+          "reasoningDeltaBindings",
+        ]);
+      }
+      if (signed) {
+        expect(assistant.parts[0]?.providerMetadata).toEqual({
+          signature: "G",
+        });
+      }
+    }
+  );
+
   test("creates a bridge from ProviderV3 model lookup", async () => {
     const model = createMockModel({
       async doGenerate() {

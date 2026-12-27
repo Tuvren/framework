@@ -28,7 +28,171 @@ import {
   waitFor,
 } from "./react-runner-test-helpers.ts";
 
+const runReasoningStream = async (
+  providerMetadata: Record<string, unknown>,
+  chunks: ProviderStreamChunk[]
+) => {
+  const provider: TuvrenProvider = {
+    id: "provider",
+    generate: () => {
+      throw new Error("unexpected generate");
+    },
+    async *stream() {
+      yield* chunks;
+      yield { type: "finish", finishReason: "stop", providerMetadata };
+    },
+  };
+  return await createReActRunner({ providerCallMode: "stream" })
+    .create()
+    .execute(
+      createRunnerExecutionContext({
+        config: { model: provider, name: "primary" },
+        emittedEvents: [],
+      })
+    );
+};
+
+const trail = (id: string, redactedData: string) => ({
+  id,
+  type: "reasoning-start",
+  providerMetadata: {
+    anthropic: { redactedData, signature: "[redacted]", note: "ignore" },
+    trace: { id: "noise" },
+  },
+});
+
 describe("runner-react streamed mapping", () => {
+  test("recovers only legacy redacted payloads for empty unsigned blocks in order", async () => {
+    const providerMetadata = {
+      aiSdkBridge: {
+        streamPartMetadata: [
+          {
+            id: "a",
+            type: "reasoning-delta",
+            providerMetadata: {
+              anthropic: { signature: "[redacted]", redactedData: "not-for-b" },
+            },
+          },
+          trail("b", "sealed-1"),
+          {
+            id: "c",
+            type: "reasoning-delta",
+            providerMetadata: { google: { thoughtSignature: "wrong" } },
+          },
+          trail("d", "sealed-2"),
+        ],
+      },
+    };
+    const result = await runReasoningStream(providerMetadata, [
+      { type: "reasoning_delta", text: "first", signature: "A" },
+      { type: "reasoning_done" },
+      { type: "reasoning_delta", text: "" },
+      { type: "reasoning_done" },
+      { type: "reasoning_delta", text: "last", signature: "B" },
+      { type: "reasoning_done" },
+      { type: "reasoning_delta", text: "" },
+      { type: "reasoning_done" },
+    ]);
+    expect(result.messages).toEqual([
+      {
+        role: "assistant",
+        providerMetadata,
+        parts: [
+          {
+            type: "reasoning",
+            text: "first",
+            redacted: false,
+            providerMetadata: { signature: "A" },
+          },
+          {
+            type: "reasoning",
+            text: "",
+            redacted: true,
+            providerMetadata: { anthropic: { redactedData: "sealed-1" } },
+          },
+          {
+            type: "reasoning",
+            text: "last",
+            redacted: false,
+            providerMetadata: { signature: "B" },
+          },
+          {
+            type: "reasoning",
+            text: "",
+            redacted: true,
+            providerMetadata: { anthropic: { redactedData: "sealed-2" } },
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("control: screened placeholders cannot restore legacy redacted reasoning", async () => {
+    const entry = {
+      id: "b",
+      type: "reasoning-start",
+      providerMetadata: { anthropic: { redactedData: "[redacted]" } },
+    };
+    const result = await runReasoningStream(
+      { aiSdkBridge: { streamPartMetadata: [entry] } },
+      [{ type: "reasoning_delta", text: "" }, { type: "reasoning_done" }]
+    );
+    expect(result.resolution).toMatchObject({
+      type: "fail",
+      error: { code: "react_runner_invalid_provider_stream" },
+    });
+  });
+
+  test("control: a legacy payload on another block cannot fill an empty block", async () => {
+    const result = await runReasoningStream(
+      {
+        aiSdkBridge: {
+          streamPartMetadata: [
+            trail("signed", "not-for-empty"),
+            {
+              type: "reasoning-start",
+              id: "empty",
+              providerMetadata: { anthropic: { note: "noise" } },
+            },
+          ],
+        },
+      },
+      [
+        { type: "reasoning_delta", text: "first", signature: "A" },
+        { type: "reasoning_done" },
+        { type: "reasoning_delta", text: "" },
+        { type: "reasoning_done" },
+      ]
+    );
+    expect(result.resolution).toMatchObject({
+      type: "fail",
+      error: { code: "react_runner_invalid_provider_stream" },
+    });
+  });
+
+  test("does not interpret or delete another provider's opaque reasoningDeltaBindings", async () => {
+    const providerMetadata = {
+      reasoningDeltaBindings: { 0: { namespace: "other", key: "token" } },
+    };
+    const result = await runReasoningStream(providerMetadata, [
+      { type: "reasoning_delta", text: "one", signature: "A" },
+      { type: "reasoning_done" },
+    ]);
+    expect(result.messages).toEqual([
+      {
+        role: "assistant",
+        providerMetadata,
+        parts: [
+          {
+            type: "reasoning",
+            text: "one",
+            redacted: false,
+            providerMetadata: { signature: "A" },
+          },
+        ],
+      },
+    ]);
+  });
   test("streams canonical tool-call events and preserves provider call metadata", async () => {
     const emittedEvents: TuvrenStreamEvent[] = [];
     const provider = {
@@ -482,8 +646,8 @@ describe("runner-react streamed mapping", () => {
     expect(emittedEvents.map((event) => event.type)).toEqual([
       "message.start",
       "reasoning.delta",
-      "text.delta",
       "reasoning.done",
+      "text.delta",
       "text.done",
       "tool_call.start",
       "tool_call.args_delta",

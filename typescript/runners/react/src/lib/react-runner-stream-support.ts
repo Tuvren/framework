@@ -25,6 +25,12 @@ import type {
   TuvrenModelResponse,
 } from "@tuvren/provider-api";
 
+import {
+  finalizeReasoningPart,
+  resolveReasoning,
+} from "./react-runner-reasoning.js";
+import type { ReasoningBlock } from "./react-runner-reasoning.js";
+
 interface PendingToolCall {
   argsDelta: string;
   callId: string;
@@ -37,13 +43,7 @@ interface PendingToolCall {
 
 type AccumulatedPart =
   | { done: boolean; kind: "text"; text: string }
-  | {
-      deltaIndex: number;
-      done: boolean;
-      kind: "reasoning";
-      text: string;
-      signature?: string;
-    }
+  | ReasoningBlock
   | {
       data?: unknown;
       delta: string;
@@ -55,58 +55,6 @@ type AccumulatedPart =
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** A binding supplies the provider-specific destination, never the signature. */
-const reasoningMetadata = (
-  part: Extract<AccumulatedPart, { kind: "reasoning" }>,
-  binding: unknown
-): Record<string, unknown> | undefined => {
-  if (
-    isPlainObject(binding) &&
-    typeof binding.namespace === "string" &&
-    typeof binding.key === "string"
-  ) {
-    const value =
-      part.signature ?? (part.text.length === 0 ? binding.redacted : undefined);
-    if (typeof value === "string") {
-      return { [binding.namespace]: { [binding.key]: value } };
-    }
-  }
-  return part.signature === undefined
-    ? undefined
-    : { signature: part.signature };
-};
-
-const finalizeReasoningPart = (
-  part: Extract<AccumulatedPart, { kind: "reasoning" }>,
-  partial: boolean,
-  binding: unknown
-):
-  | Extract<TuvrenModelResponse["parts"][number], { type: "reasoning" }>
-  | undefined => {
-  const redacted = part.text.length === 0 && part.signature === undefined;
-  const providerMetadata = reasoningMetadata(part, binding);
-
-  if (redacted && providerMetadata === undefined) {
-    if (partial) {
-      return undefined;
-    }
-
-    throw new TuvrenProviderError(
-      "provider stream produced empty reasoning without redacted metadata",
-      {
-        code: "react_runner_invalid_provider_stream",
-      }
-    );
-  }
-
-  return {
-    providerMetadata,
-    redacted,
-    text: part.text,
-    type: "reasoning",
-  };
-};
 
 /**
  * Parses a raw JSON buffer to its final value; an empty buffer parses to
@@ -257,7 +205,7 @@ const finalizeToolCallPart = (
 const finalizeAccumulatedPart = (input: {
   part: AccumulatedPart;
   partial: boolean;
-  reasoningDeltaBindings?: Record<string, unknown>;
+  bindings: ReturnType<typeof resolveReasoning>;
 }): TuvrenModelResponse["parts"][number] | undefined => {
   switch (input.part.kind) {
     case "text": {
@@ -270,7 +218,7 @@ const finalizeAccumulatedPart = (input: {
       return finalizeReasoningPart(
         input.part,
         input.partial,
-        input.reasoningDeltaBindings?.[input.part.deltaIndex]
+        input.bindings.get(input.part)
       );
     }
     case "structured": {
@@ -377,10 +325,8 @@ const toProviderError = (error: unknown): TuvrenProviderError => {
  * Text and reasoning deltas coalesce onto an open part of the same kind;
  * structured-output and tool-call parts track raw JSON deltas alongside a
  * `done` flag and are only parsed once complete (or, for partial/cancelled
- * finalization, best-effort parsed from whatever was accumulated so far). A
- * `tool_call_start` chunk implicitly closes any still-open text/reasoning
- * part, since providers do not explicitly terminate those before a tool call
- * begins.
+ * finalization, best-effort parsed from whatever was accumulated so far).
+ * Starting another part closes the preceding text or reasoning event sequence.
  *
  * One `StreamAccumulator` is scoped to exactly one `messageId` / one
  * provider call.
@@ -392,7 +338,7 @@ export class StreamAccumulator {
   private finishChunk:
     | Extract<ProviderStreamChunk, { type: "finish" }>
     | undefined;
-  private reasoningDeltaCount = 0;
+  private reasoning: ReasoningBlock | undefined;
   private messageDonePublished = false;
   private readonly messageId: string;
   private readonly now: () => EpochMs;
@@ -409,8 +355,7 @@ export class StreamAccumulator {
   /**
    * Absorbs one provider stream chunk, updating internal accumulation state
    * and returning the `TuvrenStreamEvent`(s) it produces for immediate live
-   * emission (zero, one, or — for a `tool_call_start` that also closes a
-   * still-open text/reasoning part — more than one).
+   * emission, including completion of the preceding part if needed.
    *
    * A `"finish"` chunk marks the message as done (see
    * {@link StreamAccumulator.messageDoneEmitted | messageDoneEmitted}) and
@@ -426,8 +371,10 @@ export class StreamAccumulator {
   absorb(chunk: ProviderStreamChunk): TuvrenStreamEvent[] {
     switch (chunk.type) {
       case "text_delta": {
+        const boundary = this.completePreviousPart("text");
         this.appendText(chunk.text);
         return [
+          ...boundary,
           {
             delta: chunk.text,
             messageId: this.messageId,
@@ -437,10 +384,11 @@ export class StreamAccumulator {
         ];
       }
       case "reasoning_delta": {
-        this.appendReasoning(chunk.text, chunk.signature);
+        const boundary = this.appendReasoning(chunk.text, chunk.signature);
         return chunk.text.length === 0
-          ? []
+          ? boundary
           : [
+              ...boundary,
               {
                 delta: chunk.text,
                 messageId: this.messageId,
@@ -450,19 +398,16 @@ export class StreamAccumulator {
             ];
       }
       case "reasoning_done": {
-        return this.completeReasoning()
-          ? [
-              {
-                messageId: this.messageId,
-                timestamp: this.now(),
-                type: "reasoning.done",
-              },
-            ]
-          : [];
+        const current = this.reasoning;
+        this.reasoning = undefined;
+        const event = current && this.createPartialCompletionEvent(current);
+        return event ? [event] : [];
       }
       case "structured_delta": {
+        const boundary = this.completePreviousPart("structured");
         this.appendStructuredDelta(chunk.delta);
         return [
+          ...boundary,
           {
             delta: chunk.delta,
             messageId: this.messageId,
@@ -472,11 +417,14 @@ export class StreamAccumulator {
         ];
       }
       case "structured_done": {
-        return this.completeStructuredAndCreateEvents(chunk.data, chunk.name);
+        return [
+          ...this.completePreviousPart("structured"),
+          ...this.completeStructuredAndCreateEvents(chunk.data, chunk.name),
+        ];
       }
       case "tool_call_start": {
         return [
-          ...this.completeOpenAssistantPartsForToolCall(),
+          ...this.completePreviousPart("tool_call"),
           this.startToolCall(chunk.providerCallId, chunk.name),
         ];
       }
@@ -564,8 +512,10 @@ export class StreamAccumulator {
     const parts: TuvrenModelResponse["parts"] = [];
     const partial = options?.partial === true;
     const providerMetadata = cloneValue(this.finishChunk?.providerMetadata);
-    const bindings = providerMetadata?.reasoningDeltaBindings;
-    delete providerMetadata?.reasoningDeltaBindings;
+    const bindings = resolveReasoning(
+      this.parts.filter((part) => part.kind === "reasoning"),
+      providerMetadata
+    );
 
     if (!partial) {
       this.assertCompletedProviderParts();
@@ -575,7 +525,7 @@ export class StreamAccumulator {
       const finalizedPart = finalizeAccumulatedPart({
         part,
         partial,
-        reasoningDeltaBindings: isPlainObject(bindings) ? bindings : undefined,
+        bindings,
       });
 
       if (finalizedPart !== undefined) {
@@ -698,53 +648,43 @@ export class StreamAccumulator {
     });
   }
 
-  /** Coalesces `delta` (and the latest `signature`) onto the open reasoning part, or starts a new one. */
-  private appendReasoning(delta: string, signature?: string): void {
-    const lastPart = this.parts.at(-1);
-
-    const deltaIndex = this.reasoningDeltaCount;
-    this.reasoningDeltaCount += 1;
-    if (lastPart?.kind === "reasoning" && !lastPart.done) {
-      lastPart.text += delta;
-      if (signature !== undefined) {
-        lastPart.deltaIndex = deltaIndex;
-        lastPart.signature = signature;
-      }
-      return;
+  private completePreviousPart(
+    kind: AccumulatedPart["kind"]
+  ): TuvrenStreamEvent[] {
+    const last = this.parts.at(-1);
+    if (
+      (last?.kind !== "text" && last?.kind !== "reasoning") ||
+      last.kind === kind
+    ) {
+      return [];
     }
-
-    this.parts.push({
-      deltaIndex,
-      done: false,
-      kind: "reasoning",
-      signature,
-      text: delta,
-    });
+    const event = this.createPartialCompletionEvent(last);
+    return event ? [event] : [];
   }
 
-  /**
-   * Marks the most recent not-yet-done reasoning part as done.
-   *
-   * @returns `true` if an open reasoning part was found and closed, `false`
-   *   if there was none (a stray `reasoning_done` with no matching part).
-   */
-  private completeReasoning(): boolean {
-    for (let index = this.parts.length - 1; index >= 0; index -= 1) {
-      const part = this.parts[index];
-
-      if (part?.kind !== "reasoning") {
-        continue;
-      }
-
-      if (part.done) {
-        return false;
-      }
-
-      part.done = true;
-      return true;
+  private appendReasoning(
+    delta: string,
+    signature?: string
+  ): TuvrenStreamEvent[] {
+    // An empty late signature still belongs to the last segment until reasoning_done.
+    let boundary: TuvrenStreamEvent[] = [];
+    if (!this.reasoning || (this.reasoning.done && delta.length > 0)) {
+      boundary = this.completePreviousPart("reasoning");
+      this.reasoning = {
+        kind: "reasoning",
+        done: false,
+        text: "",
+        signatures: [],
+        deltas: 0,
+      };
+      this.parts.push(this.reasoning);
     }
-
-    return false;
+    this.reasoning.text += delta;
+    this.reasoning.deltas += 1;
+    if (signature !== undefined) {
+      this.reasoning.signatures.push(signature);
+    }
+    return boundary;
   }
 
   /** Appends `delta` onto the current structured-output raw JSON buffer. */
@@ -924,65 +864,6 @@ export class StreamAccumulator {
     });
 
     return events;
-  }
-
-  /**
-   * Closes any still-open text/reasoning part when a `tool_call_start` chunk
-   * arrives — providers do not explicitly terminate preceding content parts
-   * before starting a tool call, so the accumulator does it implicitly.
-   */
-  private completeOpenAssistantPartsForToolCall(): TuvrenStreamEvent[] {
-    const events: TuvrenStreamEvent[] = [];
-
-    for (const part of this.parts) {
-      const event = this.createToolCallBoundaryCompletionEvent(part);
-
-      if (event !== undefined) {
-        events.push(event);
-      }
-    }
-
-    return events;
-  }
-
-  /** Per-part helper for {@link completeOpenAssistantPartsForToolCall}; only text/reasoning parts close. */
-  private createToolCallBoundaryCompletionEvent(
-    part: AccumulatedPart
-  ): TuvrenStreamEvent | undefined {
-    switch (part.kind) {
-      case "reasoning": {
-        if (part.done) {
-          return undefined;
-        }
-
-        part.done = true;
-        return {
-          messageId: this.messageId,
-          timestamp: this.now(),
-          type: "reasoning.done",
-        };
-      }
-      case "text": {
-        if (part.done) {
-          return undefined;
-        }
-
-        part.done = true;
-        return {
-          messageId: this.messageId,
-          text: part.text,
-          timestamp: this.now(),
-          type: "text.done",
-        };
-      }
-      case "structured":
-      case "tool_call": {
-        return undefined;
-      }
-      default: {
-        return undefined;
-      }
-    }
   }
 
   /** Best-effort completion events for every part, used by partial finalization. */

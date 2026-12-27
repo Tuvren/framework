@@ -16,6 +16,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
 import { TuvrenProviderError } from "@tuvren/core";
 import { assertProviderFinishChunk } from "@tuvren/provider-testkit";
 
@@ -30,6 +31,139 @@ import {
 } from "./ai-sdk-provider-bridge-test-helpers.ts";
 
 describe("provider-bridge-ai-sdk tool-call normalization", () => {
+  test.each(["finish", "EOF"])(
+    "drains unfinished and out-of-order blocks around text and tools at %s",
+    async (terminal) => {
+      const tail: LanguageModelV3StreamPart[] =
+        terminal === "EOF"
+          ? []
+          : [
+              {
+                type: "finish",
+                finishReason: { unified: "tool-calls", raw: "tool-calls" },
+                usage: createUsage(3, 2),
+              },
+            ];
+      const bridge = createAiSdkProviderBridge({
+        model: createMockModel({
+          doStream: () => ({
+            stream: streamFromParts([
+              { type: "reasoning-delta", id: "a", delta: "a1" },
+              { type: "reasoning-delta", id: "b", delta: "b1" },
+              { type: "text-delta", id: "t", delta: "answer" },
+              {
+                type: "tool-call",
+                toolName: "lookup",
+                toolCallId: "call",
+                input: "{}",
+              },
+              { type: "reasoning-delta", id: "b", delta: "b2" },
+              { type: "reasoning-end", id: "b" },
+              { type: "reasoning-delta", id: "a", delta: "a2" },
+              { type: "reasoning-delta", id: "c", delta: "c1" },
+              ...tail,
+            ]),
+          }),
+        }),
+      });
+      const chunks = await collectAsyncIterable(
+        bridge.stream({ messages: [] })
+      );
+      expect(
+        chunks.map((chunk) => ("text" in chunk ? chunk.text : chunk.type))
+      ).toEqual([
+        "a1",
+        "a2",
+        "reasoning_done",
+        "b1",
+        "b2",
+        "reasoning_done",
+        "answer",
+        "tool_call_start",
+        "tool_call_args_delta",
+        "tool_call_done",
+        "c1",
+        "reasoning_done",
+        ...tail.map(() => "finish"),
+      ]);
+    }
+  );
+
+  test("delivers text and tools before pulling another SDK part while one reasoning block is open", async () => {
+    const parts: LanguageModelV3StreamPart[] = [
+      { type: "reasoning-start", id: "a" },
+      { type: "reasoning-delta", id: "a", delta: "thinking" },
+      { type: "text-delta", id: "t", delta: "answer" },
+      { type: "tool-call", toolName: "lookup", toolCallId: "c", input: "{}" },
+      { type: "reasoning-delta", id: "b", delta: "next" },
+      { type: "text-delta", id: "u", delta: "queued" },
+      { type: "reasoning-end", id: "a" },
+      { type: "text-delta", id: "u", delta: "live" },
+      { type: "reasoning-end", id: "b" },
+    ];
+    let pulls = 0;
+    const stream = new ReadableStream<LanguageModelV3StreamPart>(
+      {
+        pull(controller) {
+          const part = parts.at(pulls);
+          pulls += 1;
+          if (part === undefined) {
+            controller.close();
+          } else {
+            controller.enqueue(part);
+          }
+        },
+      },
+      { highWaterMark: 0 }
+    );
+    const bridge = createAiSdkProviderBridge({
+      model: createMockModel({ doStream: () => ({ stream }) }),
+    });
+    const observed = [];
+    for await (const chunk of bridge.stream({ messages: [] })) {
+      observed.push([chunk.type, pulls]);
+    }
+    expect(observed).toEqual([
+      ["reasoning_delta", 2],
+      ["text_delta", 3],
+      ["tool_call_start", 4],
+      ["tool_call_args_delta", 4],
+      ["tool_call_done", 4],
+      ["reasoning_done", 7],
+      ["reasoning_delta", 7],
+      ["text_delta", 7],
+      ["text_delta", 8],
+      ["reasoning_done", 9],
+    ]);
+  });
+
+  test("control: sequential reasoning deltas and ends stream before the next SDK part", async () => {
+    const stream = new TransformStream<
+      LanguageModelV3StreamPart,
+      LanguageModelV3StreamPart
+    >();
+    const bridge = createAiSdkProviderBridge({
+      model: createMockModel({ doStream: () => ({ stream: stream.readable }) }),
+    });
+    const writer = stream.writable.getWriter();
+    const iterator = bridge.stream({ messages: [] })[Symbol.asyncIterator]();
+    const first = iterator.next();
+    await writer.write({ type: "reasoning-start", id: "a" });
+    await writer.write({ type: "reasoning-delta", id: "a", delta: "first" });
+    const delta = await first;
+    expect(delta.value).toEqual({
+      type: "reasoning_delta",
+      text: "first",
+    });
+    const end = iterator.next();
+    await writer.write({ type: "reasoning-end", id: "a" });
+    const done = await end;
+    expect(done.value).toEqual({ type: "reasoning_done" });
+    await writer.close();
+    const terminal = await iterator.next();
+    expect(terminal.done).toBe(true);
+  });
+
   test("keeps call-start order when a later streamed tool call finishes first", async () => {
     const bridge = createAiSdkProviderBridge({
       model: createMockModel({
@@ -758,7 +892,8 @@ describe("provider-bridge-ai-sdk tool-call normalization", () => {
             warnings: [],
           },
           reasoningDeltaBindings: {
-            0: { key: "thoughtSignature", namespace: "google" },
+            blocks: [{ deltas: 1, fields: [["google", "thoughtSignature"]] }],
+            format: "tuvren.reasoning.v1",
           },
         },
         type: "finish",

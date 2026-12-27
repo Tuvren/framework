@@ -75,7 +75,7 @@ export interface StreamToolState {
  * the opaque continuity artifacts (signatures, encrypted reasoning content)
  * each provider requires to accept its own prior reasoning back.
  */
-const ASSISTANT_REASONING_REPLAY_PROVIDER_KEYS = {
+export const ASSISTANT_REASONING_REPLAY_PROVIDER_KEYS = {
   anthropic: new Set(["redactedData", "signature"]),
   azure: new Set(["reasoningEncryptedContent"]),
   google: new Set(["thoughtSignature"]),
@@ -687,7 +687,7 @@ export const buildProviderMetadata = (input: {
     // headers, warnings, ...) for secret-shaped substrings before they reach
     // "tool_call.done" event payloads and durable run records (ADR-0044,
     // KRT-BK004). `providerMetadata` above is deliberately left untouched:
-    // `readReasoningStreamSignature` reads long opaque reasoning-signature
+    // `ReasoningContinuity` reads long opaque reasoning-signature
     // strings out of it (anthropic.signature, google/vertex.thoughtSignature),
     // which would otherwise collide with the long-secretish pattern below.
     metadata.aiSdkBridge = screenValueForSecretPatterns(extras);
@@ -749,45 +749,6 @@ export const mergeProviderMetadataRecords = (
   }
 
   return merged;
-};
-
-/**
- * Reads the opaque reasoning signature from stream-part provider metadata,
- * checking `anthropic.signature`, then `google.thoughtSignature`, then
- * `vertex.thoughtSignature`.
- */
-export const readReasoningStreamSignature = (
-  providerMetadata: Record<string, unknown> | undefined
-): { key: string; namespace: string; signature: string } | undefined => {
-  const sanitized = sanitizeRecord(providerMetadata);
-
-  if (sanitized === undefined) {
-    return undefined;
-  }
-
-  for (const namespace of ["anthropic", "google", "vertex"]) {
-    const key = namespace === "anthropic" ? "signature" : "thoughtSignature";
-    const metadata = sanitized[namespace];
-    const signature = isPlainObject(metadata) ? metadata[key] : undefined;
-    if (typeof signature === "string") {
-      return { key, namespace, signature };
-    }
-  }
-  return undefined;
-};
-
-/** Keep only the opaque payload for a redacted reasoning block. */
-export const readRedactedReasoningMetadata = (
-  providerMetadata: Record<string, unknown> | undefined
-): { key: string; namespace: string; redacted: string } | undefined => {
-  const anthropic = providerMetadata?.anthropic;
-  return isPlainObject(anthropic) && typeof anthropic.redactedData === "string"
-    ? {
-        key: "redactedData",
-        namespace: "anthropic",
-        redacted: anthropic.redactedData,
-      }
-    : undefined;
 };
 
 /** Shallow-clones a headers record so callers cannot mutate bridge defaults. */
