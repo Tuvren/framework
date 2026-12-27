@@ -32,71 +32,123 @@ interface Block {
   fields: ([namespace: string, key: string] | Field)[];
 }
 
+interface Continuity {
+  fields: Field[];
+  signatures: Field[];
+}
+
+const collect = (part: ReasoningPart, start?: Continuity): Continuity => {
+  const fields = start?.fields ?? [];
+  const signatures: Field[] = [];
+  for (const [namespace, keys] of Object.entries(
+    ASSISTANT_REASONING_REPLAY_PROVIDER_KEYS
+  )) {
+    for (const key of keys) {
+      const value = part.providerMetadata?.[namespace]?.[key];
+      if (typeof value !== "string") {
+        continue;
+      }
+      if (key === "signature" || key === "thoughtSignature") {
+        signatures.push([namespace, key, value]);
+      } else {
+        fields.push([namespace, key, value]);
+      }
+    }
+  }
+  for (const field of start?.signatures ?? []) {
+    if (!signatures.some(([namespace]) => namespace === field[0])) {
+      signatures.push(field);
+    }
+  }
+  return { fields, signatures };
+};
+
 export class ReasoningContinuity {
   private readonly blocks: Block[] = [];
-  private block: Block = { deltas: 0, fields: [] };
-  private readonly pending = new Map<string, Field>();
+  private readonly latest = new Map<string, Block>();
+  private readonly starts = new Map<string, Continuity>();
   private readonly previous = new Map<string, string>();
+  private open: Block | undefined;
   private interrupted = false;
 
   interrupt(): void {
-    this.interrupted = this.block.deltas > 0;
+    this.interrupted = this.open !== undefined;
   }
 
-  private close(): void {
-    if (this.block.deltas) {
-      this.blocks.push(this.block);
+  close(): ProviderStreamChunk[] {
+    if (!this.open) {
+      return [];
     }
-    this.block = { deltas: 0, fields: [] };
+    this.open = undefined;
     this.previous.clear();
     this.interrupted = false;
-  }
-
-  private collect(part: ReasoningPart) {
-    const signatures: Field[] = [];
-    let redacted = false;
-    for (const [namespace, keys] of Object.entries(
-      ASSISTANT_REASONING_REPLAY_PROVIDER_KEYS
-    )) {
-      for (const key of keys) {
-        const value = part.providerMetadata?.[namespace]?.[key];
-        if (typeof value !== "string") {
-          continue;
-        }
-        if (key !== "signature" && key !== "thoughtSignature") {
-          this.block.fields.push([namespace, key, value]);
-          redacted ||= key === "redactedData";
-          continue;
-        }
-        if (part.type === "reasoning-start") {
-          this.pending.set(namespace, [namespace, key, value]);
-        } else {
-          this.pending.delete(namespace);
-          if (
-            part.type !== "reasoning-end" ||
-            this.previous.get(namespace) !== value
-          ) {
-            signatures.push([namespace, key, value]);
-          }
-        }
-      }
-    }
-    if (part.type !== "reasoning-start") {
-      signatures.push(...this.pending.values());
-      this.pending.clear();
-    }
-    return { signatures, redacted };
+    return [{ type: "reasoning_done" }];
   }
 
   map(part: ReasoningPart): ProviderStreamChunk[] {
+    const { id } = part;
     const text = part.type === "reasoning-delta" ? part.delta : "";
-    if (this.interrupted && text) {
-      this.close();
+    const { fields, signatures } = collect(part, this.starts.get(id));
+    const redacted = fields.some(([, key]) => key === "redactedData");
+    if (part.type === "reasoning-start" && !redacted) {
+      if (fields.length || signatures.length) {
+        this.starts.set(id, { fields, signatures });
+      }
+      return [];
     }
-    const { signatures, redacted } = this.collect(part);
+    this.starts.delete(id);
+
+    const block = this.latest.get(id);
+    if (part.type === "reasoning-end") {
+      this.latest.delete(id);
+      if (!block && !redacted) {
+        return [];
+      }
+    }
+    if (block && block !== this.open && !text) {
+      block.fields.push(...fields, ...signatures);
+      return [];
+    }
+
+    const split =
+      text.length > 0 &&
+      (this.interrupted ||
+        signatures.some(
+          ([namespace, , value]) =>
+            this.previous.has(namespace) &&
+            this.previous.get(namespace) !== value
+        ));
+    const chunks = block !== this.open || split ? this.close() : [];
+    if (!this.open) {
+      this.open = { deltas: 0, fields: [] };
+      this.blocks.push(this.open);
+      if (part.type !== "reasoning-end") {
+        this.latest.set(id, this.open);
+      }
+    }
+    this.open.fields.push(...fields);
+    chunks.push(...this.deltas(this.open, part, signatures));
+    if (part.type === "reasoning-end") {
+      chunks.push(...this.close());
+    }
+    return chunks;
+  }
+
+  private deltas(
+    block: Block,
+    part: ReasoningPart,
+    signatures: Field[]
+  ): ProviderStreamChunk[] {
     const chunks: ProviderStreamChunk[] = [];
+    const text = part.type === "reasoning-delta" ? part.delta : "";
     for (const [namespace, key, signature] of signatures) {
-      this.block.fields.push([namespace, key]);
+      if (
+        part.type === "reasoning-end" &&
+        this.previous.get(namespace) === signature
+      ) {
+        continue;
+      }
+      block.fields.push([namespace, key]);
       this.previous.set(namespace, signature);
       chunks.push({
         type: "reasoning_delta",
@@ -104,17 +156,10 @@ export class ReasoningContinuity {
         signature,
       });
     }
-    if (
-      !chunks.length &&
-      (part.type === "reasoning-delta" || (redacted && !this.block.deltas))
-    ) {
+    if (!chunks.length && (part.type === "reasoning-delta" || !block.deltas)) {
       chunks.push({ type: "reasoning_delta", text });
     }
-    this.block.deltas += chunks.length;
-    if (part.type === "reasoning-end") {
-      this.close();
-      chunks.push({ type: "reasoning_done" });
-    }
+    block.deltas += chunks.length;
     return chunks;
   }
 

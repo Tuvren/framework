@@ -17,83 +17,6 @@
 import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
 import type { ProviderStreamChunk } from "@tuvren/core/provider";
 
-interface PendingReasoningBlock {
-  id: string;
-  parts: LanguageModelV3StreamPart[];
-  ended: boolean;
-}
-
-/** Only the head block streams live: canonical reasoning chunks have no id. */
-class ReasoningOrder {
-  private readonly open = new Map<string, PendingReasoningBlock>();
-  private readonly pending = new Set<
-    PendingReasoningBlock | { part: LanguageModelV3StreamPart }
-  >();
-
-  *push(part: LanguageModelV3StreamPart): Iterable<LanguageModelV3StreamPart> {
-    if (part.type === "finish") {
-      yield* this.drain(true);
-      yield part;
-      return;
-    }
-    if (
-      part.type === "reasoning-start" ||
-      part.type === "reasoning-delta" ||
-      part.type === "reasoning-end"
-    ) {
-      let block = this.open.get(part.id);
-      if (block === undefined) {
-        block = { id: part.id, parts: [], ended: false };
-        this.open.set(part.id, block);
-        this.pending.add(block);
-      }
-      block.parts.push(part);
-      if (part.type === "reasoning-end") {
-        block.ended = true;
-        this.open.delete(part.id);
-      }
-      yield* this.drain(false);
-      return;
-    }
-    if (
-      this.pending.size <= 1 ||
-      part.type === "error" ||
-      part.type === "raw" ||
-      part.type === "source" ||
-      part.type === "response-metadata" ||
-      part.type === "stream-start"
-    ) {
-      yield part;
-      return;
-    }
-    this.pending.add({ part });
-  }
-
-  *drain(final: boolean): Iterable<LanguageModelV3StreamPart> {
-    let active = false;
-    for (const item of this.pending) {
-      if ("part" in item) {
-        yield item.part;
-      } else {
-        if (active) {
-          return;
-        }
-        yield* item.parts;
-        item.parts.length = 0;
-        if (!item.ended) {
-          if (!final) {
-            active = true;
-            continue;
-          }
-          this.open.delete(item.id);
-          yield { id: item.id, type: "reasoning-end" };
-        }
-      }
-      this.pending.delete(item);
-    }
-  }
-}
-
 type ToolStreamChunk = Extract<
   ProviderStreamChunk,
   { type: "tool_call_start" | "tool_call_args_delta" | "tool_call_done" }
@@ -203,16 +126,6 @@ export const readProviderStream = async function* readProviderStream(
   map: (part: LanguageModelV3StreamPart) => ProviderStreamChunk[]
 ): AsyncIterable<ProviderStreamChunk> {
   const orderToolChunk = createOrderedToolStream();
-  const reasoning = new ReasoningOrder();
-  const ordered = function* ordered(
-    parts: Iterable<LanguageModelV3StreamPart>
-  ): Iterable<ProviderStreamChunk> {
-    for (const part of parts) {
-      for (const chunk of map(part)) {
-        yield* orderToolChunk(chunk);
-      }
-    }
-  };
   let complete = false;
 
   try {
@@ -231,9 +144,10 @@ export const readProviderStream = async function* readProviderStream(
     };
 
     for await (const part of parts) {
-      yield* ordered(reasoning.push(part));
+      for (const chunk of map(part)) {
+        yield* orderToolChunk(chunk);
+      }
     }
-    yield* ordered(reasoning.drain(true));
   } finally {
     if (!complete) {
       try {

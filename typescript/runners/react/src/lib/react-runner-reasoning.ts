@@ -32,6 +32,14 @@ type Bindings = Map<ReasoningBlock, Fields>;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const hasSignature = (metadata: Record<string, unknown>): boolean =>
+  Object.values(metadata).some(
+    (value) =>
+      isRecord(value) &&
+      (typeof value.signature === "string" ||
+        typeof value.thoughtSignature === "string")
+  );
+
 const legacyRedactions = (
   blocks: ReasoningBlock[],
   bridge: unknown
@@ -48,6 +56,7 @@ const legacyRedactions = (
     return result;
   }
   const payloads = new Map<string, string | undefined>();
+  const signed = new Set<string>();
   for (const entry of bridge.streamPartMetadata) {
     if (
       !isRecord(entry) ||
@@ -59,33 +68,26 @@ const legacyRedactions = (
     ) {
       continue;
     }
-    const metadata = entry.providerMetadata.anthropic;
-    const payload = isRecord(metadata) ? metadata.redactedData : undefined;
+    if (hasSignature(entry.providerMetadata)) {
+      signed.add(entry.id);
+    }
+    const { anthropic } = entry.providerMetadata;
+    const payload = isRecord(anthropic) ? anthropic.redactedData : undefined;
     payloads.set(
       entry.id,
       typeof payload === "string" ? payload : payloads.get(entry.id)
     );
   }
-  // Legacy trails group metadata by SDK id; blocks without metadata have no entry.
-  const signedOrEmpty = blocks.filter(
-    (block) => !block.text || block.signatures.length > 0
+  const values = [...payloads].flatMap(([id, value]) =>
+    value === undefined || signed.has(id) ? [] : [value]
   );
-  const aligned = [blocks, signedOrEmpty, empty].find(
-    (candidates) => candidates.length === payloads.size
-  );
-  if (aligned === undefined) {
+  if (values.length !== empty.length || values.includes(REDACTED)) {
     return result;
   }
-  const values = payloads.values();
-  for (const block of aligned) {
-    const { value } = values.next();
-    if (
-      !block.text &&
-      block.signatures.length === 0 &&
-      value !== undefined &&
-      value !== REDACTED
-    ) {
-      result.set(block, { anthropic: { redactedData: value } });
+  for (const [index, block] of empty.entries()) {
+    const redactedData = values[index];
+    if (redactedData !== undefined) {
+      result.set(block, { anthropic: { redactedData } });
     }
   }
   return result;
@@ -101,12 +103,11 @@ const readField = (
     return undefined;
   }
   const [namespace, key, payload] = field;
-  if (
-    field.length === 2 &&
-    ((namespace === "anthropic" && key === "signature") ||
-      ((namespace === "google" || namespace === "vertex") &&
-        key === "thoughtSignature"))
-  ) {
+  const signatureField =
+    (namespace === "anthropic" && key === "signature") ||
+    ((namespace === "google" || namespace === "vertex") &&
+      key === "thoughtSignature");
+  if (field.length === 2 && signatureField) {
     const signature = signatures.next();
     return signature.done === true
       ? undefined
@@ -115,7 +116,8 @@ const readField = (
   if (
     field.length === 3 &&
     typeof payload === "string" &&
-    ((namespace === "anthropic" && key === "redactedData") ||
+    (signatureField ||
+      (namespace === "anthropic" && key === "redactedData") ||
       ((namespace === "openai" || namespace === "azure") &&
         key === "reasoningEncryptedContent"))
   ) {

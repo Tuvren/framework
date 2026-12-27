@@ -1091,6 +1091,7 @@ class AiSdkProviderBridge implements TuvrenProvider {
           parseStructuredOutput,
         });
       });
+      yield* state.reasoning.close();
     } catch (error: unknown) {
       throw normalizeBridgeError(error, "ai_sdk_stream_failed", {
         modelId: this.model.modelId,

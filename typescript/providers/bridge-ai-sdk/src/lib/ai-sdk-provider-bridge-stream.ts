@@ -874,7 +874,10 @@ const createFinishStreamChunks = (
   state: StreamMappingState,
   helpers: StreamMappingHelpers
 ): ProviderStreamChunk[] => {
-  const chunks = flushCompletedToolCalls(state);
+  const chunks = [
+    ...state.reasoning.close(),
+    ...flushCompletedToolCalls(state),
+  ];
   const structuredChunk = createStructuredStreamDoneChunk(state, helpers);
 
   if (structuredChunk !== undefined) {

@@ -167,6 +167,8 @@ export const streamAndReplay = async (
   return {
     assistant,
     chunks,
+    messages,
+    requests,
     replayed: requests[0]?.prompt.find(
       (message) => message.role === "assistant"
     )?.content,

@@ -52,42 +52,62 @@ const runReasoningStream = async (
     );
 };
 
-const trail = (id: string, redactedData: string) => ({
-  id,
-  type: "reasoning-start",
-  providerMetadata: {
-    anthropic: { redactedData, signature: "[redacted]", note: "ignore" },
-    trace: { id: "noise" },
-  },
+const signedAndEmpty: ProviderStreamChunk[] = [
+  { type: "reasoning_delta", text: "first", signature: "A" },
+  { type: "reasoning_done" },
+  { type: "reasoning_delta", text: "" },
+  { type: "reasoning_done" },
+];
+
+const signedPart = (text: string, signature: string) => ({
+  type: "reasoning" as const,
+  text,
+  redacted: false,
+  providerMetadata: { signature },
 });
+const sealedPart = (redactedData: string) => ({
+  type: "reasoning" as const,
+  text: "",
+  redacted: true,
+  providerMetadata: { anthropic: { redactedData } },
+});
+
+const entry = (
+  id: string,
+  providerMetadata: unknown,
+  type = "reasoning-delta"
+) => ({ id, type, providerMetadata });
+const trail = (id: string, redactedData: string) =>
+  entry(
+    id,
+    {
+      anthropic: { redactedData, note: "ignore" },
+      trace: { id: "noise" },
+    },
+    "reasoning-start"
+  );
+const wrongBlock = entry(
+  "signed",
+  { anthropic: { signature: "A", redactedData: "not-for-empty" } },
+  "reasoning-start"
+);
 
 describe("runner-react streamed mapping", () => {
   test("recovers only legacy redacted payloads for empty unsigned blocks in order", async () => {
     const providerMetadata = {
       aiSdkBridge: {
         streamPartMetadata: [
-          {
-            id: "a",
-            type: "reasoning-delta",
-            providerMetadata: {
-              anthropic: { signature: "[redacted]", redactedData: "not-for-b" },
-            },
-          },
+          entry("a", {
+            anthropic: { signature: "[redacted]", redactedData: "not-for-b" },
+          }),
           trail("b", "sealed-1"),
-          {
-            id: "c",
-            type: "reasoning-delta",
-            providerMetadata: { google: { thoughtSignature: "wrong" } },
-          },
+          entry("c", { google: { thoughtSignature: "wrong" } }),
           trail("d", "sealed-2"),
         ],
       },
     };
     const result = await runReasoningStream(providerMetadata, [
-      { type: "reasoning_delta", text: "first", signature: "A" },
-      { type: "reasoning_done" },
-      { type: "reasoning_delta", text: "" },
-      { type: "reasoning_done" },
+      ...signedAndEmpty,
       { type: "reasoning_delta", text: "last", signature: "B" },
       { type: "reasoning_done" },
       { type: "reasoning_delta", text: "" },
@@ -98,43 +118,18 @@ describe("runner-react streamed mapping", () => {
         role: "assistant",
         providerMetadata,
         parts: [
-          {
-            type: "reasoning",
-            text: "first",
-            redacted: false,
-            providerMetadata: { signature: "A" },
-          },
-          {
-            type: "reasoning",
-            text: "",
-            redacted: true,
-            providerMetadata: { anthropic: { redactedData: "sealed-1" } },
-          },
-          {
-            type: "reasoning",
-            text: "last",
-            redacted: false,
-            providerMetadata: { signature: "B" },
-          },
-          {
-            type: "reasoning",
-            text: "",
-            redacted: true,
-            providerMetadata: { anthropic: { redactedData: "sealed-2" } },
-          },
+          signedPart("first", "A"),
+          sealedPart("sealed-1"),
+          signedPart("last", "B"),
+          sealedPart("sealed-2"),
         ],
       },
     ]);
   });
 
   test("control: screened placeholders cannot restore legacy redacted reasoning", async () => {
-    const entry = {
-      id: "b",
-      type: "reasoning-start",
-      providerMetadata: { anthropic: { redactedData: "[redacted]" } },
-    };
     const result = await runReasoningStream(
-      { aiSdkBridge: { streamPartMetadata: [entry] } },
+      { aiSdkBridge: { streamPartMetadata: [trail("b", "[redacted]")] } },
       [{ type: "reasoning_delta", text: "" }, { type: "reasoning_done" }]
     );
     expect(result.resolution).toMatchObject({
@@ -143,32 +138,66 @@ describe("runner-react streamed mapping", () => {
     });
   });
 
-  test("control: a legacy payload on another block cannot fill an empty block", async () => {
+  test("restores the empty block from a sparse legacy trail", async () => {
     const result = await runReasoningStream(
       {
         aiSdkBridge: {
           streamPartMetadata: [
-            trail("signed", "not-for-empty"),
-            {
-              type: "reasoning-start",
-              id: "empty",
-              providerMetadata: { anthropic: { note: "noise" } },
-            },
+            entry("a", { anthropic: { signature: "A" } }),
+            trail("b", "sealed"),
+            entry("c", { trace: { note: "noise" } }),
           ],
         },
       },
       [
-        { type: "reasoning_delta", text: "first", signature: "A" },
+        ...signedAndEmpty,
+        { type: "reasoning_delta", text: "third" },
         { type: "reasoning_done" },
-        { type: "reasoning_delta", text: "" },
+        { type: "reasoning_delta", text: "last" },
         { type: "reasoning_done" },
       ]
     );
-    expect(result.resolution).toMatchObject({
-      type: "fail",
-      error: { code: "react_runner_invalid_provider_stream" },
+    expect(result.messages?.[0]).toMatchObject({
+      role: "assistant",
+      parts: [
+        signedPart("first", "A"),
+        sealedPart("sealed"),
+        { type: "reasoning", text: "third", redacted: false },
+        { type: "reasoning", text: "last", redacted: false },
+      ],
     });
   });
+
+  test.each([
+    ["wrong block", [wrongBlock]],
+    [
+      "control: extra entry",
+      [
+        wrongBlock,
+        entry("empty", { anthropic: { note: "noise" } }, "reasoning-start"),
+      ],
+    ],
+    ["mismatched count", [trail("a", "first"), trail("b", "second")]],
+    [
+      "late signature",
+      [
+        trail("a", "wrong"),
+        entry("a", { google: { thoughtSignature: "A" } }, "reasoning-end"),
+      ],
+    ],
+  ] as const)(
+    "does not restore ambiguous legacy redaction: %s",
+    async (_, streamPartMetadata) => {
+      const result = await runReasoningStream(
+        { aiSdkBridge: { streamPartMetadata } },
+        signedAndEmpty
+      );
+      expect(result.resolution).toMatchObject({
+        type: "fail",
+        error: { code: "react_runner_invalid_provider_stream" },
+      });
+    }
+  );
 
   test("does not interpret or delete another provider's opaque reasoningDeltaBindings", async () => {
     const providerMetadata = {
@@ -182,14 +211,7 @@ describe("runner-react streamed mapping", () => {
       {
         role: "assistant",
         providerMetadata,
-        parts: [
-          {
-            type: "reasoning",
-            text: "one",
-            redacted: false,
-            providerMetadata: { signature: "A" },
-          },
-        ],
+        parts: [signedPart("one", "A")],
       },
     ]);
   });

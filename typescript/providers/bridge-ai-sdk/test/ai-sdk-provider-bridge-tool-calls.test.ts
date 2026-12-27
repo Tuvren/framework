@@ -30,9 +30,34 @@ import {
   streamFromParts,
 } from "./ai-sdk-provider-bridge-test-helpers.ts";
 
+const trackedStream = (parts: LanguageModelV3StreamPart[]) => {
+  const state = { pulls: 0, cancelled: false };
+  const stream = new ReadableStream<LanguageModelV3StreamPart>(
+    {
+      pull(controller) {
+        const part = parts.at(state.pulls);
+        state.pulls += 1;
+        if (part === undefined) {
+          controller.close();
+        } else {
+          controller.enqueue(part);
+        }
+      },
+      cancel() {
+        state.cancelled = true;
+      },
+    },
+    { highWaterMark: 0 }
+  );
+  const bridge = createAiSdkProviderBridge({
+    model: createMockModel({ doStream: () => ({ stream }) }),
+  });
+  return { chunks: bridge.stream({ messages: [] }), state, stream };
+};
+
 describe("provider-bridge-ai-sdk tool-call normalization", () => {
   test.each(["finish", "EOF"])(
-    "drains unfinished and out-of-order blocks around text and tools at %s",
+    "streams resumed blocks in arrival order around text and tools through %s",
     async (terminal) => {
       const tail: LanguageModelV3StreamPart[] =
         terminal === "EOF"
@@ -73,15 +98,17 @@ describe("provider-bridge-ai-sdk tool-call normalization", () => {
         chunks.map((chunk) => ("text" in chunk ? chunk.text : chunk.type))
       ).toEqual([
         "a1",
-        "a2",
         "reasoning_done",
         "b1",
-        "b2",
-        "reasoning_done",
         "answer",
         "tool_call_start",
         "tool_call_args_delta",
         "tool_call_done",
+        "reasoning_done",
+        "b2",
+        "reasoning_done",
+        "a2",
+        "reasoning_done",
         "c1",
         "reasoning_done",
         ...tail.map(() => "finish"),
@@ -89,8 +116,8 @@ describe("provider-bridge-ai-sdk tool-call normalization", () => {
     }
   );
 
-  test("delivers text and tools before pulling another SDK part while one reasoning block is open", async () => {
-    const parts: LanguageModelV3StreamPart[] = [
+  test("delivers overlapping reasoning, text and tools before pulling another SDK part", async () => {
+    const { chunks, state } = trackedStream([
       { type: "reasoning-start", id: "a" },
       { type: "reasoning-delta", id: "a", delta: "thinking" },
       { type: "text-delta", id: "t", delta: "answer" },
@@ -100,28 +127,10 @@ describe("provider-bridge-ai-sdk tool-call normalization", () => {
       { type: "reasoning-end", id: "a" },
       { type: "text-delta", id: "u", delta: "live" },
       { type: "reasoning-end", id: "b" },
-    ];
-    let pulls = 0;
-    const stream = new ReadableStream<LanguageModelV3StreamPart>(
-      {
-        pull(controller) {
-          const part = parts.at(pulls);
-          pulls += 1;
-          if (part === undefined) {
-            controller.close();
-          } else {
-            controller.enqueue(part);
-          }
-        },
-      },
-      { highWaterMark: 0 }
-    );
-    const bridge = createAiSdkProviderBridge({
-      model: createMockModel({ doStream: () => ({ stream }) }),
-    });
+    ]);
     const observed = [];
-    for await (const chunk of bridge.stream({ messages: [] })) {
-      observed.push([chunk.type, pulls]);
+    for await (const chunk of chunks) {
+      observed.push([chunk.type, state.pulls]);
     }
     expect(observed).toEqual([
       ["reasoning_delta", 2],
@@ -129,13 +138,40 @@ describe("provider-bridge-ai-sdk tool-call normalization", () => {
       ["tool_call_start", 4],
       ["tool_call_args_delta", 4],
       ["tool_call_done", 4],
-      ["reasoning_done", 7],
-      ["reasoning_delta", 7],
-      ["text_delta", 7],
+      ["reasoning_done", 5],
+      ["reasoning_delta", 5],
+      ["text_delta", 6],
       ["text_delta", 8],
       ["reasoning_done", 9],
     ]);
   });
+
+  test.each(["return", "file"])(
+    "stops pulling overlapping reasoning on %s",
+    async (reason) => {
+      const { chunks, state, stream } = trackedStream([
+        { type: "reasoning-delta", id: "a", delta: "one" },
+        { type: "reasoning-delta", id: "b", delta: "two" },
+        { type: "file", data: "Zm9v", mediaType: "text/plain" },
+        { type: "error", error: new Error("too late") },
+      ]);
+      const iterator = chunks[Symbol.asyncIterator]();
+      await iterator.next();
+      const pending = iterator.next();
+      if (reason === "return") {
+        await Promise.all([pending, iterator.return?.()]);
+        expect(state.pulls).toBe(2);
+      } else {
+        await pending;
+        await iterator.next();
+        const error = await captureRejection(iterator.next());
+        expect(error).toMatchObject({ code: "unsupported_ai_sdk_stream_part" });
+        expect(state.pulls).toBe(3);
+      }
+      expect(state.cancelled).toBe(true);
+      expect(stream.locked).toBe(false);
+    }
+  );
 
   test("control: sequential reasoning deltas and ends stream before the next SDK part", async () => {
     const stream = new TransformStream<
