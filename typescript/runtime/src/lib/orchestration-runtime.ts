@@ -138,7 +138,9 @@ class OrchestrationHandleImpl implements OrchestrationHandle {
 
   events(): AsyncIterable<TuvrenStreamEvent> {
     this.assertActive("events");
-    return this.node.events();
+    return this.node.events(() => {
+      this.assertActive("events");
+    });
   }
 
   /**

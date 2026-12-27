@@ -91,6 +91,24 @@ export interface OrchestrationRuntimeNodeHost {
   createId: () => string;
 }
 
+interface BindingGeneration {
+  selfEventsClaimed: boolean;
+  selfEventsEnded: boolean;
+  selfEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>;
+  watching: boolean;
+}
+
+const createBindingGeneration = (): BindingGeneration => ({
+  selfEventsClaimed: false,
+  selfEventsEnded: false,
+  watching: false,
+});
+
+const closeSelfEvents = (generation: BindingGeneration): void => {
+  generation.selfEventsEnded = true;
+  generation.selfEventsQueue?.close();
+};
+
 /**
  * One node of the orchestration execution tree, wrapping a framework
  * execution (its {@link ExecutionBinding}) and the node's spawned children.
@@ -111,8 +129,7 @@ export class OrchestrationNode {
   private readonly children = new Set<OrchestrationNode>();
   private currentBinding?: ExecutionBinding;
   private currentBindingPromise?: Promise<ExecutionBinding>;
-  private bindingGeneration = 0;
-  private watchingGeneration?: number;
+  private bindingGeneration = createBindingGeneration();
   private initializationFailed = false;
   private cancelledBeforeReady = false;
   private lastErrorProjection?: TuvrenErrorProjection;
@@ -121,8 +138,6 @@ export class OrchestrationNode {
   private readonly resultState = createDeferred<boolean>();
   private readonly runtime: OrchestrationRuntimeNodeHost;
   private selfPhase: ExecutionStatus["phase"] = "running";
-  private selfEventsClaimed = false;
-  private selfEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>;
   private selfResultResolved = false;
   private startedExecution = false;
   private readonly subtreeEventSubscribers = new Set<
@@ -282,24 +297,30 @@ export class OrchestrationNode {
    * @throws {TuvrenRuntimeError} With code `event_stream_already_consumed` when
    *   claimed twice within one binding generation.
    */
-  events(): AsyncIterable<TuvrenStreamEvent> {
+  events(assertActive: () => void): AsyncIterable<TuvrenStreamEvent> {
+    const generation = this.bindingGeneration;
     return createSingleConsumerLazyStream({
       alreadyConsumedCode: "event_stream_already_consumed",
       alreadyConsumedMessage:
         "events() can only be consumed once for an orchestration handle",
-      isClaimed: () => this.selfEventsClaimed,
+      isClaimed: () => {
+        assertActive();
+        return generation.selfEventsClaimed;
+      },
       onClaim: () => {
-        this.selfEventsClaimed = true;
+        generation.selfEventsClaimed = true;
       },
       onClose: () => {
-        this.selfEventsQueue = undefined;
+        generation.selfEventsQueue = undefined;
         this.activeEventStreams -= 1;
-        this.maybeCancelUnobservedExecution();
+        if (generation === this.bindingGeneration) {
+          this.maybeCancelUnobservedExecution();
+        }
       },
       onStart: (queue) => {
-        this.selfEventsQueue = queue;
+        generation.selfEventsQueue = queue;
         this.activeEventStreams += 1;
-        if (this.selfResultResolved) {
+        if (generation.selfEventsEnded) {
           queue.close();
           return;
         }
@@ -374,9 +395,8 @@ export class OrchestrationNode {
 
   /**
    * Resumes a paused execution with an approval response, in place: swaps the
-   * resumed handle into the binding, bumps the binding generation (detaching
-   * the superseded watcher), reopens any unclaimed event-stream surfaces for
-   * the new generation, and starts watching the resumed handle.
+   * resumed handle into the binding, retires the previous self stream and
+   * starts watching a fresh generation without interrupting subtree streams.
    *
    * @returns This node (the caller wraps it in a fresh handle).
    * @throws {TuvrenRuntimeError} With code `orchestration_parent_not_started`
@@ -404,11 +424,9 @@ export class OrchestrationNode {
     this.currentBinding = nextBinding;
     this.currentBindingPromise = Promise.resolve(nextBinding);
     this.selfPhase = "running";
-    this.bindingGeneration += 1;
-    this.watchingGeneration = undefined;
-    if (this.selfEventsQueue === undefined) {
-      this.selfEventsClaimed = false;
-    }
+    const previous = this.bindingGeneration;
+    this.bindingGeneration = createBindingGeneration();
+    closeSelfEvents(previous);
     if (this.subtreeEventsQueue === undefined) {
       this.subtreeEventsClaimed = false;
     }
@@ -506,12 +524,12 @@ export class OrchestrationNode {
   private ensureWatchingCurrentBinding(): void {
     if (
       this.currentBindingPromise === undefined ||
-      this.watchingGeneration === this.bindingGeneration
+      this.bindingGeneration.watching
     ) {
       return;
     }
 
-    this.watchingGeneration = this.bindingGeneration;
+    this.bindingGeneration.watching = true;
     detachPromise(
       this.watchCurrentBinding(
         this.bindingGeneration,
@@ -847,7 +865,7 @@ export class OrchestrationNode {
    * watch failure publishes a fatal error event and settles the node failed.
    */
   private async watchCurrentBinding(
-    generation: number,
+    generation: BindingGeneration,
     bindingPromise: Promise<ExecutionBinding>
   ): Promise<void> {
     try {
@@ -876,16 +894,14 @@ export class OrchestrationNode {
         nextEvent
       );
 
-      if (!completedCurrentGeneration) {
+      if (
+        !completedCurrentGeneration ||
+        generation !== this.bindingGeneration
+      ) {
         return;
       }
 
-      this.selfEventsQueue?.close();
-
-      if (generation !== this.bindingGeneration) {
-        return;
-      }
-
+      closeSelfEvents(generation);
       this.finalizeCurrentBinding(binding);
     } catch (error: unknown) {
       if (generation !== this.bindingGeneration) {
@@ -909,9 +925,9 @@ export class OrchestrationNode {
         timestamp: this.now(),
         type: "error",
       };
-      this.selfEventsQueue?.push(cloneValue(event));
+      generation.selfEventsQueue?.push(cloneValue(event));
       this.publishSubtreeEvent(event);
-      this.selfEventsQueue?.close();
+      closeSelfEvents(generation);
       this.selfPhase = "failed";
       this.settleResultFailure(normalizedError);
       this.maybeCloseSubtree();
@@ -919,7 +935,7 @@ export class OrchestrationNode {
   }
 
   private async forwardBindingEvents(
-    generation: number,
+    generation: BindingGeneration,
     binding: ExecutionBinding,
     eventIterator: AsyncIterator<TuvrenStreamEvent>,
     nextEvent: IteratorResult<TuvrenStreamEvent>
@@ -946,7 +962,7 @@ export class OrchestrationNode {
         }
 
         const decoratedEvent = OrchestrationNode.decorateEvent(event, binding);
-        this.selfEventsQueue?.push(cloneValue(decoratedEvent));
+        generation.selfEventsQueue?.push(cloneValue(decoratedEvent));
         this.publishSubtreeEvent(decoratedEvent);
         const followingEvent = await eventIterator.next();
         detachPromise(forwardNext(followingEvent));
