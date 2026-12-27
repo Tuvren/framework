@@ -20,6 +20,7 @@ import { after, describe, test } from "node:test";
 import type { RuntimeBackend, TurnTreeSchema } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
+import { rewindActiveRun } from "../../../runtime/test/runtime-kernel-rewind.js";
 import { createSqliteBackend } from "../src/index.js";
 import { createTempDatabasePath } from "./backend-sqlite-test-helpers.js";
 
@@ -67,6 +68,28 @@ after(async () => {
 
 /* oxlint-disable typescript/no-floating-promises -- Node test registrations are intentionally left to the test runner so existing scheduling and failure handling remain unchanged. */
 describe("createSqliteBackend maintenance.reclamation", () => {
+  for (const ownership of ["leased", "unleased"] as const) {
+    test(`branch.setHead persists ${ownership} run cleanup across reopen`, async () => {
+      const options = {
+        databasePath: createTempDatabasePath(),
+        scope: "rewind",
+      };
+      let backend = createSqliteBackend(options);
+      try {
+        const assertRewound = await rewindActiveRun(
+          backend,
+          TEST_SCHEMA,
+          ownership
+        );
+        await backend.close();
+        backend = createSqliteBackend(options);
+        await assertRewound(backend);
+      } finally {
+        await backend.close();
+      }
+    });
+  }
+
   test("reclaims unreferenced objects and archived branches after a rollback", async () => {
     const { kernel, schemaId, thread } = await createReclamationKernel();
 

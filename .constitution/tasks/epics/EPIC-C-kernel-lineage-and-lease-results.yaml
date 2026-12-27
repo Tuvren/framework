@@ -37,7 +37,7 @@ tickets:
       evidence: "On memory, SQLite and PostgreSQL use runLiveness.createLeasedRun, checkpoint on the segment to abandon, leave a step active and stage another result. Confirm ownership and staging before the move. Backward branch.setHead succeeds instead of returning invalid_run_liveness_status. Branch reads show the linked archive at the old head and the original branch at the target; staging.current is empty and the backend transaction's runs.get shows failed status without executionOwnerId, fencingToken, leaseExpiresAtMs or pending signals. Repeat those reads after reopening both durable stores. The unleased rewind still succeeds and a run outside the abandoned segment is unchanged."
     flows: ["flow-crash-mid-checkpoint-recovery", "flow-preemption-idempotent-side-effect", "flow-react-runner-turn-execution"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-C002
     title: "Return only the public lease fields from step completion"
     type: Chore
@@ -59,7 +59,7 @@ tickets:
       evidence: "Before adapter normalization, the lease returned by RuntimeKernel.run.completeStep has exactly two own keys: fencingToken and leaseExpiresAtMs. The catalogue lease schema accepts that value and rejects the same value with executionOwnerId added. The token rotates, the expiry is unchanged and the stored running record retains its owner and matches both returned fields. For that owner runLiveness.renewLease rejects the old token and accepts the returned one. Unleased completion omits lease entirely."
     flows: ["flow-preemption-idempotent-side-effect", "flow-crash-mid-checkpoint-recovery"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DL#follow-up:2f443f55c69f"
   - id: KRT-C003

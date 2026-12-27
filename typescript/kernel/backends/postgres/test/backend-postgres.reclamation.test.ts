@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { TurnTreeSchema } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
+import { rewindActiveRun } from "../../../runtime/test/runtime-kernel-rewind.js";
 import { createPostgresBackend } from "../src/index.js";
 import {
   assertDevenvPostgresReady,
@@ -87,6 +88,26 @@ describe("createPostgresBackend maintenance.reclamation", () => {
       await backend.destroy();
     }
   });
+
+  for (const ownership of ["leased", "unleased"] as const) {
+    test(`branch.setHead persists ${ownership} run cleanup across reopen`, async () => {
+      const options = createPostgresTestBackendOptions({ scope: "rewind" });
+      let backend = createPostgresBackend(options);
+      try {
+        const assertRewound = await rewindActiveRun(
+          backend,
+          TEST_SCHEMA,
+          ownership
+        );
+        await backend.close();
+        backend = createPostgresBackend(options);
+        await assertRewound(backend);
+      } finally {
+        await backend.close();
+      }
+    });
+  }
+
   test("reclaims unreferenced objects and archived branches after a rollback", async () => {
     const now = createMonotonicClock();
     const backend = createPostgresBackend(

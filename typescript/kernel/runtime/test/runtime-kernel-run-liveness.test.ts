@@ -16,13 +16,40 @@
 
 import { describe, expect, test } from "bun:test";
 
+import Ajv2020 from "ajv/dist/2020.js";
+
+import catalog from "../../../../spec/conformance/kernel/operations.json" with { type: "json" };
+import encoding from "../../../../tools/schemas/conformance-observation-encoding.schema.json" with { type: "json" };
 import {
   rejectionOf,
   createThreadFixture,
 } from "./runtime-kernel-test-helpers.ts";
 
 describe("createRuntimeKernel run liveness", () => {
-  test("run.completeStep returns the rotated lease token for leased running runs", async () => {
+  test("run.completeStep omits lease for an unleased run", async () => {
+    const { kernel, threadId, branchId, rootTurnNodeHash, schemaId } =
+      await createThreadFixture();
+    const { turnId } = await kernel.turn.create(
+      "turn_unleased",
+      threadId,
+      branchId,
+      null,
+      rootTurnNodeHash
+    );
+    const { runId } = await kernel.run.create(
+      "run_unleased",
+      turnId,
+      branchId,
+      schemaId,
+      rootTurnNodeHash,
+      [{ deterministic: false, id: "iterate", sideEffects: true }]
+    );
+    const result = await kernel.run.completeStep(runId, "iterate");
+    expect(result.checkpointed).toBe(true);
+    expect(Object.hasOwn(result, "lease")).toBe(false);
+  });
+
+  test("run.completeStep returns only the public rotated lease and retains stored ownership", async () => {
     const fixture = await createThreadFixture({
       branchId: "branch_leased_complete_step",
       now: () => 10,
@@ -52,27 +79,53 @@ describe("createRuntimeKernel run liveness", () => {
       "iterate"
     );
 
-    expect(stepResult.lease?.fencingToken).toBeTruthy();
-    expect(stepResult.lease?.fencingToken).not.toBe(leasedRun.fencingToken);
-    expect(stepResult.lease?.leaseExpiresAtMs).toBe(50);
+    const { lease } = stepResult;
+    if (lease === undefined || leasedRun.fencingToken === undefined) {
+      throw new Error("expected both initial and rotated leases");
+    }
+    const leaseSchema = catalog.operations.find(
+      (operation) => operation.operationId === "kernel.run.completeStep"
+    )?.observation.result?.properties?.lease;
+    if (leaseSchema === undefined) {
+      throw new Error("missing kernel.run.completeStep lease schema");
+    }
+    const ajv = new Ajv2020();
+    ajv.addSchema(encoding);
+    const validate = ajv.compile(leaseSchema);
+    expect(new Set(Reflect.ownKeys(lease))).toEqual(
+      new Set(["fencingToken", "leaseExpiresAtMs"])
+    );
+    expect(validate(lease), ajv.errorsText(validate.errors)).toBe(true);
+    expect(validate({ ...lease, executionOwnerId: "owner-alpha" })).toBe(false);
+    expect(stepResult.checkpointed).toBe(true);
+    expect(lease.fencingToken).not.toBe(leasedRun.fencingToken);
+    expect(leasedRun.leaseExpiresAtMs).toBe(50);
+    expect(lease.leaseExpiresAtMs).toBe(50);
+    const stored = await fixture.backend.transact(
+      async (tx) => await tx.runs.get(leasedRun.runId)
+    );
+    expect(stored?.status).toBe("running");
+    expect(stored?.executionOwnerId).toBe("owner-alpha");
+    expect(stored?.fencingToken).toBe(lease.fencingToken);
+    expect(stored?.leaseExpiresAtMs).toBe(lease.leaseExpiresAtMs);
 
-    const rejectedError1 = await rejectionOf(
+    const staleTokenError = await rejectionOf(
       fixture.kernel.runLiveness.renewLease(
         leasedRun.runId,
         "owner-alpha",
-        leasedRun.fencingToken ?? "",
+        leasedRun.fencingToken,
         75
       )
     );
-    expect(rejectedError1.message).toContain("fencing token");
+    expect(staleTokenError).toMatchObject({ code: "run_lease_token_mismatch" });
 
-    const resolvedValue2 = await fixture.kernel.runLiveness.renewLease(
+    const renewed = await fixture.kernel.runLiveness.renewLease(
       leasedRun.runId,
       "owner-alpha",
-      stepResult.lease?.fencingToken ?? "",
+      lease.fencingToken,
       75
     );
-    expect(typeof resolvedValue2.fencingToken).toBe("string");
-    expect(resolvedValue2.leaseExpiresAtMs).toBe(75);
+    expect(typeof renewed.fencingToken).toBe("string");
+    expect(renewed.leaseExpiresAtMs).toBe(75);
   });
 });

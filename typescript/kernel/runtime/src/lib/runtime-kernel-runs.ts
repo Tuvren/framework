@@ -47,12 +47,11 @@ import {
   assertNoActiveRunOnBranch,
   assertNonEmptyString,
   assertRunIdAvailable,
-  clearStoredRunLease,
+  clearStoredRunExecutionState,
   createRunningLeaseUpdate,
   decodeKernelRecordArray,
   decodeStoredRun,
   encodeRecord,
-  isRunLeaseState,
   listStagedResults,
   putObject,
   requireBranch,
@@ -172,10 +171,8 @@ export const createRuntimeKernelRunApi = (
             ? run.createdTurnNodes
             : [...run.createdTurnNodes, turnNodeHash];
 
-        const { pendingSignalsCbor: _signals, ...runWithoutPendingSignals } =
-          storedRun;
         await tx.runs.set({
-          ...clearStoredRunLease(runWithoutPendingSignals),
+          ...clearStoredRunExecutionState(storedRun),
           createdTurnNodesCbor: encodeRecord(nextCreatedTurnNodes),
           currentStepIndex:
             status === "completed"
@@ -232,13 +229,13 @@ export const createRuntimeKernelRunApi = (
             : [...run.createdTurnNodes, turnNodeHash];
 
         const { pendingSignalsCbor: _signals, ...coreRun } = storedRun;
-        const leaseUpdate = createRunningLeaseUpdate(
+        const lease = createRunningLeaseUpdate(
           storedRun,
           dependencies.createFencingToken
         );
         const updatedRun: StoredRun = {
           ...coreRun,
-          ...leaseUpdate,
+          ...lease,
           createdTurnNodesCbor: encodeRecord(nextCreatedTurnNodes),
           currentStepIndex: Math.min(
             run.currentStepIndex + 1,
@@ -263,7 +260,7 @@ export const createRuntimeKernelRunApi = (
 
         return {
           checkpointed: turnNodeHash !== undefined,
-          ...(isRunLeaseState(leaseUpdate) ? { lease: leaseUpdate } : {}),
+          ...(lease === undefined ? {} : { lease }),
           turnNodeHash,
         };
       });
@@ -457,9 +454,8 @@ export const createRuntimeKernelRunLivenessApi = (
           turnNodeHash === undefined
             ? run.createdTurnNodes
             : [...run.createdTurnNodes, turnNodeHash];
-        const { pendingSignalsCbor: _signals, ...coreRun } = storedRun;
         await tx.runs.set({
-          ...clearStoredRunLease(coreRun),
+          ...clearStoredRunExecutionState(storedRun),
           createdTurnNodesCbor: encodeRecord(nextCreatedTurnNodes),
           preemptionReason: reason,
           status: "failed",

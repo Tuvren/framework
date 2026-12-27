@@ -16,7 +16,11 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { createMemoryBackend } from "@tuvren/backend-memory";
+
+import { rewindActiveRun } from "./runtime-kernel-rewind.ts";
 import {
+  TEST_SCHEMA,
   rejectionOf,
   createThreadFixture,
 } from "./runtime-kernel-test-helpers.ts";
@@ -214,63 +218,11 @@ describe("createRuntimeKernel rollback and branch movement", () => {
     expect(recovery.uncommittedStagedResults).toEqual([]);
   });
 
-  test("branch.setHead clears staged results before failing abandoned active runs", async () => {
-    const fixture = await createThreadFixture({
-      branchId: "branch_rollback_clears_staged",
-      threadId: "thread_rollback_clears_staged",
+  for (const ownership of ["leased", "unleased"] as const) {
+    test(`branch.setHead clears staging and fails only the abandoned ${ownership} run`, async () => {
+      await rewindActiveRun(createMemoryBackend(), TEST_SCHEMA, ownership);
     });
-    const turn = await fixture.kernel.turn.create(
-      "turn_rollback_clears_staged",
-      fixture.threadId,
-      fixture.branchId,
-      null,
-      fixture.rootTurnNodeHash
-    );
-    await fixture.kernel.run.create(
-      "run_rollback_clears_staged",
-      turn.turnId,
-      fixture.branchId,
-      fixture.schemaId,
-      fixture.rootTurnNodeHash,
-      [
-        { deterministic: false, id: "checkpoint", sideEffects: false },
-        { deterministic: true, id: "active", sideEffects: false },
-      ]
-    );
-
-    const checkpoint = await fixture.kernel.run.completeStep(
-      "run_rollback_clears_staged",
-      "checkpoint"
-    );
-
-    if (checkpoint.turnNodeHash === undefined) {
-      throw new Error("expected checkpoint turn node");
-    }
-
-    await fixture.kernel.staging.stage(
-      "run_rollback_clears_staged",
-      new Uint8Array([4, 5, 6]),
-      "task_rollback_clears_staged",
-      "message",
-      "completed"
-    );
-
-    const rollback = await fixture.kernel.branch.setHead(
-      fixture.branchId,
-      fixture.rootTurnNodeHash
-    );
-
-    expect(rollback.archiveBranch?.headTurnNodeHash).toBe(
-      checkpoint.turnNodeHash
-    );
-    expect(
-      await fixture.kernel.staging.current("run_rollback_clears_staged")
-    ).toEqual([]);
-    const storedRun = await fixture.backend.transact(
-      async (tx) => await tx.runs.get("run_rollback_clears_staged")
-    );
-    expect(storedRun?.status).toBe("failed");
-  });
+  }
 
   test("run.beginStep keeps pending signals durable until completion", async () => {
     const fixture = await createThreadFixture({

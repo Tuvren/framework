@@ -65,6 +65,7 @@ import {
   assertBranchIdAvailable,
   assertThreadCreateIdsAvailable,
   assertTurnIdAvailable,
+  clearStoredRunExecutionState,
   createEmptyManifest,
   createStagedResult,
   decodeSchema,
@@ -380,7 +381,7 @@ export const createRuntimeKernel = (
               // one transaction, or backend invariants reject the rewind.
               await tx.stagedResults.clearRun(storedRun.runId);
               await tx.runs.set({
-                ...storedRun,
+                ...clearStoredRunExecutionState(storedRun),
                 status: "failed",
                 updatedAtMs: clock(),
               });

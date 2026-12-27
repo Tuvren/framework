@@ -761,21 +761,14 @@ export const toTurnRecord = (record: StoredTurn): TurnRecord => ({
 });
 
 /**
- * Strips a run's lease fields (`executionOwnerId`, `fencingToken`,
- * `leaseExpiresAtMs`, `preemptionReason`) from a stored run record. Used when
- * a run transitions to a terminal status (`complete`, `preemptExpired`),
- * since a finished run no longer holds execution ownership.
+ * Drops pending signals and lease state when a run leaves execution.
  */
-export const clearStoredRunLease = (
-  record: Omit<StoredRun, "pendingSignalsCbor">
-): Omit<
-  StoredRun,
-  "executionOwnerId" | "fencingToken" | "leaseExpiresAtMs" | "preemptionReason"
-> => {
+export const clearStoredRunExecutionState = (record: StoredRun) => {
   const {
     executionOwnerId: _executionOwnerId,
     fencingToken: _fencingToken,
     leaseExpiresAtMs: _leaseExpiresAtMs,
+    pendingSignalsCbor: _pendingSignalsCbor,
     preemptionReason: _preemptionReason,
     ...coreRecord
   } = record;
@@ -784,56 +777,25 @@ export const clearStoredRunLease = (
 };
 
 /**
- * Refreshes a leased run's fencing token on a step advance, preserving the
- * same `executionOwnerId` and `leaseExpiresAtMs` (kernel spec §5.2). Returns
- * an empty object when `run` holds no lease at all, so unleased runs are
- * unaffected.
+ * Rotates the public lease on step advance. The owner stays on the stored run.
  */
 export const createRunningLeaseUpdate = (
   run: StoredRun,
   createFencingToken: () => string
-):
-  | {
-      executionOwnerId: string;
-      fencingToken: string;
-      leaseExpiresAtMs: EpochMs;
-    }
-  | Record<string, never> => {
+): { fencingToken: string; leaseExpiresAtMs: EpochMs } | undefined => {
   if (
     run.executionOwnerId === undefined ||
     run.fencingToken === undefined ||
     run.leaseExpiresAtMs === undefined
   ) {
-    return {};
+    return undefined;
   }
 
   return {
-    executionOwnerId: run.executionOwnerId,
     fencingToken: createFencingToken(),
     leaseExpiresAtMs: run.leaseExpiresAtMs,
   };
 };
-
-/**
- * Narrows {@link createRunningLeaseUpdate}'s result to the populated-lease
- * variant, true only when all three lease fields are present.
- */
-export const isRunLeaseState = (
-  value:
-    | {
-        executionOwnerId: string;
-        fencingToken: string;
-        leaseExpiresAtMs: EpochMs;
-      }
-    | Record<string, never>
-): value is {
-  executionOwnerId: string;
-  fencingToken: string;
-  leaseExpiresAtMs: EpochMs;
-} =>
-  "executionOwnerId" in value &&
-  "fencingToken" in value &&
-  "leaseExpiresAtMs" in value;
 
 /**
  * Asserts `value` is a non-empty string, throwing with `label` identifying
