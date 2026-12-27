@@ -4,6 +4,7 @@
   "root": "typescript/providers/certification",
   "projectType": "library",
   "tags": ["boundary:providers", "language:typescript", "layer:certification"],
+  "implicitDependencies": ["providers-typescript-conformance-adapter"],
   "targets": {
     "conformance": {
       "executor": "nx:run-commands",
