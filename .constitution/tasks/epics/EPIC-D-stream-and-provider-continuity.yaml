@@ -36,7 +36,7 @@ tickets:
       evidence: "A barrier-controlled trace checker permutes all three claimed reader roles on teeTuvrenStreamEvents and records source pulls, deliveries and releases. With A waiting for event two, let B consume event one, allow the producer to recheck capacity while C is still full, then let C consume or cancel. No second pull occurs while C is full; A receives event two before any further B or C read or close, without relying on elapsed time. Every open reader receives each event once in order. In separate traces a failing next pull reaches every open reader as an error, returning the last reader releases a nonexhausted source exactly once, and late and duplicate claims remain rejected."
     flows: ["flow-reference-host-proves-sdk", "flow-stream-resume-and-ws-transport"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-D002
     title: "Release claimed stream branches when an adapter returns before its first pull"
     type: Chore

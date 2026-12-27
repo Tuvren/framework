@@ -204,7 +204,7 @@ class AsyncBroadcastQueue<T> implements AsyncIterable<T> {
       next: async (): Promise<IteratorResult<T>> => {
         if (this.items.length > 0) {
           const value = this.items.shift();
-          this.releaseProducerWaiter();
+          this.releaseProducerWaiters();
 
           if (value === undefined) {
             return {
@@ -219,7 +219,7 @@ class AsyncBroadcastQueue<T> implements AsyncIterable<T> {
           };
         }
 
-        this.releaseProducerWaiter();
+        this.releaseProducerWaiters();
 
         if (this.failure !== undefined) {
           throw this.failure;
@@ -266,10 +266,7 @@ class AsyncBroadcastQueue<T> implements AsyncIterable<T> {
   }
   /* oxlint-enable eslint/no-await-in-loop, promise/avoid-new */
 
-  private releaseProducerWaiter(): void {
-    this.producerWaiters.shift()?.();
-  }
-
+  // Earlier capacity races can leave losing waits ahead of the pump's current wait.
   private releaseProducerWaiters(): void {
     while (this.producerWaiters.length > 0) {
       this.producerWaiters.shift()?.();
