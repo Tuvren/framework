@@ -29,3 +29,18 @@ tickets:
     flows: ["flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: done
+closeout:
+  tickets_completed:
+    - KRT-I001
+  tickets_deferred: []
+  points_completed: 1
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: fixed
+      text: "Epic I restores a green kernel testkit suite on master. The fault-seam import guard now ignores matches in files named exactly CHANGELOG.md, decided on ripgrep's NUL-framed path before both assertion groups, and reports everything else as before; the change carries a patch changeset for @tuvren/backend-testkit. Independent review rejected the ripgrep glob the ticket first prescribed because it also pruned directories of that name."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  code_decisions: []
+  settled: []
