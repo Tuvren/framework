@@ -385,6 +385,195 @@ path = "${source}"
   });
 });
 
+const GUARDRAIL = "tools/scripts/authority-guardrails/authority-guardrails.ts";
+const SYSCALLS = "rust/kernel-conformance-adapter/src/host_syscalls.rs";
+const HISTORICAL_DISPATCH = `${"\n".repeat(1008)}        let input = json!({"bytes":{"$bytes":"01"}});
+        let error = syscalls
+            .dispatch_instance(&instance, "kernel.codec.hashOpaque", &input, Some(context))
+            .err()
+            .unwrap();
+        assert_eq!(error.code, "operation_cancelled_before_entry");
+        assert_eq!(error.message, "before entry");
+        assert!(
+            syscalls
+                .dispatch_instance(&instance, "kernel.codec.hashOpaque", &input, None)
+                .is_ok()`;
+const GENERATED_SCHEMA =
+  "spec/core/artifacts/json-schema/AssistantMessage.json";
+const VALIDATOR = "tools/conformance/harness/generated/validators/index.ts";
+
+const createGuardrailFixture = (): string => {
+  const root = createScratchDirectory();
+  for (const directory of [
+    "go",
+    "python",
+    "dart",
+    "typescript",
+    "reports/compatibility/evidence",
+  ]) {
+    mkdirSync(path.join(root, directory), { recursive: true });
+  }
+  const plan = "spec/conformance/kernel/plans/kernel-codec.json";
+  for (const file of [
+    path.dirname(GUARDRAIL),
+    "tools/scripts/lib/regenerate-command-argv.ts",
+    "tools/conformance/harness/core/plan-oracle-shape.ts",
+    "tests/fixtures/.gitkeep",
+    "tests/scenarios/.gitkeep",
+    "spec/conformance/kernel/fixtures/BUILD.bazel",
+    ...[
+      "core",
+      "host",
+      "interop",
+      "providers",
+      "runners",
+      "streaming",
+      "telemetry",
+      "tools",
+    ].map((port) => `spec/${port}/project.json`),
+    SYSCALLS,
+    GENERATED_SCHEMA,
+    VALIDATOR,
+    plan,
+  ]) {
+    cpSync(path.join(REPO_ROOT, file), path.join(root, file), {
+      recursive: true,
+    });
+  }
+  mkdirSync(path.join(root, "spec/interop/proto"));
+  writeFileSync(
+    path.join(root, "spec/interop/proto/BUILD.bazel"),
+    "proto_library(name = 'kernel')\n"
+  );
+  writeFileSync(
+    path.join(root, "tests/workspace.test.ts"),
+    'import { expect, test } from "bun:test";\ntest("workspace metadata", () => expect(Bun.version).toBeDefined());\n'
+  );
+  writeFileSync(path.join(root, "tests/config.json"), '{"retries": 2}');
+  writeFileSync(
+    path.join(root, "regenerate.ts"),
+    `await Bun.write("generator-ran", "yes"); await Bun.write("${GENERATED_SCHEMA}", "{}");`
+  );
+  mkdirSync(path.join(root, "spec/kernel"));
+  writeFileSync(
+    path.join(root, "spec/kernel/authority-packet.json"),
+    JSON.stringify({
+      packetId: "fixture.kernel",
+      authoritativeSources: [],
+      forbiddenAuthoritySources: [],
+      conformancePlans: [{ path: plan, planId: "tuvren.kernel.codec" }],
+      generatedArtifacts: [
+        { path: GENERATED_SCHEMA, generatedFrom: "spec/core" },
+      ],
+      freshnessChecks: [
+        { artifact: GENERATED_SCHEMA, regenerateCommand: "bun regenerate.ts" },
+      ],
+    })
+  );
+  return root;
+};
+
+describe("read-only authority guardrails", () => {
+  for (const lane of ["check", "verify:kernel", "verify:kernel:fresh"]) {
+    test(`${lane} checks placement and rejects 5d07a7b dispatch literals without regeneration`, async () => {
+      const phases =
+        lane === "check"
+          ? await createCheckPhases({ base: "master", changedFiles: [] })
+          : createKernelVerificationPhases({
+              fresh: lane === "verify:kernel:fresh",
+            });
+      const guards = phases
+        .flatMap((phase) => phase.steps)
+        .filter(({ command }) => command.includes(GUARDRAIL));
+      expect(guards.map(({ command }) => command)).toEqual([
+        ["bun", GUARDRAIL, "--read-only"],
+      ]);
+      const [guard] = guards;
+      expect(phases[1].steps).toContain(guard);
+      const root = createGuardrailFixture();
+      const run = async () =>
+        await runCommand(guard.command, { cwd: root, captureOutput: true });
+      const bytes = () =>
+        [GENERATED_SCHEMA, VALIDATOR].map((file) =>
+          readFileSync(path.join(root, file))
+        );
+      const before = bytes();
+      const adapter = path.join(root, SYSCALLS);
+      const current = readFileSync(adapter, "utf-8");
+      expect(current).toContain("CODEC_BINDINGS");
+      const clean = await run();
+      expect(clean.code, clean.stdout + clean.stderr).toBe(0);
+      expect(existsSync(path.join(root, "generator-ran"))).toBe(false);
+      expect(bytes()).toEqual(before);
+
+      writeFileSync(adapter, HISTORICAL_DISPATCH);
+      const literal = await run();
+      expect(literal.code, literal.stderr).toBe(1);
+      for (const line of [1011, 1018]) {
+        expect(literal.stderr).toContain(
+          `runner-oracle: ${SYSCALLS}:${line} embeds promoted operation kernel.codec.hashOpaque`
+        );
+      }
+      expect(literal.stderr).toContain(
+        "binding inventory (e.g. CODEC_BINDINGS)"
+      );
+      expect(bytes()).toEqual(before);
+      writeFileSync(adapter, current);
+
+      const manifests = [
+        "Cargo.toml",
+        "package.json",
+        "tsconfig.build.json",
+        "go.mod",
+        "pyproject.toml",
+        "pubspec.yaml",
+      ];
+      for (const file of [
+        ...manifests.map((name) => `spec/kernel/${name}`),
+        "spec/conformance/kernel/src/main.ts",
+        "spec/kernel/bindings/service.pb.go",
+        "spec/kernel/BUILD.bazel",
+      ]) {
+        const target = path.join(root, file);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, "");
+      }
+      const scenario =
+        '{"completed-turn":{"operation":"runtime.execute-turn"}}';
+      writeFileSync(path.join(root, "tests/scenarios/turn.json"), scenario);
+      writeFileSync(path.join(root, "tests/shared.json"), scenario);
+      const rejected = await run();
+      expect(rejected.code, rejected.stderr).toBe(1);
+      expect(rejected.stderr).not.toContain("runner-oracle:");
+      for (const name of manifests) {
+        expect(rejected.stderr).toContain(
+          `spec-placement: spec/kernel/${name}`
+        );
+      }
+      expect(rejected.stderr).toContain("rust/<area>/");
+      expect(rejected.stderr).toContain(
+        "spec-placement: spec/conformance/kernel/src"
+      );
+      expect(rejected.stderr).toContain("typescript/<area>/");
+      expect(rejected.stderr).toContain(
+        "spec-placement: spec/kernel/bindings/service.pb.go"
+      );
+      expect(rejected.stderr).toContain(
+        "spec-placement: spec/kernel/BUILD.bazel is not an ADR-0073 exception"
+      );
+      expect(rejected.stderr).toContain(
+        "root-semantic-fixture: tests/scenarios/turn.json"
+      );
+      expect(rejected.stderr).toContain(
+        "root-semantic-fixture: tests/shared.json"
+      );
+      expect(rejected.stderr).toContain("spec/conformance/<port>/scenarios/");
+      expect(existsSync(path.join(root, "generator-ran"))).toBe(false);
+      expect(bytes()).toEqual(before);
+    });
+  }
+});
+
 describe("generated prerequisite phase", () => {
   test("uses the cache by default and bypasses it for a fresh lane", () => {
     expect(GENERATED_PREREQUISITE_PROJECT).toBe("kernel-interop-grpc");
@@ -502,6 +691,10 @@ describe("generated prerequisite phase", () => {
   }
 
   test("artifact-writing freshness guardrails run in isolated phases", () => {
+    expect(MACHINE_AUTHORITY_GUARDRAILS_STEP.command).toEqual([
+      "bun",
+      GUARDRAIL,
+    ]);
     const codegenPhases = createCodegenPhases();
     const verificationPhases = createVerificationPhases();
     const plans: readonly [string, readonly VerificationPhase[]][] = [

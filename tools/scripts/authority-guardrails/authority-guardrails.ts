@@ -15,55 +15,33 @@
  */
 
 import { existsSync } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import nodePath from "node:path";
 
-import { spawn } from "bun";
-
-import {
-  collectPlanEvidenceOracleShapeFailures,
-  readPlanSteps,
-} from "../../conformance/harness/core/plan-oracle-shape.js";
-import { checkGeneratedValidatorsFresh } from "../../conformance/harness/generate-validators.js";
+import { collectPlanEvidenceOracleShapeFailures } from "../../conformance/harness/core/plan-oracle-shape.js";
 import { parseRegenerateCommandArgv } from "../lib/regenerate-command-argv.js";
+import { forEachSequential, isRecord, REPO_ROOT } from "./inputs.js";
+import type { AuthorityPacketManifest, GuardrailFailure } from "./inputs.js";
+import {
+  checkSpecPlacement,
+  checkTestPlacement,
+  IMPLEMENTATION_DIRECTORIES,
+  SOURCE_FILE,
+} from "./placement.js";
+import {
+  checkRunnerSourceText,
+  collectAssertionLiteralsFromPlanValue,
+  collectCheckIdsFromPlanValue,
+  collectOperationNamesFromPlanValue,
+} from "./runner-literals.js";
+
+export type { GuardrailFailure } from "./inputs.js";
 
 // biome-ignore lint/performance/noBarrelFile: compatibility re-export of the portable oracle-shape evaluation at the stable guardrails path
 export { collectPlanEvidenceOracleShapeFailures } from "../../conformance/harness/core/plan-oracle-shape.js";
 
 const { relative, resolve } = nodePath;
 
-interface AuthorityPacketManifest {
-  authoritativeSources: {
-    format: string;
-    path: string;
-  }[];
-  conformancePlans?: {
-    path: string;
-    planId: string;
-  }[];
-  forbiddenAuthoritySources: string[];
-  freshnessChecks?: {
-    artifact: string;
-    regenerateCommand: string;
-  }[];
-  generatedArtifacts?: {
-    generatedFrom: string;
-    path: string;
-  }[];
-  packetId: string;
-}
-
-export interface GuardrailFailure {
-  check: string;
-  message: string;
-}
-
-interface FileSnapshot {
-  content: string;
-  relativePath: string;
-}
-
-const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 const SPEC_ROOT = resolve(REPO_ROOT, "spec");
 const TYPESCRIPT_ROOT = resolve(REPO_ROOT, "typescript");
 const RUST_ROOT = resolve(REPO_ROOT, "rust");
@@ -102,19 +80,6 @@ const TYPESCRIPT_OWNED_FRAMEWORK_FIXTURE_PATTERNS: readonly RegExp[] = [
   /\bFrameworkStreamTestFixtureSet\b/u,
   /framework-conformance-fixtures/u,
 ];
-const ROOT_TUVREN_IMPORT_PATTERN = /@tuvren\//u;
-const RUNNER_AGUI_EVENT_ENUM_PATTERN = /\bEventType\.[A-Z_]+\b/u;
-const CALLABLES_NAMESPACE_PATTERN = /\bcallables\b/u;
-const FORBIDDEN_RUNNER_OR_ADAPTER_TOKENS: readonly string[] = [
-  "assertionResults",
-  "checkId",
-  "createCheckResult",
-  "createConformanceEvidence",
-  "emitEvidence",
-  "failedChecks",
-  "passedChecks",
-  "requiredEvidence",
-];
 const FORBIDDEN_VOCABULARY_PATTERNS: readonly RegExp[] = [
   /\bPromise\b/u,
   /\bAsyncIterable\b/u,
@@ -126,34 +91,10 @@ const FORBIDDEN_VOCABULARY_PATTERNS: readonly RegExp[] = [
   /\brust_framework_[a-z0-9_]*\b/u,
   /\btypescript_framework_[a-z0-9_]*\b/u,
 ];
-const GENERIC_RUNNER_LITERAL_ALLOWLIST = new Set([
-  "completed",
-  "end_turn",
-  "error",
-  "fail",
-  "failed",
-  "paused",
-]);
-
-const forEachSequential = async <T>(
-  values: Iterable<T>,
-  operation: (value: T) => Promise<void>
-): Promise<void> => {
-  const iterator = values[Symbol.iterator]();
-  const visitNext = async (): Promise<void> => {
-    const next = iterator.next();
-    if (next.done === true) {
-      return;
-    }
-    await operation(next.value);
-    await visitNext();
-  };
-  await visitNext();
-};
 
 const findFiles = async (
   directory: string,
-  nameOrSuffix: string
+  stopAt?: ReadonlySet<string>
 ): Promise<string[]> => {
   const entries = await readdir(directory, { withFileTypes: true });
   const paths: string[] = [];
@@ -161,24 +102,15 @@ const findFiles = async (
   await forEachSequential(entries, async (entry) => {
     const entryPath = resolve(directory, entry.name);
 
-    if (entry.isDirectory()) {
-      paths.push(...(await findFiles(entryPath, nameOrSuffix)));
-      return;
-    }
-
-    if (
-      entry.isFile() &&
-      (entry.name === nameOrSuffix || entry.name.endsWith(nameOrSuffix))
-    ) {
+    if (entry.isFile() || stopAt?.has(entry.name) === true) {
       paths.push(entryPath);
+    } else if (entry.isDirectory() && entry.name !== "node_modules") {
+      paths.push(...(await findFiles(entryPath, stopAt)));
     }
   });
 
   return paths;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 const isAuthorityPacketManifest = (
   value: unknown
@@ -188,10 +120,12 @@ const isAuthorityPacketManifest = (
   Array.isArray(value.authoritativeSources) &&
   Array.isArray(value.forbiddenAuthoritySources);
 
-const loadAuthorityPackets = async (): Promise<AuthorityPacketManifest[]> => {
-  // No existsSync guard on the root: a missing spec/ (sparse checkout,
-  // wrong cwd) must fail this gate loudly, never pass it vacuously.
-  const manifestPaths = await findFiles(SPEC_ROOT, "authority-packet.json");
+const loadAuthorityPackets = async (
+  specPaths: readonly string[]
+): Promise<AuthorityPacketManifest[]> => {
+  const manifestPaths = specPaths.filter((path) =>
+    path.endsWith("authority-packet.json")
+  );
   if (manifestPaths.length === 0) {
     throw new Error(
       `authority guardrails found zero packets under ${SPEC_ROOT} — refusing to report a vacuous pass`
@@ -254,243 +188,6 @@ const checkFreshnessDeclarations = (
   return failures;
 };
 
-const groupFreshnessChecksByCommand = (
-  manifest: AuthorityPacketManifest
-): Map<string, FreshnessCheckEntry[]> => {
-  // One regenerate command may produce multiple artifacts. Group freshness
-  // checks by command so we snapshot every relevant artifact before running
-  // the command once, then compare each artifact's after-state. Running the
-  // command separately per artifact would mask drift on every artifact past
-  // the first because the command itself updates them all in lockstep.
-  const checksByCommand = new Map<string, FreshnessCheckEntry[]>();
-
-  for (const check of manifest.freshnessChecks ?? []) {
-    const artifactPath = resolve(REPO_ROOT, check.artifact);
-
-    if (!existsSync(artifactPath)) {
-      continue;
-    }
-
-    const entry: FreshnessCheckEntry = {
-      artifact: check.artifact,
-      artifactPath,
-    };
-    const existing = checksByCommand.get(check.regenerateCommand);
-
-    if (existing === undefined) {
-      checksByCommand.set(check.regenerateCommand, [entry]);
-    } else {
-      existing.push(entry);
-    }
-  }
-
-  return checksByCommand;
-};
-
-const collectSnapshotEntries = async (
-  rootPath: string,
-  currentPath: string
-): Promise<FileSnapshot[]> => {
-  const entries = await readdir(currentPath, { withFileTypes: true });
-  const snapshots: FileSnapshot[] = [];
-
-  await forEachSequential(entries, async (entry) => {
-    const entryPath = resolve(currentPath, entry.name);
-
-    if (entry.isDirectory()) {
-      snapshots.push(...(await collectSnapshotEntries(rootPath, entryPath)));
-      return;
-    }
-
-    if (entry.isFile()) {
-      snapshots.push({
-        content: await readFile(entryPath, "utf-8"),
-        relativePath: relative(rootPath, entryPath),
-      });
-    }
-  });
-
-  return snapshots;
-};
-
-const snapshotPath = async (path: string): Promise<FileSnapshot[]> => {
-  const stats = await stat(path);
-
-  if (stats.isFile()) {
-    return [
-      {
-        content: await readFile(path, "utf-8"),
-        relativePath: relative(path, path),
-      },
-    ];
-  }
-
-  const entries = await collectSnapshotEntries(path, path);
-  return entries.toSorted((left, right) =>
-    left.relativePath.localeCompare(right.relativePath)
-  );
-};
-
-const runRegenerateCommand = async (
-  command: string
-): Promise<{ message: string; ok: boolean }> => {
-  // A manifest-owned regenerateCommand is untrusted input (any pull request
-  // can edit a checked-in authority-packet.json), so it is parsed into an
-  // argv array and rejected loud rather than handed to a shell. See
-  // ../lib/regenerate-command-argv.ts for the metacharacter denylist and
-  // command-prefix allowlist this enforces.
-  let argv: string[];
-
-  try {
-    argv = parseRegenerateCommandArgv(command);
-  } catch (error) {
-    return {
-      message: error instanceof Error ? error.message : String(error),
-      ok: false,
-    };
-  }
-
-  const [executable, ...args] = argv;
-
-  if (executable === undefined) {
-    return {
-      message: `regenerateCommand "${command}" produced an empty argv`,
-      ok: false,
-    };
-  }
-
-  // Freshness checks intentionally execute the manifest-owned command instead
-  // of duplicating generator knowledge in this guardrail.
-  try {
-    const subprocess = spawn([executable, ...args], {
-      cwd: REPO_ROOT,
-      stderr: "pipe",
-      stdin: "ignore",
-      stdout: "pipe",
-    });
-    // Concurrent readers retain stdout/stderr chunk arrival order.
-    const outputChunks: string[] = [];
-    const collectOutput = async (
-      stream: ReadableStream<Uint8Array> | null | undefined
-    ): Promise<void> => {
-      if (stream === null || stream === undefined) {
-        return;
-      }
-
-      const reader = stream.getReader();
-      const decoder = new TextDecoder();
-      try {
-        while (true) {
-          const chunk = await reader.read();
-          if (chunk.done) {
-            outputChunks.push(decoder.decode());
-            return;
-          }
-          outputChunks.push(decoder.decode(chunk.value, { stream: true }));
-        }
-      } finally {
-        reader.releaseLock();
-      }
-    };
-    const [exitCode] = await Promise.all([
-      subprocess.exited,
-      collectOutput(subprocess.stdout),
-      collectOutput(subprocess.stderr),
-    ]);
-    return {
-      message: outputChunks.join("").trim().slice(-1000),
-      ok: exitCode === 0,
-    };
-  } catch (error) {
-    return {
-      message: error instanceof Error ? error.message : String(error),
-      ok: false,
-    };
-  }
-};
-
-const snapshotsAreEqual = (
-  left: readonly FileSnapshot[],
-  right: readonly FileSnapshot[]
-): boolean => {
-  if (left.length !== right.length) {
-    return false;
-  }
-
-  return left.every((entry, index) => {
-    const other = right[index];
-    return (
-      other !== undefined &&
-      entry.relativePath === other.relativePath &&
-      entry.content === other.content
-    );
-  });
-};
-
-const checkFreshnessForCommand = async (
-  packetId: string,
-  command: string,
-  checks: readonly FreshnessCheckEntry[]
-): Promise<GuardrailFailure[]> => {
-  const failures: GuardrailFailure[] = [];
-  const beforeSnapshots = new Map<string, FileSnapshot[]>();
-
-  await forEachSequential(checks, async (check) => {
-    beforeSnapshots.set(check.artifact, await snapshotPath(check.artifactPath));
-  });
-
-  const result = await runRegenerateCommand(command);
-
-  if (!result.ok) {
-    for (const check of checks) {
-      failures.push({
-        check: "freshness-check",
-        message: `${packetId} regenerate command failed for ${check.artifact}: ${result.message}`,
-      });
-    }
-    return failures;
-  }
-
-  await forEachSequential(checks, async (check) => {
-    const after = await snapshotPath(check.artifactPath);
-    const before = beforeSnapshots.get(check.artifact) ?? [];
-
-    if (!snapshotsAreEqual(before, after)) {
-      failures.push({
-        check: "freshness-check",
-        message: `${packetId} generated artifact drifted after ${command}: ${check.artifact}`,
-      });
-    }
-  });
-
-  return failures;
-};
-
-const checkFreshnessDrift = async (
-  manifests: readonly AuthorityPacketManifest[]
-): Promise<GuardrailFailure[]> => {
-  const failures: GuardrailFailure[] = [];
-
-  await forEachSequential(manifests, async (manifest) => {
-    const checksByCommand = groupFreshnessChecksByCommand(manifest);
-
-    await forEachSequential(
-      checksByCommand.entries(),
-      async ([command, checks]) => {
-        failures.push(
-          ...(await checkFreshnessForCommand(
-            manifest.packetId,
-            command,
-            checks
-          ))
-        );
-      }
-    );
-  });
-
-  return failures;
-};
-
 const collectForbiddenAuthorityEvidenceFailures = (
   evidenceText: string,
   evidenceLabel: string,
@@ -519,7 +216,8 @@ const collectForbiddenAuthorityEvidenceFailures = (
 const checkForbiddenAuthorityEvidence = async (
   manifests: readonly AuthorityPacketManifest[]
 ): Promise<GuardrailFailure[]> => {
-  const evidencePaths = await findFiles(COMPATIBILITY_EVIDENCE_ROOT, ".json");
+  const paths = await findFiles(COMPATIBILITY_EVIDENCE_ROOT);
+  const evidencePaths = paths.filter((path) => path.endsWith(".json"));
   const failures: GuardrailFailure[] = [];
 
   await forEachSequential(evidencePaths, async (evidencePath) => {
@@ -541,34 +239,10 @@ const findSourceFiles = async (directory: string): Promise<string[]> => {
     return [];
   }
 
-  const paths = [
-    ...(await findFiles(directory, ".rs")),
-    ...(await findFiles(directory, ".ts")),
-    ...(await findFiles(directory, ".tsx")),
-    ...(await findFiles(directory, ".go")),
-    ...(await findFiles(directory, ".py")),
-    ...(await findFiles(directory, ".dart")),
-  ];
-  return paths.filter((path) => !path.endsWith(".d.ts"));
-};
-
-const checkRootTypescriptFixtures = async (): Promise<GuardrailFailure[]> => {
-  const sourcePaths = await findSourceFiles(ROOT_TESTS_ROOT);
-  const failures: GuardrailFailure[] = [];
-
-  await forEachSequential(sourcePaths, async (sourcePath) => {
-    const source = await readFile(sourcePath, "utf-8");
-    const sourceLabel = relative(REPO_ROOT, sourcePath);
-
-    if (ROOT_TUVREN_IMPORT_PATTERN.test(source)) {
-      failures.push({
-        check: "root-typescript-fixture",
-        message: `${sourceLabel} imports a Tuvren TypeScript package; root tests must not own reusable contract or conformance fixtures`,
-      });
-    }
-  });
-
-  return failures;
+  const paths = await findFiles(directory);
+  return paths.filter(
+    (path) => SOURCE_FILE.test(path) && !path.endsWith(".d.ts")
+  );
 };
 
 // Repository structure allows two certification-wrapper naming styles (see
@@ -653,7 +327,7 @@ const collectConformanceSourceRoots = async (
   await forEachSequential(entries, async (entry) => {
     const entryPath = resolve(directory, entry.name);
 
-    if (!entry.isDirectory()) {
+    if (!entry.isDirectory() || entry.name === "node_modules") {
       return;
     }
 
@@ -723,29 +397,6 @@ const collectTypescriptOwnedConformanceFailures = (
   return failures;
 };
 
-const checkTypescriptOwnedConformanceSources = async (): Promise<
-  GuardrailFailure[]
-> => {
-  const failures: GuardrailFailure[] = [];
-  const conformanceSourceRoots = await findConformanceSourceRoots();
-
-  await forEachSequential(conformanceSourceRoots, async (runnerRoot) => {
-    const sourcePaths = await findSourceFiles(resolve(REPO_ROOT, runnerRoot));
-
-    await forEachSequential(sourcePaths, async (sourcePath) => {
-      const source = await readFile(sourcePath, "utf-8");
-      failures.push(
-        ...collectTypescriptOwnedConformanceFailures(
-          source,
-          relative(REPO_ROOT, sourcePath)
-        )
-      );
-    });
-  });
-
-  return failures;
-};
-
 const collectTypescriptOwnedFrameworkFixtureFailures = (
   source: string,
   sourceLabel: string
@@ -785,10 +436,13 @@ const checkTypescriptOwnedFrameworkFixtures = async (): Promise<
   return failures;
 };
 
-const checkPlanEvidenceOracleShapes = async (
+const checkPlansAndRunnerSources = async (
   manifests: readonly AuthorityPacketManifest[]
 ): Promise<GuardrailFailure[]> => {
   const failures: GuardrailFailure[] = [];
+  const planCheckIds = new Set<string>();
+  const planOperationNames = new Set<string>();
+  const planAssertionLiterals = new Set<string>();
 
   await forEachSequential(manifests, async (manifest) => {
     await forEachSequential(manifest.conformancePlans ?? [], async (plan) => {
@@ -798,350 +452,29 @@ const checkPlanEvidenceOracleShapes = async (
       failures.push(
         ...collectPlanEvidenceOracleShapeFailures(planValue, plan.path)
       );
-    });
-  });
-
-  return failures;
-};
-
-const collectCheckIdsFromPlanValue = (
-  planValue: unknown,
-  planCheckIds: Set<string>
-): void => {
-  if (!(isRecord(planValue) && Array.isArray(planValue.checks))) {
-    return;
-  }
-
-  for (const check of planValue.checks) {
-    if (isRecord(check) && typeof check.checkId === "string") {
-      planCheckIds.add(check.checkId);
-    }
-  }
-};
-
-const collectPlanCheckIds = async (
-  manifests: readonly AuthorityPacketManifest[]
-): Promise<Set<string>> => {
-  const planCheckIds = new Set<string>();
-
-  await forEachSequential(manifests, async (manifest) => {
-    await forEachSequential(manifest.conformancePlans ?? [], async (plan) => {
-      const planValue: unknown = JSON.parse(
-        await readFile(resolve(REPO_ROOT, plan.path), "utf-8")
-      );
-
       collectCheckIdsFromPlanValue(planValue, planCheckIds);
+      collectOperationNamesFromPlanValue(planValue, planOperationNames);
+      collectAssertionLiteralsFromPlanValue(planValue, planAssertionLiterals);
     });
   });
 
-  return planCheckIds;
-};
-
-const collectOperationNamesFromPlanValue = (
-  planValue: unknown,
-  operationNames: Set<string>
-): void => {
-  if (!(isRecord(planValue) && Array.isArray(planValue.checks))) {
-    return;
-  }
-
-  for (const check of planValue.checks) {
-    if (!isRecord(check)) {
-      continue;
-    }
-
-    if (typeof check.operation === "string") {
-      operationNames.add(check.operation);
-    }
-
-    for (const step of readPlanSteps(check)) {
-      if (typeof step.operation === "string") {
-        operationNames.add(step.operation);
-      }
-    }
-  }
-};
-
-const collectPlanOperationNames = async (
-  manifests: readonly AuthorityPacketManifest[]
-): Promise<Set<string>> => {
-  const operationNames = new Set<string>();
-
-  await forEachSequential(manifests, async (manifest) => {
-    await forEachSequential(manifest.conformancePlans ?? [], async (plan) => {
-      const planValue: unknown = JSON.parse(
-        await readFile(resolve(REPO_ROOT, plan.path), "utf-8")
-      );
-
-      collectOperationNamesFromPlanValue(planValue, operationNames);
-    });
-  });
-
-  return operationNames;
-};
-
-const collectStringLiterals = (value: unknown, literals: Set<string>): void => {
-  if (typeof value === "string") {
-    if (value.length >= 3 && !GENERIC_RUNNER_LITERAL_ALLOWLIST.has(value)) {
-      literals.add(value);
-    }
-    return;
-  }
-
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      collectStringLiterals(item, literals);
-    }
-    return;
-  }
-
-  if (isRecord(value)) {
-    for (const item of Object.values(value)) {
-      collectStringLiterals(item, literals);
-    }
-  }
-};
-
-const collectAssertionLiteralsFromAssertions = (
-  assertions: unknown,
-  literals: Set<string>
-): void => {
-  if (!Array.isArray(assertions)) {
-    return;
-  }
-
-  for (const assertion of assertions) {
-    if (!isRecord(assertion)) {
-      continue;
-    }
-
-    collectStringLiterals(assertion.equals, literals);
-    collectStringLiterals(assertion.contains, literals);
-    collectStringLiterals(assertion.eventType, literals);
-  }
-};
-
-const collectAssertionLiteralsFromPlanValue = (
-  planValue: unknown,
-  literals: Set<string>
-): void => {
-  if (!(isRecord(planValue) && Array.isArray(planValue.checks))) {
-    return;
-  }
-
-  for (const check of planValue.checks) {
-    if (!isRecord(check)) {
-      continue;
-    }
-
-    collectAssertionLiteralsFromAssertions(check.assertions, literals);
-
-    for (const step of readPlanSteps(check)) {
-      collectAssertionLiteralsFromAssertions(step.assertions, literals);
-    }
-  }
-};
-
-const collectPlanAssertionLiterals = async (
-  manifests: readonly AuthorityPacketManifest[]
-): Promise<Set<string>> => {
-  const literals = new Set<string>();
-
-  await forEachSequential(manifests, async (manifest) => {
-    await forEachSequential(manifest.conformancePlans ?? [], async (plan) => {
-      const planValue: unknown = JSON.parse(
-        await readFile(resolve(REPO_ROOT, plan.path), "utf-8")
-      );
-
-      collectAssertionLiteralsFromPlanValue(planValue, literals);
-    });
-  });
-
-  return literals;
-};
-
-const collectForbiddenRunnerOrAdapterTokenFailures = (
-  source: string,
-  sourceLabel: string
-): GuardrailFailure[] =>
-  FORBIDDEN_RUNNER_OR_ADAPTER_TOKENS.filter((token) =>
-    source.includes(token)
-  ).map((token) => ({
-    check: "runner-or-adapter-authority",
-    message: `${sourceLabel} embeds ${token}; runner and adapter roots must not own check-scoped grading, required-evidence, or compatibility evidence semantics`,
-  }));
-
-const collectRunnerCheckIdFailures = (
-  source: string,
-  sourceLabel: string,
-  planCheckIds: ReadonlySet<string>
-): GuardrailFailure[] => {
-  const failures: GuardrailFailure[] = [];
-
-  for (const checkId of planCheckIds) {
-    if (source.includes(checkId)) {
-      failures.push({
-        check: "runner-oracle",
-        message: `${sourceLabel} embeds conformance-plan check id ${checkId}; runner source must load plan data instead`,
-      });
-    }
-  }
-
-  return failures;
-};
-
-const collectRunnerAssertionLiteralFailures = (
-  source: string,
-  sourceLabel: string,
-  planAssertionLiterals: ReadonlySet<string>
-): GuardrailFailure[] => {
-  const failures: GuardrailFailure[] = [];
-
-  for (const literal of planAssertionLiterals) {
-    if (source.includes(JSON.stringify(literal))) {
-      failures.push({
-        check: "runner-oracle",
-        message: `${sourceLabel} embeds conformance-plan assertion literal ${literal}; runner source must load semantic expectations from plans`,
-      });
-    }
-  }
-
-  return failures;
-};
-
-const isAllowedOperationRoutingLine = (
-  line: string,
-  quotedOperation: string,
-  twoLinesBefore: string,
-  previousLine: string,
-  nextLine: string
-): boolean =>
-  line.includes(`case ${quotedOperation}:`) ||
-  line.includes(`${quotedOperation} =>`) ||
-  line.includes(`${quotedOperation}:`) ||
-  line.includes(`readOperationScenario(input, ${quotedOperation})`) ||
-  (line.includes(quotedOperation) &&
-    (previousLine.includes("readOperationScenario(") ||
-      twoLinesBefore.includes("readOperationScenario(")) &&
-    nextLine.includes(")"));
-
-const collectRunnerOperationLiteralFailures = (
-  source: string,
-  sourceLabel: string,
-  planOperationNames: ReadonlySet<string>
-): GuardrailFailure[] => {
-  const failures: GuardrailFailure[] = [];
-  const lines = source.split("\n");
-
-  for (const operationName of planOperationNames) {
-    const quotedOperation = JSON.stringify(operationName);
-
-    for (const [index, line] of lines.entries()) {
-      if (
-        line.includes(quotedOperation) &&
-        !isAllowedOperationRoutingLine(
-          line,
-          quotedOperation,
-          lines[index - 2] ?? "",
-          lines[index - 1] ?? "",
-          lines[index + 1] ?? ""
-        )
-      ) {
-        failures.push({
-          check: "runner-oracle",
-          message: `${sourceLabel}:${index + 1} embeds promoted operation ${operationName} outside generic routing/scenario validation`,
-        });
-      }
-    }
-  }
-
-  return failures;
-};
-
-const checkRunnerSourceText = (
-  source: string,
-  sourceLabel: string,
-  planCheckIds: ReadonlySet<string>,
-  planOperationNames: ReadonlySet<string>,
-  planAssertionLiterals: ReadonlySet<string>
-): GuardrailFailure[] => {
-  const failures: GuardrailFailure[] = [
-    ...collectForbiddenRunnerOrAdapterTokenFailures(source, sourceLabel),
-    ...collectRunnerCheckIdFailures(source, sourceLabel, planCheckIds),
-    ...(sourceLabel.includes("/certification/")
-      ? collectRunnerAssertionLiteralFailures(
-          source,
-          sourceLabel,
-          planAssertionLiterals
-        )
-      : []),
-    ...collectRunnerOperationLiteralFailures(
-      source,
-      sourceLabel,
-      planOperationNames
-    ),
-  ];
-
-  if (CALLABLES_NAMESPACE_PATTERN.test(source)) {
-    failures.push({
-      check: "runner-oracle",
-      message: `${sourceLabel} embeds callables boolean-evidence namespace; promoted plans must assert raw observations`,
-    });
-  }
-
-  if (RUNNER_AGUI_EVENT_ENUM_PATTERN.test(source)) {
-    failures.push({
-      check: "runner-oracle",
-      message: `${sourceLabel} embeds AG-UI semantic event enum constants; runner source must read expected event names from plans`,
-    });
-  }
-
-  if (source.includes("AUTHORITY_ORACLE_FIXTURE")) {
-    failures.push({
-      check: "runner-oracle",
-      message: `${sourceLabel} contains a runner-oracle fixture marker`,
-    });
-  }
-
-  return failures;
-};
-
-const checkRunnerSourceFile = async (
-  sourcePath: string,
-  planCheckIds: ReadonlySet<string>,
-  planOperationNames: ReadonlySet<string>,
-  planAssertionLiterals: ReadonlySet<string>
-): Promise<GuardrailFailure[]> => {
-  const source = await readFile(sourcePath, "utf-8");
-  return checkRunnerSourceText(
-    source,
-    relative(REPO_ROOT, sourcePath),
-    planCheckIds,
-    planOperationNames,
-    planAssertionLiterals
-  );
-};
-
-const checkRunnerOracleLiterals = async (
-  manifests: readonly AuthorityPacketManifest[]
-): Promise<GuardrailFailure[]> => {
-  const failures: GuardrailFailure[] = [];
-  const planCheckIds = await collectPlanCheckIds(manifests);
-  const planOperationNames = await collectPlanOperationNames(manifests);
-  const planAssertionLiterals = await collectPlanAssertionLiterals(manifests);
   const conformanceSourceRoots = await findConformanceSourceRoots();
 
   await forEachSequential(conformanceSourceRoots, async (runnerRoot) => {
     const sourcePaths = await findSourceFiles(resolve(REPO_ROOT, runnerRoot));
 
     await forEachSequential(sourcePaths, async (sourcePath) => {
+      const source = await readFile(sourcePath, "utf-8");
+      const label = relative(REPO_ROOT, sourcePath);
       failures.push(
-        ...(await checkRunnerSourceFile(
-          sourcePath,
+        ...collectTypescriptOwnedConformanceFailures(source, label),
+        ...checkRunnerSourceText(
+          source,
+          label,
           planCheckIds,
           planOperationNames,
           planAssertionLiterals
-        ))
+        )
       );
     });
   });
@@ -1544,39 +877,33 @@ const runFixtureSelfTests = async (): Promise<GuardrailFailure[]> => {
   return failures;
 };
 
-/**
- * The precompiled conformance validators are checked-in generated artifacts,
- * but no authority packet manifest can declare them: the packet authority in
- * spec/ must not depend on harness tooling internals, so the manifest-driven
- * freshness mechanism cannot reach them. The guardrail therefore runs the
- * generator's read-only freshness proof directly — regenerate everything in
- * memory and byte-compare checked-in output — so a drift in any source schema,
- * catalog, or plan fails this gate instead of silently desynchronizing the
- * validators the harness compiles nothing against at runtime.
- */
-const checkGeneratedValidatorFreshness = async (): Promise<
-  GuardrailFailure[]
-> =>
-  (await checkGeneratedValidatorsFresh(REPO_ROOT)).map((message) => ({
-    check: "generated-validator-freshness",
-    message,
-  }));
-
-const main = async (): Promise<void> => {
-  const manifests = await loadAuthorityPackets();
-  const failures = [
-    ...checkFreshnessDeclarations(manifests),
-    ...(await checkFreshnessDrift(manifests)),
-    ...(await checkGeneratedValidatorFreshness()),
+const main = async (args: readonly string[]): Promise<void> => {
+  if (args.length > 1 || (args.length === 1 && args[0] !== "--read-only")) {
+    throw new Error(
+      "usage: bun tools/scripts/authority-guardrails/authority-guardrails.ts [--read-only]"
+    );
+  }
+  const specPaths = await findFiles(SPEC_ROOT, IMPLEMENTATION_DIRECTORIES);
+  const manifests = await loadAuthorityPackets(specPaths);
+  const failures: GuardrailFailure[] = [];
+  if (args.length === 0) {
+    const { checkFreshnessDrift } = await import("./freshness.js");
+    failures.push(
+      ...checkFreshnessDeclarations(manifests),
+      ...(await checkFreshnessDrift(manifests))
+    );
+  }
+  failures.push(
+    ...checkSpecPlacement(specPaths),
+    ...(await checkTestPlacement(
+      existsSync(ROOT_TESTS_ROOT) ? await findFiles(ROOT_TESTS_ROOT) : []
+    )),
     ...(await checkForbiddenAuthorityEvidence(manifests)),
-    ...(await checkRootTypescriptFixtures()),
-    ...(await checkTypescriptOwnedConformanceSources()),
     ...(await checkTypescriptOwnedFrameworkFixtures()),
-    ...(await checkPlanEvidenceOracleShapes(manifests)),
-    ...(await checkRunnerOracleLiterals(manifests)),
+    ...(await checkPlansAndRunnerSources(manifests)),
     ...(await checkForbiddenVocabulary(manifests)),
-    ...(await runFixtureSelfTests()),
-  ];
+    ...(await runFixtureSelfTests())
+  );
 
   if (failures.length > 0) {
     for (const failure of failures) {
@@ -1590,10 +917,5 @@ const main = async (): Promise<void> => {
 };
 
 if (import.meta.main) {
-  await main();
-}
-
-interface FreshnessCheckEntry {
-  artifact: string;
-  artifactPath: string;
+  await main(process.argv.slice(2));
 }

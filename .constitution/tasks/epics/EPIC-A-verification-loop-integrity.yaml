@@ -204,7 +204,7 @@ tickets:
       evidence: "In disposable fixtures, both fast and kernel guardrails reject the literal from 5d07a7b:rust/kernel-conformance-adapter/src/host_syscalls.rs:1009-1019 with its location and binding-inventory guidance, but accept the corrected binding-derived form. They reject an implementation manifest under spec/kernel, a misplaced source tree and a reusable JSON scenario under root tests with a permitted destination for each. Ordinary cross-cutting tests, both placeholders, the eight existing spec project descriptors, neutral generated assets and ADR-0073 BUILD exceptions pass. The guardrail invokes no regeneration and leaves generated files byte-identical; isolated full freshness still detects stale artifacts."
     flows: ["flow-authority-packet-driven-conformance"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DQ#follow-up:f470dcff2d30"
   - id: KRT-A008

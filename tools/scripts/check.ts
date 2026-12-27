@@ -29,6 +29,7 @@ import process from "node:process";
 
 import { API } from "typescript/async";
 
+import { READ_ONLY_AUTHORITY_GUARDRAILS_STEP } from "./authority-guardrails/read-only-step.js";
 import { runCommand } from "./lib/command-runner.js";
 import { prependGeneratedPrerequisitePhase } from "./lib/generated-prerequisites.js";
 import {
@@ -59,12 +60,6 @@ const WORKSPACE_LINT_STEP: VerificationStep = {
 // commands, so the inner loop cannot silently diverge from `verify`'s gate: if
 // one of these IDs stops matching a verify step, selectAuthorityGateSteps
 // throws instead of quietly dropping that check.
-//
-// `machine authority guardrails` is intentionally omitted: it is not read-only.
-// Its freshness proof runs each packet's declared regenerate commands, which
-// rewrite derived artifacts, so `verify` gives it a singleton phase instead of
-// running it beside readers; the inner-loop gate is one concurrent phase. It
-// stays enforced by `verify` and `codegen`.
 const INNER_LOOP_AUTHORITY_GATE_IDS: readonly string[] = [
   "docs-to-authority freeze gate",
   "Epic AL portability gate",
@@ -152,6 +147,7 @@ export const createCheckPhases = async (
         id: "inner-loop authority gate",
         steps: [
           WORKSPACE_LINT_STEP,
+          READ_ONLY_AUTHORITY_GUARDRAILS_STEP,
           ...(includeTools ? [TOOLS_TYPECHECK_STEP] : []),
           ...selectAuthorityGateSteps(INNER_LOOP_AUTHORITY_GATE_IDS, "check"),
           // ADR-0070: the inner loop must not accept a tree the Oxfmt writer would

@@ -16,6 +16,7 @@
 
 import process from "node:process";
 
+import { READ_ONLY_AUTHORITY_GUARDRAILS_STEP } from "./authority-guardrails/read-only-step.js";
 import { prependGeneratedPrerequisitePhase } from "./lib/generated-prerequisites.js";
 import { loadNxProjectFiles } from "./lib/nx-projects.js";
 import { runVerificationMain } from "./verify.js";
@@ -86,7 +87,7 @@ const FRESH_FLAG = "--fresh";
 
 // Independent steps share a concurrent phase instead of one-step serial
 // phases (KRT-BM002). The groupings below are dependency-honest:
-// - The two authority validators are read-only and independent.
+// - The authority validators are read-only and independent.
 // - Typecheck (source-only targets), the testkit test run, and the
 //   compatibility evidence check touch disjoint targets and read-only
 //   evidence, so they run concurrently; Nx serializes its own cache access.
@@ -102,6 +103,7 @@ export const createKernelVerificationPhases = (options: {
       {
         id: "kernel authority and conformance-plan validation",
         steps: [
+          READ_ONLY_AUTHORITY_GUARDRAILS_STEP,
           {
             command: [
               "bun",
