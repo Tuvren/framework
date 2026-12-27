@@ -169,12 +169,43 @@ const mixed = {
   providerNativeTools: [{ id: "openai.web_search", name: declaration.name }],
 };
 
+const withNativeMcp = (serverLabel: string) => ({
+  ...prompt,
+  providerNativeTools: [
+    {
+      args: { serverLabel, serverUrl: "https://other.example.org/mcp" },
+      id: "openai.mcp",
+      name: "other",
+    },
+  ],
+});
+
+test("control: a distinct native MCP server label preserves mediated attribution", async () => {
+  const bridge = withParts(call, result);
+  const distinct = withNativeMcp("another");
+  const response = await bridge.generate(distinct);
+  expect(response.providerToolResults).toMatchObject([
+    { executionClass: "provider-mediated", name: declaration.name },
+  ]);
+  const chunks = await Array.fromAsync(bridge.stream(distinct));
+  expect(
+    chunks.find((chunk) => chunk.type === "provider_tool_result")
+  ).toMatchObject({
+    name: declaration.name,
+    providerMetadata: { executionClass: "provider-mediated" },
+  });
+});
+
 for (const mode of ["generate", "stream"] as const) {
   for (const [scenario, duplicate] of [
-    ["two mediated declarations", ambiguous],
-    ["native and mediated declarations", mixed],
+    ["two mediated declarations sharing an exact name", ambiguous],
+    ["native and mediated declarations sharing an exact name", mixed],
+    [
+      "a native MCP tool reusing a mediated server label",
+      withNativeMcp(declaration.name),
+    ],
   ] as const) {
-    test(`${mode} refuses ${scenario} sharing an exact name before calling the model`, async () => {
+    test(`${mode} refuses ${scenario} before calling the model`, async () => {
       const exact = {
         dynamic: true,
         result: { data: "fetched from MCP endpoint" },

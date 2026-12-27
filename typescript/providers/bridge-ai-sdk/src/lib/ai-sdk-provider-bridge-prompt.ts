@@ -695,11 +695,17 @@ export const buildProviderToolClassLookup = (
   prompt: TuvrenPrompt
 ): ProviderToolClassLookup | undefined => {
   const declared = new Map<string, ProviderToolIdentity>();
-  for (const { name } of prompt.providerNativeTools ?? []) {
+  const nativeTools = prompt.providerNativeTools ?? [];
+  for (const { name } of nativeTools) {
     declared.set(name, { executionClass: "provider-native", name });
   }
   for (const { name } of prompt.providerMediatedTools ?? []) {
-    if (declared.has(name)) {
+    if (
+      declared.has(name) ||
+      nativeTools.some(
+        ({ id, args }) => id === "openai.mcp" && args?.serverLabel === name
+      )
+    ) {
       throw bridgeError(
         "provider-mediated tool names must be unique among provider tools",
         "invalid_ai_sdk_bridge_config",
