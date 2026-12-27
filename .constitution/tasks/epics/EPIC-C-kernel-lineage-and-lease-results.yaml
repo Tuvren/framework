@@ -142,10 +142,10 @@ decisions:
     options:
       - name: "Only turns that preceded it"
         pros:
-          - "Creating a later turn can't invalidate an earlier one, so commit and full validation can agree."
-          - "Histories that SQLite and PostgreSQL already committed in the two-turn case stay readable, pass fsck and can be reclaimed."
+          - "If the order preserves which turn came first, creating a later turn can't invalidate an earlier one, so commit and full validation can agree."
+          - "Under such an order, two-turn histories with distinct creation times that SQLite and PostgreSQL already committed would pass fsck and could be reclaimed."
         cons:
-          - "Needs a defined order for turns created at the same time; the stored records hold only a creation time and an identifier."
+          - "Needs a defined order for turns created at the same time; the stored records hold only a creation time and an identifier, so whether already committed histories with tied times stay valid is unresolved."
           - "Changes full validation on all three TypeScript backends, and memory would accept a case it rejects today."
       - name: "Any other turn whose head equals its start"
         pros:
