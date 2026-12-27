@@ -27,6 +27,10 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "...",
+        "{workspaceRoot}/tools/schemas/conformance-observation-encoding.schema.json"
+      ],
       "options": {
         "cwd": "typescript/kernel/runtime",
         "command": "bun test"
