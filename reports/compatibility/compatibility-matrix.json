@@ -11,7 +11,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-memory",
       "profile": "kernel.backend-spi",
@@ -28,7 +28,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-memory",
       "profile": "kernel.backend-spi.reclamation",
@@ -45,7 +45,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-memory",
       "profile": "kernel.backend-spi.scope-removal",
@@ -62,7 +62,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-memory",
       "profile": "kernel.backend-spi.thread-enumeration",
@@ -79,7 +79,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-memory",
       "profile": "kernel.backend-spi.transaction-clock",
@@ -96,7 +96,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-memory",
       "profile": "kernel.memory",
@@ -126,7 +126,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.backend-spi",
@@ -143,7 +143,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.backend-spi.persistent-reopen",
@@ -160,7 +160,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.backend-spi.reclamation",
@@ -177,7 +177,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.backend-spi.scope-removal",
@@ -194,7 +194,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.backend-spi.thread-enumeration",
@@ -211,7 +211,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.backend-spi.transaction-clock",
@@ -228,7 +228,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.memory",
@@ -258,7 +258,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.persistent-reopen",
@@ -275,7 +275,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.process-crash",
@@ -292,7 +292,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-postgres",
       "profile": "kernel.shared-backend",
@@ -309,7 +309,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.backend-spi",
@@ -326,7 +326,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.backend-spi.persistent-reopen",
@@ -343,7 +343,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.backend-spi.reclamation",
@@ -360,7 +360,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.backend-spi.scope-removal",
@@ -377,7 +377,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.backend-spi.thread-enumeration",
@@ -394,7 +394,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.backend-spi.transaction-clock",
@@ -411,7 +411,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.memory",
@@ -441,7 +441,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.persistent-reopen",
@@ -458,7 +458,7 @@
         "fixtures": "f17d6e61f841a7400ef90e51f643d0f153d994980adb23e794dc199a6bac5d06",
         "profiles": "f368ce78d7cfa5d5097629645c1ab4b3dce3343a04845dfc30d652d8211cf21f",
         "controls": "8e300e22329d690d3316024f0b070bc8c5bd24457f776e9b4b7e24bed890e478",
-        "verifierAuthority": "1505e3478b03bb579cc0101b90032c5064ffe021df98c81db0517e54c71c268b"
+        "verifierAuthority": "47b252b82f85c83da052191a4913e2d0ec85179b86be5e3a8e07d3e5c36f3760"
       },
       "implementationId": "typescript-kernel-sqlite",
       "profile": "kernel.process-crash",
@@ -866,6 +866,7 @@
             "runtime-lifecycle-af.cancel-running-idempotent-fails-once",
             "runtime-lifecycle-af.cancel-running-stages-partial-status",
             "runtime-lifecycle-af.client-result-as-proposal-authority-lost",
+            "runtime-lifecycle-af.client-result-as-proposal-authority-valid",
             "runtime-lifecycle-af.context-transform-creates-new-tree-heads",
             "runtime-lifecycle-af.context-transform-preserves-source-checkpoint",
             "runtime-lifecycle-af.context-transform-runner-sees-rewritten-context",
@@ -978,10 +979,21 @@
             "ax.ax002.idempotent-retry-emits-retry-attempt-audit",
             "ax.ax002.idempotent-retry-executes-multiple-times",
             "ax.ax002.non-idempotent-never-retried",
+            "ax.ax003.client-dispatch-and-denial",
+            "ax.ax003.declared-approval-parallel",
+            "ax.ax003.declared-approval-sequential-resume-after-handoff",
+            "ax.ax003.handoff-after-first-batch",
+            "ax.ax003.handoff-before-first-batch",
+            "ax.ax003.policy-approval-parallel",
+            "ax.ax003.policy-approval-sequential-resume",
             "ax.ax003.rate-limited-emits-audit-event",
             "ax.ax003.rate-limited-invocation-surfaces-typed-result",
+            "ax.ax003.retry-consumes-one-slot",
             "ax.ax003.tenant-isolation-instance-a-has-rate-limit",
             "ax.ax003.tenant-isolation-instance-b-not-affected",
+            "ax.ax003.unlimited-handoff-after-first-batch",
+            "ax.ax003.unlimited-handoff-before-first-batch",
+            "ax.ax003.zero-slots-before-both-approvals",
             "ax.ax004.mcp-binding-resolves-tuvren-server",
             "ax.ax004.mcp-tool-result-attribution-is-tuvren-server",
             "ax.ax004.sandbox-binding-resolves-tuvren-server",
@@ -989,9 +1001,9 @@
           ],
           "checkSummary": {
             "failedChecks": 0,
-            "passedChecks": 513,
-            "totalChecks": 525,
-            "applicableChecks": 513,
+            "passedChecks": 525,
+            "totalChecks": 537,
+            "applicableChecks": 525,
             "nonApplicableChecks": 12
           },
           "declaredCapabilities": [
@@ -1035,9 +1047,9 @@
           "checkSummary": {
             "failedChecks": 0,
             "passedChecks": 12,
-            "totalChecks": 525,
+            "totalChecks": 537,
             "applicableChecks": 12,
-            "nonApplicableChecks": 513
+            "nonApplicableChecks": 525
           },
           "declaredCapabilities": ["framework.batteries-included"],
           "evidencePath": "reports/compatibility/evidence/certification-harness.framework-batteries-included-certification.json",
@@ -2462,9 +2474,9 @@
           "checkSummary": {
             "failedChecks": 0,
             "passedChecks": 0,
-            "totalChecks": 525,
+            "totalChecks": 537,
             "applicableChecks": 0,
-            "nonApplicableChecks": 525
+            "nonApplicableChecks": 537
           },
           "declaredCapabilities": [],
           "evidencePath": "reports/compatibility/evidence/certification-harness.framework-rust-certification.json",

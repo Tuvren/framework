@@ -9232,15 +9232,193 @@
           "status": "pass"
         },
         {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.11.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.abortCode",
+          "status": "pass"
+        },
+        {
           "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.clientDispatchCount",
           "status": "pass"
         },
         {
-          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.clientSuccessCommitted",
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.dispatches",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.dispatches.0.callId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.dispatches.0.leaseToken",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.durableResults",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.order",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.reply",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.reply.callId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.reply.content",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.reply.isError",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.reply.leaseToken",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost.requiredEvidence.result.proposal.status",
           "status": "pass"
         }
       ],
       "checkId": "runtime-lifecycle-af.client-result-as-proposal-authority-lost",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.runtime-api.lifecycle-extended"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.clientDispatchCount",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.dispatches",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.dispatches.0.callId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.dispatches.0.leaseToken",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.durableResults",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.order",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.reply",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.reply.callId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.reply.content",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.reply.isError",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.reply.leaseToken",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid.requiredEvidence.result.proposal.status",
+          "status": "pass"
+        }
+      ],
+      "checkId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid",
       "details": {
         "adapterId": "typescript-framework",
         "planId": "tuvren.framework.runtime-api.lifecycle-extended"
@@ -11364,7 +11542,75 @@
           "status": "pass"
         },
         {
-          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.childReceivesGrandchild",
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.3.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.closedAt",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.events.0.source.agent",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.events.0.source.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.events.0.source.workerId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.events.0.text",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.events.1.source",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.child.events.1.status",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.child-receives-grandchild.requiredEvidence.result.orchestration.nested.childPhase",
           "status": "pass"
         }
       ],
@@ -11436,7 +11682,75 @@
           "status": "pass"
         },
         {
-          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.rootReceivesGrandchild",
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.3.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.childPhase",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.closedAt",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.events.0.source.agent",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.events.0.source.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.events.0.source.workerId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.events.0.text",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.events.1.source",
+          "status": "pass"
+        },
+        {
+          "assertionId": "runtime-orchestration.nested.root-receives-grandchild.requiredEvidence.result.orchestration.nested.root.events.1.status",
           "status": "pass"
         }
       ],
@@ -12366,6 +12680,188 @@
     {
       "assertionResults": [
         {
+          "assertionId": "ax.ax003.client-dispatch-and-denial.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.client-dispatch-and-denial.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.client-dispatch-and-denial.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.client-dispatch-and-denial.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.client-dispatch-and-denial",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.declared-approval-parallel.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.declared-approval-parallel.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.declared-approval-parallel.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.declared-approval-parallel.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.declared-approval-parallel",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.declared-approval-sequential-resume-after-handoff.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.declared-approval-sequential-resume-after-handoff.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.declared-approval-sequential-resume-after-handoff.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.declared-approval-sequential-resume-after-handoff.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.declared-approval-sequential-resume-after-handoff",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.handoff-after-first-batch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.handoff-after-first-batch.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.handoff-after-first-batch.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.handoff-after-first-batch.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.handoff-after-first-batch",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.handoff-before-first-batch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.handoff-before-first-batch.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.handoff-before-first-batch.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.handoff-before-first-batch.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.handoff-before-first-batch",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.policy-approval-parallel.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.policy-approval-parallel.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.policy-approval-parallel.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.policy-approval-parallel.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.policy-approval-parallel",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.policy-approval-sequential-resume.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.policy-approval-sequential-resume.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.policy-approval-sequential-resume.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.policy-approval-sequential-resume.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.policy-approval-sequential-resume",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
           "assertionId": "ax.ax003.rate-limited-emits-audit-event.1.resultField",
           "status": "pass"
         },
@@ -12401,6 +12897,32 @@
         }
       ],
       "checkId": "ax.ax003.rate-limited-invocation-surfaces-typed-result",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.retry-consumes-one-slot.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.retry-consumes-one-slot.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.retry-consumes-one-slot.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.retry-consumes-one-slot.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.retry-consumes-one-slot",
       "details": {
         "adapterId": "typescript-framework",
         "planId": "tuvren.framework.tuvren-server-execution-class"
@@ -12453,6 +12975,84 @@
         }
       ],
       "checkId": "ax.ax003.tenant-isolation-instance-b-not-affected",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-after-first-batch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-after-first-batch.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-after-first-batch.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-after-first-batch.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.unlimited-handoff-after-first-batch",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-before-first-batch.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-before-first-batch.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-before-first-batch.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.unlimited-handoff-before-first-batch.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.unlimited-handoff-before-first-batch",
+      "details": {
+        "adapterId": "typescript-framework",
+        "planId": "tuvren.framework.tuvren-server-execution-class"
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "ax.ax003.zero-slots-before-both-approvals.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.zero-slots-before-both-approvals.2.eventSequence",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.zero-slots-before-both-approvals.requiredEvidence.events",
+          "status": "pass"
+        },
+        {
+          "assertionId": "ax.ax003.zero-slots-before-both-approvals.requiredEvidence.result.tuvrenServer.segments",
+          "status": "pass"
+        }
+      ],
+      "checkId": "ax.ax003.zero-slots-before-both-approvals",
       "details": {
         "adapterId": "typescript-framework",
         "planId": "tuvren.framework.tuvren-server-execution-class"
@@ -12616,9 +13216,9 @@
   "status": "pass",
   "summary": {
     "failedChecks": 0,
-    "passedChecks": 513,
-    "totalChecks": 525,
-    "applicableChecks": 513,
+    "passedChecks": 525,
+    "totalChecks": 537,
+    "applicableChecks": 525,
     "nonApplicableChecks": 12
   },
   "suiteId": "tuvren.framework.promoted-authority",
