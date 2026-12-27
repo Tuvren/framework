@@ -41,7 +41,7 @@ tickets:
       evidence: "Advance the injected clock past the executeTurn deadline while paused. After resolveApproval, require zero invocations, no result for the call in readBranchMessages, a failed awaitResult with execution_bound_exceeded for maxWallClockMs and the matching fatal error before turn.end in events. Verify the paused run closes before resumed startup and a new turn completes on that branch. Just inside the original budget the same approval executes once and commits its result. Advance the clock inside a fresh beforeTurn hook: expiry prevents runner entry and yields the same failure even for a terminal resolution, whereas an in-budget terminal hook completes normally without runner entry. Confirm the host-visible failure and branch reuse through createTuvren as well as the runtime clock exercise."
     flows: ["flow-bounded-execution-runaway-turn", "flow-tool-approval-pause-resume"]
     certainty: assumed
-    status: done
+    status: in_progress
   - id: KRT-B002
     title: "Prove client dispatch precedes lease loss and late success cannot commit"
     type: Chore
