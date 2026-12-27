@@ -3,7 +3,7 @@ id: ADR-0083
 status: accepted
 date: 2026-10-29
 certainty: assumed
-assumption: "The owner's rulings and investigation are recorded in .constitution/research/2026-10-29-downstream-blockers-and-owner-rulings.md. The validator library, wrapper package, and single-transaction rewind mechanism are assumed until the implementing spike settles them."
+assumption: "The owner's rulings and investigation are recorded in .constitution/research/2026-10-29-downstream-blockers-and-owner-rulings.md. After SPK-KRT-DM001, the validator library and wrapper package await the owner's ruling on OD-23. The single-transaction rewind mechanism remains assumed."
 ---
 ### ADR-0083 Codegen-Free Schema Validation and Clean Tool-Admission Failure
 
@@ -40,3 +40,4 @@ assumption: "The owner's rulings and investigation are recorded in .constitution
   - Validation performance on large schemas may be lower than Ajv's compiled code. Tool schemas are small, and the spike records a measurement.
   - The conformance verifier keeps precompiled Ajv (ADR-0082 decision 4), so the verifier and production do not share one validator's blind spots.
   - `@tuvren/core`, `@tuvren/runtime`, `@tuvren/runner-react`, `@tuvren/sdk`, `@tuvren/mcp-client`, and `@tuvren/provider-bridge-ai-sdk` change behavior and need changesets.
+- **Observed (EPIC-DM, 2026-12-27):** In SPK-KRT-DM001, unmodified `@cfworker/json-schema` 4.1.1 accepted invalid input under a draft 2020-12 `$dynamicRef` and malformed schema declarations, and deferred unresolved-reference errors until validation. EPIC-DM deferred KRT-DM004–006. Decision 1’s validator selection awaits the owner’s ruling on OD-23; current validation remains in place.

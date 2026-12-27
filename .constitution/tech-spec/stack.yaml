@@ -51,7 +51,7 @@ bill_of_materials:
     role: library
     version: "8.20.0"
     ecosystem: bun
-    justification: "JSON Schema validation in the conformance verifier, the testkits, and contract tooling, precompiled to standalone validators where the published backend testkit needs them (ADR-0082). ADR-0083 removes it from the production packages (runtime, ReAct runner, MCP client, AI SDK bridge) because every Ajv compile generates code."
+    justification: "JSON Schema validation in the conformance verifier, the testkits, and contract tooling, precompiled to standalone validators where the published backend testkit needs them (ADR-0082). ADR-0083 calls for replacing Ajv because every compile generates code. The runtime, ReAct runner, MCP client, and AI SDK bridge still use Ajv 8.20.0 pending the owner's ruling on OD-23."
     radar: adopt
     certainty: settled
     evidence:
@@ -63,10 +63,10 @@ bill_of_materials:
     role: library
     version: "4.1.1"
     ecosystem: bun
-    justification: "The single interpreting JSON Schema validator for production tool, MCP, and structured-output validation on runtimes that forbid code generation (ADR-0083). MIT licensed, ships ES module and CommonJS builds, no dependencies, and no Function or eval in the package. Its README claims drafts 4, 7, 2019-09, and 2020-12."
+    justification: "The unmodified 4.1.1 trial failed SPK-KRT-DM001: it accepted invalid input under a draft 2020-12 $dynamicRef, accepted malformed schema declarations, and deferred unresolved-reference errors until validation. The package is not installed. EPIC-DM deferred adoption pending the owner's ruling on OD-23 (proposed). A hardened wrapper around 4.1.1 and @hyperjump/json-schema 1.18.0 with asynchronous preparation remain proposals; current validation stays in place."
     radar: trial
-    certainty: assumed
-    assumption: "The selected candidate, pending the implementing spike. The spike confirms draft coverage, $ref resolution, format behavior, and a stable details projection under node --disallow-code-generation-from-strings. Package metadata was checked with npm view on 2026-10-29 (4.1.1, last published 2025-01-31). Not yet in bun.lock."
+    certainty: open
+    decision: OD-23
   - name: workerd
     role: tooling
     version: "1.20261203.1"
@@ -372,7 +372,7 @@ bill_of_materials:
       ref: bun.lock
       version: "1.49.0"
       date: 2026-12-02
-      note: "Measured from the locked and installed package: the bun.lock entry, the host-repl devDependency, the workspace symlink and the package manifest all resolve to 1.43.0. In the installed declarations `JournalEntry.body` is `JournalBody | null`, where `JournalBody = ChatCompletionRequest | Record<string, unknown>`, and the root entry exports `isChatCompletionBody(body: JournalBody | null | undefined): body is ChatCompletionRequest`, which requires an array `messages` and a string `model`. The host-repl test helpers narrow journal bodies through that exported guard and reject non-chat bodies, and the aimock suites pass on this pin. The guard signature and behavior are measured from this locked install and are not asserted as a published or cross-language contract."
+      note: "Measured from the locked and installed package: the bun.lock entry, the host-repl devDependency, the workspace symlink and the package manifest all resolve to 1.49.0. In the installed declarations `JournalEntry.body` is `JournalBody | null`, where `JournalBody = ChatCompletionRequest | Record<string, unknown>`, and the root entry exports `isChatCompletionBody(body: JournalBody | null | undefined): body is ChatCompletionRequest`, which requires an array `messages` and a string `model`. The host-repl test helpers narrow journal bodies through that exported guard and reject non-chat bodies, and the aimock suites pass on this pin. The guard signature and behavior are measured from this locked install and are not asserted as a published or cross-language contract."
   - name: "@ai-sdk/openai"
     role: testing
     version: "3.0.147"
