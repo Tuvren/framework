@@ -239,7 +239,7 @@ tickets:
       evidence: "For increasing active sets of N messages, count kernel store.get operations by hash and executeTurn phase, separating message bodies from manifest and lineage reads. With no content hook, metadata-only finalization adds zero body reads instead of 3N; a manifest-only policy can decide before body loading. With an after-turn hook, only required content reads remain and status and handle updates add no rescans. Check changed heads, context rewrites and recovered history against durable branch reads: hook order and inputs, runner messages, persisted state and final handle status and manifest must reflect the correct head, never a stale snapshot. Required missing and erased bodies still fail with missing_message and kernel_payload_erased respectively."
     flows: ["flow-context-engineering-steering", "flow-react-runner-turn-execution"]
     certainty: assumed
-    status: planned
+    status: done
 decisions:
   - id: OD-45
     question: "Must turn finalization validate active message bodies that no consumer reads, so that a body erased or lost after the last iteration still fails the turn?"
@@ -278,3 +278,88 @@ decisions:
         - typescript/runtime/src/lib/runtime-core-status.ts
         - typescript/runtime/test/runtime-core.head-reads.test.ts
         - KRT-B009
+closeout:
+  tickets_completed: [KRT-B001, KRT-B002, KRT-B003, KRT-B004, KRT-B005, KRT-B006, KRT-B007, KRT-B008, KRT-B009]
+  tickets_deferred: []
+  points_completed: 21
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: fixed
+      text: "EPIC-B keeps turns inside their original deadline from startup through approval resume, settles expired turns while work ignores the abort, continues sequential batches after an approval gate and across takeovers, applies the initiator's server budget to the whole segment, aligns turn-start markers live and over SSE, ends late self-stream claims, forwards descendant events until the subtree finishes, and removes message-body reads from turn finalization. Three shared plans became stricter: runtime-api-lifecycle-extended 1.0.0, runtime-api-orchestration 1.0.0 and tuvren-server-execution-class 0.2.0."
+  candidate_terms: []
+  routed_upstream:
+    - stage: tech-spec
+      item: "OD-45 (proposed, interim applied): finalization without a consumer neither reads nor validates active message bodies, so a body lost or erased after the last iteration fails the next turn that needs it instead of the finishing one. ADR-0051 decision 2 and the BND-05 records should state which reading holds."
+    - stage: tech-spec
+      item: "ADR-0043 names the turn deadline but not the cut at expiry. The runtime now keeps results admitted before the deadline in call order and text already published, drops everything later, and runs afterTurn cleanup without letting it hold the turn open (17ed472, 1c91a6d). Record that cut."
+    - stage: tech-spec
+      item: "AX003 does not say how an edited call, or a batch recovered by a replacement runtime, is charged. EPIC-B left both as they were: edits are not charged again, and a replacement runtime starts its own segment budget."
+  follow_ups:
+    - "OD-45 needs a ruling by the owner of BND-05; revisit runtime-core-finalization.ts, runtime-core-status.ts and runtime-core.head-reads.test.ts if every active body must be validated at finalization."
+    - "OD-24: after an ordinary handoff failure the messages and the handle manifest are restored, but the durable turn status stays running and the next turn fails with kernel_runtime_turn_parent_start_mismatch. Same on master."
+    - "Pure cancellation inside tool middleware can still dispatch the tool when next() is called afterwards, because only expiry refuses dispatch. Same on master."
+    - "Cancelling between resumed siblings, or inside afterIteration of an already checkpointed pause, can leave the durable status running or the branch active. Same on master."
+    - "If a paused-cancellation completion fails before it reaches the kernel, the branch stays active until the lease expires, because the runtime cannot tell that case from a lost reply (runtime-core-execution-controller.ts)."
+    - "A lost reply when creating the runs resume_running_status or iterate lets the original owner overwrite a replacement's completion. Same on master; repaired here only for paused cancellation."
+    - "A repeated takeover followed by a retry without an admission key loses track of the partly stored input, so the manifest counts one message too few. Same on master."
+    - "An idempotent call that is already pending can run again when staging its result fails in the first segment. Same on master."
+    - "Orchestration gaps that exist on master: approving on paused status before forwarding catches up can lose approval.requested and the paused turn.end; a result waiter on a superseded handle follows the replacement; cancelling a paused child leaves its own orchestration result pending; a watcher failure before approval can leave a replacement's subtree stream empty; a stale allEvents() iterator can claim the replacement's stream."
+    - "Runner contract gaps that exist on master: a receiver with policyContextInputs fails handoff snapshot validation, a class-based runner result with private fields fails in the validation view, and context.config.name loses a prototype-only name."
+    - "runtime-core.execution-bounds (memory-bound loop) and admission-key-persistence (SQLite child deadlines) exceed fixed time limits on a loaded host, on master as well; they pass alone."
+  code_decisions:
+    - summary: "Turn expiry is the deadline timer's own abort, sampled from the configured clock at a few checkpoints; framework awaits race that expiry only, never ordinary cancellation or lease loss. The timer is disarmed once an outcome is selected."
+      kind: pattern
+      paths: [typescript/runtime/src/lib/runtime-core-bounds.ts, typescript/runtime/src/lib/execution-timeouts.ts, typescript/runtime/src/lib/runtime-core.ts]
+      commit: 17ed472
+    - summary: "A tool middleware's next(), event callbacks and result handling share one lifetime check covering its own handler and every enclosing one; a call's start slot is settled once, by its start or when the whole chain ended without one."
+      kind: pattern
+      paths: [typescript/runtime/src/lib/tool-execution-single.ts, typescript/runtime/src/lib/tool-execution-helpers.ts]
+      commit: 9d27a3d
+    - summary: "Resume separates previously admitted calls from newly visited ones; recovery counts results of the interrupted run by call id and head results only after the latest occurrence of the batch."
+      kind: pattern
+      paths: [typescript/runtime/src/lib/runtime-core-tool-resume.ts, typescript/runtime/src/lib/tool-execution.ts, typescript/runtime/src/lib/runtime-core-recovery-plan.ts]
+      commit: aa57c37
+    - summary: "A turn's position is the node it started or recovered from plus the nodes its own checkpoints returned; heads are accepted by that position, and the runtime no longer calls branch.setHead after a checkpoint because kernels advance the branch atomically."
+      kind: convention
+      paths: [typescript/runtime/src/lib/runtime-core-head-state.ts, typescript/runtime/src/lib/runtime-core-execution-controller.ts]
+      commit: 4e83e6f
+    - summary: "The server rate limiter is created at segment start from the initiating agent and passed on; resumes carry its configuration, never spent capacity."
+      kind: pattern
+      paths: [typescript/runtime/src/lib/runtime-core-startup.ts, typescript/runtime/src/lib/tool-execution-resolution.ts]
+      commit: 7f2615b
+    - summary: "Orchestration self-stream claim, queue and end state belong to one binding generation; children are removed after subtree settlement and internal forwarding, independent of public subscribers."
+      kind: pattern
+      paths: [typescript/runtime/src/lib/orchestration-runtime-node.ts]
+      commit: 91c3ed0
+  settled:
+    - record: product/capabilities.yaml#CAP-009
+      evidence:
+        kind: repository
+        ref: typescript/runtime/test/runtime-core.head-reads.test.ts
+        date: 2026-12-27
+        note: "A manifest-only policy decides before active message paths or bodies are resolved and without a history walk, measured per store read for 2, 4 and 8 active messages."
+    - record: product/capabilities.yaml#CAP-013
+      evidence:
+        kind: repository
+        ref: typescript/runtime/test/runtime-core.tool-batching.test.ts
+        date: 2026-12-27
+        note: "Ordinary and resumed sequential siblings are both staged durably under their original call ids and reach the next runner input in call order."
+    - record: product/capabilities.yaml#CAP-016
+      evidence:
+        kind: repository
+        ref: typescript/runtime/test/runtime-core.tool-batching.test.ts
+        date: 2026-12-27
+        note: "A completed prefix, an edited call, a second gate and the remaining calls continue exactly once through repeated pauses and takeover by a replacement runtime."
+    - record: product/capabilities.yaml#CAP-054
+      evidence:
+        kind: repository
+        ref: typescript/runtime/test/runtime-core.deadline.test.ts
+        date: 2026-12-27
+        note: "Expired turns settle before held runners, tools and hooks return; runtime-core.execution-bounds.test.ts pairs it with the original deadline across startup and approval resume before dispatch."
+    - record: architecture/boundaries.yaml#BND-16
+      evidence:
+        kind: repository
+        ref: typescript/runtime/test/orchestration-runtime.test.ts
+        date: 2026-12-27
+        note: "Late descendant events reach both ancestors after the middle worker completes; orchestration-runtime.child-lifecycle.test.ts and orchestration-runtime.approval.test.ts prove late self-stream termination across handle generations. Generalized aggregation (OD-02) is not claimed."
