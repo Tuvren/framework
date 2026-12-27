@@ -177,7 +177,7 @@
     },
     {
       "planId": "tuvren.framework.tuvren-server-execution-class",
-      "planVersion": "0.1.0",
+      "planVersion": "0.2.0",
       "path": "spec/conformance/tools/plans/tuvren-server-execution-class.json"
     },
     {

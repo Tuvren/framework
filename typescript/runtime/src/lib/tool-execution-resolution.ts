@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import type { TuvrenSandboxExecutor } from "@tuvren/core/capabilities";
+import type {
+  InvocationDecision,
+  TuvrenSandboxExecutor,
+} from "@tuvren/core/capabilities";
 import {
   TOOL_INPUT_VALIDATION_FAILED,
   TOOL_INVOCATION_RATE_LIMITED,
@@ -71,8 +74,7 @@ const resolveSandboxExecutor = (
  *    is emitted either way (except for tuvren-client tools, KRT-AZ005).
  * 3. Invocation-time capability policy, when a policy engine is configured —
  *    denial becomes an error result with a `policy_denied` audit event;
- *    `requiresApproval` routes the call into the pending-approval flow
- *    (BB002 risk-based gate).
+ *    `requiresApproval` takes effect only after server admission.
  * 4. Tuvren-server rate limit (AX003) — exhaustion becomes a
  *    `TOOL_INVOCATION_RATE_LIMITED` result with a `rate_limited` audit event.
  * 5. Sandbox executor resolution for tools declaring
@@ -131,7 +133,7 @@ export const resolveExecutableToolCall = async (
     };
   }
 
-  // Invocation-time policy check per ADR-0046 §4.21 (Epic BB: context populated).
+  let decision: InvocationDecision | undefined;
   if (environment.capabilityPolicyEngine !== undefined) {
     const resolver = createBindingResolver();
     const binding = resolver.resolveFromToolDefinition(tool);
@@ -145,7 +147,7 @@ export const resolveExecutableToolCall = async (
       providerId: "",
       userPresent: inputs.userPresent,
     };
-    const decision = environment.capabilityPolicyEngine.evaluateInvocation(
+    decision = environment.capabilityPolicyEngine.evaluateInvocation(
       binding,
       policyContext
     );
@@ -162,19 +164,6 @@ export const resolveExecutableToolCall = async (
         result: createErrorToolResult(
           toolCall,
           decision.reason ?? "invocation denied by capability policy"
-        ),
-      };
-    }
-    // BB002: risk-based approval gate. When the policy engine signals that
-    // this capability requires explicit approval (e.g. high-risk class), gate
-    // execution through the existing pending-approval flow. The framework
-    // owns this decision above runner discretion per §4.21 / ADR-0046.
-    if (decision.requiresApproval === true) {
-      return {
-        pendingToolCall: createPendingToolCall(
-          toolCall,
-          validation.value,
-          decision.reason
         ),
       };
     }
@@ -198,6 +187,16 @@ export const resolveExecutableToolCall = async (
         toolCall,
         TOOL_INVOCATION_RATE_LIMITED,
         `Tool "${tool.name}" invocation rejected: server execution rate limit exceeded.`
+      ),
+    };
+  }
+
+  if (decision?.requiresApproval === true) {
+    return {
+      pendingToolCall: createPendingToolCall(
+        toolCall,
+        validation.value,
+        decision.reason
       ),
     };
   }

@@ -113,8 +113,8 @@ export interface LoopState {
   loadIterationHead?: RuntimeCoreLoopHost["loadHeadState"];
   /** One-shot durable batch plan consumed before the first recovered model call. */
   interruptedIterationPlan?: InterruptedIterationRecoveryPlan;
-  /** Cached rate limiter for the active agent's server execution class. (AX003) */
-  serverExecutionRateLimiter?: ServerRateLimiter;
+  /** Initiator-owned server budget for this execution segment. (AX003) */
+  readonly serverExecutionRateLimiter?: ServerRateLimiter;
 }
 
 /**

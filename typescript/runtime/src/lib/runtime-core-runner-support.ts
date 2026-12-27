@@ -39,7 +39,6 @@ import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import { formatToolResultTaskId } from "./runtime-core-response.js";
 import { normalizeError } from "./runtime-core-shared.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
-import { createServerRateLimiter } from "./server-rate-limiter.js";
 import { ToolBatchStagingError } from "./tool-execution-errors.js";
 import type { ToolBatchEnvironment } from "./tool-execution.js";
 
@@ -118,9 +117,7 @@ export const createSandboxExecutorResolver = (
  * Assembles the {@link ToolBatchEnvironment} passed to `executeToolBatch`
  * for one iteration.
  *
- * The server-execution rate limiter is created lazily on the first iteration
- * and cached on the loop state so a single budget spans the whole turn (it
- * is intentionally not re-evaluated on agent handoff). Capability policy
+ * The initiator's limiter spans this session across handoffs. Capability policy
  * metadata and context inputs are included so the invocation-time policy
  * check can run inside tool-call resolution (BB001–BB004), and sandbox
  * executor lookup strips the "sandbox:" endpoint-id prefix added by the
@@ -135,20 +132,6 @@ export const createToolBatchEnvironment = (
   iterationCount: number,
   runId: string
 ): ToolBatchEnvironment => {
-  // Create the rate limiter once per turn (lazily on first iteration) and
-  // cache it on loopState so the same budget applies across all iterations.
-  // Intentional scoping: the limiter is fixed to the initiating agent's config
-  // for the turn's lifetime and is not re-evaluated on agent handoff. See the
-  // ServerExecutionConfig.rateLimit doc for multi-agent handoff semantics.
-  const rateLimitConfig = loopState.activeConfig.serverExecution?.rateLimit;
-  if (
-    rateLimitConfig !== undefined &&
-    loopState.serverExecutionRateLimiter === undefined
-  ) {
-    loopState.serverExecutionRateLimiter =
-      createServerRateLimiter(rateLimitConfig);
-  }
-
   // BB001–BB004: build capability metadata and expose policy context inputs
   // for the wired invocation-time policy check in resolveExecutableToolCall.
   const policyEngine = loopState.activeConfig.capabilityPolicyEngine;
@@ -271,6 +254,13 @@ export const createRunnerHandoffContextPlan = (
     headState.messages
   );
   const resolvedTargetAgent = host.resolveTargetAgent(input.targetAgent);
+  // Admission services belong to the runtime, not the runner's handoff snapshot.
+  const snapshot = ({
+    serverExecution: _serverExecution,
+    capabilityPolicyEngine: _policy,
+    ...config
+  }: LoopState["activeConfig"]) =>
+    host.createFrozenSnapshot(host.cloneAgentConfigForRequest(config));
 
   return {
     builder,
@@ -285,12 +275,8 @@ export const createRunnerHandoffContextPlan = (
       helpers: projectContextEngineeringHelpersForRunner(helperBundle.helpers),
       manifest: structuredClone(headState.manifest),
       messages: structuredClone(projectMessagesForRunner(headState.messages)),
-      sourceAgent: host.createFrozenSnapshot(
-        host.cloneAgentConfigForRequest(loopState.activeConfig)
-      ),
-      targetAgent: host.createFrozenSnapshot(
-        host.cloneAgentConfigForRequest(resolvedTargetAgent)
-      ),
+      sourceAgent: snapshot(loopState.activeConfig),
+      targetAgent: snapshot(resolvedTargetAgent),
     },
     targetAgent: input.targetAgent,
   } satisfies HandoffContextPlan;

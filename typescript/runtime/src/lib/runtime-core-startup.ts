@@ -33,6 +33,7 @@ import { createCancelledLoopOutcome } from "./runtime-core-recovery.js";
 import type { ExpiredExecutionRecovery } from "./runtime-core-recovery.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { ExecutionSessionRequest } from "./runtime-execution-types.js";
+import { createServerRateLimiter } from "./server-rate-limiter.js";
 
 /**
  * Capability surface the execution-startup helpers require from the runtime
@@ -182,6 +183,7 @@ export const createExecutionLoopState = (
   recoveredExecution?: ExpiredExecutionRecovery
 ): LoopState => {
   const resumedPauseContext = handle.resumedFrom?.pauseContext;
+  const rateLimit = handle.initiatingServerRateLimit;
   const initialActiveConfig = host.resolveActiveConfig(
     handle,
     recoveredExecution
@@ -211,6 +213,8 @@ export const createExecutionLoopState = (
     carriedStateUpdates: [...(resumedPauseContext?.carriedStateUpdates ?? [])],
     clientEndpointBoundary,
     enteredIterationLoop: false,
+    serverExecutionRateLimiter:
+      rateLimit === undefined ? undefined : createServerRateLimiter(rateLimit),
     ...(recoveredExecution?.interruptedIterationPlan === undefined
       ? {}
       : {

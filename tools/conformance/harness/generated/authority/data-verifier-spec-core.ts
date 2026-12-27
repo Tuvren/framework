@@ -856,7 +856,7 @@ export const entriesDataVerifierSpecCoreTs = [
       "bWV3b3JrLnJ1bnRpbWUtYXBpLm9wZXJhdGlvbmFsLXRlbGVtZXRyeSIsCiAgICAgICJwbGFuVmVyc2lvbiI6ICIwLjUuMCIs" +
       "CiAgICAgICJwYXRoIjogInNwZWMvY29uZm9ybWFuY2UvdGVsZW1ldHJ5L3BsYW5zL2ZyYW1ld29yay1vcGVyYXRpb25hbC10" +
       "ZWxlbWV0cnkuanNvbiIKICAgIH0sCiAgICB7CiAgICAgICJwbGFuSWQiOiAidHV2cmVuLmZyYW1ld29yay50dXZyZW4tc2Vy" +
-      "dmVyLWV4ZWN1dGlvbi1jbGFzcyIsCiAgICAgICJwbGFuVmVyc2lvbiI6ICIwLjEuMCIsCiAgICAgICJwYXRoIjogInNwZWMv" +
+      "dmVyLWV4ZWN1dGlvbi1jbGFzcyIsCiAgICAgICJwbGFuVmVyc2lvbiI6ICIwLjIuMCIsCiAgICAgICJwYXRoIjogInNwZWMv" +
       "Y29uZm9ybWFuY2UvdG9vbHMvcGxhbnMvdHV2cmVuLXNlcnZlci1leGVjdXRpb24tY2xhc3MuanNvbiIKICAgIH0sCiAgICB7" +
       "CiAgICAgICJwbGFuSWQiOiAidHV2cmVuLmZyYW1ld29yay50dXZyZW4tY2xpZW50LWV4ZWN1dGlvbi1jbGFzcyIsCiAgICAg" +
       "ICJwbGFuVmVyc2lvbiI6ICIwLjMuMCIsCiAgICAgICJwYXRoIjogInNwZWMvY29uZm9ybWFuY2UvdG9vbHMvcGxhbnMvdHV2" +
@@ -959,7 +959,7 @@ export const entriesDataVerifierSpecCoreTs = [
     id: "spec/core/authority-packet.json",
     kind: "verifier-authority",
     owner: "verifier-spec/core",
-    sha256: "4866a8264e38cde12234a6a0281f2aa0975d35a41e72758d29e92c5d9c118966",
+    sha256: "d832f7ae457b750f7e5afea0b103eeef8c74390a1d83e97250071b55f216e197",
   },
   {
     base64:

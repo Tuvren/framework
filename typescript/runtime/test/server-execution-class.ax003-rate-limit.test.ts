@@ -28,10 +28,13 @@
 import { describe, expect, test } from "bun:test";
 
 import { TOOL_INVOCATION_RATE_LIMITED } from "@tuvren/core/errors";
+import type { TuvrenStreamEvent } from "@tuvren/core/events";
+import type { AgentConfig } from "@tuvren/core/execution";
 import type { RuntimeRunner } from "@tuvren/core/runner";
 import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 
 import {
+  createCapabilityPolicyEngine,
   createRunnerRegistry as createBaseRunnerRegistry,
   createTuvrenRuntime,
 } from "../src/index.ts";
@@ -172,6 +175,300 @@ describe("KRT-AX003 — rate limiting", () => {
     expect(results.length).toBeGreaterThan(0);
     const output = toOptionalRecord(results[0]?.output);
     expect(output?.code).toBe(TOOL_INVOCATION_RATE_LIMITED);
+  });
+});
+
+const admissionTurn = async (
+  maxCalls: number | undefined,
+  steps: ("handoff" | [string, ...string[]])[],
+  mode: "sequential" | "parallel" = "sequential"
+) => {
+  const attempts: string[] = [];
+  const call = (name: string) => ({ callId: name, input: {}, name });
+  const runner: RuntimeRunner = {
+    id: "admission",
+    execute: fromSynchronousVariadicAwaited((context) => {
+      const step = steps.shift();
+      if (step === undefined) {
+        return {
+          messages: [assistantText("done")],
+          resolution: { reason: "done", type: "end_turn" },
+        };
+      }
+      if (step === "handoff") {
+        return {
+          messages: [assistantText("handoff")],
+          resolution: {
+            contextPlan: context.handoff.createContextPlan({
+              reason: "review",
+              targetAgent: "reviewer",
+            }),
+            targetAgent: "reviewer",
+            type: "handoff",
+          },
+        };
+      }
+      const [first, ...rest] = step;
+      return {
+        messages: [assistantToolCalls([call(first), ...rest.map(call)])],
+        resolution: { type: "continue_iteration" },
+        toolExecutionMode: mode,
+      };
+    }),
+  };
+  const config = (name: string, limit?: number): AgentConfig => ({
+    name,
+    ...(limit === undefined
+      ? {}
+      : {
+          serverExecution: { rateLimit: { maxCalls: limit, windowMs: 60_000 } },
+        }),
+    capabilityPolicyEngine: createCapabilityPolicyEngine({
+      deniedCapabilityIds: new Set(["denied"]),
+      requireApprovalForRiskClass: "high",
+    }),
+    ...(steps.some((step) => step !== "handoff" && step.includes("client"))
+      ? {
+          clientEndpoints: [
+            {
+              endpointId: "device",
+              advertisedCapabilities: [
+                {
+                  capabilityId: "client",
+                  description: "client",
+                  inputSchema: { type: "object" },
+                },
+              ],
+              dispatch: fromSynchronousVariadicAwaited(
+                ({ callId, leaseToken }) => {
+                  attempts.push(callId);
+                  return { callId, content: { value: callId }, leaseToken };
+                }
+              ),
+            },
+          ],
+        }
+      : {}),
+    tools: ["policy", "declared", "retry", "denied", "a", "b", "c"].map(
+      (tool): TuvrenToolDefinition => ({
+        name: tool,
+        description: tool,
+        inputSchema: { type: "object" },
+        riskClass: tool === "policy" ? "high" : "low",
+        approval: tool === "declared",
+        ...(tool === "retry" ? { idempotent: true, maxRetries: 1 } : {}),
+        execute(_input, { callId }) {
+          attempts.push(callId);
+          if (tool === "retry" && attempts.length === 1) {
+            throw new Error("transient");
+          }
+          return { value: callId };
+        },
+      })
+    ),
+  });
+  const runtime = createTuvrenRuntime({
+    defaultRunnerId: runner.id,
+    kernel: createFakeKernelHarness().kernel,
+    resolveAgentConfig: () =>
+      config("reviewer", maxCalls === undefined ? 0 : 5),
+    runnerRegistry: createBaseRunnerRegistry([runner]),
+  });
+  const { branchId, threadId } = await runtime.createThread({});
+  const handle = runtime.executeTurn({
+    branchId,
+    threadId,
+    config: config("primary", maxCalls),
+    signal: textSignal("admission"),
+  });
+  const events = await collectEvents(handle.events());
+  return { attempts, events, handle };
+};
+
+const outcomes = (events: TuvrenStreamEvent[]) =>
+  events
+    .filter((event) => event.type === "tool.result")
+    .map(({ callId, isError, output }) => [
+      callId,
+      isError ?? false,
+      toOptionalRecord(output)?.code ?? toOptionalRecord(output)?.value,
+    ]);
+const audits = (events: TuvrenStreamEvent[]) =>
+  events.flatMap((event) =>
+    event.type === "tool.audit" &&
+    event.lifecycle !== "input_validated" &&
+    event.lifecycle !== "output_validated"
+      ? [[event.callId, event.lifecycle]]
+      : []
+  );
+const limited = (id: string) => [id, true, TOOL_INVOCATION_RATE_LIMITED];
+const success = (id: string) => [id, false, id];
+
+describe("AX003 admission", () => {
+  for (const gate of ["policy", "declared"]) {
+    test(`${gate}: zero budget rejects before approval`, async () => {
+      const { attempts, events, handle } = await admissionTurn(0, [[gate]]);
+      expect(handle.status().phase).toBe("completed");
+      expect(events.some((event) => event.type === "approval.requested")).toBe(
+        false
+      );
+      expect(attempts).toEqual([]);
+      expect(outcomes(events)).toEqual([limited(gate)]);
+      expect(audits(events)).toEqual([[gate, "rate_limited"]]);
+    });
+
+    test(`${gate}: parallel sibling is limited before pause`, async () => {
+      const { attempts, events, handle } = await admissionTurn(
+        1,
+        [[gate, "a"]],
+        "parallel"
+      );
+      expect(attempts).toEqual([]);
+      expect(
+        handle.status().approval?.toolCalls.map(({ callId }) => callId)
+      ).toEqual([gate]);
+      expect(outcomes(events)).toEqual([limited("a")]);
+      expect(audits(events)).toEqual([["a", "rate_limited"]]);
+      expect(
+        events
+          .filter(
+            (event) =>
+              event.type === "approval.requested" ||
+              event.type === "tool.result"
+          )
+          .map(({ type }) => type)
+      ).toEqual(["tool.result", "approval.requested"]);
+      const resumed = handle.resolveApproval({
+        decisions: [{ callId: gate, type: "approve" }],
+      });
+      expect(outcomes(await collectEvents(resumed.events()))).toEqual([
+        success(gate),
+      ]);
+      expect(attempts).toEqual([gate]);
+      expect(resumed.status().phase).toBe("completed");
+    });
+
+    test(`${gate}: unvisited siblings share the fresh slot with later batches after handoff`, async () => {
+      const { attempts, events, handle } = await admissionTurn(1, [
+        "handoff",
+        [gate, "a", "b"],
+        ["c"],
+      ]);
+      expect(attempts).toEqual([]);
+      expect(outcomes(events)).toEqual([]);
+      expect(handle.status().activeAgent).toBe("reviewer");
+      const resumed = handle.resolveApproval({
+        decisions: [{ callId: gate, type: "approve" }],
+      });
+      const results = await collectEvents(resumed.events());
+      expect(attempts).toEqual([gate, "a"]);
+      expect(outcomes(results)).toEqual([
+        success(gate),
+        success("a"),
+        limited("b"),
+        limited("c"),
+      ]);
+      expect(audits(results)).toEqual([
+        ["b", "rate_limited"],
+        ["c", "rate_limited"],
+      ]);
+      expect(resumed.status().phase).toBe("completed");
+    });
+  }
+
+  test("each successive gate starts a fresh segment under the same initiator", async () => {
+    const { attempts, handle } = await admissionTurn(1, [
+      "handoff",
+      ["policy", "declared", "a", "b"],
+    ]);
+    const next = handle.resolveApproval({
+      decisions: [{ callId: "policy", type: "approve" }],
+    });
+    expect(outcomes(await collectEvents(next.events()))).toEqual([
+      success("policy"),
+    ]);
+    expect(attempts).toEqual(["policy"]);
+    const last = next.resolveApproval({
+      decisions: [{ callId: "declared", type: "approve" }],
+    });
+    expect(outcomes(await collectEvents(last.events()))).toEqual([
+      success("declared"),
+      success("a"),
+      limited("b"),
+    ]);
+    expect(attempts).toEqual(["policy", "declared", "a"]);
+    expect(last.status().phase).toBe("completed");
+  });
+
+  test("two slots admit a retry and one more call", async () => {
+    const { attempts, events } = await admissionTurn(2, [["retry", "a", "b"]]);
+    expect(attempts).toEqual(["retry", "retry", "a"]);
+    expect(outcomes(events)).toEqual([
+      success("retry"),
+      success("a"),
+      limited("b"),
+    ]);
+    expect(audits(events)).toEqual([
+      ["retry", "retry_attempt"],
+      ["b", "rate_limited"],
+    ]);
+  });
+
+  for (const first of [true, false]) {
+    test(`initiator owns handoff budget (handoff first: ${first})`, async () => {
+      const { attempts, events, handle } = await admissionTurn(
+        1,
+        first ? ["handoff", ["a", "b"]] : [["a"], "handoff", ["b"]]
+      );
+      expect(handle.status().activeAgent).toBe("reviewer");
+      expect(attempts).toEqual(["a"]);
+      expect(outcomes(events)).toEqual([success("a"), limited("b")]);
+      expect(audits(events)).toEqual([["b", "rate_limited"]]);
+    });
+    test(`unlimited initiator stays unlimited through handoff and resume (handoff first: ${first})`, async () => {
+      const { attempts, events, handle } = await admissionTurn(
+        undefined,
+        first
+          ? ["handoff", ["b", "policy", "c"]]
+          : [["a"], "handoff", ["b", "policy", "c"]]
+      );
+      expect(handle.status().phase).toBe("paused");
+      const resumed = handle.resolveApproval({
+        decisions: [{ callId: "policy", type: "approve" }],
+      });
+      events.push(...(await collectEvents(resumed.events())));
+      const ids = first ? ["b", "policy", "c"] : ["a", "b", "policy", "c"];
+      expect(attempts).toEqual(ids);
+      expect(outcomes(events)).toEqual(ids.map(success));
+      expect(audits(events)).toEqual([]);
+    });
+  }
+
+  test("a denied call leaves the server slot available", async () => {
+    const { attempts, events } = await admissionTurn(1, [["denied", "a"]]);
+    expect(attempts).toEqual(["a"]);
+    expect(audits(events)).toEqual([["denied", "policy_denied"]]);
+    expect(outcomes(events)).toEqual([
+      ["denied", true, undefined],
+      success("a"),
+    ]);
+  });
+
+  test("denials keep precedence and client dispatch uses no server slot", async () => {
+    const { attempts, events } = await admissionTurn(1, [
+      ["client", "a", "denied", "b"],
+    ]);
+    expect(attempts).toEqual(["client", "a"]);
+    expect(outcomes(events)).toEqual([
+      success("client"),
+      success("a"),
+      ["denied", true, undefined],
+      limited("b"),
+    ]);
+    expect(audits(events)).toEqual([
+      ["denied", "policy_denied"],
+      ["b", "rate_limited"],
+    ]);
   });
 });
 

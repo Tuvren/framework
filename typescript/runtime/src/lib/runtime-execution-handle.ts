@@ -217,6 +217,12 @@ export class RuntimeExecutionHandle implements ExecutionHandle {
     return this.activeRunId;
   }
 
+  get initiatingServerRateLimit(): PauseContext["initiatingServerRateLimit"] {
+    return this.resumedFrom === undefined
+      ? this.request.config.serverExecution?.rateLimit
+      : this.resumedFrom.pauseContext.initiatingServerRateLimit;
+  }
+
   get schemaId(): string {
     return this.schemaIdValue;
   }
@@ -377,7 +383,10 @@ export class RuntimeExecutionHandle implements ExecutionHandle {
   }
 
   rememberPauseContext(context: PauseContext): void {
-    this.pauseContext = context;
+    this.pauseContext = {
+      ...context,
+      initiatingServerRateLimit: this.initiatingServerRateLimit,
+    };
     this.replaceStatus({
       activeAgent: context.activeConfig.name,
       approval: context.approval,

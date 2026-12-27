@@ -261,6 +261,7 @@ const createToolBatchEnvironment = (
     ),
     runId,
     sanitizeToolResult: loopState.activeConfig.sanitizeToolResult,
+    serverExecutionRateLimiter: loopState.serverExecutionRateLimiter,
     signal: handle.abortSignal,
     stageResult: async (result, orderIndex, updates = []) => {
       const previousStage = resultStagingQueue;

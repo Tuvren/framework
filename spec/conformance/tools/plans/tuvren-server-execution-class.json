@@ -1,6 +1,6 @@
 {
   "planId": "tuvren.framework.tuvren-server-execution-class",
-  "planVersion": "0.1.0",
+  "planVersion": "0.2.0",
   "packetId": "tuvren.shared.core",
   "applicability": {
     "capabilities": ["framework.runtime-api"]
@@ -208,6 +208,634 @@
       "operation": "runtime.tuvren-server.lifecycle",
       "scenario": "runtime-api-scenarios",
       "input": { "scenarioPath": "$.tuvren-server-lifecycle" }
+    },
+    {
+      "checkId": "ax.ax003.zero-slots-before-both-approvals",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 0,
+          "mode": "sequential",
+          "steps": [["policy", "declared"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            { "activeAgent": "initiator", "attempts": [], "phase": "completed" }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.audit",
+              "callId": "policy",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "policy",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "declared",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "declared",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.policy-approval-parallel",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 1,
+          "mode": "parallel",
+          "steps": [["policy", "a"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            { "activeAgent": "initiator", "attempts": [], "phase": "paused" },
+            {
+              "activeAgent": "initiator",
+              "attempts": ["policy"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.audit",
+              "callId": "a",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            },
+            { "type": "approval.requested", "calls": ["policy"] },
+            { "type": "approval.resolved", "calls": ["policy"] },
+            {
+              "type": "tool.result",
+              "callId": "policy",
+              "isError": false,
+              "output": "policy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.declared-approval-parallel",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 1,
+          "mode": "parallel",
+          "steps": [["declared", "a"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            { "activeAgent": "initiator", "attempts": [], "phase": "paused" },
+            {
+              "activeAgent": "initiator",
+              "attempts": ["declared"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.audit",
+              "callId": "a",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            },
+            { "type": "approval.requested", "calls": ["declared"] },
+            { "type": "approval.resolved", "calls": ["declared"] },
+            {
+              "type": "tool.result",
+              "callId": "declared",
+              "isError": false,
+              "output": "declared"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.policy-approval-sequential-resume",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 1,
+          "mode": "sequential",
+          "steps": [["policy", "a", "b"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            { "activeAgent": "initiator", "attempts": [], "phase": "paused" },
+            {
+              "activeAgent": "initiator",
+              "attempts": ["policy", "a"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            { "type": "approval.requested", "calls": ["policy"] },
+            { "type": "approval.resolved", "calls": ["policy"] },
+            {
+              "type": "tool.result",
+              "callId": "policy",
+              "isError": false,
+              "output": "policy"
+            },
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "b",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.declared-approval-sequential-resume-after-handoff",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 1,
+          "receiverMaxCalls": 5,
+          "mode": "sequential",
+          "steps": ["handoff", ["declared", "a", "b"], ["c"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            { "activeAgent": "receiver", "attempts": [], "phase": "paused" },
+            {
+              "activeAgent": "receiver",
+              "attempts": ["declared", "a"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            { "type": "approval.requested", "calls": ["declared"] },
+            { "type": "approval.resolved", "calls": ["declared"] },
+            {
+              "type": "tool.result",
+              "callId": "declared",
+              "isError": false,
+              "output": "declared"
+            },
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "b",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "c",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "c",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.retry-consumes-one-slot",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 2,
+          "mode": "sequential",
+          "steps": [["retry", "a", "b"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            {
+              "activeAgent": "initiator",
+              "attempts": ["retry", "retry", "a"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.audit",
+              "callId": "retry",
+              "lifecycle": "retry_attempt",
+              "attempt": 1
+            },
+            {
+              "type": "tool.result",
+              "callId": "retry",
+              "isError": false,
+              "output": "retry"
+            },
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "b",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.handoff-before-first-batch",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 1,
+          "receiverMaxCalls": 5,
+          "mode": "sequential",
+          "steps": ["handoff", ["a", "b"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            {
+              "activeAgent": "receiver",
+              "attempts": ["a"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "b",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.handoff-after-first-batch",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "maxCalls": 1,
+          "receiverMaxCalls": 5,
+          "mode": "sequential",
+          "steps": [["a"], "handoff", ["b"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            {
+              "activeAgent": "receiver",
+              "attempts": ["a"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "b",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.unlimited-handoff-before-first-batch",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "receiverMaxCalls": 0,
+          "mode": "sequential",
+          "steps": ["handoff", ["a", "b"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            {
+              "activeAgent": "receiver",
+              "attempts": ["a", "b"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": false,
+              "output": "b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.unlimited-handoff-after-first-batch",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "receiverMaxCalls": 0,
+          "mode": "sequential",
+          "steps": [["a"], "handoff", ["b", "policy", "c"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            {
+              "activeAgent": "receiver",
+              "attempts": ["a", "b"],
+              "phase": "paused"
+            },
+            {
+              "activeAgent": "receiver",
+              "attempts": ["policy", "c"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": false,
+              "output": "b"
+            },
+            { "type": "approval.requested", "calls": ["policy"] },
+            { "type": "approval.resolved", "calls": ["policy"] },
+            {
+              "type": "tool.result",
+              "callId": "policy",
+              "isError": false,
+              "output": "policy"
+            },
+            {
+              "type": "tool.result",
+              "callId": "c",
+              "isError": false,
+              "output": "c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "checkId": "ax.ax003.client-dispatch-and-denial",
+      "operation": "runtime.tuvren-server.lifecycle",
+      "scenario": "runtime-api-scenarios",
+      "input": {
+        "scenarioPath": "$.tuvren-server-lifecycle",
+        "admission": {
+          "attachClient": true,
+          "maxCalls": 1,
+          "mode": "sequential",
+          "steps": [["client", "a", "denied", "b"]]
+        }
+      },
+      "evidence": ["result.tuvrenServer.segments", "events"],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.tuvrenServer.segments",
+          "equals": [
+            {
+              "activeAgent": "initiator",
+              "attempts": ["client", "a"],
+              "phase": "completed"
+            }
+          ]
+        },
+        {
+          "kind": "eventSequence",
+          "path": "$",
+          "equals": [
+            {
+              "type": "tool.result",
+              "callId": "client",
+              "isError": false,
+              "output": "client"
+            },
+            {
+              "type": "tool.result",
+              "callId": "a",
+              "isError": false,
+              "output": "a"
+            },
+            {
+              "type": "tool.audit",
+              "callId": "denied",
+              "lifecycle": "policy_denied"
+            },
+            {
+              "type": "tool.result",
+              "callId": "denied",
+              "isError": true,
+              "code": null
+            },
+            {
+              "type": "tool.audit",
+              "callId": "b",
+              "lifecycle": "rate_limited"
+            },
+            {
+              "type": "tool.result",
+              "callId": "b",
+              "isError": true,
+              "code": "tool_invocation_rate_limited"
+            }
+          ]
+        }
+      ]
     },
     {
       "checkId": "ax.ax004.mcp-binding-resolves-tuvren-server",

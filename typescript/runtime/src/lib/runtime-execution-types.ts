@@ -16,7 +16,11 @@
 
 import type { HashString } from "@tuvren/core";
 import type { ClientEndpointBoundary } from "@tuvren/core/capabilities";
-import type { AgentConfig, InputSignal } from "@tuvren/core/execution";
+import type {
+  AgentConfig,
+  InputSignal,
+  ServerExecutionRateLimitConfig,
+} from "@tuvren/core/execution";
 import type { ToolResultPart } from "@tuvren/core/messages";
 import type { TuvrenModelResponse } from "@tuvren/core/provider";
 import type {
@@ -76,6 +80,8 @@ export interface PauseContext {
   carriedStateUpdates: ExtensionStateUpdate[];
   /** Preserved client endpoint boundary from the paused turn (KRT-AZ001). */
   clientEndpointBoundary?: ClientEndpointBoundary;
+  /** Preserve the initiator's configuration, not the spent window. */
+  initiatingServerRateLimit?: ServerExecutionRateLimitConfig;
   pausedIteration: PausedIterationState;
   pausedRunId: string;
   pausedTurnNodeHash: HashString;

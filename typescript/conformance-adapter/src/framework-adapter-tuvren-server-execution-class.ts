@@ -24,9 +24,12 @@
  * field names that imply semantic verdicts. Raw observational data only.
  */
 
+import type { TuvrenStreamEvent } from "@tuvren/core/events";
+import type { AgentConfig, ExecutionHandle } from "@tuvren/core/execution";
 import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 import {
   createBindingResolver,
+  createCapabilityPolicyEngine,
   createRunnerRegistry,
   createTuvrenRuntime as createTuvrenRuntimeCore,
 } from "@tuvren/runtime";
@@ -142,6 +145,195 @@ const findAllEvents = (
       isRecord(event) && event.type === type
   );
 
+const admissionEvents = (events: TuvrenStreamEvent[]) => {
+  const projected: Record<string, unknown>[] = [];
+  for (const event of events) {
+    const { type } = event;
+    switch (type) {
+      case "tool.audit": {
+        const { attempt, callId, lifecycle } = event;
+        if (
+          lifecycle !== "input_validated" &&
+          lifecycle !== "output_validated"
+        ) {
+          projected.push({
+            type,
+            callId,
+            lifecycle,
+            ...(attempt === undefined ? {} : { attempt }),
+          });
+        }
+        break;
+      }
+      case "tool.result": {
+        const { callId, isError, output } = event;
+        projected.push({
+          type,
+          callId,
+          isError: isError ?? false,
+          ...(isRecord(output) ? { code: output.code ?? null } : { output }),
+        });
+        break;
+      }
+      case "approval.requested": {
+        projected.push({
+          type,
+          calls: event.request.toolCalls.map(({ callId }) => callId),
+        });
+        break;
+      }
+      case "approval.resolved": {
+        projected.push({
+          type,
+          calls: event.response.decisions.map(({ callId }) => callId),
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return projected;
+};
+
+const admissionRunner = (steps: unknown, mode: unknown) => {
+  if (!Array.isArray(steps) || (mode !== "parallel" && mode !== "sequential")) {
+    throw new Error("expected admission steps and execution mode");
+  }
+  const remaining: unknown[] = [...steps];
+  return createStaticRunner((context) => {
+    const step = remaining.shift();
+    if (step === undefined) {
+      return {
+        messages: [assistantText("done")],
+        resolution: { type: "end_turn", reason: "done" },
+      };
+    }
+    if (step === "handoff") {
+      return {
+        messages: [assistantText("handoff")],
+        resolution: {
+          contextPlan: context.handoff.createContextPlan({
+            targetAgent: "receiver",
+            reason: "review",
+          }),
+          targetAgent: "receiver",
+          type: "handoff",
+        },
+      };
+    }
+    if (!Array.isArray(step)) {
+      throw new Error("expected an admission batch");
+    }
+    const calls = step.map((name: unknown) => {
+      if (typeof name !== "string") {
+        throw new Error("expected a tool name");
+      }
+      return { name, callId: name, input: {} };
+    });
+    return {
+      messages: [assistantToolCalls(calls)],
+      resolution: { type: "continue_iteration" },
+      toolExecutionMode: mode,
+    };
+  });
+};
+
+const runServerAdmission = async (
+  input: Record<string, unknown>
+): Promise<AdapterProjection> => {
+  const attempts: string[] = [];
+  let retryAttempts = 0;
+  const config = (name: string, maxCalls: unknown): AgentConfig => {
+    if (maxCalls !== undefined && typeof maxCalls !== "number") {
+      throw new Error("expected numeric maxCalls");
+    }
+    return {
+      name,
+      ...(maxCalls === undefined
+        ? {}
+        : { serverExecution: { rateLimit: { maxCalls, windowMs: 60_000 } } }),
+      capabilityPolicyEngine: createCapabilityPolicyEngine({
+        deniedCapabilityIds: new Set(["denied"]),
+        requireApprovalForRiskClass: "high",
+      }),
+      tools: ["a", "b", "c", "policy", "declared", "denied", "retry"].map(
+        (tool): TuvrenToolDefinition => ({
+          name: tool,
+          description: tool,
+          inputSchema: { type: "object" },
+          approval: tool === "declared",
+          riskClass: tool === "policy" ? "high" : "low",
+          ...(tool === "retry" ? { idempotent: true, maxRetries: 1 } : {}),
+          execute(_input, { callId }) {
+            attempts.push(callId);
+            if (tool === "retry") {
+              retryAttempts += 1;
+              if (retryAttempts === 1) {
+                throw new Error("transient failure");
+              }
+            }
+            return callId;
+          },
+        })
+      ),
+    };
+  };
+  const initiator = config("initiator", input.maxCalls);
+  if (input.attachClient === true) {
+    initiator.clientEndpoints = [
+      {
+        advertisedCapabilities: [
+          {
+            capabilityId: "client",
+            description: "client",
+            inputSchema: { type: "object" },
+          },
+        ],
+        endpointId: "device",
+        dispatch({ callId, leaseToken }) {
+          attempts.push(callId);
+          return Promise.resolve({ callId, leaseToken, content: callId });
+        },
+      },
+    ];
+  }
+  const runtime = createTuvrenRuntimeCore({
+    createId: createConformanceIdFactory(),
+    defaultRunnerId: RUNNER_ID,
+    kernel: createConformanceKernelHarness().kernel,
+    resolveAgentConfig: (name) => config(name, input.receiverMaxCalls),
+    runnerRegistry: createRunnerRegistry([
+      admissionRunner(input.steps, input.mode),
+    ]),
+  });
+  const { branchId, threadId } = await runtime.createThread({});
+  const events: Record<string, unknown>[] = [];
+  const segment = async (handle: ExecutionHandle) => {
+    events.push(...admissionEvents(await collectValues(handle.events())));
+    const { activeAgent, phase } = handle.status();
+    return { activeAgent, attempts: attempts.splice(0), phase };
+  };
+  const handle = runtime.executeTurn({
+    branchId,
+    threadId,
+    config: initiator,
+    signal: textSignal("server admission"),
+  });
+  const segments = [await segment(handle)];
+  const { approval } = handle.status();
+  if (approval !== undefined) {
+    const resumed = handle.resolveApproval({
+      decisions: approval.toolCalls.map(({ callId }) => ({
+        callId,
+        type: "approve",
+      })),
+    });
+    segments.push(await segment(resumed));
+  }
+  return { events, result: { tuvrenServer: { segments } } };
+};
+
 // ---------------------------------------------------------------------------
 // Operation: runtime.tuvren-server.lifecycle
 //
@@ -154,7 +346,20 @@ const findAllEvents = (
 // - Audit signal emission (input_validated lifecycle point)
 // ---------------------------------------------------------------------------
 
-export const runTuvrenServerLifecycle =
+export const runTuvrenServerLifecycle = async (
+  input?: unknown
+): Promise<AdapterProjection> => {
+  if (
+    isRecord(input) &&
+    isRecord(input.checkInput) &&
+    isRecord(input.checkInput.admission)
+  ) {
+    return await runServerAdmission(input.checkInput.admission);
+  }
+  return await runStandardServerLifecycleScenarios();
+};
+
+const runStandardServerLifecycleScenarios =
   async (): Promise<AdapterProjection> => {
     // --- 1. Input validation failure ---
     const INPUT_VALIDATION_TOOL = "ax006-input-validation";
