@@ -18,7 +18,16 @@
 // acceptance fixtures the gate self-tests on every run.
 
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
+import { ScriptTarget } from "typescript/ast";
+import { API, ModuleKind, ModuleResolutionKind } from "typescript/async";
+
+import { extractSurface } from "./api-freeze-extractor.js";
+import type { EntrypointTarget } from "./api-freeze-extractor.js";
 import {
   classifySurfaceDiff,
   runDiffTableSelfTest,
@@ -26,6 +35,425 @@ import {
 import type { ApiSurface, ExportRecord } from "./api-freeze-model.js";
 
 const ENTRY = "@tuvren/fixture";
+
+const options = "interface Shape { max: number; id: string } type H = Shape;";
+const forwarded = 'Omit<H, "id">';
+const extension = "extension-";
+const index = `[name: \`${extension}\${string}\`]: Detail`;
+const indexed = `interface Detail { x: number } interface H { id: string; ${index} }`;
+const tuple = "type H<T> = [T, ...T[]]";
+const hidden = "interface H { x: number; y: string }";
+const opaque = 'import type { Alias } from "opaque";';
+
+type Pair = readonly [
+  name: string,
+  source: string,
+  from: string,
+  to: string,
+  exposed: string,
+  consumer?: string,
+  diagnostic?: number,
+];
+const pairs: readonly Pair[] = [
+  ["tuple", tuple, "[T,", "[T,T,", "H<number>", "v = [1]", 2322],
+  ["export", tuple, "type", "export type", "H<number>"],
+  ["rename", tuple, tuple, "type H<Item> = [Item, ...Item[]]", "H<number>"],
+  [
+    "shadow",
+    "type H<T> = { T: T; run<T>(a: T): T }",
+    "{ T: T; run<T>(a: T): T }",
+    "{ T: T; run<U>(a: U): U }",
+    "H<number>",
+  ],
+  [
+    "binding",
+    "type H<A,B> = [A,B]",
+    "[A,B]",
+    "[B,A]",
+    "H<number,string>",
+    'v = [1,"a"]',
+    2322,
+  ],
+  [
+    "forward",
+    options,
+    "max: number",
+    "max: string",
+    forwarded,
+    "v.max = 2",
+    2322,
+  ],
+  ["omit", options, "id: string", "id: number", forwarded],
+  [
+    "readonly",
+    options,
+    "= Shape",
+    "= Readonly<Shape>",
+    forwarded,
+    "v.max = 2",
+    2540,
+  ],
+  [
+    "optional",
+    options,
+    "= Shape",
+    "= Partial<Shape>",
+    forwarded,
+    "const n: number = v.max",
+    2322,
+  ],
+  [
+    "required",
+    options.replace("max:", "max?:"),
+    "= Shape",
+    "= Required<Shape>",
+    forwarded,
+    "v = {}",
+    2741,
+  ],
+  [
+    "inherited",
+    "interface Base<T> { max: T } interface H extends Base<number> {}",
+    "Base<number>",
+    "Base<string>",
+    forwarded,
+    "v.max = 2",
+    2322,
+  ],
+  [
+    "mappedValue",
+    'type H = { [K in "a"]: number }',
+    "number",
+    "string",
+    forwarded,
+    "v.a = 1",
+    2322,
+  ],
+  [
+    "renamedKey",
+    'type H = { [K in "a" as "x"]: number }',
+    '"x"',
+    '"y"',
+    forwarded,
+    "v.x = 1",
+    2339,
+  ],
+  [
+    "extension",
+    options,
+    "id: string",
+    `id: string; [k: \`${extension}\${string}\`]: string | undefined`,
+    forwarded,
+    'const o = {max:1,"extension-key":5}; v = o',
+    2322,
+  ],
+  [
+    "indexValue",
+    indexed,
+    "x: number",
+    "x: string",
+    forwarded,
+    'v["extension-a"].x = 1',
+    2322,
+  ],
+  [
+    "indexKey",
+    indexed,
+    "extension-",
+    "plugin-",
+    forwarded,
+    'v["extension-a"].x = 1',
+    7053,
+  ],
+  [
+    "indexReadonly",
+    indexed,
+    index,
+    `readonly ${index}`,
+    forwarded,
+    'v["extension-a"] = {x:1}',
+    2542,
+  ],
+  [
+    "call",
+    "interface Detail { x: number } interface H { fn: (arg: Detail) => void }",
+    "x: number",
+    "x: string",
+    'H["fn"]',
+    "v({x:1})",
+    2322,
+  ],
+  [
+    "instantiatedCall",
+    "interface Base<T> { fn(): T } interface H extends Base<number> {}",
+    "Base<number>",
+    "Base<string>",
+    'H["fn"]',
+    "const n: number = v()",
+    2322,
+  ],
+  [
+    "callback",
+    "interface Detail { x: number } interface H { fn: () => Detail }",
+    "x: number",
+    "x: string",
+    forwarded,
+    "v.fn().x = 1",
+    2322,
+  ],
+  [
+    "genericMapped",
+    "type M<T> = {[K in keyof T]: string}; interface H<T> { p: M<T> }",
+    ": string",
+    ": number",
+    "H<{x:1}>",
+    'v.p.x = ""',
+    2322,
+  ],
+  [
+    "genericPick",
+    `${hidden} interface P<K extends keyof H> { p: Pick<H,K> }`,
+    "x: number",
+    "x: string",
+    'P<"x">',
+    "v.p.x = 2",
+    2322,
+  ],
+  [
+    "genericOmit",
+    `${hidden} interface P<K extends keyof H> { p: Omit<H,K> }`,
+    "x: number",
+    "x: string",
+    'P<"y">',
+    "v.p.x = 2",
+    2322,
+  ],
+  [
+    "finite",
+    `${hidden} interface P<K extends "y"> { p: H[K] }`,
+    "x: number",
+    "x: string",
+    'P<"y">',
+  ],
+  [
+    "constructor",
+    "declare class H { constructor() }",
+    "constructor",
+    "protected constructor",
+    "typeof H",
+    "new v()",
+    2674,
+  ],
+  [
+    "setter",
+    "declare class H { get flag(): boolean; set flag(x: boolean | string) }",
+    "string",
+    "number",
+    "H",
+    'v.flag = ""',
+    2322,
+  ],
+  [
+    "argument",
+    `${opaque}${hidden}`,
+    "x: number",
+    "x: string",
+    "Alias<H>",
+    "v.t.x = 1",
+    2322,
+  ],
+  [
+    "external",
+    `${opaque}import type { M, U } from "opaque";`,
+    "Alias",
+    "Alias",
+    "Alias<M | U>",
+  ],
+  [
+    "private",
+    `${hidden} type Internal = number`,
+    "Internal = number",
+    "Internal = string",
+    "H",
+  ],
+  ["layout", hidden, "x:", "/** moved */ x :\n", "H"],
+  [
+    "mappedCall",
+    "interface H { fn<T>(): {[K in keyof T]: number} }",
+    "number",
+    "string",
+    forwarded,
+    "v.fn<{a:1}>().a = 1",
+    2322,
+  ],
+  [
+    "conditionalCall",
+    `${hidden} interface A { fn<T>(): T extends string ? H : never }`,
+    "x: number",
+    "x: string",
+    'A["fn"]',
+    "v<string>().x = 1",
+    2322,
+  ],
+  [
+    "default",
+    `${hidden} type Wrap<T = H> = { item: T }`,
+    "x: number",
+    "x: string",
+    "Wrap",
+    "v.item.x = 1",
+    2322,
+  ],
+  [
+    "conditional",
+    `${hidden} type Wrap<T> = T extends string ? H : never`,
+    "x: number",
+    "x: string",
+    "Wrap<string>",
+    "v.x = 1",
+    2322,
+  ],
+  [
+    "mappedRename",
+    "type H<T> = { [K in keyof T]: T[K] }",
+    "[K in keyof T]: T[K]",
+    "[P in keyof T]: T[P]",
+    "H<{x:1}>",
+  ],
+  [
+    "genericCall",
+    "interface H { fn<T>(a:T): T }",
+    "<T>(a:T): T",
+    "<U>(a:U): U",
+    forwarded,
+  ],
+  [
+    "nestedOmit",
+    options,
+    "id: string",
+    "id: number",
+    'Omit<Readonly<H>, "id">',
+  ],
+  [
+    "excludedArgument",
+    `${hidden} interface Wrapper<T> { x: number; id: T }`,
+    "x: number",
+    "x: string",
+    'Omit<Wrapper<H>, "id">',
+  ],
+  [
+    "localArgument",
+    `${opaque}${hidden} interface Wrapper { x: Alias<H> }`,
+    "x: number",
+    "x: string",
+    'Pick<Wrapper, "x">',
+    "v.x.t.x = 1",
+    2322,
+  ],
+  [
+    "pickedCall",
+    `${hidden} interface Base<T> { fn(): T } interface Wrapper extends Base<H> {}`,
+    "x: number",
+    "x: string",
+    'Pick<Wrapper, "fn">',
+    "v.fn().x = 1",
+    2322,
+  ],
+  [
+    "body",
+    "function run(): number {return 1}",
+    "return 1",
+    "return 2",
+    "typeof run",
+  ],
+  [
+    "recursive",
+    "interface H<T> { next?: H<T[]>; item: T }",
+    "next?: H<T[]>; item: T",
+    "item: T; next?: H<T[]>",
+    "H<number>",
+  ],
+];
+
+test("reachable digests distinguish compiler-rejected consumers and preserve compiler-identical types", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "freeze-MixedCase-"));
+  try {
+    const rootFiles: string[] = [];
+    const targets: EntrypointTarget[] = [];
+    const failures = new Map<string, number>();
+    for (const side of ["before", "after"]) {
+      const dir = path.join(root, side);
+      const dep = path.join(dir, "node_modules/opaque");
+      mkdirSync(dep, { recursive: true });
+      const aliases =
+        side === "before"
+          ? 'type M = {[K in "a"]: number}; export type U = 1 | 2'
+          : 'type M = {[P in "a"]: number}; export type U = 2 | 1';
+      writeFileSync(
+        path.join(dep, "index.d.ts"),
+        `export type Alias<T> = {t:T}; export ${aliases}`
+      );
+      for (const [name, source, from, to, exposed, consumer, code] of pairs) {
+        const sourceFile = path.join(dir, `${name}.ts`);
+        const body = side === "before" ? source : source.replace(from, to);
+        writeFileSync(
+          sourceFile,
+          `${body}\nexport interface Pub { value: ${exposed} }`
+        );
+        targets.push({ sourceFile, specifier: `${side}/${name}` });
+        const probe = path.join(dir, `${name}.consumer.ts`);
+        const type = `import("./${name}.js").Pub["value"]`;
+        const identity = `type A = ${type}; type B = import("../before/${name}.js").Pub["value"];
+          type Test<X> = <T>() => T extends X ? 1 : 2;
+          const identical: [Test<A>,Test<B>] extends [Test<B>,Test<A>] ? true : false = true;`;
+        writeFileSync(
+          probe,
+          `export {}; ${consumer === undefined ? identity : `declare let v: ${type}; ${consumer}`}`
+        );
+        rootFiles.push(probe);
+        if (code !== undefined && side === "after") {
+          failures.set(probe, code);
+        }
+      }
+    }
+    await using api = new API();
+    await using snapshot = await api.createSnapshot({
+      createPrograms: [
+        {
+          rootFiles,
+          compilerOptions: {
+            module: ModuleKind.NodeNext,
+            moduleResolution: ModuleResolutionKind.NodeNext,
+            target: ScriptTarget.ES2022,
+            strict: true,
+            types: [],
+          },
+        },
+      ],
+    });
+    const [program] = snapshot.operation.createdPrograms;
+    expect(await program.getSyntacticDiagnostics()).toEqual([]);
+    const diagnostics = await program.getSemanticDiagnostics();
+    const rejected = new Set<string>();
+    for (const { fileName, code, text } of diagnostics) {
+      const file = path.normalize(fileName ?? "");
+      expect(failures.get(file), `${file}: TS${code} ${text}`).toBe(code);
+      rejected.add(path.basename(file, ".consumer.ts"));
+    }
+    expect(rejected.size).toBe(failures.size);
+    const live = await extractSurface(targets, {}, root);
+    const changed = pairs
+      .filter(
+        ([name]) =>
+          live[`before/${name}`].Pub.reachable !==
+          live[`after/${name}`].Pub.reachable
+      )
+      .map(([name]) => name);
+    expect(changed.toSorted()).toEqual([...rejected].toSorted());
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 const surface = (
   records: Record<string, Partial<ExportRecord>>

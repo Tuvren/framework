@@ -255,10 +255,32 @@ const declarationChildren = (node: Node): readonly Node[] => {
   return node.getChildren();
 };
 
-const projectedMembers = async (
+interface DeclarationShape {
+  tokens: string[];
+  edges: CompilerSymbol[];
+}
+
+const shape = (
+  label: string,
+  parts: DeclarationShape[] = [],
+  edges: CompilerSymbol[] = []
+): DeclarationShape => ({
+  tokens: [
+    label,
+    String(parts.length),
+    ...parts.flatMap((part) => part.tokens),
+  ],
+  edges: [...edges, ...parts.flatMap((part) => part.edges)],
+});
+
+const isProjection = (symbol: CompilerSymbol): boolean =>
+  (symbol.name === "Pick" || symbol.name === "Omit") &&
+  symbol.declarations.some((handle) => handle.path.endsWith("/lib.es5.d.ts"));
+
+const projectionKeys = async (
   object: Node,
   checker: Checker
-): Promise<readonly CompilerSymbol[] | undefined> => {
+): Promise<{ names: Set<string>; finite: boolean } | undefined> => {
   const { parent } = object;
   let index: Node | undefined;
   let omit = false;
@@ -269,12 +291,7 @@ const projectedMembers = async (
     parent.typeArguments?.[0] === object
   ) {
     const utility = await checker.getSymbolAtLocation(parent.typeName);
-    if (
-      utility?.declarations.some(({ path: file }) =>
-        file.endsWith("/lib.es5.d.ts")
-      ) !== true ||
-      (utility.name !== "Pick" && utility.name !== "Omit")
-    ) {
+    if (!(utility && isProjection(utility))) {
       return undefined;
     }
     omit = utility.name === "Omit";
@@ -297,24 +314,283 @@ const projectedMembers = async (
     }
     names.add(String(part.value));
   }
-  const source = await checker.getTypeAtLocation(object);
-  const members = await checker.getPropertiesOfType(source);
-  const selected = members.filter((member) => names.has(member.name) !== omit);
-  if (
-    selected.some((member) => member.declarations.length === 0) ||
-    (!omit && selected.length !== names.size)
-  ) {
-    return undefined;
+  return {
+    names,
+    finite: isIndexedAccessTypeNode(parent) || constraint !== key,
+  };
+};
+
+const isLocalSource = async (
+  node: Node,
+  symbol: CompilerSymbol,
+  checker: Checker,
+  root: string
+): Promise<boolean> => {
+  if (symbol.declarations.some((handle) => localFile(handle.path, root))) {
+    return true;
   }
-  return selected.toSorted((a, b) =>
-    compareNames(normalizeMemberName(a.name), normalizeMemberName(b.name))
+  if (!(
+    isTypeReferenceNode(node) &&
+    symbol.declarations.some((handle) => handle.path.endsWith("/lib.es5.d.ts"))
+  )) {
+    return false;
+  }
+  const inner = node.typeArguments?.[0];
+  if (!(inner && isTypeReferenceNode(inner))) {
+    return false;
+  }
+  const target = await checker.getSymbolAtLocation(inner.typeName);
+  return (
+    target !== undefined &&
+    (await isLocalSource(
+      inner,
+      await resolveAlias(target, checker),
+      checker,
+      root
+    ))
   );
 };
 
-interface DeclarationShape {
-  tokens: string[];
-  edges: CompilerSymbol[];
-}
+const projectedMembers = async (
+  object: Node,
+  target: CompilerSymbol,
+  checker: Checker,
+  root: string,
+  bindings: ReadonlyMap<CompilerSymbol, string>
+): Promise<DeclarationShape | undefined> => {
+  const keys = await projectionKeys(object, checker);
+  if (!(keys && (await isLocalSource(object, target, checker, root)))) {
+    return undefined;
+  }
+  const { names, finite } = keys;
+  const source = await checker.getTypeAtLocation(object);
+  const constraint = source.isMappedType()
+    ? await source.getConstraintType()
+    : undefined;
+  if (source.isTypeParameter() || constraint?.isIndexType() === true) {
+    return undefined;
+  }
+  const projected = finite
+    ? source
+    : await checker.getTypeAtLocation(object.parent);
+  const members = await projected.getProperties();
+  if (
+    finite &&
+    ![...names].every((name) => members.some((member) => member.name === name))
+  ) {
+    return undefined;
+  }
+  return await effectiveShape(
+    projected,
+    checker,
+    bindings,
+    finite ? names : undefined
+  );
+};
+
+const referenceShape = async (
+  type: Type,
+  checker: Checker,
+  child: (value: Type) => Promise<DeclarationShape>
+): Promise<DeclarationShape | undefined> => {
+  const alias = await type.getAliasSymbol();
+  if (alias) {
+    const args = await type.getAliasTypeArguments();
+    return shape(`alias:${alias.name}`, await Promise.all(args.map(child)), [
+      alias,
+    ]);
+  }
+  if (
+    type.isUnionType() ||
+    type.isIntersectionType() ||
+    type.isTemplateLiteralType()
+  ) {
+    const types = await type.getTypes();
+    const kind = type.isUnionType() ? "union" : "intersection";
+    const label = type.isTemplateLiteralType()
+      ? JSON.stringify(type.texts)
+      : kind;
+    return shape(label, await Promise.all(types.map(child)));
+  }
+  const symbol = await type.getSymbol();
+  if (type.isTypeReference()) {
+    const args = await checker.getTypeArguments(type);
+    const parts = await Promise.all(args.map(child));
+    if (type.isTupleType()) {
+      const tuple = await type.getTarget();
+      return shape(
+        `tuple:${tuple.readonly}:${tuple.elementFlags.join(",")}`,
+        parts
+      );
+    }
+    if (symbol) {
+      return shape(`reference:${symbol.name}`, parts, [symbol]);
+    }
+  }
+  if (
+    symbol &&
+    [SymbolFlags.Function, SymbolFlags.Class, SymbolFlags.Interface].some(
+      (flag) => hasSymbolFlag(symbol, flag)
+    )
+  ) {
+    return shape(`named:${symbol.name}`, [], [symbol]);
+  }
+  return undefined;
+};
+
+const unresolvedProjection = (type: Type): boolean =>
+  type.isMappedType() ||
+  type.isConditionalType() ||
+  type.isIndexedAccessType() ||
+  type.isIndexType() ||
+  type.isSubstitutionType() ||
+  type.isStringMappingType();
+
+const effectiveShape = async (
+  projection: Type,
+  checker: Checker,
+  bindings: ReadonlyMap<CompilerSymbol, string>,
+  selected?: ReadonlySet<string>
+): Promise<DeclarationShape | undefined> => {
+  let unresolved = false;
+  const describe = async (
+    type: Type | undefined,
+    scope: ReadonlyMap<CompilerSymbol, string>,
+    ancestors: readonly Type[]
+  ): Promise<DeclarationShape> => {
+    if (!type) {
+      return shape("absent");
+    }
+    if (ancestors.includes(type)) {
+      return shape(`cycle:${ancestors.indexOf(type)}`);
+    }
+    const next = [...ancestors, type];
+    const child = async (value?: Type) => await describe(value, scope, next);
+    const reference = await referenceShape(type, checker, child);
+    if (reference) {
+      return reference;
+    }
+    if (unresolvedProjection(type)) {
+      unresolved = true;
+      return shape("unresolved");
+    }
+    const symbol = await type.getSymbol();
+    if (symbol && type.isTypeParameter()) {
+      return shape(scope.get(symbol) ?? symbol.name);
+    }
+    if (type.isObjectType()) {
+      return await members(type, scope, next);
+    }
+    const text = await checker.typeToString(
+      type,
+      undefined,
+      TypeFormatFlags.NoTruncation
+    );
+    return shape(text, [], symbol ? [symbol] : []);
+  };
+
+  const members = async (
+    type: Type,
+    scope: ReadonlyMap<CompilerSymbol, string>,
+    ancestors: readonly Type[],
+    names?: ReadonlySet<string>
+  ): Promise<DeclarationShape> => {
+    const child = async (value: Type) =>
+      await describe(value, scope, ancestors);
+    const all = await type.getProperties();
+    const properties = all
+      .filter((member) => !names || names.has(member.name))
+      .toSorted((a, b) =>
+        compareNames(normalizeMemberName(a.name), normalizeMemberName(b.name))
+      );
+    const indexes = names ? [] : await type.getIndexInfos();
+    const signatures = names
+      ? []
+      : [
+          ...(await type.getCallSignatures()),
+          ...(await type.getConstructSignatures()),
+        ];
+    return shape(
+      "object",
+      await Promise.all([
+        ...properties.map(async (member) => {
+          const flags = [
+            normalizeMemberName(member.name),
+            hasSymbolFlag(member, SymbolFlags.Optional),
+            await checker.isReadonlySymbol(member),
+            hasSymbolFlag(member, SymbolFlags.Method),
+          ];
+          return shape(JSON.stringify(flags), [
+            await child(await checker.getTypeOfSymbol(member)),
+          ]);
+        }),
+        ...indexes.map(async (info) =>
+          shape(
+            `index:${info.isReadonly}`,
+            await Promise.all([child(info.keyType), child(info.valueType)])
+          )
+        ),
+        ...signatures.map(async (signature) => {
+          const parameters = await signature.getTypeParameters();
+          const nested = new Map(scope);
+          for (const symbol of await Promise.all(
+            parameters.map(async (parameter) => await parameter.getSymbol())
+          )) {
+            if (symbol) {
+              nested.set(symbol, `#${nested.size}`);
+            }
+          }
+          const part = async (value?: Type) =>
+            await describe(value, nested, ancestors);
+          const receiver = await signature.getThisParameter();
+          const receiverType =
+            receiver && (await checker.getTypeOfSymbol(receiver));
+          const args = await signature.getParameters();
+          const result = await signature.getReturnType();
+          const predicate =
+            await checker.getTypePredicateOfSignature(signature);
+          const flags = [
+            signature.isConstruct,
+            signature.isAbstract,
+            signature.hasRestParameter,
+            predicate?.kind,
+            predicate?.parameterIndex,
+          ];
+          return shape(
+            JSON.stringify(flags),
+            await Promise.all([
+              ...parameters.map(async (parameter) =>
+                shape("bound", [
+                  await part(await parameter.getConstraint()),
+                  await part(await parameter.getDefault()),
+                ])
+              ),
+              part(receiverType),
+              ...args.map(async (parameter) => {
+                const declaration = await parameter.valueDeclaration?.resolve();
+                const optional =
+                  declaration !== undefined &&
+                  isParameterDeclaration(declaration) &&
+                  declaration.questionToken !== undefined;
+                return shape(optional ? "optional" : "required", [
+                  await part(await checker.getTypeOfSymbol(parameter)),
+                ]);
+              }),
+              part(result),
+              part(predicate?.type),
+            ])
+          );
+        }),
+      ])
+    );
+  };
+  const result = await members(projection, bindings, [], selected);
+  return unresolved ? undefined : result;
+};
+
+const isBindingIdentifier = (node: Node): boolean =>
+  node.kind === SyntaxKind.Identifier &&
+  (isTypeParameterDeclaration(node.parent) || isTypeReferenceNode(node.parent));
 
 const describeDeclaration = async (
   declaration: Node,
@@ -323,45 +599,111 @@ const describeDeclaration = async (
   root: string
 ): Promise<DeclarationShape> => {
   const tokens: string[] = [];
-  const references: { node: Node; name: Node }[] = [];
-  const visit = (node: Node, follow: boolean): void => {
-    if (isJSDoc(node) || isPrivateMember(node)) {
+  const references: {
+    node: Node;
+    name: Node;
+    parameter?: Node;
+    end: number;
+  }[] = [];
+  const identifiers: { name: Node; position: number }[] = [];
+  const instantiated =
+    !exported &&
+    (isInterfaceDeclaration(declaration) ||
+      isTypeAliasDeclaration(declaration));
+  const visit = (node: Node, owner?: Node): void => {
+    if (
+      isJSDoc(node) ||
+      isPrivateMember(node) ||
+      (!exported && node.kind === SyntaxKind.ExportKeyword)
+    ) {
       return;
     }
     const name = referenceName(node);
-    if (follow && name) {
-      references.push({ node, name });
+    const reference = references.length;
+    if (name) {
+      references.push({ node, name, parameter: owner, end: reference });
     }
     const children = declarationChildren(node);
     if (children.length === 0 && node.kind !== SyntaxKind.SyntaxList) {
+      if (!exported && isBindingIdentifier(node)) {
+        identifiers.push({ name: node, position: tokens.length });
+      }
       tokens.push(node.getText());
     }
     // An instantiated type reaches its parameters through their uses, not unused constraints.
     const parameter =
-      !exported &&
+      instantiated &&
       isTypeParameterDeclaration(node) &&
-      node.parent === declaration &&
-      (isInterfaceDeclaration(declaration) ||
-        isTypeAliasDeclaration(declaration));
+      node.parent === declaration;
+    const nestedOwner = parameter ? node.name : owner;
     for (const child of children) {
-      visit(child, follow && !parameter);
+      visit(child, nestedOwner);
+    }
+    if (name) {
+      references[reference].end = references.length;
     }
   };
-  visit(declaration, true);
-  const edges = await Promise.all(
-    references.map(async ({ node, name }) => {
-      const symbol = await checker.getSymbolAtLocation(name);
-      if (!symbol) {
-        return [];
-      }
-      const target = await resolveAlias(symbol, checker);
-      if (!target.declarations.some((handle) => localFile(handle.path, root))) {
-        return [target];
-      }
-      return (await projectedMembers(node, checker)) ?? [target];
-    })
+  visit(declaration);
+  const bindings = new Map<CompilerSymbol, string>();
+  const symbols = await checker.getSymbolAtLocation(
+    identifiers.map(({ name }) => name)
   );
-  return { tokens, edges: edges.flat() };
+  for (const [index, { name }] of identifiers.entries()) {
+    const symbol = symbols[index];
+    if (symbol && isTypeParameterDeclaration(name.parent)) {
+      bindings.set(symbol, `#${bindings.size}`);
+    }
+  }
+  const used = new Set<CompilerSymbol>();
+  for (const [index, { position, name }] of identifiers.entries()) {
+    const symbol = symbols[index];
+    if (symbol) {
+      tokens[position] = bindings.get(symbol) ?? tokens[position];
+      if (isTypeReferenceNode(name.parent)) {
+        used.add(symbol);
+      }
+    }
+  }
+  const parts = await Promise.all(
+    references.map(
+      async ({
+        node,
+        name,
+        parameter,
+      }): Promise<DeclarationShape | undefined> => {
+        const symbol = await checker.getSymbolAtLocation(name);
+        if (!symbol || bindings.has(symbol)) {
+          return undefined;
+        }
+        if (parameter) {
+          const owner = await checker.getSymbolAtLocation(parameter);
+          if (owner && !used.has(owner)) {
+            return undefined;
+          }
+        }
+        const target = await resolveAlias(symbol, checker);
+        return (
+          (await projectedMembers(node, target, checker, root, bindings)) ?? {
+            tokens: [],
+            edges: [target],
+          }
+        );
+      }
+    )
+  );
+  const edges: CompilerSymbol[] = [];
+  let next = 0;
+  for (const [index, part] of parts.entries()) {
+    if (!part || index < next) {
+      continue;
+    }
+    if (part.tokens.length > 0) {
+      next = references[index].end;
+      tokens.push(JSON.stringify([index, ...part.tokens]));
+    }
+    edges.push(...part.edges);
+  }
+  return { tokens, edges };
 };
 
 const createFingerprinter = (checker: Checker, root: string) => {
@@ -412,9 +754,9 @@ const createFingerprinter = (checker: Checker, root: string) => {
           if (symbol === first) {
             return await describe(symbol, true);
           }
-          const shape = cache.get(symbol) ?? describe(symbol, false);
-          cache.set(symbol, shape);
-          return await shape;
+          const pending = cache.get(symbol) ?? describe(symbol, false);
+          cache.set(symbol, pending);
+          return await pending;
         })
       );
       for (const parts of level) {

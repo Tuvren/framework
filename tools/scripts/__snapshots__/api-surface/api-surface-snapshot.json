@@ -5,7 +5,7 @@
     "@tuvren/core": {
       "DEFAULT_SCOPE": {
         "kind": "value",
-        "reachable": "c3ddf16e3d93201d79101ce52c51c3fc258ae5d04b58cf934902e4c93d191fa5",
+        "reachable": "de5919e027d9e62e458d55bd69752f4f962fb6389744d0e19c43b5f1dcb104f5",
         "signature": "string",
         "stability": "stable"
       },
@@ -23,19 +23,19 @@
       },
       "KernelArray": {
         "kind": "type",
-        "reachable": "d99b90bc8588325ef0e0c4af58fb9f22bf7906b53b8b02b500f9fd42d921cea0",
+        "reachable": "4f24a0e8b0dfe72c4214783c9cac5972ba5d1a48a2876631f3379b609d8239b5",
         "signature": "export type KernelArray = KernelRecord[];",
         "stability": "stable"
       },
       "KernelObject": {
         "kind": "type",
-        "reachable": "e9750ecfecfb7d47b87d4bb37049db00d8734214c3a6a64f91bf8c5a0aca5b27",
+        "reachable": "96b479dd49d181af8fcf38233a9e40f644299854525ece5031f77b70d6d9e8d9",
         "signature": "export interface KernelObject { [key: string]: KernelRecord; }",
         "stability": "stable"
       },
       "KernelRecord": {
         "kind": "type",
-        "reachable": "84eb465674f4b397adcb6618136d35ff184e316199d742c764c94d00f5e7a2a7",
+        "reachable": "3cdfb4ad877040cf30ee258310fd372af19388bafa13569697a036bd4a0c168d",
         "signature": "export type KernelRecord = null | boolean | string | number | Uint8Array | KernelArray | KernelObject;",
         "stability": "stable"
       },
@@ -47,7 +47,7 @@
       },
       "TuvrenError": {
         "kind": "value",
-        "reachable": "a7b514d220ef5386da422187fc8b213e144225ecb696f25483ca2c9f20f5cc3b",
+        "reachable": "9399aeeae34c4fe0b8056b59d40c569308f0a983c5606ccc2971aefc9bbd0706",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenError; prototype: TuvrenError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
@@ -59,103 +59,103 @@
       },
       "TuvrenErrorOptions": {
         "kind": "type",
-        "reachable": "1cd8c86361cc7ba2d1711a613048f74b997b2c4026f6c200a5d3dc84eb464c73",
+        "reachable": "063170e018ac3c5cb055b6ac2b5ea335249c688efd03e1e46bc0e31aedaab186",
         "signature": "export interface TuvrenErrorOptions { cause?: unknown; code: TuvrenErrorCode; details?: unknown; }",
         "stability": "stable"
       },
       "TuvrenLineageError": {
         "kind": "value",
-        "reachable": "c5efef52ea3a88677d20d3d52f51004b5952855527c874d005044f9f7538093a",
+        "reachable": "28dffd0f217c2993c4e86f707f12eb52b2383fbdd3a862be9f4f68eb87541802",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenLineageError; prototype: TuvrenLineageError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenPersistenceError": {
         "kind": "value",
-        "reachable": "944d800c2fba2d194b663b42ebc470bbbbb068d0e4c4a6f32072e2f693b224c0",
+        "reachable": "c2f0a76e4574c1f553a5bc5e1d801999cbb2b93bf0723dd0f68550255359fcd1",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenPersistenceError; prototype: TuvrenPersistenceError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenProviderError": {
         "kind": "value",
-        "reachable": "be84cd0549190cb4a7a3212fb0952f533b1e0ea736198a14707f69b6fa64c980",
+        "reachable": "b21e770229ff402bfb579fb82313caa34ee15f50d57bde649e35f9d6de384585",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenProviderError; prototype: TuvrenProviderError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenRecoveryError": {
         "kind": "value",
-        "reachable": "e64a26a06767301d59a8858413e453b4000cab6c4055a134260bef2b0b1057ab",
+        "reachable": "2a9bd878b20789cc843132a1602f0d01e273f9547d798145d9d792b5c8781565",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenRecoveryError; prototype: TuvrenRecoveryError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenRuntimeError": {
         "kind": "value",
-        "reachable": "5c383a8676b15fb1959ab546d9940df2a32e04623033f245f0f19497bce95f24",
+        "reachable": "5ac2f56a099aef2c72b527680ff263ecb6fa2e58e745d5a2b9442af908ead440",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenRuntimeError; prototype: TuvrenRuntimeError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenValidationError": {
         "kind": "value",
-        "reachable": "0efd2981c3cdd7e4f493be457a394cbaaa6a32da6b2115b5788f6cb7ebb1a84e",
+        "reachable": "92940fc4142662339bbaef4b5c233abdfd1f6a5f13a8990c7e97512990d99d86",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenValidationError; prototype: TuvrenValidationError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "assertEpochMs": {
         "kind": "value",
-        "reachable": "729cd7d711dcda8233f5e572287d01b9e35c478450082998a6b0736f056422bf",
+        "reachable": "3c274391d74491cc4e6a2f78373447cce17e4398772c012f337542f24b79068a",
         "signature": "call (value: unknown, label?: string): asserts value is EpochMs",
         "stability": "stable"
       },
       "assertHashString": {
         "kind": "value",
-        "reachable": "9bfe1235cec7a03ebe70cfb2290ca5960d235ab861aa39062429cea5ca25e028",
+        "reachable": "fd62199a771e0526463f4cbce866d10a95b7d8d6aa80db2834236e8eed18f211",
         "signature": "call (value: unknown, label?: string): asserts value is HashString",
         "stability": "stable"
       },
       "assertKernelRecord": {
         "kind": "value",
-        "reachable": "dbe4508fda759236fa2d560c73e7f9579ac96058c89c0798c38e5a8b0d6460ae",
+        "reachable": "312cc36e6a0cbbaa9b6a0f1035e3b6348b6af6e52d26148eec22b4ff4befa62e",
         "signature": "call (value: unknown, label?: string): asserts value is KernelRecord",
         "stability": "stable"
       },
       "assertScope": {
         "kind": "value",
-        "reachable": "0f17e1967b2e81cc0e92117abf4119670245e08fefc91f3a5c21c3ec9b131e6a",
+        "reachable": "9ffcab28fa374df863de5ac4f2701e72e409c30b733fef85c68c9de8c5a449b7",
         "signature": "call (value: unknown, label?: string): asserts value is Scope",
         "stability": "stable"
       },
       "assertTuvrenErrorCode": {
         "kind": "value",
-        "reachable": "2e2a7603268dab8da362b26c6125a0f9465af8237f688d7a753cdba902ccf0bd",
+        "reachable": "165d8a75086b3a5ec9096a7f3b220722c8a8ce6adcf65e1ac5d2e66d0e4cb020",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenErrorCode",
         "stability": "stable"
       },
       "isEpochMs": {
         "kind": "value",
-        "reachable": "35b5b94f1e55eb6e47e227554a43a41b5124ae83897763f4088b2027021d9747",
+        "reachable": "f9e82540c8430845dce0186e2c35ad44216bdb4bd8c9e05b2ba4e50ce61c6118",
         "signature": "call (value: unknown): value is EpochMs",
         "stability": "stable"
       },
       "isHashString": {
         "kind": "value",
-        "reachable": "657d50e82e4d2df0b6470b8cf92573fdf8fd85f5af212ae6b9c2547401ff4857",
+        "reachable": "cba2843177294f11c62f8cf69c4ed76279a86fa401030ed379ad6e065d4da241",
         "signature": "call (value: unknown): value is HashString",
         "stability": "stable"
       },
       "isKernelRecord": {
         "kind": "value",
-        "reachable": "2ef03a56b9f120d4e18bd3ae1b9cd0d01f6c80f065fee629a8951a63d83146c8",
+        "reachable": "20f4151f6d261d5a282b7f03354cf35e12da2f9c76bc4b94d94d0fdb58c337c8",
         "signature": "call (value: unknown): value is KernelRecord",
         "stability": "stable"
       },
       "isScope": {
         "kind": "value",
-        "reachable": "d3419a606c552dbef6d198508631c1dac16566364d55049d756c13fc1de2de92",
+        "reachable": "8f3729b3149ef292774c742db71b7f487cb3efe0991583a1f2990853422f27ca",
         "signature": "call (value: unknown): value is Scope",
         "stability": "stable"
       },
       "isTuvrenErrorCode": {
         "kind": "value",
-        "reachable": "100eeed2f9386b10b62817e25102c4d2059612b5b8259a3e661cb8ed3556292c",
+        "reachable": "251e3ec317d78a05ba4f8280ed8e9bd0ce3e2a9460b6430712b5eac82f495a39",
         "signature": "call (value: unknown): value is TuvrenErrorCode",
         "stability": "stable"
       }
@@ -163,13 +163,13 @@
     "@tuvren/core/capabilities": {
       "AttachedClientEndpoint": {
         "kind": "type",
-        "reachable": "8145e5e0fd2226c7db5893fb979c1aa7cb0a93128afbbf8a25e79d86d7f0e12a",
+        "reachable": "3659d14c2c394a3c122b5fc83fae38d9551126abf54da9eb51cedc509856e153",
         "signature": "export interface AttachedClientEndpoint { advertisedCapabilities: ClientEndpointCapabilityAdvertisement[]; dispatch(envelope: ClientInvocationEnvelope): Promise<ClientReportedResult>; endpointId: string; }",
         "stability": "experimental"
       },
       "Binding": {
         "kind": "type",
-        "reachable": "7236563a1acb2eeae08041431f0796467eee8ddf04d5570d80b715f08d63d5fb",
+        "reachable": "d08e6b06d514a2b87dfe44df2356e175dbef24716d80a9a82625fb8d89bda27a",
         "signature": "export interface Binding { capabilityId: string; endpoint: Endpoint; executionClass: ExecutionClass; }",
         "stability": "experimental"
       },
@@ -181,25 +181,25 @@
       },
       "CapabilityInvocationAttribution": {
         "kind": "type",
-        "reachable": "ec2cebe958e75894aa3c80f398f0b630b59d329037993526e00fa915f970b22f",
+        "reachable": "5a9b366ba57800588e1bdc0a25575f52a9a9b91cca0b116c483a8d7525791577",
         "signature": "export interface CapabilityInvocationAttribution { capabilityId: string; executionClass: ExecutionClass; observation: CapabilityObservation; owner: InvocationOwner; }",
         "stability": "experimental"
       },
       "CapabilityObservation": {
         "kind": "type",
-        "reachable": "18565c6d14f53006d49fa7db83ca136d9e5e704e4660cb9bba0bd06f8b613463",
+        "reachable": "7f7505b2ed63f31d3216528e41f69ddfe47d643b8deb8e834cf6c099dbe5a25a",
         "signature": "export interface CapabilityObservation { canAudit: boolean; canCancel: boolean; canObserveIntermediate: boolean; canPersistResult: boolean; canResume: boolean; canRetry: boolean; executionClass: ExecutionClass; }",
         "stability": "experimental"
       },
       "CapabilityPolicyContext": {
         "kind": "type",
-        "reachable": "2b3d5912969845df54b441cb291d286e84927ea8dd985a5d7f68150fd39b120d",
+        "reachable": "100730b1b4ba1f20b1c38f742a6810f950f3eaee3be49ea8416a19cc557f8f2c",
         "signature": "export interface CapabilityPolicyContext { allowedResidencies?: readonly string[]; availableCredentialScopes?: readonly string[]; capabilityMetadata?: ReadonlyMap<string, PolicyCapabilityMetadata>; modelId: string; permissions: string[]; providerId: string; unavailableCapabilityIds?: ReadonlySet<string>; userPresent?: boolean; }",
         "stability": "experimental"
       },
       "CapabilityPolicyEngine": {
         "kind": "type",
-        "reachable": "37890d5378daed12181c78a39a532f7a3f64e9ed73bc8787742185fc6cc3ef91",
+        "reachable": "52f8d20293f31e53495e7730b6637709081e28859ba73162417e4e7291226473",
         "signature": "export interface CapabilityPolicyEngine { evaluateExposure(surfaces: ToolSurface[], context: CapabilityPolicyContext): ExposureDecision[]; evaluateInvocation(binding: Binding, context: CapabilityPolicyContext): InvocationDecision; }",
         "stability": "experimental"
       },
@@ -211,13 +211,13 @@
       },
       "ClientEndpointBoundary": {
         "kind": "type",
-        "reachable": "3c198d6a764e2e07adb23c0319163909e3208b1909197f356ad83a47b426cc93",
+        "reachable": "5b4cca833876eada2eaa473bdc079fe1a182f0bf0f6a21b62b2ca98201abd226",
         "signature": "export interface ClientEndpointBoundary { detach(endpointId: string): void; dispatch(capabilityId: string, callId: string, input: unknown, idempotencyKey?: string): Promise<ClientDispatchResult | null>; isAvailable(capabilityId: string): boolean; resolveBinding(capabilityId: string): Binding | undefined; }",
         "stability": "experimental"
       },
       "ClientEndpointCapabilityAdvertisement": {
         "kind": "type",
-        "reachable": "bd1b9f1e3daa1422c0b029ae5c4caa4e305de6e0d5c8ca5e90f67689d209d5ab",
+        "reachable": "2a8a6169eb2d5681cf833b7faf25b832507728a26c9a0b68170db82975fc2b2b",
         "signature": "export interface ClientEndpointCapabilityAdvertisement { capabilityId: string; description: string; inputSchema: TuvrenJsonSchema; mcpServerName?: string; }",
         "stability": "experimental"
       },
@@ -235,7 +235,7 @@
       },
       "Endpoint": {
         "kind": "type",
-        "reachable": "8e6162c87006ac5176fefa11a8af2b451878c116fba80f00ff4ac5cd3c38b40f",
+        "reachable": "f6bdf13d561673b25bd160ff3fd6e8132904c15eba22fd4e9560f99417a30910",
         "signature": "export interface Endpoint { id: string; kind: EndpointKind; }",
         "stability": "experimental"
       },
@@ -259,7 +259,7 @@
       },
       "InvocationDecision": {
         "kind": "type",
-        "reachable": "17e4d26f8a79ec146eb277c5af43beaaea4e07b79a8c16aa0b80bb5c707921ea",
+        "reachable": "f9cfc0cbb24d2d32cc55b25ece1c24699bfac936340cf989ce64e5304ac48eb1",
         "signature": "export interface InvocationDecision { admitted: boolean; capabilityId: string; executionClass: ExecutionClass; reason?: string; requiresApproval?: boolean; }",
         "stability": "experimental"
       },
@@ -283,7 +283,7 @@
       },
       "ToolSurface": {
         "kind": "type",
-        "reachable": "8227296abb5083d78c0aae2f660f32b3f779dd5221fd160c68a5901b1bcf8d51",
+        "reachable": "760c2b043773f9f45428daceb033479f125c3e69b745249222584d20972e3fa7",
         "signature": "export interface ToolSurface { capabilityId: string; description: string; inputSchema: TuvrenJsonSchema; name: string; providerRendering?: Record<string, unknown>; }",
         "stability": "experimental"
       },
@@ -345,7 +345,7 @@
       },
       "TuvrenError": {
         "kind": "value",
-        "reachable": "a7b514d220ef5386da422187fc8b213e144225ecb696f25483ca2c9f20f5cc3b",
+        "reachable": "9399aeeae34c4fe0b8056b59d40c569308f0a983c5606ccc2971aefc9bbd0706",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenError; prototype: TuvrenError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
@@ -357,55 +357,55 @@
       },
       "TuvrenErrorOptions": {
         "kind": "type",
-        "reachable": "1cd8c86361cc7ba2d1711a613048f74b997b2c4026f6c200a5d3dc84eb464c73",
+        "reachable": "063170e018ac3c5cb055b6ac2b5ea335249c688efd03e1e46bc0e31aedaab186",
         "signature": "export interface TuvrenErrorOptions { cause?: unknown; code: TuvrenErrorCode; details?: unknown; }",
         "stability": "stable"
       },
       "TuvrenLineageError": {
         "kind": "value",
-        "reachable": "c5efef52ea3a88677d20d3d52f51004b5952855527c874d005044f9f7538093a",
+        "reachable": "28dffd0f217c2993c4e86f707f12eb52b2383fbdd3a862be9f4f68eb87541802",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenLineageError; prototype: TuvrenLineageError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenPersistenceError": {
         "kind": "value",
-        "reachable": "944d800c2fba2d194b663b42ebc470bbbbb068d0e4c4a6f32072e2f693b224c0",
+        "reachable": "c2f0a76e4574c1f553a5bc5e1d801999cbb2b93bf0723dd0f68550255359fcd1",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenPersistenceError; prototype: TuvrenPersistenceError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenProviderError": {
         "kind": "value",
-        "reachable": "be84cd0549190cb4a7a3212fb0952f533b1e0ea736198a14707f69b6fa64c980",
+        "reachable": "b21e770229ff402bfb579fb82313caa34ee15f50d57bde649e35f9d6de384585",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenProviderError; prototype: TuvrenProviderError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenRecoveryError": {
         "kind": "value",
-        "reachable": "e64a26a06767301d59a8858413e453b4000cab6c4055a134260bef2b0b1057ab",
+        "reachable": "2a9bd878b20789cc843132a1602f0d01e273f9547d798145d9d792b5c8781565",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenRecoveryError; prototype: TuvrenRecoveryError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenRuntimeError": {
         "kind": "value",
-        "reachable": "5c383a8676b15fb1959ab546d9940df2a32e04623033f245f0f19497bce95f24",
+        "reachable": "5ac2f56a099aef2c72b527680ff263ecb6fa2e58e745d5a2b9442af908ead440",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenRuntimeError; prototype: TuvrenRuntimeError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenValidationError": {
         "kind": "value",
-        "reachable": "0efd2981c3cdd7e4f493be457a394cbaaa6a32da6b2115b5788f6cb7ebb1a84e",
+        "reachable": "92940fc4142662339bbaef4b5c233abdfd1f6a5f13a8990c7e97512990d99d86",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenValidationError; prototype: TuvrenValidationError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "assertTuvrenErrorCode": {
         "kind": "value",
-        "reachable": "2e2a7603268dab8da362b26c6125a0f9465af8237f688d7a753cdba902ccf0bd",
+        "reachable": "165d8a75086b3a5ec9096a7f3b220722c8a8ce6adcf65e1ac5d2e66d0e4cb020",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenErrorCode",
         "stability": "stable"
       },
       "isTuvrenErrorCode": {
         "kind": "value",
-        "reachable": "100eeed2f9386b10b62817e25102c4d2059612b5b8259a3e661cb8ed3556292c",
+        "reachable": "251e3ec317d78a05ba4f8280ed8e9bd0ce3e2a9460b6430712b5eac82f495a39",
         "signature": "call (value: unknown): value is TuvrenErrorCode",
         "stability": "stable"
       }
@@ -413,25 +413,25 @@
     "@tuvren/core/events": {
       "ApprovalRequestedEvent": {
         "kind": "type",
-        "reachable": "88a75783041f78a0f69c19e2fc862c513df2a3db0e293e4823e3fc3502a5326a",
+        "reachable": "3d02d12890936ce18c1ac65c7b7f9f20bf52b17f0857d740ba078fb944777684",
         "signature": "export interface ApprovalRequestedEvent { request: ApprovalRequest; source?: EventSource; timestamp: EpochMs; type: \"approval.requested\"; }",
         "stability": "stable"
       },
       "ApprovalResolvedEvent": {
         "kind": "type",
-        "reachable": "ac133cfea725d5e0299ea371740b80c40511396fc80e17a29cbf2dbfb54f8f6f",
+        "reachable": "6738da6f204f9f1a172a3d9792c59cc19b1a9dcec23f282f204403aefc9ba2e2",
         "signature": "export interface ApprovalResolvedEvent { response: ApprovalResponse; source?: EventSource; timestamp: EpochMs; type: \"approval.resolved\"; }",
         "stability": "stable"
       },
       "CustomEvent": {
         "kind": "type",
-        "reachable": "f85a25e85cf79434650dec15bed276714c5b4d7ae5876fdcf5657bb8884d61de",
+        "reachable": "526f596f2ac9b1f36fa238af00a3817c9b92c24e7db3fa8b1dfdcda2a90eddfd",
         "signature": "export interface CustomEvent { data: unknown; name: string; source?: EventSource; timestamp: EpochMs; type: \"custom\"; }",
         "stability": "stable"
       },
       "ErrorEvent": {
         "kind": "type",
-        "reachable": "8c6b898ea0884bef75c72144d73211f4f3b50a4a45936c4f9e5c2943222b9ff0",
+        "reachable": "ebf4085b965b5cd1ba2516a923eec28608c760810d58afe06c22df78d9803ee7",
         "signature": "export interface ErrorEvent { error: TuvrenErrorProjection; fatal: boolean; source?: EventSource; timestamp: EpochMs; type: \"error\"; }",
         "stability": "stable"
       },
@@ -443,139 +443,139 @@
       },
       "FileDoneEvent": {
         "kind": "type",
-        "reachable": "6746ad33e5d18a0f0f5d02c392cc7040650d12ae4e457c35c5a9e1e70b78dff9",
+        "reachable": "bf2515b6b7806839565fa6f55b4f82a59336ea389a5797ab105eec09be1e5b70",
         "signature": "export interface FileDoneEvent { data: string | Uint8Array; filename?: string; mediaType: string; messageId: string; source?: EventSource; timestamp: EpochMs; type: \"file.done\"; }",
         "stability": "stable"
       },
       "IterationEndEvent": {
         "kind": "type",
-        "reachable": "218590a88b51e3368b07dd1f1c95fa1312bfc5cbc10dc3d4ecc72ad8e666fedf",
+        "reachable": "4d9f8f5516ab5d2e56c67eaa54c0c4972c1005359e6a6ee7d811ca3013d1c8a1",
         "signature": "export interface IterationEndEvent { iterationCount: number; source?: EventSource; timestamp: EpochMs; type: \"iteration.end\"; }",
         "stability": "stable"
       },
       "IterationStartEvent": {
         "kind": "type",
-        "reachable": "214a5b7d576d41be4221d00289b67d7689c9397549fb43927b8f419f402bb7dc",
+        "reachable": "b9cfc6a12704333c215770dfc482184677979a6180f591bd15c4a8500d3a236d",
         "signature": "export interface IterationStartEvent { iterationCount: number; source?: EventSource; timestamp: EpochMs; type: \"iteration.start\"; }",
         "stability": "stable"
       },
       "MessageDoneEvent": {
         "kind": "type",
-        "reachable": "59b021fde9b56eeb6f4952b9b983ba967077cbc6c13a6a141c4459b0894b3581",
+        "reachable": "6c8d396adec632ab535b5cf23d7c3d1e42f68704ff71836471e0903553e1d4a8",
         "signature": "export interface MessageDoneEvent { finishReason: \"stop\" | \"tool_call\" | \"length\" | \"error\" | \"content_filter\"; messageId: string; source?: EventSource; timestamp: EpochMs; type: \"message.done\"; usage?: ProviderUsage; }",
         "stability": "stable"
       },
       "MessageStartEvent": {
         "kind": "type",
-        "reachable": "5f6334afde8c9ca13bba8ea448fba6230f6e8e4ecfbc0998c26a725966a65f78",
+        "reachable": "2dcbc262872b4edf6be87db76a900f8ce9adcf901cad6e7965a0a0d3340c8bd5",
         "signature": "export interface MessageStartEvent { messageId: string; role: \"assistant\"; source?: EventSource; timestamp: EpochMs; type: \"message.start\"; }",
         "stability": "stable"
       },
       "ReasoningDeltaEvent": {
         "kind": "type",
-        "reachable": "7fdd8034dad3752ab8bfc0414e84b9b4e06cc947e6a1034728a83ae226dce50f",
+        "reachable": "a84afb400426ce543497e62b10db1517c5819ab2bccaaaccf5cca6a1e4112d5b",
         "signature": "export interface ReasoningDeltaEvent { delta: string; messageId: string; source?: EventSource; timestamp: EpochMs; type: \"reasoning.delta\"; }",
         "stability": "stable"
       },
       "ReasoningDoneEvent": {
         "kind": "type",
-        "reachable": "e4f46424dfcbc9ff0aacff59e56b0f7fde22b8e9c51df02529128825db6d7d17",
+        "reachable": "94746926406136fc3c3c807d727ea5748547bf5e69d0c99715214071748e0fa3",
         "signature": "export interface ReasoningDoneEvent { messageId: string; source?: EventSource; timestamp: EpochMs; type: \"reasoning.done\"; }",
         "stability": "stable"
       },
       "RunnerAttributedEventSource": {
         "kind": "type",
-        "reachable": "5378e0810a05fd8dd8f1b99009a2faa5e0a9b952d8e79aec860e16af254b9339",
+        "reachable": "f2aef6bf0ff6261db150e16d8968b119ce2a395f35ad44fc96d49731197e1ba5",
         "signature": "export type RunnerAttributedEventSource = EventSource;",
         "stability": "stable"
       },
       "StateCheckpointEvent": {
         "kind": "type",
-        "reachable": "a6883f05e29807d3dd063bde1501307daa398c83711cb7aacd1fd242d77e1891",
+        "reachable": "952e7bb45610f0ce5f65dbdbe49c2c7d04a3bac60aff769cbcfdda747c5fe147",
         "signature": "export interface StateCheckpointEvent { iterationCount: number; source?: EventSource; timestamp: EpochMs; turnNodeHash: HashString; type: \"state.checkpoint\"; }",
         "stability": "stable"
       },
       "StateSnapshotEvent": {
         "kind": "type",
-        "reachable": "784b0852999039a3fad3f17b83a8b81f288d766c6832b5182c10cfa119854fd7",
+        "reachable": "fc45fea932d12b5b1d0cefb7631145b098eab29fcb0e664000ee7244ba8b22ce",
         "signature": "export interface StateSnapshotEvent { manifest: ContextManifest; source?: EventSource; timestamp: EpochMs; type: \"state.snapshot\"; }",
         "stability": "stable"
       },
       "SteeringIncorporatedEvent": {
         "kind": "type",
-        "reachable": "71b4c1ce2580702aab0aa6128b747fe05f146566b09db39ea7d6b6188611e7ca",
+        "reachable": "2fc44c0e8644f293265ce3a14c2b9f8bc33d23ad5602010cd3c131fa25b1f0c4",
         "signature": "export interface SteeringIncorporatedEvent { messageId: string; source?: EventSource; timestamp: EpochMs; type: \"steering.incorporated\"; }",
         "stability": "stable"
       },
       "StructuredDeltaEvent": {
         "kind": "type",
-        "reachable": "036889bfb182eb82e8df2fa7764f8a20fc734cd26b0c71e5fbd96a8aefe09110",
+        "reachable": "afe0e305dcdd601bc0036defbd3311ff2e3fea31b971dae30845cda15eae0bee",
         "signature": "export interface StructuredDeltaEvent { delta: string; messageId: string; source?: EventSource; timestamp: EpochMs; type: \"structured.delta\"; }",
         "stability": "stable"
       },
       "StructuredDoneEvent": {
         "kind": "type",
-        "reachable": "3b8c1102d7418d03662b1b1d51fa4f7b3dcff147dc445cb3f1819f8871b85e80",
+        "reachable": "ca59ecc99a8199ceb9f355b94e515097d1aebe90a9d253d1cab4e4694782266e",
         "signature": "export interface StructuredDoneEvent { data: unknown; messageId: string; name?: string; source?: EventSource; timestamp: EpochMs; type: \"structured.done\"; }",
         "stability": "stable"
       },
       "TextDeltaEvent": {
         "kind": "type",
-        "reachable": "822ce0db7424cec1ac2e93f6ff4682abe93c14a2808fe2e7ea53bcbe3b62379c",
+        "reachable": "469e8eea4ac24ab61c1304074152c9e152f676e664be49077ae583c884c812d4",
         "signature": "export interface TextDeltaEvent { delta: string; messageId: string; source?: EventSource; timestamp: EpochMs; type: \"text.delta\"; }",
         "stability": "stable"
       },
       "TextDoneEvent": {
         "kind": "type",
-        "reachable": "2fadbf1abb67a871cefbc47312b0900bacb96584b7658f3c1f9897022ca019d9",
+        "reachable": "a9107e1cb784e34d0b91de2c24764d49cfa0a7fc4999183a15d3a36ae73132df",
         "signature": "export interface TextDoneEvent { messageId: string; source?: EventSource; text: string; timestamp: EpochMs; type: \"text.done\"; }",
         "stability": "stable"
       },
       "ToolAuditEvent": {
         "kind": "type",
-        "reachable": "5730a27f8094e916f7baf8a3793a656a7672250f520a7c75ebfe39519118af2c",
+        "reachable": "67780315832385bea6140e2866efdeb5d11db18cff8ff42f10f5ad9542abcf8e",
         "signature": "export interface ToolAuditEvent { attempt?: number; callId: string; capabilityId: string; executionClass: ExecutionClass; lifecycle: \"input_validated\" | \"output_validated\" | \"policy_denied\" | \"retry_attempt\" | \"rate_limited\" | \"cancelled\"; runId: string; source?: EventSource; timestamp: EpochMs; turnId: string; type: \"tool.audit\"; validationPassed?: boolean; }",
         "stability": "stable"
       },
       "ToolCallArgsDeltaEvent": {
         "kind": "type",
-        "reachable": "d41afdda56d9a657b2c0a7031cac0515845ff90d375d5adb745a90853f0694b4",
+        "reachable": "0854ab98754e5fb43f65df660d41dc861ff31ab3e9791c0358f27f057f5d3dad",
         "signature": "export interface ToolCallArgsDeltaEvent { callId: string; delta: string; source?: EventSource; timestamp: EpochMs; type: \"tool_call.args_delta\"; }",
         "stability": "stable"
       },
       "ToolCallDoneEvent": {
         "kind": "type",
-        "reachable": "65c35fa256a49d062e054db64d0c8d98971c8e5be1899416beebc036bd31b722",
+        "reachable": "0bf4eae8e8904f818ffabf4e6042c8929a6671bab150d6f2f6aed23225a9c4e6",
         "signature": "export interface ToolCallDoneEvent { callId: string; input: unknown; name: string; providerMetadata?: Record<string, unknown>; source?: EventSource; timestamp: EpochMs; type: \"tool_call.done\"; }",
         "stability": "stable"
       },
       "ToolCallStartEvent": {
         "kind": "type",
-        "reachable": "847f0c18e5b7d173927dd07d11e631ddabb595d77d82b7f6355631b0f39920f0",
+        "reachable": "383a83949baddd6e97d09f6f5ebe6eaa75a701ba4d1e287e77be3280369cba0f",
         "signature": "export interface ToolCallStartEvent { callId: string; messageId: string; name: string; source?: EventSource; timestamp: EpochMs; type: \"tool_call.start\"; }",
         "stability": "stable"
       },
       "ToolResultEvent": {
         "kind": "type",
-        "reachable": "86fa51f1b5c3e7989663eabf28f5b10ba5b8e87b0a5b59c9a378086e9c2acfd7",
+        "reachable": "02b97bc4eade2f8c90632236de22d8bd198defcf8c0c28acdefdc377a7d4b4d4",
         "signature": "export interface ToolResultEvent { attribution?: CapabilityInvocationAttribution; callId: string; isError?: boolean; name: string; output: unknown; source?: EventSource; timestamp: EpochMs; type: \"tool.result\"; }",
         "stability": "stable"
       },
       "ToolStartEvent": {
         "kind": "type",
-        "reachable": "36aa86636cecc08400b71fd8f6f1d775fcf5ac064814ba2ff850e39ce2343858",
+        "reachable": "ad4cdf052eb029e6509541367bcd3e8f78cc75345f3061b85dc457afbcd3ec08",
         "signature": "export interface ToolStartEvent { attribution?: CapabilityInvocationAttribution; callId: string; input: unknown; name: string; source?: EventSource; timestamp: EpochMs; type: \"tool.start\"; }",
         "stability": "stable"
       },
       "TurnEndEvent": {
         "kind": "type",
-        "reachable": "22f57f1d47bb23f65bf624b42f703dce8833679ae9e84d982aca8c0fbcab717c",
+        "reachable": "be30a7c275c7025d266d34f7c2617467e59d7e8e6dab61f4c06aa84cab7c3c44",
         "signature": "export interface TurnEndEvent { source?: EventSource; status: \"completed\" | \"paused\" | \"failed\"; timestamp: EpochMs; turnId: string; type: \"turn.end\"; }",
         "stability": "stable"
       },
       "TurnStartEvent": {
         "kind": "type",
-        "reachable": "72c8a08291f6f8d6e4a92b01c90497ee30480dc261efddb8621a2d7c53932b12",
+        "reachable": "7801c8df633d9e9486e2702df5930727f36075f58620e62b04f3225bcbe5f065",
         "signature": "export interface TurnStartEvent { resumedFrom?: HashString; source?: EventSource; threadId: string; timestamp: EpochMs; turnId: string; type: \"turn.start\"; }",
         "stability": "stable"
       },
@@ -587,19 +587,19 @@
       },
       "TuvrenStreamEvent": {
         "kind": "type",
-        "reachable": "8ecb0b4a3bba00fa34ce27d8410f033d41f37596050d3e422255518871236973",
+        "reachable": "de936e91488f057d0f55b358e5e8d07ea243d734c0d8385334d12e1e0707d880",
         "signature": "export type TuvrenStreamEvent = TurnStartEvent | TurnEndEvent | IterationStartEvent | IterationEndEvent | MessageStartEvent | TextDeltaEvent | TextDoneEvent | ReasoningDeltaEvent | ReasoningDoneEvent | FileDoneEvent | StructuredDeltaEvent | StructuredDoneEvent | ToolCallStartEvent | ToolCallArgsDeltaEvent | ToolCallDoneEvent | MessageDoneEvent | ToolStartEvent | ToolResultEvent | ToolAuditEvent | ApprovalRequestedEvent | ApprovalResolvedEvent | SteeringIncorporatedEvent | StateSnapshotEvent | StateCheckpointEvent | ErrorEvent | CustomEvent;",
         "stability": "stable"
       },
       "assertTuvrenStreamEvent": {
         "kind": "value",
-        "reachable": "fc9eab2b8c53f2988bdc8a64070337931195c045d9f6ac197c391e478a8592f2",
+        "reachable": "c057a2d8c8b714c25f473428ec1777e19afcb41a71b3a1ff9b082bbb3c8a172e",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenStreamEvent",
         "stability": "stable"
       },
       "isTuvrenStreamEvent": {
         "kind": "value",
-        "reachable": "2f639af09424250c48df7b1fa13eda3ea3b545858d2fce83b385d8a453be3205",
+        "reachable": "cc0b97ce5f677259cb82ca689f49ffd64ce6cc601fba80095efef02483bcd194",
         "signature": "call (value: unknown): value is TuvrenStreamEvent",
         "stability": "stable"
       }
@@ -607,37 +607,37 @@
     "@tuvren/core/execution": {
       "AfterIterationContext": {
         "kind": "type",
-        "reachable": "cf0d895bd0513ff0e4cec95bc6bc98d5246aabc3087de0836434a4eb84af3184",
+        "reachable": "04acdd76185c39213d6ae13e235675756a63d7cde72163f9d63dab23e5df284f",
         "signature": "export interface AfterIterationContext extends InterceptContext { resolution: RuntimeResolution; response: TuvrenModelResponse; toolResults?: ToolResultPart[]; }",
         "stability": "stable"
       },
       "AfterIterationHandler": {
         "kind": "type",
-        "reachable": "968f821d78a74dc065af0ed12f17a3825e96df7e876f90a0b0b209953197b9cc",
+        "reachable": "6e692e05a99455a97dd6755de7cd7606975af8bd9a3743064b982f0f5fcc63be",
         "signature": "export type AfterIterationHandler = (context: AfterIterationContext) => InterceptResult | undefined | Promise<InterceptResult | undefined>;",
         "stability": "stable"
       },
       "AgentConfig": {
         "kind": "type",
-        "reachable": "8343d82f1895b96f4be77fe80e412425fe73e9d311d75beffe5472f8f3db9dca",
+        "reachable": "b906ca05f6a0df642d88bb5a26a05701183448a885aa012eda277f6d51516997",
         "signature": "export interface AgentConfig { capabilityPolicyEngine?: CapabilityPolicyEngine; clientEndpointBoundary?: ClientEndpointBoundary; clientEndpoints?: AttachedClientEndpoint[]; contextPolicy?: ContextPolicy; extensions?: TuvrenExtension[]; loopPolicy?: LoopPolicy; maxIterations?: number; maxParallelToolCalls?: number; model?: string | TuvrenProvider; name: string; policyContextInputs?: CapabilityPolicyContextInputs; providerMediatedTools?: ProviderMediatedToolConfig[]; providerNativeTools?: ProviderNativeToolDeclaration[]; responseFormat?: StructuredOutputRequest; sandboxExecutors?: Map<string, { execute(input: unknown, context: ToolExecutionContext): Promise<unknown> | unknown; }>; sanitizeToolResult?: SanitizeToolResultHook; serverExecution?: ServerExecutionConfig; systemPrompt?: string; tools?: TuvrenToolDefinition[]; }",
         "stability": "stable"
       },
       "AroundModelContext": {
         "kind": "type",
-        "reachable": "eb3d0ed76cdb446b829c0cb19e22c321175fa21dc6c6962f00d101111894d7d5",
+        "reachable": "d57ada0de146f4fad0e0226c68d7e645c4f8c58f4c325194bef345855dbf1170",
         "signature": "export interface AroundModelContext extends ExtensionContext { config: TuvrenModelConfig; messages: TuvrenMessage[]; prompt: TuvrenPrompt; tools: RenderedToolDefinition[]; }",
         "stability": "stable"
       },
       "AroundModelHandler": {
         "kind": "type",
-        "reachable": "fe0ee4a881a1d597165e75390c8792fd2e87089c1dccecc2da902520e9e2f2ea",
+        "reachable": "c94685c2e06ec324ade2c7f0f980505d5ffcdb3190cf2229d416b6def42cfcda",
         "signature": "export type AroundModelHandler = (context: AroundModelContext, next: (context?: AroundModelContext) => Promise<TuvrenModelResponse>) => Promise<AroundModelResult> | AroundModelResult;",
         "stability": "stable"
       },
       "AroundModelResult": {
         "kind": "type",
-        "reachable": "b4060bc3ebaab4d8b40cf218fe890bea6b9da20359df0f483d74c1eaf896d6fa",
+        "reachable": "8b85ee0f7e2fd3acb0e21759977c5ff0b0220ee58d0d3792dde7996845c69510",
         "signature": "export type AroundModelResult = TuvrenModelResponse | { response: TuvrenModelResponse; state?: Record<string, unknown>; };",
         "stability": "stable"
       },
@@ -649,7 +649,7 @@
       },
       "BranchSummary": {
         "kind": "type",
-        "reachable": "e0c94a7e174845df567dbdd7e65479d0309f3db256455e194626abbe4e1da81b",
+        "reachable": "20c4b11238db7a70ec615dd7ce7cbf3fad7eb6d6be447fe3590a1858a29dd619",
         "signature": "export interface BranchSummary { branchId: string; headTurnNodeHash: HashString; threadId: string; }",
         "stability": "stable"
       },
@@ -661,25 +661,25 @@
       },
       "ContextEngineeringContext": {
         "kind": "type",
-        "reachable": "c815868ffc12cb6e925c1a8cd56954cbb5dd11020c03e371489aa5a38181272d",
+        "reachable": "08a34de722ef8af80f4765205f7fc9c59c73b0c1a5fe006a650d4cf1b93d902c",
         "signature": "export interface ContextEngineeringContext { helpers: ContextEngineeringHelpers; manifest: ContextManifest; messageHashes: HashString[]; messages: TuvrenMessage[]; }",
         "stability": "stable"
       },
       "ContextEngineeringHelpers": {
         "kind": "type",
-        "reachable": "50af06f6b5d38fdf34656025074b231e118e889e4e5487b818b7deb0ebe339f9",
+        "reachable": "ceee712037cb339b47a2bdeb70cb1115dc02e854d524fde9ec893d92baed45d1",
         "signature": "export interface ContextEngineeringHelpers { loadMessage(hash: HashString): TuvrenMessage | null; storeMessage(message: TuvrenMessage): HashString; storeMessages(messages: TuvrenMessage[]): HashString[]; }",
         "stability": "stable"
       },
       "ContextEngineeringPlan": {
         "kind": "type",
-        "reachable": "b88b7c55c62c7a6b9d25c397af5fa5157b6bc800c80954465a0f7c69223720c3",
+        "reachable": "93577dabe4518178492316ee2de353aa486d218a8330f00b27855022b51ea07c",
         "signature": "export interface ContextEngineeringPlan { action: string; execute(context: ContextEngineeringContext): HashString[]; }",
         "stability": "stable"
       },
       "ContextManifest": {
         "kind": "type",
-        "reachable": "1dc5b9ad9dcec24a1d24b0a95e5f352f65836f06ca37391944d434db6a766f92",
+        "reachable": "d578af454425c91d609aa1c2e313bb45ac76fac255d9fb2108123b77eb75ba01",
         "signature": "export interface ContextManifest { byRole: ContextManifestCounters; extensions: Record<string, unknown>; lastAssistantMessageIndex: number; lastUserMessageIndex: number; messageCount: number; tokenEstimate: number; toolCalls: ContextManifestNameCounters; toolResults: ContextManifestNameCounters; turnBoundaries: number[]; }",
         "stability": "stable"
       },
@@ -697,7 +697,7 @@
       },
       "ContextPolicy": {
         "kind": "type",
-        "reachable": "ad7176fd090bc830f79dc8aed6a3948484574e51581c8a6c7a25fda7d7656bfc",
+        "reachable": "1c841b45c1c27ed1edfe790f8822135122bf3e49c37e64e1a28ad887265b86dc",
         "signature": "export interface ContextPolicy { evaluate(manifest: ContextManifest, iterationCount: number): ContextPolicyResult | ContextEngineeringPlan; }",
         "stability": "stable"
       },
@@ -709,7 +709,7 @@
       },
       "ExecutionBoundExceededDetails": {
         "kind": "type",
-        "reachable": "60953543671bf2275ec9929277332521e9572dad4573a1ace6a58fd9ac092a5e",
+        "reachable": "a38975975dc3f3b33548de22d203c15d94de14870bfb43b0f78cde89b97afe0a",
         "signature": "export interface ExecutionBoundExceededDetails { bound: ExecutionBoundKind; limit: number; observed: number; }",
         "stability": "stable"
       },
@@ -727,31 +727,31 @@
       },
       "ExecutionHandle": {
         "kind": "type",
-        "reachable": "41f9f09ab43296025a4386dd0d79db6d3a3097f691e916a54f465908fdfacab4",
+        "reachable": "82ab37d0ef3526b7dfbc5eb115e3ea304386580dae5f4c16da3f7759593f5568",
         "signature": "export interface ExecutionHandle { awaitResult(): Promise<ExecutionResult>; cancel(): void; events(): AsyncIterable<TuvrenStreamEvent>; resolveApproval(response: ApprovalResponse): ExecutionHandle; status(): ExecutionStatus; steer(signal: InputSignal): void; }",
         "stability": "stable"
       },
       "ExecutionResult": {
         "kind": "type",
-        "reachable": "0bda1b8c834ba661cd15307de4b4da8853d1a6ce10564e3c02df0899a34b4c18",
+        "reachable": "81484a03420bdda940d77903cdc7714305c63aab6ed4f020487ed10f89f4728a",
         "signature": "export type ExecutionResult = { status: \"completed\"; finalAssistantMessage?: TuvrenMessage; executionStatus: ExecutionStatus; } | { status: \"failed\"; error: TuvrenError; subsequentErrors?: readonly TuvrenError[]; executionStatus: ExecutionStatus; };",
         "stability": "stable"
       },
       "ExecutionStatus": {
         "kind": "type",
-        "reachable": "c850c0872c31c7db2641590878a7cf934da7767ca0fe142b07a5bec21c2c34e8",
+        "reachable": "7260c7cd26d6ba9b3d22b0211b45e5620bbf82c33c20994cf5cb18711f7212e8",
         "signature": "export interface ExecutionStatus { activeAgent?: string; approval?: ApprovalRequest; iterationCount: number; manifest?: ContextManifest; pauseReason?: string; phase: \"running\" | \"paused\" | \"completed\" | \"failed\"; }",
         "stability": "stable"
       },
       "ExtensionContext": {
         "kind": "type",
-        "reachable": "023228a35bdef1ec246768402b624d4e36d65e4ad5ad5b4671e77a1a45d73a3a",
+        "reachable": "0f6bcd47c481171ddf7a479ce63867f8fd284e05724b16a4043b34151a4652bf",
         "signature": "export interface ExtensionContext { emit(event: { name: string; data: unknown; }): void; extensionState: Record<string, unknown>; iterationCount: number; manifest: ContextManifest; sharedExports: Record<string, Record<string, unknown>>; }",
         "stability": "stable"
       },
       "HandoffContextBuilder": {
         "kind": "type",
-        "reachable": "43057853505814b1a83ca54079f878bae0a07c2bd89609decb4b96ff89ea0d53",
+        "reachable": "eb787dd037cade6d7f1db9c05a49459f4bbdf5777c14b98a7178323e40e1cbab",
         "signature": "export type HandoffContextBuilder = (context: HandoffSourceContext) => HashString[];",
         "stability": "stable"
       },
@@ -763,31 +763,31 @@
       },
       "HandoffContextPlan": {
         "kind": "type",
-        "reachable": "e48123b95c348b52271a4ba2060634348bab632ae6138154d40185c03e7cf324",
+        "reachable": "7d31c5605540e10bcfc5a55f3b202bab55c5bced25752afce8948bc250252c35",
         "signature": "export interface HandoffContextPlan { builder: HandoffContextBuilder; mode: HandoffContextMode; reason: string; sourceContext: HandoffSourceContext; targetAgent: string; }",
         "stability": "stable"
       },
       "HandoffSourceContext": {
         "kind": "type",
-        "reachable": "488231b09100195639fc6b25db08bab289524eebe6117be337706a81a02149f0",
+        "reachable": "704648db6862990753641544cc203e6e48f780bb7806c351eed71e2dd624ddd6",
         "signature": "export interface HandoffSourceContext { handoffIntent: { targetAgent: string; reason?: string; payload?: unknown; }; helpers: ContextEngineeringHelpers; manifest: Readonly<ContextManifest>; messages: readonly TuvrenMessage[]; sourceAgent: Readonly<AgentConfig>; targetAgent: Readonly<AgentConfig>; }",
         "stability": "stable"
       },
       "InputSignal": {
         "kind": "type",
-        "reachable": "b59be6f4760c8fff7fe98d9b4b619792a89f8315bf1e02fac0b8bfc3f61da228",
+        "reachable": "460ac4357c964c6c928d528d199d8e55f0c732de6f76534f49db66dcbbbb936f",
         "signature": "export interface InputSignal { admissionKey?: string; parts: NonEmptyArray<ContentPart>; }",
         "stability": "stable"
       },
       "InterceptContext": {
         "kind": "type",
-        "reachable": "ac6504a8673f494789757d6dd3c4532685b6285ca90460e649b2e53c820ae59c",
+        "reachable": "18a64dc33a8c6807ee7d13e3b0dd2610717a4461b4bb7ea08b166257f5ecd6fb",
         "signature": "export interface InterceptContext extends ExtensionContext { messages: TuvrenMessage[]; runId: string; turnId: string; }",
         "stability": "stable"
       },
       "InterceptHandler": {
         "kind": "type",
-        "reachable": "799388081ff3250c4f62027a7b91e2d2b38d99f1f9e1bf76c9ec5894ca28590e",
+        "reachable": "151ef86c0058d9e84d399ed801c40b3f1c964fde663a9693d00ddc9b63dd60b7",
         "signature": "export type InterceptHandler = (context: InterceptContext) => InterceptResult | undefined | Promise<InterceptResult | undefined>;",
         "stability": "stable"
       },
@@ -811,25 +811,25 @@
       },
       "LoopPolicy": {
         "kind": "type",
-        "reachable": "c6d21df3ca065a01cc03c2721784c8145df504cc48aba5555463290e94f559ba",
+        "reachable": "6262f902f4b36c3b772b23c1a53e78aa357ffcb83f09d56d45d13b3f391b3db3",
         "signature": "export interface LoopPolicy { evaluate(response: TuvrenModelResponse, manifest: ContextManifest, iterationCount: number): IterationDecision; }",
         "stability": "stable"
       },
       "OrchestrationHandle": {
         "kind": "type",
-        "reachable": "65fa3b480dfec3f933bdc66edf34b3b59e542b3eac887e0bd88bcfab4fc3772a",
+        "reachable": "57fb67dd253c9d8831a7225890fa47365efcc0cdf958898cee78c3264f978fac",
         "signature": "export interface OrchestrationHandle extends ExecutionHandle { allEvents(): AsyncIterable<TuvrenStreamEvent>; awaitResult(): Promise<OrchestrationResult>; resolveApproval(response: ApprovalResponse): OrchestrationHandle; spawn(input: { agent: string; signal: InputSignal; }): OrchestrationHandle; }",
         "stability": "stable"
       },
       "OrchestrationResult": {
         "kind": "type",
-        "reachable": "40ce216697e2a6a39221805dfcb997d12aca8acdcca5947a7e61d90656d189c6",
+        "reachable": "b90aed7d02db5b9a6705d8ba3394d7d5ab437dc0564c7166a90c2afea98237f2",
         "signature": "export type OrchestrationResult = ExecutionResult & { childResults: Record<string, ExecutionResult>; };",
         "stability": "stable"
       },
       "OrchestrationRuntime": {
         "kind": "type",
-        "reachable": "d12ab5ccbf4a48a69d0b658542ae49f57b50407575bc5b5e02c593ce63c13165",
+        "reachable": "383abd9d01d2cc2c6fcc61752a69da6100abecd59259e52107ac1fdb6638a49d",
         "signature": "export interface OrchestrationRuntime { executeTurn(input: { agent: string; branchId: string; runnerId?: string; parentTurnId?: string | null; schemaId?: string; signal: InputSignal; threadId: string; tools?: TuvrenToolDefinition[]; }): OrchestrationHandle; }",
         "stability": "stable"
       },
@@ -841,31 +841,31 @@
       },
       "RuntimeMaintenance": {
         "kind": "type",
-        "reachable": "9584e82a9eb55efba47d7f6bc32bf4dc1c7e52c435f0b386ec4ef32228779593",
+        "reachable": "8d84884b72d39010b8950019866f88a5d1b0802db5d3bfb0c864635123c2669e",
         "signature": "export interface RuntimeMaintenance { purgeScope(): Promise<void>; reclaim(options?: { nowMs?: EpochMs; }): Promise<ReclamationSummary>; }",
         "stability": "stable"
       },
       "RuntimeResolution": {
         "kind": "type",
-        "reachable": "3bb0016e4d075ec10f9502f27ce2367757c5dd4053bc1bba03ac3ff9b65578dd",
+        "reachable": "537c7b9db1e74eef06e99016ed437d6809d295b4e8afbcb92665ad2ad205035f",
         "signature": "export type RuntimeResolution = { type: \"continue_iteration\"; } | { type: \"end_turn\"; reason: string; } | { type: \"pause\"; reason: string; approval: ApprovalRequest; } | { type: \"handoff\"; targetAgent: string; contextPlan: HandoffContextPlan; } | { type: \"fail\"; error: Error; fatality: \"hard\" | \"soft\"; };",
         "stability": "stable"
       },
       "SanitizeToolResultContext": {
         "kind": "type",
-        "reachable": "ddd7ca2ba9a2d1eaf0983fd79e3c42d27c8d7b082230a4ca605efe1fc1c7953b",
+        "reachable": "0f7f4ccbe17e0dbf09976d217eaa42ef8b8eacf8e0fc1f844abaf37f612b2f91",
         "signature": "export interface SanitizeToolResultContext { callId: string; executionClass?: ExecutionClass; toolName: string; }",
         "stability": "stable"
       },
       "SanitizeToolResultHook": {
         "kind": "type",
-        "reachable": "cf9d913c365120e7c61b3114b4e869bde3596445db1698cc7b16aeb1d3c6992d",
+        "reachable": "4d05ad4224a2bed5c1c17818a83ac62100391403be2c1a05ada0d6be8a49debf",
         "signature": "export type SanitizeToolResultHook = (result: ToolResultPart, ctx: SanitizeToolResultContext) => ToolResultPart;",
         "stability": "stable"
       },
       "ServerExecutionConfig": {
         "kind": "type",
-        "reachable": "c8adff8de1f68fb38e420ee5774d14054b0a18ff4a7a41f7f9186aa313e94d07",
+        "reachable": "10ec691bf91966ff012a00fdc03e4bc1b9a592ad96e41fe0b221d5e5d6f5668b",
         "signature": "export interface ServerExecutionConfig { rateLimit?: ServerExecutionRateLimitConfig; }",
         "stability": "stable"
       },
@@ -877,19 +877,19 @@
       },
       "SystemPromptContext": {
         "kind": "type",
-        "reachable": "2c1d56b8ab6ee4dd4ee06daa7f2ad32df730672a6577d7cd6dbafebf1acbadef",
+        "reachable": "38498ecf6c22842fc65c03e1371f8b92a3dae9194e8a0c291fc408ee2b3e3eb3",
         "signature": "export interface SystemPromptContext { extensionState: Record<string, unknown>; iterationCount: number; manifest: ContextManifest; sharedExports: Record<string, Record<string, unknown>>; }",
         "stability": "stable"
       },
       "SystemPromptFn": {
         "kind": "type",
-        "reachable": "12498350580b45228e7b47c8848be2a6df232b7c9c54dfd5141d6d8db6ac905a",
+        "reachable": "990ee359e7886ac0538d74eb655c70705301ee0982c18fd4f6e658aa05eb4b7c",
         "signature": "export type SystemPromptFn = (context: SystemPromptContext) => string | undefined;",
         "stability": "stable"
       },
       "ThreadSummary": {
         "kind": "type",
-        "reachable": "9520a4e3713ba2c56d27986d6ed34bd94619c16f52bacfed1b1b34ae1b941c6c",
+        "reachable": "f83bab41772901a61d516706d0a13123016af4dc6ec9b554ef0582866f1081f8",
         "signature": "export interface ThreadSummary { createdAtMs: EpochMs; rootTurnNodeHash: HashString; schemaId: string; threadId: string; }",
         "stability": "stable"
       },
@@ -901,55 +901,55 @@
       },
       "TurnSnapshot": {
         "kind": "type",
-        "reachable": "708139ac4ab3af9abe6a7fef3bf5dd230a35cda52594af434bfff81cda47f4a6",
+        "reachable": "60c9d90e2ce55deaca3e46b51a382625189dab5dec5a5e68060114de469726a8",
         "signature": "export interface TurnSnapshot { eventHash: HashString | null; manifest: ContextManifest | null; paths: Record<string, HashString[] | HashString | null>; previousTurnNodeHash: HashString | null; schemaId: string; turnNodeHash: HashString; turnTreeHash: HashString; }",
         "stability": "stable"
       },
       "TuvrenExtension": {
         "kind": "type",
-        "reachable": "8067bfcdcea2b542ef7dd5d7bc1a3feb36468e7982aaee554e825c3a8392defd",
+        "reachable": "399254a2e490f6a4120837b626cbd64ab01d50ee5df0d20efab4270ea23eba73",
         "signature": "export interface TuvrenExtension { afterIteration?: AfterIterationHandler; afterTurn?: InterceptHandler; aroundModel?: AroundModelHandler; aroundTool?: AroundToolSpec; beforeIteration?: BeforeIterationHandler; beforeTurn?: InterceptHandler; exports?: string[]; name: string; state?: Record<string, unknown>; systemPrompt?: string | SystemPromptFn; timeout?: number; tools?: TuvrenToolDefinition[]; }",
         "stability": "stable"
       },
       "TuvrenMessage": {
         "kind": "type",
-        "reachable": "d236cf792eab6503675e9ab4569dcbda8284c0e48b9f13a29f7f0356099b821b",
+        "reachable": "6892a54d4410bd98add00194b3561084c5f639a99bb99fb55d2b6d1ef59036d8",
         "signature": "export type TuvrenMessage = { role: \"system\"; content: string; } | { admissionKey?: string; role: \"user\"; parts: NonEmptyArray<ContentPart>; } | { role: \"assistant\"; parts: NonEmptyArray<ContentPart>; providerMetadata?: Record<string, unknown>; } | { role: \"tool\"; parts: NonEmptyArray<ToolResultPart>; };",
         "stability": "stable"
       },
       "TuvrenRuntime": {
         "kind": "type",
-        "reachable": "89563146036f5961ec256ae61eb9e7b6a6a65a8753fdc01668155ee72f08bb8a",
+        "reachable": "62c82d38903b9c087f628989715755800203c41f3ad8e7db82be10a70966ed1f",
         "signature": "export interface TuvrenRuntime { createBranch(input: { branchId?: string; threadId: string; fromTurnNodeHash: HashString; }): Promise<{ branchId: string; threadId: string; headTurnNodeHash: HashString; }>; createThread(input: { threadId?: string; schemaId?: string; initialBranchId?: string; }): Promise<{ threadId: string; branchId: string; rootTurnNodeHash: HashString; rootTurnTreeHash: HashString; }>; executeTurn(input: { signal: InputSignal; threadId: string; branchId: string; schemaId?: string; runnerId?: string; config: AgentConfig; tools?: TuvrenToolDefinition[]; parentTurnId?: string | null; }): ExecutionHandle; getThread(threadId: string): Promise<{ threadId: string; schemaId: string; rootTurnNodeHash: HashString; } | null>; getTurnHistory(input: { threadId: string; branchId: string; }, options?: { limit?: number; before?: TurnHistoryCursor; }): AsyncIterableIterator<TurnSnapshot>; getTurnState(input: { threadId: string; branchId: string; turnNodeHash?: HashString; }): Promise<TurnSnapshot>; listBranches(input: { threadId: string; }): Promise<BranchSummary[]>; listThreads(options?: { limit?: number; cursor?: ListThreadsCursor; filter?: { schemaId?: string; }; }): Promise<{ threads: ThreadSummary[]; nextCursor?: ListThreadsCursor; }>; maintenance: RuntimeMaintenance; readBranchMessages(input: { branchId: string; limit?: number; after?: BranchMessagesCursor; }): Promise<{ messages: (ErasedPayload | TuvrenMessage)[]; nextCursor?: BranchMessagesCursor; }>; setBranchHead(input: { branchId: string; turnNodeHash: HashString; }): Promise<{ branchId: string; headTurnNodeHash: HashString; archiveBranchId?: string; }>; }",
         "stability": "stable"
       },
       "assertContextManifest": {
         "kind": "value",
-        "reachable": "8c4bc85760db58cad34bcbba52b151678cfadf2d2d5d8614e4c587905c4ebbef",
+        "reachable": "f906a4cbb0d27351b3d07e7cf516555e09a06e2890da8a2106ca21f89ebb6231",
         "signature": "call (value: unknown, label?: string): asserts value is ContextManifest",
         "stability": "stable"
       },
       "assertExecutionStatus": {
         "kind": "value",
-        "reachable": "affae64b366eea3a964e6f5dfada0ee8184f022180e6314d11eb033231cb912f",
+        "reachable": "2a0f592ec8aa9e110f7b150b5a996bd2a5695f39e7768eb36ad686ef0fccadef",
         "signature": "call (value: unknown, label?: string): asserts value is ExecutionStatus",
         "stability": "stable"
       },
       "assertTuvrenMessage": {
         "kind": "value",
-        "reachable": "b9cebb6a28d1faed6dcca08c6f2af22ac065917b047e152e00c9fea632907eeb",
+        "reachable": "53dfb74143477aaf363af459cd933b1068329f998bea24092d4278bfa5b86765",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenMessage",
         "stability": "stable"
       },
       "isExecutionStatus": {
         "kind": "value",
-        "reachable": "63402f17d4139986c824325888773300df8d2c0094445953712cd7df72d0bf53",
+        "reachable": "a88d1d8d7bfb9eac05242d9232e1e3be9e6619b21aea370d0920398684292c6e",
         "signature": "call (value: unknown): value is ExecutionStatus",
         "stability": "stable"
       },
       "isTuvrenMessage": {
         "kind": "value",
-        "reachable": "317e205c18b45b92d62692f58fa4a2f18baf193bf3a4150324707ca6250a0204",
+        "reachable": "9424590372e05941fe6ed05a471109f55a47ef868598a00a859f315159b4e2a1",
         "signature": "call (value: unknown): value is TuvrenMessage",
         "stability": "stable"
       }
@@ -957,73 +957,73 @@
     "@tuvren/core/extensions": {
       "AfterIterationContext": {
         "kind": "type",
-        "reachable": "cf0d895bd0513ff0e4cec95bc6bc98d5246aabc3087de0836434a4eb84af3184",
+        "reachable": "04acdd76185c39213d6ae13e235675756a63d7cde72163f9d63dab23e5df284f",
         "signature": "export interface AfterIterationContext extends InterceptContext { resolution: RuntimeResolution; response: TuvrenModelResponse; toolResults?: ToolResultPart[]; }",
         "stability": "stable"
       },
       "AfterIterationHandler": {
         "kind": "type",
-        "reachable": "968f821d78a74dc065af0ed12f17a3825e96df7e876f90a0b0b209953197b9cc",
+        "reachable": "6e692e05a99455a97dd6755de7cd7606975af8bd9a3743064b982f0f5fcc63be",
         "signature": "export type AfterIterationHandler = (context: AfterIterationContext) => InterceptResult | undefined | Promise<InterceptResult | undefined>;",
         "stability": "stable"
       },
       "AroundModelContext": {
         "kind": "type",
-        "reachable": "eb3d0ed76cdb446b829c0cb19e22c321175fa21dc6c6962f00d101111894d7d5",
+        "reachable": "d57ada0de146f4fad0e0226c68d7e645c4f8c58f4c325194bef345855dbf1170",
         "signature": "export interface AroundModelContext extends ExtensionContext { config: TuvrenModelConfig; messages: TuvrenMessage[]; prompt: TuvrenPrompt; tools: RenderedToolDefinition[]; }",
         "stability": "stable"
       },
       "AroundModelHandler": {
         "kind": "type",
-        "reachable": "fe0ee4a881a1d597165e75390c8792fd2e87089c1dccecc2da902520e9e2f2ea",
+        "reachable": "c94685c2e06ec324ade2c7f0f980505d5ffcdb3190cf2229d416b6def42cfcda",
         "signature": "export type AroundModelHandler = (context: AroundModelContext, next: (context?: AroundModelContext) => Promise<TuvrenModelResponse>) => Promise<AroundModelResult> | AroundModelResult;",
         "stability": "stable"
       },
       "AroundModelResult": {
         "kind": "type",
-        "reachable": "b4060bc3ebaab4d8b40cf218fe890bea6b9da20359df0f483d74c1eaf896d6fa",
+        "reachable": "8b85ee0f7e2fd3acb0e21759977c5ff0b0220ee58d0d3792dde7996845c69510",
         "signature": "export type AroundModelResult = TuvrenModelResponse | { response: TuvrenModelResponse; state?: Record<string, unknown>; };",
         "stability": "stable"
       },
       "AroundToolContext": {
         "kind": "type",
-        "reachable": "62ffb1f73870f094dc77cf165fb9bb26fde7e70be6a716bf301e5bc718df3e18",
+        "reachable": "8fa1b9849341dc0063d74e82ab88d599b7f2491cedebeb3f27285118f0ac4fdb",
         "signature": "export interface AroundToolContext extends ExtensionContext { approvalDecision?: ApprovalDecision; callId: string; forward(event: TuvrenStreamEvent, source: EventSource): void; input: unknown; tool: TuvrenToolDefinition; toolCall: ToolCallPart; }",
         "stability": "stable"
       },
       "AroundToolHandler": {
         "kind": "type",
-        "reachable": "378d56f3791ca616c6ae7bd702727a05d7866cd5e9b412f39e7a4a2e2ce4e1ef",
+        "reachable": "e619f4e11bd04b2321a17479ff50ce1341e24ba319ebe2ea0d289bdb7dbe3f56",
         "signature": "export type AroundToolHandler = (context: AroundToolContext, next: (context?: AroundToolContext) => Promise<ToolResultPart>) => Promise<AroundToolResult> | AroundToolResult;",
         "stability": "stable"
       },
       "AroundToolResult": {
         "kind": "type",
-        "reachable": "9c11cfa8ffd4f39b4f66943d956309e9d1646c81ffe72db3eb0a43c520539d65",
+        "reachable": "939af8b9f318751ac2f47c41315008d9ceaf7d8e3b773212c60b162013783f2a",
         "signature": "export type AroundToolResult = ToolResultPart | { result: ToolResultPart; state?: Record<string, unknown>; } | { verdict: \"pause\"; approval: ApprovalRequest; state?: Record<string, unknown>; };",
         "stability": "stable"
       },
       "AroundToolSpec": {
         "kind": "type",
-        "reachable": "18705d686da63095206ca3d977abb367c6644c67e1b92741b4c562177b711395",
+        "reachable": "a7ea37dfb9c646d8de6cd28226b0d853e16df923c2642616aae592270af848c1",
         "signature": "export type AroundToolSpec = AroundToolHandler | { tools: string[]; handler: AroundToolHandler; };",
         "stability": "stable"
       },
       "ExtensionContext": {
         "kind": "type",
-        "reachable": "023228a35bdef1ec246768402b624d4e36d65e4ad5ad5b4671e77a1a45d73a3a",
+        "reachable": "0f6bcd47c481171ddf7a479ce63867f8fd284e05724b16a4043b34151a4652bf",
         "signature": "export interface ExtensionContext { emit(event: { name: string; data: unknown; }): void; extensionState: Record<string, unknown>; iterationCount: number; manifest: ContextManifest; sharedExports: Record<string, Record<string, unknown>>; }",
         "stability": "stable"
       },
       "InterceptContext": {
         "kind": "type",
-        "reachable": "ac6504a8673f494789757d6dd3c4532685b6285ca90460e649b2e53c820ae59c",
+        "reachable": "18a64dc33a8c6807ee7d13e3b0dd2610717a4461b4bb7ea08b166257f5ecd6fb",
         "signature": "export interface InterceptContext extends ExtensionContext { messages: TuvrenMessage[]; runId: string; turnId: string; }",
         "stability": "stable"
       },
       "InterceptHandler": {
         "kind": "type",
-        "reachable": "799388081ff3250c4f62027a7b91e2d2b38d99f1f9e1bf76c9ec5894ca28590e",
+        "reachable": "151ef86c0058d9e84d399ed801c40b3f1c964fde663a9693d00ddc9b63dd60b7",
         "signature": "export type InterceptHandler = (context: InterceptContext) => InterceptResult | undefined | Promise<InterceptResult | undefined>;",
         "stability": "stable"
       },
@@ -1035,19 +1035,19 @@
       },
       "SystemPromptContext": {
         "kind": "type",
-        "reachable": "2c1d56b8ab6ee4dd4ee06daa7f2ad32df730672a6577d7cd6dbafebf1acbadef",
+        "reachable": "38498ecf6c22842fc65c03e1371f8b92a3dae9194e8a0c291fc408ee2b3e3eb3",
         "signature": "export interface SystemPromptContext { extensionState: Record<string, unknown>; iterationCount: number; manifest: ContextManifest; sharedExports: Record<string, Record<string, unknown>>; }",
         "stability": "stable"
       },
       "SystemPromptFn": {
         "kind": "type",
-        "reachable": "12498350580b45228e7b47c8848be2a6df232b7c9c54dfd5141d6d8db6ac905a",
+        "reachable": "990ee359e7886ac0538d74eb655c70705301ee0982c18fd4f6e658aa05eb4b7c",
         "signature": "export type SystemPromptFn = (context: SystemPromptContext) => string | undefined;",
         "stability": "stable"
       },
       "TuvrenExtension": {
         "kind": "type",
-        "reachable": "8067bfcdcea2b542ef7dd5d7bc1a3feb36468e7982aaee554e825c3a8392defd",
+        "reachable": "399254a2e490f6a4120837b626cbd64ab01d50ee5df0d20efab4270ea23eba73",
         "signature": "export interface TuvrenExtension { afterIteration?: AfterIterationHandler; afterTurn?: InterceptHandler; aroundModel?: AroundModelHandler; aroundTool?: AroundToolSpec; beforeIteration?: BeforeIterationHandler; beforeTurn?: InterceptHandler; exports?: string[]; name: string; state?: Record<string, unknown>; systemPrompt?: string | SystemPromptFn; timeout?: number; tools?: TuvrenToolDefinition[]; }",
         "stability": "stable"
       }
@@ -1067,13 +1067,13 @@
       },
       "IDENTITY_PAYLOAD_CODEC": {
         "kind": "value",
-        "reachable": "d4e2f76d262c4d732156663069a0c0f8595d54c35a9a654210f08152ed397232",
+        "reachable": "8b4124a15c218cf993aec8eb1ca738c506e74a55e234a7173643f34e6f600b66",
         "signature": "decrypt: (stored: Uint8Array, context: PayloadCodecContext) => Promise<PayloadDecryptResult>; encrypt: (plaintext: Uint8Array, context: PayloadCodecContext) => Promise<Uint8Array>; id: string",
         "stability": "stable"
       },
       "PayloadCodec": {
         "kind": "type",
-        "reachable": "5d8f430aa5184f6a4350d82b054d0ee1dee7369a229718d2007b77e642a89e39",
+        "reachable": "615b4b158edf10159f761c80fd79dacc11625cddb34c3d6f22f2dd2a3f6d016f",
         "signature": "export interface PayloadCodec { decrypt(stored: Uint8Array, context: PayloadCodecContext): Promise<PayloadDecryptResult>; encrypt(plaintext: Uint8Array, context: PayloadCodecContext): Promise<Uint8Array>; readonly id: string; }",
         "stability": "stable"
       },
@@ -1091,13 +1091,13 @@
       },
       "createIdentityPayloadCodec": {
         "kind": "value",
-        "reachable": "8be9d30e341ff2972c7fdc9a655ff6db60346c41856be09165d6c7575b740264",
+        "reachable": "5ff094964b91aeba16b083f59355c22b026cc1e5fd2dd66fb9f41b54fdc29833",
         "signature": "call (): PayloadCodec",
         "stability": "stable"
       },
       "isErasedPayload": {
         "kind": "value",
-        "reachable": "4f648c46cfeec04024e557edacc895f30dbef3630d42cff14b0a7b3106c08991",
+        "reachable": "aff871753154949240dc718d2bb992697fc623473c96f06220379877bfb7d508",
         "signature": "call (value: unknown): value is ErasedPayload",
         "stability": "stable"
       },
@@ -1117,7 +1117,7 @@
       },
       "ContentPart": {
         "kind": "type",
-        "reachable": "f6a0fd5b822bf75a9e68f0b847a1db7e44e3e8285a11f623fbb7863978a54ae0",
+        "reachable": "fba761d1fc742bb767908447cbf4a1ce3da270dec1660f360725f79e56cf78ce",
         "signature": "export type ContentPart = TextPart | ReasoningPart | ToolCallPart | ToolResultPart | FilePart | StructuredPart;",
         "stability": "stable"
       },
@@ -1159,7 +1159,7 @@
       },
       "TuvrenJsonSchema": {
         "kind": "type",
-        "reachable": "11136d2f5f4d72657af164782ff6427fb188c089e24eb6b4e10c1c58f74042c7",
+        "reachable": "66e86826cf2472e471ab0db8f139edf16414d4b270606e0b2ca913c13c4d5113",
         "signature": "export type TuvrenJsonSchema = { [key: string]: TuvrenJsonValue; } | boolean;",
         "stability": "stable"
       },
@@ -1171,7 +1171,7 @@
       },
       "TuvrenMessage": {
         "kind": "type",
-        "reachable": "d236cf792eab6503675e9ab4569dcbda8284c0e48b9f13a29f7f0356099b821b",
+        "reachable": "6892a54d4410bd98add00194b3561084c5f639a99bb99fb55d2b6d1ef59036d8",
         "signature": "export type TuvrenMessage = { role: \"system\"; content: string; } | { admissionKey?: string; role: \"user\"; parts: NonEmptyArray<ContentPart>; } | { role: \"assistant\"; parts: NonEmptyArray<ContentPart>; providerMetadata?: Record<string, unknown>; } | { role: \"tool\"; parts: NonEmptyArray<ToolResultPart>; };",
         "stability": "stable"
       },
@@ -1183,37 +1183,37 @@
       },
       "TuvrenModelResponse": {
         "kind": "type",
-        "reachable": "01a80805fda75b39f56f2589aaff98df9ad5ccb14e17852d97e74ed1e7c90383",
+        "reachable": "61d3f6b58ee0bef027a3f16ec310e944b5ca84131bc260728d82ec1055296ca7",
         "signature": "export interface TuvrenModelResponse { finishReason: \"stop\" | \"tool_call\" | \"length\" | \"error\" | \"content_filter\"; parts: ContentPart[]; providerMetadata?: Record<string, unknown>; providerToolResults?: ProviderNativeInvocationRecord[]; usage?: ProviderUsage; }",
         "stability": "stable"
       },
       "TuvrenPrompt": {
         "kind": "type",
-        "reachable": "7d1d5e4449540c5b3ad2c0ee001a97ab176122d82a3bbc18005d3653259df61d",
+        "reachable": "746607591f280eda823334cde738c738229b163ec8f56a1ac9775a4f1eae2222",
         "signature": "export interface TuvrenPrompt { config?: TuvrenModelConfig; messages: TuvrenMessage[]; providerContinuity?: Record<string, unknown>; providerMediatedTools?: ProviderMediatedToolConfig[]; providerNativeTools?: ProviderNativeToolDeclaration[]; responseFormat?: StructuredOutputRequest; signal?: AbortSignal; tools?: RenderedToolDefinition[]; }",
         "stability": "stable"
       },
       "assertTuvrenMessage": {
         "kind": "value",
-        "reachable": "b9cebb6a28d1faed6dcca08c6f2af22ac065917b047e152e00c9fea632907eeb",
+        "reachable": "53dfb74143477aaf363af459cd933b1068329f998bea24092d4278bfa5b86765",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenMessage",
         "stability": "stable"
       },
       "assertTuvrenModelResponse": {
         "kind": "value",
-        "reachable": "3202f29745fa20e67750d6cfc469ac52cbb2cdc91b3c1cfcfa149058a28bbea6",
+        "reachable": "5a8471f551bea0fd9149cb2bb04829c57260e20428b0db97301ef65538e1d2b3",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenModelResponse",
         "stability": "stable"
       },
       "isTuvrenMessage": {
         "kind": "value",
-        "reachable": "317e205c18b45b92d62692f58fa4a2f18baf193bf3a4150324707ca6250a0204",
+        "reachable": "9424590372e05941fe6ed05a471109f55a47ef868598a00a859f315159b4e2a1",
         "signature": "call (value: unknown): value is TuvrenMessage",
         "stability": "stable"
       },
       "isTuvrenModelResponse": {
         "kind": "value",
-        "reachable": "7e01886ac48ef216d7dfe420b706711d984a00680deb1d785944115f43ca6cd8",
+        "reachable": "522807865bc092f39f7ace5e52d56c32a3a6a7cad8fae2141962df5f6eca9e04",
         "signature": "call (value: unknown): value is TuvrenModelResponse",
         "stability": "stable"
       }
@@ -1239,7 +1239,7 @@
       },
       "ProviderStreamChunk": {
         "kind": "type",
-        "reachable": "f66d14ac5160ab70f6a28e0a5b540e3f258bf56c9b4955f2d1da0dd68a96ec4e",
+        "reachable": "5b0a5e3d64b2d1a9937a46e18316e45909052c1139bff1d7ad2907d70a6a0e35",
         "signature": "export type ProviderStreamChunk = { type: \"text_delta\"; text: string; } | { type: \"reasoning_delta\"; text: string; signature?: string; } | { type: \"reasoning_done\"; } | { type: \"structured_delta\"; delta: string; } | { type: \"structured_done\"; data: unknown; name?: string; } | { type: \"tool_call_start\"; providerCallId: string; name: string; } | { type: \"tool_call_args_delta\"; providerCallId: string; delta: string; } | { type: \"tool_call_done\"; providerCallId: string; name: string; input: unknown; providerMetadata?: Record<string, unknown>; } | { type: \"provider_tool_result\"; providerCallId: string; name: string; result: unknown; isError?: boolean; providerMetadata?: Record<string, unknown>; } | { type: \"finish\"; finishReason: \"stop\" | \"tool_call\" | \"length\" | \"error\" | \"content_filter\"; usage?: ProviderUsage; providerMetadata?: Record<string, unknown>; } | { type: \"error\"; error: unknown; };",
         "stability": "stable"
       },
@@ -1251,49 +1251,49 @@
       },
       "StructuredOutputRequest": {
         "kind": "type",
-        "reachable": "900d1e57d0d75942663c8051cfd8963bcaeda1b8a13f9a20e336c62fa4fd6be3",
+        "reachable": "5353b676ec22c60b4f7b95681d3c2f1efd4428b0127c7c82724ca0467b0991fb",
         "signature": "export interface StructuredOutputRequest { name?: string; schema: TuvrenJsonSchema; strict?: boolean; }",
         "stability": "stable"
       },
       "TuvrenModelResponse": {
         "kind": "type",
-        "reachable": "01a80805fda75b39f56f2589aaff98df9ad5ccb14e17852d97e74ed1e7c90383",
+        "reachable": "61d3f6b58ee0bef027a3f16ec310e944b5ca84131bc260728d82ec1055296ca7",
         "signature": "export interface TuvrenModelResponse { finishReason: \"stop\" | \"tool_call\" | \"length\" | \"error\" | \"content_filter\"; parts: ContentPart[]; providerMetadata?: Record<string, unknown>; providerToolResults?: ProviderNativeInvocationRecord[]; usage?: ProviderUsage; }",
         "stability": "stable"
       },
       "TuvrenPrompt": {
         "kind": "type",
-        "reachable": "7d1d5e4449540c5b3ad2c0ee001a97ab176122d82a3bbc18005d3653259df61d",
+        "reachable": "746607591f280eda823334cde738c738229b163ec8f56a1ac9775a4f1eae2222",
         "signature": "export interface TuvrenPrompt { config?: TuvrenModelConfig; messages: TuvrenMessage[]; providerContinuity?: Record<string, unknown>; providerMediatedTools?: ProviderMediatedToolConfig[]; providerNativeTools?: ProviderNativeToolDeclaration[]; responseFormat?: StructuredOutputRequest; signal?: AbortSignal; tools?: RenderedToolDefinition[]; }",
         "stability": "stable"
       },
       "TuvrenProvider": {
         "kind": "type",
-        "reachable": "b028d47d041f5cd26fcfa141d72f9952b6ce925aa4d8d39a18546eafa10e7fc3",
+        "reachable": "cb33a51334c75e89d044ff5b0e5965e23e1c8f9b80544b494732314538cb4bc4",
         "signature": "export interface TuvrenProvider { generate(prompt: TuvrenPrompt): Promise<TuvrenModelResponse>; readonly id: string; stream(prompt: TuvrenPrompt): AsyncIterable<ProviderStreamChunk>; }",
         "stability": "stable"
       },
       "assertProviderStreamChunk": {
         "kind": "value",
-        "reachable": "43b763f7116edcc61262fcca9c7bc6b1b7c900841f5edf0b9701fde17e1cba24",
+        "reachable": "03272bea12e632a40d624d2d572cd449609654563456f01e4a3d0118b308d0e3",
         "signature": "call (value: unknown, label?: string): asserts value is ProviderStreamChunk",
         "stability": "stable"
       },
       "assertTuvrenModelResponse": {
         "kind": "value",
-        "reachable": "3202f29745fa20e67750d6cfc469ac52cbb2cdc91b3c1cfcfa149058a28bbea6",
+        "reachable": "5a8471f551bea0fd9149cb2bb04829c57260e20428b0db97301ef65538e1d2b3",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenModelResponse",
         "stability": "stable"
       },
       "isProviderStreamChunk": {
         "kind": "value",
-        "reachable": "ba92f1eeef731e882fcfa58d8537818b68b112cac9f0b3ab252356ee2e5a369a",
+        "reachable": "b0e05cd6c5546a79c819feb8e97862cc8a580504717968b677a7660a1cbf059d",
         "signature": "call (value: unknown): value is ProviderStreamChunk",
         "stability": "stable"
       },
       "isTuvrenModelResponse": {
         "kind": "value",
-        "reachable": "7e01886ac48ef216d7dfe420b706711d984a00680deb1d785944115f43ca6cd8",
+        "reachable": "522807865bc092f39f7ace5e52d56c32a3a6a7cad8fae2141962df5f6eca9e04",
         "signature": "call (value: unknown): value is TuvrenModelResponse",
         "stability": "stable"
       }
@@ -1307,13 +1307,13 @@
       },
       "RunnerExecutionContext": {
         "kind": "type",
-        "reachable": "39411a19ff81e939d7df116e9f7ce4b98e866c5cdaf5c0dbe1b2af7b7050faae",
+        "reachable": "1ceb044f6015f806d5f578a15ece649837378fe0a39e52dcd7a0b45198f84518",
         "signature": "export interface RunnerExecutionContext { branchId: string; config: Readonly<AgentConfig>; handoff: RunnerHandoffPort; iterationCount: number; manifest: Readonly<ContextManifest>; messages: readonly TuvrenMessage[]; runtime: RunnerRuntimePort; schemaId: string; signal?: AbortSignal; threadId: string; toolRegistry: Readonly<ToolRegistry>; turnId: string; }",
         "stability": "stable"
       },
       "RunnerExecutionResult": {
         "kind": "type",
-        "reachable": "8f31417f14a4f06e825a4a31f710d8b26a3ec28861b03fdd4c68f0ef64867c26",
+        "reachable": "036f8d5e6a44cbe03ebf8e55c9140bf57eebf0c71dbb20b98b65281592795642",
         "signature": "export interface RunnerExecutionResult { assistantEventReconciliation?: RunnerAssistantEventReconciliation; messages?: TuvrenMessage[]; partial?: boolean; resolution: RuntimeResolution; stateUpdates?: RunnerExtensionStateUpdate[]; toolExecutionMode?: RunnerToolExecutionMode; }",
         "stability": "stable"
       },
@@ -1325,25 +1325,25 @@
       },
       "RunnerHandoffPort": {
         "kind": "type",
-        "reachable": "c5f8cb9a65b406ba2743f42f702dc6ced018f58d307f20dfee55eb96273728e2",
+        "reachable": "ea2b6df71bc2d530b2c923b2cc65d2c23444711cf97b0cd2ce7a57a77685fd90",
         "signature": "export interface RunnerHandoffPort { createContextPlan(input: { builder?: HandoffContextBuilder; mode?: HandoffContextMode; payload?: unknown; reason: string; targetAgent: string; }): HandoffContextPlan; }",
         "stability": "stable"
       },
       "RunnerRegistry": {
         "kind": "type",
-        "reachable": "25386c55851c1d7aa551239920cda6c93f672d74bfa26092e717069eadfdaecc",
+        "reachable": "e64aa7c9c16efc285d6f585d46bfdf06f045cd1f105c3f0bf2bce49ba3dad51d",
         "signature": "export interface RunnerRegistry { list(): Array<RuntimeRunner | RuntimeRunnerFactory>; register(runner: RuntimeRunner | RuntimeRunnerFactory): void; resolve(runnerId: string): RuntimeRunner | RuntimeRunnerFactory | undefined; }",
         "stability": "stable"
       },
       "RunnerResumeContext": {
         "kind": "type",
-        "reachable": "214903fa10a6ca67d1a0c20998e51e3cbd33dd88f0094262c46bf8dd92100e14",
+        "reachable": "7d769316f06eb6a9d7e9cdfa9746749420fc5e51ee01bee4ea58b32387a8c28b",
         "signature": "export interface RunnerResumeContext extends RunnerExecutionContext { approval: ApprovalResponse; resumedFrom?: HashString; }",
         "stability": "stable"
       },
       "RunnerRuntimePort": {
         "kind": "type",
-        "reachable": "02c395f4ae48bdb6ca8438d4ee7dda9040ee53c721c0a44a0f10ff2154e20112",
+        "reachable": "1cf026a3ca1ddbbae26665d53422d0251ca47f03ac360721159d3026500b8aeb",
         "signature": "export interface RunnerRuntimePort { emit(event: TuvrenStreamEvent): Promise<void> | void; now(): EpochMs; }",
         "stability": "stable"
       },
@@ -1355,49 +1355,49 @@
       },
       "RuntimeRunner": {
         "kind": "type",
-        "reachable": "0f433c317954d7b2145d35aaeab50d328715da862da48c2000d1436b003fbfae",
+        "reachable": "69062ac37ea4123079617986388132ac4c636dfd1a05afc68e1347fdff75b8dd",
         "signature": "export interface RuntimeRunner { execute(context: RunnerExecutionContext): Promise<RunnerExecutionResult>; readonly id: string; resume?(context: RunnerResumeContext): Promise<RunnerExecutionResult>; }",
         "stability": "stable"
       },
       "RuntimeRunnerFactory": {
         "kind": "type",
-        "reachable": "d3d655dfd792dc7e78347837f2bb5dbc5ff5783a7aea93210cb8057f220bb215",
+        "reachable": "90d6ee91c848183fc97acc57e8648b79fb8b21b25ea7a007b81088bcfc871fdb",
         "signature": "export interface RuntimeRunnerFactory { create(): RuntimeRunner; readonly id: string; }",
         "stability": "stable"
       },
       "assertRunnerExecutionResult": {
         "kind": "value",
-        "reachable": "f1e113b61ad3c1dde950f795f451e95645c23298defa3e3ce81ba5cf2340dff6",
+        "reachable": "49f3be88a18d31df028eaf16f35a8fc20b73b93662e9eccd3e261c3624880f1b",
         "signature": "call (value: unknown, label?: string): asserts value is RunnerExecutionResult",
         "stability": "stable"
       },
       "assertRunnerHandoffContextPlan": {
         "kind": "value",
-        "reachable": "05d6efdcca97c594a381ed2458fbebf826e86e827647db1d2be515737f275cb6",
+        "reachable": "df38707a9a3eb7faf201fd69171f95294bf67d1b366f47619cc81fde113a6eb1",
         "signature": "call (value: unknown, label?: string): asserts value is HandoffContextPlan",
         "stability": "stable"
       },
       "assertRunnerHandoffSourceContext": {
         "kind": "value",
-        "reachable": "a73d6a4cbd69280c92869167ea35fbce1ddf96910e1de118b5a1573c0a7e708b",
+        "reachable": "94ee399ef5f64a890c76c15423a1ff77b3a8f957fcab85ebffbe1f88801f5ff2",
         "signature": "call (value: unknown, label?: string): asserts value is HandoffSourceContext",
         "stability": "stable"
       },
       "assertRunnerRuntimeResolution": {
         "kind": "value",
-        "reachable": "139323a8608eb2ee680087343c4947cc794597e20818c78cf92419d4016683cb",
+        "reachable": "cf183a15c22deac6799b95137e5289e83b17c7b914d86af3fd80b4c7b198f060",
         "signature": "call (value: unknown, label?: string): asserts value is RuntimeResolution",
         "stability": "stable"
       },
       "assertRuntimeRunner": {
         "kind": "value",
-        "reachable": "259249d7bdef0cb5113bc429c6e1e6e03b8201b93f6e0e1966234ef2f28121dd",
+        "reachable": "b12c1f0430037898f1baff68a2a53dc8808aa814762264995ed651c599629e16",
         "signature": "call (value: unknown, label?: string): asserts value is RuntimeRunner",
         "stability": "stable"
       },
       "isRuntimeRunner": {
         "kind": "value",
-        "reachable": "3b5feec5b47f68607a64f7d6570ee63d180aa86f6817672dcd3d7171e8afd4ff",
+        "reachable": "5887b155e5a4534d9994c813bff0ba26fc93add0b55e842a6f74c435b8d5b10f",
         "signature": "call (value: unknown): value is RuntimeRunner",
         "stability": "stable"
       }
@@ -1479,7 +1479,7 @@
     "@tuvren/core/telemetry": {
       "NoopTelemetrySink": {
         "kind": "value",
-        "reachable": "a26d2375c3bffa33812c40c9b8ece5dae8ed64a93791641dabcdfb524e3f2ab3",
+        "reachable": "52dc78cad475def962f8f6437792f0584333d692a270818f7ddee58d11aa2adf",
         "signature": "event: (event: TelemetryEvent) => void; span: (span: TelemetrySpan) => void",
         "stability": "stable"
       },
@@ -1497,13 +1497,13 @@
       },
       "TelemetryDestination": {
         "kind": "type",
-        "reachable": "444545d7f71ba3483b8f8e5dafa2b0edfefb54e3dee306f82b2b2bd77f5ff58d",
+        "reachable": "18fe46e2d53842949e146aebe341b646b2a4f1f712d2309a3a9a6da7c5606b55",
         "signature": "export interface TelemetryDestination { buffering?: TelemetryBufferingPolicy; deliver(batch: ReadonlyArray<TelemetryEvent | TelemetrySpan>): void; onOperationalSignal?(signal: TelemetryOperationalSignal): void; }",
         "stability": "stable"
       },
       "TelemetryEvent": {
         "kind": "type",
-        "reachable": "d8168cc1ca94150fd0b2ad438853f6971165ac3bea37354fef3ef9e7bdd2b4cd",
+        "reachable": "acc2e835841648149daa5e585fe02e7604b46bd7357904a7f822e65767723cfc",
         "signature": "export interface TelemetryEvent { atMs: EpochMs; attributes: Record<string, TelemetryAttributeValue>; kind: TelemetryEventKind; lineage: TelemetryLineage; }",
         "stability": "stable"
       },
@@ -1515,13 +1515,13 @@
       },
       "TelemetryLineage": {
         "kind": "type",
-        "reachable": "db81ad2818ba6e9020019919198f39d176397d8b70f7991d5a9b0efb84039a5b",
+        "reachable": "4bf3765833ec2ef51ce0d6c4fe349131cb5d3243227c66557d58c33dcaa2eeab",
         "signature": "export interface TelemetryLineage { branchId: string; runId?: string; scope: string; threadId: string; turnId: string; turnNodeHash?: HashString; }",
         "stability": "stable"
       },
       "TelemetryOperationalSignal": {
         "kind": "type",
-        "reachable": "d0f39232d22537c49b8d694fd7de6e796163b4879f79c2192a91b4345910a80d",
+        "reachable": "f8352f40b602fa327fd77332f5cf6cd0c99c8b1442b192aecdeed45b51c63191",
         "signature": "export interface TelemetryOperationalSignal { error?: TelemetrySpanError; kind: TelemetryOperationalSignalKind; }",
         "stability": "stable"
       },
@@ -1533,25 +1533,25 @@
       },
       "TelemetryRoute": {
         "kind": "type",
-        "reachable": "7e64de88132bd39169d2676bb22e2f650bd872c4009e796c6d244aec613acd3d",
+        "reachable": "22d14da0001cc332e292eeebe8a572f389ca6e8a3e00fa0271bc6d23e37435f8",
         "signature": "export interface TelemetryRoute { destination?: TelemetryDestination; sink?: TuvrenTelemetrySink; }",
         "stability": "stable"
       },
       "TelemetryRouting": {
         "kind": "type",
-        "reachable": "d2b97dbbd52802953b9227cf26343962db190db06b149b1d433bddf9cfe36228",
+        "reachable": "8fa0aa6a20196da150c1e67a82fc8b827eafc1358b23ac587e0edb10145fb04d",
         "signature": "export type TelemetryRouting = TelemetryDestination | TelemetryRoute | TuvrenTelemetrySink;",
         "stability": "stable"
       },
       "TelemetrySpan": {
         "kind": "type",
-        "reachable": "3843451135256cc025315572d1cfc5be8905c90c3704a079a5e1455bef85354a",
+        "reachable": "ee453715bac2fddf6c933268d1d97dbc5b27fb8ba73439faacead57c0b5bf112",
         "signature": "export interface TelemetrySpan { attributes: Record<string, TelemetryAttributeValue>; endMs: EpochMs; error?: TelemetrySpanError; kind: TelemetrySpanKind; lineage: TelemetryLineage; name: string; startMs: EpochMs; status: \"error\" | \"ok\"; }",
         "stability": "stable"
       },
       "TelemetrySpanError": {
         "kind": "type",
-        "reachable": "cac9d8fddbe8fc346167f24d5804e6968b6ad984f01ff6d0713ed53e4d7f6ef3",
+        "reachable": "38e8e0543269a3effd5cdc1f93e31aa300eb4128d1058f1ad202bdaf18eb2c4e",
         "signature": "export interface TelemetrySpanError { code: TuvrenErrorCode; message: string; }",
         "stability": "stable"
       },
@@ -1563,7 +1563,7 @@
       },
       "TuvrenTelemetrySink": {
         "kind": "type",
-        "reachable": "ff54a735b4a7e2c8509fc9367848cad8043e541920a8bc64354bbaa9b620d079",
+        "reachable": "f6e2abf25c6ffe5c8da72b9c1700cea08be9ddaebc758d11ac4562390dd6cc1e",
         "signature": "export interface TuvrenTelemetrySink { event(event: TelemetryEvent): void; span(span: TelemetrySpan): void; }",
         "stability": "stable"
       }
@@ -1571,61 +1571,61 @@
     "@tuvren/core/tools": {
       "ApprovalDecision": {
         "kind": "type",
-        "reachable": "e0ec32a6723e85b3ec55f659309505475cd92df6a6903d1ccb85598343ca0836",
+        "reachable": "5add03685d544daa2aa5f08c659b1c719abbf03b023b1b8678cd20f23a7e0441",
         "signature": "export interface ApprovalDecision { callId: string; editedInput?: unknown; message?: string; type: ApprovalDecisionType; }",
         "stability": "stable"
       },
       "ApprovalPolicy": {
         "kind": "type",
-        "reachable": "300be2fbac9767ef311a6ddbfb6209d4fabcc872a7c98d110c57f97025bbab04",
+        "reachable": "f45958fd8b45fe24a4cf5f323f52b1bd024e78150c98eb38e3105b6c99ef8303",
         "signature": "export type ApprovalPolicy = boolean | ((input: unknown, context: ToolExecutionContext) => boolean | Promise<boolean>);",
         "stability": "stable"
       },
       "ApprovalRequest": {
         "kind": "type",
-        "reachable": "00ebe64138b4789b1fcf16764c816ae30d7bd04228666e4cd50d1dfdea3d5665",
+        "reachable": "8877d76b37c049e38cdfe87d0fc05e2cee0f27560b39cd42486776041496783a",
         "signature": "export interface ApprovalRequest { completedResults: ToolResultPart[]; toolCalls: PendingToolCall[]; }",
         "stability": "stable"
       },
       "ApprovalResponse": {
         "kind": "type",
-        "reachable": "5f6df245667f5a2f7b91bfbed0d38d1413796c84afe9b7df9609c44c6d589200",
+        "reachable": "7736cad4b78c166cabb9a613bbbfb700b2d7aa59207e90c2e5c087ec2c0a479c",
         "signature": "export interface ApprovalResponse { decisions: ApprovalDecision[]; }",
         "stability": "stable"
       },
       "AroundToolContext": {
         "kind": "type",
-        "reachable": "62ffb1f73870f094dc77cf165fb9bb26fde7e70be6a716bf301e5bc718df3e18",
+        "reachable": "8fa1b9849341dc0063d74e82ab88d599b7f2491cedebeb3f27285118f0ac4fdb",
         "signature": "export interface AroundToolContext extends ExtensionContext { approvalDecision?: ApprovalDecision; callId: string; forward(event: TuvrenStreamEvent, source: EventSource): void; input: unknown; tool: TuvrenToolDefinition; toolCall: ToolCallPart; }",
         "stability": "stable"
       },
       "AroundToolHandler": {
         "kind": "type",
-        "reachable": "378d56f3791ca616c6ae7bd702727a05d7866cd5e9b412f39e7a4a2e2ce4e1ef",
+        "reachable": "e619f4e11bd04b2321a17479ff50ce1341e24ba319ebe2ea0d289bdb7dbe3f56",
         "signature": "export type AroundToolHandler = (context: AroundToolContext, next: (context?: AroundToolContext) => Promise<ToolResultPart>) => Promise<AroundToolResult> | AroundToolResult;",
         "stability": "stable"
       },
       "AroundToolResult": {
         "kind": "type",
-        "reachable": "9c11cfa8ffd4f39b4f66943d956309e9d1646c81ffe72db3eb0a43c520539d65",
+        "reachable": "939af8b9f318751ac2f47c41315008d9ceaf7d8e3b773212c60b162013783f2a",
         "signature": "export type AroundToolResult = ToolResultPart | { result: ToolResultPart; state?: Record<string, unknown>; } | { verdict: \"pause\"; approval: ApprovalRequest; state?: Record<string, unknown>; };",
         "stability": "stable"
       },
       "AroundToolSpec": {
         "kind": "type",
-        "reachable": "18705d686da63095206ca3d977abb367c6644c67e1b92741b4c562177b711395",
+        "reachable": "a7ea37dfb9c646d8de6cd28226b0d853e16df923c2642616aae592270af848c1",
         "signature": "export type AroundToolSpec = AroundToolHandler | { tools: string[]; handler: AroundToolHandler; };",
         "stability": "stable"
       },
       "CustomSchema": {
         "kind": "type",
-        "reachable": "d377ed17adb366052fae54f25dbe3c32c2fbaeae1c634870e1094de7a17d5671",
+        "reachable": "dc3d2d79589d38bb4f84c5064a2d394294fb3f98878c1bf7ffe1b2e36f1faedf",
         "signature": "export interface CustomSchema { toJSONSchema(): TuvrenJsonSchema; validate(input: unknown): ValidationResult; }",
         "stability": "stable"
       },
       "ExecuteFunction": {
         "kind": "type",
-        "reachable": "3bea395ef505c91d3b8a75a8b8f88a4cad0ac9bdaf18a126b0c954ae2795b3ee",
+        "reachable": "a71d140b368607242d717248433ef781e1ac686e2eb3527cd0bff556b4453224",
         "signature": "export type ExecuteFunction = (input: unknown, context: ToolExecutionContext) => Promise<unknown> | unknown;",
         "stability": "stable"
       },
@@ -1637,7 +1637,7 @@
       },
       "RenderedToolDefinition": {
         "kind": "type",
-        "reachable": "60874bfaa14348cc9fa87e291194326af297aa32f5ce93c8031c53db0a7986d7",
+        "reachable": "78e9cd3128f908e0f6fd692259e4721ff4d2b6043d370aabd2d506c07b2dc96c",
         "signature": "export interface RenderedToolDefinition { description: string; inputSchema: TuvrenJsonSchema; name: string; }",
         "stability": "stable"
       },
@@ -1649,25 +1649,25 @@
       },
       "ToolDispatchContext": {
         "kind": "type",
-        "reachable": "867ecaf98ff77578db6f9876213d2215365809e86ed5b384cf597a6ddfc781f0",
+        "reachable": "76875210288fe611f17bb2ea2f34f65f16917944c1e7a5ac2b70eebbabffbba8",
         "signature": "export interface ToolDispatchContext { branchId: string; iterationCount: number; runId: string; stageResult(result: ToolResultPart): Promise<void>; turnId: string; }",
         "stability": "stable"
       },
       "ToolExecutionContext": {
         "kind": "type",
-        "reachable": "933083e1ff8b298ff05bf46e14ddca100332c96fdd406bc0318168f7b47c93ec",
+        "reachable": "1a2831f7e58003ee9dab983259f1e8aea671dc5591243f8402baac675e7662c9",
         "signature": "export interface ToolExecutionContext { callId: string; emit?: (event: { name: string; data: unknown; }) => void; forward?: (event: TuvrenStreamEvent, source: EventSource) => void; idempotencyKey?: string; metadata?: Record<string, unknown>; name: string; signal?: AbortSignal; }",
         "stability": "stable"
       },
       "ToolExecutionResult": {
         "kind": "type",
-        "reachable": "2399aaa237653b61b57241121a8118c38d46bfcb43f1ee6cde132b9534784509",
+        "reachable": "9bb543da061a33f8a1b908ecd1e2ed3e452159698cad557732d4976b18d64450",
         "signature": "export type ToolExecutionResult = TuvrenToolResultBatch;",
         "stability": "stable"
       },
       "ToolRegistry": {
         "kind": "type",
-        "reachable": "fa9bfc0a8f91a5e18cfc6b5e38922c26faf50c42abc961b1a48ed9134f27dc7d",
+        "reachable": "20d9ef0b1bef6261bf9135f45eb6b2ec51882269be1113786e18ae2b9258589b",
         "signature": "export interface ToolRegistry { get(name: string): TuvrenToolDefinition | undefined; has(name: string): boolean; list(): TuvrenToolDefinition[]; register(tool: TuvrenToolDefinition): void; toDefinitions(): RenderedToolDefinition[]; }",
         "stability": "stable"
       },
@@ -1679,19 +1679,19 @@
       },
       "TuvrenJsonSchema": {
         "kind": "type",
-        "reachable": "11136d2f5f4d72657af164782ff6427fb188c089e24eb6b4e10c1c58f74042c7",
+        "reachable": "66e86826cf2472e471ab0db8f139edf16414d4b270606e0b2ca913c13c4d5113",
         "signature": "export type TuvrenJsonSchema = { [key: string]: TuvrenJsonValue; } | boolean;",
         "stability": "stable"
       },
       "TuvrenToolDefinition": {
         "kind": "type",
-        "reachable": "88270e38740a0dd43b8db583cc3ddfac7e5e2cce35dd48198bec77fb4d658364",
+        "reachable": "3b3e0070db3da56cc6d9fea004ae71934e0393347e76b901d4576d19b88bfbe8",
         "signature": "export interface TuvrenToolDefinition { approval?: ApprovalPolicy; description: string; execute: ExecuteFunction; idempotent?: boolean; inputSchema: TuvrenJsonSchema | CustomSchema; maxRetries?: number; metadata?: Record<string, unknown>; name: string; nonRetryable?: boolean; outputSchema?: TuvrenJsonSchema | CustomSchema; requiredCredentialScopes?: readonly string[]; requiredResidency?: string; requiresUserPresence?: boolean; riskClass?: \"low\" | \"medium\" | \"high\"; timeout?: number; }",
         "stability": "stable"
       },
       "TuvrenToolResultBatch": {
         "kind": "type",
-        "reachable": "0e8bf1fbed480e0fd8777fd5da4e35cfa4ab6b03e3e77b4a2a7b6912db48649b",
+        "reachable": "ad9fd7d5226bc1360159783faa805106dfd9ac67bfd97e14dcfb32265b6c9e2a",
         "signature": "export type TuvrenToolResultBatch = { approval: undefined; results: ToolResultPart[]; state?: Record<string, unknown>; } | { approval: ApprovalRequest; results: ToolResultPart[]; state?: Record<string, unknown>; };",
         "stability": "stable"
       },
@@ -1703,55 +1703,55 @@
       },
       "ValidationResult": {
         "kind": "type",
-        "reachable": "d65a9f817241ebc5c2b5de56923d9c3125a531d27ec4f806b49f56dbba70b575",
+        "reachable": "2f9b0a2c7169383101f99fe9fce47e0cabe3f1255eeeb4c9da66a805e5965667",
         "signature": "export type ValidationResult = { valid: true; value: unknown; } | { valid: false; error: ValidationErrorPayload; };",
         "stability": "stable"
       },
       "assertApprovalRequest": {
         "kind": "value",
-        "reachable": "9690a015b67ffc2d75ebb08e051e7484abdb71d4eaa9241ebc074d2ec64a59ef",
+        "reachable": "fbbbbf5667c128bb485dcae4bcb3cf9c814ac384fc4c014b05a5392f0ed2d7f4",
         "signature": "call (value: unknown, label?: string): asserts value is ApprovalRequest",
         "stability": "stable"
       },
       "assertApprovalResponse": {
         "kind": "value",
-        "reachable": "4d4cf065ec6a63cadd3d3bf4d584c67bcd38000c0f73b4ea2aa64499ac5a7a1f",
+        "reachable": "458d917521df30567cd51d584a4d2660b4048ab956db77313a40e92762a0b53d",
         "signature": "call (value: unknown, label?: string): asserts value is ApprovalResponse",
         "stability": "stable"
       },
       "assertApprovalResponseForRequest": {
         "kind": "value",
-        "reachable": "5aa765065ac17424fb7fe6c6506c18ec65d5470b4fc72ea5839a37f1b8ec7c10",
+        "reachable": "a25b95a1f85704e626a5f17c1996060187b4036fbfe86d0f713dea9ea5082449",
         "signature": "call (value: unknown, request: ApprovalRequest, label?: string): asserts value is ApprovalResponse",
         "stability": "stable"
       },
       "assertTuvrenToolDefinition": {
         "kind": "value",
-        "reachable": "ac8ef59f2b86e2a07d7a88e9a53e1c7c29304c9e41d92d7387b2ef39b84f5611",
+        "reachable": "8f45b38636909482c1c92cef8b6e465f6f058f80c92f8e987c0aec9a75a68de4",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenToolDefinition",
         "stability": "stable"
       },
       "isApprovalRequest": {
         "kind": "value",
-        "reachable": "ed7d16376309aa238b572f750b99811151da4e6eb5aa8c10b6228a141ac472b8",
+        "reachable": "b2785810c8fc98ed589d94b4a5d08d9760d918939f709cdcede9d3eb256ec9c0",
         "signature": "call (value: unknown): value is ApprovalRequest",
         "stability": "stable"
       },
       "isApprovalResponse": {
         "kind": "value",
-        "reachable": "9a43cdca7fc0f5eb0e007907ae814e00474d710a6e0a781f18592efcf3e8b7e2",
+        "reachable": "39c974678c46d8077185a38b3d3fa93b79f0c4265db74a0c71724308b7ad9847",
         "signature": "call (value: unknown): value is ApprovalResponse",
         "stability": "stable"
       },
       "isApprovalResponseForRequest": {
         "kind": "value",
-        "reachable": "51066b345b60d5006cda0b377ef57f8721b797fa5963eabba1bea09f27a51011",
+        "reachable": "44e7d6ad3fb79c4b051f2cfe39acf2c7c27c38a10afc8a398c4de2e9f5f8d14b",
         "signature": "call (value: unknown, request: ApprovalRequest): value is ApprovalResponse",
         "stability": "stable"
       },
       "isTuvrenToolDefinition": {
         "kind": "value",
-        "reachable": "a3f4351c0cfdd144abbe53d401557c10303dadd72bdaf569f15a11a9a96a7704",
+        "reachable": "8199bacb2a6b844745e0041f30bbf6701376165df1b08ba3b489107f8c56e190",
         "signature": "call (value: unknown): value is TuvrenToolDefinition",
         "stability": "stable"
       }
@@ -1759,55 +1759,55 @@
     "@tuvren/sdk": {
       "AesGcmPayloadCodecOptions": {
         "kind": "type",
-        "reachable": "41afe09d85e529d0c43727eb8d4da368e91eb00c195830715857bf5ecc31f690",
+        "reachable": "dd0d20f30c211f36cc5a3dd894a1804ed65dfc56458ccf55d708c2278eee9fb0",
         "signature": "export interface AesGcmPayloadCodecOptions { keyring: PayloadKeyring; resolveKeyRef?: (context: PayloadCodecContext) => string; }",
         "stability": "stable"
       },
       "AgentConfig": {
         "kind": "type",
-        "reachable": "8343d82f1895b96f4be77fe80e412425fe73e9d311d75beffe5472f8f3db9dca",
+        "reachable": "b906ca05f6a0df642d88bb5a26a05701183448a885aa012eda277f6d51516997",
         "signature": "export interface AgentConfig { capabilityPolicyEngine?: CapabilityPolicyEngine; clientEndpointBoundary?: ClientEndpointBoundary; clientEndpoints?: AttachedClientEndpoint[]; contextPolicy?: ContextPolicy; extensions?: TuvrenExtension[]; loopPolicy?: LoopPolicy; maxIterations?: number; maxParallelToolCalls?: number; model?: string | TuvrenProvider; name: string; policyContextInputs?: CapabilityPolicyContextInputs; providerMediatedTools?: ProviderMediatedToolConfig[]; providerNativeTools?: ProviderNativeToolDeclaration[]; responseFormat?: StructuredOutputRequest; sandboxExecutors?: Map<string, { execute(input: unknown, context: ToolExecutionContext): Promise<unknown> | unknown; }>; sanitizeToolResult?: SanitizeToolResultHook; serverExecution?: ServerExecutionConfig; systemPrompt?: string; tools?: TuvrenToolDefinition[]; }",
         "stability": "stable"
       },
       "ApprovalRequest": {
         "kind": "type",
-        "reachable": "00ebe64138b4789b1fcf16764c816ae30d7bd04228666e4cd50d1dfdea3d5665",
+        "reachable": "8877d76b37c049e38cdfe87d0fc05e2cee0f27560b39cd42486776041496783a",
         "signature": "export interface ApprovalRequest { completedResults: ToolResultPart[]; toolCalls: PendingToolCall[]; }",
         "stability": "stable"
       },
       "ApprovalResponse": {
         "kind": "type",
-        "reachable": "5f6df245667f5a2f7b91bfbed0d38d1413796c84afe9b7df9609c44c6d589200",
+        "reachable": "7736cad4b78c166cabb9a613bbbfb700b2d7aa59207e90c2e5c087ec2c0a479c",
         "signature": "export interface ApprovalResponse { decisions: ApprovalDecision[]; }",
         "stability": "stable"
       },
       "ContentPart": {
         "kind": "type",
-        "reachable": "f6a0fd5b822bf75a9e68f0b847a1db7e44e3e8285a11f623fbb7863978a54ae0",
+        "reachable": "fba761d1fc742bb767908447cbf4a1ce3da270dec1660f360725f79e56cf78ce",
         "signature": "export type ContentPart = TextPart | ReasoningPart | ToolCallPart | ToolResultPart | FilePart | StructuredPart;",
         "stability": "stable"
       },
       "ContextManifest": {
         "kind": "type",
-        "reachable": "1dc5b9ad9dcec24a1d24b0a95e5f352f65836f06ca37391944d434db6a766f92",
+        "reachable": "d578af454425c91d609aa1c2e313bb45ac76fac255d9fb2108123b77eb75ba01",
         "signature": "export interface ContextManifest { byRole: ContextManifestCounters; extensions: Record<string, unknown>; lastAssistantMessageIndex: number; lastUserMessageIndex: number; messageCount: number; tokenEstimate: number; toolCalls: ContextManifestNameCounters; toolResults: ContextManifestNameCounters; turnBoundaries: number[]; }",
         "stability": "stable"
       },
       "CreateTuvrenOptions": {
         "kind": "type",
-        "reachable": "6ac22f3ab0bdfc2a29ffed843283d55f70fc4dbebfc2effd1a25d4d6670f6f23",
+        "reachable": "b7fbd9107d3015e3d2f89535a1dc6f68bc16979027f574bbaa0a1f4a1bff3af6",
         "signature": "export interface CreateTuvrenOptions { backend: RuntimeBackend; bounds?: ExecutionBounds; extensions?: TuvrenExtension[]; kernel?: RuntimeKernel; payloadCodec?: PayloadCodec; provider?: TuvrenProvider; runner: RuntimeRunnerFactory; runtimeOptions?: Omit<RuntimeCoreOptions, \"defaultRunnerId\" | \"runnerRegistry\" | \"kernel\">; telemetry?: TelemetryRouting; tools?: Array<McpToolSource | TuvrenToolDefinition>; }",
         "stability": "stable"
       },
       "CustomEvent": {
         "kind": "type",
-        "reachable": "f85a25e85cf79434650dec15bed276714c5b4d7ae5876fdcf5657bb8884d61de",
+        "reachable": "526f596f2ac9b1f36fa238af00a3817c9b92c24e7db3fa8b1dfdcda2a90eddfd",
         "signature": "export interface CustomEvent { data: unknown; name: string; source?: EventSource; timestamp: EpochMs; type: \"custom\"; }",
         "stability": "stable"
       },
       "DEFAULT_SCOPE": {
         "kind": "value",
-        "reachable": "c3ddf16e3d93201d79101ce52c51c3fc258ae5d04b58cf934902e4c93d191fa5",
+        "reachable": "de5919e027d9e62e458d55bd69752f4f962fb6389744d0e19c43b5f1dcb104f5",
         "signature": "string",
         "stability": "stable"
       },
@@ -1825,7 +1825,7 @@
       },
       "ErrorEvent": {
         "kind": "type",
-        "reachable": "8c6b898ea0884bef75c72144d73211f4f3b50a4a45936c4f9e5c2943222b9ff0",
+        "reachable": "ebf4085b965b5cd1ba2516a923eec28608c760810d58afe06c22df78d9803ee7",
         "signature": "export interface ErrorEvent { error: TuvrenErrorProjection; fatal: boolean; source?: EventSource; timestamp: EpochMs; type: \"error\"; }",
         "stability": "stable"
       },
@@ -1837,13 +1837,13 @@
       },
       "ExecutionHandle": {
         "kind": "type",
-        "reachable": "41f9f09ab43296025a4386dd0d79db6d3a3097f691e916a54f465908fdfacab4",
+        "reachable": "82ab37d0ef3526b7dfbc5eb115e3ea304386580dae5f4c16da3f7759593f5568",
         "signature": "export interface ExecutionHandle { awaitResult(): Promise<ExecutionResult>; cancel(): void; events(): AsyncIterable<TuvrenStreamEvent>; resolveApproval(response: ApprovalResponse): ExecutionHandle; status(): ExecutionStatus; steer(signal: InputSignal): void; }",
         "stability": "stable"
       },
       "ExecutionStatus": {
         "kind": "type",
-        "reachable": "c850c0872c31c7db2641590878a7cf934da7767ca0fe142b07a5bec21c2c34e8",
+        "reachable": "7260c7cd26d6ba9b3d22b0211b45e5620bbf82c33c20994cf5cb18711f7212e8",
         "signature": "export interface ExecutionStatus { activeAgent?: string; approval?: ApprovalRequest; iterationCount: number; manifest?: ContextManifest; pauseReason?: string; phase: \"running\" | \"paused\" | \"completed\" | \"failed\"; }",
         "stability": "stable"
       },
@@ -1855,7 +1855,7 @@
       },
       "FlexibleSchema": {
         "kind": "type",
-        "reachable": "6d05fc0e34a93a4ef7f1f78a0cbd012a7f1bb3358aa0e9989fd844e18dbe9a67",
+        "reachable": "6780998e51226b23f67aeedc917f7a4ff6869296e84d4632b1660056482dc898",
         "signature": "export type FlexibleSchema<T = unknown> = Schema<T> | ZodSchema<T> | StandardSchema<T> | LazySchema<T> | TuvrenJsonSchema;",
         "stability": "stable"
       },
@@ -1867,85 +1867,85 @@
       },
       "IDENTITY_PAYLOAD_CODEC": {
         "kind": "value",
-        "reachable": "d4e2f76d262c4d732156663069a0c0f8595d54c35a9a654210f08152ed397232",
+        "reachable": "8b4124a15c218cf993aec8eb1ca738c506e74a55e234a7173643f34e6f600b66",
         "signature": "decrypt: (stored: Uint8Array, context: PayloadCodecContext) => Promise<PayloadDecryptResult>; encrypt: (plaintext: Uint8Array, context: PayloadCodecContext) => Promise<Uint8Array>; id: string",
         "stability": "stable"
       },
       "InputSignal": {
         "kind": "type",
-        "reachable": "b59be6f4760c8fff7fe98d9b4b619792a89f8315bf1e02fac0b8bfc3f61da228",
+        "reachable": "460ac4357c964c6c928d528d199d8e55f0c732de6f76534f49db66dcbbbb936f",
         "signature": "export interface InputSignal { admissionKey?: string; parts: NonEmptyArray<ContentPart>; }",
         "stability": "stable"
       },
       "IterationEndEvent": {
         "kind": "type",
-        "reachable": "218590a88b51e3368b07dd1f1c95fa1312bfc5cbc10dc3d4ecc72ad8e666fedf",
+        "reachable": "4d9f8f5516ab5d2e56c67eaa54c0c4972c1005359e6a6ee7d811ca3013d1c8a1",
         "signature": "export interface IterationEndEvent { iterationCount: number; source?: EventSource; timestamp: EpochMs; type: \"iteration.end\"; }",
         "stability": "stable"
       },
       "IterationStartEvent": {
         "kind": "type",
-        "reachable": "214a5b7d576d41be4221d00289b67d7689c9397549fb43927b8f419f402bb7dc",
+        "reachable": "b9cfc6a12704333c215770dfc482184677979a6180f591bd15c4a8500d3a236d",
         "signature": "export interface IterationStartEvent { iterationCount: number; source?: EventSource; timestamp: EpochMs; type: \"iteration.start\"; }",
         "stability": "stable"
       },
       "KernelRecord": {
         "kind": "type",
-        "reachable": "84eb465674f4b397adcb6618136d35ff184e316199d742c764c94d00f5e7a2a7",
+        "reachable": "3cdfb4ad877040cf30ee258310fd372af19388bafa13569697a036bd4a0c168d",
         "signature": "export type KernelRecord = null | boolean | string | number | Uint8Array | KernelArray | KernelObject;",
         "stability": "stable"
       },
       "LazySchema": {
         "kind": "type",
-        "reachable": "bcf8cb90a26add3327ee438a4ae1ff69d5c29130c06eaf9c9b8158c98724570e",
+        "reachable": "097c261ad1e278c0701698554976ef4454590f4d310791d9bdf097b3f7dc47ee",
         "signature": "export type LazySchema<T = unknown> = () => FlexibleSchema<T>;",
         "stability": "stable"
       },
       "LoopPolicy": {
         "kind": "type",
-        "reachable": "c6d21df3ca065a01cc03c2721784c8145df504cc48aba5555463290e94f559ba",
+        "reachable": "6262f902f4b36c3b772b23c1a53e78aa357ffcb83f09d56d45d13b3f391b3db3",
         "signature": "export interface LoopPolicy { evaluate(response: TuvrenModelResponse, manifest: ContextManifest, iterationCount: number): IterationDecision; }",
         "stability": "stable"
       },
       "McpToolSource": {
         "kind": "type",
-        "reachable": "eb85dc2758342dccb34131df9df8164a84c8686fbf638da5fced504d97dc7ce9",
+        "reachable": "65df9db0271ae06c7104bf723956931c87eae913483bf2fe53092654c42c4ca9",
         "signature": "export interface McpToolSource { close(): Promise<void>; refresh(): Promise<{ tools: TuvrenToolDefinition[]; }>; readonly serverName: string; readonly tools: TuvrenToolDefinition[]; }",
         "stability": "stable"
       },
       "MessageDoneEvent": {
         "kind": "type",
-        "reachable": "59b021fde9b56eeb6f4952b9b983ba967077cbc6c13a6a141c4459b0894b3581",
+        "reachable": "6c8d396adec632ab535b5cf23d7c3d1e42f68704ff71836471e0903553e1d4a8",
         "signature": "export interface MessageDoneEvent { finishReason: \"stop\" | \"tool_call\" | \"length\" | \"error\" | \"content_filter\"; messageId: string; source?: EventSource; timestamp: EpochMs; type: \"message.done\"; usage?: ProviderUsage; }",
         "stability": "stable"
       },
       "MessageStartEvent": {
         "kind": "type",
-        "reachable": "5f6334afde8c9ca13bba8ea448fba6230f6e8e4ecfbc0998c26a725966a65f78",
+        "reachable": "2dcbc262872b4edf6be87db76a900f8ce9adcf901cad6e7965a0a0d3340c8bd5",
         "signature": "export interface MessageStartEvent { messageId: string; role: \"assistant\"; source?: EventSource; timestamp: EpochMs; type: \"message.start\"; }",
         "stability": "stable"
       },
       "NoopTelemetrySink": {
         "kind": "value",
-        "reachable": "a26d2375c3bffa33812c40c9b8ece5dae8ed64a93791641dabcdfb524e3f2ab3",
+        "reachable": "52dc78cad475def962f8f6437792f0584333d692a270818f7ddee58d11aa2adf",
         "signature": "event: (event: TelemetryEvent) => void; span: (span: TelemetrySpan) => void",
         "stability": "stable"
       },
       "OrchestrationHandle": {
         "kind": "type",
-        "reachable": "65fa3b480dfec3f933bdc66edf34b3b59e542b3eac887e0bd88bcfab4fc3772a",
+        "reachable": "57fb67dd253c9d8831a7225890fa47365efcc0cdf958898cee78c3264f978fac",
         "signature": "export interface OrchestrationHandle extends ExecutionHandle { allEvents(): AsyncIterable<TuvrenStreamEvent>; awaitResult(): Promise<OrchestrationResult>; resolveApproval(response: ApprovalResponse): OrchestrationHandle; spawn(input: { agent: string; signal: InputSignal; }): OrchestrationHandle; }",
         "stability": "stable"
       },
       "OrchestrationRuntime": {
         "kind": "type",
-        "reachable": "d12ab5ccbf4a48a69d0b658542ae49f57b50407575bc5b5e02c593ce63c13165",
+        "reachable": "383abd9d01d2cc2c6fcc61752a69da6100abecd59259e52107ac1fdb6638a49d",
         "signature": "export interface OrchestrationRuntime { executeTurn(input: { agent: string; branchId: string; runnerId?: string; parentTurnId?: string | null; schemaId?: string; signal: InputSignal; threadId: string; tools?: TuvrenToolDefinition[]; }): OrchestrationHandle; }",
         "stability": "stable"
       },
       "PayloadCodec": {
         "kind": "type",
-        "reachable": "5d8f430aa5184f6a4350d82b054d0ee1dee7369a229718d2007b77e642a89e39",
+        "reachable": "615b4b158edf10159f761c80fd79dacc11625cddb34c3d6f22f2dd2a3f6d016f",
         "signature": "export interface PayloadCodec { decrypt(stored: Uint8Array, context: PayloadCodecContext): Promise<PayloadDecryptResult>; encrypt(plaintext: Uint8Array, context: PayloadCodecContext): Promise<Uint8Array>; readonly id: string; }",
         "stability": "stable"
       },
@@ -1975,7 +1975,7 @@
       },
       "ProviderStreamChunk": {
         "kind": "type",
-        "reachable": "f66d14ac5160ab70f6a28e0a5b540e3f258bf56c9b4955f2d1da0dd68a96ec4e",
+        "reachable": "5b0a5e3d64b2d1a9937a46e18316e45909052c1139bff1d7ad2907d70a6a0e35",
         "signature": "export type ProviderStreamChunk = { type: \"text_delta\"; text: string; } | { type: \"reasoning_delta\"; text: string; signature?: string; } | { type: \"reasoning_done\"; } | { type: \"structured_delta\"; delta: string; } | { type: \"structured_done\"; data: unknown; name?: string; } | { type: \"tool_call_start\"; providerCallId: string; name: string; } | { type: \"tool_call_args_delta\"; providerCallId: string; delta: string; } | { type: \"tool_call_done\"; providerCallId: string; name: string; input: unknown; providerMetadata?: Record<string, unknown>; } | { type: \"provider_tool_result\"; providerCallId: string; name: string; result: unknown; isError?: boolean; providerMetadata?: Record<string, unknown>; } | { type: \"finish\"; finishReason: \"stop\" | \"tool_call\" | \"length\" | \"error\" | \"content_filter\"; usage?: ProviderUsage; providerMetadata?: Record<string, unknown>; } | { type: \"error\"; error: unknown; };",
         "stability": "stable"
       },
@@ -1999,37 +1999,37 @@
       },
       "RuntimeBackend": {
         "kind": "type",
-        "reachable": "d4d57bf6c550c3afd849287f17c8c26f495832c7d0094ea2590fa57e4b87bb0b",
+        "reachable": "d3efc08a6d3a901c79b339e4832e9497417f7b0e71f8f330dc21b008e3a5dd89",
         "signature": "export interface RuntimeBackend { capabilities: () => BackendCapability; health: () => Promise<{ ok: true; } | { ok: false; reason: string; }>; purgeScope?: () => Promise<void>; reclaim?: (options?: ReclamationOptions) => Promise<ReclamationSummary>; transact: <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => Promise<T>; }",
         "stability": "stable"
       },
       "RuntimeKernel": {
         "kind": "type",
-        "reachable": "8272d921e478d76012b3c9a31598d51599afc21febd915872b06f1f26cad2a6e",
+        "reachable": "25e10849af6bcd0586910b7ffe72fb1796d2ca0575117e6379fbf351cf657828",
         "signature": "export interface RuntimeKernel { branch: { create: (branchId: string, threadId: string, fromTurnNodeHash: HashString) => Promise<BranchRecord>; get: (branchId: string) => Promise<BranchRecord | null>; setHead: (branchId: string, turnNodeHash: HashString) => Promise<SetHeadResult>; list: (threadId: string) => Promise<BranchHeadListEntry[]>; }; maintenance: { reclaim: (options?: ReclamationOptions) => Promise<ReclamationSummary>; }; node: { get: (hash: HashString) => Promise<TurnNode | null>; walkBack: (fromHash: HashString) => AsyncIterable<TurnNode>; }; run: { create: (runId: string, turnId: string, branchId: string, schemaId: string, startTurnNodeHash: HashString, steps: StepDeclaration[]) => Promise<RunRecord>; beginStep: (runId: string, stepId: string) => Promise<StepContext>; completeStep: (runId: string, stepId: string, eventHash?: HashString, observeResults?: ObserveResult[], treeHash?: HashString) => Promise<RunStepCompletion>; complete: (runId: string, status: RunCompletionStatus, eventHash?: HashString) => Promise<{ turnNodeHash?: HashString; }>; recover: (runId: string) => Promise<RecoveryState>; }; schema: { register: (schema: TurnTreeSchema) => Promise<string>; get: (schemaId: string) => Promise<TurnTreeSchema | null>; }; staging: { stage: (runId: string, blob: Uint8Array, taskId: string, objectType: string, status: StagedResultStatus, interruptPayload?: KernelRecord) => Promise<{ objectHash: HashString; stagedResult: StagedResult; }>; current: (runId: string) => Promise<StagedResult[]>; }; store: { put: (blob: Uint8Array, mediaType?: string) => Promise<HashString>; get: (hash: HashString) => Promise<Uint8Array | null>; has: (hash: HashString) => Promise<boolean>; }; thread: { create: (threadId: string, schemaId: string, initialBranchId: string) => Promise<ThreadCreateResult>; get: (threadId: string) => Promise<ThreadRecord | null>; list: (options?: { limit?: number; cursor?: KernelThreadListCursor; filter?: { schemaId?: string; }; }) => Promise<{ threads: StoredThread[]; nextCursor?: KernelThreadListCursor; }>; }; tree: { create: (schemaId: string, changes: TurnTreeChangeSet, baseTurnTreeHash?: HashString) => Promise<HashString>; incorporate: (baseTurnTreeHash: HashString, stagedResults: StagedResult[]) => Promise<HashString>; diff: (treeHashA: HashString, treeHashB: HashString) => Promise<string[]>; resolve: (treeHash: HashString, path: string) => Promise<PathValue>; manifest: (treeHash: HashString) => Promise<TurnTreeManifest>; }; turn: { create: (turnId: string, threadId: string, branchId: string, parentTurnId: string | null | undefined, startTurnNodeHash: HashString) => Promise<TurnRecord>; get: (turnId: string) => Promise<TurnRecord | null>; updateHead: (turnId: string, headTurnNodeHash: HashString) => Promise<void>; }; verdicts: { compose: (verdicts: Verdict[]) => Promise<ComposedVerdict>; }; }",
         "stability": "stable"
       },
       "RuntimeKernelRunLiveness": {
         "kind": "type",
-        "reachable": "df978821fb36becb4a61564814a199c80bea71d8b3f8a69889fda16d143f5b23",
+        "reachable": "912098a5598de1f69c0687a747b7581c66b14e61155f2560ae2f5dea9aa8ce49",
         "signature": "export interface RuntimeKernelRunLiveness { runLiveness: { createLeasedRun: (input: { branchId: string; executionOwnerId: string; leaseExpiresAtMs: EpochMs; runId: string; schemaId: string; startTurnNodeHash: HashString; steps: StepDeclaration[]; turnId: string; }) => Promise<RunRecord>; listExpired: (nowMs: EpochMs) => Promise<RunRecord[]>; preemptExpired: (runId: string, preemptingOwnerId: string, nowMs: EpochMs, reason: string) => Promise<RecoveryState>; renewLease: (runId: string, executionOwnerId: string, fencingToken: string, nextLeaseExpiresAtMs: EpochMs) => Promise<{ fencingToken: string; leaseExpiresAtMs: EpochMs; }>; }; }",
         "stability": "stable"
       },
       "RuntimeMaintenance": {
         "kind": "type",
-        "reachable": "9584e82a9eb55efba47d7f6bc32bf4dc1c7e52c435f0b386ec4ef32228779593",
+        "reachable": "8d84884b72d39010b8950019866f88a5d1b0802db5d3bfb0c864635123c2669e",
         "signature": "export interface RuntimeMaintenance { purgeScope(): Promise<void>; reclaim(options?: { nowMs?: EpochMs; }): Promise<ReclamationSummary>; }",
         "stability": "stable"
       },
       "RuntimeResolution": {
         "kind": "type",
-        "reachable": "3bb0016e4d075ec10f9502f27ce2367757c5dd4053bc1bba03ac3ff9b65578dd",
+        "reachable": "537c7b9db1e74eef06e99016ed437d6809d295b4e8afbcb92665ad2ad205035f",
         "signature": "export type RuntimeResolution = { type: \"continue_iteration\"; } | { type: \"end_turn\"; reason: string; } | { type: \"pause\"; reason: string; approval: ApprovalRequest; } | { type: \"handoff\"; targetAgent: string; contextPlan: HandoffContextPlan; } | { type: \"fail\"; error: Error; fatality: \"hard\" | \"soft\"; };",
         "stability": "stable"
       },
       "Schema": {
         "kind": "type",
-        "reachable": "5dbf4dd8b47c9dac09e06b2e5f111ebf00eb5bb888847038e690503cfe980b09",
+        "reachable": "6c698161b16908fe1e5f1ed2eab7e450a3284eaa016057d03abf70324fc4b33b",
         "signature": "export interface Schema<T = unknown> { readonly _type: T; readonly jsonSchema: TuvrenJsonSchema; readonly validate?: (value: unknown) => { success: true; value: T; } | { success: false; error: TuvrenValidationError; }; readonly [schemaSymbol]: true; }",
         "stability": "stable"
       },
@@ -2041,25 +2041,25 @@
       },
       "StandardSchema": {
         "kind": "type",
-        "reachable": "43ad66d81c55807f75e11fbf4ea484abfd3ee592197c9515a1fc24a16be7557f",
+        "reachable": "6f9d65c4447086a76b90c85d2af8c5f9ed7cfc127e25a782fe1cddfc81d5e3ab",
         "signature": "export type StandardSchema<T = unknown> = StandardSchemaV1<unknown, T>;",
         "stability": "stable"
       },
       "StateCheckpointEvent": {
         "kind": "type",
-        "reachable": "a6883f05e29807d3dd063bde1501307daa398c83711cb7aacd1fd242d77e1891",
+        "reachable": "952e7bb45610f0ce5f65dbdbe49c2c7d04a3bac60aff769cbcfdda747c5fe147",
         "signature": "export interface StateCheckpointEvent { iterationCount: number; source?: EventSource; timestamp: EpochMs; turnNodeHash: HashString; type: \"state.checkpoint\"; }",
         "stability": "stable"
       },
       "SteeringIncorporatedEvent": {
         "kind": "type",
-        "reachable": "71b4c1ce2580702aab0aa6128b747fe05f146566b09db39ea7d6b6188611e7ca",
+        "reachable": "2fc44c0e8644f293265ce3a14c2b9f8bc33d23ad5602010cd3c131fa25b1f0c4",
         "signature": "export interface SteeringIncorporatedEvent { messageId: string; source?: EventSource; timestamp: EpochMs; type: \"steering.incorporated\"; }",
         "stability": "stable"
       },
       "StructuredOutputRequest": {
         "kind": "type",
-        "reachable": "900d1e57d0d75942663c8051cfd8963bcaeda1b8a13f9a20e336c62fa4fd6be3",
+        "reachable": "5353b676ec22c60b4f7b95681d3c2f1efd4428b0127c7c82724ca0467b0991fb",
         "signature": "export interface StructuredOutputRequest { name?: string; schema: TuvrenJsonSchema; strict?: boolean; }",
         "stability": "stable"
       },
@@ -2077,13 +2077,13 @@
       },
       "TelemetryDestination": {
         "kind": "type",
-        "reachable": "444545d7f71ba3483b8f8e5dafa2b0edfefb54e3dee306f82b2b2bd77f5ff58d",
+        "reachable": "18fe46e2d53842949e146aebe341b646b2a4f1f712d2309a3a9a6da7c5606b55",
         "signature": "export interface TelemetryDestination { buffering?: TelemetryBufferingPolicy; deliver(batch: ReadonlyArray<TelemetryEvent | TelemetrySpan>): void; onOperationalSignal?(signal: TelemetryOperationalSignal): void; }",
         "stability": "stable"
       },
       "TelemetryEvent": {
         "kind": "type",
-        "reachable": "d8168cc1ca94150fd0b2ad438853f6971165ac3bea37354fef3ef9e7bdd2b4cd",
+        "reachable": "acc2e835841648149daa5e585fe02e7604b46bd7357904a7f822e65767723cfc",
         "signature": "export interface TelemetryEvent { atMs: EpochMs; attributes: Record<string, TelemetryAttributeValue>; kind: TelemetryEventKind; lineage: TelemetryLineage; }",
         "stability": "stable"
       },
@@ -2095,13 +2095,13 @@
       },
       "TelemetryLineage": {
         "kind": "type",
-        "reachable": "db81ad2818ba6e9020019919198f39d176397d8b70f7991d5a9b0efb84039a5b",
+        "reachable": "4bf3765833ec2ef51ce0d6c4fe349131cb5d3243227c66557d58c33dcaa2eeab",
         "signature": "export interface TelemetryLineage { branchId: string; runId?: string; scope: string; threadId: string; turnId: string; turnNodeHash?: HashString; }",
         "stability": "stable"
       },
       "TelemetryOperationalSignal": {
         "kind": "type",
-        "reachable": "d0f39232d22537c49b8d694fd7de6e796163b4879f79c2192a91b4345910a80d",
+        "reachable": "f8352f40b602fa327fd77332f5cf6cd0c99c8b1442b192aecdeed45b51c63191",
         "signature": "export interface TelemetryOperationalSignal { error?: TelemetrySpanError; kind: TelemetryOperationalSignalKind; }",
         "stability": "stable"
       },
@@ -2113,19 +2113,19 @@
       },
       "TelemetryRoute": {
         "kind": "type",
-        "reachable": "7e64de88132bd39169d2676bb22e2f650bd872c4009e796c6d244aec613acd3d",
+        "reachable": "22d14da0001cc332e292eeebe8a572f389ca6e8a3e00fa0271bc6d23e37435f8",
         "signature": "export interface TelemetryRoute { destination?: TelemetryDestination; sink?: TuvrenTelemetrySink; }",
         "stability": "stable"
       },
       "TelemetryRouting": {
         "kind": "type",
-        "reachable": "d2b97dbbd52802953b9227cf26343962db190db06b149b1d433bddf9cfe36228",
+        "reachable": "8fa0aa6a20196da150c1e67a82fc8b827eafc1358b23ac587e0edb10145fb04d",
         "signature": "export type TelemetryRouting = TelemetryDestination | TelemetryRoute | TuvrenTelemetrySink;",
         "stability": "stable"
       },
       "TelemetrySpan": {
         "kind": "type",
-        "reachable": "3843451135256cc025315572d1cfc5be8905c90c3704a079a5e1455bef85354a",
+        "reachable": "ee453715bac2fddf6c933268d1d97dbc5b27fb8ba73439faacead57c0b5bf112",
         "signature": "export interface TelemetrySpan { attributes: Record<string, TelemetryAttributeValue>; endMs: EpochMs; error?: TelemetrySpanError; kind: TelemetrySpanKind; lineage: TelemetryLineage; name: string; startMs: EpochMs; status: \"error\" | \"ok\"; }",
         "stability": "stable"
       },
@@ -2149,7 +2149,7 @@
       },
       "ToolExecutionResult": {
         "kind": "type",
-        "reachable": "2399aaa237653b61b57241121a8118c38d46bfcb43f1ee6cde132b9534784509",
+        "reachable": "9bb543da061a33f8a1b908ecd1e2ed3e452159698cad557732d4976b18d64450",
         "signature": "export type ToolExecutionResult = TuvrenToolResultBatch;",
         "stability": "stable"
       },
@@ -2161,25 +2161,25 @@
       },
       "TurnEndEvent": {
         "kind": "type",
-        "reachable": "22f57f1d47bb23f65bf624b42f703dce8833679ae9e84d982aca8c0fbcab717c",
+        "reachable": "be30a7c275c7025d266d34f7c2617467e59d7e8e6dab61f4c06aa84cab7c3c44",
         "signature": "export interface TurnEndEvent { source?: EventSource; status: \"completed\" | \"paused\" | \"failed\"; timestamp: EpochMs; turnId: string; type: \"turn.end\"; }",
         "stability": "stable"
       },
       "TurnStartEvent": {
         "kind": "type",
-        "reachable": "72c8a08291f6f8d6e4a92b01c90497ee30480dc261efddb8621a2d7c53932b12",
+        "reachable": "7801c8df633d9e9486e2702df5930727f36075f58620e62b04f3225bcbe5f065",
         "signature": "export interface TurnStartEvent { resumedFrom?: HashString; source?: EventSource; threadId: string; timestamp: EpochMs; turnId: string; type: \"turn.start\"; }",
         "stability": "stable"
       },
       "TurnTreeSchema": {
         "kind": "type",
-        "reachable": "3c6dfeb9dcb5fc26e644d0c933253bdb1b52627bd3471e5e1add2c2d6952c671",
+        "reachable": "38357405700964c8bb9e0ba82f83c935245d9386d15c5177e910432a2a44fb07",
         "signature": "export interface TurnTreeSchema { incorporationRules: IncorporationRule[]; paths: PathDefinition[]; schemaId: string; }",
         "stability": "stable"
       },
       "TuvrenError": {
         "kind": "value",
-        "reachable": "a7b514d220ef5386da422187fc8b213e144225ecb696f25483ca2c9f20f5cc3b",
+        "reachable": "9399aeeae34c4fe0b8056b59d40c569308f0a983c5606ccc2971aefc9bbd0706",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenError; prototype: TuvrenError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
@@ -2191,37 +2191,37 @@
       },
       "TuvrenErrorOptions": {
         "kind": "type",
-        "reachable": "1cd8c86361cc7ba2d1711a613048f74b997b2c4026f6c200a5d3dc84eb464c73",
+        "reachable": "063170e018ac3c5cb055b6ac2b5ea335249c688efd03e1e46bc0e31aedaab186",
         "signature": "export interface TuvrenErrorOptions { cause?: unknown; code: TuvrenErrorCode; details?: unknown; }",
         "stability": "stable"
       },
       "TuvrenExtension": {
         "kind": "type",
-        "reachable": "8067bfcdcea2b542ef7dd5d7bc1a3feb36468e7982aaee554e825c3a8392defd",
+        "reachable": "399254a2e490f6a4120837b626cbd64ab01d50ee5df0d20efab4270ea23eba73",
         "signature": "export interface TuvrenExtension { afterIteration?: AfterIterationHandler; afterTurn?: InterceptHandler; aroundModel?: AroundModelHandler; aroundTool?: AroundToolSpec; beforeIteration?: BeforeIterationHandler; beforeTurn?: InterceptHandler; exports?: string[]; name: string; state?: Record<string, unknown>; systemPrompt?: string | SystemPromptFn; timeout?: number; tools?: TuvrenToolDefinition[]; }",
         "stability": "stable"
       },
       "TuvrenInstance": {
         "kind": "type",
-        "reachable": "608d2ccde1209573d2972b3d322e7c4c00191f2f9ce2a5e61873d9cca9c992a2",
+        "reachable": "c682be0f56e9f92d60389cf78ab59082e53fe9abd3b452eb4af6b89466ed0749",
         "signature": "export interface TuvrenInstance { kernel: RuntimeKernel; orchestration: OrchestrationRuntime; provider?: TuvrenProvider; runtime: TuvrenRuntime; [Symbol.asyncDispose](): Promise<void>; }",
         "stability": "stable"
       },
       "TuvrenJsonSchema": {
         "kind": "type",
-        "reachable": "11136d2f5f4d72657af164782ff6427fb188c089e24eb6b4e10c1c58f74042c7",
+        "reachable": "66e86826cf2472e471ab0db8f139edf16414d4b270606e0b2ca913c13c4d5113",
         "signature": "export type TuvrenJsonSchema = { [key: string]: TuvrenJsonValue; } | boolean;",
         "stability": "stable"
       },
       "TuvrenLineageError": {
         "kind": "value",
-        "reachable": "c5efef52ea3a88677d20d3d52f51004b5952855527c874d005044f9f7538093a",
+        "reachable": "28dffd0f217c2993c4e86f707f12eb52b2383fbdd3a862be9f4f68eb87541802",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenLineageError; prototype: TuvrenLineageError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenMessage": {
         "kind": "type",
-        "reachable": "d236cf792eab6503675e9ab4569dcbda8284c0e48b9f13a29f7f0356099b821b",
+        "reachable": "6892a54d4410bd98add00194b3561084c5f639a99bb99fb55d2b6d1ef59036d8",
         "signature": "export type TuvrenMessage = { role: \"system\"; content: string; } | { admissionKey?: string; role: \"user\"; parts: NonEmptyArray<ContentPart>; } | { role: \"assistant\"; parts: NonEmptyArray<ContentPart>; providerMetadata?: Record<string, unknown>; } | { role: \"tool\"; parts: NonEmptyArray<ToolResultPart>; };",
         "stability": "stable"
       },
@@ -2233,187 +2233,187 @@
       },
       "TuvrenModelResponse": {
         "kind": "type",
-        "reachable": "01a80805fda75b39f56f2589aaff98df9ad5ccb14e17852d97e74ed1e7c90383",
+        "reachable": "61d3f6b58ee0bef027a3f16ec310e944b5ca84131bc260728d82ec1055296ca7",
         "signature": "export interface TuvrenModelResponse { finishReason: \"stop\" | \"tool_call\" | \"length\" | \"error\" | \"content_filter\"; parts: ContentPart[]; providerMetadata?: Record<string, unknown>; providerToolResults?: ProviderNativeInvocationRecord[]; usage?: ProviderUsage; }",
         "stability": "stable"
       },
       "TuvrenPersistenceError": {
         "kind": "value",
-        "reachable": "944d800c2fba2d194b663b42ebc470bbbbb068d0e4c4a6f32072e2f693b224c0",
+        "reachable": "c2f0a76e4574c1f553a5bc5e1d801999cbb2b93bf0723dd0f68550255359fcd1",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenPersistenceError; prototype: TuvrenPersistenceError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenPrompt": {
         "kind": "type",
-        "reachable": "7d1d5e4449540c5b3ad2c0ee001a97ab176122d82a3bbc18005d3653259df61d",
+        "reachable": "746607591f280eda823334cde738c738229b163ec8f56a1ac9775a4f1eae2222",
         "signature": "export interface TuvrenPrompt { config?: TuvrenModelConfig; messages: TuvrenMessage[]; providerContinuity?: Record<string, unknown>; providerMediatedTools?: ProviderMediatedToolConfig[]; providerNativeTools?: ProviderNativeToolDeclaration[]; responseFormat?: StructuredOutputRequest; signal?: AbortSignal; tools?: RenderedToolDefinition[]; }",
         "stability": "stable"
       },
       "TuvrenProvider": {
         "kind": "type",
-        "reachable": "b028d47d041f5cd26fcfa141d72f9952b6ce925aa4d8d39a18546eafa10e7fc3",
+        "reachable": "cb33a51334c75e89d044ff5b0e5965e23e1c8f9b80544b494732314538cb4bc4",
         "signature": "export interface TuvrenProvider { generate(prompt: TuvrenPrompt): Promise<TuvrenModelResponse>; readonly id: string; stream(prompt: TuvrenPrompt): AsyncIterable<ProviderStreamChunk>; }",
         "stability": "stable"
       },
       "TuvrenProviderError": {
         "kind": "value",
-        "reachable": "be84cd0549190cb4a7a3212fb0952f533b1e0ea736198a14707f69b6fa64c980",
+        "reachable": "b21e770229ff402bfb579fb82313caa34ee15f50d57bde649e35f9d6de384585",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenProviderError; prototype: TuvrenProviderError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenRecoveryError": {
         "kind": "value",
-        "reachable": "e64a26a06767301d59a8858413e453b4000cab6c4055a134260bef2b0b1057ab",
+        "reachable": "2a9bd878b20789cc843132a1602f0d01e273f9547d798145d9d792b5c8781565",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenRecoveryError; prototype: TuvrenRecoveryError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenRuntime": {
         "kind": "type",
-        "reachable": "89563146036f5961ec256ae61eb9e7b6a6a65a8753fdc01668155ee72f08bb8a",
+        "reachable": "62c82d38903b9c087f628989715755800203c41f3ad8e7db82be10a70966ed1f",
         "signature": "export interface TuvrenRuntime { createBranch(input: { branchId?: string; threadId: string; fromTurnNodeHash: HashString; }): Promise<{ branchId: string; threadId: string; headTurnNodeHash: HashString; }>; createThread(input: { threadId?: string; schemaId?: string; initialBranchId?: string; }): Promise<{ threadId: string; branchId: string; rootTurnNodeHash: HashString; rootTurnTreeHash: HashString; }>; executeTurn(input: { signal: InputSignal; threadId: string; branchId: string; schemaId?: string; runnerId?: string; config: AgentConfig; tools?: TuvrenToolDefinition[]; parentTurnId?: string | null; }): ExecutionHandle; getThread(threadId: string): Promise<{ threadId: string; schemaId: string; rootTurnNodeHash: HashString; } | null>; getTurnHistory(input: { threadId: string; branchId: string; }, options?: { limit?: number; before?: TurnHistoryCursor; }): AsyncIterableIterator<TurnSnapshot>; getTurnState(input: { threadId: string; branchId: string; turnNodeHash?: HashString; }): Promise<TurnSnapshot>; listBranches(input: { threadId: string; }): Promise<BranchSummary[]>; listThreads(options?: { limit?: number; cursor?: ListThreadsCursor; filter?: { schemaId?: string; }; }): Promise<{ threads: ThreadSummary[]; nextCursor?: ListThreadsCursor; }>; maintenance: RuntimeMaintenance; readBranchMessages(input: { branchId: string; limit?: number; after?: BranchMessagesCursor; }): Promise<{ messages: (ErasedPayload | TuvrenMessage)[]; nextCursor?: BranchMessagesCursor; }>; setBranchHead(input: { branchId: string; turnNodeHash: HashString; }): Promise<{ branchId: string; headTurnNodeHash: HashString; archiveBranchId?: string; }>; }",
         "stability": "stable"
       },
       "TuvrenRuntimeError": {
         "kind": "value",
-        "reachable": "5c383a8676b15fb1959ab546d9940df2a32e04623033f245f0f19497bce95f24",
+        "reachable": "5ac2f56a099aef2c72b527680ff263ecb6fa2e58e745d5a2b9442af908ead440",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenRuntimeError; prototype: TuvrenRuntimeError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "TuvrenStreamEvent": {
         "kind": "type",
-        "reachable": "8ecb0b4a3bba00fa34ce27d8410f033d41f37596050d3e422255518871236973",
+        "reachable": "de936e91488f057d0f55b358e5e8d07ea243d734c0d8385334d12e1e0707d880",
         "signature": "export type TuvrenStreamEvent = TurnStartEvent | TurnEndEvent | IterationStartEvent | IterationEndEvent | MessageStartEvent | TextDeltaEvent | TextDoneEvent | ReasoningDeltaEvent | ReasoningDoneEvent | FileDoneEvent | StructuredDeltaEvent | StructuredDoneEvent | ToolCallStartEvent | ToolCallArgsDeltaEvent | ToolCallDoneEvent | MessageDoneEvent | ToolStartEvent | ToolResultEvent | ToolAuditEvent | ApprovalRequestedEvent | ApprovalResolvedEvent | SteeringIncorporatedEvent | StateSnapshotEvent | StateCheckpointEvent | ErrorEvent | CustomEvent;",
         "stability": "stable"
       },
       "TuvrenTelemetrySink": {
         "kind": "type",
-        "reachable": "ff54a735b4a7e2c8509fc9367848cad8043e541920a8bc64354bbaa9b620d079",
+        "reachable": "f6e2abf25c6ffe5c8da72b9c1700cea08be9ddaebc758d11ac4562390dd6cc1e",
         "signature": "export interface TuvrenTelemetrySink { event(event: TelemetryEvent): void; span(span: TelemetrySpan): void; }",
         "stability": "stable"
       },
       "TuvrenToolDefinition": {
         "kind": "type",
-        "reachable": "88270e38740a0dd43b8db583cc3ddfac7e5e2cce35dd48198bec77fb4d658364",
+        "reachable": "3b3e0070db3da56cc6d9fea004ae71934e0393347e76b901d4576d19b88bfbe8",
         "signature": "export interface TuvrenToolDefinition { approval?: ApprovalPolicy; description: string; execute: ExecuteFunction; idempotent?: boolean; inputSchema: TuvrenJsonSchema | CustomSchema; maxRetries?: number; metadata?: Record<string, unknown>; name: string; nonRetryable?: boolean; outputSchema?: TuvrenJsonSchema | CustomSchema; requiredCredentialScopes?: readonly string[]; requiredResidency?: string; requiresUserPresence?: boolean; riskClass?: \"low\" | \"medium\" | \"high\"; timeout?: number; }",
         "stability": "stable"
       },
       "TuvrenValidationError": {
         "kind": "value",
-        "reachable": "0efd2981c3cdd7e4f493be457a394cbaaa6a32da6b2115b5788f6cb7ebb1a84e",
+        "reachable": "92940fc4142662339bbaef4b5c233abdfd1f6a5f13a8990c7e97512990d99d86",
         "signature": "new (message: string, options: TuvrenErrorOptions): TuvrenValidationError; prototype: TuvrenValidationError instance: cause: unknown; code: string; details: unknown; message: string; name: string; stack: string | undefined",
         "stability": "stable"
       },
       "ZodSchema": {
         "kind": "type",
-        "reachable": "1a44538ef50c544648035f8ff72a018bcff0e5dcb53296fa4211dffcd95d10cb",
+        "reachable": "97728bb90bcd2eb133cde6f29f8314fe58badbf0337e13bb8dd5d4b17def3c9e",
         "signature": "export type ZodSchema<T = unknown> = import(\"zod/v3\").Schema<T, import(\"zod/v3\").ZodTypeDef, unknown> | import(\"zod/v4\").ZodType<T>;",
         "stability": "stable"
       },
       "asSchema": {
         "kind": "value",
-        "reachable": "73f5f191e42b4a446a5db2d117fdb006bc5c886c961517e345861b366886c524",
+        "reachable": "c1b04d199b343a3b9e6680c1394c824f02a51e0d6469d423a7038abe5f6cb093",
         "signature": "call <T>(schema: FlexibleSchema<T>): Schema<T>",
         "stability": "stable"
       },
       "assertApprovalRequest": {
         "kind": "value",
-        "reachable": "9690a015b67ffc2d75ebb08e051e7484abdb71d4eaa9241ebc074d2ec64a59ef",
+        "reachable": "fbbbbf5667c128bb485dcae4bcb3cf9c814ac384fc4c014b05a5392f0ed2d7f4",
         "signature": "call (value: unknown, label?: string): asserts value is ApprovalRequest",
         "stability": "stable"
       },
       "assertApprovalResponse": {
         "kind": "value",
-        "reachable": "4d4cf065ec6a63cadd3d3bf4d584c67bcd38000c0f73b4ea2aa64499ac5a7a1f",
+        "reachable": "458d917521df30567cd51d584a4d2660b4048ab956db77313a40e92762a0b53d",
         "signature": "call (value: unknown, label?: string): asserts value is ApprovalResponse",
         "stability": "stable"
       },
       "assertExecutionStatus": {
         "kind": "value",
-        "reachable": "affae64b366eea3a964e6f5dfada0ee8184f022180e6314d11eb033231cb912f",
+        "reachable": "2a0f592ec8aa9e110f7b150b5a996bd2a5695f39e7768eb36ad686ef0fccadef",
         "signature": "call (value: unknown, label?: string): asserts value is ExecutionStatus",
         "stability": "stable"
       },
       "assertHashString": {
         "kind": "value",
-        "reachable": "9bfe1235cec7a03ebe70cfb2290ca5960d235ab861aa39062429cea5ca25e028",
+        "reachable": "fd62199a771e0526463f4cbce866d10a95b7d8d6aa80db2834236e8eed18f211",
         "signature": "call (value: unknown, label?: string): asserts value is HashString",
         "stability": "stable"
       },
       "assertScope": {
         "kind": "value",
-        "reachable": "0f17e1967b2e81cc0e92117abf4119670245e08fefc91f3a5c21c3ec9b131e6a",
+        "reachable": "9ffcab28fa374df863de5ac4f2701e72e409c30b733fef85c68c9de8c5a449b7",
         "signature": "call (value: unknown, label?: string): asserts value is Scope",
         "stability": "stable"
       },
       "assertTuvrenMessage": {
         "kind": "value",
-        "reachable": "b9cebb6a28d1faed6dcca08c6f2af22ac065917b047e152e00c9fea632907eeb",
+        "reachable": "53dfb74143477aaf363af459cd933b1068329f998bea24092d4278bfa5b86765",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenMessage",
         "stability": "stable"
       },
       "assertTuvrenModelResponse": {
         "kind": "value",
-        "reachable": "3202f29745fa20e67750d6cfc469ac52cbb2cdc91b3c1cfcfa149058a28bbea6",
+        "reachable": "5a8471f551bea0fd9149cb2bb04829c57260e20428b0db97301ef65538e1d2b3",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenModelResponse",
         "stability": "stable"
       },
       "assertTuvrenStreamEvent": {
         "kind": "value",
-        "reachable": "fc9eab2b8c53f2988bdc8a64070337931195c045d9f6ac197c391e478a8592f2",
+        "reachable": "c057a2d8c8b714c25f473428ec1777e19afcb41a71b3a1ff9b082bbb3c8a172e",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenStreamEvent",
         "stability": "stable"
       },
       "assertTuvrenToolDefinition": {
         "kind": "value",
-        "reachable": "ac8ef59f2b86e2a07d7a88e9a53e1c7c29304c9e41d92d7387b2ef39b84f5611",
+        "reachable": "8f45b38636909482c1c92cef8b6e465f6f058f80c92f8e987c0aec9a75a68de4",
         "signature": "call (value: unknown, label?: string): asserts value is TuvrenToolDefinition",
         "stability": "stable"
       },
       "createAesGcmPayloadCodec": {
         "kind": "value",
-        "reachable": "cf80563db80d3d3501264f1a9364118e77a8ae8780586048f0fc0122360e2b03",
+        "reachable": "2eb4868263ce7dc4caf0db25b1a5d7dfd93007f66115e0046bff9164a21718b0",
         "signature": "call (options: AesGcmPayloadCodecOptions): PayloadCodec",
         "stability": "stable"
       },
       "createIdentityPayloadCodec": {
         "kind": "value",
-        "reachable": "8be9d30e341ff2972c7fdc9a655ff6db60346c41856be09165d6c7575b740264",
+        "reachable": "5ff094964b91aeba16b083f59355c22b026cc1e5fd2dd66fb9f41b54fdc29833",
         "signature": "call (): PayloadCodec",
         "stability": "stable"
       },
       "createTuvren": {
         "kind": "value",
-        "reachable": "5bcf88d5712709636502888fd85023039ead52360362962a08be2f3064d2df4e",
+        "reachable": "2e8b9224d48e7a7069cb6fbb2a0fd15a13de6d4a3443b747e35e1ca9c79ad437",
         "signature": "call (options: CreateTuvrenOptions): Promise<TuvrenInstance>",
         "stability": "stable"
       },
       "decodeDeterministicKernelRecord": {
         "kind": "value",
-        "reachable": "a4bbeb85618912f4d2415c60838536147d3cc24e5843e7ce8803dcd0ff10c8b9",
+        "reachable": "ac8e200f9583ae2b32a62bc4af1c185cb5d62a06d8273bb70a16aadb7521f5f0",
         "signature": "call (bytes: Uint8Array): KernelRecord",
         "stability": "stable"
       },
       "defineTool": {
         "kind": "value",
-        "reachable": "4778e421e5c64f301c269aa59b3a04828d9bc0527a47a6176485a18b89f8d34d",
+        "reachable": "fe732e17ec2e6ba6af7b1801546442668f545ec2e2b63993e1117a38796a2781",
         "signature": "call <INPUT, OUTPUT>(options: { name: string; description: string; inputSchema: FlexibleSchema<INPUT>; execute: (input: INPUT, context: ToolExecutionContext) => Promise<OUTPUT> | OUTPUT; approval?: ApprovalPolicy; idempotent?: boolean; maxRetries?: number; metadata?: Record<string, unknown>; outputSchema?: TuvrenJsonSchema | CustomSchema; timeout?: number; }): TuvrenToolDefinition",
         "stability": "stable"
       },
       "encodeDeterministicKernelRecord": {
         "kind": "value",
-        "reachable": "5f5f536691993189605cdbf4e16f047a5d54cdf292fba706639ca7218b8bf27d",
+        "reachable": "0b81d1195f2ad43ad434cebb8575ac1ba70fe99680199e39292a444f141940a5",
         "signature": "call (value: KernelRecord): Uint8Array",
         "stability": "stable"
       },
       "hashKernelRecord": {
         "kind": "value",
-        "reachable": "4952bbf5587bd9d58273505f948b8c926c66eca9ab22231eb3e4f25cb3602ef6",
+        "reachable": "fb27c0ae54198e88005a49069f4f100ad8255f5870dedc692ee0507051d9e1ee",
         "signature": "call (value: KernelRecord): Promise<HashString>",
         "stability": "stable"
       },
       "isErasedPayload": {
         "kind": "value",
-        "reachable": "4f648c46cfeec04024e557edacc895f30dbef3630d42cff14b0a7b3106c08991",
+        "reachable": "aff871753154949240dc718d2bb992697fc623473c96f06220379877bfb7d508",
         "signature": "call (value: unknown): value is ErasedPayload",
         "stability": "stable"
       },
@@ -2425,13 +2425,13 @@
       },
       "isScope": {
         "kind": "value",
-        "reachable": "d3419a606c552dbef6d198508631c1dac16566364d55049d756c13fc1de2de92",
+        "reachable": "8f3729b3149ef292774c742db71b7f487cb3efe0991583a1f2990853422f27ca",
         "signature": "call (value: unknown): value is Scope",
         "stability": "stable"
       },
       "jsonSchema": {
         "kind": "value",
-        "reachable": "9331ad709ffe9237c97a23f717fca5eb6c6fece339659ab5e87725d9d55a78f0",
+        "reachable": "84b886a011297988098bba1a15c67d781a4a80a13aae06a703f1b91fc131b699",
         "signature": "call <T = unknown>(schema: TuvrenJsonSchema, options?: { validate?: Schema<T>[\"validate\"]; }): Schema<T>",
         "stability": "stable"
       },
@@ -2443,13 +2443,13 @@
       },
       "standardSchema": {
         "kind": "value",
-        "reachable": "e1f6f59dbeae2caa1215c37a8e1831a909da5cc951fad869e4a3645f7e2c76cc",
+        "reachable": "e5bd3b2fc45b61e7ed2dfea30d607bdeadc51d6fcd76c7bdc47017c23eee911e",
         "signature": "call <T>(schema: StandardSchema<T>): Schema<T>",
         "stability": "stable"
       },
       "zodSchema": {
         "kind": "value",
-        "reachable": "92ede600cb953305acdb6f81cca616c9b0cce3bd6f1c7f903ae70c30483210a6",
+        "reachable": "f2dd0052b8b28e846f7b10b390109d3c332f069ec2264859325a6d95c6d80b83",
         "signature": "call <T>(schema: ZodSchema<T>): Schema<T>",
         "stability": "stable"
       }
