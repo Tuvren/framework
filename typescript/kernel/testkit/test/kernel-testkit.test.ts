@@ -498,6 +498,7 @@ describe("@tuvren/backend-testkit fixtures", () => {
       "rg",
       [
         "-n",
+        "-0",
         "@tuvren/backend-testkit|createFaultInjectingBackend|FaultPlan|[.][.]/testkit/(src|dist)",
         "typescript",
         "-g",
@@ -513,10 +514,20 @@ describe("@tuvren/backend-testkit fixtures", () => {
       throw search.error;
     }
 
-    const matches = search.stdout.split("\n").filter((line) => {
-      const [filePath] = line.split(/:\d+:/u, 1);
-      return filePath.length > 0 && path.basename(filePath) !== "CHANGELOG.md";
-    });
+    const matches = search.stdout
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .flatMap((line) => {
+        const pathEnd = line.indexOf("\0");
+        if (pathEnd === -1) {
+          return [line];
+        }
+        const filePath = line.slice(0, pathEnd);
+        if (path.basename(filePath) === "CHANGELOG.md") {
+          return [];
+        }
+        return [`${filePath}:${line.slice(pathEnd + 1)}`];
+      });
     const certificationImports = matches.filter((line) =>
       line.startsWith("typescript/kernel/certification/")
     );
