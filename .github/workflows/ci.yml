@@ -154,12 +154,28 @@ jobs:
       # No direnv daemon in CI, so we enter the devenv shell directly rather
       # than relying on .envrc's `use devenv` hook (that hook is a local
       # dev/direnv convenience only).
-      - name: bun install, start services, run verify
+      - name: Install dependencies and test the changeset checker
         run: |
           devenv shell -- bash -c '
             set -euo pipefail
             bun install --frozen-lockfile
             bun test tools/scripts/changeset-check.test.ts
+          '
+
+      - name: Check public package changesets
+        if: github.event_name == 'pull_request'
+        env:
+          CHANGESET_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          devenv shell -- bash -c '
+            set -euo pipefail
+            bun run changeset:check --base="$CHANGESET_BASE"
+          '
+
+      - name: Start services and run verify
+        run: |
+          devenv shell -- bash -c '
+            set -euo pipefail
             bun run services:up
             bun run verify
           '
@@ -176,16 +192,6 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Check public package changesets
-        if: github.event_name == 'pull_request'
-        env:
-          CHANGESET_BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          devenv shell -- bash -c '
-            set -euo pipefail
-            bun run changeset:check --base="$CHANGESET_BASE"
-          '
 
   bazel:
     name: bazel (standing hermetic gate — rust/kernel build+test, TS shim build only)

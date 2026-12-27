@@ -18,6 +18,7 @@ import { pathToFileURL } from "node:url";
 import { spawn } from "bun";
 
 import { checkChangesetCoverage } from "./changeset-check.js";
+import { exercisePullRequest } from "./lib/changeset-workflow-fixture.js";
 
 interface CommandResult {
   readonly exitCode: number;
@@ -1124,18 +1125,16 @@ describe("changeset-check", () => {
     );
   });
 
-  test("wires CI to test the checker and pass the exact pull-request base SHA", async () => {
-    const workflow = await readFile(
-      path.join(REPO_ROOT, ".github/workflows/ci.yml"),
-      "utf-8"
-    );
-
-    expect(workflow).toContain(
-      "bun test tools/scripts/changeset-check.test.ts"
-    );
-    expect(workflow).toContain("github.event.pull_request.base.sha");
-    expect(workflow).toContain(
-      'bun run changeset:check --base="$CHANGESET_BASE"'
-    );
-  });
+  test.each([false, true])(
+    "CI tests the checker and gates services on exact PR base coverage (covered: %s)",
+    async (covered) => {
+      const fixture = await createFixture();
+      await fixture.publicChange("export const changed = true;\n");
+      if (covered) {
+        await fixture.writeChangeset("public.md", '"@tuvren/public-a": patch');
+      }
+      await fixture.commit("change public package");
+      exercisePullRequest(fixture.root, covered);
+    }
+  );
 });

@@ -37,8 +37,8 @@ interface CallerScenario {
   outcome?: "present" | "absent";
 }
 
-// Keep the callers' grading intact: replace only their discovery input and
-// intercept process.exit inside one isolated process, without copying checks.
+// Keep one real engine project beside the synthetic target; the full discovery
+// gate, not this metadata matrix, launches the public wrapper probes.
 const runDiscoveryCaller = (
   caller: "certification" | "coverage",
   scenarios: CallerScenario[]
@@ -48,21 +48,46 @@ const runDiscoveryCaller = (
       ? "tools/conformance/certification/validate-certification-discovery.ts"
       : "tools/scripts/validate-workspace-test-coverage.ts"
   );
-  const source = readFileSync(callerPath, "utf-8")
+  const source =
+    caller === "coverage"
+      ? `
+    import { readWorkspaceTestCoverage, runWorkspaceTestCoverage } from ${JSON.stringify(pathToFileURL(callerPath).href)};
+    const input = globalThis.input ??= readWorkspaceTestCoverage();
+    runWorkspaceTestCoverage({
+      ...input,
+      projects: input.projects.map(file => file.name === 'kernel-rust-kernel' ? globalThis.fixture : file),
+    });
+  `
+      : `
+    const project = 'kernel-rust-certification';
+    const baseline = globalThis.baseline ??= realDiscovery(process.cwd()).filter(file => file.name === project);
+    const loadNxProjectFiles = () => [...baseline, globalThis.fixture];
+    const readFileSync = (file, encoding) => {
+      const contents = readFixture(file, encoding);
+      if (file !== MANIFEST_PATH) return contents;
+      const fleet = JSON.parse(contents);
+      const selected = entry => entry.project === project;
+      return JSON.stringify({projects: [project], inventory: fleet.inventory.filter(selected), certified: fleet.certified.filter(selected)});
+    };
+  ${readFileSync(callerPath, "utf-8")
     .replace("#!/usr/bin/env bun\n", "")
     .replace("loadNxProjectFiles,", "loadNxProjectFiles as realDiscovery,")
     .replace(
-      caller === "certification"
-        ? "../../scripts/lib/nx-projects.js"
-        : "./lib/nx-projects.js",
-      pathToFileURL(path.resolve("tools/scripts/lib/nx-projects.ts")).href
+      "import { readFileSync }",
+      "import { readFileSync as readFixture }"
+    )
+    .replaceAll(
+      "./certification-manifest.js",
+      pathToFileURL(
+        path.resolve(
+          "tools/conformance/certification/certification-manifest.ts"
+        )
+      ).href
     )
     .replace(
-      '"./verify.js"',
-      JSON.stringify(
-        pathToFileURL(path.resolve("tools/scripts/verify.ts")).href
-      )
-    );
+      "../../scripts/lib/nx-projects.js",
+      pathToFileURL(path.resolve("tools/scripts/lib/nx-projects.ts")).href
+    )}`;
   const child = spawnSync(
     [
       process.execPath,
@@ -70,11 +95,7 @@ const runDiscoveryCaller = (
       `
       const { readFileSync } = await import('node:fs');
       const { source, caller, scenarios } = JSON.parse(readFileSync(0, 'utf8'));
-      const injected = source + '\\n';
-      const discovery = caller === 'certification'
-        ? "const baseline = globalThis.baseline ??= realDiscovery(process.cwd()); const loadNxProjectFiles = () => [...baseline, globalThis.fixture];\\n"
-        : "const baseline = globalThis.baseline ??= realDiscovery(process.cwd()); const loadNxProjectFiles = () => baseline.map(file => file.name === 'kernel-rust-kernel' ? globalThis.fixture : file);\\n";
-      const js = new Bun.Transpiler({ loader: 'ts' }).transformSync(discovery + injected);
+      const js = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
       class CallerExit extends Error { constructor(code) { super(); this.code = code; } }
       process.exit = code => { throw new CallerExit(code); };
       const results = [];

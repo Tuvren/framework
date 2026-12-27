@@ -18,6 +18,10 @@ import { ScriptTarget } from "typescript/ast";
 import { API, formatDiagnostics } from "typescript/async";
 
 import {
+  readWorkspaceTestCoverage,
+  workspaceTestCoverageProblems,
+} from "./validate-workspace-test-coverage.js";
+import {
   BUILT_ADAPTER_ACCEPTANCE_TESTS,
   DEFAULT_VERIFICATION_PHASES,
   ORIGINAL_BP_TOOLING_ACCEPTANCE_TESTS,
@@ -516,6 +520,167 @@ describe("durable tooling acceptance lane", () => {
     for (const relative of TOOLING_ACCEPTANCE_TESTS) {
       expect(existsSync(path.join(REPO_ROOT, relative)), relative).toBe(true);
     }
+  });
+
+  test("the default plan runs the six follow-ups once after their producers", () => {
+    const { phases } = readWorkspaceTestCoverage();
+    const phaseOf = (argument: string): number => {
+      const matches = phases.filter((phase) =>
+        phase.steps.some((step) => step.command.includes(argument))
+      );
+      expect(matches, argument).toHaveLength(1);
+      const [phase] = matches;
+      if (phase === undefined) {
+        throw new Error(`missing ${argument}`);
+      }
+      expect(phase.concurrency).toBe(1);
+      return phases.indexOf(phase);
+    };
+    const generated = phaseOf("codegen");
+    for (const file of [
+      "tools/scripts/lib/nx-command-callers.test.ts",
+      "tools/scripts/lib/nx-command-options.test.ts",
+      "tools/scripts/lib/api-freeze-model.test.ts",
+      "tools/scripts/lib/regenerate-command-argv.test.ts",
+      "tools/conformance/harness/test/secret-absence.test.ts",
+    ]) {
+      expect(phaseOf(file)).toBeGreaterThan(generated);
+    }
+    const rust = phaseOf("kernel-rust-certification:conformance");
+    expect(phases[rust]?.steps.map((step) => step.command)).toContainEqual([
+      "bun",
+      "run",
+      "nx",
+      "run",
+      "kernel-rust-certification:conformance",
+      "--skipNxCache",
+    ]);
+    const project: unknown = JSON.parse(
+      readFileSync("rust/kernel-certification/project.json", "utf-8")
+    );
+    const command =
+      "cargo build -p tuvren-kernel-rust-certification -p tuvren-kernel-rust-conformance-adapter";
+    const dependsOn: unknown = expect.arrayContaining(["build"]);
+    expect(project).toMatchObject({
+      targets: {
+        build: { options: { command } },
+        conformance: { dependsOn },
+      },
+    });
+    expect(
+      phaseOf("tools/conformance/meta-conformance/rust-memory.test.ts")
+    ).toBeGreaterThan(rust);
+  });
+
+  test("reconciles tracked files and actual default commands in both directions", () => {
+    const input = readWorkspaceTestCoverage();
+    expect(workspaceTestCoverageProblems(input)).toEqual([]);
+    const missing = "tools/scripts/unregistered.test.ts";
+    const stale = "tools/scripts/stale.test.ts";
+    const duplicate = "tools/conformance/certification/control-link.test.ts";
+    const phases = input.phases.map((phase) => ({
+      ...phase,
+      steps: phase.steps.map((step) =>
+        step.id === TOOLING_ACCEPTANCE_STEP.id
+          ? { ...step, command: [...step.command, stale, duplicate] }
+          : step
+      ),
+    }));
+    expect(
+      workspaceTestCoverageProblems({
+        ...input,
+        phases,
+        tracked: new Set([...input.tracked, missing]),
+      })
+    ).toEqual([
+      `${stale} — stale registration in ${TOOLING_ACCEPTANCE_STEP.id}: bun test`,
+      `${duplicate} has duplicate default routes: ${TOOLING_ACCEPTANCE_STEP.id}: bun test and static import from tools/conformance/meta-conformance/claim-coverage.test.ts`,
+      `${missing} — missing default test route; register it in tools/scripts/verify.ts`,
+    ]);
+  });
+
+  test("Cargo cannot cover a secondary Bun suite in either direction", () => {
+    const input = readWorkspaceTestCoverage();
+    const file = "tools/conformance/meta-conformance/rust-memory.test.ts";
+    const projects = input.projects.map((project) => {
+      if (project.name !== "kernel-rust-certification") {
+        return project;
+      }
+      const target = project.project.targets?.test;
+      const command = target?.options?.command;
+      if (typeof command !== "string") {
+        throw new TypeError("missing mixed Rust test command");
+      }
+      const testTarget = {
+        ...target,
+        options: { ...target?.options, command: command.split(" && ")[0] },
+        configurations: { optional: { command } },
+      };
+      return { ...project, project: { targets: { test: testTarget } } };
+    });
+    expect(workspaceTestCoverageProblems({ ...input, projects })).toContain(
+      `kernel-rust-certification:test missing secondary bun test command for ${file}`
+    );
+    const phases = input.phases.map((phase) => ({
+      ...phase,
+      steps: phase.steps.map((step) => ({
+        ...step,
+        command: step.command.filter((arg) => arg !== file),
+      })),
+    }));
+    expect(
+      workspaceTestCoverageProblems({ ...input, phases }).join("\n")
+    ).toContain(
+      `kernel-rust-certification:test — missing default route for ${file} from bun test`
+    );
+  });
+
+  test("indirect routes require an active testkit command, static import and independent CI suite", () => {
+    const input = readWorkspaceTestCoverage();
+    const phases = input.phases.map((phase) => ({
+      ...phase,
+      steps: phase.steps.map((step) => ({
+        ...step,
+        command: step.command.map((arg) => arg.replace("kernel-testkit,", "")),
+      })),
+    }));
+    const problems = workspaceTestCoverageProblems({
+      ...input,
+      phases,
+      claimCoverage:
+        'if (false) import("../certification/control-link.test.ts");',
+      workflow: input.workflow.replace(
+        "bun test tools/scripts/changeset-check.test.ts",
+        "# bun test tools/scripts/changeset-check.test.ts"
+      ),
+    }).join("\n");
+    expect(problems).toContain(
+      "kernel-testkit:test missing default bun test command for tools/conformance/certification/testkit-undetected-claims.test.ts"
+    );
+    expect(problems).toContain(
+      "control-link.test.ts requires a static import from routed tools/conformance/meta-conformance/claim-coverage.test.ts"
+    );
+    expect(problems).toContain(
+      "ci.yml verify must run bun test tools/scripts/changeset-check.test.ts once"
+    );
+  });
+
+  test("CI rejects a late changeset diagnosis and non-SHA bases", () => {
+    const input = readWorkspaceTestCoverage();
+    const late = input.workflow.replace(
+      "bun test tools/scripts/changeset-check.test.ts",
+      "bun run services:up"
+    );
+    expect(() =>
+      workspaceTestCoverageProblems({ ...input, workflow: late })
+    ).toThrow("PR changeset:check must run before services:up");
+    const branch = input.workflow.replace(
+      "github.event.pull_request.base.sha",
+      "github.event.pull_request.base.ref"
+    );
+    expect(() =>
+      workspaceTestCoverageProblems({ ...input, workflow: branch })
+    ).toThrow("exact pull-request base SHA");
   });
 
   test("real-adapter acceptance suites run after the targeted builds", () => {

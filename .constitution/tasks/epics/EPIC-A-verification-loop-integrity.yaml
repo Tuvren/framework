@@ -123,7 +123,7 @@ tickets:
       evidence: "The workspace coverage gate rejects a mixed target with only its secondary Bun route removed despite the Cargo exemption, an unregistered tracked suite and a stale registration, naming the path and responsible command or missing route. It credits control-link through claim-coverage, the kernel testkit route, independent CI checks and narrowly justified exclusions without double counting. Verification traces show all six suites executing after their actual prerequisites, including the Rust adapter build before rust-memory. Separately exercise the CI workflow order with an exact pull-request base SHA: an uncovered public-package edit fails before any service starts, a covered edit proceeds, and the independent Changesets suite still runs in both cases."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A005
     title: "Invalidate cached conformance when selected authority inputs change"
     type: Chore

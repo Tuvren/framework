@@ -369,7 +369,11 @@ export const FOLLOWUP_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/scripts/generated-prerequisites.test.ts",
   "tools/scripts/json-check.test.ts",
   "tools/scripts/json-source-integrity.test.ts",
+  "tools/scripts/lib/api-freeze-model.test.ts",
   "tools/scripts/lib/native-lint-routing-argv.test.ts",
+  "tools/scripts/lib/nx-command-callers.test.ts",
+  "tools/scripts/lib/nx-command-options.test.ts",
+  "tools/scripts/lib/regenerate-command-argv.test.ts",
   "tools/scripts/telemetry-codegen.test.ts",
   "tools/scripts/lib/command-runner.test.ts",
   "tools/scripts/lib/verification-logs.test.ts",
@@ -406,7 +410,7 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/conformance/harness/test/fault-activation.test.ts",
   "tools/conformance/harness/test/step-arguments.test.ts",
   "tools/conformance/harness/test/kernel-integrity.test.ts",
-  "tools/conformance/harness/test/kernel-portable-entries.test.ts",
+  "tools/conformance/harness/test/secret-absence.test.ts",
   "tools/conformance/harness/test/portable-lockfile.test.ts",
   "tools/conformance/harness/test/integrity-plan-contract.test.ts",
   "tools/conformance/harness/test/observation-encoding.test.ts",
@@ -432,6 +436,7 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
 
 export const BUILT_ADAPTER_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/conformance/meta-conformance/codec.test.ts",
+  "tools/conformance/meta-conformance/rust-memory.test.ts",
   "tools/conformance/certification/bundle-contract.test.ts",
   "tools/conformance/certification/compatibility-certificates.test.ts",
   "tools/conformance/certification/durable-bundle-contract.test.ts",
@@ -472,7 +477,7 @@ export const TOOLING_ACCEPTANCE_STEP: VerificationStep = {
   ].filter((relative) => !existsSync(path.join(process.cwd(), relative)));
   if (missing.length > 0) {
     throw new Error(
-      `verify: TOOLING_ACCEPTANCE_TESTS references missing files (${missing.join(
+      `verify: bun test acceptance command references missing files (${missing.join(
         ", "
       )}) — update tools/scripts/verify.ts`
     );
