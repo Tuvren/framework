@@ -181,3 +181,71 @@ tickets:
     flows: ["flow-react-runner-turn-execution", "flow-invocation-time-binding-policy-attribution"]
     certainty: assumed
     status: done
+decisions:
+  - id: OD-40
+    question: "How does the AI SDK bridge represent a durable result of a provider-owned tool call in the next provider request?"
+    blocks:
+      - "tech-spec/contracts/providers.meta.yaml"
+    options:
+      - name: "Self-contained assistant text"
+        pros:
+          - "Works for every installed adapter, storage setting and tool declaration, and is built from durable history alone, as ADR-0053 requires."
+          - "The model sees the value the host stored, including a sanitized replacement."
+        cons:
+          - "The model reads the observation as text and not as a typed tool result."
+          - "The text format is a bridge convention that no contract describes yet."
+      - name: "Provider-executed SDK parts"
+        pros:
+          - "Keeps the typed call and result where the same provider still holds the item."
+        cons:
+          - "The installed OpenAI adapter sends references to provider-held items, which ADR-0053 does not allow as a requirement."
+          - "Other adapters misread the parts after a provider switch, and a changed tool declaration alters how old results are sent."
+      - name: "Omit the observation"
+        pros:
+          - "Needs no representation and always gives a valid request."
+        cons:
+          - "The model loses the result and may repeat a provider call that has side effects."
+    recommendation: "Self-contained assistant text"
+    closure: ruling
+    ruler: "Repository owner"
+    interim:
+      assumption: "The bridge replays a result whose metadata names a provider owner as assistant text with the tool name, success or failure, and the stored output."
+      applied_by:
+        - "KRT-D005"
+        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts"
+        - "typescript/host/repl/test/repl-responses-mcp.test.ts"
+    status: proposed
+    asked:
+      date: "2026-12-27"
+      in: "EPIC-D"
+    proposed_by: "EPIC-D 6e66aad"
+  - id: OD-41
+    question: "How does durable history keep continuity for reasoning that the published shape cannot express: a block without text that is not redacted, and a block that resumes after another block has started?"
+    blocks:
+      - "product/capabilities.yaml#CAP-031"
+      - "product/capabilities.yaml#CAP-069"
+    options:
+      - name: "Extend the reasoning contract"
+        pros:
+          - "Encrypted reasoning that arrives without a summary survives into the next request."
+          - "A block identity on canonical deltas keeps a resumed block whole."
+        cons:
+          - "Changes the published provider chunk and durable message shapes in every language line."
+      - name: "Keep the published shape"
+        pros:
+          - "No contract change; ordinary, redacted and overlapping blocks keep their values."
+        cons:
+          - "Continuity for reasoning without text is lost, and a resumed block is stored as separate parts."
+    recommendation: "Extend the reasoning contract"
+    closure: ruling
+    ruler: "Repository owner"
+    interim:
+      assumption: "The published shape stays. The bridge does not store continuity for unredacted reasoning without text and stores a resumed block as separate parts."
+      applied_by:
+        - "KRT-D006"
+        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-reasoning.ts"
+    status: proposed
+    asked:
+      date: "2026-12-27"
+      in: "EPIC-D"
+    proposed_by: "EPIC-D c1ca7d0"
