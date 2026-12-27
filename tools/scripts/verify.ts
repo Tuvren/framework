@@ -34,6 +34,7 @@ import { loadNxProjectFiles } from "./lib/nx-projects.js";
 import {
   createVerificationLogs,
   replayVerificationLog,
+  writeVerificationOutput,
 } from "./lib/verification-logs.js";
 import type { VerificationLogs } from "./lib/verification-logs.js";
 import {
@@ -796,10 +797,14 @@ interface StepRun extends VerificationResult {
   log?: { bodyOffset: number; file: string };
 }
 
+interface PlannedStep {
+  step: VerificationStep;
+  state: "queued" | "launching" | "running" | StepRun | "reported";
+}
+
 interface StepRunOptions extends VerificationRunOptions {
   logs?: VerificationLogs;
-  /** Aborted by a repeated cancellation signal to abandon log replay. */
-  replaySignal: AbortSignal;
+  replay: AbortController;
   signal: AbortSignal;
 }
 
@@ -819,44 +824,90 @@ const compactResult = (run: StepRun): string => {
   return `- ${run.id}: ${status} in ${run.durationMs}ms${location}\n`;
 };
 
-const presentStep = async (
-  run: StepRun,
+const present = async (
+  content: string | NonNullable<StepRun["log"]>,
   options: StepRunOptions
 ): Promise<void> => {
-  if (options.replaySignal.aborted) {
+  const { signal } = options.replay;
+  if (signal.aborted) {
     return;
   }
   try {
-    if (options.compact === true) {
-      process.stdout.write(compactResult(run));
-      if (run.code === 0) {
-        return;
-      }
-    }
-    if (run.log !== undefined) {
-      await replayVerificationLog(
-        run.log.file,
-        process.stdout,
-        options.replaySignal,
-        options.compact === true ? run.log : undefined
-      );
-    }
+    const output =
+      typeof content === "string"
+        ? writeVerificationOutput(content, process.stdout, signal)
+        : replayVerificationLog(
+            content.file,
+            process.stdout,
+            signal,
+            options.compact === true ? content : undefined
+          );
+    await output;
   } catch (error: unknown) {
-    // Once cancelled, a vanished consumer (closed pipe, hung-up terminal) is
-    // expected and must not replace the cancellation status.
-    if (!(
-      options.replaySignal.aborted ||
+    if (
+      signal.aborted ||
       (options.signal.aborted && isVanishedConsumer(error))
-    )) {
-      throw error;
+    ) {
+      return;
     }
+    options.replay.abort(error);
+    throw error;
+  }
+};
+
+const presentStep = async (
+  planned: PlannedStep,
+  options: StepRunOptions
+): Promise<void> => {
+  const { state } = planned;
+  if (state === "reported") {
+    return;
+  }
+  planned.state = "reported";
+  if (typeof state === "string") {
+    const status = {
+      queued: "not run",
+      launching: "failed to launch",
+      running: "failed during execution",
+    }[state];
+    await present(`- ${planned.step.id}: ${status}\n`, options);
+    return;
+  }
+  if (options.compact === true) {
+    await present(compactResult(state), options);
+    if (state.code === 0) {
+      return;
+    }
+  }
+  if (state.log !== undefined) {
+    await present(state.log, options);
+  }
+};
+
+const presentSteps = async (
+  steps: readonly PlannedStep[],
+  options: StepRunOptions
+): Promise<void> => {
+  for (const step of steps) {
+    await presentStep(step, options);
   }
 };
 
 const runVerificationStep = async (
-  step: VerificationStep,
+  planned: PlannedStep,
   options: StepRunOptions
 ): Promise<StepRun> => {
+  planned.state = "launching";
+  const run = await launchStep(planned, options);
+  planned.state = run;
+  return run;
+};
+
+const launchStep = async (
+  planned: PlannedStep,
+  options: StepRunOptions
+): Promise<StepRun> => {
+  const { step } = planned;
   const [executable] = step.command;
 
   if (executable === undefined) {
@@ -875,6 +926,7 @@ const runVerificationStep = async (
     };
   }
   if (options.executeStep !== undefined) {
+    planned.state = "running";
     const code = await options.executeStep(step);
     return {
       code,
@@ -887,29 +939,23 @@ const runVerificationStep = async (
     throw new Error("verification requires a log session");
   }
   const logFile = await options.logs.create(header);
-  process.stdout.write(
+  const announcement =
     options.compact === true
       ? `==> ${step.id} | Log: ${logFile}\n`
-      : `${header}Log: ${logFile}\n`
-  );
-  let code: number;
-  try {
-    const result = await runCommand(step.command, {
-      outputFile: logFile,
-      signal: options.signal,
-    });
-    code = result.code;
-    if (result.stderr.length > 0) {
-      await appendFile(logFile, `\n${result.stderr}\n`);
-    }
-  } catch (error: unknown) {
-    code = 1;
-    await appendFile(
-      logFile,
-      `\n${error instanceof Error ? error.message : String(error)}\n`
-    );
+      : `${header}Log: ${logFile}\n`;
+  planned.state = "running";
+  // Start even on a stalled pipe, but settle both before releasing the worker.
+  const [notice, command] = await Promise.allSettled([
+    present(announcement, options),
+    runLoggedCommand(step, logFile, options.signal),
+  ]);
+  if (notice.status === "rejected") {
+    throw notice.reason;
   }
-
+  if (command.status === "rejected") {
+    throw command.reason;
+  }
+  const { value: code } = command;
   return {
     code,
     durationMs: Date.now() - startedAt,
@@ -922,6 +968,29 @@ const runVerificationStep = async (
   };
 };
 
+const runLoggedCommand = async (
+  step: VerificationStep,
+  logFile: string,
+  signal: AbortSignal
+): Promise<number> => {
+  try {
+    const { code, stderr } = await runCommand(step.command, {
+      outputFile: logFile,
+      signal,
+    });
+    if (stderr.length > 0) {
+      await appendFile(logFile, `\n${stderr}\n`);
+    }
+    return code;
+  } catch (error: unknown) {
+    await appendFile(
+      logFile,
+      `\n${error instanceof Error ? error.message : String(error)}\n`
+    );
+    return 1;
+  }
+};
+
 const toResult = (run: StepRun): VerificationResult => ({
   code: run.code,
   durationMs: run.durationMs,
@@ -929,7 +998,7 @@ const toResult = (run: StepRun): VerificationResult => ({
 });
 
 const runPhaseSerially = async (
-  steps: readonly VerificationStep[],
+  steps: readonly PlannedStep[],
   options: StepRunOptions
 ): Promise<VerificationResult[]> => {
   const results: VerificationResult[] = [];
@@ -939,7 +1008,7 @@ const runPhaseSerially = async (
       return;
     }
     const run = await runVerificationStep(step, options);
-    await presentStep(run, options);
+    await presentStep(step, options);
     results.push(toResult(run));
 
     if (run.code === 0 && !options.signal.aborted) {
@@ -986,7 +1055,7 @@ const mapWithConcurrency = async <T, R>(
 };
 
 const runPhase = async (
-  phase: VerificationPhase,
+  phase: { steps: readonly PlannedStep[]; concurrency?: number },
   options: StepRunOptions
 ): Promise<VerificationResult[]> => {
   const forceSerial = process.env.VERIFY_SERIAL === "1";
@@ -1008,19 +1077,34 @@ const runPhase = async (
     async (step) => await runVerificationStep(step, options)
   );
 
-  for (const run of runs) {
-    await presentStep(run, options);
-  }
+  await presentSteps(phase.steps, options);
 
   return runs.map(toResult);
 };
 
 /** Reports retained logs; once cancelled, a vanished terminal is not an error. */
-const reportRetainedLogs = (directory: string, cancelled: boolean): void => {
+const reportRetainedLogs = async (
+  directory: string,
+  options: StepRunOptions
+): Promise<void> => {
+  const message = `Verification logs retained: ${directory}\n`;
+  const { signal } = options.replay;
   try {
-    process.stderr.write(`Verification logs retained: ${directory}\n`);
+    if (signal.aborted && options.signal.aborted) {
+      // After abandoned replay only a best-effort notice may precede forced exit.
+      process.stderr.write(message);
+      return;
+    }
+    await writeVerificationOutput(
+      message,
+      process.stderr,
+      signal.aborted ? undefined : signal
+    );
   } catch (error: unknown) {
-    if (!(cancelled && isVanishedConsumer(error))) {
+    if (!(
+      options.signal.aborted &&
+      (signal.aborted || isVanishedConsumer(error))
+    )) {
       throw error;
     }
   }
@@ -1075,11 +1159,18 @@ export const runVerificationPhases = async (
   for (const [signal, handler] of handlers) {
     process.on(signal, handler);
   }
-  let logs: VerificationLogs | undefined;
+  const plan = phases.map((phase) => ({
+    ...phase,
+    steps: phase.steps.map((step): PlannedStep => ({ step, state: "queued" })),
+  }));
+  const runOptions: StepRunOptions = {
+    ...options,
+    replay: replayController,
+    signal: controller.signal,
+  };
   let success = false;
-  let firstUnstarted = 0;
   const runPhaseAt = async (index: number): Promise<boolean> => {
-    const phase = phases[index];
+    const phase = plan[index];
     if (phase === undefined || controller.signal.aborted) {
       return true;
     }
@@ -1087,15 +1178,8 @@ export const runVerificationPhases = async (
       phase.mutatesWorktree === true
         ? undefined
         : await readWorktreeSnapshot(process.cwd());
-    firstUnstarted = results.length + phase.steps.length;
-    const phaseResults = await runPhase(phase, {
-      ...options,
-      logs,
-      replaySignal: replayController.signal,
-      signal: controller.signal,
-    });
+    const phaseResults = await runPhase(phase, runOptions);
     results.push(...phaseResults);
-    firstUnstarted = results.length;
 
     if (before !== undefined) {
       await assertWorktreeUnchanged(before, {
@@ -1116,21 +1200,20 @@ export const runVerificationPhases = async (
 
   try {
     if (options.executeStep === undefined) {
-      logs = await createVerificationLogs(options.logDirectory);
+      runOptions.logs = await createVerificationLogs(options.logDirectory);
     }
     try {
       await runPhaseAt(0);
     } finally {
       if (options.compact === true && !replayController.signal.aborted) {
-        const remaining = phases
-          .flatMap((phase) => phase.steps)
-          .slice(firstUnstarted);
-        for (const step of remaining) {
-          process.stdout.write(`- ${step.id}: not run\n`);
-        }
+        await presentSteps(
+          plan.flatMap((phase) => phase.steps),
+          runOptions
+        );
         if (controller.signal.aborted) {
-          process.stdout.write(
-            `Verification cancelled (${abortExitCode(controller.signal)})\n`
+          await present(
+            `Verification cancelled (${abortExitCode(controller.signal)})\n`,
+            runOptions
           );
         }
       }
@@ -1149,18 +1232,19 @@ export const runVerificationPhases = async (
     success = !results.some((result) => result.code !== 0);
     return results;
   } finally {
-    options.signal?.removeEventListener("abort", abortFromOption);
-    for (const [signal, handler] of handlers) {
-      process.removeListener(signal, handler);
-    }
     try {
+      const { logs } = runOptions;
       if (logs !== undefined) {
         await logs.finish(success);
         if (!success) {
-          reportRetainedLogs(logs.directory, controller.signal.aborted);
+          await reportRetainedLogs(logs.directory, runOptions);
         }
       }
     } finally {
+      options.signal?.removeEventListener("abort", abortFromOption);
+      for (const [signal, handler] of handlers) {
+        process.removeListener(signal, handler);
+      }
       if (outputGuarded) {
         // Late asynchronous write failures can still be emitted after return.
         setImmediate(() => {

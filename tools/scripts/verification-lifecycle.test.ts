@@ -444,7 +444,7 @@ const runPipeScenario = async (
   const { promise: exited, resolve } = Promise.withResolvers<number | null>();
   child.once("close", resolve);
   try {
-    if (signals !== undefined) {
+    if (signals !== undefined || consume === "close") {
       const ready = (): boolean =>
         existsSync(pidFile) &&
         (consume === "never-read" || stdout.includes("0.log\n"));
@@ -459,6 +459,11 @@ const runPipeScenario = async (
       if (consume === "close") {
         child.stdout.destroy();
       }
+    }
+    if (signals === undefined && consume === "close") {
+      await writeFile(path.join(root, "closed"), "ready");
+    }
+    if (signals !== undefined) {
       const [first, second] = signals;
       child.kill(first);
       if (second !== undefined) {
@@ -502,6 +507,119 @@ const retainedDirectory = async (root: string): Promise<string> => {
   }
   return path.join(logs, run);
 };
+
+test.each(views)(
+  "%s: losing stdout without a signal stops serial work and retains the completed log",
+  async (view) => {
+    const root = await createRoot();
+    const first = {
+      id: "first",
+      command: [
+        process.execPath,
+        "-e",
+        `import {existsSync,writeFileSync} from 'node:fs';
+        writeFileSync(${JSON.stringify(path.join(root, "pid"))}, String(process.pid));
+        const deadline = performance.now() + 3000;
+        while (!existsSync(${JSON.stringify(path.join(root, "closed"))})) {
+          if (performance.now() >= deadline) throw new Error('pipe remained open');
+          await Bun.sleep(10);
+        }
+        writeFileSync(1, 'FINISHED-' + 'FIRST');`,
+      ],
+    };
+    const result = await runPipeScenario(
+      root,
+      [first, { id: "second", command: unexpectedCommand(root) }],
+      { consume: "close", mode: "serial", view }
+    );
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("EPIPE");
+    expect(existsSync(path.join(root, "unexpected"))).toBe(false);
+    const directory = await retainedDirectory(root);
+    expect(result.stdout).toContain(`Log: ${path.join(directory, "0.log")}`);
+    expect(result.stderr).toContain(`Verification logs retained: ${directory}`);
+    const files = await readdir(directory);
+    expect(files.toSorted()).toEqual(["0.log", "owner.json"]);
+    expect(await readFile(path.join(directory, "0.log"), "utf-8")).toBe(
+      `\n==> first\n$ ${first.command.join(" ")}\nFINISHED-FIRST`
+    );
+    expect(
+      await readFile(path.join(directory, "owner.json"), "utf-8")
+    ).toContain('"finishedAt":');
+  }
+);
+
+const stepLines = /^- .+$/gmu;
+const duration = / in \d+ms/gu;
+
+test.each(["serial", "parallel"] as const)(
+  "compact: %s log creation failure distinguishes completed, failed launch and untouched steps",
+  async (mode) => {
+    const root = await createRoot();
+    const one = {
+      id: "one",
+      command: [
+        process.execPath,
+        "-e",
+        `import {readdirSync,writeFileSync} from 'node:fs';
+        const logs = process.env.VERIFY_LOG_DIR;
+        const [run] = readdirSync(logs);
+        writeFileSync(logs + '/' + run + '/1.log', 'occupied');
+        process.stdout.write('FIRST-' + 'DONE');`,
+      ],
+    };
+    const two = { id: "two", command: unexpectedCommand(root) };
+    const three = {
+      id: "three",
+      command:
+        mode === "serial" ? unexpectedCommand(root) : ["echo", "SIBLING"],
+    };
+    const phases = [
+      ...(mode === "parallel"
+        ? [{ id: "setup", mutatesWorktree: true, steps: [one] }]
+        : []),
+      {
+        id: "sink",
+        mutatesWorktree: true,
+        concurrency: mode === "serial" ? 1 : 2,
+        steps: mode === "serial" ? [one, two, three] : [two, three],
+      },
+      {
+        id: "later",
+        mutatesWorktree: true,
+        steps: [{ id: "four", command: unexpectedCommand(root) }],
+      },
+    ];
+    const result = await runFixture(
+      `await runVerificationCli(${JSON.stringify(phases)});`,
+      root,
+      "compact",
+      "parallel"
+    );
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("EEXIST");
+    expect(result.stdout.replaceAll(duration, "").match(stepLines)).toEqual([
+      "- one: pass",
+      "- two: failed to launch",
+      mode === "serial" ? "- three: not run" : "- three: pass",
+      "- four: not run",
+    ]);
+    expect(existsSync(path.join(root, "unexpected"))).toBe(false);
+    const directory = await retainedDirectory(root);
+    expect(result.stderr).toContain(`Verification logs retained: ${directory}`);
+    expect(await readFile(path.join(directory, "1.log"), "utf-8")).toBe(
+      "occupied"
+    );
+    expect(await readFile(path.join(directory, "0.log"), "utf-8")).toContain(
+      "FIRST-DONE"
+    );
+    if (mode === "parallel") {
+      expect(await readFile(path.join(directory, "2.log"), "utf-8")).toContain(
+        "\nSIBLING\n"
+      );
+    }
+  }
+);
 
 for (const mode of ["serial", "parallel"] as const) {
   for (const view of views) {

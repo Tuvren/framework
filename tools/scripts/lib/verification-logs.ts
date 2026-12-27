@@ -15,6 +15,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -149,6 +150,7 @@ export const pruneVerificationLogs = async (
 };
 
 const EXCERPT_BYTES = 4096;
+const continuesUtf8 = (byte: number): boolean => byte >= 0x80 && byte < 0xc0;
 
 const diagnosticExcerpt = async function* diagnosticExcerpt(
   file: string,
@@ -163,15 +165,30 @@ const diagnosticExcerpt = async function* diagnosticExcerpt(
   if (length <= 2 * EXCERPT_BYTES) {
     yield* createReadStream(file, { start: bodyOffset, end: size - 1 });
   } else {
-    yield* createReadStream(file, {
-      start: bodyOffset,
-      end: bodyOffset + EXCERPT_BYTES - 1,
-    });
-    yield `\n[${length - 2 * EXCERPT_BYTES} bytes omitted; see full log]\n`;
-    yield* createReadStream(file, {
-      start: size - EXCERPT_BYTES,
-      end: size - 1,
-    });
+    const head = await buffer(
+      createReadStream(file, {
+        start: bodyOffset,
+        end: bodyOffset + EXCERPT_BYTES,
+      })
+    );
+    let end = EXCERPT_BYTES;
+    while (end > 0 && continuesUtf8(head.readUInt8(end))) {
+      end -= 1;
+    }
+    yield head.subarray(0, end);
+    const tail = await buffer(
+      createReadStream(file, {
+        start: size - EXCERPT_BYTES,
+        end: size - 1,
+      })
+    );
+    let start = 0;
+    while (start < tail.length && continuesUtf8(tail.readUInt8(start))) {
+      start += 1;
+    }
+    const omitted = length - end - (tail.length - start);
+    yield `\n[${omitted} bytes omitted; see full log]\n`;
+    yield tail.subarray(start);
   }
   yield "\n";
 };
@@ -180,11 +197,10 @@ const diagnosticExcerpt = async function* diagnosticExcerpt(
  * Streams fixed-size chunks with backpressure; never reads an entire log.
  * Aborting `signal` stops the replay and rejects with an AbortError.
  */
-export const replayVerificationLog = async (
-  file: string,
-  output: Writable = process.stdout,
-  signal?: AbortSignal,
-  excerpt?: { bodyOffset: number }
+export const writeVerificationOutput = async (
+  source: Readable | string,
+  output: Writable,
+  signal?: AbortSignal
 ): Promise<void> => {
   // pipeline retains listeners on its streams. Give each replay a disposable
   // destination instead of accumulating pipeline state on process.stdout.
@@ -198,14 +214,24 @@ export const replayVerificationLog = async (
   };
   output.on("error", onError);
   try {
-    const source =
-      excerpt === undefined
-        ? createReadStream(file)
-        : Readable.from(diagnosticExcerpt(file, excerpt.bodyOffset));
-    await pipeline(source, forward, { signal });
+    const input = typeof source === "string" ? Readable.from([source]) : source;
+    await pipeline(input, forward, { signal });
   } finally {
     output.removeListener("error", onError);
   }
+};
+
+export const replayVerificationLog = async (
+  file: string,
+  output: Writable = process.stdout,
+  signal?: AbortSignal,
+  excerpt?: { bodyOffset: number }
+): Promise<void> => {
+  const source =
+    excerpt === undefined
+      ? createReadStream(file)
+      : Readable.from(diagnosticExcerpt(file, excerpt.bodyOffset));
+  await writeVerificationOutput(source, output, signal);
 };
 
 export interface VerificationLogs {

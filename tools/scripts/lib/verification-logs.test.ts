@@ -15,7 +15,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Writable } from "node:stream";
+import { PassThrough, Writable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 
 import {
   createVerificationLogs,
@@ -69,6 +70,33 @@ test("replay streams a large log in bounded chunks without closing the destinati
   expect(sink.writableEnded).toBe(false);
   sink.end();
 });
+
+test.each([1, 2, 3, 4])(
+  "compact replay keeps whole UTF-8 characters at both cuts with %i boundary bytes",
+  async (boundaryBytes) => {
+    const root = await createRoot();
+    const file = path.join(root, "unicode.log");
+    const header = "command 🙂\n";
+    const padding = "a".repeat(4096 - boundaryBytes);
+    const body = `${padding}🙂middle💡${padding}`;
+    await writeFile(file, header + body);
+    const sink = new PassThrough();
+    const captured = buffer(sink);
+    await replayVerificationLog(file, sink, undefined, {
+      bodyOffset: Buffer.byteLength(header),
+    });
+    sink.end();
+    const excerpt = new TextDecoder("utf-8", { fatal: true }).decode(
+      await captured
+    );
+    const expected =
+      boundaryBytes === 4
+        ? `${padding}🙂\n[6 bytes omitted; see full log]\n💡${padding}\n`
+        : `${padding}\n[14 bytes omitted; see full log]\n${padding}\n`;
+    expect(excerpt).toBe(expected);
+    expect(await readFile(file, "utf-8")).toBe(header + body);
+  }
+);
 
 test("an aborted replay into a stalled destination rejects promptly", async () => {
   const root = await createRoot();
