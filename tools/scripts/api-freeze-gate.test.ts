@@ -195,32 +195,44 @@ const HIDDEN_TYPES = `
   }
 `;
 
-const compareReachable = async (mutation: string): Promise<SurfaceDiff> => {
+const FIXTURE_BARREL = `
+  import type { InputSignal, RuntimeCoreOptions } from "./hidden.js";
+  export type { InputSignal };
+  export interface CreateTuvrenOptions {
+    runtimeOptions?: Omit<RuntimeCoreOptions, "defaultRunnerId">;
+  }
+  export declare function create(options: CreateTuvrenOptions): Promise<InputSignal>;
+`;
+
+const compareReachable = async (
+  mutation: string,
+  original = HIDDEN_TYPES,
+  barrel = FIXTURE_BARREL,
+  dependency = "",
+  changedDependency = dependency
+): Promise<SurfaceDiff> => {
   const directory = await mkdtemp(path.join(tmpdir(), "api-freeze-types-"));
   try {
-    const hidden = path.join(directory, "hidden.ts");
-    const sourceFile = path.join(directory, "index.ts");
-    await writeFile(
-      sourceFile,
-      `
-      import type { InputSignal, RuntimeCoreOptions } from "./hidden.js";
-      export type { InputSignal };
-      export interface CreateTuvrenOptions {
-        runtimeOptions?: Omit<RuntimeCoreOptions, "defaultRunnerId">;
-      }
-      export declare function create(options: CreateTuvrenOptions): Promise<InputSignal>;
-    `
-    );
-    const extract = async (contents: string): Promise<ApiSurface> => {
-      await writeFile(hidden, contents);
+    const extract = async (
+      name: string,
+      contents: string,
+      external: string
+    ): Promise<ApiSurface> => {
+      const root = path.join(directory, name);
+      const module = path.join(root, "node_modules", "opaque");
+      const sourceFile = path.join(root, "index.ts");
+      await mkdir(module, { recursive: true });
+      await writeFile(path.join(module, "index.d.ts"), external);
+      await writeFile(sourceFile, barrel);
+      await writeFile(path.join(root, "hidden.ts"), contents);
       return await extractSurface(
         [{ sourceFile, specifier: "@tuvren/fixture" }],
         {},
-        directory
+        root
       );
     };
-    const before = await extract(HIDDEN_TYPES);
-    const after = await extract(mutation);
+    const before = await extract("MixedCase", original, dependency);
+    const after = await extract("elsewhere", mutation, changedDependency);
     return classifySurfaceDiff(before, after, []);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -258,6 +270,136 @@ describe("API freeze reachability through unchanged barrels", () => {
       expect(diff.allowed).toEqual([]);
     }
   );
+
+  test("tracks mapped templates, remapping, constraints and modifiers before instantiation", async () => {
+    const source = `
+      type Value<T> = { [K in keyof T]: string };
+      type Keys<T> = { [K in keyof T as \`key\${K & string}\`]: T[K] };
+      type Range<T> = { [K in keyof T & string]: T[K] };
+      type Flags<T> = { readonly [K in keyof T]?: T[K] };
+      export interface A<T> { field: Value<T> }
+      export interface B<T> { field: Keys<T> }
+      export interface C<T> { field: Range<T> }
+      export interface D<T> { field: Flags<T> }
+    `;
+    const diff = await compareReachable(
+      source
+        .replace("]: string", "]: number")
+        .replace("`key", "`other")
+        .replace("keyof T & string", "keyof T & number")
+        .replace("readonly [", "-readonly ["),
+      source,
+      'export * from "./hidden.js";'
+    );
+    expect(
+      diff.blocked.map(({ exportName, class: change }) => [exportName, change])
+    ).toEqual(
+      ["A", "B", "C", "D"].map((name) => [name, "stable-signature-changed"])
+    );
+  });
+
+  test("follows only selectable fields for finite indexes and preserves generic Pick and Omit", async () => {
+    const source = `
+      interface Hidden { x: string; y: number; z: boolean }
+      export interface Indexed<K extends "y"> { p: Hidden[K] }
+      export interface Picked<K extends "x" | "y"> { p: Pick<Hidden,K> }
+      export interface Omitted<K extends "x" | "y"> { p: Omit<Hidden,K> }
+      export interface Concrete { p: Pick<Hidden,"y">; q: Hidden["z"] }
+    `;
+    const barrel = 'export * from "./hidden.js";';
+    const diff = await compareReachable(
+      source.replace("x: string", "x: number"),
+      source,
+      barrel
+    );
+    expect(diff.blocked.map(({ exportName }) => exportName)).toEqual([
+      "Omitted",
+      "Picked",
+    ]);
+    const included = await compareReachable(
+      source.replace("y: number", "y: string"),
+      source,
+      barrel
+    );
+    expect(included.blocked.map(({ exportName }) => exportName)).toEqual([
+      "Concrete",
+      "Indexed",
+      "Omitted",
+      "Picked",
+    ]);
+  });
+
+  test("checks constructor visibility and setter inputs independently of read types", async () => {
+    const source = `
+      export class Construct { constructor(x: number) {} }
+      export class Access { get flag(): boolean { return true } set flag(x: boolean | string) {} }
+    `;
+    const diff = await compareReachable(
+      source
+        .replace("constructor", "protected constructor")
+        .replace("boolean | string", "boolean | number"),
+      source,
+      'export * from "./hidden.js";'
+    );
+    expect(
+      diff.blocked.map(({ exportName, class: change }) => [exportName, change])
+    ).toEqual([
+      ["Access", "stable-signature-changed"],
+      ["Construct", "stable-signature-changed"],
+    ]);
+  });
+
+  test("keeps named dependencies opaque but follows local arguments", async () => {
+    const dependency = `
+      export type Alias<T> = {t:T};
+      export type Mapped = { [K in "a" | "b"]: string };
+      export type Union = "first" | "second";
+    `;
+    const source = `
+      import type { Alias, Mapped, Union } from "opaque";
+      interface Hidden { x: string }
+      export interface Local { field: Alias<Hidden> }
+      export interface Foreign { map: Mapped; key: Union; subset: Omit<Mapped, "a"> }
+      export type { Union };
+    `;
+    const barrel = 'export * from "./hidden.js";';
+    const external = await compareReachable(
+      source,
+      source,
+      barrel,
+      dependency,
+      dependency
+        .replace("{t:T}", "{other:T}")
+        .replace('"b"', '"c"')
+        .replace("second", "third")
+    );
+    expect(external.hasDrift).toBe(false);
+    const local = await compareReachable(
+      source.replace("x: string", "x: number"),
+      source,
+      barrel,
+      dependency
+    );
+    expect(
+      local.blocked.map(({ exportName, class: change }) => [exportName, change])
+    ).toEqual([["Local", "stable-signature-changed"]]);
+  });
+
+  test("ignores declaration order, private member types, comments and bodies", async () => {
+    const before =
+      "interface X { left: string; right: number }\ninterface Y { x: X }";
+    const after =
+      "interface Y { x: X }\ninterface X { right: number; /** field */ left: string }";
+    const value =
+      'export class Visible { private internal?: string; read(): Y { throw new Error("before") } }';
+    const diff = await compareReachable(
+      after +
+        value.replace("?: string", "?: number").replace("before", "after"),
+      before + value,
+      'export { Visible } from "./hidden.js";'
+    );
+    expect(diff.hasDrift).toBe(false);
+  });
 
   test("checks generic constraints without widening a concrete return type", async () => {
     const diff = await compareReachable(
