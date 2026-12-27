@@ -9,7 +9,10 @@
  */
 
 import type { HashString } from "@tuvren/core";
-import type { ContextManifest } from "@tuvren/core/execution";
+import type {
+  ContextManifest,
+  RuntimeResolution,
+} from "@tuvren/core/execution";
 import type {
   ToolCallPart,
   ToolResultPart,
@@ -29,13 +32,21 @@ export interface FinalizedToolBatchProjection {
   toolResults: ToolResultPart[];
 }
 
+export const withCompletedToolResults = (
+  resolution: RuntimeResolution,
+  completedResults: ToolResultPart[]
+): RuntimeResolution =>
+  resolution.type === "pause"
+    ? { ...resolution, approval: { ...resolution.approval, completedResults } }
+    : resolution;
+
 interface BatchResultMatches {
   resultByCallId: Map<string, ToolResultPart>;
   resultHashByCallId: Map<string, HashString>;
   resultIndexes: Set<number>;
 }
 
-const collectBatchResults = (
+export const collectBatchResults = (
   hashes: HashString[],
   messagesByHash: Map<HashString, TuvrenMessage>,
   assistantIndex: number,

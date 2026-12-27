@@ -20,7 +20,11 @@ import {
   TOOL_INVOCATION_RATE_LIMITED,
 } from "@tuvren/core/errors";
 import type { ToolCallPart, ToolResultPart } from "@tuvren/core/messages";
-import type { ApprovalDecision, PendingToolCall } from "@tuvren/core/tools";
+import type {
+  ApprovalDecision,
+  PendingToolCall,
+  TuvrenToolDefinition,
+} from "@tuvren/core/tools";
 
 import {
   createBindingResolver,
@@ -44,6 +48,16 @@ import type {
   ToolBatchEnvironment,
 } from "./tool-execution.js";
 import { resolveToolDefinition } from "./tool-registry.js";
+
+const resolveSandboxExecutor = (
+  tool: TuvrenToolDefinition,
+  environment: ToolBatchEnvironment
+): TuvrenSandboxExecutor | undefined => {
+  const { endpoint } = createBindingResolver().resolveFromToolDefinition(tool);
+  return endpoint.kind === "tuvren-sandbox"
+    ? environment.resolveSandboxExecutor?.(endpoint.id)
+    : undefined;
+};
 
 /**
  * Runs the gateway admission pipeline for one freshly requested call and
@@ -188,18 +202,7 @@ export const resolveExecutableToolCall = async (
     };
   }
 
-  // Resolve sandbox executor for tools declared with metadata.sandbox.endpointId.
-  // The resolver produces endpoint.id = "sandbox:<endpointId>"; we strip the
-  // prefix before the lookup so AgentConfig.sandboxExecutors is keyed by the
-  // raw endpointId the host declared in metadata.sandbox.endpointId. (AX004)
-  const binding = createBindingResolver().resolveFromToolDefinition(tool);
-  let sandboxExecutor: TuvrenSandboxExecutor | undefined;
-  if (
-    binding.endpoint.kind === "tuvren-sandbox" &&
-    environment.resolveSandboxExecutor !== undefined
-  ) {
-    sandboxExecutor = environment.resolveSandboxExecutor(binding.endpoint.id);
-  }
+  const sandboxExecutor = resolveSandboxExecutor(tool, environment);
 
   const toolContext = createToolExecutionContext(
     toolCall,
@@ -347,6 +350,7 @@ export const resolveResumeDecision = (
       executable: {
         approvalDecision: decision,
         input: pendingToolCall.input,
+        sandboxExecutor: resolveSandboxExecutor(tool, environment),
         tool,
         toolCall: {
           callId: pendingToolCall.callId,
@@ -412,6 +416,7 @@ export const resolveResumeDecision = (
       },
       approvalDecision: decision,
       input: validation.value,
+      sandboxExecutor: resolveSandboxExecutor(tool, environment),
       tool,
       toolCall: {
         callId: pendingToolCall.callId,

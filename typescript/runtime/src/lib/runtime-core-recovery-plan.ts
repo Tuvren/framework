@@ -33,6 +33,7 @@ import { readMessage } from "./runtime-core-head-state.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type { HeadState } from "./runtime-core-loop.js";
 import { isTurnLineageRecord } from "./runtime-core-response.js";
+import { collectBatchResults } from "./runtime-core-tool-batch-finalization.js";
 
 /** Durable action the runtime should take for a recovered iterate step. */
 export type InterruptedIterationRecoveryDisposition =
@@ -68,7 +69,7 @@ export interface InterruptedIterationRecoveryPlan {
   missingToolCalls: ToolCallPart[];
   /** Every original tool-call part in assistant-message order. */
   originalToolCalls: ToolCallPart[];
-  /** Recovered messages whose hashes are not yet present in the branch head. */
+  /** Recovered message occurrences not yet present in the branch head. */
   stagedMessages: TuvrenMessage[];
   /** Hashes for {@link stagedMessages}, in the same order. */
   stagedMessageHashes: HashString[];
@@ -85,34 +86,10 @@ export interface InterruptedIterationRecoveryPlanInput {
 }
 
 interface ResolvedInterruptedAssistant {
-  assistantMessage?: Extract<TuvrenMessage, { role: "assistant" }>;
+  assistantMessageHash?: HashString;
   descriptor?: InterruptedToolBatchDescriptor;
-  messages: TuvrenMessage[];
+  hashes: HashString[];
 }
-
-interface CompletedToolBatchResults {
-  callIds: string[];
-  resultHashes: HashString[];
-  results: ToolResultPart[];
-  resultsOutOfOrder: boolean;
-}
-
-const appendHeadMessagesFromAssistant = (
-  headState: HeadState,
-  assistantHash: HashString,
-  messages: TuvrenMessage[]
-): void => {
-  const assistantIndex = headState.messageHashes.indexOf(assistantHash);
-  if (assistantIndex === -1) {
-    return;
-  }
-
-  for (const message of headState.messages.slice(assistantIndex)) {
-    if (!messages.includes(message)) {
-      messages.push(message);
-    }
-  }
-};
 
 /**
  * Wrap a durable-message read failure with the stable recovery error exposed
@@ -147,11 +124,11 @@ const readInterruptedMessages = async (
 ): Promise<{
   interruptedMessageHashes: Set<string>;
   messagesByHash: Map<string, TuvrenMessage>;
-  messages: TuvrenMessage[];
+  runMessageHashes: HashString[];
   stagedMessages: TuvrenMessage[];
   stagedMessageHashes: HashString[];
 }> => {
-  const committedMessagesByHash = new Map<string, TuvrenMessage>();
+  const messagesByHash = new Map<string, TuvrenMessage>();
 
   for (const [
     index,
@@ -160,7 +137,7 @@ const readInterruptedMessages = async (
     const message = input.recoveredHeadState.messages[index];
 
     if (message !== undefined) {
-      committedMessagesByHash.set(hash, message);
+      messagesByHash.set(hash, message);
     }
   }
 
@@ -168,8 +145,6 @@ const readInterruptedMessages = async (
     ...input.recoveryState.consumedStagedResults,
     ...input.recoveryState.uncommittedStagedResults,
   ];
-  const messages: TuvrenMessage[] = [];
-  const messagesByHash = new Map<string, TuvrenMessage>();
   const interruptedMessageHashes = new Set<string>();
   const stagedMessages: TuvrenMessage[] = [];
   const stagedMessageHashes: HashString[] = [];
@@ -195,15 +170,12 @@ const readInterruptedMessages = async (
       }
 
       seenHashes.add(stagedResult.objectHash);
-      const committedMessage = committedMessagesByHash.get(
-        stagedResult.objectHash
-      );
-      if (committedMessage === undefined) {
+      if (
+        !messagesByHash.has(stagedResult.objectHash) ||
+        nextIndex > input.recoveryState.consumedStagedResults.length
+      ) {
         break;
       }
-
-      messages.push(committedMessage);
-      messagesByHash.set(stagedResult.objectHash, committedMessage);
       stagedResult = stagedResults[nextIndex];
     }
 
@@ -212,12 +184,13 @@ const readInterruptedMessages = async (
     }
 
     try {
-      const message = await readMessage(
-        input.kernel,
-        input.payloadCodecBinding,
-        stagedResult.objectHash
-      );
-      messages.push(message);
+      const message =
+        messagesByHash.get(stagedResult.objectHash) ??
+        (await readMessage(
+          input.kernel,
+          input.payloadCodecBinding,
+          stagedResult.objectHash
+        ));
       messagesByHash.set(stagedResult.objectHash, message);
       stagedMessages.push(message);
       stagedMessageHashes.push(stagedResult.objectHash);
@@ -234,20 +207,10 @@ const readInterruptedMessages = async (
 
   await readStagedResult(0);
 
-  for (const [
-    index,
-    hash,
-  ] of input.recoveredHeadState.messageHashes.entries()) {
-    const message = input.recoveredHeadState.messages[index];
-    if (message !== undefined) {
-      messagesByHash.set(hash, message);
-    }
-  }
-
   return {
     interruptedMessageHashes,
-    messages,
     messagesByHash,
+    runMessageHashes: [...seenHashes],
     stagedMessageHashes,
     stagedMessages,
   };
@@ -290,9 +253,9 @@ const readRecoveryDescriptor = async (
 };
 
 const isToolCallingAssistantMessage = (
-  message: TuvrenMessage
+  message: TuvrenMessage | undefined
 ): message is Extract<TuvrenMessage, { role: "assistant" }> =>
-  message.role === "assistant" &&
+  message?.role === "assistant" &&
   message.parts.some((part) => part.type === "tool_call");
 
 const resolveInterruptedAssistant = async (
@@ -300,15 +263,11 @@ const resolveInterruptedAssistant = async (
   recovered: Awaited<ReturnType<typeof readInterruptedMessages>>
 ): Promise<ResolvedInterruptedAssistant> => {
   const descriptor = await readRecoveryDescriptor(input);
-  const messages = [...recovered.messages];
   const assistantHash = descriptor?.assistantMessageHash;
-  if (assistantHash !== undefined) {
-    appendHeadMessagesFromAssistant(
-      input.recoveredHeadState,
-      assistantHash,
-      messages
-    );
-  }
+  let hashes = [
+    ...input.recoveredHeadState.messageHashes,
+    ...recovered.stagedMessageHashes,
+  ];
 
   if (
     assistantHash !== undefined &&
@@ -323,9 +282,10 @@ const resolveInterruptedAssistant = async (
         assistantHash
       );
       recovered.messagesByHash.set(assistantHash, assistant);
-      recovered.messages.push(assistant);
-      recovered.stagedMessages.push(assistant);
-      recovered.stagedMessageHashes.push(assistantHash);
+      recovered.stagedMessages.unshift(assistant);
+      recovered.stagedMessageHashes.unshift(assistantHash);
+      // Without a head occurrence, only this run's staging belongs to the descriptor.
+      hashes = [assistantHash, ...recovered.runMessageHashes];
     } catch (error: unknown) {
       throw createInterruptedIterationUnreadableError(
         input.turnId,
@@ -335,28 +295,21 @@ const resolveInterruptedAssistant = async (
     }
   }
 
-  const descriptorAssistant =
-    assistantHash === undefined
-      ? undefined
-      : (recovered.messagesByHash.get(assistantHash) ??
-        input.recoveredHeadState.messages[
-          input.recoveredHeadState.messageHashes.indexOf(assistantHash)
-        ]);
-  const targetsInterruptedMessage =
+  if (
     assistantHash !== undefined &&
-    recovered.interruptedMessageHashes.has(assistantHash);
-  const assistantMessage = targetsInterruptedMessage
-    ? undefined
-    : ((descriptorAssistant !== undefined &&
-      isToolCallingAssistantMessage(descriptorAssistant)
-        ? descriptorAssistant
-        : undefined) ??
-      messages.toReversed().find(isToolCallingAssistantMessage));
-
+    recovered.interruptedMessageHashes.has(assistantHash)
+  ) {
+    return { descriptor, hashes };
+  }
+  const isToolBatch = (hash: HashString) =>
+    isToolCallingAssistantMessage(recovered.messagesByHash.get(hash));
   return {
-    assistantMessage,
-    ...(descriptor === undefined ? {} : { descriptor }),
-    messages,
+    assistantMessageHash:
+      assistantHash !== undefined && isToolBatch(assistantHash)
+        ? assistantHash
+        : recovered.runMessageHashes.findLast(isToolBatch),
+    descriptor,
+    hashes,
   };
 };
 
@@ -376,40 +329,6 @@ const createReInferencePlan = (
   ...(descriptor === undefined ? {} : { descriptor }),
 });
 
-const collectResultsFromMessage = (
-  message: TuvrenMessage,
-  originalCallIds: Set<string>,
-  completedByCallId: Map<string, ToolResultPart>
-): void => {
-  if (message.role !== "tool") {
-    return;
-  }
-  for (const part of message.parts) {
-    if (
-      originalCallIds.has(part.callId) &&
-      !completedByCallId.has(part.callId)
-    ) {
-      completedByCallId.set(part.callId, part);
-    }
-  }
-};
-
-const findCompletedToolResultHashes = (
-  originalToolCalls: ToolCallPart[],
-  messagesByHash: Map<string, TuvrenMessage>
-): HashString[] =>
-  originalToolCalls.flatMap((toolCall) => {
-    const matching = [...messagesByHash.entries()].find(
-      ([, message]) =>
-        message.role === "tool" &&
-        message.parts.some(
-          (part) =>
-            part.type === "tool_result" && part.callId === toolCall.callId
-        )
-    );
-    return matching === undefined ? [] : [matching[0]];
-  });
-
 const areResultsOutOfOrder = (
   resultHashes: HashString[],
   durableMessageOrder: HashString[]
@@ -424,47 +343,6 @@ const areResultsOutOfOrder = (
   }
   return false;
 };
-
-const collectCompletedToolBatchResults = (
-  originalToolCalls: ToolCallPart[],
-  messages: TuvrenMessage[],
-  recovered: Awaited<ReturnType<typeof readInterruptedMessages>>,
-  headMessageHashes: HashString[]
-): CompletedToolBatchResults => {
-  const originalCallIds = new Set(
-    originalToolCalls.map((toolCall) => toolCall.callId)
-  );
-  const completedByCallId = new Map<string, ToolResultPart>();
-  for (const message of messages) {
-    collectResultsFromMessage(message, originalCallIds, completedByCallId);
-  }
-
-  const callIds = [...completedByCallId.keys()];
-  const results = originalToolCalls.flatMap((toolCall) => {
-    const result = completedByCallId.get(toolCall.callId);
-    return result === undefined ? [] : [result];
-  });
-  const resultHashes = findCompletedToolResultHashes(
-    originalToolCalls,
-    recovered.messagesByHash
-  );
-
-  return {
-    callIds,
-    resultHashes,
-    results,
-    resultsOutOfOrder: areResultsOutOfOrder(resultHashes, [
-      ...headMessageHashes,
-      ...recovered.stagedMessageHashes,
-    ]),
-  };
-};
-
-const findMessageHash = (
-  messagesByHash: Map<string, TuvrenMessage>,
-  target: TuvrenMessage
-): HashString | undefined =>
-  [...messagesByHash.entries()].find(([, message]) => message === target)?.[0];
 
 /**
  * Reconstruct an interrupted tool batch from durable committed and staged
@@ -481,38 +359,57 @@ export const deriveInterruptedIterationRecoveryPlan = async (
   input: InterruptedIterationRecoveryPlanInput
 ): Promise<InterruptedIterationRecoveryPlan> => {
   const recovered = await readInterruptedMessages(input);
-  const resolvedAssistant = await resolveInterruptedAssistant(input, recovered);
-  const { assistantMessage, descriptor, messages } = resolvedAssistant;
-
-  if (assistantMessage === undefined || descriptor?.executable === false) {
+  const { assistantMessageHash, descriptor, hashes } =
+    await resolveInterruptedAssistant(input, recovered);
+  const assistantMessage =
+    assistantMessageHash === undefined
+      ? undefined
+      : recovered.messagesByHash.get(assistantMessageHash);
+  if (
+    assistantMessageHash === undefined ||
+    !isToolCallingAssistantMessage(assistantMessage) ||
+    descriptor?.executable === false
+  ) {
     return createReInferencePlan(recovered, descriptor);
   }
 
   const originalToolCalls = assistantMessage.parts.filter(
     (part): part is ToolCallPart => part.type === "tool_call"
   );
-  const completed = collectCompletedToolBatchResults(
-    originalToolCalls,
-    messages,
-    recovered,
-    input.recoveredHeadState.messageHashes
-  );
-  const completedCallIdSet = new Set(completed.callIds);
-  const missingToolCalls = originalToolCalls.filter(
-    (toolCall) => !completedCallIdSet.has(toolCall.callId)
-  );
-  const assistantMessageHash = findMessageHash(
+  const assistantIndex = hashes.lastIndexOf(assistantMessageHash);
+  if (assistantIndex === -1) {
+    throw createInterruptedIterationUnreadableError(
+      input.turnId,
+      input.staleRunId,
+      new Error("missing interrupted assistant in recovered history")
+    );
+  }
+  const { resultByCallId, resultHashByCallId } = collectBatchResults(
+    hashes,
     recovered.messagesByHash,
-    assistantMessage
+    assistantIndex,
+    originalToolCalls
+  );
+  const missingToolCalls = originalToolCalls.filter(
+    (toolCall) => !resultByCallId.has(toolCall.callId)
+  );
+  const completedToolResultHashes = originalToolCalls.flatMap(
+    ({ callId }) => resultHashByCallId.get(callId) ?? []
+  );
+  const completedToolResults = originalToolCalls.flatMap(
+    ({ callId }) => resultByCallId.get(callId) ?? []
   );
 
   return {
     assistantMessage,
-    ...(assistantMessageHash === undefined ? {} : { assistantMessageHash }),
-    completedCallIds: completed.callIds,
-    completedToolResultHashes: completed.resultHashes,
-    completedToolResults: completed.results,
-    completedToolResultsOutOfOrder: completed.resultsOutOfOrder,
+    assistantMessageHash,
+    completedCallIds: [...resultByCallId.keys()],
+    completedToolResultHashes,
+    completedToolResults,
+    completedToolResultsOutOfOrder: areResultsOutOfOrder(
+      completedToolResultHashes,
+      hashes.slice(assistantIndex + 1)
+    ),
     disposition:
       missingToolCalls.length === 0
         ? "completed_tool_batch"

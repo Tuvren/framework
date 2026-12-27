@@ -31,6 +31,7 @@ import { runAfterIterationHooks } from "./extension-runtime.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import { createCancelledResolution } from "./runtime-core-recovery.js";
 import type { LoopOutcome } from "./runtime-core-recovery.js";
 import {
   composeResolutions,
@@ -40,7 +41,10 @@ import {
 } from "./runtime-core-response.js";
 import { createSandboxExecutorResolver } from "./runtime-core-runner-support.js";
 import { normalizeError } from "./runtime-core-shared.js";
-import { finalizeToolBatchProjection } from "./runtime-core-tool-batch-finalization.js";
+import {
+  finalizeToolBatchProjection,
+  withCompletedToolResults,
+} from "./runtime-core-tool-batch-finalization.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { PauseContext, ResumeContext } from "./runtime-execution-types.js";
 import { ToolBatchStagingError } from "./tool-execution-errors.js";
@@ -279,10 +283,6 @@ const createToolBatchEnvironment = (
         );
       })();
       resultStagingQueue = stage;
-      if (orderIndex < pauseContext.approval.toolCalls.length) {
-        return await stage;
-      }
-      // Fresh siblings must not retry an executed effect on a staging fault.
       try {
         return await stage;
       } catch (error: unknown) {
@@ -325,6 +325,24 @@ const unvisitedSequentialCalls = (
         .filter(
           (call) => !(pending.has(call.callId) || completed.has(call.callId))
         );
+};
+
+const resumedBatchResolution = (
+  approval: ToolBatchOutcome["approval"],
+  mode: PauseContext["pausedIteration"]["toolExecutionMode"],
+  results: ToolBatchOutcome["results"]
+): RuntimeResolution => {
+  if (approval === undefined) {
+    return { type: "continue_iteration" };
+  }
+  const pause: RuntimeResolution = {
+    approval,
+    reason: "approval_required",
+    type: "pause",
+  };
+  return mode === "sequential"
+    ? withCompletedToolResults(pause, results)
+    : pause;
 };
 
 /**
@@ -447,20 +465,13 @@ export const resumePausedToolExecution = async (
     loopState,
   });
 
-  const approval =
-    pausedIteration.toolExecutionMode === "sequential" &&
-    toolBatch.approval !== undefined
-      ? {
-          ...toolBatch.approval,
-          completedResults: finalizedProjection.toolResults,
-        }
-      : toolBatch.approval;
-  let resolution: RuntimeResolution =
-    approval === undefined
-      ? { type: "continue_iteration" }
-      : { approval, reason: "approval_required", type: "pause" };
-
-  resolution = loopState.deadline?.resolution ?? resolution;
+  let resolution =
+    loopState.deadline?.resolution ??
+    resumedBatchResolution(
+      toolBatch.approval,
+      pausedIteration.toolExecutionMode,
+      finalizedProjection.toolResults
+    );
   const runtimeStatusHash =
     resolution.type === "pause"
       ? await host.stageRuntimeStatus(
@@ -477,7 +488,7 @@ export const resumePausedToolExecution = async (
     runId,
     handle.turnId,
     "turn_lineage_resume_checkpoint",
-    approval === undefined ? undefined : interruptedToolBatch
+    toolBatch.approval === undefined ? undefined : interruptedToolBatch
   );
   const nextTreeHash = await host.createIterationTree(
     schemaId,
@@ -525,6 +536,9 @@ export const resumePausedToolExecution = async (
     turnId: handle.turnId,
   });
   resolution = composeResolutions(resolution, afterIteration.resolution);
+  if (resolution.type === "pause") {
+    resolution = createCancelledResolution(handle) ?? resolution;
+  }
   loopState.carriedStateUpdates.push(...afterIteration.updates);
   handle.updateStatus({
     manifest: latestHeadState.manifest,

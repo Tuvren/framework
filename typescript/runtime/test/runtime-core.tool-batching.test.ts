@@ -256,10 +256,15 @@ describe("framework-runtime-core", () => {
     "cancel",
     "parallel",
     "suffix stage fault",
+    "second gate stage fault",
+    "cancel during second pause",
   ] as const)(
-    "first approval gate then an automatic sibling: %s",
+    "first approval gate then an automatic or gated sibling: %s",
     async (scenario) => {
       const parallel = scenario === "parallel";
+      const secondGate =
+        scenario === "second gate stage fault" ||
+        scenario === "cancel during second pause";
       const harness = createFakeKernelHarness();
       const approvalChecks: string[] = [];
       const dispatches: string[] = [];
@@ -281,7 +286,7 @@ describe("framework-runtime-core", () => {
         inputSchema: { type: "object" },
         approval() {
           approvalChecks.push(name);
-          return name === "first";
+          return name === "first" || secondGate;
         },
         execute(_input, { callId }) {
           dispatches.push(callId);
@@ -335,10 +340,19 @@ describe("framework-runtime-core", () => {
         return;
       }
 
-      if (scenario === "suffix stage fault") {
+      const stageFault =
+        scenario === "suffix stage fault" ||
+        scenario === "second gate stage fault";
+      if (stageFault || scenario === "cancel during second pause") {
         const { stage } = harness.kernel.staging;
         harness.kernel.staging.stage = async (...args) => {
-          if (args[2].endsWith("_call-second")) {
+          if (
+            scenario === "cancel during second pause" &&
+            args[2] === "runtime_status_paused"
+          ) {
+            resumed.cancel();
+          }
+          if (stageFault && args[2].endsWith("_call-second")) {
             throw new Error("cannot persist the second result");
           }
           return await stage(...args);
@@ -351,9 +365,56 @@ describe("framework-runtime-core", () => {
         ],
       });
       const resumedEvents = await collectEvents(resumed.events());
-      if (scenario === "suffix stage fault") {
+      if (scenario === "cancel during second pause") {
         expect(resumed.status().phase).toBe("failed");
+        await expect(resumed.awaitResult()).rejects.toMatchObject({
+          code: "execution_cancelled",
+        });
+        expect(
+          resumedEvents.some((event) => event.type === "approval.requested")
+        ).toBe(false);
+        expect(
+          resumedEvents.find((event) => event.type === "error")
+        ).toMatchObject({
+          error: { code: "runtime_execution_cancelled" },
+          fatal: true,
+        });
+        expect(resumedEvents.at(-1)).toMatchObject({
+          type: "turn.end",
+          status: "failed",
+        });
+        expect(dispatches).toEqual(["call-first"]);
+        expect(await history()).toEqual([["call-first", false]]);
+        expect(inputs).toHaveLength(1);
+        const next = runtime.executeTurn({
+          branchId: thread.branchId,
+          threadId: thread.threadId,
+          config: { name: "primary" },
+          signal: textSignal("Next turn"),
+        });
+        await collectEvents(next.events());
+        expect(next.status().phase).toBe("completed");
+        return;
+      }
+      if (stageFault) {
+        const failed = secondGate
+          ? resumed.resolveApproval({
+              decisions: [{ callId: "call-second", type: "approve" }],
+            })
+          : resumed;
+        const failureEvents = secondGate
+          ? await collectEvents(failed.events())
+          : resumedEvents;
+        expect(failed.status().phase).toBe("failed");
         expect(dispatches).toEqual(["call-first", "call-second"]);
+        expect(
+          failureEvents.find((event) => event.type === "error")
+        ).toMatchObject({
+          error: {
+            message: "failed to persist a tool result and its extension state",
+          },
+          fatal: true,
+        });
         expect(inputs).toHaveLength(1);
         return;
       }
@@ -385,8 +446,157 @@ describe("framework-runtime-core", () => {
     }
   );
 
-  test.each(["ordinary", "expired run"])(
-    "sequential prefix, edit, policy gate and tail: %s",
+  test.each([
+    ["a", "runtime_status_running", "before", 1],
+    ["b", "runtime_status_running", "before", 2],
+    ["b", "runtime_status_running", "after", 2],
+    ["b", "resume_running_status", "checkpoint", 2],
+    ["b", "interrupted_tool_batch_resume", "before", 2],
+    ["b", "interrupted_tool_batch_resume", "after", 2],
+    ["a", "turn_lineage_resume_checkpoint", "after", 2],
+    ["a", "iterate", "checkpoint", 2],
+    ["b", "_b", "after", 3],
+    ["b", "_tail", "after", 4],
+    ["b", "turn_lineage_resume_checkpoint", "after", 4],
+    ["b", "iterate", "checkpoint", 4],
+  ] as const)(
+    "recover resume of %s at %s (%s)",
+    async (gate, task, timing, durableCount) => {
+      const liveness = createFakeRunLivenessKernelHarness(
+        createFakeKernelHarness()
+      );
+      const ids: [string, ...string[]] = ["prefix", "a", "b", "tail"];
+      const call = (callId: string) => ({ callId, input: {}, name: "lookup" });
+      const { inputs, runner } = recordingBatchRunner(
+        assistantToolCalls([call(ids[0]), ...ids.slice(1).map(call)]),
+        "sequential"
+      );
+      const runtimeFor = (owner: string, now: number) =>
+        createTuvrenRuntime({
+          bounds: { maxToolCalls: ids.length },
+          defaultRunnerId: runner.id,
+          kernel: liveness.kernel,
+          now: () => now,
+          payloadCodec: IDENTITY_PAYLOAD_CODEC,
+          runLiveness: { executionOwnerId: owner, leaseDurationMs: 50_000 },
+          runnerRegistry: createRunnerRegistry([runner]),
+        });
+      const runtime = runtimeFor("original", 21);
+      const { branchId, threadId } = await runtime.createThread({});
+      const dispatches: string[] = [];
+      const tool: TuvrenToolDefinition = {
+        name: "lookup",
+        description: "Lookup",
+        inputSchema: { type: "object" },
+        approval: (_input, { callId }) => callId === "a" || callId === "b",
+        execute(_input, { callId }) {
+          dispatches.push(callId);
+          return callId;
+        },
+      };
+      const request = {
+        branchId,
+        threadId,
+        config: { name: "primary", tools: [tool] },
+        signal: textSignal("Resume"),
+      };
+      const approve = (callId: string) => ({
+        decisions: [{ callId, type: "approve" as const }],
+      });
+      let paused = runtime.executeTurn(request);
+      await collectEvents(paused.events());
+      if (gate === "b") {
+        paused = paused.resolveApproval(approve("a"));
+        await collectEvents(paused.events());
+      }
+      const blocked = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const interrupt = async (): Promise<never> => {
+        blocked.resolve();
+        await release.promise;
+        throw new Error("preempted owner");
+      };
+      if (timing === "checkpoint") {
+        const { completeStep } = liveness.kernel.run;
+        liveness.kernel.run.completeStep = async (...args) => {
+          const step = await completeStep(...args);
+          if (args[1] !== task) {
+            return step;
+          }
+          liveness.kernel.run.completeStep = completeStep;
+          return await interrupt();
+        };
+      } else {
+        const { stage } = liveness.kernel.staging;
+        liveness.kernel.staging.stage = async (...args) => {
+          if (!args[2].endsWith(task)) {
+            return await stage(...args);
+          }
+          liveness.kernel.staging.stage = stage;
+          if (timing === "after") {
+            await stage(...args);
+          }
+          return await interrupt();
+        };
+      }
+      const stale = paused.resolveApproval(approve(gate));
+      const draining = collectEvents(stale.events());
+      try {
+        expect(await Promise.race([blocked.promise, draining])).toBeUndefined();
+        expect(dispatches).toEqual(ids.slice(0, durableCount));
+        const replacement = runtimeFor("replacement", 60_000);
+        let current = replacement.executeTurn(request);
+        const events = await collectEvents(current.events());
+        expect(liveness.getPreemptCalls()).toBe(1);
+        const resolveGate = async (callId: string, completed: string[]) => {
+          expect(inputs).toHaveLength(1);
+          expect(
+            current.status().approval?.toolCalls.map((call) => call.callId)
+          ).toEqual([callId]);
+          expect(
+            current
+              .status()
+              .approval?.completedResults.map((result) => result.callId)
+          ).toEqual(completed);
+          expect(dispatches).toEqual(completed);
+          current = current.resolveApproval(approve(callId));
+          events.push(...(await collectEvents(current.events())));
+        };
+        if (durableCount === 1) {
+          await resolveGate("a", ["prefix"]);
+        }
+        if (durableCount <= 2) {
+          await resolveGate("b", ["prefix", "a"]);
+        }
+        expect(current.status().phase).toBe("completed");
+        expect(dispatches).toEqual(ids);
+        expect(
+          events.flatMap((event) =>
+            event.type === "tool.result" ? [event.callId] : []
+          )
+        ).toEqual(ids.slice(durableCount));
+        const results = (messages: readonly unknown[]) =>
+          extractToolMessages(messages).flatMap(({ parts }) =>
+            parts.map(({ callId }) => callId)
+          );
+        expect(
+          results((await replacement.readBranchMessages({ branchId })).messages)
+        ).toEqual(ids);
+        expect(inputs.map(results)).toEqual([[], ids]);
+      } finally {
+        release.resolve();
+        await draining;
+      }
+    }
+  );
+
+  test.each([
+    "ordinary",
+    "edit sandbox",
+    "expired run",
+    "identical prior turn",
+  ])(
+    "sequential prefix, edit, sandboxed policy gate and tail: %s",
     async (scenario) => {
       const liveness = createFakeRunLivenessKernelHarness(
         createFakeKernelHarness()
@@ -430,17 +640,18 @@ describe("framework-runtime-core", () => {
           return query;
         },
       };
+      const isolated: TuvrenToolDefinition = {
+        ...lookup,
+        name: "isolated",
+        metadata: { sandbox: { endpointId: "remote" } },
+        execute() {
+          throw new Error("sandbox bypassed");
+        },
+      };
       const tools: TuvrenToolDefinition[] = [
         lookup,
-        { ...lookup, name: "sensitive", riskClass: "high" },
-        {
-          ...lookup,
-          name: "isolated",
-          metadata: { sandbox: { endpointId: "remote" } },
-          execute() {
-            throw new Error("sandbox bypassed");
-          },
-        },
+        { ...isolated, name: "sensitive", riskClass: "high" },
+        isolated,
       ];
       const remote = {
         execute(input: unknown, context: unknown) {
@@ -464,10 +675,34 @@ describe("framework-runtime-core", () => {
       };
       const history = async () =>
         results((await runtime.readBranchMessages({ branchId })).messages);
+      if (scenario === "identical prior turn") {
+        const first = runtime.executeTurn(request);
+        await collectEvents(first.events());
+        const second = first.resolveApproval({
+          decisions: [{ callId: "a", type: "approve" }],
+        });
+        await collectEvents(second.events());
+        const prior = second.resolveApproval({
+          decisions: [{ callId: "b", type: "approve" }],
+        });
+        await collectEvents(prior.events());
+        expect(prior.status().phase).toBe("completed");
+        expect((await history()).map(([id]) => id)).toEqual([
+          "prefix",
+          "a",
+          "b",
+          "tail",
+        ]);
+        inputs.length = 0;
+        checks.length = 0;
+        dispatches.length = 0;
+      }
+      const priorResults = await history();
+      const editSandbox = scenario === "edit sandbox";
       const calls = [
         ["prefix", "before"],
         ["a", "edited"],
-        ["b", "review"],
+        ["b", editSandbox ? "changed" : "review"],
         ["tail", "after"],
       ];
       const expected = [
@@ -483,7 +718,19 @@ describe("framework-runtime-core", () => {
             result: "edited",
           },
         ],
-        calls[2],
+        editSandbox
+          ? [
+              "b",
+              {
+                approval: {
+                  type: "edit",
+                  originalInput: { query: "review" },
+                  editedInput: { query: "changed" },
+                },
+                result: "changed",
+              },
+            ]
+          : calls[2],
         calls[3],
       ];
       const paused = runtime.executeTurn(request);
@@ -493,12 +740,16 @@ describe("framework-runtime-core", () => {
       ).toEqual(["a"]);
       expect(checks).toEqual(["prefix", "a"]);
       expect(dispatches).toEqual(calls.slice(0, 1));
-      expect(await history()).toEqual(expected.slice(0, 1));
+      expect(await history()).toEqual([
+        ...priorResults,
+        ...expected.slice(0, 1),
+      ]);
 
       const checkpoint = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
       const { stage } = liveness.kernel.staging;
-      const recover = scenario === "expired run";
+      const recover =
+        scenario === "expired run" || scenario === "identical prior turn";
       if (recover) {
         liveness.kernel.staging.stage = async (...args) => {
           if (args[2] === "runtime_status_paused") {
@@ -535,20 +786,30 @@ describe("framework-runtime-core", () => {
       } finally {
         release.resolve();
       }
-      if (!recover) {
-        expect(
-          second.status().approval?.completedResults.map(({ callId }) => callId)
-        ).toEqual(["prefix", "a"]);
-      }
       expect(
         second.status().approval?.toolCalls.map((call) => call.callId)
       ).toEqual(["b"]);
+      expect(
+        second
+          .status()
+          .approval?.completedResults.map(({ callId, output }) => [
+            callId,
+            output,
+          ])
+      ).toEqual(expected.slice(0, 2));
       expect(checks).toEqual(["prefix", "a"]);
       expect(dispatches).toEqual(calls.slice(0, 2));
-      expect(await history()).toEqual(expected.slice(0, 2));
+      expect(await history()).toEqual([
+        ...priorResults,
+        ...expected.slice(0, 2),
+      ]);
       expect(inputs).toHaveLength(1);
       const last = second.resolveApproval({
-        decisions: [{ callId: "b", type: "approve" }],
+        decisions: [
+          editSandbox
+            ? { callId: "b", type: "edit", editedInput: { query: "changed" } }
+            : { callId: "b", type: "approve" },
+        ],
       });
       events.push(...(await collectEvents(last.events())));
       expect(last.status().phase).toBe("completed");
@@ -557,8 +818,11 @@ describe("framework-runtime-core", () => {
       const starts = events.filter((event) => event.type === "turn.start");
       expect(starts).toHaveLength(recover ? 4 : 3);
       expect(new Set(starts.map((event) => event.turnId)).size).toBe(1);
-      expect(await history()).toEqual(expected);
-      expect(inputs.map(results)).toEqual([[], expected]);
+      expect(await history()).toEqual([...priorResults, ...expected]);
+      expect(inputs.map(results)).toEqual([
+        priorResults,
+        [...priorResults, ...expected],
+      ]);
       expect(
         events.flatMap((event) => {
           if (event.type === "approval.requested") {

@@ -390,8 +390,12 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
     };
   }
 
+  const resumingToolBatch =
+    recoveredStepId === "resume_running_status" &&
+    recoveredHeadState.turnLineage?.activeTurnId === expiredRun.turnId &&
+    recoveredHeadState.turnLineage.interruptedToolBatch?.executable === true;
   const interruptedIterationPlan =
-    recoveredStepId === "iterate"
+    recoveredStepId === "iterate" || resumingToolBatch
       ? await deriveInterruptedIterationRecoveryPlan({
           kernel,
           payloadCodecBinding: host.getPayloadCodecBinding(),

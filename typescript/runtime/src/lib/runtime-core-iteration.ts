@@ -57,7 +57,10 @@ import {
   applyRunnerStateUpdates,
   findInvalidRunnerExecutionError,
 } from "./runtime-core-runner-result.js";
-import { finalizeToolBatchProjection } from "./runtime-core-tool-batch-finalization.js";
+import {
+  finalizeToolBatchProjection,
+  withCompletedToolResults,
+} from "./runtime-core-tool-batch-finalization.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import { applySanitizeHookToPart } from "./tool-execution-staging.js";
 
@@ -598,6 +601,9 @@ const completePreparedIteration = async (
     finalizedProjection === undefined ? prepared.stagedMessageHashes : [];
   const finalizedToolResults =
     finalizedProjection?.toolResults ?? prepared.toolResults;
+  if (finalizedProjection !== undefined) {
+    resolution = withCompletedToolResults(resolution, finalizedToolResults);
+  }
   const afterIterationMessages =
     finalizedProjection === undefined
       ? input.headState.messages

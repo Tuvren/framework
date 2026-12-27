@@ -303,6 +303,103 @@ describe("interrupted iteration recovery plan", () => {
     );
   });
 
+  test.each(["committed", "uncommitted"])(
+    "scopes %s progress and result hashes to the latest identical batch",
+    async (kind) => {
+      const fixture = await createFixture();
+      const prior = [
+        TOOL_CALLS,
+        toolResult("call_one", 0),
+        toolResult("call_two", 2),
+        toolResult("call_three", 3),
+      ];
+      const latest = [
+        TOOL_CALLS,
+        toolResult("call_two", 2),
+        toolResult("call_one", 1),
+      ];
+      const staged = await stageMessages(fixture, [...prior, ...latest]);
+      const current = staged.slice(prior.length);
+      const head = await fixture.loadHeadState();
+      const messages = kind === "committed" ? [...prior, ...latest] : prior;
+      const plan = await derivePlan(
+        fixture,
+        {
+          ...head,
+          messages,
+          messageHashes: staged
+            .slice(0, messages.length)
+            .map(({ objectHash }) => objectHash),
+        },
+        {
+          consumedStagedResults: kind === "committed" ? current : [],
+          uncommittedStagedResults: kind === "uncommitted" ? current : [],
+          lastCompletedStepId: null,
+          lastTurnNodeHash: head.branchHeadHash,
+          stepSequence: iterateSteps(),
+        }
+      );
+      expectPlan(
+        plan,
+        "resume_tool_batch",
+        ["call_two", "call_one"],
+        ["call_three"]
+      );
+      expect(plan.completedToolResultHashes).toEqual([
+        current[2]?.objectHash,
+        current[1]?.objectHash,
+      ]);
+      expect(plan.completedToolResultsOutOfOrder).toBe(true);
+      expect(plan.completedToolResults.map(({ output }) => output)).toEqual([
+        { value: 1 },
+        { value: 2 },
+      ]);
+      expect(plan.stagedMessages).toEqual(kind === "uncommitted" ? latest : []);
+    }
+  );
+
+  test("keeps the interrupted run's result when only lineage references its assistant", async () => {
+    const fixture = await createFixture();
+    const [assistant, result] = await stageMessages(fixture, [
+      TOOL_CALLS,
+      toolResult("call_two", 2),
+    ]);
+    if (assistant === undefined || result === undefined) {
+      throw new Error("expected an assistant and a tool result");
+    }
+    const head = await fixture.loadHeadState();
+    const plan = await derivePlan(
+      fixture,
+      {
+        ...head,
+        messages: [toolResult("call_two", 2)],
+        messageHashes: [result.objectHash],
+        turnLineage: {
+          activeTurnId: TURN_ID,
+          interruptedToolBatch: {
+            assistantMessageHash: assistant.objectHash,
+            executable: true,
+            toolExecutionMode: "sequential",
+          },
+        },
+      },
+      {
+        consumedStagedResults: [result],
+        uncommittedStagedResults: [],
+        lastCompletedStepId: null,
+        lastTurnNodeHash: head.branchHeadHash,
+        stepSequence: iterateSteps(),
+      }
+    );
+    expectPlan(
+      plan,
+      "resume_tool_batch",
+      ["call_two"],
+      ["call_one", "call_three"]
+    );
+    expect(plan.completedToolResultHashes).toEqual([result.objectHash]);
+  });
+
   test("preserves model re-inference when no durable assistant message exists", async () => {
     const fixture = await createFixture();
     const headState = await fixture.loadHeadState();
