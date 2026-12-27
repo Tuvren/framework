@@ -353,12 +353,16 @@ export const createScriptedBufferedAmountSink = (
  * microtask hops from the underlying session's own event pump) completes
  * before assertions run.
  */
-export const flushMicrotasks = async (): Promise<void> => {
+export const drainMicrotasks = async (): Promise<void> => {
   /* oxlint-disable eslint/no-await-in-loop -- Each microtask turn must settle before scheduling the next to flush chained transport work deterministically. */
   for (let i = 0; i < 500; i += 1) {
     await Promise.resolve();
   }
   /* oxlint-enable eslint/no-await-in-loop */
+};
+
+export const flushMicrotasks = async (): Promise<void> => {
+  await drainMicrotasks();
   // oxlint-disable-next-line promise/avoid-new -- A timer-backed promise advances the test through one macrotask turn.
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0);

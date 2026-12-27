@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, spyOn, test } from "bun:test";
 
 import type { SessionOutboundFrame } from "@tuvren/host-session";
-import { streamAdapterFixtures } from "@tuvren/stream-core";
+import { encodeResumeCursor, streamAdapterFixtures } from "@tuvren/stream-core";
 
 import { createWsSessionTransport } from "../src/lib/ws-session-transport.js";
 import {
@@ -27,9 +27,11 @@ import {
   createFakeSink,
   createFiniteOutboundIterable,
   createHangingOutboundIterable,
+  createRealBinding,
   createScriptedBufferedAmountSink,
   createTestSession,
   delay,
+  drainMicrotasks,
   eventOutboundFrame,
   flushMicrotasks,
   handshakeMessage,
@@ -448,6 +450,187 @@ describe("createWsSessionTransport: bounded backpressure", () => {
     );
     expect(frameMessage.frame).toEqual(invocationFrame);
   });
+});
+
+describe("createWsSessionTransport: same-session recovery after a throwing send", () => {
+  const source = streamAdapterFixtures.completedTurn.slice(0, 7);
+  const [start] = source;
+  if (start?.type !== "turn.start") {
+    throw new Error("expected a turn start");
+  }
+  const wireEvents = source.map((event, sequence) => ({
+    cursor: encodeResumeCursor({ sequence, turnId: start.turnId, v: 1 }),
+    frame: eventOutboundFrame(event),
+    kind: "frame",
+  }));
+  const invocation = {
+    callId: "reconnect-call",
+    capabilityId: "capability.reconnect",
+    idempotencyKey: "original-key",
+    input: {},
+    leaseToken: "original-lease",
+  };
+  const request = {
+    frame: clientInvocationOutboundFrame(SESSION_ID, invocation),
+    kind: "frame",
+  };
+  const ack = {
+    kind: "handshake_ack",
+    protocolVersion: "1",
+    resumeStatus: "resumed",
+    sessionId: SESSION_ID,
+  };
+  const burst = [ack, ...wireEvents.slice(1, 3), request];
+  const afterPing = [...burst, { kind: "ping" }];
+  const failures = {
+    "acknowledgement (control)": [ack],
+    "first replay frame": burst.slice(0, 2),
+    "invocation redelivery": burst,
+    "first live frame": [...afterPing, wireEvents[3]],
+    pong: [...afterPing, { kind: "pong" }],
+  };
+
+  for (const [failure, expectedAttempts] of Object.entries(failures)) {
+    test(`reattaches after a failed ${failure} send`, async () => {
+      const { binding, events } = createRealBinding();
+      const sessionTimers = new Map<unknown, number>();
+      const disconnectGraceMs = 30_000;
+      const session = createTestSession({
+        binding,
+        clock: {
+          clearTimeout: (handle) => {
+            sessionTimers.delete(handle);
+          },
+          scheduleTimeout: (callback, ms) => {
+            sessionTimers.set(callback, ms);
+            return callback;
+          },
+        },
+        disconnectGraceMs,
+      });
+      let pushed = 0;
+      const pushThrough = async (sequence: number): Promise<void> => {
+        for (const event of source.slice(pushed, sequence + 1)) {
+          events.push(event);
+          pushed += 1;
+        }
+        await drainMicrotasks();
+      };
+      const primer = createFakeSessionSink();
+      session.attach(primer);
+      await pushThrough(0);
+      const dispatch = binding.clientEndpoint.dispatch(invocation);
+      await drainMicrotasks();
+      expect(primer.sent).toEqual([
+        { cursor: wireEvents[0]?.cursor, frame: eventOutboundFrame(start) },
+        { cursor: undefined, frame: request.frame },
+      ]);
+      session.detach();
+      await pushThrough(2);
+
+      let lastGoodCursor = primer.sent[0]?.cursor;
+      const detach = spyOn(session, "detach");
+      const attempts: unknown[] = [];
+      const socket = createFakeSink();
+      socket.send = (data) => {
+        const message: unknown = JSON.parse(data);
+        attempts.push(message);
+        if (attempts.length === expectedAttempts.length) {
+          throw new Error("socket send failed");
+        }
+        if (isRecord(message) && typeof message.cursor === "string") {
+          lastGoodCursor = message.cursor;
+        }
+      };
+      const heartbeat = { intervalMs: 100, timeoutMs: 200 };
+      const failed = createWsSessionTransport({
+        heartbeat,
+        session,
+        sink: socket,
+      });
+      const sink = createFakeSink();
+      const replacement = createWsSessionTransport({
+        heartbeat,
+        session,
+        sink,
+      });
+      jest.useFakeTimers();
+      try {
+        failed.start();
+        failed.ingest(
+          handshakeMessage({ cursor: lastGoodCursor, sessionId: SESSION_ID })
+        );
+        await drainMicrotasks();
+        if (failure === "first live frame" || failure === "pong") {
+          jest.advanceTimersByTime(heartbeat.intervalMs);
+          expect(jest.getTimerCount()).toBe(2);
+          if (failure === "pong") {
+            failed.ingest(JSON.stringify({ kind: "ping" }));
+            await drainMicrotasks();
+          } else {
+            await pushThrough(3);
+          }
+        }
+        expect(attempts).toEqual(expectedAttempts);
+        expect(session.isEnded()).toBe(false);
+        expect(socket.closes.map(({ code }) => code)).toEqual([1011]);
+        expect(detach).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(0);
+        expect([...sessionTimers.values()]).toEqual([disconnectGraceMs]);
+
+        await pushThrough(4);
+        const lastGood = wireEvents.findIndex(
+          (event) => event.cursor === lastGoodCursor
+        );
+        const suffix = wireEvents.slice(lastGood + 1, 5);
+        replacement.start();
+        replacement.ingest(
+          handshakeMessage({ cursor: lastGoodCursor, sessionId: SESSION_ID })
+        );
+        await drainMicrotasks();
+        expect(sink.sent).toEqual([ack, ...suffix, request]);
+
+        failed.close();
+        expect(socket.closes).toHaveLength(1);
+        expect(detach).toHaveBeenCalledTimes(1);
+        await pushThrough(6);
+        expect(sink.sent).toEqual([
+          ack,
+          ...suffix,
+          request,
+          ...wireEvents.slice(5),
+        ]);
+        expect(attempts).toEqual(expectedAttempts);
+        const result = {
+          callId: invocation.callId,
+          content: { ok: true },
+          leaseToken: invocation.leaseToken,
+        };
+        replacement.ingest(
+          JSON.stringify({
+            frame: {
+              correlationId: "answer",
+              kind: "client_result",
+              protocolVersion: "1",
+              result,
+              sessionId: SESSION_ID,
+            },
+            kind: "frame",
+          })
+        );
+        const settled = await dispatch;
+        expect(settled.content).toEqual(result.content);
+        expect(sink.closes).toEqual([]);
+        expect(sessionTimers.size).toBe(0);
+      } finally {
+        failed.close();
+        replacement.close();
+        session.close();
+        detach.mockRestore();
+        jest.useRealTimers();
+      }
+    });
+  }
 });
 
 describe("createWsSessionTransport: overflow keeps the unsent event frame resumable", () => {

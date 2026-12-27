@@ -83,7 +83,7 @@ tickets:
       evidence: "Drive createWsSessionTransport with the throwing sink from ws-session-transport.test.ts, heartbeat enabled and positive disconnect grace. Seed a session with one turn start, a known cursor, retained events and an unanswered invocation. Independently throw on acknowledgement, first live frame, first replay frame, invocation redelivery and pong. Each failed socket closes and detaches once with no remaining heartbeat timers. Reattach to the same session within grace: the replacement receives acknowledgement, the exact retained suffix after the last good cursor, the unanswered invocation with its original correlation identity and subsequent live frames in order. A stale close cannot detach the replacement, while a broken underlying binding still ends the session."
     flows: ["flow-remote-session-reattach-and-redelivery", "flow-stream-resume-and-ws-transport"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-D004
     title: "Preserve active identities and report the runtime version in transcript replay"
     type: Chore

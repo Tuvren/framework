@@ -44,7 +44,7 @@ import type { ParsedWsMessage } from "./ws-messages.js";
 
 /** Standard WebSocket normal-closure code (RFC 6455 §7.4.1), not part of ADR-0062's 4000-range application vocabulary. */
 const WS_CLOSE_CODE_NORMAL = 1000;
-/** Standard WebSocket internal-error code (RFC 6455 §7.4.1), used when a heartbeat ping cannot be sent — not part of ADR-0062's 4000-range application vocabulary. */
+/** Standard WebSocket internal-error code (RFC 6455 §7.4.1), used when a socket send fails — not part of ADR-0062's 4000-range application vocabulary. */
 const WS_CLOSE_CODE_INTERNAL_ERROR = 1011;
 const SUPPORTED_PROTOCOL_VERSION = "1";
 
@@ -313,6 +313,16 @@ export const createWsSessionTransport = (
     options.sink.close(code, reason);
   };
 
+  const sendOrClose = (data: string): boolean => {
+    try {
+      options.sink.send(data);
+      return true;
+    } catch {
+      doClose(WS_CLOSE_CODE_INTERNAL_ERROR, "internal error");
+      return false;
+    }
+  };
+
   /**
    * Records inbound liveness for the heartbeat's half-open detection: any
    * inbound message ingested after the handshake — not only `pong` — marks
@@ -328,14 +338,7 @@ export const createWsSessionTransport = (
       return;
     }
 
-    try {
-      options.sink.send(JSON.stringify({ kind: "ping" }));
-    } catch {
-      // A throwing send from a timer callback would otherwise surface as an
-      // uncaught exception; a sink that cannot send is exactly the half-open
-      // condition the heartbeat exists to detect, so close gracefully with
-      // the same internal-error discipline the outbound path always used.
-      doClose(WS_CLOSE_CODE_INTERNAL_ERROR, "internal error");
+    if (!sendOrClose(JSON.stringify({ kind: "ping" }))) {
       return;
     }
 
@@ -430,9 +433,8 @@ export const createWsSessionTransport = (
   /**
    * Sends one outbound envelope (a live frame, a replayed `event`, or a
    * redelivered `client_invocation`), enforcing backpressure first. Returns
-   * `false` when the caller must stop — already closed, or this send just
-   * overflowed the budget and closed `4005` (backpressure already invoked
-   * `doClose`).
+   * `false` when already closed or when overflow or a send failure closed
+   * this connection.
    */
   const sendFrameEnvelope = (
     frame: SessionOutboundFrame,
@@ -446,14 +448,13 @@ export const createWsSessionTransport = (
       return false;
     }
 
-    options.sink.send(
+    return sendOrClose(
       JSON.stringify(
         cursor === undefined
           ? { frame, kind: "frame" }
           : { cursor, frame, kind: "frame" }
       )
     );
-    return true;
   };
 
   /**
@@ -672,7 +673,7 @@ export const createWsSessionTransport = (
 
     switch (parsed.kind) {
       case "ping": {
-        options.sink.send(JSON.stringify({ kind: "pong" }));
+        sendOrClose(JSON.stringify({ kind: "pong" }));
         break;
       }
       case "pong": {
