@@ -39,7 +39,9 @@ import { collectBatchResults } from "./runtime-core-tool-batch-finalization.js";
 export type InterruptedIterationRecoveryDisposition =
   | "re_infer"
   | "resume_tool_batch"
-  | "completed_tool_batch";
+  | "completed_tool_batch"
+  | "cancel_paused_batch"
+  | "finish_paused_cancellation";
 
 /**
  * Durable reconstruction of the tool batch interrupted by process death.
@@ -77,6 +79,8 @@ export interface InterruptedIterationRecoveryPlan {
 
 /** Inputs needed to reconstruct one interrupted iterate step. */
 export interface InterruptedIterationRecoveryPlanInput {
+  /** Message path at the paused_run_cancelled node, before any rejections. */
+  cancelledPause?: HashString[];
   kernel: RuntimeKernel;
   payloadCodecBinding: PayloadCodecBinding;
   recoveredHeadState: HeadState;
@@ -264,10 +268,6 @@ const resolveInterruptedAssistant = async (
 ): Promise<ResolvedInterruptedAssistant> => {
   const descriptor = await readRecoveryDescriptor(input);
   const assistantHash = descriptor?.assistantMessageHash;
-  let hashes = [
-    ...input.recoveredHeadState.messageHashes,
-    ...recovered.stagedMessageHashes,
-  ];
 
   if (
     assistantHash !== undefined &&
@@ -284,8 +284,6 @@ const resolveInterruptedAssistant = async (
       recovered.messagesByHash.set(assistantHash, assistant);
       recovered.stagedMessages.unshift(assistant);
       recovered.stagedMessageHashes.unshift(assistantHash);
-      // Without a head occurrence, only this run's staging belongs to the descriptor.
-      hashes = [assistantHash, ...recovered.runMessageHashes];
     } catch (error: unknown) {
       throw createInterruptedIterationUnreadableError(
         input.turnId,
@@ -295,6 +293,10 @@ const resolveInterruptedAssistant = async (
     }
   }
 
+  const hashes = [
+    ...input.recoveredHeadState.messageHashes,
+    ...recovered.stagedMessageHashes,
+  ];
   if (
     assistantHash !== undefined &&
     recovered.interruptedMessageHashes.has(assistantHash)
@@ -313,15 +315,16 @@ const resolveInterruptedAssistant = async (
   };
 };
 
-const createReInferencePlan = (
+const createEmptyPlan = (
   recovered: Awaited<ReturnType<typeof readInterruptedMessages>>,
-  descriptor: InterruptedToolBatchDescriptor | undefined
+  descriptor: InterruptedToolBatchDescriptor | undefined,
+  disposition: InterruptedIterationRecoveryDisposition
 ): InterruptedIterationRecoveryPlan => ({
   completedCallIds: [],
   completedToolResultHashes: [],
   completedToolResults: [],
   completedToolResultsOutOfOrder: false,
-  disposition: "re_infer",
+  disposition,
   missingToolCalls: [],
   originalToolCalls: [],
   stagedMessageHashes: recovered.stagedMessageHashes,
@@ -336,7 +339,7 @@ const areResultsOutOfOrder = (
   let previousResultPosition = -1;
   for (const hash of resultHashes) {
     const position = durableMessageOrder.indexOf(hash);
-    if (position < previousResultPosition) {
+    if (position === -1 || position < previousResultPosition) {
       return true;
     }
     previousResultPosition = position;
@@ -370,7 +373,15 @@ export const deriveInterruptedIterationRecoveryPlan = async (
     !isToolCallingAssistantMessage(assistantMessage) ||
     descriptor?.executable === false
   ) {
-    return createReInferencePlan(recovered, descriptor);
+    const cancellation =
+      input.recoveryState.stepSequence[0]?.id === "finalize_turn_status"
+        ? "finish_paused_cancellation"
+        : "cancel_paused_batch";
+    return createEmptyPlan(
+      recovered,
+      descriptor,
+      input.cancelledPause === undefined ? "re_infer" : cancellation
+    );
   }
 
   const originalToolCalls = assistantMessage.parts.filter(
@@ -388,11 +399,31 @@ export const deriveInterruptedIterationRecoveryPlan = async (
     hashes,
     recovered.messagesByHash,
     assistantIndex,
-    originalToolCalls
+    originalToolCalls,
+    recovered.runMessageHashes
   );
-  const missingToolCalls = originalToolCalls.filter(
+  let missingToolCalls = originalToolCalls.filter(
     (toolCall) => !resultByCallId.has(toolCall.callId)
   );
+  if (
+    input.cancelledPause !== undefined &&
+    descriptor?.toolExecutionMode === "sequential"
+  ) {
+    const paused = collectBatchResults(
+      input.cancelledPause,
+      recovered.messagesByHash,
+      input.cancelledPause.lastIndexOf(assistantMessageHash),
+      originalToolCalls
+    );
+    const gate = originalToolCalls.find(
+      (call) => !paused.resultByCallId.has(call.callId)
+    );
+    missingToolCalls = missingToolCalls.filter((call) => call === gate);
+  }
+  const batchDisposition =
+    missingToolCalls.length === 0
+      ? "completed_tool_batch"
+      : "resume_tool_batch";
   const completedToolResultHashes = originalToolCalls.flatMap(
     ({ callId }) => resultHashByCallId.get(callId) ?? []
   );
@@ -411,9 +442,9 @@ export const deriveInterruptedIterationRecoveryPlan = async (
       hashes.slice(assistantIndex + 1)
     ),
     disposition:
-      missingToolCalls.length === 0
-        ? "completed_tool_batch"
-        : "resume_tool_batch",
+      input.cancelledPause === undefined
+        ? batchDisposition
+        : "cancel_paused_batch",
     missingToolCalls,
     originalToolCalls,
     stagedMessageHashes: recovered.stagedMessageHashes,

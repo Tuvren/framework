@@ -50,7 +50,8 @@ export const collectBatchResults = (
   hashes: HashString[],
   messagesByHash: Map<HashString, TuvrenMessage>,
   assistantIndex: number,
-  originalCalls: ToolCallPart[]
+  originalCalls: ToolCallPart[],
+  stagedHashes: HashString[] = []
 ): BatchResultMatches => {
   const callIds = new Set(originalCalls.map((call) => call.callId));
   const matches: BatchResultMatches = {
@@ -59,13 +60,28 @@ export const collectBatchResults = (
     resultIndexes: new Set(),
   };
 
+  // Only the latest occurrence of a staged hash belongs to this Run. An
+  // earlier Turn can have byte-identical results and assistant messages.
+  const staged = new Set(stagedHashes);
+  const stagedIndexes = new Map<HashString, number>();
+  if (staged.size > 0) {
+    for (const [index, hash] of hashes.entries()) {
+      if (staged.has(hash)) {
+        stagedIndexes.set(hash, index);
+      }
+    }
+  }
+  const indexes = new Set(stagedIndexes.values());
   for (let index = assistantIndex + 1; index < hashes.length; index += 1) {
-    const hash = hashes[index];
-    const message = hash === undefined ? undefined : messagesByHash.get(hash);
-    if (message?.role === "assistant") {
+    if (messagesByHash.get(hashes[index])?.role === "assistant") {
       break;
     }
-    if (message?.role !== "tool" || hash === undefined) {
+    indexes.add(index);
+  }
+  for (const index of indexes) {
+    const hash = hashes[index];
+    const message = messagesByHash.get(hash);
+    if (message?.role !== "tool") {
       continue;
     }
 
@@ -95,7 +111,8 @@ export const finalizeToolBatchProjection = (
   assistantMessageHash: HashString | undefined,
   appendedHashes: HashString[],
   appendedMessages: TuvrenMessage[],
-  fallbackToolResults: ToolResultPart[]
+  fallbackToolResults: ToolResultPart[],
+  recoveredResultHashes?: HashString[]
 ): FinalizedToolBatchProjection => {
   if (assistantMessageHash === undefined) {
     return { headState, toolResults: fallbackToolResults };
@@ -133,7 +150,8 @@ export const finalizeToolBatchProjection = (
     hashes,
     messagesByHash,
     assistantIndex,
-    originalCalls
+    originalCalls,
+    recoveredResultHashes
   );
 
   const orderedResultHashes = originalCalls.flatMap((call) => {

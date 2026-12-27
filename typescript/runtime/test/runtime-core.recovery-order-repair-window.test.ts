@@ -7,12 +7,15 @@
 
 import { expect, test } from "bun:test";
 
+import { createMemoryBackend } from "@tuvren/backend-memory";
 import { assertKernelRecord, DEFAULT_SCOPE } from "@tuvren/core";
 import { IDENTITY_PAYLOAD_CODEC } from "@tuvren/core/lifecycle";
 import type { TuvrenMessage } from "@tuvren/core/messages";
 import type { RuntimeRunner } from "@tuvren/core/runner";
+import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import type { RuntimeKernel } from "@tuvren/kernel-protocol";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import {
   createRunnerRegistry as createBaseRunnerRegistry,
@@ -20,12 +23,14 @@ import {
   DEFAULT_AGENT_SCHEMA,
 } from "../src/index.ts";
 import { encryptMessageRecord } from "../src/lib/payload-codec-seam.ts";
+import { readRecoveredRuntimeStatus } from "../src/lib/runtime-core-head-state.ts";
 import { createFakeKernelHarness } from "./fake-kernel.ts";
 import { createFakeRunLivenessKernelHarness } from "./fake-run-liveness-kernel.ts";
 import {
   assistantText,
   assistantToolCalls,
   collectEvents,
+  extractToolMessages,
   fromSynchronousVariadicAwaited,
   textSignal,
 } from "./runtime-core-test-helpers.ts";
@@ -184,4 +189,334 @@ test("recovery dispatches missing calls before any context-engineering run", asy
   expect(handle.status().phase).toBe("completed");
   expect(dispatched).toEqual(["missing-third"]);
   expect(contextEngineeringRuns).toBe(0);
+});
+
+const createBatchTakeover = async (gate?: string) => {
+  let clock = 1000;
+  const now = () => clock;
+  const kernel = createRuntimeKernel({
+    backend: createMemoryBackend({ now }),
+    now,
+  });
+  const dispatches: string[] = [];
+  const checks: string[] = [];
+  const inputs: (readonly TuvrenMessage[])[] = [];
+  const assistant = assistantToolCalls([
+    { callId: "a", input: {}, name: "lookup" },
+    { callId: "b", input: {}, name: "lookup" },
+  ]);
+  const runner: RuntimeRunner = {
+    id: "batch",
+    execute: fromSynchronousVariadicAwaited(({ messages }) => {
+      inputs.push(messages);
+      return inputs.length === 1
+        ? {
+            messages: [assistant],
+            resolution: { type: "continue_iteration" },
+            toolExecutionMode: "sequential",
+          }
+        : {
+            messages: [assistantText("done")],
+            resolution: { type: "end_turn", reason: "done" },
+          };
+    }),
+  };
+  const tool: TuvrenToolDefinition = {
+    name: "lookup",
+    description: "lookup",
+    inputSchema: { type: "object" },
+    approval(_input, { callId }) {
+      checks.push(callId);
+      return callId === gate;
+    },
+    execute(_input, { callId }) {
+      dispatches.push(callId);
+      return callId;
+    },
+  };
+  const runtimeFor = (executionOwnerId: string) =>
+    createTuvrenRuntime({
+      defaultRunnerId: runner.id,
+      kernel,
+      now,
+      payloadCodec: IDENTITY_PAYLOAD_CODEC,
+      runLiveness: { executionOwnerId, leaseDurationMs: 50_000 },
+      runnerRegistry: createRunnerRegistry([runner]),
+    });
+  const runtime = runtimeFor("original");
+  const { branchId, threadId } = await runtime.createThread({});
+  let cleanups = 0;
+  const request = {
+    branchId,
+    threadId,
+    config: {
+      name: "primary",
+      tools: [tool],
+      extensions: [
+        {
+          name: "cleanup",
+          afterTurn(): undefined {
+            cleanups += 1;
+          },
+        },
+      ],
+    },
+    signal: textSignal("batch"),
+  };
+  const blocked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const interrupt = async (): Promise<never> => {
+    blocked.resolve();
+    await release.promise;
+    throw new Error("owner lost");
+  };
+  const history = async () =>
+    (await runtime.readBranchMessages({ branchId })).messages;
+  const takeover = async () => {
+    await blocked.promise;
+    clock += 60_000;
+    const [stale] = await kernel.runLiveness.listExpired(clock);
+    expect(stale?.branchId).toBe(branchId);
+    let replacement = runtimeFor("replacement").executeTurn(request);
+    const events = await collectEvents(replacement.events());
+    if (gate === "b") {
+      expect(
+        replacement
+          .status()
+          .approval?.completedResults.map(({ callId }) => callId)
+      ).toEqual(["a"]);
+      expect(dispatches).toEqual(["a"]);
+      replacement = replacement.resolveApproval({
+        decisions: [{ callId: "b", type: "approve" }],
+      });
+      events.push(...(await collectEvents(replacement.events())));
+    }
+    expect(events.find((event) => event.type === "turn.start")?.turnId).toBe(
+      stale?.turnId
+    );
+    expect(replacement.status().phase).toBe("completed");
+    const turn = await kernel.turn.get(stale.turnId);
+    const head = turn && (await kernel.node.get(turn.headTurnNodeHash));
+    expect(
+      head && (await readRecoveredRuntimeStatus(kernel, head.turnTreeHash))
+    ).toMatchObject({ state: "completed" });
+    expect(cleanups).toBe(1);
+    expect(events.at(-1)).toMatchObject({
+      type: "turn.end",
+      status: "completed",
+    });
+    return events;
+  };
+  return {
+    checks,
+    dispatches,
+    history,
+    inputs,
+    interrupt,
+    kernel,
+    takeover,
+    release: release.resolve,
+    start: () => runtime.executeTurn(request),
+    rewind: () => {
+      clock -= 1;
+    },
+  };
+};
+
+const resultsOf = (messages: readonly unknown[]) =>
+  extractToolMessages(messages).flatMap(({ parts }) =>
+    parts.map(({ callId, isError }) => [callId, isError === true])
+  );
+
+test.each(["clock rollback", "equal time with opaque task id"])(
+  "recovers a result ordered before its assistant: %s",
+  async (order) => {
+    const rollback = order === "clock rollback";
+    const batch = await createBatchTakeover(rollback ? undefined : "b");
+    const { kernel } = batch;
+    const { stage } = kernel.staging;
+    kernel.staging.stage = async (...args) => {
+      if (!args[2].endsWith("_a")) {
+        return await stage(...args);
+      }
+      kernel.staging.stage = stage;
+      if (rollback) {
+        batch.rewind();
+      } else {
+        args[2] = "a_opaque";
+      }
+      await stage(...args);
+      return await batch.interrupt();
+    };
+    const { preemptExpired } = kernel.runLiveness;
+    const recoveredOrder: string[] = [];
+    kernel.runLiveness.preemptExpired = async (...args) => {
+      const state = await preemptExpired(...args);
+      recoveredOrder.push(
+        ...state.consumedStagedResults
+          .filter((item) => item.objectType === "message")
+          .map((item) => item.taskId)
+      );
+      return state;
+    };
+    const draining = collectEvents(batch.start().events());
+    try {
+      const events = await batch.takeover();
+      expect(recoveredOrder).toEqual([
+        rollback ? "tool_result_0_a" : "a_opaque",
+        "message_1_0",
+      ]);
+      expect(batch.dispatches).toEqual(["a", "b"]);
+      expect(
+        events.flatMap((event) =>
+          event.type === "tool.result" ? [event.callId] : []
+        )
+      ).toEqual(["b"]);
+      const results = [
+        ["a", false],
+        ["b", false],
+      ];
+      const history = await batch.history();
+      expect(
+        history.map((message) => ("role" in message ? message.role : "erased"))
+      ).toEqual(["user", "assistant", "tool", "tool", "assistant"]);
+      expect(resultsOf(history)).toEqual(results);
+      expect(batch.inputs.map(resultsOf)).toEqual([[], results]);
+    } finally {
+      batch.release();
+      await draining;
+    }
+  }
+);
+
+test("paused cancellation has no takeover candidate between Runs or after terminal completion", async () => {
+  const batch = await createBatchTakeover("a");
+  const paused = batch.start();
+  await collectEvents(paused.events());
+  const { kernel } = batch;
+  const { complete } = kernel.run;
+  const closed: [string, number][] = [];
+  const terminal = Promise.withResolvers<void>();
+  kernel.run.complete = async (...args) => {
+    const result = await complete(...args);
+    const expired = await kernel.runLiveness.listExpired(61_000);
+    closed.push([args[1], expired.length]);
+    if (closed.length === 3) {
+      terminal.resolve();
+    }
+    return result;
+  };
+  paused.cancel();
+  await terminal.promise;
+  expect(closed).toEqual([
+    ["failed", 0],
+    ["completed", 0],
+    ["completed", 0],
+  ]);
+  expect(resultsOf(await batch.history())).toEqual([["a", true]]);
+  expect(batch.dispatches).toEqual([]);
+  expect(batch.inputs).toHaveLength(1);
+});
+
+const interruptAfter = (
+  batch: Awaited<ReturnType<typeof createBatchTakeover>>,
+  point: string
+) => {
+  const { kernel, interrupt } = batch;
+  const { createLeasedRun } = kernel.runLiveness;
+  const { beginStep, completeStep } = kernel.run;
+  const { stage } = kernel.staging;
+  kernel.runLiveness.createLeasedRun = async (input) => {
+    const run = await createLeasedRun(input);
+    if (point !== `create:${input.steps[0]?.id}`) {
+      return run;
+    }
+    kernel.runLiveness.createLeasedRun = createLeasedRun;
+    return await interrupt();
+  };
+  kernel.run.beginStep = async (...args) => {
+    const step = await beginStep(...args);
+    if (point !== `begin:${args[1]}`) {
+      return step;
+    }
+    kernel.run.beginStep = beginStep;
+    return await interrupt();
+  };
+  kernel.staging.stage = async (...args) => {
+    const result = await stage(...args);
+    if (point !== args[2]) {
+      return result;
+    }
+    kernel.staging.stage = stage;
+    return await interrupt();
+  };
+  kernel.run.completeStep = async (...args) => {
+    const step = await completeStep(...args);
+    if (point !== `checkpoint:${args[1]}`) {
+      return step;
+    }
+    kernel.run.completeStep = completeStep;
+    return await interrupt();
+  };
+};
+
+test.each([
+  "create:iterate",
+  "begin:iterate",
+  "tool_message_000000_a",
+  "manifest",
+  "turn_lineage_approval_rejection",
+  "checkpoint:iterate",
+  "create:finalize_turn_status",
+  "begin:finalize_turn_status",
+  "runtime_status_final",
+  "checkpoint:finalize_turn_status",
+  "explicit rejection",
+])("recover paused cancellation after %s", async (point) => {
+  const batch = await createBatchTakeover("a");
+  const paused = batch.start();
+  await collectEvents(paused.events());
+  expect(
+    paused.status().approval?.toolCalls.map(({ callId }) => callId)
+  ).toEqual(["a"]);
+  const explicit = point === "explicit rejection";
+  interruptAfter(batch, explicit ? "tool_message_000000_a" : point);
+  let draining: Promise<unknown> | undefined;
+  if (explicit) {
+    const resumed = paused.resolveApproval({
+      decisions: [{ type: "reject", callId: "a" }],
+    });
+    draining = collectEvents(resumed.events());
+  } else {
+    paused.cancel();
+  }
+  try {
+    const events = await batch.takeover();
+    expect(batch.dispatches).toEqual(explicit ? ["b"] : []);
+    expect(batch.checks).toEqual(explicit ? ["a", "b"] : ["a"]);
+    expect(batch.inputs).toHaveLength(explicit ? 2 : 1);
+    expect(
+      events.filter(
+        (event) =>
+          event.type === "tool.start" || event.type === "approval.requested"
+      )
+    ).toHaveLength(explicit ? 1 : 0);
+    const history = await batch.history();
+    expect(extractToolMessages(history)[0]?.parts[0]).toMatchObject({
+      callId: "a",
+      isError: true,
+      output: { decisionType: "reject" },
+    });
+    expect(resultsOf(history)).toEqual(
+      explicit
+        ? [
+            ["a", true],
+            ["b", false],
+          ]
+        : [["a", true]]
+    );
+  } finally {
+    batch.release();
+    await draining;
+  }
 });

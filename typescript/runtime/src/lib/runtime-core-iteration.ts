@@ -61,6 +61,7 @@ import {
   finalizeToolBatchProjection,
   withCompletedToolResults,
 } from "./runtime-core-tool-batch-finalization.js";
+import { finishRecoveredPausedCancellation } from "./runtime-core-tool-resume.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import { applySanitizeHookToPart } from "./tool-execution-staging.js";
 
@@ -594,7 +595,8 @@ const completePreparedIteration = async (
           prepared.recoveryPlan.assistantMessageHash,
           prepared.stagedMessageHashes,
           prepared.stagedMessages,
-          prepared.toolResults
+          prepared.toolResults,
+          prepared.recoveryPlan.completedToolResultHashes
         );
   const checkpointHeadState = finalizedProjection?.headState ?? input.headState;
   const checkpointAppendedHashes =
@@ -691,20 +693,10 @@ const completePreparedIteration = async (
   };
 };
 
-const executeRecoveredIterationPhase = async (
+const beginTrackedIteration = async (
   host: RuntimeCoreIterationHost,
-  input: Parameters<typeof executeIterationPhase>[1],
-  recoveryPlan: InterruptedIterationRecoveryPlan
-): Promise<IterationPhaseResult> => {
-  const { assistantMessage } = recoveryPlan;
-
-  if (assistantMessage === undefined) {
-    throw new TuvrenRuntimeError(
-      "recovered tool-batch execution requires the original assistant message",
-      { code: "runtime_recovery_interrupted_iteration_unreadable" }
-    );
-  }
-
+  input: Parameters<typeof executeIterationPhase>[1]
+): Promise<string> => {
   const iterationRunId = host.createId();
   await host.createTrackedRun(
     input.handle,
@@ -716,7 +708,41 @@ const executeRecoveredIterationPhase = async (
     [{ deterministic: false, id: "iterate", sideEffects: true }]
   );
   await host.beginIterationStep(iterationRunId, "iterate");
+  return iterationRunId;
+};
 
+const executeRecoveredIterationPhase = async (
+  host: RuntimeCoreIterationHost,
+  input: Parameters<typeof executeIterationPhase>[1],
+  recoveryPlan: InterruptedIterationRecoveryPlan
+): Promise<IterationPhaseResult> => {
+  const { assistantMessage, disposition } = recoveryPlan;
+  if (
+    disposition === "cancel_paused_batch" ||
+    disposition === "finish_paused_cancellation"
+  ) {
+    const runId =
+      assistantMessage === undefined
+        ? undefined
+        : await beginTrackedIteration(host, input);
+    return {
+      kind: "outcome",
+      outcome: await finishRecoveredPausedCancellation(
+        host,
+        input,
+        recoveryPlan,
+        runId
+      ),
+    };
+  }
+  if (assistantMessage === undefined) {
+    throw new TuvrenRuntimeError(
+      "recovered tool-batch execution requires the original assistant message",
+      { code: "runtime_recovery_interrupted_iteration_unreadable" }
+    );
+  }
+
+  const iterationRunId = await beginTrackedIteration(host, input);
   const resolution: RuntimeResolution = { type: "continue_iteration" };
   const recoveredRunnerResult: Pick<
     RunnerExecutionResult,
@@ -811,24 +837,7 @@ export const executeIterationPhase = async (
     input.loopState.activeRunnerId,
     (runnerId) => host.materializeRunner(runnerId)
   );
-  const iterationRunId = host.createId();
-
-  await host.createTrackedRun(
-    input.handle,
-    iterationRunId,
-    input.handle.turnId,
-    input.handle.request.branchId,
-    input.schemaId,
-    input.headState.branchHeadHash,
-    [
-      {
-        deterministic: false,
-        id: "iterate",
-        sideEffects: true,
-      },
-    ]
-  );
-  await host.beginIterationStep(iterationRunId, "iterate");
+  const iterationRunId = await beginTrackedIteration(host, input);
 
   const emittedRunnerEvents: TuvrenStreamEvent[] = [];
   const runnerResult = await host.executeRunner(

@@ -18,7 +18,9 @@ import { TuvrenRuntimeError } from "@tuvren/core";
 import type { EpochMs, HashString } from "@tuvren/core";
 import type { InputSignal } from "@tuvren/core/execution";
 import type { TuvrenMessage } from "@tuvren/core/messages";
+import { decodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import type {
+  RunRecord,
   RuntimeKernel,
   RuntimeKernelRunLiveness,
 } from "@tuvren/kernel-protocol";
@@ -41,6 +43,7 @@ import type {
   ExpiredExecutionRecovery,
 } from "./runtime-core-recovery.js";
 import { toOrderedHashArray } from "./runtime-core-response.js";
+import { isRecord } from "./runtime-core-shared.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
 /**
@@ -237,6 +240,56 @@ const estimateRecoveredIterationCount = async (
   return { count: 0, interruptedAssistantIncluded: false };
 };
 
+const isResumingBatch = (
+  stepId: string | undefined,
+  head: HeadState,
+  turnId: string
+): boolean =>
+  stepId === "resume_running_status" &&
+  head.turnLineage?.activeTurnId === turnId &&
+  head.turnLineage.interruptedToolBatch?.executable === true;
+
+const readCancelledPause = async (
+  kernel: RuntimeKernel,
+  run: RunRecord,
+  status: DurableRuntimeStatus | undefined,
+  stepId: string | undefined
+): Promise<HashString[] | undefined> => {
+  if (
+    status?.state !== "paused" ||
+    (stepId !== "iterate" && stepId !== "finalize_turn_status")
+  ) {
+    return undefined;
+  }
+  for await (const node of kernel.node.walkBack(run.startTurnNodeHash)) {
+    const payload =
+      node.eventHash === null ? null : await kernel.store.get(node.eventHash);
+    const event: unknown =
+      payload === null ? undefined : decodeDeterministicKernelRecord(payload);
+    if (!isRecord(event)) {
+      break;
+    }
+    if (event.type === "stale_running_preempted") {
+      continue;
+    }
+    if (event.turnId !== run.turnId) {
+      break;
+    }
+    if (event.type === "paused_run_cancelled") {
+      return toOrderedHashArray(
+        await kernel.tree.resolve(node.turnTreeHash, "messages")
+      );
+    }
+    if (
+      event.type !== "iteration_completed" &&
+      event.type !== "iteration_step_completed"
+    ) {
+      break;
+    }
+  }
+  return undefined;
+};
+
 /**
  * Detect and preempt an expired run on the branch before starting a new
  * execution.
@@ -390,13 +443,21 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
     };
   }
 
-  const resumingToolBatch =
-    recoveredStepId === "resume_running_status" &&
-    recoveredHeadState.turnLineage?.activeTurnId === expiredRun.turnId &&
-    recoveredHeadState.turnLineage.interruptedToolBatch?.executable === true;
+  const runtimeStatus = await host.readRecoveredRuntimeStatus(
+    recoveredHeadState.turnNode.turnTreeHash
+  );
+  const cancelledPause = await readCancelledPause(
+    kernel,
+    expiredRun,
+    runtimeStatus,
+    recoveredStepId
+  );
   const interruptedIterationPlan =
-    recoveredStepId === "iterate" || resumingToolBatch
+    recoveredStepId === "iterate" ||
+    isResumingBatch(recoveredStepId, recoveredHeadState, expiredRun.turnId) ||
+    cancelledPause !== undefined
       ? await deriveInterruptedIterationRecoveryPlan({
+          cancelledPause,
           kernel,
           payloadCodecBinding: host.getPayloadCodecBinding(),
           recoveredHeadState,
@@ -411,9 +472,14 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
     recoveredHeadState,
     interruptedIterationPlan?.assistantMessageHash
   );
-  const iterationCount =
+  const iterationCount = Math.max(
+    0,
     estimatedIterations.count -
-    (estimatedIterations.interruptedAssistantIncluded ? 1 : 0);
+      Number(
+        estimatedIterations.interruptedAssistantIncluded ||
+          cancelledPause !== undefined
+      )
+  );
 
   return {
     activeAgentName: await host.readRecoveredActiveAgentName(
@@ -423,11 +489,9 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
     ...(interruptedIterationPlan === undefined
       ? {}
       : { interruptedIterationPlan }),
-    mode: recoveredMode,
+    mode: cancelledPause === undefined ? recoveredMode : "skip_fresh_prelude",
     preempted: true,
-    runtimeStatus: await host.readRecoveredRuntimeStatus(
-      recoveredHeadState.turnNode.turnTreeHash
-    ),
+    runtimeStatus,
     turnId: expiredRun.turnId,
   };
 };

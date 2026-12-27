@@ -30,7 +30,12 @@ import {
 import { runAfterIterationHooks } from "./extension-runtime.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
+import type {
+  executeIterationPhase,
+  RuntimeCoreIterationHost,
+} from "./runtime-core-iteration.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import type { InterruptedIterationRecoveryPlan } from "./runtime-core-recovery-plan.js";
 import { createCancelledResolution } from "./runtime-core-recovery.js";
 import type { LoopOutcome } from "./runtime-core-recovery.js";
 import {
@@ -48,6 +53,11 @@ import {
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { PauseContext, ResumeContext } from "./runtime-execution-types.js";
 import { ToolBatchStagingError } from "./tool-execution-errors.js";
+import { createPendingToolCall } from "./tool-execution-helpers.js";
+import {
+  applySanitizeHookToPart,
+  createRejectedToolResult,
+} from "./tool-execution-staging.js";
 import { resumeToolBatch } from "./tool-execution.js";
 import type {
   ToolBatchEnvironment,
@@ -590,6 +600,64 @@ export const resumePausedToolExecution = async (
   return {
     resolution,
   };
+};
+
+export const finishRecoveredPausedCancellation = async (
+  host: RuntimeCoreIterationHost,
+  input: Parameters<typeof executeIterationPhase>[1],
+  plan: InterruptedIterationRecoveryPlan,
+  runId: string | undefined
+): Promise<LoopOutcome> => {
+  const resolution = createApprovalRejectionResolution();
+  const { handle, headState, iterationCount, loopState } = input;
+  if (runId === undefined) {
+    // Once final status has started, afterTurn has already run.
+    loopState.enteredIterationLoop =
+      plan.disposition !== "finish_paused_cancellation";
+    return { resolution };
+  }
+  const hook = loopState.activeConfig.sanitizeToolResult;
+  const rejections = plan.missingToolCalls.map((call): TuvrenMessage => {
+    const result = createRejectedToolResult(
+      createPendingToolCall(call, call.input),
+      {
+        type: "reject",
+        callId: call.callId,
+      }
+    );
+    return {
+      role: "tool",
+      parts: [
+        hook === undefined
+          ? result
+          : applySanitizeHookToPart(hook, result, undefined),
+      ],
+    };
+  });
+  const hashes = await host.stageRunnerMessages(
+    runId,
+    rejections,
+    iterationCount
+  );
+  const manifest = updateContextManifest(
+    headState.manifest,
+    rejections,
+    loopState.carriedStateUpdates,
+    []
+  );
+  await host.completeIterationArtifacts(
+    handle,
+    input.schemaId,
+    loopState,
+    headState,
+    iterationCount,
+    runId,
+    resolution,
+    manifest,
+    [...plan.stagedMessageHashes, ...hashes]
+  );
+  handle.updateStatus({ manifest });
+  return { resolution };
 };
 
 /**
