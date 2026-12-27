@@ -2,7 +2,7 @@
 
 ## 0. Version
 
-v0.12.0 — current local Stage 2 SemVer; full history in `changelog.md`.
+The newest entry in [changelog.yaml](changelog.yaml) gives this directory’s current version.
 
 ## 1. Architectural Strategy & Archetype Alignment
 

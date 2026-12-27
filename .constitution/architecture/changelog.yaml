@@ -1,4 +1,11 @@
 entries:
+  - version: v0.16.1
+    date: 2026-12-27
+    by: stage
+    upstream:
+      product: v0.13.2
+    fixed:
+      - "architecture/strategy.md: replaced the stale version and Markdown changelog reference with a pointer to the newest entry in changelog.yaml (H-04)."
   - version: v0.16.0
     date: 2026-09-03
     by: migrate
