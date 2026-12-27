@@ -523,6 +523,20 @@ const createCompletedIterationManifest = (
   );
 };
 
+const checkpointBatchDescriptor = (
+  prepared: PreparedIteration,
+  retainBatch: boolean
+): InterruptedToolBatchDescriptor | undefined =>
+  retainBatch &&
+  prepared.assistantMessageHash !== undefined &&
+  prepared.requestedToolCalls.length > 0
+    ? {
+        assistantMessageHash: prepared.assistantMessageHash,
+        executable: true,
+        toolExecutionMode: prepared.toolExecutionMode,
+      }
+    : undefined;
+
 const completePreparedIteration = async (
   host: RuntimeCoreIterationHost,
   input: Parameters<typeof executeIterationPhase>[1],
@@ -629,15 +643,10 @@ const completePreparedIteration = async (
     resolution,
     cleanManifest,
     checkpointAppendedHashes,
-    (resolution.type === "pause" || finalizedProjection !== undefined) &&
-      prepared.assistantMessageHash !== undefined &&
-      prepared.requestedToolCalls.length > 0
-      ? {
-          assistantMessageHash: prepared.assistantMessageHash,
-          executable: true,
-          toolExecutionMode: prepared.toolExecutionMode,
-        }
-      : undefined
+    checkpointBatchDescriptor(
+      prepared,
+      resolution.type === "pause" || finalizedProjection !== undefined
+    )
   );
   const checkpointedPause = resolution.type === "pause";
   input.handle.updateStatus({

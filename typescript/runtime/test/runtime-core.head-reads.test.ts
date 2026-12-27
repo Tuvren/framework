@@ -17,11 +17,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
-import {
-  assertKernelRecord,
-  type HashString,
-  TuvrenPersistenceError,
-} from "@tuvren/core";
+import { assertKernelRecord, TuvrenPersistenceError } from "@tuvren/core";
+import type { HashString } from "@tuvren/core";
+import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import type { ContextManifest } from "@tuvren/core/execution";
 import { ENVELOPE_MAGIC, IDENTITY_PAYLOAD_CODEC } from "@tuvren/core/lifecycle";
 import type { TuvrenMessage } from "@tuvren/core/messages";
@@ -174,11 +172,13 @@ const runGrowingTurn = async (size: number, withHook: boolean) => {
     threadId,
   });
   const hashes = tree.messages;
-  if (!Array.isArray(hashes)) {
+  const hasMessageHashes = Array.isArray(hashes);
+  if (!hasMessageHashes) {
     throw new Error("missing active message hashes");
   }
   const bodyReads = (key: Phase) =>
     reads[key].filter((hash) => hashes.includes(hash));
+  const { messages } = await runtime.readBranchMessages({ branchId });
   return {
     bodyReads,
     decisions,
@@ -191,9 +191,7 @@ const runGrowingTurn = async (size: number, withHook: boolean) => {
     reads,
     result,
     tree,
-    durable: toKrakenMessages(
-      (await runtime.readBranchMessages({ branchId })).messages
-    ),
+    durable: toKrakenMessages(messages),
     manifest: await readBranchContextManifest(kernel, branchId),
     status: handle.status(),
     storedStatus: await readRecoveredRuntimeStatus(kernel, turnTreeHash),
@@ -249,7 +247,6 @@ test("a same-turn checkpoint during beforeIteration refreshes policy metadata be
               reads.push(hash);
               return await get(hash);
             };
-            return undefined;
           },
         },
       ],
@@ -264,9 +261,8 @@ test("a same-turn checkpoint during beforeIteration refreshes policy metadata be
   });
   expect(await handle.awaitResult()).toMatchObject({ status: "completed" });
   const stored = await runtime.getTurnState(branch);
-  const durable = toKrakenMessages(
-    (await runtime.readBranchMessages({ branchId })).messages
-  );
+  const { messages } = await runtime.readBranchMessages({ branchId });
+  const durable = toKrakenMessages(messages);
   const input = durable.slice(0, -1);
   const current = createContextManifest(input, extensions);
   expect(inputs).toEqual([input]);
@@ -307,7 +303,7 @@ test.each([
       createTuvrenRuntime({
         defaultRunnerId: "fake",
         kernel,
-        resolveAgentConfig: (name) => ({ name }),
+        resolveAgentConfig: (agent) => ({ name: agent }),
         runnerRegistry: createRunnerRegistry([
           {
             execute: fromSynchronousVariadicAwaited((context) => {
@@ -356,7 +352,9 @@ test.each([
         signal: textSignal(text),
       });
     let winningHead: HashString | undefined;
-    const advance = async (context?: { messages: TuvrenMessage[] }) => {
+    const advance = async (context?: {
+      messages: TuvrenMessage[];
+    }): Promise<undefined> => {
       if (context !== undefined) {
         hooks.push(context.messages);
       }
@@ -368,7 +366,6 @@ test.each([
         reads.push(hash);
         return await get(hash);
       };
-      return undefined;
     };
     if (hook === "handoff run creation") {
       const { create } = kernel.run;
@@ -401,9 +398,12 @@ test.each([
         }
       };
     }
-    const observe = ({ messages }: { messages: TuvrenMessage[] }) => {
+    const observe = ({
+      messages,
+    }: {
+      messages: TuvrenMessage[];
+    }): undefined => {
       hooks.push(messages);
-      return undefined;
     };
     const beforeTurn = hook === "beforeTurn" ? advance : undefined;
     const handle = runtime.executeTurn({
@@ -576,8 +576,8 @@ test.each(["starts", "finishes"])(
       config,
       signal: textSignal("first"),
     });
-    const started = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
+    const started: PromiseWithResolvers<void> = Promise.withResolvers();
+    const release: PromiseWithResolvers<void> = Promise.withResolvers();
     const successor = next.executeTurn({
       ...branch,
       config: {
@@ -590,7 +590,6 @@ test.each(["starts", "finishes"])(
               if (schedule === "starts") {
                 await release.promise;
               }
-              return undefined;
             },
           },
         ],
@@ -600,17 +599,17 @@ test.each(["starts", "finishes"])(
     const { updateHead } = kernel.turn;
     let finalized: HashString | undefined;
     kernel.turn.updateHead = async (...args) => {
-      const result = await updateHead(...args);
-      if (
-        (await readBranchCheckpointEventTypes(kernel, branchId))[0] ===
-        "turn_status_finalized"
-      ) {
+      await updateHead(...args);
+      const [checkpoint] = await readBranchCheckpointEventTypes(
+        kernel,
+        branchId
+      );
+      if (checkpoint === "turn_status_finalized") {
         kernel.turn.updateHead = updateHead;
-        finalized = args[1];
+        [, finalized] = args;
         const done = successor.awaitResult();
         await (schedule === "starts" ? started.promise : done);
       }
-      return result;
     };
     const events = await collectEvents(outer.events());
     release.resolve();
@@ -622,22 +621,19 @@ test.each(["starts", "finishes"])(
       type: "turn.end",
       status: "completed",
     });
-    expect(
-      (await kernel.turn.get(extractTurnId(events)))?.headTurnNodeHash
-    ).toBe(finalized);
-    const durable = toKrakenMessages(
-      (await first.readBranchMessages({ branchId })).messages
-    );
+    const turn = await kernel.turn.get(extractTurnId(events));
+    expect(turn?.headTurnNodeHash).toBe(finalized);
+    const { messages } = await first.readBranchMessages({ branchId });
+    const durable = toKrakenMessages(messages);
     expect(durable).toHaveLength(4);
     expect(inputs).toEqual([durable.slice(0, 1), durable.slice(0, 3)]);
     expect(outer.status()).toMatchObject({
       phase: "completed",
       manifest: createContextManifest(durable.slice(0, 2)),
     });
-    expect(successor.status()).toMatchObject({
-      phase: "completed",
-      manifest: (await next.getTurnState(branch)).manifest,
-    });
+    const successorStatus = successor.status();
+    const { manifest } = await next.getTurnState(branch);
+    expect(successorStatus).toMatchObject({ phase: "completed", manifest });
   }
 );
 
@@ -723,6 +719,30 @@ test("recovered history reaches policy, runner and afterTurn in durable order", 
   });
 });
 
+const failurePrefix = (
+  consumer: string,
+  nextTurn: boolean,
+  afterTurn: string
+) => {
+  const expected: TuvrenStreamEvent["type"][] =
+    consumer === "resume" ? [] : ["turn.start"];
+  if (!nextTurn && consumer !== "resume") {
+    expected.push("state.checkpoint", "state.snapshot", "iteration.start");
+  }
+  if (consumer === afterTurn) {
+    expected.push(
+      "message.start",
+      "text.delta",
+      "text.done",
+      "message.done",
+      "state.checkpoint",
+      "state.snapshot",
+      "iteration.end"
+    );
+  }
+  return expected;
+};
+
 for (const code of [
   "missing_message",
   "kernel_payload_erased",
@@ -793,13 +813,12 @@ for (const code of [
       let unavailable: HashString | undefined;
       let expectedHead: HashString | undefined;
       let failedReads = 0;
-      const removeBody = async () => {
+      const removeBody = async (): Promise<undefined> => {
         const { paths, turnNodeHash } = await runtime.getTurnState(branch);
         expectedHead = turnNodeHash;
         if (Array.isArray(paths.messages)) {
           unavailable = paths.messages.at(-1);
         }
-        return undefined;
       };
       const { get } = kernel.store;
       kernel.store.get = async (hash) => {
@@ -873,7 +892,8 @@ for (const code of [
         expect(failedReads).toBe(0);
         if (consumer === deferred) {
           expect(unavailable).toBeDefined();
-          expectedHead = (await kernel.branch.get(branchId))?.headTurnNodeHash;
+          const current = await kernel.branch.get(branchId);
+          expectedHead = current?.headTurnNodeHash;
         } else {
           await removeBody();
         }
@@ -897,22 +917,7 @@ for (const code of [
         status: "failed",
         error: typed ? { code, details: { hash: unavailable } } : { code },
       });
-      const expected: (typeof events)[number]["type"][] =
-        consumer === "resume" ? [] : ["turn.start"];
-      if (!nextTurn && consumer !== "resume") {
-        expected.push("state.checkpoint", "state.snapshot", "iteration.start");
-      }
-      if (consumer === afterTurn) {
-        expected.push(
-          "message.start",
-          "text.delta",
-          "text.done",
-          "message.done",
-          "state.checkpoint",
-          "state.snapshot",
-          "iteration.end"
-        );
-      }
+      const expected = failurePrefix(consumer, nextTurn, afterTurn);
       expect(events.map((event) => event.type)).toEqual([
         ...expected,
         "error",
@@ -930,9 +935,11 @@ for (const code of [
       );
       if (consumer === "resume") {
         expect(stored).toMatchObject({ previousTurnNodeHash: expectedHead });
-        expect(
-          (await readBranchCheckpointEventTypes(kernel, branchId))[0]
-        ).toBe("paused_run_resolved");
+        const [checkpoint] = await readBranchCheckpointEventTypes(
+          kernel,
+          branchId
+        );
+        expect(checkpoint).toBe("paused_run_resolved");
         expect(status?.state).toBe("paused");
       } else {
         expect(expectedHead).toBe(stored.turnNodeHash);

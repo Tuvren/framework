@@ -17,13 +17,15 @@
 import { describe, expect, test } from "bun:test";
 
 import { EventType } from "@ag-ui/core";
-import { isTuvrenStreamEvent, type TuvrenStreamEvent } from "@tuvren/core/events";
+import { isTuvrenStreamEvent } from "@tuvren/core/events";
+import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import type { RuntimeRunner } from "@tuvren/core/runner";
 import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 import { startAsyncCapture } from "@tuvren/framework-testkit";
 import { toAgUiEvents } from "@tuvren/stream-agui";
 import { teeTuvrenStreamEvents } from "@tuvren/stream-core";
-import { toSseFrames, type TuvrenSseFrame } from "@tuvren/stream-sse";
+import { toSseFrames } from "@tuvren/stream-sse";
+import type { TuvrenSseFrame } from "@tuvren/stream-sse";
 
 import { createRunnerRegistry, createTuvrenRuntime } from "../src/index.ts";
 import { createFakeKernelHarness } from "./fake-kernel.ts";
@@ -54,7 +56,10 @@ const readStringProperty = (value: unknown, propertyName: string): string => {
   return propertyValue;
 };
 
-const readTurnStarts = (events: TuvrenStreamEvent[], frames: TuvrenSseFrame[]) => {
+const readTurnStarts = (
+  events: TuvrenStreamEvent[],
+  frames: TuvrenSseFrame[]
+) => {
   const live = events.find((event) => event.type === "turn.start");
   const frame = frames.find((entry) => entry.event === "turn.start");
   if (live === undefined || frame === undefined) {
@@ -321,7 +326,10 @@ describe("stream adapter integration", () => {
       "turn.start",
       "approval.resolved",
     ]);
-    for (const start of readTurnStarts(resumedCanonicalEvents, resumedSseFrames)) {
+    for (const start of readTurnStarts(
+      resumedCanonicalEvents,
+      resumedSseFrames
+    )) {
       expect(start.turnId).toBe(turnId);
       expect(Object.hasOwn(start, "resumedFrom")).toBe(true);
       expect(start.resumedFrom).toBe(pauseHash);

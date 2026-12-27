@@ -717,7 +717,9 @@ class RuntimeCore implements TuvrenRuntime {
     const expiry = new AbortController();
     const deadline: TurnDeadline = {
       signal: expiry.signal,
-      disarm: () => this.disarmWallClockBound(handle),
+      disarm: () => {
+        this.disarmWallClockBound(handle);
+      },
       sample: () => {
         if (
           state.wallClockTimer !== undefined &&

@@ -38,6 +38,15 @@ import type {
   PauseContext,
 } from "./runtime-execution-types.js";
 
+interface ResumedStart {
+  completed: boolean;
+  pendingStateObservability?: {
+    iterationCount: number;
+    manifest?: ContextManifest;
+    turnNodeHash: HashString;
+  };
+}
+
 /**
  * Runtime-core operations {@link startRuntimeExecutionSession} sequences.
  *
@@ -113,17 +122,7 @@ interface RuntimeExecutionStartDependencies {
     handle: RuntimeExecutionHandle,
     schemaId: string,
     loopState: LoopState
-  ) => Promise<
-    | {
-        completed: boolean;
-        pendingStateObservability?: {
-          iterationCount: number;
-          manifest?: ContextManifest;
-          turnNodeHash: HashString;
-        };
-      }
-    | undefined
-  >;
+  ) => Promise<ResumedStart | undefined>;
   publishApprovalResolved: (
     handle: RuntimeExecutionHandle,
     response: ApprovalResponse | undefined,
@@ -342,6 +341,30 @@ const prepareRuntimeExecutionStartContext = async (
   return { loopState, recoveredExecution, schemaId };
 };
 
+const publishResumedStart = (
+  dependencies: RuntimeExecutionStartDependencies,
+  handle: RuntimeExecutionHandle,
+  loopState: LoopState,
+  resumedStart: ResumedStart
+): void => {
+  dependencies.publishApprovalResolved(
+    handle,
+    handle.resumedFrom?.approval,
+    loopState
+  );
+  const { pendingStateObservability } = resumedStart;
+  if (pendingStateObservability !== undefined) {
+    dependencies.emitStateObservability(
+      handle,
+      loopState,
+      pendingStateObservability.turnNodeHash,
+      pendingStateObservability.iterationCount,
+      pendingStateObservability.manifest
+    );
+  }
+  loopState.deadline = dependencies.armWallClockBound(handle);
+};
+
 const completeRuntimeExecutionPrelude = async (
   dependencies: RuntimeExecutionStartDependencies,
   handle: RuntimeExecutionHandle,
@@ -361,40 +384,18 @@ const completeRuntimeExecutionPrelude = async (
   dependencies.publishTurnStart(handle, loopState);
 
   if (resumedStart !== undefined) {
-    dependencies.publishApprovalResolved(
-      handle,
-      handle.resumedFrom?.approval,
-      loopState
-    );
-
-    if (resumedStart.pendingStateObservability !== undefined) {
-      dependencies.emitStateObservability(
-        handle,
-        loopState,
-        resumedStart.pendingStateObservability.turnNodeHash,
-        resumedStart.pendingStateObservability.iterationCount,
-        resumedStart.pendingStateObservability.manifest
-      );
-    }
-    loopState.deadline = dependencies.armWallClockBound(handle);
-  }
-
-  if (
-    resumedStart !== undefined &&
-    (await dependencies.finishResumedExecutionStart(
+    publishResumedStart(dependencies, handle, loopState, resumedStart);
+    return await dependencies.finishResumedExecutionStart(
       handle,
       schemaId,
       loopState
-    ))
-  ) {
-    return true;
+    );
   }
 
   const plan = recoveredExecution?.interruptedIterationPlan;
   if (
-    resumedStart === undefined &&
-    (plan?.disposition === "cancel_paused_batch" ||
-      plan?.disposition === "finish_paused_cancellation")
+    plan?.disposition === "cancel_paused_batch" ||
+    plan?.disposition === "finish_paused_cancellation"
   ) {
     handle.updateStatus({
       activeAgent: loopState.activeConfig.name,
@@ -420,10 +421,7 @@ const completeRuntimeExecutionPrelude = async (
     return true;
   }
 
-  if (
-    resumedStart === undefined &&
-    recoveredExecution?.mode === "complete_terminal_status"
-  ) {
+  if (recoveredExecution?.mode === "complete_terminal_status") {
     await dependencies.completeRecoveredTerminalExecution(
       handle,
       loopState,
@@ -432,16 +430,13 @@ const completeRuntimeExecutionPrelude = async (
     return true;
   }
 
-  return (
-    resumedStart === undefined &&
-    (await dependencies.prepareFreshExecutionStart(
-      handle,
-      schemaId,
-      loopState,
-      recoveredExecution?.mode,
-      recoveredExecution?.iterationCount,
-      recoveredExecution?.needsInputReincorporation ?? false
-    ))
+  return await dependencies.prepareFreshExecutionStart(
+    handle,
+    schemaId,
+    loopState,
+    recoveredExecution?.mode,
+    recoveredExecution?.iterationCount,
+    recoveredExecution?.needsInputReincorporation ?? false
   );
 };
 

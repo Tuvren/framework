@@ -26,7 +26,9 @@ export const awaitBeforeDeadline = async <T>(
     return await work;
   }
   const expiry = Promise.withResolvers<undefined>();
-  const stop = () => expiry.resolve(undefined);
+  const stop = () => {
+    expiry.resolve(undefined);
+  };
   const { signal } = deadline;
   if (signal.aborted) {
     stop();

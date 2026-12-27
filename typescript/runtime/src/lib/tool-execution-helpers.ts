@@ -102,7 +102,8 @@ export const createBatchScopedEnvironment = (
       : AbortSignal.any([environment.signal, batchSignal]);
   const authorityLost = () =>
     batchSignal.aborted ||
-    (environment.signal?.aborted && !isDeadlineAbort(environment.deadline));
+    (environment.signal?.aborted === true &&
+      !isDeadlineAbort(environment.deadline));
   const assertAuthority = () => {
     if (authorityLost()) {
       throw normalizeError(fenceSignal.reason);
@@ -148,7 +149,9 @@ const toolEventCallbacks = (
   active?: () => boolean
 ) => {
   const closed = () =>
-    signal?.aborted || active?.() === false || environment.deadline?.sample();
+    signal?.aborted === true ||
+    active?.() === false ||
+    environment.deadline?.sample() !== undefined;
   return {
     emit: (event: { data: unknown; name: string }) => {
       if (!closed()) {
@@ -292,7 +295,7 @@ export const emitToolStartIfNeeded = (
   environment: ToolBatchEnvironment,
   toolStartState: ToolStartState,
   startBarrier: ToolStartBarrier
-): Promise<void> => {
+): PromiseLike<void> => {
   if (environment.deadline?.resolution) {
     return Promise.resolve();
   }

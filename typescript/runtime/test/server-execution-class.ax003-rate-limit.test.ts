@@ -178,13 +178,14 @@ describe("KRT-AX003 — rate limiting", () => {
   });
 });
 
+const admissionCall = (name: string) => ({ callId: name, input: {}, name });
+
 const admissionTurn = async (
   maxCalls: number | undefined,
   steps: ("handoff" | [string, ...string[]])[],
   mode: "sequential" | "parallel" = "sequential"
 ) => {
   const attempts: string[] = [];
-  const call = (name: string) => ({ callId: name, input: {}, name });
   const runner: RuntimeRunner = {
     id: "admission",
     execute: fromSynchronousVariadicAwaited((context) => {
@@ -210,7 +211,12 @@ const admissionTurn = async (
       }
       const [first, ...rest] = step;
       return {
-        messages: [assistantToolCalls([call(first), ...rest.map(call)])],
+        messages: [
+          assistantToolCalls([
+            admissionCall(first),
+            ...rest.map(admissionCall),
+          ]),
+        ],
         resolution: { type: "continue_iteration" },
         toolExecutionMode: mode,
       };

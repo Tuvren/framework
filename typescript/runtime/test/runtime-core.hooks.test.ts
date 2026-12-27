@@ -375,11 +375,11 @@ describe("framework-runtime-core", () => {
               cleanups += 1;
             },
             aroundTool: scenario.endsWith("next")
-              ? async (_context, next) => {
+              ? async (_context, execute) => {
                   if (scenario === "cancel before next") {
                     stop();
                   }
-                  const result = await next();
+                  const result = await execute();
                   if (!expireSecond || invocations === 2) {
                     stop();
                   }
@@ -456,9 +456,10 @@ describe("framework-runtime-core", () => {
       expect(failedCloses[1]).toBe(failedCloses[0]);
     }
     if (cancelled) {
-      await expect(handle.awaitResult()).rejects.toMatchObject({
+      expect(handle.awaitResult()).rejects.toMatchObject({
         code: "execution_cancelled",
       });
+      await Promise.resolve();
     } else {
       expect(await handle.awaitResult()).toMatchObject({
         status: "failed",

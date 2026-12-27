@@ -83,10 +83,8 @@ import {
   incorporateSteering as incorporateRuntimeSteering,
 } from "./runtime-core-state-commit.js";
 import type { RuntimeCoreStateCommitHost } from "./runtime-core-state-commit.js";
-import {
-  resumePausedToolExecution as resumeRuntimePausedToolExecution,
-  type RuntimeCoreToolResumeHost,
-} from "./runtime-core-tool-resume.js";
+import { resumePausedToolExecution as resumeRuntimePausedToolExecution } from "./runtime-core-tool-resume.js";
+import type { RuntimeCoreToolResumeHost } from "./runtime-core-tool-resume.js";
 import {
   completeIterationRun as completeRuntimeIterationRun,
   createIterationTree as createRuntimeIterationTree,

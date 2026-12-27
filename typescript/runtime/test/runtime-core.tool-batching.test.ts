@@ -135,6 +135,23 @@ const recordingBatchRunner = (
   return { inputs, runner };
 };
 
+const resultErrors = (messages: readonly unknown[]) =>
+  extractToolMessages(messages).flatMap((message) =>
+    message.parts.map((part) => [part.callId, part.isError === true])
+  );
+const resultIds = (messages: readonly unknown[]) =>
+  extractToolMessages(messages).flatMap(({ parts }) =>
+    parts.map(({ callId }) => callId)
+  );
+const resultOutputs = (messages: readonly unknown[]) =>
+  extractToolMessages(messages).flatMap(({ parts }) =>
+    parts.map(({ callId, output }) => [callId, output])
+  );
+const lookupCall = (callId: string) => ({ callId, input: {}, name: "lookup" });
+const approve = (callId: string) => ({
+  decisions: [{ callId, type: "approve" as const }],
+});
+
 describe("framework-runtime-core", () => {
   test("runs tool batches sequentially when the runner selects sequential mode", async () => {
     const harness = createFakeKernelHarness();
@@ -268,10 +285,6 @@ describe("framework-runtime-core", () => {
       const harness = createFakeKernelHarness();
       const approvalChecks: string[] = [];
       const dispatches: string[] = [];
-      const results = (messages: readonly unknown[]) =>
-        extractToolMessages(messages).flatMap((message) =>
-          message.parts.map((part) => [part.callId, part.isError === true])
-        );
       const { inputs, runner } = recordingBatchRunner(
         assistantToolCalls([
           { callId: "call-first", input: {}, name: "first" },
@@ -324,11 +337,12 @@ describe("framework-runtime-core", () => {
       expect(
         approvalEvent?.request.toolCalls.map((toolCall) => toolCall.callId)
       ).toEqual(["call-first"]);
-      const history = async () =>
-        results(
-          (await runtime.readBranchMessages({ branchId: thread.branchId }))
-            .messages
-        );
+      const history = async () => {
+        const { messages } = await runtime.readBranchMessages({
+          branchId: thread.branchId,
+        });
+        return resultErrors(messages);
+      };
       expect(await history()).toEqual(parallel ? [["call-second", false]] : []);
       if (scenario === "cancel") {
         handle.cancel();
@@ -367,9 +381,10 @@ describe("framework-runtime-core", () => {
       const resumedEvents = await collectEvents(resumed.events());
       if (scenario === "cancel during second pause") {
         expect(resumed.status().phase).toBe("failed");
-        await expect(resumed.awaitResult()).rejects.toMatchObject({
+        expect(resumed.awaitResult()).rejects.toMatchObject({
           code: "execution_cancelled",
         });
+        await Promise.resolve();
         expect(
           resumedEvents.some((event) => event.type === "approval.requested")
         ).toBe(false);
@@ -442,7 +457,7 @@ describe("framework-runtime-core", () => {
         ["call-second", false],
       ];
       expect(await history()).toEqual(ordered);
-      expect(inputs.map(results)).toEqual([[], ordered]);
+      expect(inputs.map(resultErrors)).toEqual([[], ordered]);
     }
   );
 
@@ -466,9 +481,11 @@ describe("framework-runtime-core", () => {
         createFakeKernelHarness()
       );
       const ids: [string, ...string[]] = ["prefix", "a", "b", "tail"];
-      const call = (callId: string) => ({ callId, input: {}, name: "lookup" });
       const { inputs, runner } = recordingBatchRunner(
-        assistantToolCalls([call(ids[0]), ...ids.slice(1).map(call)]),
+        assistantToolCalls([
+          lookupCall(ids[0]),
+          ...ids.slice(1).map(lookupCall),
+        ]),
         "sequential"
       );
       const runtimeFor = (owner: string, now: number) =>
@@ -500,17 +517,14 @@ describe("framework-runtime-core", () => {
         config: { name: "primary", tools: [tool] },
         signal: textSignal("Resume"),
       };
-      const approve = (callId: string) => ({
-        decisions: [{ callId, type: "approve" as const }],
-      });
       let paused = runtime.executeTurn(request);
       await collectEvents(paused.events());
       if (gate === "b") {
         paused = paused.resolveApproval(approve("a"));
         await collectEvents(paused.events());
       }
-      const blocked = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
+      const blocked: PromiseWithResolvers<void> = Promise.withResolvers();
+      const release: PromiseWithResolvers<void> = Promise.withResolvers();
       const interrupt = async (): Promise<never> => {
         blocked.resolve();
         await release.promise;
@@ -575,14 +589,9 @@ describe("framework-runtime-core", () => {
             event.type === "tool.result" ? [event.callId] : []
           )
         ).toEqual(ids.slice(durableCount));
-        const results = (messages: readonly unknown[]) =>
-          extractToolMessages(messages).flatMap(({ parts }) =>
-            parts.map(({ callId }) => callId)
-          );
-        expect(
-          results((await replacement.readBranchMessages({ branchId })).messages)
-        ).toEqual(ids);
-        expect(inputs.map(results)).toEqual([[], ids]);
+        const { messages } = await replacement.readBranchMessages({ branchId });
+        expect(resultIds(messages)).toEqual(ids);
+        expect(inputs.map(resultIds)).toEqual([[], ids]);
       } finally {
         release.resolve();
         await draining;
@@ -607,10 +616,6 @@ describe("framework-runtime-core", () => {
         { callId: "b", input: { query: "review" }, name: "sensitive" },
         { callId: "tail", input: { query: "after" }, name: "isolated" },
       ]);
-      const results = (messages: readonly unknown[]) =>
-        extractToolMessages(messages).flatMap(({ parts }) =>
-          parts.map(({ callId, output }) => [callId, output])
-        );
       const { inputs, runner } = recordingBatchRunner(assistant, "sequential");
       const createRuntime = (owner: string, now: number) =>
         createTuvrenRuntime({
@@ -673,8 +678,10 @@ describe("framework-runtime-core", () => {
           }),
         },
       };
-      const history = async () =>
-        results((await runtime.readBranchMessages({ branchId })).messages);
+      const history = async () => {
+        const { messages } = await runtime.readBranchMessages({ branchId });
+        return resultOutputs(messages);
+      };
       if (scenario === "identical prior turn") {
         const first = runtime.executeTurn(request);
         await collectEvents(first.events());
@@ -687,7 +694,8 @@ describe("framework-runtime-core", () => {
         });
         await collectEvents(prior.events());
         expect(prior.status().phase).toBe("completed");
-        expect((await history()).map(([id]) => id)).toEqual([
+        const priorHistory = await history();
+        expect(priorHistory.map(([id]) => id)).toEqual([
           "prefix",
           "a",
           "b",
@@ -745,8 +753,8 @@ describe("framework-runtime-core", () => {
         ...expected.slice(0, 1),
       ]);
 
-      const checkpoint = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
+      const checkpoint: PromiseWithResolvers<void> = Promise.withResolvers();
+      const release: PromiseWithResolvers<void> = Promise.withResolvers();
       const { stage } = liveness.kernel.staging;
       const recover =
         scenario === "expired run" || scenario === "identical prior turn";
@@ -819,7 +827,7 @@ describe("framework-runtime-core", () => {
       expect(starts).toHaveLength(recover ? 4 : 3);
       expect(new Set(starts.map((event) => event.turnId)).size).toBe(1);
       expect(await history()).toEqual([...priorResults, ...expected]);
-      expect(inputs.map(results)).toEqual([
+      expect(inputs.map(resultOutputs)).toEqual([
         priorResults,
         [...priorResults, ...expected],
       ]);

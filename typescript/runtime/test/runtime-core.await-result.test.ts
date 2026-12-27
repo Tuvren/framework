@@ -51,6 +51,45 @@ const captureCancellation = async (
   throw new Error("Expected the cancelled turn to reject");
 };
 
+const startPausedTurn = async (kernel: RuntimeKernel) => {
+  const runner = {
+    id: "fake",
+    execute: fromSynchronousVariadicAwaited(() => ({
+      messages: [
+        assistantToolCalls([{ callId: "a", input: {}, name: "work" }]),
+      ],
+      resolution: { type: "continue_iteration" as const },
+      toolExecutionMode: "sequential" as const,
+    })),
+  } satisfies RuntimeRunner;
+  const runtime = createTuvrenRuntime({
+    defaultRunnerId: runner.id,
+    kernel,
+    runnerRegistry: createRunnerRegistry([runner]),
+  });
+  const { branchId, threadId } = await runtime.createThread({});
+  const handle = runtime.executeTurn({
+    branchId,
+    threadId,
+    signal: textSignal("pause"),
+    config: {
+      name: "primary",
+      tools: [
+        {
+          name: "work",
+          description: "work",
+          inputSchema: { type: "object" },
+          approval: true,
+          execute: () => "unexpected",
+        },
+      ],
+    },
+  });
+  await collectEvents(handle.events());
+  expect(handle.status().phase).toBe("paused");
+  return { branchId, handle, runtime };
+};
+
 describe("framework-runtime-core awaitResult", () => {
   test("resolves with status=completed and the final assistant message on a successful turn", async () => {
     const harness = createFakeKernelHarness();
@@ -191,54 +230,11 @@ describe("framework-runtime-core awaitResult", () => {
     expect(handle.status().phase).toBe("failed");
   });
 
-  const startPausedTurn = async (kernel: RuntimeKernel) => {
-    const runner = {
-      id: "fake",
-      execute: fromSynchronousVariadicAwaited(() => ({
-        messages: [
-          assistantToolCalls([{ callId: "a", input: {}, name: "work" }]),
-        ],
-        resolution: { type: "continue_iteration" as const },
-        toolExecutionMode: "sequential" as const,
-      })),
-    } satisfies RuntimeRunner;
-    const runtime = createTuvrenRuntime({
-      defaultRunnerId: runner.id,
-      kernel,
-      runnerRegistry: createRunnerRegistry([runner]),
-    });
-    const { branchId, threadId } = await runtime.createThread({});
-    const handle = runtime.executeTurn({
-      branchId,
-      threadId,
-      signal: textSignal("pause"),
-      config: {
-        name: "primary",
-        tools: [
-          {
-            name: "work",
-            description: "work",
-            inputSchema: { type: "object" },
-            approval: true,
-            execute: () => "unexpected",
-          },
-        ],
-      },
-    });
-    await collectEvents(handle.events());
-    expect(handle.status().phase).toBe("paused");
-    return {
-      branchId,
-      handle,
-      history: () => runtime.readBranchMessages({ branchId }),
-    };
-  };
-
   test.each(["iterate", "finalize_turn_status"])(
     "does not close a committed %s run again after losing its reply",
     async (step) => {
       const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
-      const { handle, history } = await startPausedTurn(kernel);
+      const { handle, runtime, branchId } = await startPausedTurn(kernel);
       const { complete } = kernel.run;
       let committed: string | undefined;
       const retries: string[] = [];
@@ -247,12 +243,12 @@ describe("framework-runtime-core awaitResult", () => {
           retries.push(status);
         }
         const reply = await complete(id, status, hash);
-        if (
-          status === "completed" &&
-          (await kernel.run.recover(id)).lastCompletedStepId === step
-        ) {
-          committed = id;
-          throw new Error("lost completion reply");
+        if (status === "completed") {
+          const { lastCompletedStepId } = await kernel.run.recover(id);
+          if (lastCompletedStepId === step) {
+            committed = id;
+            throw new Error("lost completion reply");
+          }
         }
         return reply;
       };
@@ -264,7 +260,8 @@ describe("framework-runtime-core awaitResult", () => {
       expect(handle.status().phase).toBe("failed");
       expect(committed).toBeDefined();
       expect(retries).toEqual([]);
-      expect((await history()).messages.at(-1)).toMatchObject({
+      const { messages } = await runtime.readBranchMessages({ branchId });
+      expect(messages.at(-1)).toMatchObject({
         role: "tool",
         parts: [
           { callId: "a", isError: true, output: { decisionType: "reject" } },
@@ -290,9 +287,8 @@ describe("framework-runtime-core awaitResult", () => {
       code: "execution_cancelled",
     });
     expect(handle.status().phase).toBe("failed");
-    expect(
-      (await readBranchRuns(branchId)).map((run) => run.status)
-    ).not.toContain("running");
+    const runs = await readBranchRuns(branchId);
+    expect(runs.map((run) => run.status)).not.toContain("running");
   });
 
   test("rejects with execution_cancelled when cancel() is called before awaitResult() starts execution", async () => {

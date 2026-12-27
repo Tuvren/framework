@@ -29,7 +29,7 @@ import {
   loadTurnMetadata,
 } from "./runtime-core-finalization.js";
 import type { HeadStateHost } from "./runtime-core-head-state.js";
-import type { LoopState } from "./runtime-core-loop.js";
+import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import { createCancelledLoopOutcome } from "./runtime-core-recovery.js";
 import type { ExpiredExecutionRecovery } from "./runtime-core-recovery.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
@@ -338,14 +338,13 @@ export const prepareFreshExecutionStart = async (
   }
 
   const extensions = loopState.activeConfig.extensions ?? [];
-  const headState = extensions.some(
-    (extension) => extension.beforeTurn !== undefined
-  )
-    ? await loadTurnContent(host, handle, loopState)
-    : {
-        manifest: (await loadTurnMetadata(host, handle, loopState)).manifest,
-        messages: [],
-      };
+  let headState: Pick<HeadState, "manifest" | "messages">;
+  if (extensions.some((extension) => extension.beforeTurn !== undefined)) {
+    headState = await loadTurnContent(host, handle, loopState);
+  } else {
+    const { manifest } = await loadTurnMetadata(host, handle, loopState);
+    headState = { manifest, messages: [] };
+  }
   const initialIterationCount = recoveredIterationCount ?? 0;
   handle.updateStatus({
     activeAgent: loopState.activeConfig.name,

@@ -41,6 +41,7 @@ import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import type { TurnDeadline } from "./runtime-core-bounds.js";
 import type { ServerRateLimiter } from "./server-rate-limiter.js";
 import { runToolBatch } from "./tool-execution-batch.js";
+import type { ToolBatchStepResolver } from "./tool-execution-batch.js";
 import {
   resolveExecutableToolCall,
   resolveResumeDecision,
@@ -388,8 +389,12 @@ export const executeToolBatch = async (
   environment: ToolBatchEnvironment,
   mode: ToolExecutionMode
 ): Promise<ToolBatchOutcome> =>
-  await runToolBatch(toolCalls.length, environment, mode, (index) =>
-    resolveUnvisitedToolCall(toolCalls[index], environment)
+  await runToolBatch(
+    toolCalls.length,
+    environment,
+    mode,
+    (index): ReturnType<ToolBatchStepResolver> =>
+      resolveUnvisitedToolCall(toolCalls[index], environment)
   );
 
 /**
@@ -425,6 +430,7 @@ export const resumeToolBatch = async (
   mode: ToolExecutionMode,
   unvisitedCalls: ToolCallPart[] = []
 ): Promise<ToolBatchOutcome> => {
+  const aborted = () => Boolean(environment.signal?.aborted);
   const responseMap = new Map<string, ApprovalDecision>();
   for (const decision of response.decisions) {
     responseMap.set(decision.callId, decision);
@@ -433,14 +439,14 @@ export const resumeToolBatch = async (
     request.toolCalls.length + unvisitedCalls.length,
     environment,
     mode,
-    async (index) => {
+    async (index): Promise<Awaited<ReturnType<ToolBatchStepResolver>>> => {
       if (index >= request.toolCalls.length) {
-        if (environment.signal?.aborted) {
+        if (aborted()) {
           return undefined;
         }
         const call = unvisitedCalls[index - request.toolCalls.length];
         const resolved = await resolveUnvisitedToolCall(call, environment);
-        return environment.signal?.aborted ? undefined : resolved;
+        return aborted() ? undefined : resolved;
       }
 
       const pendingToolCall = request.toolCalls[index];

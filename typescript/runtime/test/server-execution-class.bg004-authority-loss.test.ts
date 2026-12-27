@@ -164,9 +164,9 @@ const runClientDispatch = async (
 ) => {
   const harness = createFakeKernelHarness();
   const order: string[] = [];
-  const renewalStarted = Promise.withResolvers<void>();
-  const entered = Promise.withResolvers<void>();
-  const cancelled = Promise.withResolvers<void>();
+  const renewalStarted: PromiseWithResolvers<void> = Promise.withResolvers();
+  const entered: PromiseWithResolvers<void> = Promise.withResolvers();
+  const cancelled: PromiseWithResolvers<void> = Promise.withResolvers();
   const returned = Promise.withResolvers<ClientReportedResult>();
   const deadline = Promise.withResolvers<never>();
   const dispatches: Pick<ClientInvocationEnvelope, "callId" | "leaseToken">[] =
@@ -477,9 +477,10 @@ describe("KRT-BG004 — client-result-as-proposal", () => {
   });
 
   test("missing client dispatch entry fails within the exercise bound", async () => {
-    await expect(
+    expect(
       runClientDispatch(capabilityId, "lost", { attach: false, timeoutMs: 250 })
     ).rejects.toThrow("client proposal timed out");
+    await Promise.resolve();
   });
 
   test("a client result under valid run write authority is surfaced as a committed success", async () => {

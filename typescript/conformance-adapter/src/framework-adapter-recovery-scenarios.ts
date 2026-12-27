@@ -199,6 +199,9 @@ const stageRecoveredRuntimeStatus = async (
   );
 };
 
+// Keep elapsed-time expiry out of the memory-only fencing-token exercise.
+const clientProposalClock = () => 1000;
+
 const sortDispatches = (
   dispatches: readonly ObservedToolDispatch[]
 ): ObservedToolDispatch[] =>
@@ -805,13 +808,13 @@ export const createFrameworkAdapterRecoveryScenarios = (
       );
     }
 
-    // Keep elapsed-time expiry out of this memory-only fencing-token exercise.
-    const now = () => 1000;
-    const harness = createConformanceKernelHarness({ now });
+    const harness = createConformanceKernelHarness({
+      now: clientProposalClock,
+    });
     const order: string[] = [];
-    const renewalStarted = Promise.withResolvers<void>();
-    const entered = Promise.withResolvers<void>();
-    const cancelled = Promise.withResolvers<void>();
+    const renewalStarted: PromiseWithResolvers<void> = Promise.withResolvers();
+    const entered: PromiseWithResolvers<void> = Promise.withResolvers();
+    const cancelled: PromiseWithResolvers<void> = Promise.withResolvers();
     const returned = Promise.withResolvers<ClientReportedResult>();
     const deadline = Promise.withResolvers<never>();
     const dispatches: Pick<
@@ -916,7 +919,7 @@ export const createFrameworkAdapterRecoveryScenarios = (
       createId: createConformanceIdFactory(),
       defaultRunnerId: RUNNER_ID,
       kernel: livenessHarness.kernel,
-      now,
+      now: clientProposalClock,
       resolveAgentConfig(agentName) {
         return agentName === "primary" ? { name: agentName } : undefined;
       },

@@ -525,7 +525,10 @@ describe("framework-runtime-core", () => {
             },
             {
               name: "inner",
-              aroundTool({ input }, next) {
+              aroundTool(
+                { input },
+                next
+              ): AroundToolResult | Promise<AroundToolResult> {
                 if (readQueryInput(input) === "private") {
                   return {
                     verdict: "pause",
@@ -551,7 +554,8 @@ describe("framework-runtime-core", () => {
         },
       });
 
-      const events = (await collectEvents(handle.events())).filter(
+      const allEvents = await collectEvents(handle.events());
+      const events = allEvents.filter(
         (event) => event.type === "tool.start" || event.type === "tool.result"
       );
       expect(handle.status().phase).toBe(paused ? "paused" : "completed");

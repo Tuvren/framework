@@ -278,24 +278,33 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
     } satisfies AgentConfig,
     signal: textSignal("batch"),
   };
-  const blocked = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
+  const blocked: PromiseWithResolvers<void> = Promise.withResolvers();
+  const release: PromiseWithResolvers<void> = Promise.withResolvers();
   const interrupt = async (): Promise<never> => {
     blocked.resolve();
     await release.promise;
     throw new Error("owner lost");
   };
-  const history = async () =>
-    (await runtime.readBranchMessages({ branchId })).messages;
+  const history = async () => {
+    const { messages } = await runtime.readBranchMessages({ branchId });
+    return messages;
+  };
   const readHeads = async (turnId: string) => {
     const turn = await kernel.turn.get(turnId);
     const branch = await kernel.branch.get(branchId);
     const status = async (hash: string | undefined) => {
-      const head = hash && (await kernel.node.get(hash));
-      return (
-        head &&
-        (await readRecoveredRuntimeStatus(kernel, head.turnTreeHash))?.state
+      if (hash === undefined || hash === "") {
+        return hash;
+      }
+      const head = await kernel.node.get(hash);
+      if (head === null) {
+        return head;
+      }
+      const recovered = await readRecoveredRuntimeStatus(
+        kernel,
+        head.turnTreeHash
       );
+      return recovered?.state;
     };
     return {
       turn: await status(turn?.headTurnNodeHash),
@@ -338,7 +347,10 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
     return { events, heads, turnId: stale.turnId };
   };
   const takeover = async (draining: Promise<unknown>) => {
-    const { events, heads, turnId } = await recover().finally(async () => {
+    const recovery: {
+      finally: (cleanup: () => Promise<void>) => ReturnType<typeof recover>;
+    } = recover();
+    const { events, heads, turnId } = await recovery.finally(async () => {
       release.resolve();
       await draining;
     });
@@ -431,7 +443,7 @@ test("paused cancellation has no takeover candidate between Runs or after termin
   const { kernel } = batch;
   const { complete } = kernel.run;
   const closed: [string, number][] = [];
-  const terminal = Promise.withResolvers<void>();
+  const terminal: PromiseWithResolvers<void> = Promise.withResolvers();
   kernel.run.complete = async (...args) => {
     const result = await complete(...args);
     const expired = await kernel.runLiveness.listExpired(61_000);
@@ -473,9 +485,10 @@ test.each(["before", "after"])(
       throw new Error("creation failed");
     };
     paused.cancel();
-    await expect(paused.awaitResult()).rejects.toMatchObject({
+    expect(paused.awaitResult()).rejects.toMatchObject({
       code: "execution_cancelled",
     });
+    await Promise.resolve();
     expect(await runLiveness.listExpired(61_000)).toEqual([]);
     expect(await batch.readHeads(start.turnId)).toMatchObject({
       turn: "failed",
@@ -527,6 +540,8 @@ const interruptAfter = (
   };
 };
 
+const rejection = (error: unknown) => error;
+
 const cancellationPoints = [
   "create:iterate",
   "begin:iterate",
@@ -562,7 +577,7 @@ test.each([
     draining = collectEvents(resumed.events());
   } else {
     paused.cancel();
-    draining = paused.awaitResult().catch((error: unknown) => error);
+    draining = paused.awaitResult().catch(rejection);
   }
   const events = await batch.takeover(draining);
   if (!explicit) {

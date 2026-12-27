@@ -16,7 +16,10 @@
 
 import type { ExecutionClass } from "@tuvren/core/capabilities";
 import { TOOL_RESULT_VALIDATION_FAILED } from "@tuvren/core/errors";
-import type { AroundToolHandler } from "@tuvren/core/extensions";
+import type {
+  AroundToolHandler,
+  AroundToolResult,
+} from "@tuvren/core/extensions";
 import type { ToolResultPart } from "@tuvren/core/messages";
 
 import { isClientEndpointTool } from "./binding-resolver.js";
@@ -250,7 +253,7 @@ const runAroundToolHandlers = async (
   });
   const acceptResult = (
     normalize: () => RawSingleToolOutcome | Promise<RawSingleToolOutcome>
-  ) =>
+  ): RawSingleToolOutcome | Promise<RawSingleToolOutcome> =>
     withinLifetime()
       ? normalize()
       : failure(new Error("Enclosing aroundTool handler is no longer active"));
@@ -304,7 +307,7 @@ const runAroundToolHandlers = async (
       if (!validation.ok) {
         return validation.outcome;
       }
-      const resolved = validation.resolved;
+      const { resolved } = validation;
       return {
         result: isDirectToolResult(resolved, toolCall)
           ? resolved
@@ -363,7 +366,7 @@ const runAroundToolHandlers = async (
       async () => {
         try {
           const result = handler.call(receiver, context, next);
-          return result && "then" in result ? await result : result;
+          return isAsyncToolResult(result) ? await result : result;
         } finally {
           finished = true;
         }
@@ -384,8 +387,9 @@ const runAroundToolHandlers = async (
       throw normalizeError(environment.signal?.reason);
     }
 
-    return await acceptResult(() =>
-      normalizeAroundToolResult(
+    return await acceptResult(
+      normalizeAroundToolResult.bind(
+        undefined,
         extensionName,
         handlerResult,
         nestedUpdates,
@@ -422,6 +426,10 @@ const runAroundToolHandlers = async (
     return failure(error, nestedUpdates);
   }
 };
+
+const isAsyncToolResult = (
+  result: ReturnType<AroundToolHandler>
+): result is Promise<AroundToolResult> => Boolean(result) && "then" in result;
 
 const stageSingleToolOutcome = async (
   outcome: RawSingleToolOutcome,

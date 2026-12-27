@@ -274,8 +274,9 @@ export const requireTurnHeadHash = async (
   const { branchId } = handle.request;
   const hash = await readBranchHeadHash(kernel, branchId);
   if (hash !== loopState.knownHeadHash) {
+    const turn = await kernel.turn.get(handle.turnId);
     if (
-      hash !== (await kernel.turn.get(handle.turnId))?.headTurnNodeHash &&
+      hash !== turn?.headTurnNodeHash &&
       !(await isPauseOverride(
         kernel,
         hash,

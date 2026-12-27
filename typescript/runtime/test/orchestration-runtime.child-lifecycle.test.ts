@@ -103,7 +103,7 @@ describe("orchestration-runtime child lifecycle", () => {
       { fatal: true, source: { agent: "worker" } },
     ]);
     const workerId = errors[0]?.source?.workerId;
-    if (!workerId) {
+    if (workerId === undefined || workerId === "") {
       throw new Error("missing failed child's worker id");
     }
     expect(child.status().phase).toBe("failed");

@@ -74,8 +74,8 @@ import {
 import {
   FinalizationFailureError,
   finalizePausedCancellation as finalizeRuntimePausedCancellation,
-  type RuntimeCoreFinalizationHost,
 } from "./runtime-core-finalization.js";
+import type { RuntimeCoreFinalizationHost } from "./runtime-core-finalization.js";
 import {
   loadIterationHead,
   requireTurnHeadHash,
@@ -268,8 +268,9 @@ const createPausedCancellationHost = (
         state,
         pause
       ),
-    finalizeTurnStatus: async (...args) =>
-      await finalizeTurnStatus(status, ...args),
+    finalizeTurnStatus: async (...args) => {
+      await finalizeTurnStatus(status, ...args);
+    },
   };
 };
 
@@ -337,15 +338,16 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
       return;
     }
 
+    const handleFailure = async (error: unknown) => {
+      await handleRuntimeCoreExecutionFailure(this.hosts, handle, error);
+    };
     const cancellationTask = finalizeRuntimePausedCancellation(
       createPausedCancellationHost(this.hosts, handle),
       handle,
       pauseContext,
       (state) => this.turnHeadReader(state)
     )
-      .catch(async (error: unknown) => {
-        await handleRuntimeCoreExecutionFailure(this.hosts, handle, error);
-      })
+      .catch(handleFailure)
       .finally(() => {
         stopRuntimeCoreRunLeaseLoop(this.hosts.liveness, handle);
         handle.finish();

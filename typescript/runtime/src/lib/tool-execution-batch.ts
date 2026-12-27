@@ -51,7 +51,7 @@ type ResolvedToolBatchStep =
   | { pendingToolCall: PendingToolCall }
   | { result: ToolResultPart };
 
-type ToolBatchStepResolver = (
+export type ToolBatchStepResolver = (
   index: number
 ) =>
   | ResolvedToolBatchStep

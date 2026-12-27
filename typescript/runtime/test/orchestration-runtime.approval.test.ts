@@ -137,7 +137,7 @@ describe("orchestration-runtime approval", () => {
   });
 
   test("keeps existing subtree events flowing while the parent is paused", async () => {
-    const worker = Promise.withResolvers<void>();
+    const worker: PromiseWithResolvers<void> = Promise.withResolvers();
     const harness = createFakeKernelHarness();
     const framework = createTuvrenRuntime({
       defaultRunnerId: "fake",
@@ -256,8 +256,8 @@ const startApprovalTurn = async (
   ) => void | Promise<void>
 ) => {
   const harness = createFakeKernelHarness();
-  const requested = Promise.withResolvers<void>();
-  const middleGate = Promise.withResolvers<void>();
+  const requested: PromiseWithResolvers<void> = Promise.withResolvers();
+  const middleGate: PromiseWithResolvers<void> = Promise.withResolvers();
   let executeCalls = 0;
   const framework = createTuvrenRuntime({
     defaultRunnerId: "fake",
@@ -311,7 +311,7 @@ const startApprovalTurn = async (
   framework.executeTurn = (input) => {
     const handle = executeTurn(input);
     if (input.config.name === "primary") {
-      branchId = input.branchId;
+      ({ branchId } = input);
       bound = handle;
       if (beforeForward !== undefined) {
         const events = handle.events.bind(handle);
@@ -375,7 +375,8 @@ const startApprovalTurn = async (
     }
     return branchId;
   };
-  const durableStatus = () => harness.readBranchRuntimeStatus(primaryBranch());
+  const durableStatus = (): PromiseLike<unknown> =>
+    harness.readBranchRuntimeStatus(primaryBranch());
   return {
     calls: () => executeCalls,
     handle,
@@ -393,7 +394,8 @@ const startApprovalTurn = async (
     },
     parentEvents,
     requested: requested.promise,
-    messages: () => harness.readBranchMessages(primaryBranch()),
+    messages: (): PromiseLike<unknown[]> =>
+      harness.readBranchMessages(primaryBranch()),
   };
 };
 
@@ -495,9 +497,10 @@ describe("orchestration-runtime approval generations", () => {
       }
       const outcome = settleWithin(turn.cancellationOutcome(), 1000);
       if (phase === "failed") {
-        await expect(outcome).rejects.toMatchObject({
+        expect(outcome).rejects.toMatchObject({
           code: "execution_cancelled",
         });
+        await Promise.resolve();
       } else {
         expect(await outcome).toMatchObject({
           durable: { state: "completed" },
@@ -520,15 +523,24 @@ describe("orchestration-runtime approval generations", () => {
           finalAssistantMessage: assistantText("Middle finished."),
         },
       ]);
-      for (const { events, closedAt } of ancestors) {
-        expect(await settleWithin(closedAt, 1000)).toEqual([
-          "completed",
-          phase,
-        ]);
+      const assertAncestor = (
+        events: TuvrenStreamEvent[],
+        closedAt: unknown
+      ) => {
+        expect(closedAt).toEqual(["completed", phase]);
         expect(
           events.filter((event) => event.source?.agent === "primary")
         ).toEqual(paused);
-      }
+      };
+      const [rootStream, middleStream] = ancestors;
+      assertAncestor(
+        rootStream.events,
+        await settleWithin(rootStream.closedAt, 1000)
+      );
+      assertAncestor(
+        middleStream.events,
+        await settleWithin(middleStream.closedAt, 1000)
+      );
       expect(turn.calls()).toBe(1);
       expect(
         await settleWithin(
@@ -544,7 +556,8 @@ describe("orchestration-runtime approval generations", () => {
       const { handle, parentEvents, requested } =
         await startApprovalTurn(target);
       const old = handle.events()[Symbol.asyncIterator]();
-      const first = old.next();
+      const first: Promise<IteratorResult<TuvrenStreamEvent, unknown>> =
+        old.next();
       const tree = startEventCapture(handle.allEvents());
       await requested;
       expect(handle.status().phase).toBe("paused");
@@ -559,7 +572,8 @@ describe("orchestration-runtime approval generations", () => {
           1000
         )
       ).not.toBe(TIMEOUT_TOKEN);
-      const original = [(await first).value, ...remaining.events];
+      const { value } = await first;
+      const original = [value, ...remaining.events];
       expect(original).toContainEqual(
         expect.objectContaining({ type: "iteration.end" })
       );
@@ -568,7 +582,10 @@ describe("orchestration-runtime approval generations", () => {
         type: "turn.end",
         status: "completed",
       });
-      expect(tree.events).toEqual([...original, ...live.events]);
+      expect<readonly unknown[]>(tree.events).toEqual([
+        ...original,
+        ...live.events,
+      ]);
     });
 
     test(`returning the paused ${target} subtree does not cancel an immediately approved replacement`, async () => {
@@ -607,7 +624,8 @@ describe("orchestration-runtime approval generations", () => {
       };
       resumed.steer(signal);
       await Promise.all([first, events, parentEvents]);
-      expect((await resumed.awaitResult()).status).toBe("completed");
+      const result = await resumed.awaitResult();
+      expect(result.status).toBe("completed");
       expect(await messages()).toContainEqual({
         role: "user",
         parts: [{ type: "text", text: "Steer now" }],
@@ -646,8 +664,8 @@ describe("orchestration-runtime approval generations", () => {
     }
 
     test(`does not block a ${target} replacement on a superseded watcher`, async () => {
-      const gate = Promise.withResolvers<void>();
-      const held = Promise.withResolvers<void>();
+      const gate: PromiseWithResolvers<void> = Promise.withResolvers();
+      const held: PromiseWithResolvers<void> = Promise.withResolvers();
       const { handle, parentEvents } = await startApprovalTurn(
         target,
         async (type) => {

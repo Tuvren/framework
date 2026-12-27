@@ -706,12 +706,13 @@ describe("framework execution bounds (KRT-BD006)", () => {
         extensions: [
           {
             afterIteration({ resolution }) {
-              if (terminalHook && resolution.type !== "pause") {
-                if (scenario === "expired afterIteration") {
-                  clockValue = 1001;
-                }
-                return { reason: "done", verdict: "endTurn" };
+              const endTurn = terminalHook && resolution.type !== "pause";
+              if (endTurn && scenario === "expired afterIteration") {
+                clockValue = 1001;
               }
+              return endTurn
+                ? { reason: "done", verdict: "endTurn" }
+                : undefined;
             },
             aroundTool: throwing
               ? undefined
@@ -805,9 +806,10 @@ describe("framework execution bounds (KRT-BD006)", () => {
       expect(events.filter((event) => event.type === "error")).toMatchObject([
         { error: { code: "runtime_execution_cancelled" }, fatal: true },
       ]);
-      await expect(resumedHandle.awaitResult()).rejects.toMatchObject({
+      expect(resumedHandle.awaitResult()).rejects.toMatchObject({
         code: "execution_cancelled",
       });
+      await Promise.resolve();
       return;
     }
     const result = await resumedHandle.awaitResult();

@@ -18,10 +18,12 @@ import { expect, test } from "bun:test";
 import { setImmediate } from "node:timers/promises";
 
 import { TuvrenRuntimeError } from "@tuvren/core";
+import type { EpochMs } from "@tuvren/core";
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import type {
   AfterIterationContext,
   AroundToolHandler,
+  InterceptResult,
   TuvrenExtension,
 } from "@tuvren/core/extensions";
 import type { RuntimeRunner } from "@tuvren/core/runner";
@@ -44,6 +46,8 @@ import {
   waitForAbort,
 } from "./runtime-core-test-helpers.ts";
 
+const timeoutMessage = (): unknown => expect.stringContaining("timed out");
+const rejectionReason = (error_: unknown) => ({ reason: error_ });
 const limit = 25;
 const error = {
   code: "execution_bound_exceeded",
@@ -138,12 +142,17 @@ const startToolTurn = async (
 test.each(["fresh", "resumed", "outer timeout", "returned", "threw"])(
   "aroundTool cannot dispatch through an expired continuation: %s",
   async (scenario) => {
-    const gate = Promise.withResolvers<void>();
+    const gate: PromiseWithResolvers<void> = Promise.withResolvers();
     let attempt: Promise<unknown> | undefined;
     const calls: string[] = [];
-    const hold: AroundToolHandler = ({ callId }, next) => {
-      const late = gate.promise.then(() => next());
-      attempt = late.catch((reason: unknown) => reason);
+    const hold: AroundToolHandler = (
+      { callId },
+      execute
+    ): ReturnType<AroundToolHandler> => {
+      const late = gate.promise.then(
+        (): PromiseLike<Awaited<ReturnType<typeof execute>>> => execute()
+      );
+      attempt = late.catch((error_: unknown) => error_);
       if (scenario === "threw") {
         throw new Error("preflight failed");
       }
@@ -162,7 +171,7 @@ test.each(["fresh", "resumed", "outer timeout", "returned", "threw"])(
         {
           name: "outer",
           timeout: scenario === "outer timeout" ? 10 : undefined,
-          aroundTool: (_context, next) => next(),
+          aroundTool: (_context, next): ReturnType<AroundToolHandler> => next(),
         },
         {
           name: "inner",
@@ -181,19 +190,17 @@ test.each(["fresh", "resumed", "outer timeout", "returned", "threw"])(
         status: "completed",
       });
       const before = await snapshot();
-      const parts = extractToolMessages(before.history.messages).flatMap(
+      const toolParts = extractToolMessages(before.history.messages).flatMap(
         ({ parts }) => parts
       );
-      expect(parts).toMatchObject([
+      expect(toolParts).toMatchObject([
         scenario === "returned"
           ? { output: "cached" }
           : {
               isError: true,
               output: {
                 error:
-                  scenario === "threw"
-                    ? "preflight failed"
-                    : expect.stringContaining("timed out"),
+                  scenario === "threw" ? "preflight failed" : timeoutMessage(),
               },
             },
       ]);
@@ -219,23 +226,27 @@ test.each([
 ] as const)(
   "outer timeout fences late nested publication: %s %s",
   async (scenario, response) => {
-    const gate = Promise.withResolvers<void>();
+    const gate: PromiseWithResolvers<void> = Promise.withResolvers();
     let nested: Promise<unknown> | undefined;
     let released = false;
     let calls = 0;
-    const { handle, snapshot } = await startToolTurn(scenario, () => ++calls, [
+    const { handle, snapshot } = await startToolTurn(scenario, () => {
+      calls += 1;
+      return calls;
+    }, [
       {
         name: "outer",
         timeout: 10,
-        aroundTool(_context, next) {
-          const pending = next();
+        aroundTool(_context, execute): ReturnType<AroundToolHandler> {
+          const pending = execute();
           nested = pending;
           return pending;
         },
       },
       {
         name: "inner",
-        async aroundTool({ callId, emit, forward }, next) {
+        async aroundTool(context, next) {
+          const { callId } = context;
           await gate.promise;
           if (response === "fallback") {
             try {
@@ -246,8 +257,8 @@ test.each([
           }
           released = true;
           const late = { name: "late", data: callId };
-          emit(late);
-          forward(
+          context.emit(late);
+          context.forward(
             { ...late, type: "custom", timestamp: 0 },
             { agent: "worker" }
           );
@@ -269,13 +280,14 @@ test.each([
     ]);
     try {
       const events = await beforeRelease(collectEvents(handle.events()));
-      expect((await handle.awaitResult()).status).toBe("completed");
+      const result = await handle.awaitResult();
+      expect(result.status).toBe("completed");
       expect(released).toBe(true);
       expect(calls).toBe(0);
       const timeout = {
         callId: "a",
         isError: true,
-        output: { error: expect.stringContaining("timed out") },
+        output: { error: timeoutMessage() },
       };
       expect(
         events.filter(
@@ -283,7 +295,9 @@ test.each([
             type === "tool.start" || type === "tool.result" || type === "custom"
         )
       ).toMatchObject([{ ...timeout, type: "tool.result" }]);
-      const { messages } = (await snapshot()).history;
+      const {
+        history: { messages },
+      } = await snapshot();
       expect(
         extractToolMessages(messages).flatMap(({ parts }) => parts)
       ).toMatchObject([timeout]);
@@ -325,16 +339,15 @@ test.each(["fresh", "resumed", "parallel"])(
         (event) => event.type === "custom" || event.type === "tool.result"
       )
     ).toEqual([]);
-    expect(extractToolMessages((await snapshot()).history.messages)).toEqual(
-      []
-    );
+    const { history } = await snapshot();
+    expect(extractToolMessages(history.messages)).toEqual([]);
   }
 );
 
 test.each(["tool", "observer"])(
   "afterIteration observer order with expiry during %s",
   async (scenario) => {
-    const gate = Promise.withResolvers<void>();
+    const gate: PromiseWithResolvers<void> = Promise.withResolvers();
     const observers: string[] = [];
     const { clock, handle } = await startToolTurn(
       "fresh",
@@ -393,7 +406,7 @@ test.each(["held", "sanitizing"])(
     });
     const hooks: AfterIterationContext[] = [];
     const calls: string[] = [];
-    const gate = Promise.withResolvers<void>();
+    const gate: PromiseWithResolvers<void> = Promise.withResolvers();
     const handle = runtime.executeTurn({
       branchId,
       threadId,
@@ -486,8 +499,8 @@ test.each(["expired", "in budget"])(
       runnerRegistry: createRunnerRegistry([batchRunner]),
     });
     const { branchId, threadId } = await runtime.createThread({});
-    const gate = Promise.withResolvers<void>();
-    const lastEntered = Promise.withResolvers<void>();
+    const gate: PromiseWithResolvers<void> = Promise.withResolvers();
+    const lastEntered: PromiseWithResolvers<void> = Promise.withResolvers();
     let heldSignal: AbortSignal | undefined;
     const handle = runtime.executeTurn({
       branchId,
@@ -498,7 +511,7 @@ test.each(["expired", "in budget"])(
         extensions: [
           {
             name: "preflight",
-            aroundTool({ callId }, next) {
+            aroundTool({ callId }, next): ReturnType<AroundToolHandler> {
               if (callId === "b") {
                 throw new Error("blocked");
               }
@@ -552,8 +565,8 @@ test.each(["expired", "in budget"])(
       ).toMatchObject([
         { type: "tool.start", callId: "a" },
         { type: "tool.start", callId: "c" },
-        ...(expired ? [b, c] : [b, c, a]).map((result) => ({
-          ...result,
+        ...(expired ? [b, c] : [b, c, a]).map((outcome) => ({
+          ...outcome,
           type: "tool.result",
         })),
       ]);
@@ -637,6 +650,12 @@ test.each(["beforeTurn", "beforeIteration"])(
   }
 );
 
+const expectedCallbacks = (scenario: string, leaseLoss: boolean) => [
+  ...(scenario.startsWith("tool") ? ["tool"] : []),
+  ...(scenario.startsWith("before") || leaseLoss ? [] : ["afterIteration"]),
+  ...(scenario === "beforeTurn" ? [] : ["afterTurn"]),
+];
+
 test.each([
   "runner return",
   "runner rejection",
@@ -651,9 +670,9 @@ test.each([
   "cancel first",
   "lease loss first",
 ])("deadline settles before release: %s", async (scenario) => {
-  const gate = Promise.withResolvers<void>();
-  const entered = Promise.withResolvers<void>();
-  const returned = Promise.withResolvers<void>();
+  const gate: PromiseWithResolvers<void> = Promise.withResolvers();
+  const entered: PromiseWithResolvers<void> = Promise.withResolvers();
+  const returned: PromiseWithResolvers<void> = Promise.withResolvers();
   let released = false;
   let clock = 0;
   let runnerSignal: AbortSignal | undefined;
@@ -706,7 +725,12 @@ test.each([
   const leaseLoss = scenario === "lease loss first";
   const cancelled = scenario === "cancel first";
   const liveness = createFakeRunLivenessKernelHarness(harness, {
-    onRenewLease(_runId, _owner, fencingToken, leaseExpiresAtMs) {
+    onRenewLease(
+      _runId,
+      _owner,
+      fencingToken,
+      leaseExpiresAtMs
+    ): PromiseLike<{ fencingToken: string; leaseExpiresAtMs: EpochMs }> {
       if (runnerSignal === undefined || runnerSignal.aborted || released) {
         return Promise.resolve({ fencingToken, leaseExpiresAtMs });
       }
@@ -762,8 +786,13 @@ test.each([
           timestamp: runtime.now(),
         });
       }
-      const emit = () =>
-        runtime.emit({ ...late, timestamp: runtime.now(), type: "custom" });
+      const emit = () => {
+        const _publication = runtime.emit({
+          ...late,
+          timestamp: runtime.now(),
+          type: "custom",
+        });
+      };
       if (!(cancelled || leaseLoss)) {
         signal?.addEventListener("abort", emit, { once: true });
       }
@@ -793,35 +822,45 @@ test.each([
       extensions: [
         {
           name: "observer",
-          async beforeTurn({ emit }) {
+          async beforeTurn(context) {
+            let outcome: InterceptResult | undefined;
             if (scenario === "beforeTurn") {
-              await hold(() => emit(late));
-              return { state: { abandoned: true } };
+              await hold(() => {
+                context.emit(late);
+              });
+              outcome = { state: { abandoned: true } };
             }
+            return outcome;
           },
-          async beforeIteration({ emit }) {
+          async beforeIteration(context) {
             if (scenario === "beforeIteration") {
-              await hold(() => emit(late));
+              await hold(() => {
+                context.emit(late);
+              });
             }
           },
           aroundTool:
             scenario === "aroundTool"
-              ? async ({ emit }, next) => {
-                  await hold(() => emit(late));
+              ? async (context, next) => {
+                  await hold(() => {
+                    context.emit(late);
+                  });
                   return await next();
                 }
               : undefined,
-          async afterIteration({ emit }) {
+          async afterIteration(context) {
             callbacks.push("afterIteration");
             if (scenario === "afterIteration") {
-              await hold(() => emit(late));
+              await hold(() => {
+                context.emit(late);
+              });
             }
           },
-          async afterTurn({ emit }) {
+          async afterTurn(context) {
             callbacks.push("afterTurn");
             if (scenario === "afterIteration") {
               await gate.promise;
-              emit(late);
+              context.emit(late);
             }
           },
         },
@@ -865,9 +904,7 @@ test.each([
     },
   });
   const eventsPromise = collectEvents(handle.events());
-  const resultPromise = handle
-    .awaitResult()
-    .catch((reason: unknown) => ({ reason }));
+  const resultPromise = handle.awaitResult().catch(rejectionReason);
   try {
     await entered.promise;
     if (cancelled) {
@@ -917,9 +954,8 @@ test.each([
         (event) => event.type === "custom" || event.type === "tool.result"
       )
     ).toBe(false);
-    expect(
-      (await harness.readBranchRuns(branchId)).map((run) => run.status)
-    ).not.toContain("running");
+    const runs = await harness.readBranchRuns(branchId);
+    expect(runs.map((run) => run.status)).not.toContain("running");
     expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
       state: "failed",
     });
@@ -927,9 +963,7 @@ test.each([
       scenario === "iteration_failed storage fault" ? 1 : 0
     );
     const snapshot = async () => {
-      const settled = await handle
-        .awaitResult()
-        .catch((reason: unknown) => ({ reason }));
+      const settled = await handle.awaitResult().catch(rejectionReason);
       return structuredClone({
         branch: await kernel.branch.get(branchId),
         history: await runtime.readBranchMessages({ branchId }),
@@ -957,11 +991,7 @@ test.each([
       ).toMatchObject([{ delta: "abandoned" }]);
     }
     const priorCallbacks = [...callbacks];
-    expect(priorCallbacks).toEqual([
-      ...(scenario.startsWith("tool") ? ["tool"] : []),
-      ...(scenario.startsWith("before") || leaseLoss ? [] : ["afterIteration"]),
-      ...(scenario === "beforeTurn" ? [] : ["afterTurn"]),
-    ]);
+    expect(priorCallbacks).toEqual(expectedCallbacks(scenario, leaseLoss));
     released = true;
     gate.resolve();
     if (storageFaults === 0) {

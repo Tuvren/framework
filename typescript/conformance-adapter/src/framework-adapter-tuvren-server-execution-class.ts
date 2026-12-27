@@ -24,6 +24,10 @@
  * field names that imply semantic verdicts. Raw observational data only.
  */
 
+import type {
+  ClientInvocationEnvelope,
+  ClientReportedResult,
+} from "@tuvren/core/capabilities";
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import type { AgentConfig, ExecutionHandle } from "@tuvren/core/execution";
 import type { TuvrenToolDefinition } from "@tuvren/core/tools";
@@ -145,62 +149,67 @@ const findAllEvents = (
       isRecord(event) && event.type === type
   );
 
+const admissionResult = ({
+  type,
+  callId,
+  isError,
+  output,
+}: Extract<TuvrenStreamEvent, { type: "tool.result" }>) => ({
+  type,
+  callId,
+  isError: isError ?? false,
+  ...(isRecord(output) ? { code: output.code ?? null } : { output }),
+});
+
 const admissionEvents = (events: TuvrenStreamEvent[]) => {
   const projected: Record<string, unknown>[] = [];
   for (const event of events) {
     const { type } = event;
-    switch (type) {
-      case "tool.audit": {
-        const { attempt, callId, lifecycle } = event;
-        if (
-          lifecycle !== "input_validated" &&
-          lifecycle !== "output_validated"
-        ) {
-          projected.push({
-            type,
-            callId,
-            lifecycle,
-            ...(attempt === undefined ? {} : { attempt }),
-          });
-        }
-        break;
-      }
-      case "tool.result": {
-        const { callId, isError, output } = event;
+    if (type === "tool.audit") {
+      const { attempt, callId, lifecycle } = event;
+      if (lifecycle !== "input_validated" && lifecycle !== "output_validated") {
         projected.push({
           type,
           callId,
-          isError: isError ?? false,
-          ...(isRecord(output) ? { code: output.code ?? null } : { output }),
+          lifecycle,
+          ...(attempt === undefined ? {} : { attempt }),
         });
-        break;
       }
-      case "approval.requested": {
-        projected.push({
-          type,
-          calls: event.request.toolCalls.map(({ callId }) => callId),
-        });
-        break;
-      }
-      case "approval.resolved": {
-        projected.push({
-          type,
-          calls: event.response.decisions.map(({ callId }) => callId),
-        });
-        break;
-      }
-      default:
-        break;
+    } else if (type === "tool.result") {
+      projected.push(admissionResult(event));
+    } else if (type === "approval.requested") {
+      projected.push({
+        type,
+        calls: event.request.toolCalls.map(({ callId }) => callId),
+      });
+    } else if (type === "approval.resolved") {
+      projected.push({
+        type,
+        calls: event.response.decisions.map(({ callId }) => callId),
+      });
     }
   }
   return projected;
+};
+
+const admissionCalls = (step: unknown) => {
+  if (Array.isArray(step)) {
+    return step.map((name: unknown) => {
+      if (typeof name === "string") {
+        return { name, callId: name, input: {} };
+      }
+      throw new Error("expected a tool name");
+    });
+  }
+  throw new Error("expected an admission batch");
 };
 
 const admissionRunner = (steps: unknown, mode: unknown) => {
   if (!Array.isArray(steps) || (mode !== "parallel" && mode !== "sequential")) {
     throw new Error("expected admission steps and execution mode");
   }
-  const remaining: unknown[] = [...steps];
+  const admissionSteps: readonly unknown[] = steps;
+  const remaining = [...admissionSteps];
   return createStaticRunner((context) => {
     const step = remaining.shift();
     if (step === undefined) {
@@ -222,15 +231,7 @@ const admissionRunner = (steps: unknown, mode: unknown) => {
         },
       };
     }
-    if (!Array.isArray(step)) {
-      throw new Error("expected an admission batch");
-    }
-    const calls = step.map((name: unknown) => {
-      if (typeof name !== "string") {
-        throw new Error("expected a tool name");
-      }
-      return { name, callId: name, input: {} };
-    });
+    const calls = admissionCalls(step);
     return {
       messages: [assistantToolCalls(calls)],
       resolution: { type: "continue_iteration" },
@@ -281,6 +282,13 @@ const runServerAdmission = async (
   };
   const initiator = config("initiator", input.maxCalls);
   if (input.attachClient === true) {
+    const reply = ({
+      callId,
+      leaseToken,
+    }: ClientInvocationEnvelope): ClientReportedResult => {
+      attempts.push(callId);
+      return { callId, leaseToken, content: callId };
+    };
     initiator.clientEndpoints = [
       {
         advertisedCapabilities: [
@@ -291,10 +299,12 @@ const runServerAdmission = async (
           },
         ],
         endpointId: "device",
-        dispatch({ callId, leaseToken }) {
-          attempts.push(callId);
-          return Promise.resolve({ callId, leaseToken, content: callId });
-        },
+        dispatch: Promise.try.bind<
+          typeof Promise,
+          [typeof reply],
+          [ClientInvocationEnvelope],
+          Promise<ClientReportedResult>
+        >(Promise, reply),
       },
     ];
   }

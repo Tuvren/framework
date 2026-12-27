@@ -265,7 +265,7 @@ export class OrchestrationNode {
       const observePausedCancellation =
         this.startedExecution &&
         !this.selfResultResolved &&
-        !bindingGeneration.observingPausedCancellation &&
+        bindingGeneration.observingPausedCancellation !== true &&
         currentBinding.handle.status().phase === "paused";
       currentBinding.handle.cancel();
       if (observePausedCancellation) {

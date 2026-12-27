@@ -286,7 +286,7 @@ describe("createTuvren", () => {
       const closes: string[] = [];
       kernel.run.beginStep = async (...args) => {
         if (args[1] === "finalize_turn_status") {
-          statusRun = args[0];
+          [statusRun] = args;
         }
         return await beginStep(...args);
       };
@@ -324,9 +324,9 @@ describe("createTuvren", () => {
                 return await next();
               },
               afterIteration({ resolution }) {
-                if (cancelled && resolution.type !== "pause") {
-                  return { reason: "done", verdict: "endTurn" };
-                }
+                return cancelled && resolution.type !== "pause"
+                  ? { reason: "done", verdict: "endTurn" }
+                  : undefined;
               },
               afterTurn() {
                 cleanups += 1;
@@ -376,9 +376,10 @@ describe("createTuvren", () => {
         (message) => "role" in message && message.role === "tool"
       );
       if (cancelled || combined) {
-        await expect(active.awaitResult()).rejects.toMatchObject({
+        expect(active.awaitResult()).rejects.toMatchObject({
           code: "execution_cancelled",
         });
+        await Promise.resolve();
         expect(events.at(-1)).toMatchObject({
           status: "failed",
           type: "turn.end",

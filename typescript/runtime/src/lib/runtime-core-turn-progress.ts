@@ -132,7 +132,7 @@ export const completeIterationRun = async (
       treeHash
     );
     host.syncRunLeaseStateFromStepResult(handle, runId, stepResult);
-    turnNodeHash = stepResult.turnNodeHash;
+    ({ turnNodeHash } = stepResult);
   }
 
   if (hardFailure) {

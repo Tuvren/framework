@@ -48,7 +48,7 @@ export const createFakeRunLivenessKernelHarness = (
       executionOwnerId: string,
       fencingToken: string,
       nextLeaseExpiresAtMs: EpochMs
-    ) => Promise<{ fencingToken: string; leaseExpiresAtMs: EpochMs }>;
+    ) => PromiseLike<{ fencingToken: string; leaseExpiresAtMs: EpochMs }>;
   }
 ): FakeRunLivenessKernelHarness => {
   let preemptCalls = 0;

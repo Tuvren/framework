@@ -43,9 +43,9 @@ import {
 import { createSandboxExecutorResolver } from "./runtime-core-runner-support.js";
 import {
   completeIterationArtifacts,
-  type RuntimeCoreRunnerHost,
   stageRunnerMessages,
 } from "./runtime-core-runner.js";
+import type { RuntimeCoreRunnerHost } from "./runtime-core-runner.js";
 import { normalizeError } from "./runtime-core-shared.js";
 import {
   finalizeToolBatchProjection,
@@ -314,7 +314,7 @@ const unvisitedSequentialCalls = (
   const batch = head.turnLineage?.interruptedToolBatch;
   if (
     pausedIteration.toolExecutionMode !== "sequential" ||
-    !batch?.executable ||
+    batch?.executable !== true ||
     batch.assistantMessageHash === undefined
   ) {
     return [];
@@ -338,6 +338,11 @@ const unvisitedSequentialCalls = (
           (call) => !(pending.has(call.callId) || completed.has(call.callId))
         );
 };
+
+const resumedCheckpointResults = (
+  batch: InterruptedToolBatchDescriptor | undefined,
+  toolBatch: ToolBatchOutcome
+) => (batch?.assistantMessageHash === undefined ? toolBatch.resultHashes : []);
 
 const resumedBatchResolution = (
   approval: ToolBatchOutcome["approval"],
@@ -506,9 +511,7 @@ export const resumePausedToolExecution = async (
     schemaId,
     headState.turnNode.turnTreeHash,
     finalizedHeadState.messageHashes,
-    interruptedToolBatch?.assistantMessageHash === undefined
-      ? toolBatch.resultHashes
-      : [],
+    resumedCheckpointResults(interruptedToolBatch, toolBatch),
     manifestHash,
     runtimeStatusHash,
     turnLineageHash
