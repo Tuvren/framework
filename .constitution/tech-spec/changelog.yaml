@@ -7,7 +7,7 @@ entries:
       architecture: v0.16.1
     fixed:
       - "F-01: Record the failed @cfworker/json-schema 4.1.1 trial in stack.yaml and ADR-0083. Production still uses Ajv pending the owner's ruling on OD-23."
-      - "J-01: Align the contracts companion's raw status rules with the harness. Mark the pass formula in ADR-0031 as superseded for explicitly unsupported results and distinguish evaluated checks from required profile checks for certification."
+      - "J-01: Align the contracts companion's raw status rules with the harness. Supersede all four historical raw status definitions in ADR-0031, including the rule for zero evaluated checks, and distinguish evaluated checks from required profile checks for certification."
       - "H-04: Point the contracts companion to the AG-UI package manifest and the data-models companion to the SQLite migration ledger. Correct the Aimock evidence note in stack.yaml to match the locked pin."
       - "H-02: Clarify in the contracts companion that MCP refresh leaves the default agent's snapshot unchanged. Show how to pass only the refreshed definitions to a later instance. Each instance closes every source object it receives on disposal."
   - version: v0.51.2
