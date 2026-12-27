@@ -29,7 +29,10 @@ import { runCliProcess } from "./repl-cli-process.js";
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const recording = (stdin: string, provider = "fixture") => {
+const recording = (
+  stdin: string | ((directory: string) => string),
+  provider = "fixture"
+) => {
   let directory: string;
   let records: ReplTranscriptRecord[];
 
@@ -49,8 +52,9 @@ const recording = (stdin: string, provider = "fixture") => {
       envOverrides: {
         HOME: nodePath.join(directory, "record-home"),
         NODE_OPTIONS: undefined,
+        TMPDIR: directory,
       },
-      stdin,
+      stdin: typeof stdin === "string" ? stdin : stdin(directory),
     });
     if (result.exitCode !== 0 || result.stderr !== "") {
       throw new Error(`recording failed: ${result.stderr} ${result.stdout}`);
@@ -78,7 +82,9 @@ const recording = (stdin: string, provider = "fixture") => {
   };
 
   const replay = async (
-    edit?: (record: ReplTranscriptRecord) => ReplTranscriptRecord
+    edit?: (
+      record: ReplTranscriptRecord
+    ) => ReplTranscriptRecord | ReplTranscriptRecord[]
   ) => {
     const path = nodePath.join(
       directory,
@@ -87,7 +93,7 @@ const recording = (stdin: string, provider = "fixture") => {
     if (edit) {
       await writeFile(
         path,
-        `${records.map(edit).map(serializeReplTranscriptRecord).join("\n")}\n`
+        `${records.flatMap(edit).map(serializeReplTranscriptRecord).join("\n")}\n`
       );
     }
     return await runCliProcess({
@@ -95,6 +101,7 @@ const recording = (stdin: string, provider = "fixture") => {
       envOverrides: {
         HOME: nodePath.join(directory, "replay-home"),
         NODE_OPTIONS: undefined,
+        TMPDIR: directory,
       },
     });
   };
@@ -253,6 +260,45 @@ describe("CLI historical command dispatch", () => {
   });
 });
 
+describe("CLI SQLite path replay", () => {
+  const session = recording(
+    (directory) =>
+      `.backend sqlite auto\n.thread new\n.status my-project\n.backend sqlite "${nodePath.join(directory, "chosen path.sqlite")}"\n.status\n`,
+    "ai-sdk-mock"
+  );
+
+  test("matches a regenerated SQLite path in historical status", async () => {
+    expect(session.output(0).sqlitePath).toBeString();
+    expect(session.output(2).sqlitePath).toBe(session.output(0).sqlitePath);
+    const result = await session.replay((record) =>
+      record.recordKind === "header"
+        ? { ...record, runtimeVersion: "@tuvren/runtime@0.0.0" }
+        : record
+    );
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      mismatches: [],
+      status: "passed",
+    });
+  });
+
+  test("rejects a changed user-selected SQLite path after automatic selection", async () => {
+    expect(session.output(4).sqlitePath).toBe(session.output(3).sqlitePath);
+    const result = await session.replay((record) =>
+      record.recordKind === "output" && record.ordinal === 4
+        ? {
+            ...record,
+            output: JSON.stringify({
+              ...session.output(4),
+              sqlitePath: session.output(0).sqlitePath,
+            }),
+          }
+        : record
+    );
+    expectMismatch(result, 4);
+  });
+});
+
 describe("CLI deterministic payload replay", () => {
   const session = recording(
     "User text\n.messages show\n.events show\n.thread new\n"
@@ -278,6 +324,41 @@ describe("CLI deterministic payload replay", () => {
         : record
     );
     expectMismatch(result, 3);
+  });
+
+  test("rejects uppercase checkpoint and short root node hashes", async () => {
+    const result = await session.replay((record) => {
+      if (
+        record.recordKind === "stream-event" &&
+        record.event.type === "state.checkpoint" &&
+        record.event.iterationCount === 0
+      ) {
+        return parseReplTranscriptRecord(
+          JSON.stringify({
+            ...record,
+            event: { ...record.event, turnNodeHash: "A".repeat(64) },
+          })
+        );
+      }
+      if (record.recordKind === "output" && record.ordinal === 3) {
+        return {
+          ...record,
+          output: JSON.stringify({
+            ...session.output(3),
+            rootTurnNodeHash: "a".repeat(63),
+          }),
+        };
+      }
+      return record;
+    });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      mismatches: [
+        { ordinal: 0, recordKind: "stream-event" },
+        { ordinal: 3, recordKind: "output" },
+      ],
+      status: "failed",
+    });
   });
 
   test("rejects a missing stream timestamp and an invalid .events show timestamp", async () => {
@@ -345,7 +426,7 @@ describe("CLI non-deterministic replay", () => {
   const session = recording(
     ".turn start streaming\n.turn await\n.backend memory\n.turn start streaming\n.turn await\n.status\n" +
       ".backend memory\n.turn start streaming\n.turn await\n.branch fork\n.status\n" +
-      ".backend memory\nUser text\n.status\n",
+      ".backend memory\nUser text\n.status\n.thread show\n.branch fork\n",
     "ai-sdk-mock"
   );
 
@@ -422,6 +503,101 @@ describe("CLI non-deterministic replay", () => {
     expectMismatch(result, 13);
   });
 
+  const replayExtraIteration = async (stale: boolean) => {
+    let penultimate: string | undefined;
+    const head = session.output(14).headTurnNodeHash;
+    return await session.replay((record) => {
+      if (record.recordKind === "stream-event" && record.ordinal === 12) {
+        const { event } = record;
+        if (event.type === "iteration.start") {
+          const { source, timestamp } = event;
+          const tool = {
+            callId: "search-docs",
+            name: "search",
+            input: { query: "docs" },
+          };
+          return [
+            event,
+            { type: "tool.start", ...tool },
+            {
+              type: "tool.result",
+              callId: tool.callId,
+              name: tool.name,
+              output: { hits: [] },
+            },
+            {
+              type: "state.checkpoint",
+              iterationCount: 1,
+              turnNodeHash: "a".repeat(64),
+            },
+            { type: "iteration.end", iterationCount: 1 },
+            { ...event, iterationCount: 2 },
+          ].map((entry) =>
+            parseReplTranscriptRecord(
+              JSON.stringify({
+                ...record,
+                event: { source, timestamp, ...entry },
+              })
+            )
+          );
+        }
+        if (
+          event.type === "state.checkpoint" &&
+          event.iterationCount === 1 &&
+          event.turnNodeHash !== head
+        ) {
+          penultimate = event.turnNodeHash;
+        }
+        if (
+          event.type === "iteration.end" ||
+          (event.type === "state.checkpoint" && event.iterationCount === 1)
+        ) {
+          return { ...record, event: { ...event, iterationCount: 2 } };
+        }
+      }
+      if (
+        stale &&
+        record.recordKind === "output" &&
+        (record.ordinal === 14 || record.ordinal === 15)
+      ) {
+        if (penultimate === undefined) {
+          throw new Error("missing intermediate checkpoint");
+        }
+        return {
+          ...record,
+          output: JSON.stringify({
+            ...session.output(record.ordinal),
+            headTurnNodeHash: penultimate,
+          }),
+        };
+      }
+      return record;
+    });
+  };
+
+  test("matches the final head despite an extra recorded tool iteration", async () => {
+    const result = await replayExtraIteration(false);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      deterministicAsserted: true,
+      mismatches: [],
+      nonDeterministicRecorded: true,
+      status: "passed",
+    });
+  });
+
+  test("rejects the penultimate checkpoint in thread show and fork after an extra iteration", async () => {
+    const result = await replayExtraIteration(true);
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      mismatches: [
+        { ordinal: 14, recordKind: "output" },
+        { ordinal: 15, recordKind: "output" },
+      ],
+      status: "failed",
+    });
+  });
+
   test("records a changed provider response but still asserts status", async () => {
     const result = await session.replay((record) =>
       record.recordKind === "output" && record.ordinal === 12
@@ -431,7 +607,7 @@ describe("CLI non-deterministic replay", () => {
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
       deterministicAsserted: true,
-      inputCount: 14,
+      inputCount: 16,
       mismatches: [],
       nonDeterministicRecorded: true,
       providerMode: "ai-sdk-mock",

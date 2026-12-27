@@ -16,6 +16,7 @@
 
 import process from "node:process";
 
+import { assertHashString } from "@tuvren/sdk";
 import type { TuvrenStreamEvent } from "@tuvren/sdk";
 
 import { readReplEnv } from "./repl-config.js";
@@ -23,6 +24,7 @@ import { createReplHostUsingCreateTuvren } from "./repl-host.js";
 import { REPL_RUNTIME_VERSION } from "./repl-runtime-version.js";
 import {
   createReplShellFromHost,
+  readShellTextArgument,
   runReplInput,
   splitReplCommand,
 } from "./repl-shell.js";
@@ -280,7 +282,14 @@ const createReplayConfig = (header: ReplTranscriptHeader): ReplConfig => {
 };
 
 const readReplayOperation = (input: string): string => {
-  const [command = "", subcommand] = splitReplCommand(input);
+  const [command = "", subcommand, ...args] = splitReplCommand(input);
+  if (
+    command === ".backend" &&
+    subcommand === "sqlite" &&
+    readShellTextArgument(args) === "auto"
+  ) {
+    return ".backend sqlite auto";
+  }
   if (
     command === ".status" ||
     command === ".help" ||
@@ -371,8 +380,7 @@ const stringifyReplayValue = (value: unknown): string =>
       : entry
   );
 
-const createIdentityIndex = () => {
-  const liveToRecorded = new Map<string, string>();
+const createIdentityIndex = (liveToRecorded = new Map<string, string>()) => {
   const claimed = new Set<string>();
   return (live: unknown, recorded: unknown): unknown => {
     if (
@@ -403,12 +411,58 @@ const normalizeEventTimestamp = (live: unknown, recorded: unknown): unknown => {
   return Number.isSafeInteger(recorded) ? recorded : live;
 };
 
+const providerHeads = (events: readonly TuvrenStreamEvent[]) => {
+  const heads = new Map<string, string>();
+  for (const event of events) {
+    if (
+      event.type === "state.checkpoint" &&
+      event.source?.threadId !== undefined
+    ) {
+      heads.set(event.source.threadId, event.turnNodeHash);
+    }
+  }
+  return heads;
+};
+
 const createReplayNormalizer = () => {
-  const thread = createIdentityIndex();
+  const threads = new Map<string, string>();
+  const thread = createIdentityIndex(threads);
   const branch = createIdentityIndex();
   const turn = createIdentityIndex();
   const message = createIdentityIndex();
-  const node = createIdentityIndex();
+  const nodes = createIdentityIndex();
+  const paths = new Map<string, string>();
+  const sqlitePath = createIdentityIndex(paths);
+
+  const node = (live: unknown, recorded: unknown): unknown => {
+    if (live === undefined && recorded === undefined) {
+      return undefined;
+    }
+    try {
+      assertHashString(live);
+      assertHashString(recorded);
+    } catch {
+      return { invalidNodeHash: live, recorded };
+    }
+    return nodes(live, recorded);
+  };
+
+  const observeProviderEvents = (
+    live: readonly TuvrenStreamEvent[],
+    recorded: readonly TuvrenStreamEvent[]
+  ): void => {
+    thread(
+      live.find((entry) => entry.type === "turn.start")?.threadId,
+      recorded.find((entry) => entry.type === "turn.start")?.threadId
+    );
+    const recordedHeads = providerHeads(recorded);
+    for (const [id, head] of providerHeads(live)) {
+      const recordedId = threads.get(id);
+      if (recordedId !== undefined) {
+        node(head, recordedHeads.get(recordedId));
+      }
+    }
+  };
 
   const event = (live: unknown, recorded: unknown): unknown => {
     if (!isRecord(live) || !isRecord(recorded)) {
@@ -442,19 +496,34 @@ const createReplayNormalizer = () => {
     if (!isRecord(live) || !isRecord(recorded)) {
       return live;
     }
+    if (input === ".backend sqlite auto") {
+      return {
+        ...live,
+        sqlitePath: sqlitePath(live.sqlitePath, recorded.sqlitePath),
+      };
+    }
     if (input === ".status") {
       return {
         ...live,
         activeBranchId: branch(live.activeBranchId, recorded.activeBranchId),
         activeThreadId: thread(live.activeThreadId, recorded.activeThreadId),
+        sqlitePath:
+          typeof live.sqlitePath === "string"
+            ? (paths.get(live.sqlitePath) ?? live.sqlitePath)
+            : live.sqlitePath,
+      };
+    }
+    if (input === ".turn start" || input === ".orch start") {
+      return {
+        ...live,
+        branchId: branch(live.branchId, recorded.branchId),
+        threadId: thread(live.threadId, recorded.threadId),
       };
     }
     if (
       input === ".thread new" ||
       input === ".thread show" ||
-      input === ".branch fork" ||
-      input === ".turn start" ||
-      input === ".orch start"
+      input === ".branch fork"
     ) {
       return {
         ...live,
@@ -473,7 +542,7 @@ const createReplayNormalizer = () => {
     return live;
   };
 
-  return { event, output };
+  return { event, observeProviderEvents, output };
 };
 
 const processReplayOutput = (
@@ -623,21 +692,6 @@ const compareRecordedDurableReads = (
   }
 };
 
-const observeProviderEvents = (
-  group: ReplayGroup,
-  liveEvents: readonly TuvrenStreamEvent[],
-  normalize: ReturnType<typeof createReplayNormalizer>
-): void => {
-  // Provider chunk counts can differ before the next host event.
-  const recorded = Map.groupBy(
-    group.streamEvents.toReversed(),
-    (entry) => entry.event.type
-  );
-  for (const event of liveEvents) {
-    normalize.event(event, recorded.get(event.type)?.pop()?.event);
-  }
-};
-
 const readReplayWarnings = (header: ReplTranscriptHeader): string[] =>
   header.runtimeVersion === REPL_RUNTIME_VERSION
     ? []
@@ -692,7 +746,10 @@ export const replayReplTranscript = async (
         compareRecordedDurableReads(group, result.output, mismatches);
       } else {
         nonDeterministicRecorded = true;
-        observeProviderEvents(group, liveEvents, normalize);
+        normalize.observeProviderEvents(
+          liveEvents,
+          group.streamEvents.map((entry) => entry.event)
+        );
       }
     });
   } finally {
