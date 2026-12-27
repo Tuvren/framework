@@ -208,6 +208,19 @@ describe("CLI transcript replay across active identities", () => {
     }
   );
 
+  test("rejects a previously absent inactive setting on a later status", async () => {
+    const output = JSON.stringify({
+      ...session.output(3),
+      sqlitePath: "added.sqlite",
+    });
+    const result = await session.replay((record) =>
+      record.recordKind === "output" && record.ordinal === 3
+        ? { ...record, output }
+        : record
+    );
+    expectMismatch(result, 3);
+  });
+
   test("rejects a second name for the same live thread only at its substitution", async () => {
     const output = JSON.stringify({
       ...session.output(1),
@@ -248,15 +261,39 @@ describe("CLI transcript replay across active identities", () => {
 
 describe("CLI inactive backend replay", () => {
   const session = recording(
-    ".thread new\n.status my-project\n",
+    ".thread new\n.status my-project\n.status\n.backend sqlite\n.status\n.backend memory\n.status\n",
     "ai-sdk-mock",
     {
       pgDatabase: "otherdb",
     }
   );
 
+  test.each([
+    { field: "postgresDatabase", ordinal: 2 },
+    { field: "postgresDatabase", ordinal: 4 },
+    { field: "postgresDatabase", ordinal: 6 },
+    { field: "postgresSchemaName", ordinal: 6 },
+    { field: "sqlitePath", ordinal: 6 },
+  ])(
+    "rejects changed inactive $field at ordinal $ordinal",
+    async ({ field, ordinal }) => {
+      const output = JSON.stringify({
+        ...session.output(ordinal),
+        [field]: "changed",
+      });
+      const result = await session.replay((record) =>
+        record.recordKind === "output" && record.ordinal === ordinal
+          ? { ...record, output }
+          : record
+      );
+      expectMismatch(result, ordinal);
+    }
+  );
+
   test("replays historical status without the recording's PGDATABASE", async () => {
     expect(session.output(1).postgresDatabase).toBe("otherdb");
+    expect(session.output(4).postgresDatabase).toBe("otherdb");
+    expect(session.output(6)).not.toHaveProperty("postgresDatabase");
     const result = await session.replay();
     expect(JSON.parse(result.stdout)).toMatchObject({
       backend: { kind: "memory" },

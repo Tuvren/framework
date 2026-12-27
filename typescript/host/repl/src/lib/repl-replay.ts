@@ -449,6 +449,7 @@ const createReplayNormalizer = () => {
   const nodes = createIdentityIndex();
   const postgresSchemaName = createBackendValueIndex();
   const sqlitePath = createBackendValueIndex();
+  let startupStatus: Record<string, unknown> | undefined;
 
   const node = (live: unknown, recorded: unknown): unknown => {
     if (live === undefined && recorded === undefined) {
@@ -509,7 +510,13 @@ const createReplayNormalizer = () => {
     ) {
       return live.map((entry, index) => event(entry, recorded[index]));
     }
-    if (!isRecord(live) || !isRecord(recorded)) {
+    if (!isRecord(live)) {
+      return live;
+    }
+    if (input.startsWith(".backend ")) {
+      startupStatus = {};
+    }
+    if (!isRecord(recorded)) {
       return live;
     }
     if (input === ".backend postgres auto") {
@@ -536,9 +543,14 @@ const createReplayNormalizer = () => {
         sqlitePath: sqlitePath.status(live.sqlitePath),
       };
       // The header omits startup settings for inactive backends.
+      startupStatus ??= recorded;
       for (const [field, backend] of Object.entries(STATUS_SETTING_BACKENDS)) {
-        if (live.backend !== backend && live[field] === undefined) {
-          status[field] = recorded[field];
+        if (
+          live.backend !== backend &&
+          live[field] === undefined &&
+          typeof startupStatus[field] === "string"
+        ) {
+          status[field] = startupStatus[field];
         }
       }
       return status;
