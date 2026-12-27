@@ -18,40 +18,96 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
+import { markdown } from "bun";
+
 import { createCheckPhases, WORKSPACE_LINT_STEP } from "./check.js";
 import { FORMAT_CHECK_STEP } from "./verify.js";
-import type { VerificationStep } from "./verify.js";
+import type { VerificationPhase, VerificationStep } from "./verify.js";
 
 const WORKSPACE_CHECKS = [WORKSPACE_LINT_STEP, FORMAT_CHECK_STEP];
-const CHECK_LIST =
-  /^(?:- )?`bun run check` always runs these workspace checks before affected targets:(?:\r?\n){1,2}(?<checks>(?: *- .+(?:\r?\n|$))+)/mu;
+const UNCONDITIONAL = /\b(?:always|unconditional(?:ly)?|every run)\b/iu;
+const CONDITIONAL =
+  /\b(?:if|when|unless|conditional(?:ly)?|optional(?:ly)?|only (?:for|on)|affected[- ]only)\b/iu;
+const READ_ONLY = /\bread[- ]only\b/iu;
+const WRITE =
+  /\b(?:not read[- ]only|(?:re)?writes?|writing|modifies|edits?|in place)\b/iu;
 
-const beforeAffected = async (changedFiles: readonly string[]) => {
-  const phases = await createCheckPhases({ base: "master", changedFiles });
-  const affected = phases.findIndex((phase) =>
-    phase.steps.some(({ command }) => command.includes("affected"))
-  );
-  return phases.slice(0, Math.max(0, affected)).flatMap((phase) => phase.steps);
+const workspaceClaims = (source: string): string[] => {
+  const claims: string[] = [];
+  let inSection = false;
+  markdown.render(source, {
+    codespan: (command) => `\`${command}\``,
+    html: () => null,
+    heading: (heading) => {
+      inSection =
+        heading.includes("`bun run check`") &&
+        UNCONDITIONAL.test(heading) &&
+        !CONDITIONAL.test(heading);
+      return null;
+    },
+    listItem: (item, { depth }) => {
+      if (inSection && depth === 0) {
+        claims.push(item);
+      }
+      return null;
+    },
+    list: (_, { depth }) => {
+      if (depth === 0) {
+        inSection = false;
+      }
+      return null;
+    },
+  });
+  return claims;
 };
 
-const statement = (step: VerificationStep): string =>
-  `- \`${step.command.join(" ")}\` — ${step.id}`;
+const checkPlan = async (changedFiles: readonly string[] | undefined) =>
+  await createCheckPhases({ base: "master", changedFiles });
+
+const beforeAffected = (phases: readonly VerificationPhase[]) => {
+  const affected = phases.findIndex((phase) =>
+    phase.steps.some(({ command }) =>
+      isDeepStrictEqual(command, [
+        "bun",
+        "run",
+        "nx",
+        "affected",
+        "-t",
+        "typecheck,test,lint",
+        "--base=master",
+      ])
+    )
+  );
+  if (affected === -1) {
+    throw new Error("check plan missing affected typecheck/test/lint phase");
+  }
+  return phases.slice(0, affected).flatMap((phase) => phase.steps);
+};
+
+const commandFor = (step: VerificationStep) => `\`${step.command.join(" ")}\``;
 
 const guidanceProblems = (
   file: string,
-  text: string,
-  plan: readonly VerificationStep[]
+  claims: readonly string[],
+  phases: readonly VerificationPhase[]
 ): string[] => {
-  const list = CHECK_LIST.exec(text)?.groups?.checks ?? "";
-  const claims = new Set(list.split("\n").map((line) => line.trim()));
+  const plan = beforeAffected(phases);
   const problems: string[] = [];
   for (const step of WORKSPACE_CHECKS) {
-    if (!claims.has(statement(step))) {
+    const claim = claims.find((item) => item.includes(commandFor(step)));
+    if (
+      claim === undefined ||
+      CONDITIONAL.test(claim) ||
+      (step === FORMAT_CHECK_STEP &&
+        (!READ_ONLY.test(claim) || WRITE.test(claim)))
+    ) {
       problems.push(
         `${file}: expected unconditional step: ${step.id} (${step.command.join(" ")})`
       );
     }
-    if (!plan.some((actual) => isDeepStrictEqual(actual, step))) {
+    if (
+      !plan.some((actual) => isDeepStrictEqual(actual.command, step.command))
+    ) {
       problems.push(`${file}: check plan missing or changed ${step.id}`);
     }
   }
@@ -60,29 +116,55 @@ const guidanceProblems = (
 
 for (const file of ["README.md", "AGENTS.md"]) {
   const text = readFileSync(new URL(`../../${file}`, import.meta.url), "utf-8");
+  const claims = workspaceClaims(text);
 
   test(`${file} matches the unconditional check plan`, async () => {
     const plans = await Promise.all([
-      beforeAffected([]),
-      beforeAffected(["tools/tsconfig.json"]),
-      beforeAffected(["rust-toolchain.toml"]),
-      beforeAffected(["tools/tsconfig.json", "rust-toolchain.toml"]),
+      checkPlan([]),
+      checkPlan(["tools/tsconfig.json"]),
+      checkPlan(["rust-toolchain.toml"]),
+      checkPlan(["tools/tsconfig.json", "rust-toolchain.toml"]),
+      checkPlan(undefined),
     ]);
     for (const plan of plans) {
-      expect(guidanceProblems(file, text, plan)).toEqual([]);
+      expect(guidanceProblems(file, claims, plan)).toEqual([]);
+    }
+  });
+
+  const list = claims.map((item) => `- ${item}`).join("\n");
+  const section = `### \`bun run check\` always runs both workspace checks\n\n${list}`;
+
+  test(`${file} accepts rewording and ignores earlier mentions outside the list`, async () => {
+    const reworded = `For formatting alone, use \`bun run format:check\`.\n\n${section.replace(READ_ONLY, "**read only**")}`;
+    expect(
+      guidanceProblems(file, workspaceClaims(reworded), await checkPlan([]))
+    ).toEqual([]);
+  });
+
+  test(`${file} rejects hidden, unrelated or conditional workspace lists`, async () => {
+    const plan = await checkPlan([]);
+    for (const changed of [
+      `<!--\n${section}\n-->`,
+      `### Other commands\n\n${list}`,
+      section.replace("always", "sometimes"),
+    ]) {
+      expect(guidanceProblems(file, workspaceClaims(changed), plan)).toEqual(
+        WORKSPACE_CHECKS.map(
+          (step) =>
+            `${file}: expected unconditional step: ${step.id} (${step.command.join(" ")})`
+        )
+      );
     }
   });
 
   for (const step of WORKSPACE_CHECKS) {
     test(`${file} detects omitted or conditional ${step.id}`, async () => {
-      const plan = await beforeAffected([]);
-      const omitted = text
-        .split("\n")
-        .filter((line) => line.trim() !== statement(step))
-        .join("\n");
-      const conditional = text.replace(
-        statement(step),
-        `${statement(step)} only for affected projects`
+      const plan = await checkPlan([]);
+      const omitted = claims.filter((item) => !item.includes(commandFor(step)));
+      const conditional = claims.map((item) =>
+        item.includes(commandFor(step))
+          ? `${item} Only for affected projects.`
+          : item
       );
       for (const changed of [omitted, conditional]) {
         expect(guidanceProblems(file, changed, plan)).toEqual([
@@ -92,27 +174,37 @@ for (const file of ["README.md", "AGENTS.md"]) {
     });
 
     test(`${file} detects missing or replaced ${step.id} in the plan alone`, async () => {
-      const plan = await beforeAffected([]);
-      const removed = plan.filter(({ id }) => id !== step.id);
+      const plan = await checkPlan([]);
       const command =
         step === FORMAT_CHECK_STEP
           ? ["bun", "run", "format"]
           : ["bun", "run", "nx", "affected", "-t", "lint"];
-      for (const changed of [removed, [...removed, { ...step, command }]]) {
-        expect(guidanceProblems(file, text, changed)).toEqual([
+      for (const replacement of [[], [{ ...step, command }]]) {
+        const changed = plan.map((phase) => ({
+          ...phase,
+          steps: phase.steps.flatMap((actual) =>
+            actual.id === step.id ? replacement : [actual]
+          ),
+        }));
+        expect(guidanceProblems(file, claims, changed)).toEqual([
           `${file}: check plan missing or changed ${step.id}`,
         ]);
       }
-      expect(guidanceProblems(file, text, plan)).toEqual([]);
+      expect(guidanceProblems(file, claims, plan)).toEqual([]);
     });
   }
 
   test(`${file} rejects write mode in either the command or its description`, async () => {
-    const plan = await beforeAffected([]);
-    for (const changed of [
-      text.replace("`bun run format:check`", "`bun run format`"),
-      text.replace("(read-only)", "(writes files)"),
+    const plan = await checkPlan([]);
+    const format = commandFor(FORMAT_CHECK_STEP);
+    for (const change of [
+      (item: string) => item.replace(format, "`bun run format`"),
+      (item: string) => item.replace(READ_ONLY, "writes files"),
+      (item: string) => `${item} Rewrites unformatted files in place.`,
     ]) {
+      const changed = claims.map((item) =>
+        item.includes(format) ? change(item) : item
+      );
       expect(guidanceProblems(file, changed, plan)).toEqual([
         `${file}: expected unconditional step: ${FORMAT_CHECK_STEP.id} (${FORMAT_CHECK_STEP.command.join(" ")})`,
       ]);

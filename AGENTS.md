@@ -42,12 +42,6 @@ Use native tools as ecosystem truth and Nx as a wrapper.
 
 ## Commands
 - Iterate with the lane ladder, narrowest first: `bun run check` (fast inner loop) → `bun run verify:kernel` (kernel boundary) → `bun run verify` (full release gate).
-- `bun run check` always runs these workspace checks before affected targets:
-  - `bun run lint` — workspace lint
-  - `bun run format:check` — Oxfmt formatting check (read-only)
-- The format check is separate from the lint runner's own format check. The [inner-loop plan](tools/scripts/check.ts) first prepares generated gRPC bindings, then runs both workspace checks alongside read-only machine authority guardrails and the authority gates (docs and API freezes, portability, host imports, gap-plan freshness, authority packets, conformance plans, adapter protocol, certification discovery, test coverage, harness meta-conformance and vocabulary).
-- The subsequent `nx affected -t typecheck,test,lint` limits its lint pass to affected projects. Pass `--base=<ref>` to compare the working tree with a base other than `master`.
-- Changes to tools inputs add `bun run typecheck:tools` to the authority phase. Changes to Rust sources, Cargo manifests or lockfiles, or `rust-toolchain.toml` add `cargo fmt --all -- --check` before affected targets and workspace Clippy and tests afterward. If Git cannot list changes, both sets of checks run.
 - Run `bun run lint`, `format`, `typecheck`, `codegen`, `interop-smoke`, and `verify` for repo checks.
 - Run `bun run conformance` for active conformance lanes.
 - Run `bun run compatibility:evidence` only to refresh checked-in compatibility evidence, including intentional red lanes.
@@ -62,6 +56,15 @@ Use native tools as ecosystem truth and Nx as a wrapper.
 - Verification writes each step's combined output directly to a unique run directory under `.cache/verification`. Each step prints its log path when it starts; use `tail -f` on that file for live progress. By default, full output replays after each serial step or in plan order after a parallel phase.
 - Use `bun run verify --compact` for the same gate with ordered step statuses and durations instead of full replay. Failed and cancelled steps show their log path and up to the first and last 4 KiB of command output. Check the retained log for omitted diagnostics.
 - Set `VERIFY_LOG_DIR` to relocate verification logs to an ignored directory or a directory outside the checkout. Successful runs remove their logs; failed and interrupted runs print the retained location. Cleanup retains at most 20 inactive runs for seven days and preserves active runs and unrelated directories.
+
+### `bun run check`: unconditional workspace checks
+
+- `bun run lint` — lint the whole workspace.
+- `bun run format:check` — run Oxfmt in read-only mode, separately from lint's own format check.
+
+The [inner-loop plan](tools/scripts/check.ts) prepares gRPC bindings, runs these checks alongside the authority gates, then runs `nx affected -t typecheck,test,lint`. Only this second lint pass is limited to affected projects. Use `--base=<ref>` to compare the working tree against a ref other than `master`.
+
+Tools input changes add `bun run typecheck:tools` to the authority phase. Changes to Rust sources, Cargo manifests or lockfiles, or `rust-toolchain.toml` add `cargo fmt --all -- --check` before affected targets and workspace Clippy and tests afterward. If Git cannot list changes, both sets of checks run.
 
 ## Services
 Load the toolchain through direnv, and manage long-lived devenv services only when a command actually needs them.
