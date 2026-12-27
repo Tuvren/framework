@@ -436,6 +436,15 @@
   },
   "client-result-as-proposal-authority-lost": {
     "operation": "runtime.client-result-as-proposal",
+    "renewal": "reject",
+    "callId": "call-proposal",
+    "capabilityId": "cap.side-effect",
+    "prompt": "Invoke the side-effecting client capability"
+  },
+  "client-result-as-proposal-authority-valid": {
+    "operation": "runtime.client-result-as-proposal",
+    "renewal": "allow",
+    "callId": "call-proposal",
     "capabilityId": "cap.side-effect",
     "prompt": "Invoke the side-effecting client capability"
   },

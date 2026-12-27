@@ -347,6 +347,7 @@ describe("tuvren-client: unavailability and staleness (KRT-AZ003)", () => {
     // Stale result surfaces with the dedicated stale code, not capability_binding_unavailable.
     const output = toOptionalRecord(results[0]?.output);
     expect(output?.code).toBe(CAPABILITY_RESULT_STALE);
+    expect(output?.reason).toBeUndefined();
     // The stale endpoint's content must not reach the model — leak guard. (KRT-AZ003)
     expect(output).not.toMatchObject({ stale: true });
   });

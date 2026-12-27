@@ -837,8 +837,65 @@
           "kind": "resultField"
         },
         {
+          "equals": [
+            "renewal-started",
+            "dispatch-entered",
+            "renewal-rejected",
+            "run-cancelled",
+            "reply-released",
+            "history-read"
+          ],
+          "field": "$.proposal.order",
+          "kind": "resultField"
+        },
+        {
+          "equals": "runtime_execution_lease_lost",
+          "field": "$.proposal.abortCode",
+          "kind": "resultField"
+        },
+        {
+          "equals": "failed",
+          "field": "$.proposal.status",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.scenario.callId",
+          "field": "$.proposal.dispatches.0.callId",
+          "kind": "resultField"
+        },
+        {
+          "field": "$.proposal.dispatches.0.leaseToken",
+          "kind": "resultField",
+          "matches": "^.+$"
+        },
+        {
+          "equalsPath": "$.result.proposal.dispatches.0.callId",
+          "field": "$.proposal.reply.callId",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.result.proposal.dispatches.0.leaseToken",
+          "field": "$.proposal.reply.leaseToken",
+          "kind": "resultField"
+        },
+        {
+          "equals": false,
+          "field": "$.proposal.reply.isError",
+          "kind": "resultField"
+        },
+        {
+          "equals": { "committed": true },
+          "field": "$.proposal.reply.content",
+          "kind": "resultField"
+        },
+        {
           "equals": false,
           "field": "$.proposal.clientSuccessCommitted",
+          "kind": "resultField"
+        },
+        {
+          "equals": [],
+          "field": "$.proposal.committedCallIds",
           "kind": "resultField"
         }
       ],
@@ -851,7 +908,82 @@
       "scenario": "runtime-api-scenarios",
       "evidence": [
         "result.proposal.clientDispatchCount",
-        "result.proposal.clientSuccessCommitted"
+        "result.proposal.order",
+        "result.proposal.abortCode",
+        "result.proposal.status",
+        "result.proposal.dispatches",
+        "result.proposal.reply",
+        "result.proposal.clientSuccessCommitted",
+        "result.proposal.committedCallIds"
+      ]
+    },
+    {
+      "assertions": [
+        {
+          "equals": 1,
+          "field": "$.proposal.clientDispatchCount",
+          "kind": "resultField"
+        },
+        {
+          "equals": ["dispatch-entered", "reply-released", "history-read"],
+          "field": "$.proposal.order",
+          "kind": "resultField"
+        },
+        {
+          "equals": "completed",
+          "field": "$.proposal.status",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.scenario.callId",
+          "field": "$.proposal.dispatches.0.callId",
+          "kind": "resultField"
+        },
+        {
+          "field": "$.proposal.dispatches.0.leaseToken",
+          "kind": "resultField",
+          "matches": "^.+$"
+        },
+        {
+          "equalsPath": "$.result.proposal.dispatches.0.callId",
+          "field": "$.proposal.reply.callId",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.result.proposal.dispatches.0.leaseToken",
+          "field": "$.proposal.reply.leaseToken",
+          "kind": "resultField"
+        },
+        {
+          "equals": false,
+          "field": "$.proposal.reply.isError",
+          "kind": "resultField"
+        },
+        {
+          "equals": { "committed": true },
+          "field": "$.proposal.reply.content",
+          "kind": "resultField"
+        },
+        {
+          "equals": ["call-proposal"],
+          "field": "$.proposal.committedCallIds",
+          "kind": "resultField"
+        }
+      ],
+      "capabilities": ["framework.run-liveness"],
+      "checkId": "runtime-lifecycle-af.client-result-as-proposal-authority-valid",
+      "input": {
+        "scenarioPath": "$.client-result-as-proposal-authority-valid"
+      },
+      "operation": "runtime.client-result-as-proposal",
+      "scenario": "runtime-api-scenarios",
+      "evidence": [
+        "result.proposal.clientDispatchCount",
+        "result.proposal.order",
+        "result.proposal.status",
+        "result.proposal.dispatches",
+        "result.proposal.reply",
+        "result.proposal.committedCallIds"
       ]
     },
     {
@@ -1291,7 +1423,7 @@
   ],
   "packetId": "tuvren.shared.core",
   "planId": "tuvren.framework.runtime-api.lifecycle-extended",
-  "planVersion": "0.5.0",
+  "planVersion": "1.0.0",
   "scenarios": {
     "runtime-api-scenarios": "../scenarios/runtime-api-scenarios.json"
   }

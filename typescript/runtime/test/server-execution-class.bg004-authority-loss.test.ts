@@ -43,6 +43,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { TuvrenRuntimeError } from "@tuvren/core";
 import type {
   AttachedClientEndpoint,
   ClientInvocationEnvelope,
@@ -78,9 +79,13 @@ import {
 // Shared helpers — a runner that issues exactly one tool call, then ends.
 // ---------------------------------------------------------------------------
 
-const makeRunner = (toolName: string): RuntimeRunner => ({
-  execute: fromSynchronousVariadicAwaited((context) => {
+const makeRunner = (
+  toolName: string,
+  beforeDispatch?: (signal: AbortSignal | undefined) => Promise<void>
+): RuntimeRunner => ({
+  async execute(context) {
     if (!context.messages.some((m) => m.role === "tool")) {
+      await beforeDispatch?.(context.signal);
       return {
         messages: [
           assistantToolCalls([
@@ -95,7 +100,7 @@ const makeRunner = (toolName: string): RuntimeRunner => ({
       messages: [assistantText("done")],
       resolution: { reason: "done", type: "end_turn" },
     };
-  }),
+  },
   id: "bg004-runner",
   resume: fromSynchronousVariadicAwaited(() => {
     throw new Error("resume not expected");
@@ -152,30 +157,42 @@ const committedToolOutputValue = (
     m.parts.some((p) => toOptionalRecord(p.output)?.value === value)
   );
 
-/** True when any committed tool message carries a client success ({committed:true}). */
-const committedClientSuccess = (
-  messages: Awaited<ReturnType<FakeReadBranchMessages>>
-): boolean =>
-  extractToolMessages(messages).some((m) =>
-    m.parts.some((p) => toOptionalRecord(p.output)?.committed === true)
-  );
-
-/**
- * Drive a real client-endpoint dispatch through a leased runtime whose lease is
- * lost while the dispatch is in flight. The endpoint holds its reported result
- * open until the lease loop aborts the run handle (released on the next
- * macrotask after the abort), so the result returns into an already-dead-owner
- * context and exercises the full tool-execution + staging path — not just the
- * gate in isolation.
- */
-const runClientDispatchWithLeaseLoss = async (
+const runClientDispatch = async (
   capabilityId: string,
-  onDispatch: () => void
+  authority: "lost" | "valid",
+  { attach = true, timeoutMs = 3000 } = {}
 ) => {
   const harness = createFakeKernelHarness();
-  const authorityOrder: string[] = [];
-  const { promise: dispatchHeld, resolve: releaseDispatch } =
-    Promise.withResolvers<null>();
+  const order: string[] = [];
+  const renewalStarted = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<void>();
+  const returned = Promise.withResolvers<ClientReportedResult>();
+  const deadline = Promise.withResolvers<never>();
+  const dispatches: Pick<ClientInvocationEnvelope, "callId" | "leaseToken">[] =
+    [];
+  let abortReason: unknown;
+  let runnerStarted = false;
+
+  const beforeDispatch = async (signal: AbortSignal | undefined) => {
+    if (signal === undefined) {
+      throw new Error("missing run signal");
+    }
+    const onAbort = () => {
+      abortReason = signal.reason;
+      order.push("run-cancelled");
+      cancelled.resolve();
+    };
+    if (signal.aborted) {
+      onAbort();
+    } else {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+    if (authority === "lost") {
+      runnerStarted = true;
+      await Promise.race([renewalStarted.promise, deadline.promise]);
+    }
+  };
 
   const endpoint: AttachedClientEndpoint = {
     advertisedCapabilities: [
@@ -188,36 +205,47 @@ const runClientDispatchWithLeaseLoss = async (
     async dispatch(
       envelope: ClientInvocationEnvelope
     ): Promise<ClientReportedResult> {
-      onDispatch();
-      // Hold the in-flight dispatch open until the run loses its lease, so the
-      // reported result returns into an already-aborted (dead-owner) context.
-      await dispatchHeld;
-      authorityOrder.push("dispatch-released");
-      return {
+      dispatches.push({
+        callId: envelope.callId,
+        leaseToken: envelope.leaseToken,
+      });
+      order.push("dispatch-entered");
+      entered.resolve();
+      if (authority === "lost") {
+        await Promise.race([cancelled.promise, deadline.promise]);
+      }
+      const reply = {
         callId: envelope.callId,
         content: { committed: true },
+        isError: false,
         leaseToken: envelope.leaseToken,
       };
+      order.push("reply-released");
+      returned.resolve(reply);
+      return reply;
     },
     endpointId: "bg004-endpoint",
   };
 
-  const livenessHarness = createFakeRunLivenessKernelHarness(harness, {
-    onRenewLease: fromSynchronousVariadicAwaited(() => {
-      authorityOrder.push("lease-rejected");
-      // Release the held dispatch on a macrotask so it resolves into an aborted
-      // context and the run-authority gate fires. This is ordered, not raced: the
-      // event loop drains all microtasks before any macrotask, and this rejection
-      // propagates synchronously through the lease loop's catch into
-      // handle.abortWithError (a microtask chain), so the abort always lands
-      // first. If that abort is ever deferred behind a macrotask/await boundary,
-      // replace this with an explicit await-on-abort handshake.
-      setTimeout(() => {
-        releaseDispatch(null);
-      }, 0);
-      throw new Error("lease preempted by a peer worker");
-    }),
-  });
+  const livenessHarness = createFakeRunLivenessKernelHarness(
+    harness,
+    authority === "valid"
+      ? undefined
+      : {
+          async onRenewLease(_runId, _owner, fencingToken, leaseExpiresAtMs) {
+            if (!runnerStarted) {
+              return { fencingToken, leaseExpiresAtMs };
+            }
+            order.push("renewal-started");
+            renewalStarted.resolve();
+            await Promise.race([entered.promise, deadline.promise]);
+            order.push("renewal-rejected");
+            throw new TuvrenRuntimeError("lease preempted by a peer worker", {
+              code: "run_lease_token_mismatch",
+            });
+          },
+        }
+  );
   const runtime = createTuvrenRuntime({
     defaultRunnerId: "bg004-runner",
     kernel: livenessHarness.kernel,
@@ -226,19 +254,39 @@ const runClientDispatchWithLeaseLoss = async (
       leaseDurationMs: 40,
       renewBeforeMs: 20,
     },
-    runnerRegistry: createBaseRunnerRegistry([makeRunner(capabilityId)]),
+    runnerRegistry: createBaseRunnerRegistry([
+      makeRunner(capabilityId, beforeDispatch),
+    ]),
   });
   const thread = await runtime.createThread({});
   const handle = runtime.executeTurn({
     branchId: thread.branchId,
-    config: { clientEndpoints: [endpoint], name: "primary" },
-    signal: textSignal("bg004 client lease-loss"),
+    config: { clientEndpoints: attach ? [endpoint] : [], name: "primary" },
+    signal: textSignal("bg004 client proposal"),
     threadId: thread.threadId,
   });
 
-  await collectEvents(handle.events()).catch(() => null);
-
-  return { authorityOrder, branchId: thread.branchId, harness };
+  const timer = setTimeout(() => {
+    deadline.reject(
+      new Error(`client proposal timed out after: ${order.join(", ")}`)
+    );
+    handle.cancel();
+  }, timeoutMs);
+  try {
+    const [result, reply] = await Promise.race([
+      Promise.all([handle.awaitResult(), returned.promise]),
+      deadline.promise,
+    ]);
+    const messages = await harness.readBranchMessages(thread.branchId);
+    order.push("history-read");
+    const committedCallIds = extractToolMessages(messages)
+      .flatMap((message) => message.parts)
+      .filter((part) => toOptionalRecord(part.output)?.committed === true)
+      .map((part) => part.callId);
+    return { abortReason, committedCallIds, dispatches, order, reply, result };
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -377,21 +425,55 @@ describe("KRT-BG004 — client-result-as-proposal", () => {
     expect(output?.reason).toBe("run_authority_lost");
   });
 
-  test("a client-reported result returning after lease loss does not mutate committed history", async () => {
-    let dispatchCount = 0;
-    const { authorityOrder, branchId, harness } =
-      await runClientDispatchWithLeaseLoss(capabilityId, () => {
-        dispatchCount += 1;
-      });
+  test("setup held through renewal admits one dispatch before lease loss; the matching late success does not mutate committed history", async () => {
+    const { abortReason, committedCallIds, dispatches, order, reply, result } =
+      await runClientDispatch(capabilityId, "lost");
+    expect(order).toEqual([
+      "renewal-started",
+      "dispatch-entered",
+      "renewal-rejected",
+      "run-cancelled",
+      "reply-released",
+      "history-read",
+    ]);
+    expect(abortReason).toMatchObject({ code: "runtime_execution_lease_lost" });
+    expect(result).toMatchObject({
+      status: "failed",
+      error: { code: "runtime_execution_lease_lost" },
+    });
+    expect(dispatches).toHaveLength(1);
+    expect(dispatches[0]?.callId).toBe("call-bg004");
+    expect(dispatches[0]?.leaseToken.length).toBeGreaterThan(0);
+    expect(reply).toEqual({
+      ...dispatches[0],
+      content: { committed: true },
+      isError: false,
+    });
+    expect(committedCallIds).toEqual([]);
+  });
 
-    // The client dispatch fired its side effect exactly once...
-    expect(dispatchCount).toBe(1);
-    expect(authorityOrder).toEqual(["lease-rejected", "dispatch-released"]);
-    // ...but the reported result is a proposal: under the dead owner it is never
-    // committed to durable history, so nothing in the branch carries the
-    // client's {committed:true} success.
-    const messages = await harness.readBranchMessages(branchId);
-    expect(committedClientSuccess(messages)).toBe(false);
+  test("the same leased client dispatch commits once under valid authority", async () => {
+    const { committedCallIds, dispatches, order, reply, result } =
+      await runClientDispatch(capabilityId, "valid");
+    expect(order).toEqual([
+      "dispatch-entered",
+      "reply-released",
+      "history-read",
+    ]);
+    expect(result.status).toBe("completed");
+    expect(dispatches).toHaveLength(1);
+    expect(reply).toEqual({
+      ...dispatches[0],
+      content: { committed: true },
+      isError: false,
+    });
+    expect(committedCallIds).toEqual(["call-bg004"]);
+  });
+
+  test("missing client dispatch entry fails within the exercise bound", async () => {
+    await expect(
+      runClientDispatch(capabilityId, "lost", { attach: false, timeoutMs: 250 })
+    ).rejects.toThrow("client proposal timed out");
   });
 
   test("a client result under valid run write authority is surfaced as a committed success", async () => {

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { TuvrenRuntimeError } from "@tuvren/core";
 import type { KernelRecord } from "@tuvren/core";
 import type {
   AttachedClientEndpoint,
@@ -78,21 +79,10 @@ interface ObservedToolDispatch {
   idempotencyKey: string | null;
 }
 
-type RunnerContext = Parameters<RuntimeRunner["execute"]>[0];
 type RunnerExecutionResult = Awaited<ReturnType<RuntimeRunner["execute"]>>;
 type RunLivenessHarness = ReturnType<
   typeof createConformanceRunLivenessKernelHarness
 >;
-
-const fromSynchronous = <Argument, Value>(
-  operation: (argument: Argument) => Value
-): ((argument: Argument) => Promise<Value>) =>
-  Promise.try.bind<
-    typeof Promise,
-    [(argument: Argument) => Value],
-    [Argument],
-    Promise<Value>
-  >(Promise, operation);
 
 const fromSynchronousWithoutArguments = <Value>(
   operation: () => Value
@@ -760,33 +750,23 @@ export const createFrameworkAdapterRecoveryScenarios = (
     };
   };
 
-  const isClientSuccessMessage = (message: unknown): boolean => {
+  const committedClientCalls = (message: unknown): unknown[] => {
     if (
       !dependencies.isRecord(message) ||
       message.role !== "tool" ||
       !Array.isArray(message.parts)
     ) {
-      return false;
+      return [];
     }
-    return message.parts.some(
-      (part) =>
-        dependencies.isRecord(part) &&
-        dependencies.isRecord(part.output) &&
-        part.output.committed === true
+    return message.parts.flatMap((part: unknown) =>
+      dependencies.isRecord(part) &&
+      dependencies.isRecord(part.output) &&
+      part.output.committed === true
+        ? [part.callId]
+        : []
     );
   };
 
-  /**
-   * Client-result-as-proposal under loss of execution authority (KRT-BG005;
-   * ADR-0052 decision 3). A side-effecting client-endpoint dispatch is in flight
-   * when the worker loses its run lease (renewal is preempted by a peer). The
-   * client still performs the effect and reports a result, but because the run
-   * lost write authority the reported result is a stale proposal: it must never
-   * become committed history under the dead owner. The scenario projects that
-   * the client dispatch fired (the external effect happened) yet no committed
-   * message carries the client's success — proving no stale client report is
-   * committed.
-   */
   const runClientResultAsProposal = async (
     input: unknown
   ): Promise<AdapterProjection> => {
@@ -799,33 +779,63 @@ export const createFrameworkAdapterRecoveryScenarios = (
       "capabilityId",
       "runtime.client-result-as-proposal.capabilityId"
     );
+    const callId = dependencies.readStringProperty(
+      scenario,
+      "callId",
+      "runtime.client-result-as-proposal.callId"
+    );
     const prompt = dependencies.readStringProperty(
       scenario,
       "prompt",
       "runtime.client-result-as-proposal.prompt"
     );
+    const renewal = dependencies.readStringProperty(
+      scenario,
+      "renewal",
+      "runtime.client-result-as-proposal.renewal"
+    );
+    if (renewal !== "allow" && renewal !== "reject") {
+      throw new TypeError(
+        "expected a client proposal renewal of allow or reject"
+      );
+    }
 
-    const harness = createConformanceKernelHarness();
-    const dispatchHeld = Promise.withResolvers<undefined>();
-    const livenessHarness = createConformanceRunLivenessKernelHarness(harness, {
-      onRenewLease: fromSynchronousWithoutArguments((): never => {
-        // Release the held dispatch on a macrotask so the reported result returns
-        // into an already-aborted (dead-owner) context and the
-        // client-result-as-proposal gate fires. This is ordered, not raced: the
-        // event loop drains the whole microtask queue before any macrotask, and
-        // this rejection propagates synchronously through the lease loop's catch
-        // into handle.abortWithError (a microtask chain), so the abort always
-        // lands before this setTimeout. If that abort is ever deferred behind its
-        // own macrotask/await boundary, replace this with an explicit
-        // await-on-abort handshake.
-        setTimeout(() => {
-          dispatchHeld.resolve();
-        }, 0);
-        throw new Error("lease preempted by a peer worker");
-      }),
-    });
+    // Keep elapsed-time expiry out of this memory-only fencing-token exercise.
+    const now = () => 1000;
+    const harness = createConformanceKernelHarness({ now });
+    const order: string[] = [];
+    const renewalStarted = Promise.withResolvers<void>();
+    const entered = Promise.withResolvers<void>();
+    const cancelled = Promise.withResolvers<void>();
+    const returned = Promise.withResolvers<ClientReportedResult>();
+    const deadline = Promise.withResolvers<never>();
+    const dispatches: Pick<
+      ClientInvocationEnvelope,
+      "callId" | "leaseToken"
+    >[] = [];
+    let abortCode: string | null = null;
 
-    let clientDispatchCount = 0;
+    let runnerStarted = false;
+    const livenessHarness = createConformanceRunLivenessKernelHarness(
+      harness,
+      renewal === "allow"
+        ? undefined
+        : {
+            async onRenewLease(_runId, _owner, fencingToken, leaseExpiresAtMs) {
+              if (!runnerStarted) {
+                return { fencingToken, leaseExpiresAtMs };
+              }
+              order.push("renewal-started");
+              renewalStarted.resolve();
+              await Promise.race([entered.promise, deadline.promise]);
+              order.push("renewal-rejected");
+              throw new TuvrenRuntimeError("lease preempted by a peer worker", {
+                code: "run_lease_token_mismatch",
+              });
+            },
+          }
+    );
+
     const endpoint: AttachedClientEndpoint = {
       advertisedCapabilities: [
         {
@@ -837,38 +847,63 @@ export const createFrameworkAdapterRecoveryScenarios = (
       async dispatch(
         envelope: ClientInvocationEnvelope
       ): Promise<ClientReportedResult> {
-        clientDispatchCount += 1;
-        // Hold the dispatch open until the run loses its lease.
-        await dispatchHeld.promise;
-        return {
+        dispatches.push({
+          callId: envelope.callId,
+          leaseToken: envelope.leaseToken,
+        });
+        order.push("dispatch-entered");
+        entered.resolve();
+        if (renewal === "reject") {
+          await Promise.race([cancelled.promise, deadline.promise]);
+        }
+        const reply = {
           callId: envelope.callId,
           content: { committed: true },
+          isError: false,
           leaseToken: envelope.leaseToken,
         };
+        order.push("reply-released");
+        returned.resolve(reply);
+        return reply;
       },
       endpointId: "conformance-client-endpoint",
     };
 
     const runner: RuntimeRunner = {
-      execute: fromSynchronous(
-        (context: RunnerContext): RunnerExecutionResult => {
-          if (!context.messages.some((message) => message.role === "tool")) {
-            return {
-              messages: [
-                assistantToolCalls([
-                  { callId: "call-proposal", input: {}, name: capabilityId },
-                ]),
-              ],
-              resolution: { type: "continue_iteration" },
-              toolExecutionMode: "parallel",
-            };
+      async execute(context) {
+        if (!context.messages.some((message) => message.role === "tool")) {
+          const { signal } = context;
+          if (signal === undefined) {
+            throw new Error("missing run signal");
+          }
+          const onAbort = () => {
+            abortCode =
+              dependencies.readRecordString(signal.reason, "code") ?? null;
+            order.push("run-cancelled");
+            cancelled.resolve();
+          };
+          if (signal.aborted) {
+            onAbort();
+          } else {
+            signal.addEventListener("abort", onAbort, { once: true });
+          }
+          if (renewal === "reject") {
+            runnerStarted = true;
+            await Promise.race([renewalStarted.promise, deadline.promise]);
           }
           return {
-            messages: [assistantText("done")],
-            resolution: { reason: "done", type: "end_turn" },
+            messages: [
+              assistantToolCalls([{ callId, input: {}, name: capabilityId }]),
+            ],
+            resolution: { type: "continue_iteration" },
+            toolExecutionMode: "parallel",
           };
         }
-      ),
+        return {
+          messages: [assistantText("done")],
+          resolution: { reason: "done", type: "end_turn" },
+        };
+      },
       id: RUNNER_ID,
     };
 
@@ -876,6 +911,7 @@ export const createFrameworkAdapterRecoveryScenarios = (
       createId: createConformanceIdFactory(),
       defaultRunnerId: RUNNER_ID,
       kernel: livenessHarness.kernel,
+      now,
       resolveAgentConfig(agentName) {
         return agentName === "primary" ? { name: agentName } : undefined;
       },
@@ -894,27 +930,34 @@ export const createFrameworkAdapterRecoveryScenarios = (
       signal: textSignal(prompt),
       threadId: thread.threadId,
     });
-    // Loss of authority surfaces as a rejected event stream; swallow it so the
-    // assertions can inspect durable state.
-    await collectValues(handle.events()).catch(() => {
-      // Lease loss is the expected observation for this scenario.
-    });
-
-    const branchMessages = await harness.readBranchMessages(thread.branchId);
-    const clientSuccessCommitted = branchMessages.some((message) =>
-      isClientSuccessMessage(message)
-    );
-
-    const proposal = {
-      // The client performed the side effect exactly once...
-      clientDispatchCount,
-      // ...but its reported result never became committed history.
-      clientSuccessCommitted,
-    };
-    return {
-      evidence: { proposal },
-      result: { proposal },
-    };
+    const timer = setTimeout(() => {
+      deadline.reject(
+        new Error(`client proposal timed out after: ${order.join(", ")}`)
+      );
+      handle.cancel();
+    }, 3000);
+    try {
+      const [result, reply] = await Promise.race([
+        Promise.all([handle.awaitResult(), returned.promise]),
+        deadline.promise,
+      ]);
+      const messages = await harness.readBranchMessages(thread.branchId);
+      order.push("history-read");
+      const committedCallIds = messages.flatMap(committedClientCalls);
+      const proposal = {
+        abortCode,
+        clientDispatchCount: dispatches.length,
+        clientSuccessCommitted: committedCallIds.length > 0,
+        committedCallIds,
+        dispatches,
+        order,
+        reply,
+        status: result.status,
+      };
+      return { result: { proposal } };
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   return {
