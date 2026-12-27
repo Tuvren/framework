@@ -49,7 +49,7 @@ tickets:
       evidence: "From independent clean output trees with caller-provisioned services, cached and fresh kernel runs both launch the manifest-selected dist/host.mjs and pass the SQLite barrier and SQLite/PostgreSQL crash assertions. Compare the launched file's digest with the producer output before and after a host-only source change that affects the executable: both digests must change together. A failed build prevents launch even with a stale host present. The fresh trace bypasses the producer cache and both runs show first-party certification entering through the public testkit."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A002
     title: "Keep parallel cancellation checks valid under serial diagnostics"
     type: Chore

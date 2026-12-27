@@ -175,6 +175,17 @@ export const createKernelVerificationPhases = (options: {
           {
             command: [
               "bun",
+              "run",
+              "nx",
+              "run",
+              "kernel-typescript-conformance-adapter:build",
+              ...cacheModeArgs,
+            ],
+            id: "build private kernel adapter for direct harness tests",
+          },
+          {
+            command: [
+              "bun",
               "test",
               "tools/conformance/harness/test/durable-barrier.test.ts",
               "tools/conformance/harness/test/durable-crash.test.ts",

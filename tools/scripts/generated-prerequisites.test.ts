@@ -130,11 +130,61 @@ describe("generated prerequisite phase", () => {
     }
   });
 
-  test("the actual kernel lane factory forwards fresh mode to its prerequisite", () => {
-    expect(createKernelVerificationPhases({ fresh: true })[0]).toEqual(
-      createGeneratedPrerequisitePhase({ fresh: true })
-    );
-  });
+  for (const fresh of [false, true]) {
+    test(`${fresh ? "fresh" : "cached"} kernel durability tests require a successful private adapter build`, async () => {
+      const phases = createKernelVerificationPhases({ fresh });
+      expect(phases[0]).toEqual(createGeneratedPrerequisitePhase({ fresh }));
+
+      const target = "kernel-typescript-conformance-adapter:build";
+      const buildsAdapter = (step: VerificationStep): boolean =>
+        step.command.includes(target);
+      const steps = phases.flatMap((phase) => phase.steps);
+      const builds = steps.filter(buildsAdapter);
+      expect(builds.map((step) => step.command)).toEqual([
+        [
+          "bun",
+          "run",
+          "nx",
+          "run",
+          target,
+          ...(fresh ? ["--skipNxCache"] : []),
+        ],
+      ]);
+      const buildPhase = phases.find((phase) =>
+        phase.steps.some(buildsAdapter)
+      );
+      expect(buildPhase?.concurrency).toBe(1);
+
+      const executed: VerificationStep[] = [];
+      const results = await runVerificationPhases(phases, {
+        executeStep: (step) => {
+          executed.push(step);
+          return buildsAdapter(step) ? 23 : 0;
+        },
+      });
+      expect(results.at(-1)?.code).toBe(23);
+      expect(executed.at(-1)).toBe(builds[0]);
+      const certification = executed.find((step) =>
+        step.command.includes("conformance")
+      );
+      const projects = certification?.command.flatMap((arg) => arg.split(","));
+      for (const project of [
+        "kernel-typescript-certification",
+        "kernel-typescript-sqlite-certification",
+        "kernel-typescript-postgres-certification",
+      ]) {
+        expect(projects).toContain(project);
+      }
+      for (const suite of [
+        "tools/conformance/harness/test/durable-barrier.test.ts",
+        "tools/conformance/harness/test/durable-crash.test.ts",
+      ]) {
+        const reader = steps.find((step) => step.command.includes(suite));
+        expect(reader?.command.slice(0, 2), suite).toEqual(["bun", "test"]);
+        expect(executed, suite).not.toContain(reader);
+      }
+    });
+  }
 
   test("artifact-writing freshness guardrails run in isolated phases", () => {
     const codegenPhases = createCodegenPhases();
