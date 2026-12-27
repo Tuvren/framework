@@ -152,7 +152,7 @@ decisions:
           - "Matches what memory and full validation do today."
         cons:
           - "SQL commits must recheck every turn that starts at a new head, and a turn can be rejected because of its own child."
-          - "SQLite and PostgreSQL histories that were already committed fail fsck and block reclamation until someone repairs them."
+          - "Affected histories that SQLite and PostgreSQL already committed fail fsck and block reclamation for as long as the conflicting turn heads remain."
     recommendation: "Only turns that preceded it"
     closure: ruling
     ruler: "Kernel owner"
