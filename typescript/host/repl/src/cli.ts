@@ -32,6 +32,7 @@ import { runReplHeadlessMode } from "./lib/repl-headless-mode.js";
 import { createReplHost } from "./lib/repl-host.js";
 import { createLiveTurnWriter } from "./lib/repl-live-output.js";
 import { replayReplTranscript } from "./lib/repl-replay.js";
+import { REPL_RUNTIME_VERSION } from "./lib/repl-runtime-version.js";
 import { startReplWsServer } from "./lib/repl-serve-ws.js";
 import {
   createReplTranscriptFileWriter,
@@ -565,7 +566,7 @@ const createTranscriptHeader = (config: ReplConfig): ReplTranscriptHeader => ({
   },
   recordKind: "header",
   recordedAtMs: Date.now(),
-  runtimeVersion: "@tuvren/runtime@0.0.0",
+  runtimeVersion: REPL_RUNTIME_VERSION,
   v: 1,
 });
 

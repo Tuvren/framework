@@ -20,6 +20,7 @@ import type { TuvrenStreamEvent } from "@tuvren/sdk";
 
 import { readReplEnv } from "./repl-config.js";
 import { createReplHostUsingCreateTuvren } from "./repl-host.js";
+import { REPL_RUNTIME_VERSION } from "./repl-runtime-version.js";
 import { createReplShellFromHost, runReplInput } from "./repl-shell.js";
 import type { ReplShell } from "./repl-shell.js";
 import { serializeReplTranscriptRecord } from "./repl-transcript.js";
@@ -283,6 +284,7 @@ const isDeterministicReplayInput = (input: string): boolean => {
   const normalizedInput = normalizeReplayInput(input);
 
   return (
+    normalizedInput === ".branch fork" ||
     normalizedInput === ".events show" ||
     normalizedInput === ".help" ||
     normalizedInput === ".messages show" ||
@@ -350,61 +352,124 @@ const parseJsonOutput = (output: string): unknown => {
   }
 };
 
-const isVolatileReplayEventKey = (key: string): boolean =>
-  key === "branchId" ||
-  key === "headTurnNodeHash" ||
-  key === "messageId" ||
-  key === "rootTurnNodeHash" ||
-  key === "rootTurnTreeHash" ||
-  key === "threadId" ||
-  key === "timestamp" ||
-  key === "turnId" ||
-  key === "turnNodeHash";
+const stringifyReplayValue = (value: unknown): string =>
+  JSON.stringify(value, (_key, entry: unknown) =>
+    isRecord(entry)
+      ? Object.fromEntries(
+          Object.keys(entry)
+            .toSorted()
+            .map((key) => [key, entry[key]])
+        )
+      : entry
+  );
 
-const normalizeReplayEvent = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map((entry) => normalizeReplayEvent(entry));
-  }
-
-  if (!isRecord(value)) {
-    return value;
-  }
-
-  const normalized: Record<string, unknown> = {};
-
-  for (const [key, entry] of Object.entries(value).toSorted(([left], [right]) =>
-    left.localeCompare(right)
-  )) {
-    if (isVolatileReplayEventKey(key)) {
-      continue;
+const createIdentityIndex = () => {
+  const liveToRecorded = new Map<string, string>();
+  const claimed = new Set<string>();
+  return (live: unknown, recorded: unknown): unknown => {
+    if (
+      typeof live !== "string" ||
+      !live ||
+      typeof recorded !== "string" ||
+      !recorded
+    ) {
+      return live;
     }
-
-    normalized[key] = normalizeReplayEvent(entry);
-  }
-
-  return normalized;
+    const previous = liveToRecorded.get(live);
+    if (previous !== undefined) {
+      return previous;
+    }
+    if (claimed.has(recorded)) {
+      return { conflictingLiveId: live };
+    }
+    liveToRecorded.set(live, recorded);
+    claimed.add(recorded);
+    return recorded;
+  };
 };
 
-const normalizeReplayOutputText = (output: string): string => {
-  const parsed = parseJsonOutput(output);
+const createReplayNormalizer = () => {
+  const thread = createIdentityIndex();
+  const branch = createIdentityIndex();
+  const turn = createIdentityIndex();
+  const message = createIdentityIndex();
+  const node = createIdentityIndex();
+  const tree = createIdentityIndex();
 
-  return parsed === undefined
-    ? output
-    : JSON.stringify(normalizeReplayEvent(parsed));
+  const event = (live: unknown, recorded: unknown): unknown => {
+    if (!isRecord(live) || !isRecord(recorded)) {
+      return live;
+    }
+    return {
+      ...live,
+      messageId: message(live.messageId, recorded.messageId),
+      source:
+        isRecord(live.source) && isRecord(recorded.source)
+          ? {
+              ...live.source,
+              threadId: thread(live.source.threadId, recorded.source.threadId),
+            }
+          : live.source,
+      threadId: thread(live.threadId, recorded.threadId),
+      timestamp: recorded.timestamp,
+      turnId: turn(live.turnId, recorded.turnId),
+      turnNodeHash: node(live.turnNodeHash, recorded.turnNodeHash),
+    };
+  };
+
+  const output = (input: string, live: unknown, recorded: unknown): unknown => {
+    if (
+      input === ".events show" &&
+      Array.isArray(live) &&
+      Array.isArray(recorded)
+    ) {
+      return live.map((entry, index) => event(entry, recorded[index]));
+    }
+    if (!isRecord(live) || !isRecord(recorded)) {
+      return live;
+    }
+    if (input === ".status") {
+      return {
+        ...live,
+        activeBranchId: branch(live.activeBranchId, recorded.activeBranchId),
+        activeThreadId: thread(live.activeThreadId, recorded.activeThreadId),
+      };
+    }
+    if (
+      input === ".thread new" ||
+      input === ".thread show" ||
+      input === ".branch fork" ||
+      input.startsWith(".turn start ") ||
+      input === ".orch start"
+    ) {
+      return {
+        ...live,
+        branchId: branch(live.branchId, recorded.branchId),
+        headTurnNodeHash: node(
+          live.headTurnNodeHash,
+          recorded.headTurnNodeHash
+        ),
+        rootTurnNodeHash: node(
+          live.rootTurnNodeHash,
+          recorded.rootTurnNodeHash
+        ),
+        rootTurnTreeHash: tree(
+          live.rootTurnTreeHash,
+          recorded.rootTurnTreeHash
+        ),
+        threadId: thread(live.threadId, recorded.threadId),
+      };
+    }
+    return live;
+  };
+
+  return { event, output };
 };
-
-const serializeReplayComparableOutput = (
-  output: ReplTranscriptOutputRecord
-): string =>
-  serializeReplTranscriptRecord({
-    ...output,
-    output:
-      output.output === null ? null : normalizeReplayOutputText(output.output),
-  });
 
 const compareRecordedOutput = (
   group: ReplayGroup,
   liveOutput: ReplTranscriptOutputRecord,
+  normalize: ReturnType<typeof createReplayNormalizer>,
   mismatches: ReplReplayMismatch[]
 ): void => {
   const recorded = group.output;
@@ -419,12 +484,31 @@ const compareRecordedOutput = (
     return;
   }
 
-  const normalizedRecorded = {
+  const recordedValue =
+    recorded.output === null ? undefined : parseJsonOutput(recorded.output);
+  const liveValue =
+    liveOutput.output === null ? undefined : parseJsonOutput(liveOutput.output);
+  const expected = serializeReplTranscriptRecord({
     ...recorded,
     recordedAtMs: liveOutput.recordedAtMs,
-  } satisfies ReplTranscriptOutputRecord;
-  const expected = serializeReplayComparableOutput(normalizedRecorded);
-  const actual = serializeReplayComparableOutput(liveOutput);
+    output:
+      recordedValue === undefined
+        ? recorded.output
+        : stringifyReplayValue(recordedValue),
+  });
+  const actual = serializeReplTranscriptRecord({
+    ...liveOutput,
+    output:
+      liveValue === undefined
+        ? liveOutput.output
+        : stringifyReplayValue(
+            normalize.output(
+              normalizeReplayInput(group.input.input),
+              liveValue,
+              recordedValue
+            )
+          ),
+  });
 
   if (expected !== actual) {
     mismatches.push({
@@ -436,20 +520,19 @@ const compareRecordedOutput = (
   }
 };
 
-const serializeReplayComparableStreamEvent = (
-  event: TuvrenStreamEvent
-): string => JSON.stringify(normalizeReplayEvent(event));
-
 const compareRecordedStreamEvents = (
   group: ReplayGroup,
   liveEvents: readonly TuvrenStreamEvent[],
+  normalize: ReturnType<typeof createReplayNormalizer>,
   mismatches: ReplReplayMismatch[]
 ): void => {
   const recordedEvents = group.streamEvents.map((record) =>
-    serializeReplayComparableStreamEvent(record.event)
+    stringifyReplayValue(record.event)
   );
-  const actualEvents = liveEvents.map((event) =>
-    serializeReplayComparableStreamEvent(event)
+  const actualEvents = liveEvents.map((event, index) =>
+    stringifyReplayValue(
+      normalize.event(event, group.streamEvents[index]?.event)
+    )
   );
   const expected = JSON.stringify(recordedEvents);
   const actual = JSON.stringify(actualEvents);
@@ -547,10 +630,10 @@ const compareRecordedOutputPresence = (
 };
 
 const readReplayWarnings = (header: ReplTranscriptHeader): string[] =>
-  header.runtimeVersion === "@tuvren/runtime@0.0.0"
+  header.runtimeVersion === REPL_RUNTIME_VERSION
     ? []
     : [
-        `transcript runtimeVersion ${header.runtimeVersion} differs from @tuvren/runtime@0.0.0`,
+        `transcript runtimeVersion ${header.runtimeVersion} differs from ${REPL_RUNTIME_VERSION}`,
       ];
 
 export const replayReplTranscript = async (
@@ -564,6 +647,7 @@ export const replayReplTranscript = async (
   const host = await createReplHostUsingCreateTuvren(replayConfig);
   const shell = createReplShellFromHost(replayConfig, host);
   const mismatches: ReplReplayMismatch[] = [];
+  const normalize = createReplayNormalizer();
   let deterministicAsserted = false;
   let nonDeterministicRecorded = false;
 
@@ -586,8 +670,8 @@ export const replayReplTranscript = async (
 
       if (assertDeterministic) {
         deterministicAsserted = true;
-        compareRecordedOutput(group, liveOutput, mismatches);
-        compareRecordedStreamEvents(group, liveEvents, mismatches);
+        compareRecordedOutput(group, liveOutput, normalize, mismatches);
+        compareRecordedStreamEvents(group, liveEvents, normalize, mismatches);
         compareRecordedDurableReads(group, result.output, mismatches);
       } else {
         nonDeterministicRecorded = true;

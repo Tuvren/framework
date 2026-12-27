@@ -106,7 +106,7 @@ tickets:
       evidence: "Through the built headless reference CLI, isolate both recording and replay from local credentials and provider fallbacks. With the fixture provider, record .thread new, .status, a second .thread new and .status, then .branch fork and .status. Fresh replay asserts deterministic equality across regenerated IDs, distinguishes the threads and changes only the branch on fork. Substituting an earlier active thread or branch fails at the affected ordinal, as does altering a nested user field named threadId in a deterministic payload. The recorded runtimeVersion matches runtime build metadata and replays without a version warning; a historical @tuvren/runtime@0.0.0 header warns with both versions but still passes. Real-provider responses retain their nondeterministic treatment."
     flows: ["flow-reference-host-headless-transcript", "flow-reference-host-proves-sdk"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-BL#follow-up:1ecf1cf060ce"
   - id: KRT-D005

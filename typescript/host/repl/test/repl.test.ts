@@ -15,8 +15,6 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import childProcess from "node:child_process";
-import { once } from "node:events";
 import os from "node:os";
 import nodePath from "node:path";
 import { Readable } from "node:stream";
@@ -68,6 +66,7 @@ import type {
   ReplTranscriptEntry,
   ReplTranscriptHeader,
 } from "../src/lib/repl-transcript.js";
+import { runCliProcess } from "./repl-cli-process.js";
 import {
   expectReplConfigError,
   expectScenarioChecksPassed,
@@ -370,62 +369,6 @@ const findToolDefinition = (name: string): TuvrenToolDefinition => {
   }
 
   return tool;
-};
-
-const readCliProcessEnv = (
-  envOverrides?: Record<string, string | undefined>
-): Record<string, string | undefined> => ({
-  CI: process.env.CI,
-  FORCE_COLOR: undefined,
-  HOME: process.env.HOME,
-  LANG: process.env.LANG,
-  LC_ALL: process.env.LC_ALL,
-  NODE_OPTIONS: process.env.NODE_OPTIONS,
-  NO_COLOR: undefined,
-  PATH: process.env.PATH,
-  TEMP: process.env.TEMP,
-  TERM: process.env.TERM,
-  TMP: process.env.TMP,
-  TMPDIR: process.env.TMPDIR,
-  TZ: process.env.TZ,
-  USER: process.env.USER,
-  ...envOverrides,
-});
-
-const runCliProcess = async (input: {
-  argv?: readonly string[];
-  envOverrides?: Record<string, string | undefined>;
-  stdin?: string;
-}): Promise<{ exitCode: number | null; stderr: string; stdout: string }> => {
-  const cli = childProcess.spawn(
-    "node",
-    [
-      nodePath.join(process.cwd(), "dist/cli.js"),
-      ...(input.argv ?? ["--backend", "memory", "--provider", "fixture"]),
-    ],
-    {
-      cwd: process.cwd(),
-      env: readCliProcessEnv(input.envOverrides),
-      stdio: "pipe",
-    }
-  );
-  let stdout = "";
-  let stderr = "";
-
-  cli.stdout.on("data", (chunk: Buffer | string) => {
-    stdout += String(chunk);
-  });
-  cli.stderr.on("data", (chunk: Buffer | string) => {
-    stderr += String(chunk);
-  });
-  cli.stdin.end(input.stdin ?? "");
-
-  const closeArgs: unknown[] = await once(cli, "close");
-  const [exitCode] = closeArgs;
-  if (exitCode !== null && typeof exitCode !== "number") {
-    throw new TypeError("expected CLI process exit code");
-  }
-  return { exitCode, stderr, stdout };
 };
 
 const runCliSession = async (

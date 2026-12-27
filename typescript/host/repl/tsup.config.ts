@@ -16,8 +16,11 @@
 
 import { defineConfig } from "tsup";
 
+import { REPL_RUNTIME_VERSION } from "./src/lib/repl-runtime-version.js";
+
 export default defineConfig({
   clean: true,
+  define: { __REPL_RUNTIME_VERSION__: JSON.stringify(REPL_RUNTIME_VERSION) },
   dts: false,
   entry: ["src/index.ts", "src/cli.ts", "src/gemini-cli.ts"],
   format: ["esm"],
