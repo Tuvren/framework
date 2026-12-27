@@ -32,6 +32,7 @@ import type {
 
 import {
   createRunnerRegistry as createBaseRunnerRegistry,
+  createCapabilityPolicyEngine,
   createPreserveTraceHandoffContextBuilder,
   createTuvrenRuntime,
 } from "../src/index.ts";
@@ -110,7 +111,169 @@ const wrapRunnerEntry = (
 const createRunnerRegistry = (
   runners: (RuntimeRunner | RuntimeRunnerFactory)[] = []
 ) => createBaseRunnerRegistry(runners.map(wrapRunnerEntry));
+
+const limitedAgent = (name: string, maxCalls: number): AgentConfig => ({
+  name,
+  serverExecution: { rateLimit: { maxCalls, windowMs: 60_000 } },
+  capabilityPolicyEngine: createCapabilityPolicyEngine(),
+});
+
+const runReceiverHandoff = async (
+  receiver: AgentConfig,
+  choosePlan: (plan: HandoffContextPlan) => HandoffContextPlan | undefined,
+  primary?: AgentConfig
+) => {
+  const runtime = createTuvrenRuntime({
+    defaultRunnerId: "fake",
+    kernel: createFakeKernelHarness().kernel,
+    resolveAgentConfig: () => receiver,
+    runnerRegistry: createRunnerRegistry([
+      {
+        id: "fake",
+        execute: fromSynchronousVariadicAwaited((context) => {
+          if (context.config.name === "primary") {
+            const contextPlan = choosePlan(
+              context.handoff.createContextPlan({
+                reason: "review",
+                targetAgent: "reviewer",
+              })
+            );
+            if (contextPlan !== undefined) {
+              return {
+                resolution: {
+                  contextPlan,
+                  targetAgent: "reviewer",
+                  type: "handoff",
+                },
+              };
+            }
+          }
+          return {
+            messages: [assistantText("done")],
+            resolution: { reason: "done", type: "end_turn" },
+          };
+        }),
+      } satisfies RuntimeRunner,
+    ]),
+  });
+  const { branchId, threadId } = await runtime.createThread({});
+  const handle = runtime.executeTurn({
+    branchId,
+    config: primary ?? { name: "primary" },
+    signal: textSignal("Review this"),
+    threadId,
+  });
+  const events = await collectEvents(handle.events());
+  return {
+    error: events.find((event) => event.type === "error")?.error,
+    status: handle.status(),
+  };
+};
+
 describe("framework-runtime-core", () => {
+  test.each([false, true])(
+    "handoff keeps the receiver's prototype name and non-enumerable descriptors (own limit: %s)",
+    async (limited) => {
+      class Reviewer {
+        get name() {
+          return this.constructor.name.toLowerCase();
+        }
+      }
+      const receiver = Object.defineProperty(new Reviewer(), "systemPrompt", {
+        value: "Review only",
+      });
+      if (limited) {
+        Object.assign(receiver, {
+          serverExecution: { rateLimit: { maxCalls: 0, windowMs: 60_000 } },
+        });
+      }
+      let snapshot: Readonly<AgentConfig> | undefined;
+      const { error, status } = await runReceiverHandoff(receiver, (plan) => {
+        snapshot = plan.sourceContext.targetAgent;
+        return plan;
+      });
+      expect(error).toBeUndefined();
+      expect(status.phase).toBe("completed");
+      expect(status.activeAgent).toBe("reviewer");
+      expect(snapshot).toBeInstanceOf(Reviewer);
+      expect(snapshot).not.toBe(receiver);
+      expect(Object.isFrozen(snapshot)).toBe(true);
+      expect(
+        Object.getOwnPropertyDescriptor(snapshot, "systemPrompt")
+      ).toMatchObject({
+        enumerable: false,
+        value: "Review only",
+      });
+    }
+  );
+
+  test("runner can decide a handoff using both receiver admission getters", async () => {
+    const receiver = { name: "reviewer" };
+    Object.setPrototypeOf(receiver, {
+      get serverExecution() {
+        return { rateLimit: { maxCalls: 0, windowMs: 60_000 } };
+      },
+      get capabilityPolicyEngine() {
+        return createCapabilityPolicyEngine();
+      },
+    });
+    const { status } = await runReceiverHandoff(receiver, (plan) => {
+      const { targetAgent } = plan.sourceContext;
+      return targetAgent.serverExecution?.rateLimit?.maxCalls === 0 &&
+        typeof targetAgent.capabilityPolicyEngine?.evaluateInvocation ===
+          "function"
+        ? plan
+        : undefined;
+    });
+    expect(status.phase).toBe("completed");
+    expect(status.activeAgent).toBe("reviewer");
+  });
+
+  test("runner sees own admission fields on both frozen agent snapshots", async () => {
+    const limits: (number | undefined)[] = [];
+    const { error, status } = await runReceiverHandoff(
+      limitedAgent("reviewer", 0),
+      (plan) => {
+        const { sourceAgent, targetAgent } = plan.sourceContext;
+        for (const snapshot of [sourceAgent, targetAgent]) {
+          if (
+            Object.isFrozen(snapshot) &&
+            Object.keys(snapshot).includes("serverExecution") &&
+            Object.keys(snapshot).includes("capabilityPolicyEngine") &&
+            snapshot.capabilityPolicyEngine
+          ) {
+            limits.push(snapshot.serverExecution?.rateLimit?.maxCalls);
+          }
+        }
+        return plan;
+      },
+      limitedAgent("primary", 1)
+    );
+    expect(error).toBeUndefined();
+    expect(limits).toEqual([1, 0]);
+    expect(status.activeAgent).toBe("reviewer");
+  });
+
+  test("rejects a runner-supplied serverExecution on a helper plan", async () => {
+    const { error, status } = await runReceiverHandoff(
+      { name: "reviewer" },
+      (plan) => {
+        plan.sourceContext.targetAgent = Object.freeze({
+          ...plan.sourceContext.targetAgent,
+          serverExecution: { rateLimit: { maxCalls: 1, windowMs: 60_000 } },
+        });
+        return plan;
+      },
+      {
+        name: "primary",
+        capabilityPolicyEngine: createCapabilityPolicyEngine(),
+      }
+    );
+    expect(status.phase).toBe("failed");
+    expect(error?.code).toBe("invalid_runner_result");
+    expect(error?.message).toContain('unsupported field "serverExecution"');
+  });
+
   test("projects admission keys from direct, handoff, and helper runner messages", async () => {
     const harness = createFakeKernelHarness();
     const runtimeReference: {

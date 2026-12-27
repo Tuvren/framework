@@ -23,6 +23,7 @@ import type {
 import { assertRunnerExecutionResult } from "@tuvren/core/runner";
 import type {
   RunnerExecutionContext,
+  RunnerExecutionResult,
   RuntimeRunner,
 } from "@tuvren/core/runner";
 
@@ -224,6 +225,64 @@ export const createToolBatchEnvironment = (
   };
 };
 
+// The core guard checks enumerable keys. Only the exact frozen snapshots we
+// created may hide the two admission fields from that check.
+const handoffValidationViews = new WeakMap<object, unknown>();
+
+const snapshotHandoffAgent = (
+  host: RuntimeCoreRunnerSupportHost,
+  config: LoopState["activeConfig"]
+) => {
+  const snapshot = host.createFrozenSnapshot(
+    host.cloneAgentConfigForRequest(config)
+  );
+  const fields = Object.getOwnPropertyDescriptors(snapshot);
+  const admission = [fields.serverExecution, fields.capabilityPolicyEngine];
+  if (admission.some((field) => field?.enumerable === true)) {
+    for (const field of admission) {
+      if (field !== undefined) {
+        field.enumerable = false;
+      }
+    }
+    handoffValidationViews.set(
+      snapshot,
+      Object.create(Reflect.getPrototypeOf(snapshot), fields)
+    );
+  }
+  return snapshot;
+};
+
+const validationView = (value: object, overrides: object): unknown =>
+  typeof value === "object" && value !== null
+    ? Object.create(Reflect.getPrototypeOf(value), {
+        ...Object.getOwnPropertyDescriptors(value),
+        ...Object.getOwnPropertyDescriptors(overrides),
+      })
+    : value;
+
+const handoffResultForValidation = (
+  result: RunnerExecutionResult,
+  resolution: Extract<RuntimeResolution, { type: "handoff" }>
+): unknown => {
+  const plan = resolution.contextPlan;
+  const source = plan?.sourceContext;
+  const sourceAgent = source?.sourceAgent;
+  const targetAgent = source?.targetAgent;
+  const sourceView = handoffValidationViews.get(sourceAgent);
+  const targetView = handoffValidationViews.get(targetAgent);
+  if (sourceView === undefined && targetView === undefined) {
+    return result;
+  }
+  const sourceContext = validationView(source, {
+    sourceAgent: sourceView ?? sourceAgent,
+    targetAgent: targetView ?? targetAgent,
+  });
+  const contextPlan = validationView(plan, { sourceContext });
+  return validationView(result, {
+    resolution: validationView(resolution, { contextPlan }),
+  });
+};
+
 /**
  * Builds the {@link HandoffContextPlan} a runner receives from
  * `handoff.createContextPlan`.
@@ -254,13 +313,6 @@ export const createRunnerHandoffContextPlan = (
     headState.messages
   );
   const resolvedTargetAgent = host.resolveTargetAgent(input.targetAgent);
-  // Admission services belong to the runtime, not the runner's handoff snapshot.
-  const snapshot = ({
-    serverExecution: _serverExecution,
-    capabilityPolicyEngine: _policy,
-    ...config
-  }: LoopState["activeConfig"]) =>
-    host.createFrozenSnapshot(host.cloneAgentConfigForRequest(config));
 
   return {
     builder,
@@ -275,8 +327,8 @@ export const createRunnerHandoffContextPlan = (
       helpers: projectContextEngineeringHelpersForRunner(helperBundle.helpers),
       manifest: structuredClone(headState.manifest),
       messages: structuredClone(projectMessagesForRunner(headState.messages)),
-      sourceAgent: snapshot(loopState.activeConfig),
-      targetAgent: snapshot(resolvedTargetAgent),
+      sourceAgent: snapshotHandoffAgent(host, loopState.activeConfig),
+      targetAgent: snapshotHandoffAgent(host, resolvedTargetAgent),
     },
     targetAgent: input.targetAgent,
   } satisfies HandoffContextPlan;
@@ -301,7 +353,15 @@ export const executeRunner = async (
     if (deadline?.resolution !== undefined) {
       return { resolution: deadline.resolution };
     }
-    assertRunnerExecutionResult(result, "runnerResult");
+    const resolution = result?.resolution;
+    if (result !== undefined && resolution?.type === "handoff") {
+      assertRunnerExecutionResult(
+        handoffResultForValidation(result, resolution),
+        "runnerResult"
+      );
+    } else {
+      assertRunnerExecutionResult(result, "runnerResult");
+    }
     return result;
   } catch (error: unknown) {
     return {
