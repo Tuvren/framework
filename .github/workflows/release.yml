@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Same toolchain-parity approach as ci.yml: the publishable set includes
       # @tuvren/kernel-grpc-client, whose build regenerates the gitignored
@@ -62,7 +62,7 @@ jobs:
       # local `bun run verify` release gate was proven against, instead of
       # hand-mirroring individual tools onto the runner.
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v23
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
       - name: Install devenv
         run: |

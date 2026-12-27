@@ -54,9 +54,7 @@
 # declaration. The Nix-install + devenv-install steps (and their pins) live
 # in one shared composite action, .github/actions/setup-toolchain/action.yml
 # (KRT-BM001) — both jobs call it, so the pins have exactly one home.
-# checkout@v7 confirmed current against the GitHub releases API at
-# authoring time (87-M10.2). Provisioning itself validated green on this
-# workflow's first live run (28674899850).
+# Review action updates against tools/scripts/lib/reviewed-actions.ts.
 #
 # ── Caching (KRT-BM001) ─────────────────────────────────────────────────—
 # Three cache families, all keyed on exact lockfile/input hashes so a key
@@ -122,7 +120,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history + all refs: verify's kernel-interop-governance
           # breaking check diffs the proto baseline against origin/master
@@ -135,14 +133,14 @@ jobs:
         uses: ./.github/actions/setup-toolchain
 
       - name: Cache bun install cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
 
       - name: Cache cargo registry and build artifacts
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -185,7 +183,7 @@ jobs:
       # while running; keep them when the job fails or is cancelled.
       - name: Upload verification logs
         if: failure() || cancelled()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verification-logs
           path: .cache/verification
@@ -203,7 +201,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup toolchain (Nix + devenv + Nix store cache)
         uses: ./.github/actions/setup-toolchain

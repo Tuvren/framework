@@ -349,7 +349,7 @@ tickets:
       evidence: "Compare both workflow definitions and the nested composite with an independently reviewed revision inventory covering the nine baseline external uses of five actions. Both local setup calls pass; substituting another immutable but unreviewed revision in either workflow or only inside the composite fails at that use. CI's semantic checkout retains full history for Buf, Nix and devenv revisions agree and cache policies stay distinct. Separate inspection of the release definition confirms manual-only dispatch, dry run by default, unchanged trusted permissions and serialized publication without dispatch, tagging or publishing."
     flows: ["flow-reference-host-proves-sdk"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A014
     title: "Document workspace lint and read-only formatting and catch check-lane drift"
     type: Chore

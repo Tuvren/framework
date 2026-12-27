@@ -376,6 +376,7 @@ export const FOLLOWUP_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/scripts/lib/nx-command-callers.test.ts",
   "tools/scripts/lib/nx-command-options.test.ts",
   "tools/scripts/lib/regenerate-command-argv.test.ts",
+  "tools/scripts/lib/workflow-actions.test.ts",
   "tools/scripts/telemetry-codegen.test.ts",
   "tools/scripts/lib/command-runner.test.ts",
   "tools/scripts/lib/verification-logs.test.ts",

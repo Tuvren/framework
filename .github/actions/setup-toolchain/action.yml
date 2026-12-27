@@ -1,10 +1,8 @@
 # Shared toolchain setup for every CI job (KRT-BM001).
 #
-# Both the "verify" and "bazel" jobs previously carried byte-identical inline
-# Nix-install + devenv-install steps; this composite action is now the single
-# home for those pins (nix-installer-action@v23, devenv 2.4.0 via the exact
-# nixpkgs revision below). Bump a pin here and every job picks it up — no
-# duplicated inline copy may be reintroduced in ci.yml.
+# Both CI jobs use these pins. Review this nested action manually: root
+# Dependabot updates cover workflows, not this directory. Keep bootstrap
+# pins aligned with release.yml and tools/scripts/lib/reviewed-actions.ts.
 #
 # The Nix store cache sits between the Nix install and the devenv install so
 # both the devenv CLI closure and the project's devenv shell closure restore
@@ -21,10 +19,10 @@ runs:
   using: composite
   steps:
     - name: Install Nix
-      uses: DeterminateSystems/nix-installer-action@v23
+      uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
     - name: Cache the Nix store
-      uses: nix-community/cache-nix-action@v7
+      uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
       with:
         primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.lock', 'devenv.nix', 'devenv.yaml', '.github/actions/setup-toolchain/action.yml') }}
         restore-prefixes-first-match: nix-${{ runner.os }}-
