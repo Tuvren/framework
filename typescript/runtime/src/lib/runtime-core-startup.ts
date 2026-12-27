@@ -347,7 +347,7 @@ export const prepareFreshExecutionStart = async (
     manifest: headState.manifest,
     messages: headState.messages,
     runId: host.createId(),
-    throwIfInvalidated: loopState.throwIfInvalidated,
+    deadline: loopState.deadline,
     turnId: handle.turnId,
   });
   loopState.carriedStateUpdates.push(...beforeTurn.updates);
@@ -377,7 +377,7 @@ export const prepareFreshExecutionStart = async (
     0
   );
   loopState.carriedStateUpdates = [];
-  loopState.throwIfInvalidated?.();
+  loopState.deadline?.throwIfExpired();
   await host.completeExecution(
     handle,
     beforeTurn.resolution,
@@ -491,7 +491,7 @@ export const finishResumedExecutionStart = async (
     return true;
   }
 
-  loopState.throwIfInvalidated?.();
+  loopState.deadline?.throwIfExpired();
   const resumedOutcome = await host.resumePausedToolExecution(
     handle,
     schemaId,

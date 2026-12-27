@@ -148,8 +148,7 @@ export interface ToolBatchEnvironment {
    * to commit results under the dead owner (ADR-0052 / KRT-BG004).
    */
   signal?: AbortSignal;
-  /** Reject progress on lease loss or turn expiry, not user cancellation. */
-  throwIfInvalidated?: () => void;
+  throwIfExpired?: () => void;
   /**
    * Durably stages one completed tool result before the batch as a whole
    * returns, so partial batch progress is crash-recoverable and recovery can
@@ -397,12 +396,13 @@ export const executeToolBatch = async (
   environment: ToolBatchEnvironment,
   mode: ToolExecutionMode
 ): Promise<ToolBatchOutcome> =>
-  await runToolBatch(toolCalls.length, environment, mode, (index) => {
-    environment.throwIfInvalidated?.();
-    return environment.signal?.aborted
-      ? undefined
-      : resolveExecutableToolCall(toolCalls[index], environment);
-  });
+  await runToolBatch(
+    toolCalls.length,
+    environment,
+    mode,
+    async (index) =>
+      await resolveExecutableToolCall(toolCalls[index], environment)
+  );
 
 /**
  * Resumes a batch that paused for approval, applying the host's decisions to
@@ -448,14 +448,9 @@ export const resumeToolBatch = async (
       const pendingToolCall = request.toolCalls[index];
       const decision = responseMap.get(pendingToolCall.callId);
 
-      environment.throwIfInvalidated?.();
-      if (
-        decision === undefined ||
-        (environment.signal?.aborted && decision.type !== "reject")
-      ) {
-        return undefined;
-      }
-      return resolveResumeDecision(pendingToolCall, decision, environment);
+      return decision === undefined
+        ? undefined
+        : resolveResumeDecision(pendingToolCall, decision, environment);
     }
   );
 };

@@ -174,6 +174,7 @@ export const createToolBatchEnvironment = (
         `around_tool_state_${orderIndex.toString()}`
       );
     }
+    loopState.deadline?.throwIfExpired();
     return await host.stageToolResultMessage(runId, result, orderIndex);
   };
 
@@ -233,7 +234,7 @@ export const createToolBatchEnvironment = (
       }
     },
     threadId: handle.request.threadId,
-    throwIfInvalidated: loopState.throwIfInvalidated,
+    throwIfExpired: loopState.deadline?.throwIfExpired,
     toolRegistry: loopState.activeToolRegistry,
     turnId: handle.turnId,
   };

@@ -46,6 +46,7 @@ import {
   getBoundExceededDetails,
   isBoundExceededError,
 } from "./runtime-core-bounds.js";
+import type { TurnDeadline } from "./runtime-core-bounds.js";
 import { createRuntimeCoreExecutionController } from "./runtime-core-execution-controller.js";
 import type { RuntimeCoreExecutionController } from "./runtime-core-execution-controller.js";
 import {
@@ -105,7 +106,6 @@ import {
   DEFAULT_MAX_PARALLEL_TOOL_CALLS as sourceDefaultMaxParallelToolCalls,
   resolveRuntimeCoreOptions,
 } from "./runtime-core-options.js";
-import { isRunLeaseLostError } from "./runtime-core-recovery.js";
 import { hasRunLivenessKernel } from "./runtime-core-response.js";
 import {
   advanceRuntimeCoreTurnAndBranchHead,
@@ -295,8 +295,9 @@ class RuntimeCore implements TuvrenRuntime {
           this.hosts.toolResume,
           ...args
         ),
-      finalizeTurnStatus: async (...args) => {
-        await finalizeRuntimeTurnStatus(this.hosts.status, ...args);
+      finalizeTurnStatus: async (handle, ...args) => {
+        this.disarmWallClockBound(handle);
+        await finalizeRuntimeTurnStatus(this.hosts.status, handle, ...args);
       },
       getManifestExtensionStateWarningBudgetBytes: () =>
         this.options.onWarning === undefined
@@ -708,8 +709,9 @@ class RuntimeCore implements TuvrenRuntime {
     return state;
   }
 
-  /** Ordinary cancellation stops admission, but does not invalidate completed work. */
-  private armWallClockBound(handle: RuntimeExecutionHandle): () => void {
+  /** Only the configured clock can expire the turn. Keep the first abort reason. */
+  private armWallClockBound(handle: RuntimeExecutionHandle): TurnDeadline {
+    const deadline = new AbortController();
     const state = this.getBoundsTurnState(handle);
     const limit = this.options.bounds.maxWallClockMs;
     const remaining = () => state.deadlineMs - this.options.now();
@@ -717,10 +719,14 @@ class RuntimeCore implements TuvrenRuntime {
       handle.abortWithError(
         createBoundExceededError("maxWallClockMs", limit, limit)
       );
+      deadline.abort(handle.abortSignal.reason);
     };
     const schedule = (delay: number) => {
       state.wallClockTimer = setTimeout(
         () => {
+          if (state.wallClockTimer === undefined) {
+            return;
+          }
           const left = remaining();
           if (left > 0) {
             schedule(left);
@@ -733,19 +739,14 @@ class RuntimeCore implements TuvrenRuntime {
       state.wallClockTimer.unref?.();
     };
     schedule(Math.max(0, remaining()));
-    return () => {
-      const { abortSignal } = handle;
-      const expired = remaining() <= 0;
-      if (expired && !abortSignal.aborted) {
-        expire();
-      }
-      if (
-        expired ||
-        isBoundExceededError(abortSignal.reason) ||
-        isRunLeaseLostError(abortSignal.reason)
-      ) {
-        abortSignal.throwIfAborted();
-      }
+    return {
+      signal: deadline.signal,
+      throwIfExpired() {
+        if (!deadline.signal.aborted && remaining() <= 0) {
+          expire();
+        }
+        deadline.signal.throwIfAborted();
+      },
     };
   }
 

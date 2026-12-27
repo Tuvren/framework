@@ -22,6 +22,7 @@ import type {
 import type { PathValue, RunCompletionStatus } from "@tuvren/kernel-protocol";
 
 import { updateContextManifest } from "./context-manifest.js";
+import { isBoundExceededError } from "./runtime-core-bounds.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
 import { resolutionToPhase } from "./runtime-core-response.js";
@@ -107,19 +108,28 @@ export interface RuntimeCoreStatusHost {
 /**
  * Fail the handle's active tracked run, if one is still registered.
  *
- * Only successful tracked completion clears ownership of the active run.
+ * Takes (and clears) the active run ID from the handle; does nothing when no
+ * run is active. Used to close out an in-flight kernel run when execution
+ * terminates abnormally.
  */
 export const failActiveRunIfNeeded = async (
   host: RuntimeCoreStatusHost,
   handle: RuntimeExecutionHandle
 ): Promise<void> => {
-  const activeRunId = handle.getActiveRunId();
+  const activeRunId = handle.takeActiveRunId();
 
   if (activeRunId === undefined) {
     return;
   }
 
-  await host.completeTrackedRun(handle, activeRunId, "failed");
+  try {
+    await host.completeTrackedRun(handle, activeRunId, "failed");
+  } catch (error: unknown) {
+    if (!isBoundExceededError(handle.abortSignal.reason)) {
+      throw error;
+    }
+    await host.completeTrackedRun(handle, activeRunId, "failed");
+  }
 };
 
 /**

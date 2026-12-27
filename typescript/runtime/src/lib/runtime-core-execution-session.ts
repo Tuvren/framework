@@ -21,6 +21,7 @@ import type {
 } from "@tuvren/core/execution";
 import type { ApprovalResponse } from "@tuvren/core/tools";
 
+import type { TurnDeadline } from "./runtime-core-bounds.js";
 import { cloneAgentConfigForRequest } from "./runtime-core-facade-utils.js";
 import type { LoopState } from "./runtime-core-loop.js";
 import type {
@@ -44,8 +45,9 @@ import type {
  * between them.
  */
 interface RuntimeExecutionStartDependencies {
-  armWallClockBound: (handle: RuntimeExecutionHandle) => () => void;
+  armWallClockBound: (handle: RuntimeExecutionHandle) => TurnDeadline;
   disarmWallClockBound: (handle: RuntimeExecutionHandle) => void;
+  failActiveRunIfNeeded: (handle: RuntimeExecutionHandle) => Promise<void>;
   completeExecution: (
     handle: RuntimeExecutionHandle,
     resolution: RuntimeResolution,
@@ -363,15 +365,24 @@ const completeRuntimeExecutionPrelude = async (
         resumedStart.pendingStateObservability.manifest
       );
     }
-    loopState.throwIfInvalidated = dependencies.armWallClockBound(handle);
-    return await dependencies.finishResumedExecutionStart(
+    loopState.deadline = dependencies.armWallClockBound(handle);
+  }
+
+  if (
+    resumedStart !== undefined &&
+    (await dependencies.finishResumedExecutionStart(
       handle,
       schemaId,
       loopState
-    );
+    ))
+  ) {
+    return true;
   }
 
-  if (recoveredExecution?.mode === "complete_terminal_status") {
+  if (
+    resumedStart === undefined &&
+    recoveredExecution?.mode === "complete_terminal_status"
+  ) {
     await dependencies.completeRecoveredTerminalExecution(
       handle,
       loopState,
@@ -380,13 +391,16 @@ const completeRuntimeExecutionPrelude = async (
     return true;
   }
 
-  return await dependencies.prepareFreshExecutionStart(
-    handle,
-    schemaId,
-    loopState,
-    recoveredExecution?.mode,
-    recoveredExecution?.iterationCount,
-    recoveredExecution?.needsInputReincorporation ?? false
+  return (
+    resumedStart === undefined &&
+    (await dependencies.prepareFreshExecutionStart(
+      handle,
+      schemaId,
+      loopState,
+      recoveredExecution?.mode,
+      recoveredExecution?.iterationCount,
+      recoveredExecution?.needsInputReincorporation ?? false
+    ))
   );
 };
 
@@ -441,7 +455,7 @@ export const startRuntimeExecutionSession = async (
   handle: RuntimeExecutionHandle
 ): Promise<void> => {
   try {
-    const freshTurnGuard =
+    const freshDeadline =
       handle.resumedFrom === undefined && !handle.abortSignal.aborted
         ? dependencies.armWallClockBound(handle)
         : undefined;
@@ -454,13 +468,34 @@ export const startRuntimeExecutionSession = async (
       handle
     );
 
-    context.loopState.throwIfInvalidated = freshTurnGuard;
-    if (await completeRuntimeExecutionPrelude(dependencies, handle, context)) {
-      return;
+    const { loopState } = context;
+    loopState.deadline = freshDeadline;
+    try {
+      if (
+        await completeRuntimeExecutionPrelude(dependencies, handle, context)
+      ) {
+        return;
+      }
+      await completeRuntimeExecutionLoop(dependencies, handle, context);
+    } catch (error: unknown) {
+      if (
+        !loopState.deadline?.signal.aborted ||
+        error !== loopState.deadline.signal.reason ||
+        !(error instanceof Error)
+      ) {
+        throw error;
+      }
+      await dependencies.failActiveRunIfNeeded(handle);
+      await dependencies.completeExecution(
+        handle,
+        { error, fatality: "hard", type: "fail" },
+        false,
+        loopState,
+        loopState.enteredIterationLoop || handle.resumedFrom !== undefined
+      );
     }
-
-    await completeRuntimeExecutionLoop(dependencies, handle, context);
   } catch (error: unknown) {
+    dependencies.disarmWallClockBound(handle);
     await dependencies.handleExecutionFailure(handle, error);
   } finally {
     dependencies.disarmWallClockBound(handle);

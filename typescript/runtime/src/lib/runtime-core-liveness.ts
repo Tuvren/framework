@@ -22,7 +22,6 @@ import type {
   RuntimeKernelRunLiveness,
 } from "@tuvren/kernel-protocol";
 
-import { isRunLeaseLostError } from "./runtime-core-recovery.js";
 import {
   createRunLeaseLostError,
   hasRunLivenessKernel,
@@ -395,21 +394,7 @@ export const completeTrackedRun = async (
   stopRunLeaseLoop(host, handle, runId);
   const eventHash =
     event === undefined ? undefined : await host.storeEventRecord(event);
-  let completion: { turnNodeHash?: HashString };
-  try {
-    completion = await host.completeKernelRun(runId, status, eventHash);
-  } catch (error: unknown) {
-    if (
-      status !== "failed" ||
-      !handle.abortSignal.aborted ||
-      isRunLeaseLostError(handle.abortSignal.reason) ||
-      host.getActiveRunId(handle) !== runId
-    ) {
-      throw error;
-    }
-    // Retry only the owned abort close, never the interrupted work.
-    completion = await host.completeKernelRun(runId, status, eventHash);
-  }
+  const completion = await host.completeKernelRun(runId, status, eventHash);
 
   if (host.getActiveRunId(handle) === runId) {
     host.setNoActiveRunId(handle);

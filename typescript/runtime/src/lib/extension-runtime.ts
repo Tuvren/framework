@@ -29,6 +29,7 @@ import type {
 import type { TuvrenMessage } from "@tuvren/core/messages";
 
 import { runWithTimeout } from "./execution-timeouts.js";
+import type { TurnDeadline } from "./runtime-core-bounds.js";
 
 /**
  * A state patch returned by one extension's hook, keyed by extension name.
@@ -63,7 +64,7 @@ interface HookExecutionOptions {
   manifest: ContextManifest;
   messages: TuvrenMessage[];
   runId: string;
-  throwIfInvalidated?: () => void;
+  deadline?: TurnDeadline;
   turnId: string;
 }
 
@@ -194,7 +195,12 @@ const createInterceptContext = (
   options: HookExecutionOptions,
   timeoutSignal: AbortSignal
 ): InterceptContext => ({
-  emit: createTimedEmit(options.emit, timeoutSignal),
+  emit: createTimedEmit(
+    options.emit,
+    options.deadline
+      ? AbortSignal.any([timeoutSignal, options.deadline.signal])
+      : timeoutSignal
+  ),
   extensionState: cloneRecord(options.manifest.extensions[extension.name]),
   iterationCount: options.iterationCount,
   manifest: cloneValue(options.manifest),
@@ -334,11 +340,11 @@ const runInterceptHooks = async (
       handler = extension?.[hookName];
     }
 
+    options.deadline?.throwIfExpired();
     if (extension === undefined || handler === undefined) {
       return;
     }
 
-    options.throwIfInvalidated?.();
     const timeoutController = new AbortController();
 
     try {
@@ -384,7 +390,6 @@ const runInterceptHooks = async (
   };
 
   await runHookAt(0);
-  options.throwIfInvalidated?.();
 
   return {
     cePlan,
@@ -401,8 +406,23 @@ const runInterceptHooks = async (
  */
 export const runBeforeTurnHooks = async (
   options: HookExecutionOptions
-): Promise<HookRunResult> =>
-  await runInterceptHooks(options, "beforeTurn", false);
+): Promise<HookRunResult> => {
+  const signal = options.deadline?.signal;
+  if (!signal) {
+    return await runInterceptHooks(options, "beforeTurn", false);
+  }
+  const expired = Promise.withResolvers<never>();
+  const onExpiry = () => expired.reject(signal.reason);
+  signal.addEventListener("abort", onExpiry, { once: true });
+  try {
+    return await Promise.race([
+      runInterceptHooks(options, "beforeTurn", false),
+      expired.promise,
+    ]);
+  } finally {
+    signal.removeEventListener("abort", onExpiry);
+  }
+};
 
 /**
  * Runs `beforeIteration` hooks in registration order. Behaves like
@@ -450,10 +470,10 @@ export const runAfterIterationHooks = async (
       handler = extension?.afterIteration;
     }
 
+    options.deadline?.throwIfExpired();
     if (extension === undefined || handler === undefined) {
       return;
     }
-    options.throwIfInvalidated?.();
     const timeoutController = new AbortController();
 
     try {
@@ -506,8 +526,10 @@ export const runAfterIterationHooks = async (
 
   try {
     await runHookAt(0);
-    options.throwIfInvalidated?.();
   } catch (error: unknown) {
+    if (!options.deadline?.signal.aborted) {
+      throw error;
+    }
     // Return through pause reconciliation: the iteration may already be paused.
     return {
       resolution: {

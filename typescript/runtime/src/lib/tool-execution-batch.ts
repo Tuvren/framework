@@ -396,13 +396,17 @@ export const runToolBatch = async (
   mode: ToolExecutionMode,
   resolveStep: ToolBatchStepResolver
 ): Promise<ToolBatchOutcome> => {
+  const resolve: ToolBatchStepResolver = (index) => {
+    environment.throwIfExpired?.();
+    return resolveStep(index);
+  };
   const outcome =
     mode === "sequential"
-      ? await runSequentialToolBatch(totalCalls, environment, resolveStep)
+      ? await runSequentialToolBatch(totalCalls, environment, resolve)
       : await runParallelToolBatch(
-          await resolveToolBatchSteps(totalCalls, resolveStep),
+          await resolveToolBatchSteps(totalCalls, resolve),
           environment
         );
-  environment.throwIfInvalidated?.();
+  environment.throwIfExpired?.();
   return outcome;
 };

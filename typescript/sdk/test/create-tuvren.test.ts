@@ -219,12 +219,23 @@ describe("createTuvren", () => {
     });
   });
 
-  test.each(["approval", "approval middleware", "terminal hook"])(
-    "reports turn expiry and allows same-branch reuse after %s",
+  test.each([
+    "approval",
+    "approval middleware",
+    "terminal hook",
+    "approval status fault",
+    "terminal hook status fault",
+    "resumed cancellation with endTurn",
+  ])(
+    "reports turn expiry or cancellation and allows same-branch reuse after %s",
     async (scenario) => {
       let clock = 0;
       let runnerCalls = 0;
       let toolCalls = 0;
+      let cleanups = 0;
+      const terminalHook = scenario.startsWith("terminal hook");
+      const statusFault = scenario.endsWith("status fault");
+      const cancelled = scenario === "resumed cancellation with endTurn";
       const runner = makeMinimalRunnerFactory();
       await using instance = await createTuvren(
         baseOptions({
@@ -237,7 +248,7 @@ describe("createTuvren", () => {
                 ...base,
                 async execute(context) {
                   runnerCalls += 1;
-                  if (scenario === "terminal hook" || runnerCalls > 1) {
+                  if (terminalHook || runnerCalls > 1) {
                     return await base.execute(context);
                   }
                   return {
@@ -264,7 +275,28 @@ describe("createTuvren", () => {
           runtimeOptions: { now: () => clock },
         })
       );
-      const { runtime } = instance;
+      const { kernel, runtime } = instance;
+      const { beginStep, complete } = kernel.run;
+      let statusRun: string | undefined;
+      let injected = false;
+      kernel.run.beginStep = async (...args) => {
+        if (args[1] === "finalize_turn_status") {
+          statusRun = args[0];
+        }
+        return await beginStep(...args);
+      };
+      kernel.run.complete = async (...args) => {
+        if (
+          statusFault &&
+          !injected &&
+          args[0] === statusRun &&
+          args[1] === "completed"
+        ) {
+          injected = true;
+          throw new Error("status close failed once");
+        }
+        return await complete(...args);
+      };
       const { branchId, threadId } = await runtime.createThread({});
       const handle = runtime.executeTurn({
         branchId,
@@ -277,9 +309,17 @@ describe("createTuvren", () => {
                 }
                 return await next();
               },
+              afterIteration({ resolution }) {
+                if (cancelled && resolution.type !== "pause") {
+                  return { reason: "done", verdict: "endTurn" };
+                }
+              },
+              afterTurn() {
+                cleanups += 1;
+              },
               beforeTurn() {
-                clock = scenario === "terminal hook" ? 1001 : 0;
-                return scenario === "terminal hook"
+                clock = terminalHook ? 1001 : 0;
+                return terminalHook
                   ? { reason: "done", verdict: "endTurn" }
                   : undefined;
               },
@@ -293,6 +333,9 @@ describe("createTuvren", () => {
               approval: true,
               execute() {
                 toolCalls += 1;
+                if (cancelled) {
+                  active.cancel();
+                }
                 return { sent: true };
               },
             },
@@ -302,33 +345,59 @@ describe("createTuvren", () => {
         threadId,
       });
       let active = handle;
-      if (scenario !== "terminal hook") {
+      if (!terminalHook) {
         await Array.fromAsync(handle.events());
         expect(handle.status().phase).toBe("paused");
-        clock = scenario === "approval" ? 1001 : 999;
+        clock = cancelled || scenario === "approval middleware" ? 999 : 1001;
         active = handle.resolveApproval({
           decisions: [{ callId: "call", type: "approve" }],
         });
       }
       const events = await Array.fromAsync(active.events());
-      const error = {
-        code: "execution_bound_exceeded",
-        details: { bound: "maxWallClockMs", limit: 1000, observed: 1000 },
-      };
-      expect(await active.awaitResult()).toMatchObject({
-        error,
-        status: "failed",
-      });
-      expect(events.slice(-2)).toMatchObject([
-        { error, fatal: true, type: "error" },
-        { status: "failed", type: "turn.end" },
-      ]);
-      expect(toolCalls).toBe(0);
-      expect(runnerCalls).toBe(scenario === "terminal hook" ? 0 : 1);
       const { messages } = await runtime.readBranchMessages({ branchId });
-      expect(
-        messages.some((message) => "role" in message && message.role === "tool")
-      ).toBe(false);
+      const results = messages.filter(
+        (message) => "role" in message && message.role === "tool"
+      );
+      if (cancelled) {
+        await expect(active.awaitResult()).rejects.toMatchObject({
+          code: "execution_cancelled",
+        });
+        expect(events.at(-1)).toMatchObject({
+          status: "failed",
+          type: "turn.end",
+        });
+        expect(toolCalls).toBe(1);
+        expect(results).toMatchObject([
+          { parts: [{ callId: "call", output: { sent: true } }] },
+        ]);
+      } else {
+        const error = {
+          code: "execution_bound_exceeded",
+          details: { bound: "maxWallClockMs", limit: 1000, observed: 1000 },
+        };
+        expect(await active.awaitResult()).toMatchObject({
+          error,
+          status: "failed",
+        });
+        expect(injected).toBe(statusFault);
+        expect(events.slice(-2)).toMatchObject([
+          { error, fatal: true, type: "error" },
+          statusFault
+            ? {
+                error: { message: "status close failed once" },
+                fatal: false,
+                type: "error",
+              }
+            : { status: "failed", type: "turn.end" },
+        ]);
+        expect(events.some((event) => event.type === "turn.end")).toBe(
+          !statusFault
+        );
+        expect(toolCalls).toBe(0);
+        expect(runnerCalls).toBe(terminalHook ? 0 : 1);
+        expect(results).toEqual([]);
+        expect(cleanups).toBe(terminalHook ? 0 : 1);
+      }
       const next = runtime.executeTurn({
         branchId,
         config: { name: "agent" },

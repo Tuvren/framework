@@ -39,10 +39,6 @@ import { runAfterIterationHooks } from "./extension-runtime.js";
 import { projectMessagesForRunner } from "./runtime-core-context.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
-import {
-  createCancelledResolution,
-  isRunLeaseLostError,
-} from "./runtime-core-recovery.js";
 import type { LoopOutcome } from "./runtime-core-recovery.js";
 import { composeResolutions } from "./runtime-core-response.js";
 import {
@@ -367,54 +363,10 @@ export const stageRunnerMessages = async (
   return await stageNextMessage();
 };
 
-/** Close interrupted batches as failed iterations; keep the existing fence for other errors. */
-export const failToolBatch = async (
-  host: Pick<
-    RuntimeCoreRunnerHost,
-    "completeIterationRun" | "failTrackedRunWithoutBranchAdvance"
-  >,
-  input: {
-    handle: RuntimeExecutionHandle;
-    headState: HeadState;
-    iterationCount: number;
-    loopState: LoopState;
-    runId: string;
-  },
-  error: unknown
-): Promise<LoopOutcome> => {
-  const { handle, headState, iterationCount, loopState, runId } = input;
-  const aborted = createCancelledResolution(handle);
-  if (
-    aborted !== undefined &&
-    !isRunLeaseLostError(handle.abortSignal.reason)
-  ) {
-    await host.completeIterationRun(
-      handle,
-      runId,
-      aborted,
-      headState.manifest,
-      iterationCount,
-      loopState,
-      undefined
-    );
-    return { resolution: aborted };
-  }
-  await host.failTrackedRunWithoutBranchAdvance(
-    handle,
-    runId,
-    headState.branchHeadHash
-  );
-  return {
-    resolution: aborted ?? {
-      error: normalizeError(error),
-      fatality: "hard",
-      type: "fail",
-    },
-  };
-};
-
 /**
- * Runs the tool batch and closes its tracked run before returning a hard failure.
+ * Runs the tool batch inside the host-built environment, converting a thrown
+ * error into a hard-fail outcome after failing the tracked run without a
+ * branch advance.
  */
 const executeRequestedToolBatch = async (
   host: RuntimeCoreRunnerHost,
@@ -441,7 +393,21 @@ const executeRequestedToolBatch = async (
       input.toolExecutionMode
     );
   } catch (error: unknown) {
-    return { outcome: await failToolBatch(host, input, error) };
+    input.loopState.deadline?.throwIfExpired();
+    await host.failTrackedRunWithoutBranchAdvance(
+      input.handle,
+      input.runId,
+      input.headState.branchHeadHash
+    );
+    return {
+      outcome: {
+        resolution: {
+          error: normalizeError(error),
+          fatality: "hard",
+          type: "fail",
+        },
+      },
+    };
   }
 };
 
@@ -454,7 +420,8 @@ const executeRequestedToolBatch = async (
  * updates are pushed into the caller's accumulators and each result is
  * appended as a staged tool-role message. A batch that requires approval
  * converts the resolution into a "pause" with reason "approval_required".
- * A batch that throws fails the tracked run and returns a hard-fail {@link LoopOutcome}.
+ * A batch that throws fails the tracked run without a branch advance and
+ * returns a hard-fail {@link LoopOutcome}.
  */
 export const applyRequestedToolBatchIfNeeded = async (
   host: RuntimeCoreRunnerHost,
@@ -608,7 +575,7 @@ export const applyAfterIterationResolution = async (
     resolution,
     response,
     runId,
-    throwIfInvalidated: loopState.throwIfInvalidated,
+    deadline: loopState.deadline,
     toolResults,
     turnId: handle.turnId,
   });

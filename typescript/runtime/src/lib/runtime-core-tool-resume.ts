@@ -38,7 +38,6 @@ import {
   createRejectedApprovalResponse,
   formatToolResultTaskId,
 } from "./runtime-core-response.js";
-import { failToolBatch } from "./runtime-core-runner.js";
 import { normalizeError } from "./runtime-core-shared.js";
 import { finalizeToolBatchProjection } from "./runtime-core-tool-batch-finalization.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
@@ -264,6 +263,7 @@ const createToolBatchEnvironment = (
             `around_tool_state_${orderIndex.toString()}`
           );
         }
+        loopState.deadline?.throwIfExpired();
         return await host.stageMessage(
           runId,
           {
@@ -277,7 +277,7 @@ const createToolBatchEnvironment = (
       return await stage;
     },
     threadId: handle.request.threadId,
-    throwIfInvalidated: loopState.throwIfInvalidated,
+    throwIfExpired: loopState.deadline?.throwIfExpired,
     toolRegistry: loopState.activeToolRegistry,
     turnId: handle.turnId,
   };
@@ -358,17 +358,19 @@ export const resumePausedToolExecution = async (
       pausedIteration.toolExecutionMode
     );
   } catch (error: unknown) {
-    return await failToolBatch(
-      host,
-      {
-        handle,
-        headState,
-        iterationCount: pausedIteration.iterationCount,
-        loopState,
-        runId,
-      },
-      error
+    loopState.deadline?.throwIfExpired();
+    await host.failTrackedRunWithoutBranchAdvance(
+      handle,
+      runId,
+      headState.branchHeadHash
     );
+    return {
+      resolution: {
+        error: normalizeError(error),
+        fatality: "hard",
+        type: "fail",
+      },
+    };
   }
   const resumedMessages = toolBatch.results.map((result) => ({
     parts: [result],
@@ -471,7 +473,7 @@ export const resumePausedToolExecution = async (
     resolution,
     response: pausedIteration.response,
     runId,
-    throwIfInvalidated: loopState.throwIfInvalidated,
+    deadline: loopState.deadline,
     toolResults: finalizedProjection.toolResults,
     turnId: handle.turnId,
   });
@@ -513,11 +515,15 @@ export const resumePausedToolExecution = async (
     };
   }
 
-  if (checkpointedPause) {
+  if (resolution.type !== "continue_iteration") {
+    if (!checkpointedPause) {
+      loopState.deadline?.throwIfExpired();
+    }
     await host.resolveCheckpointedPausedRun(runId, handle.turnId, resolution);
-  }
-  if (resolution.type === "fail" && resolution.fatality === "soft") {
-    host.publishProjectedError(handle, resolution.error, false, loopState);
+
+    if (resolution.type === "fail" && resolution.fatality === "soft") {
+      host.publishProjectedError(handle, resolution.error, false, loopState);
+    }
   }
 
   return {

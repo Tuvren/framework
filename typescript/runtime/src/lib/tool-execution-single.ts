@@ -227,8 +227,7 @@ const runAroundToolHandlers = async (
   toolStartState: ToolStartState,
   startBarrier: ToolStartBarrier
 ): Promise<RawSingleToolOutcome> => {
-  environment.throwIfInvalidated?.();
-  environment.signal?.throwIfAborted();
+  environment.throwIfExpired?.();
   if (index >= handlers.length) {
     const timeoutController = new AbortController();
     const startPromise = emitToolStartIfNeeded(
@@ -357,9 +356,7 @@ const runAroundToolHandlers = async (
       startBarrier
     );
   } catch (error: unknown) {
-    if (environment.signal?.aborted && error === environment.signal.reason) {
-      throw error;
-    }
+    environment.throwIfExpired?.();
     if (error instanceof ToolPauseSignalError) {
       throw new ToolPauseSignalError(error.approval, [
         ...nestedUpdates,
@@ -532,10 +529,7 @@ export const executeSingleTool = async (
       );
     } catch (error: unknown) {
       try {
-        environment.throwIfInvalidated?.();
-        if (!startState.emitted) {
-          environment.signal?.throwIfAborted();
-        }
+        environment.throwIfExpired?.();
       } catch (abort: unknown) {
         await settleToolStartIfNeeded(startState, startBarrier);
         throw abort;

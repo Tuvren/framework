@@ -27,8 +27,10 @@ import type { RunnerExecutionContext } from "@tuvren/core/runner";
 import type { ApprovalResponse } from "@tuvren/core/tools";
 
 import type { PayloadCodecBinding } from "./payload-codec-seam.js";
-import { isBoundExceededError } from "./runtime-core-bounds.js";
-import type { ResolvedExecutionBounds } from "./runtime-core-bounds.js";
+import type {
+  ResolvedExecutionBounds,
+  TurnDeadline,
+} from "./runtime-core-bounds.js";
 import {
   executeRuntimeIterationPhaseFacade,
   runRuntimeExecutionLoopFacade,
@@ -138,7 +140,7 @@ type IterationPhaseResult =
     };
 
 interface RuntimeCoreExecutionControllerDependencies {
-  armWallClockBound: (handle: RuntimeExecutionHandle) => () => void;
+  armWallClockBound: (handle: RuntimeExecutionHandle) => TurnDeadline;
   boundsDeadlineMs: (handle: RuntimeExecutionHandle) => number;
   carryBoundsTurnState: (
     previousHandle: RuntimeExecutionHandle,
@@ -326,6 +328,12 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
             manifest
           );
         },
+        failActiveRunIfNeeded: async (activeHandle) => {
+          await failRuntimeCoreActiveRunIfNeeded(
+            this.hosts.status,
+            activeHandle
+          );
+        },
         finishResumedExecutionStart: async (...args) =>
           await finishRuntimeCoreResumedExecutionStart(this.hosts, ...args),
         handleExecutionFailure: async (...args) => {
@@ -384,27 +392,8 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
               ),
             request
           ),
-        runExecutionLoop: async (activeHandle, schemaId, loopState) => {
-          try {
-            return await this.runExecutionLoop(
-              activeHandle,
-              schemaId,
-              loopState
-            );
-          } catch (error: unknown) {
-            if (
-              error !== activeHandle.abortSignal.reason ||
-              !isBoundExceededError(error)
-            ) {
-              throw error;
-            }
-            await failRuntimeCoreActiveRunIfNeeded(
-              this.hosts.status,
-              activeHandle
-            );
-            return { resolution: { error, fatality: "hard", type: "fail" } };
-          }
-        },
+        runExecutionLoop: async (...args) =>
+          await this.runExecutionLoop(...args),
         stopRunLeaseLoop: (activeHandle) => {
           stopRuntimeCoreRunLeaseLoop(this.hosts.liveness, activeHandle);
         },
@@ -556,10 +545,11 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
           ),
         executeRunner: async (...args) => {
           const startMs = this.now();
-          loopState.throwIfInvalidated?.();
+          loopState.deadline?.throwIfExpired();
 
           try {
             const result = await executeRuntimeCoreRunnerCall(...args);
+            loopState.deadline?.throwIfExpired();
             this.dependencies.telemetry.span({
               handle,
               kind: "model_call",

@@ -430,13 +430,13 @@ describe("framework execution bounds (KRT-BD006)", () => {
   });
 
   test("the real wall-clock timer aborts in-flight work and ignores its late completion", async () => {
-    // No mock clock: a small real maxWallClockMs lets the out-of-band abort
-    // timer fire while the runner is awaiting its cooperative cancellation
-    // signal (standing in for in-flight model/tool work).
+    // Count real elapsed time from runner entry, excluding kernel setup.
+    let enteredAt: number | undefined;
     let lateCompletion = false;
     let cleanups = 0;
     const hangingRunner = {
       async execute(context) {
+        enteredAt = Date.now();
         await waitForAbort(context.signal);
         // The interrupted work completes only AFTER the bounded abort. Its
         // end_turn must be ignored and cannot reopen the failed turn.
@@ -447,12 +447,10 @@ describe("framework execution bounds (KRT-BD006)", () => {
         };
       },
       id: "hanging",
-      resume: fromSynchronousVariadicAwaited(() => {
-        throw new Error("resume was not expected");
-      }),
     } satisfies RuntimeRunner;
     const { runtime } = createBoundsRuntime({
       bounds: { maxWallClockMs: 25 },
+      now: () => (enteredAt === undefined ? 0 : Date.now() - enteredAt),
       runner: hangingRunner,
     });
     const thread = await runtime.createThread({});
@@ -481,6 +479,10 @@ describe("framework execution bounds (KRT-BD006)", () => {
     // ignored: the turn is the bounds failure, not a completed turn.
     expect(lateCompletion).toBe(true);
     expect(result.status).toBe("failed");
+    const { messages } = await runtime.readBranchMessages({
+      branchId: thread.branchId,
+    });
+    expect(messages).not.toContainEqual(assistantText("late completion"));
   });
 
   test.each([
@@ -614,6 +616,7 @@ describe("framework execution bounds (KRT-BD006)", () => {
     "expired throwing tool",
     "expired throwing tool with transient close failure",
     "expired retryable tool",
+    "expired while sanitizing",
     "expired afterIteration",
     "in-budget terminal afterIteration",
     "just inside budget",
@@ -656,9 +659,6 @@ describe("framework execution bounds (KRT-BD006)", () => {
         };
       }),
       id: "bounds-approval",
-      resume: fromSynchronousVariadicAwaited(() => {
-        throw new Error("resume was not expected");
-      }),
     } satisfies RuntimeRunner;
 
     const capture = createTelemetryCapture();
@@ -717,10 +717,7 @@ describe("framework execution bounds (KRT-BD006)", () => {
                       resumedHandle.cancel();
                     }
                   }
-                  if (
-                    scenario === "expired in aroundTool" ||
-                    scenario === "cancelled and expired in aroundTool"
-                  ) {
+                  if (scenario.endsWith("expired in aroundTool")) {
                     clockValue = 1000;
                   }
                   if (cancelled) {
@@ -735,6 +732,12 @@ describe("framework execution bounds (KRT-BD006)", () => {
           },
         ],
         name: AGENT,
+        sanitizeToolResult(result) {
+          if (scenario === "expired while sanitizing") {
+            clockValue = 1001;
+          }
+          return result;
+        },
         tools: [
           {
             description: "High-risk dangerous tool",
@@ -784,13 +787,14 @@ describe("framework execution bounds (KRT-BD006)", () => {
       (message) => "role" in message && message.role === "tool"
     );
     if (cancelled) {
-      expect(invocations).toBe(0);
-      expect(toolMessages).toEqual([]);
-      expect(
-        events.some(
-          (event) => event.type === "tool.start" || event.type === "tool.result"
-        )
-      ).toBe(false);
+      const inBudget = scenario === "cancelled in aroundTool";
+      expect(invocations).toBe(inBudget ? 1 : 0);
+      expect(toolMessages).toHaveLength(invocations);
+      for (const type of ["tool.start", "tool.result"]) {
+        expect(events.filter((event) => event.type === type)).toHaveLength(
+          invocations
+        );
+      }
       expect(events.filter((event) => event.type === "error")).toMatchObject([
         { error: { code: "runtime_execution_cancelled" }, fatal: true },
       ]);
@@ -809,24 +813,18 @@ describe("framework execution bounds (KRT-BD006)", () => {
         expect(result).toMatchObject({ status: "completed" });
       }
       expect(toolMessages).toHaveLength(1);
+      const output = { deleted: true };
       expect(toolMessages).toMatchObject([
-        {
-          parts: [
-            {
-              callId: "risk-1",
-              output: { deleted: true },
-              type: "tool_result",
-            },
-          ],
-        },
+        { parts: [{ callId: "risk-1", output, type: "tool_result" }] },
       ]);
       return;
     }
 
-    expect(invocations).toBe(throwing ? 1 : 0);
+    const started = throwing || scenario === "expired while sanitizing";
+    expect(invocations).toBe(started ? 1 : 0);
     expect(runnerCalls).toBe(1);
     expect(toolMessages).toEqual([]);
-    expect(events.some((event) => event.type === "tool.start")).toBe(throwing);
+    expect(events.some((event) => event.type === "tool.start")).toBe(started);
     expect(events.some((event) => event.type === "tool.result")).toBe(false);
     expect(
       events.some(

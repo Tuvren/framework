@@ -37,6 +37,12 @@ import type {
   ExecutionBounds,
 } from "@tuvren/core/execution";
 
+/** Separate from the handle signal: only expiry interrupts startup. */
+export interface TurnDeadline {
+  signal: AbortSignal;
+  throwIfExpired: () => void;
+}
+
 /** Fully-resolved bounds with every field present (defaults applied). */
 export interface ResolvedExecutionBounds {
   maxConcurrentToolCalls: number;

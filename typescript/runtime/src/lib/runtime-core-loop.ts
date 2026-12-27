@@ -33,7 +33,10 @@ import { createContextManifest } from "./context-manifest.js";
 import { runBeforeIterationHooks } from "./extension-runtime.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import { createBoundExceededError } from "./runtime-core-bounds.js";
-import type { ResolvedExecutionBounds } from "./runtime-core-bounds.js";
+import type {
+  ResolvedExecutionBounds,
+  TurnDeadline,
+} from "./runtime-core-bounds.js";
 import type {
   ExecutedIterationResult,
   IterationPhaseResult,
@@ -100,8 +103,7 @@ export interface LoopState {
   interruptedIterationPlan?: InterruptedIterationRecoveryPlan;
   /** Cached rate limiter for the active agent's server execution class. (AX003) */
   serverExecutionRateLimiter?: ServerRateLimiter;
-  /** Reject progress on lease loss or turn expiry, not user cancellation. */
-  throwIfInvalidated?: () => void;
+  deadline?: TurnDeadline;
 }
 
 /**
@@ -348,7 +350,7 @@ const prepareIterationState = async (
     manifest: headState.manifest,
     messages: recoveredIterationMessages(headState, loopState),
     runId: host.createId(),
-    throwIfInvalidated: loopState.throwIfInvalidated,
+    deadline: loopState.deadline,
     turnId: handle.turnId,
   });
   loopState.carriedStateUpdates.push(...beforeIteration.updates);
@@ -392,7 +394,7 @@ const prepareIterationState = async (
     markRecoveredHistoryCommitted(loopState);
     headState = await host.loadHeadState(handle.request.branchId);
     headState = includeRecoveredIterationHistory(headState, loopState);
-    loopState.throwIfInvalidated?.();
+    loopState.deadline?.throwIfExpired();
   }
 
   const policyPlan = loopState.activeConfig.contextPolicy?.evaluate(
@@ -550,10 +552,13 @@ export const runExecutionLoop = async (
     // runner's loop policy. The wall-clock deadline is also enforced by an
     // out-of-band abort timer; this boundary check is the deterministic backstop.
     if (now() >= host.boundsDeadlineMs(handle)) {
-      return boundsFailLoopOutcome(
-        "maxWallClockMs",
-        bounds.maxWallClockMs,
-        bounds.maxWallClockMs
+      return (
+        createCancelledLoopOutcome(handle) ??
+        boundsFailLoopOutcome(
+          "maxWallClockMs",
+          bounds.maxWallClockMs,
+          bounds.maxWallClockMs
+        )
       );
     }
 

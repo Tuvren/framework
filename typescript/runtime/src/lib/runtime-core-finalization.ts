@@ -273,16 +273,7 @@ export const handleExecutionFailure = async (
     type: "fail",
   };
 
-  try {
-    await failActiveRunIfNeeded(handle);
-  } catch (closeError: unknown) {
-    host.publishProjectedError(
-      handle,
-      normalizeError(closeError),
-      false,
-      loopState
-    );
-  }
+  await failActiveRunIfNeeded(handle);
 
   if (finalizationFailure !== undefined) {
     projectFinalizationFailure(host, handle, loopState, finalizationFailure);
@@ -298,6 +289,9 @@ export const handleExecutionFailure = async (
         loopState
       );
     } catch (finalizeError: unknown) {
+      if (boundsError !== undefined) {
+        await failActiveRunIfNeeded(handle);
+      }
       handle.replaceStatus({
         activeAgent: loopState.activeConfig.name,
         iterationCount: handle.status().iterationCount,
@@ -365,6 +359,9 @@ export const completeExecution = async (
   loopState: LoopState,
   enteredIterationLoop: boolean
 ): Promise<void> => {
+  // Terminal hooks must not be entered again if they themselves expire.
+  const { deadline } = loopState;
+  loopState.deadline = undefined;
   if (enteredIterationLoop) {
     const headState = await host.loadHeadState(handle.request.branchId);
     const afterTurn = await runAfterTurnHooks({
@@ -376,10 +373,11 @@ export const completeExecution = async (
       manifest: headState.manifest,
       messages: headState.messages,
       runId: host.createId(),
-      throwIfInvalidated:
-        resolution.type === "fail" && isBoundExceededError(resolution.error)
+      deadline:
+        deadline?.signal.aborted ||
+        (resolution.type === "fail" && isBoundExceededError(resolution.error))
           ? undefined
-          : loopState.throwIfInvalidated,
+          : deadline,
       turnId: handle.turnId,
     });
 

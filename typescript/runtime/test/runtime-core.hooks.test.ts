@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import type { TuvrenExtension } from "@tuvren/core/extensions";
 import type {
@@ -296,7 +296,9 @@ describe("framework-runtime-core", () => {
   );
 
   test.each([
+    "cancel before next",
     "cancel after next",
+    "cancel and throw after next",
     "expire after next",
     "cancel during tool with transient close failure",
     "expire during tool with transient close failure",
@@ -305,7 +307,9 @@ describe("framework-runtime-core", () => {
     const harness = createFakeKernelHarness();
     const cancelled = scenario.startsWith("cancel");
     const transient = scenario.endsWith("close failure");
-    const completed = scenario === "cancel after next";
+    const observerThrows = scenario === "cancel and throw after next";
+    let runnerSignal: AbortSignal | undefined;
+    let checkpoints = 0;
     const failedCloses: string[] = [];
     const { complete } = harness.kernel.run;
     harness.kernel.run.complete = async (runId, status, eventHash) => {
@@ -321,8 +325,9 @@ describe("framework-runtime-core", () => {
     let invocations = 0;
     let cleanups = 0;
     const runner = {
-      execute: fromSynchronousVariadicAwaited(() =>
-        invocations === 0
+      execute: fromSynchronousVariadicAwaited((context) => {
+        runnerSignal = context.signal;
+        return invocations === 0
           ? {
               messages: [
                 assistantToolCalls([
@@ -333,8 +338,8 @@ describe("framework-runtime-core", () => {
               resolution: { type: "continue_iteration" as const },
               toolExecutionMode: "sequential" as const,
             }
-          : { resolution: { reason: "done", type: "end_turn" as const } }
-      ),
+          : { resolution: { reason: "done", type: "end_turn" as const } };
+      }),
       id: "probe",
     } satisfies RuntimeRunner;
     const runtime = createTuvrenRuntime({
@@ -358,13 +363,22 @@ describe("framework-runtime-core", () => {
       config: {
         extensions: [
           {
+            afterIteration() {
+              checkpoints += 1;
+            },
             afterTurn() {
               cleanups += 1;
             },
-            aroundTool: scenario.endsWith("after next")
+            aroundTool: scenario.endsWith("next")
               ? async (_context, next) => {
+                  if (scenario === "cancel before next") {
+                    stop();
+                  }
                   const result = await next();
                   stop();
+                  if (observerThrows && invocations === 1) {
+                    runnerSignal?.throwIfAborted();
+                  }
                   return result;
                 }
               : undefined,
@@ -391,21 +405,34 @@ describe("framework-runtime-core", () => {
       },
     });
     const events = await collectEvents(handle.events());
-    expect(invocations).toBe(1);
+    expect(invocations).toBe(cancelled ? 2 : 1);
     expect(events.filter((event) => event.type === "tool.start")).toHaveLength(
-      1
+      invocations
     );
+    expect(checkpoints).toBe(cancelled && !transient ? 1 : 0);
     expect(
       events.filter(
         (event) => event.type === "error" || event.type === "turn.end"
       )
     ).toMatchObject([
+      ...(observerThrows
+        ? [
+            {
+              error: { code: "runtime_execution_cancelled" },
+              fatal: false,
+              type: "error",
+            },
+          ]
+        : []),
       {
-        error: {
-          code: cancelled
-            ? "runtime_execution_cancelled"
-            : "execution_bound_exceeded",
-        },
+        error:
+          cancelled && transient
+            ? { message: "transient close failure" }
+            : {
+                code: cancelled
+                  ? "runtime_execution_cancelled"
+                  : "execution_bound_exceeded",
+              },
         fatal: true,
         type: "error",
       },
@@ -426,27 +453,23 @@ describe("framework-runtime-core", () => {
         error: { code: "execution_bound_exceeded" },
       });
     }
-    if (scenario.endsWith("after next")) {
+    if (scenario.endsWith("next")) {
       const { messages } = await runtime.readBranchMessages({ branchId });
       const results = messages.filter(
         (message) => "role" in message && message.role === "tool"
       );
       expect(
         events.filter((event) => event.type === "tool.result")
-      ).toHaveLength(completed ? 1 : 0);
+      ).toHaveLength(cancelled ? 2 : 0);
       expect(results).toMatchObject(
-        completed
-          ? [
-              {
-                parts: [
-                  { callId: "first", output: "done", type: "tool_result" },
-                ],
-              },
-            ]
+        cancelled
+          ? ["first", "second"].map((callId) => ({
+              parts: [{ callId, output: "done", type: "tool_result" }],
+            }))
           : []
       );
     }
-    expect(cleanups).toBe(1);
+    expect(cleanups).toBe(cancelled && transient ? 0 : 1);
     expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
       state: "failed",
     });
@@ -455,6 +478,122 @@ describe("framework-runtime-core", () => {
       config: { name: "primary" },
     });
     expect(await next.awaitResult()).toMatchObject({ status: "completed" });
+  });
+
+  test("a pending beforeTurn cannot hold the deadline open or publish late", async () => {
+    let clock = 0;
+    const release = Promise.withResolvers<void>();
+    const returned = Promise.withResolvers<void>();
+    const { kernel } = createFakeKernelHarness();
+    const runtime = createTuvrenRuntime({
+      bounds: { maxWallClockMs: 1 },
+      defaultRunnerId: "unused",
+      kernel,
+      now: () => clock,
+      runnerRegistry: createRunnerRegistry([
+        {
+          id: "unused",
+          execute: fromSynchronousVariadicAwaited(() => {
+            throw new Error("unexpected runner");
+          }),
+        },
+      ]),
+    });
+    const { branchId, threadId } = await runtime.createThread({});
+    const custom: string[] = [];
+    const handle = runtime.executeTurn({
+      branchId,
+      config: {
+        name: "primary",
+        extensions: [
+          {
+            name: "pending",
+            async beforeTurn({ emit }) {
+              clock = 1;
+              await release.promise;
+              emit({ name: "late", data: {} });
+              returned.resolve();
+            },
+          },
+        ],
+      },
+      signal: textSignal("probe"),
+      threadId,
+    });
+    const events = collectEvents(handle.events());
+    try {
+      expect(await handle.awaitResult()).toMatchObject({
+        status: "failed",
+        error: { code: "execution_bound_exceeded" },
+      });
+    } finally {
+      release.resolve();
+    }
+    await returned.promise;
+    for (const event of await events) {
+      if (event.type === "custom") {
+        custom.push(event.name);
+      }
+    }
+    expect(custom).toEqual([]);
+  });
+
+  test("a late deadline timer cannot replace a hard failure during status persistence", async () => {
+    const { kernel } = createFakeKernelHarness();
+    let clock = 0;
+    const timer = spyOn(globalThis, "setTimeout");
+    const { beginStep } = kernel.run;
+    let fired = false;
+    kernel.run.beginStep = async (...args) => {
+      if (args[1] === "finalize_turn_status") {
+        clock = 12_345;
+        const scheduled = timer.mock.calls.find((call) => call[1] === 12_345);
+        if (scheduled && typeof scheduled[0] === "function") {
+          scheduled[0]();
+          fired = true;
+        }
+      }
+      return await beginStep(...args);
+    };
+    try {
+      const runtime = createTuvrenRuntime({
+        bounds: { maxWallClockMs: 12_345 },
+        defaultRunnerId: "probe",
+        kernel,
+        now: () => clock,
+        runnerRegistry: createRunnerRegistry([
+          {
+            id: "probe",
+            execute: fromSynchronousVariadicAwaited(() => ({
+              resolution: {
+                type: "fail" as const,
+                fatality: "hard" as const,
+                error: new Error("runner boom"),
+              },
+            })),
+          },
+        ]),
+      });
+      const { branchId, threadId } = await runtime.createThread({});
+      const handle = runtime.executeTurn({
+        branchId,
+        config: { name: "primary" },
+        signal: textSignal("probe"),
+        threadId,
+      });
+      const events = await collectEvents(handle.events());
+      expect(fired).toBe(true);
+      expect(events.slice(-2)).toMatchObject([
+        { type: "error", fatal: true, error: { message: "runner boom" } },
+        { type: "turn.end", status: "failed" },
+      ]);
+      expect(await handle.awaitResult()).toMatchObject({
+        status: "failed",
+        error: { message: "runner boom" },
+      });
+    } finally {
+      timer.mockRestore();
+    }
   });
 
   test("persists beforeTurn state updates on terminal short-circuits", async () => {
