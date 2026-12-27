@@ -177,6 +177,10 @@ const captureRejection = async (promise: Promise<unknown>) => {
   throw new Error("Expected bridge rejection");
 };
 
+const allowNative = { openai: { allowedTools: { toolNames: ["mcp.lookup"] } } };
+const allowMediated = { openai: { allowedTools: { toolNames: ["lookup"] } } };
+const noStore = { openai: { store: false } };
+
 const requiredServer = (label: string) => ({
   mode: "required",
   tools: [{ server_label: label, type: "mcp" }],
@@ -455,6 +459,16 @@ for (const mode of ["generate", "stream"] as const) {
       { type: "tool", toolName: "inspect" },
       requiredServer("inspect"),
     ],
+    [
+      "unmatched string",
+      "mcp.mcp.lookup",
+      { name: "mcp.mcp.lookup", type: "function" },
+    ],
+    [
+      "unmatched object",
+      { type: "tool", toolName: "mcp.mcp.lookup" },
+      { name: "mcp.mcp.lookup", type: "function" },
+    ],
     ["control: client", "mcp.lookup", { name: "mcp.lookup", type: "function" }],
     ["control: native", "search", { type: "web_search" }],
   ] as const) {
@@ -517,6 +531,66 @@ for (const mode of ["generate", "stream"] as const) {
         );
       }
       expect(requests[0]).toHaveProperty("tool_choice", expected);
+    });
+  }
+
+  for (const [
+    layer,
+    defaultProviderOptions,
+    providerContinuity,
+    providerOptions,
+  ] of [
+    ["default", allowNative, {}, noStore],
+    ["continuity", allowMediated, allowNative, noStore],
+    ["prompt", allowMediated, allowMediated, allowNative],
+  ] as const) {
+    test(`Responses MCP ${mode} keeps a removed native name unmatched in the ${layer} allow-list`, async () => {
+      const { model, requests } = offlineResponses([answer]);
+      const bridge = createAiSdkProviderBridge({
+        defaultProviderOptions,
+        model,
+      });
+      const overrides = {
+        providerContinuity,
+        config: { settings: { providerOptions } },
+      };
+      await using instance = await createTuvren({
+        backend: createMemoryBackend(),
+        runner: createReActRunner({ providerCallMode: mode }),
+      });
+      const { runtime } = instance;
+      const { branchId, threadId } = await runtime.createThread({});
+      const turn = async (providerNativeTools: typeof nativeTools) => {
+        const handle = runtime.executeTurn({
+          branchId,
+          config: {
+            model: {
+              id: bridge.id,
+              generate: async (prompt) =>
+                await bridge.generate({ ...prompt, ...overrides }),
+              stream: (prompt) => bridge.stream({ ...prompt, ...overrides }),
+            },
+            name: "primary",
+            providerMediatedTools: [declaration],
+            providerNativeTools,
+          },
+          signal: { parts: [{ text: "Choose", type: "text" }] },
+          threadId,
+        });
+        const events = await Array.fromAsync(handle.events());
+        expect(events.find((event) => event.type === "turn.end")?.status).toBe(
+          "completed"
+        );
+      };
+      await turn(nativeTools.slice(0, 1));
+      await turn([]);
+      expect(requests).toHaveLength(2);
+      expect(requests[0]).toHaveProperty("tool_choice.tools", [
+        { type: "web_search" },
+      ]);
+      expect(requests[1]).toHaveProperty("tool_choice.tools", [
+        { name: "mcp.lookup", type: "function" },
+      ]);
     });
   }
 

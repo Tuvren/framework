@@ -604,7 +604,10 @@ const restrictMcpAllowedTools = (name: string, allowedTools: unknown) => {
  *
  * @throws {Error} When a config's `mediationType` is not `"mcp"`.
  */
-export const mapProviderMediatedToolConfigs = (prompt: TuvrenPrompt) => {
+export const mapProviderMediatedToolConfigs = (
+  prompt: TuvrenPrompt,
+  selectionNames: readonly string[]
+) => {
   const configs = prompt.providerMediatedTools ?? [];
   const aliases = new Map<string, string>();
   const tools: LanguageModelV3ProviderTool[] = [];
@@ -613,9 +616,10 @@ export const mapProviderMediatedToolConfigs = (prompt: TuvrenPrompt) => {
   }
 
   // Responses rewrites even historical function names matching a provider alias.
-  const reserved = new Set(
-    buildDeclaredProviderToolNames(prompt.providerNativeTools, configs)
-  );
+  const reserved = new Set([
+    ...buildDeclaredProviderToolNames(prompt.providerNativeTools, configs),
+    ...selectionNames,
+  ]);
   for (const tool of prompt.tools ?? []) {
     reserved.add(tool.name);
   }

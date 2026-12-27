@@ -259,6 +259,29 @@ for (const [scenario, parts] of [
   });
 }
 
+for (const [scenario, parts, expected] of [
+  ["provider result", providerOnly, ["provider_tool_result"]],
+  [
+    "partial document",
+    [{ ...document, delta: '{"ok":' }],
+    ["structured_delta"],
+  ],
+  [
+    "partial tool input",
+    [start, partial],
+    ["tool_call_start", "tool_call_args_delta"],
+  ],
+] as const) {
+  test(`EOF preserves a provider error after ${scenario}`, async () => {
+    const error = { type: "overloaded_error", message: "Try later" };
+    const chunks = await collectAsyncIterable(
+      streamCalls([...parts, { type: "error", error }])
+    );
+    expect(chunks.map((chunk) => chunk.type)).toEqual([...expected, "error"]);
+    expect(chunks.at(-1)).toEqual({ type: "error", error });
+  });
+}
+
 test("control: EOF accepts completed client calls, completed documents and unstructured provider results", async () => {
   const client = await collectAsyncIterable(streamCalls([call]));
   expect(client.at(-1)).toMatchObject({ type: "tool_call_done", input });

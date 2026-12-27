@@ -508,7 +508,11 @@ const normalizeToolChoice = (
  * client function tools (`prompt.tools`), provider-native declarations
  * (AY002), and provider-mediated MCP configs (AY004), in that order.
  */
-const buildAllTools = (prompt: TuvrenPrompt) => {
+const buildAllTools = (
+  prompt: TuvrenPrompt,
+  toolChoice: LanguageModelV3CallOptions["toolChoice"],
+  providerOptions: SharedV3ProviderOptions | undefined
+) => {
   const functionTools =
     prompt.tools !== undefined && prompt.tools.length > 0
       ? prompt.tools.map(mapToolDefinition)
@@ -518,8 +522,24 @@ const buildAllTools = (prompt: TuvrenPrompt) => {
     prompt.providerNativeTools.length > 0
       ? mapProviderNativeToolDeclarations(prompt.providerNativeTools)
       : [];
-  const { aliases, tools } = mapProviderMediatedToolConfigs(prompt);
-  return { aliases, allTools: [...functionTools, ...nativeTools, ...tools] };
+  const allowed = providerOptions?.openai?.allowedTools;
+  const selectionNames =
+    isPlainObject(allowed) && Array.isArray(allowed.toolNames)
+      ? allowed.toolNames.filter(
+          (name): name is string => typeof name === "string"
+        )
+      : [];
+  if (toolChoice?.type === "tool") {
+    selectionNames.push(toolChoice.toolName);
+  }
+  const { aliases, tools } = mapProviderMediatedToolConfigs(
+    prompt,
+    selectionNames
+  );
+  return {
+    allTools: [...functionTools, ...nativeTools, ...tools],
+    ...mapMediatedToolChoice(aliases, toolChoice, providerOptions),
+  };
 };
 
 /**
@@ -614,9 +634,8 @@ const createCallOptions = (
     ),
     settings.providerOptions
   );
-  const { aliases, allTools } = buildAllTools(input.prompt);
-  const { providerOptions, toolChoice } = mapMediatedToolChoice(
-    aliases,
+  const { allTools, providerOptions, toolChoice } = buildAllTools(
+    input.prompt,
     normalizeToolChoice(settings.toolChoice),
     mergedOptions
   );

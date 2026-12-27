@@ -62,6 +62,7 @@ type AiSdkStreamResult = Awaited<ReturnType<LanguageModelV3["doStream"]>>;
  * {@link createStreamMappingState}; never share it across calls.
  */
 export interface StreamMappingState {
+  errorEmitted: boolean;
   model: LanguageModelV3;
   /** Lookup for provider-native/mediated declared tool names; undefined = none declared. */
   providerToolClassLookup?: ProviderToolClassLookup;
@@ -124,6 +125,7 @@ export const createStreamMappingState = (input: {
   responseFormat?: StructuredOutputRequest;
   streamResult: AiSdkStreamResult;
 }): StreamMappingState => ({
+  errorEmitted: false,
   model: input.model,
   ...(input.providerToolClassLookup === undefined
     ? {}
@@ -790,9 +792,11 @@ export const closeStreamMapping = (
   state: StreamMappingState,
   aborted: boolean
 ): ProviderStreamChunk[] => {
-  ensureToolCallsCompleted(state);
-  if (!aborted) {
-    ensureStructuredStreamCompleted(state);
+  if (!state.errorEmitted) {
+    ensureToolCallsCompleted(state);
+    if (!aborted) {
+      ensureStructuredStreamCompleted(state);
+    }
   }
   return state.reasoning.close();
 };
@@ -950,6 +954,7 @@ const handleTerminalStreamPart = (
   }
 
   if (part.type === "error") {
+    state.errorEmitted = true;
     return [{ error: part.error, type: "error" }];
   }
 
