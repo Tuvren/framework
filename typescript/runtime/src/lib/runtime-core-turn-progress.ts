@@ -108,8 +108,8 @@ export const completeIterationRun = async (
   let turnNodeHash: HashString | undefined;
 
   if (resolution.type === "fail" && resolution.fatality === "hard") {
-    const close = () =>
-      host.completeTrackedRun(handle, runId, "failed", {
+    const close = async () =>
+      await host.completeTrackedRun(handle, runId, "failed", {
         fatality: resolution.fatality,
         message: resolution.error.message,
         turnId: handle.turnId,
@@ -124,6 +124,8 @@ export const completeIterationRun = async (
       ) {
         throw error;
       }
+      // Consume the failure-cleanup attempt here, not again in failActiveRunIfNeeded.
+      handle.takeActiveRunId();
       ({ turnNodeHash } = await close());
     }
   } else {

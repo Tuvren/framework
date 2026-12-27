@@ -37,6 +37,7 @@ import { assertApprovalRequest } from "@tuvren/core/tools";
 import { buildToolAttribution } from "./capability-attribution.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import { deriveIdempotencyKey } from "./idempotency-identity.js";
+import { getBoundExceededDetails } from "./runtime-core-bounds.js";
 import { cloneSnapshotPreservingFunctions } from "./runtime-core-shared.js";
 import type {
   ExecutableToolCall,
@@ -82,13 +83,9 @@ export const normalizeError = (error: unknown): Error =>
  * Wraps a {@link ToolBatchEnvironment} with a fence composed from the
  * environment's own signal and a batch-level abort signal.
  *
- * Once the fence aborts, `publishEvent`, `publishCustom`, and
- * `reportSoftError` become silent no-ops, and `stageResult` throws the abort
- * reason both before and after the underlying staging call — the
- * commit-under-valid-authority gate of ADR-0052 / KRT-BG004: a result produced
- * after execution authority is lost (lease loss, cancellation, wall-clock
- * deadline, or sibling batch failure) is never committed to durable history
- * under the dead owner.
+ * An abort fences publication and staging (ADR-0052 / KRT-BG004). A turn
+ * deadline stops new writes, but a successful write already admitted before
+ * expiry must still contribute its hash and `tool.result` to the batch.
  *
  * @param batchSignal - Signal aborted when any sibling call in the parallel
  *   batch fails (see `executeConcurrentToolCalls`).
@@ -103,6 +100,10 @@ export const createBatchScopedEnvironment = (
     environment.signal === undefined
       ? batchSignal
       : AbortSignal.any([environment.signal, batchSignal]);
+  const canFinishStagedResult = () =>
+    !batchSignal.aborted &&
+    getBoundExceededDetails(environment.signal?.reason)?.bound ===
+      "maxWallClockMs";
   const throwIfAborted = () => {
     if (!fenceSignal.aborted) {
       return;
@@ -121,7 +122,10 @@ export const createBatchScopedEnvironment = (
       environment.publishCustom(event);
     },
     publishEvent(event) {
-      if (fenceSignal.aborted) {
+      if (
+        fenceSignal.aborted &&
+        !(event.type === "tool.result" && canFinishStagedResult())
+      ) {
         return;
       }
 
@@ -143,7 +147,9 @@ export const createBatchScopedEnvironment = (
       // committed to history under the dead owner. (KRT-BG004)
       throwIfAborted();
       const hash = await environment.stageResult(result, orderIndex, updates);
-      throwIfAborted();
+      if (!canFinishStagedResult()) {
+        throwIfAborted();
+      }
       return hash;
     },
   };

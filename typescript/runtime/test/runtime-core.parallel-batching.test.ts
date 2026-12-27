@@ -16,6 +16,8 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type { TuvrenStreamEvent } from "@tuvren/core/events";
+import type { AfterIterationContext } from "@tuvren/core/extensions";
 import type {
   RunnerExecutionResult,
   RuntimeRunner,
@@ -35,6 +37,7 @@ import {
   collectToolResultTimeline,
   delay,
   extractToolMessages,
+  readBranchContextManifest,
   readQueryInput,
   textSignal,
   toOptionalRecord,
@@ -682,6 +685,160 @@ describe("framework-runtime-core", () => {
       "tool.result:call-slow-preflight",
     ]);
   });
+
+  test.each([
+    ["fresh parallel", "parallel", false, false],
+    ["resumed parallel", "parallel", true, false],
+    ["fresh sequential", "sequential", false, false],
+    ["parallel with a finished sibling", "parallel", false, true],
+  ] as const)(
+    "expiry while sanitizing preserves staged results: %s",
+    async (_scenario, toolExecutionMode, approval, hasFinishedSibling) => {
+      let clock = 0;
+      const gate: PromiseWithResolvers<void> = Promise.withResolvers();
+      const calls = assistantToolCalls([
+        { callId: "a", input: {}, name: "work" },
+        { callId: "b", input: {}, name: "work" },
+        ...(hasFinishedSibling
+          ? [{ callId: "c", input: {}, name: "work" }]
+          : []),
+      ]);
+      const harness = createFakeKernelHarness();
+      const runtime = createTuvrenRuntime({
+        bounds: { maxWallClockMs: 1000 },
+        defaultRunnerId: "batch",
+        kernel: harness.kernel,
+        now: () => clock,
+        runnerRegistry: createRunnerRegistry([
+          {
+            id: "batch",
+            execute: fromSynchronousVariadicAwaited(({ messages }) =>
+              messages.length === 1
+                ? {
+                    messages: [calls],
+                    resolution: { type: "continue_iteration" as const },
+                    toolExecutionMode,
+                  }
+                : {
+                    messages: [],
+                    resolution: { reason: "done", type: "end_turn" as const },
+                  }
+            ),
+          },
+        ]),
+      });
+      const { branchId, threadId } = await runtime.createThread({});
+      const hooks: AfterIterationContext[] = [];
+      const handle = runtime.executeTurn({
+        branchId,
+        config: {
+          extensions: [
+            {
+              name: "observe",
+              afterIteration(context) {
+                if (context.resolution.type !== "pause") {
+                  hooks.push(context);
+                }
+              },
+            },
+          ],
+          maxParallelToolCalls: 3,
+          name: "agent",
+          sanitizeToolResult(result) {
+            if (result.callId === (hasFinishedSibling ? "c" : "b")) {
+              clock = 1001;
+            }
+            return { ...result, output: `sanitized ${result.callId}` };
+          },
+          tools: [
+            {
+              approval,
+              description: "work",
+              async execute(_input, { callId }) {
+                if (hasFinishedSibling && callId !== "a") {
+                  await gate.promise;
+                }
+                return callId;
+              },
+              inputSchema: { type: "object" },
+              name: "work",
+            },
+          ],
+        },
+        signal: textSignal("start"),
+        threadId,
+      });
+      let active = handle;
+      if (approval) {
+        await collectEvents(handle.events());
+        expect(handle.status().phase).toBe("paused");
+        active = handle.resolveApproval({
+          decisions: [
+            { callId: "a", type: "approve" },
+            { callId: "b", type: "approve" },
+          ],
+        });
+      }
+      const events: TuvrenStreamEvent[] = [];
+      for await (const event of active.events()) {
+        events.push(event);
+        if (event.type === "tool.result" && event.callId === "a") {
+          gate.resolve();
+        }
+      }
+      expect(await active.awaitResult()).toMatchObject({
+        error: {
+          code: "execution_bound_exceeded",
+          details: { bound: "maxWallClockMs" },
+        },
+        status: "failed",
+      });
+      const expected = (hasFinishedSibling ? ["a", "b"] : ["a"]).map(
+        (callId) => ({
+          callId,
+          name: "work",
+          output: `sanitized ${callId}`,
+        })
+      );
+      const toolResults = expected.map((result) => ({
+        ...result,
+        type: "tool_result" as const,
+      }));
+      const checkHistory = async (messageCount: number) => {
+        const { messages } = await runtime.readBranchMessages({ branchId });
+        expect(messages).toHaveLength(messageCount);
+        expect(
+          extractToolMessages(messages).flatMap(({ parts }) => parts)
+        ).toEqual(toolResults);
+        const manifest = await readBranchContextManifest(
+          harness.kernel,
+          branchId
+        );
+        expect(manifest).toMatchObject({
+          byRole: { tool: expected.length },
+          messageCount: messages.length,
+          toolResults: {
+            byName: { work: expected.length },
+            total: expected.length,
+          },
+        });
+        return { manifest, messages };
+      };
+      const history = await checkHistory(2 + expected.length);
+      expect(
+        events.filter((event) => event.type === "tool.result")
+      ).toMatchObject(expected);
+      expect(hooks).toMatchObject([{ ...history, toolResults }]);
+      const next = runtime.executeTurn({
+        branchId,
+        config: { name: "agent" },
+        signal: textSignal("again"),
+        threadId,
+      });
+      expect(await next.awaitResult()).toMatchObject({ status: "completed" });
+      await checkHistory(3 + expected.length);
+    }
+  );
 
   test("incrementally stages completed tool results before slower siblings finish", async () => {
     const harness = createFakeKernelHarness();
