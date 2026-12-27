@@ -247,9 +247,20 @@ describe("orchestration-runtime approval", () => {
 const startApprovalTurn = async (target: "root" | "child") => {
   const harness = createFakeKernelHarness();
   let executeCalls = 0;
+  const requested = Promise.withResolvers<boolean>();
   const framework = createTuvrenRuntime({
     defaultRunnerId: "fake",
     kernel: harness.kernel,
+    telemetry: {
+      event(event) {
+        if (event.kind === "approval.requested") {
+          requested.resolve(true);
+        }
+      },
+      span() {
+        // Only the approval event gates the test.
+      },
+    },
     runnerRegistry: createRunnerRegistry([
       createStaticRunner((context) => {
         if (context.config.name === "parent") {
@@ -310,7 +321,13 @@ const startApprovalTurn = async (target: "root" | "child") => {
     target === "child"
       ? root.spawn({ agent: "primary", signal: textSignal("Pause child") })
       : root;
-  return { calls: () => executeCalls, handle, parentEvents };
+  return {
+    calls: () => executeCalls,
+    handle,
+    parentEvents,
+    requested: requested.promise,
+    root,
+  };
 };
 
 const approve = (handle: OrchestrationHandle) =>
@@ -327,6 +344,116 @@ const capturePausedTurn = async (target: "root" | "child") => {
 
 describe("orchestration-runtime approval generations", () => {
   for (const target of ["root", "child"] as const) {
+    test(`forwards the full ${target} pause before replacement events on status-first approval`, async () => {
+      const { handle, parentEvents, requested } =
+        await startApprovalTurn(target);
+      const paused = startEventCapture(handle.events());
+      const subtree = startEventCapture(handle.allEvents());
+      const resumeOnRequest = async () => {
+        await requested;
+        const status = handle.status();
+        expect(status.phase).toBe("paused");
+        const resumed = approve(handle);
+        const live = await collectEvents(resumed.events());
+        await Promise.all([paused.done, subtree.done, parentEvents]);
+        expect(handle.status()).toEqual(status);
+        expect(paused.events.slice(-2)).toMatchObject([
+          { type: "approval.requested" },
+          { type: "turn.end", status: "paused" },
+        ]);
+        expect(live[0]?.type).toBe("turn.start");
+        expect(live.at(-1)).toMatchObject({
+          type: "turn.end",
+          status: "completed",
+        });
+        expect(subtree.events).toEqual([...paused.events, ...live]);
+        expect(
+          subtree.events.filter((event) => event.type === "approval.requested")
+        ).toHaveLength(1);
+        expect(
+          subtree.events.filter((event) => event.type === "turn.end")
+        ).toHaveLength(2);
+      };
+      expect(await settleWithin(resumeOnRequest(), 1000)).not.toBe(
+        TIMEOUT_TOKEN
+      );
+    });
+
+    test(`starts a new ${target} subtree stream at the replacement while the old self stream is unread`, async () => {
+      const { handle, requested, parentEvents } =
+        await startApprovalTurn(target);
+      const iterator = handle.events()[Symbol.asyncIterator]();
+      const first = iterator.next();
+      const stale = handle.allEvents()[Symbol.asyncIterator]();
+      const resumeOnRequest = async () => {
+        await requested;
+        const resumed = approve(handle);
+        const events = collectEvents(resumed.allEvents());
+        expect(settleWithin(stale.next(), 100)).rejects.toMatchObject({
+          code: "invalid_orchestration_handle",
+        });
+        const subtree = await events;
+        expect(subtree[0]?.type).toBe("turn.start");
+        expect(subtree.at(-1)).toMatchObject({
+          type: "turn.end",
+          status: "completed",
+        });
+        expect(await first).toMatchObject({ value: { type: "turn.start" } });
+        const remaining = await collectEvents({
+          [Symbol.asyncIterator]: () => iterator,
+        });
+        expect(remaining.slice(-2)).toMatchObject([
+          { type: "approval.requested" },
+          { type: "turn.end", status: "paused" },
+        ]);
+        await parentEvents;
+      };
+      expect(await settleWithin(resumeOnRequest(), 1000)).not.toBe(
+        TIMEOUT_TOKEN
+      );
+    });
+
+    for (const observer of ["observed", "unobserved"] as const) {
+      test(`isolates paused ${target} result observers when abandoning an ${observer} replacement`, async () => {
+        const { handle, parentEvents } = await startApprovalTurn(target);
+        const pause = async () => {
+          for await (const event of handle.allEvents()) {
+            if (event.type === "turn.end" && event.status === "paused") {
+              break;
+            }
+          }
+        };
+        expect(await settleWithin(pause(), 1000)).not.toBe(TIMEOUT_TOKEN);
+        expect(await settleWithin(collectEvents(handle.events()), 100)).toEqual(
+          []
+        );
+        const original = handle.awaitResult();
+        const resumed = approve(handle);
+        const iterator = resumed.events()[Symbol.asyncIterator]();
+        expect(await settleWithin(iterator.next(), 1000)).toMatchObject({
+          value: { type: "turn.start" },
+        });
+        const current =
+          observer === "observed" ? resumed.awaitResult() : undefined;
+        expect(
+          await settleWithin(Promise.resolve(iterator.return?.()), 100)
+        ).toMatchObject({ done: true });
+        if (current === undefined) {
+          expect(
+            settleWithin(resumed.awaitResult(), 1000)
+          ).rejects.toMatchObject({ code: "execution_cancelled" });
+        } else {
+          expect(await settleWithin(current, 1000)).toMatchObject({
+            status: "completed",
+          });
+        }
+        expect(await settleWithin(original, 100)).toBe(TIMEOUT_TOKEN);
+        expect(
+          await settleWithin(Promise.resolve(parentEvents), 1000)
+        ).not.toBe(TIMEOUT_TOKEN);
+      });
+    }
+
     test(`closes late paused ${target} events() without settling or following the replacement`, async () => {
       const { calls, handle, parentEvents, subtree } =
         await capturePausedTurn(target);
@@ -341,7 +468,8 @@ describe("orchestration-runtime approval generations", () => {
       expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
         code: "event_stream_already_consumed",
       });
-      expect(await settleWithin(handle.awaitResult(), 100)).toBe(TIMEOUT_TOKEN);
+      const original = handle.awaitResult();
+      expect(await settleWithin(original, 100)).toBe(TIMEOUT_TOKEN);
       expect(calls()).toBe(1);
 
       const pauseLength = subtree.events.length;
@@ -363,6 +491,7 @@ describe("orchestration-runtime approval generations", () => {
         status: "completed",
       });
       expect(handle.status()).toEqual(pausedStatus);
+      expect(await settleWithin(original, 100)).toBe(TIMEOUT_TOKEN);
       expect(calls()).toBe(2);
     });
 
@@ -428,6 +557,42 @@ describe("orchestration-runtime approval generations", () => {
       });
     });
   }
+
+  test("a parent awaiting its paused child still observes the replacement after stream abandonment", async () => {
+    const { handle, parentEvents, root } = await startApprovalTurn("child");
+    const paused = await settleWithin(collectEvents(handle.events()), 1000);
+    if (paused === TIMEOUT_TOKEN) {
+      throw new Error("child did not pause");
+    }
+    const workerId = paused[0]?.source?.workerId;
+    if (workerId === undefined) {
+      throw new Error("missing child attribution");
+    }
+    expect(await settleWithin(Promise.resolve(parentEvents), 1000)).not.toBe(
+      TIMEOUT_TOKEN
+    );
+    const parentResult = root.awaitResult();
+    const original = handle.awaitResult();
+    expect(await settleWithin(parentResult, 100)).toBe(TIMEOUT_TOKEN);
+    const resumed = approve(handle);
+    const iterator = resumed.events()[Symbol.asyncIterator]();
+    expect(await settleWithin(iterator.next(), 1000)).toMatchObject({
+      value: { type: "turn.start" },
+    });
+    expect(
+      await settleWithin(Promise.resolve(iterator.return?.()), 100)
+    ).toMatchObject({ done: true });
+    expect(await settleWithin(parentResult, 1000)).toMatchObject({
+      status: "completed",
+      childResults: {
+        [workerId]: {
+          status: "completed",
+          finalAssistantMessage: { parts: [{ text: "Approved." }] },
+        },
+      },
+    });
+    expect(await settleWithin(original, 100)).toBe(TIMEOUT_TOKEN);
+  });
 
   test("rejects spawning while paused and closes late events() on the replacement", async () => {
     const { calls, handle } = await startApprovalTurn("root");

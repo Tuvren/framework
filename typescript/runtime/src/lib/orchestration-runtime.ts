@@ -97,7 +97,9 @@ class OrchestrationHandleImpl implements OrchestrationHandle {
 
   allEvents(): AsyncIterable<TuvrenStreamEvent> {
     this.assertActive("allEvents");
-    return this.node.allEvents();
+    return this.node.allEvents(() => {
+      this.assertActive("allEvents");
+    });
   }
 
   /**
@@ -108,7 +110,7 @@ class OrchestrationHandleImpl implements OrchestrationHandle {
    */
   async awaitResult(): Promise<OrchestrationResult> {
     this.assertActive("awaitResult");
-    const ownResult = await this.node.awaitResult();
+    const ownResult = await this.node.awaitResult("handle");
     const childResults = await this.collectChildResults();
 
     if (ownResult.status === "completed") {
@@ -210,7 +212,7 @@ class OrchestrationHandleImpl implements OrchestrationHandle {
         let result: ExecutionResult;
 
         try {
-          result = await node.awaitResult();
+          result = await node.awaitResult("node");
         } catch (error: unknown) {
           result = {
             error:

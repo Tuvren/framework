@@ -91,22 +91,40 @@ export interface OrchestrationRuntimeNodeHost {
   createId: () => string;
 }
 
+const createResultObservers = () => ({
+  count: 0,
+  settled: createDeferred<ExecutionBinding | undefined>(),
+});
+
 interface BindingGeneration {
+  activeEventStreams: number;
+  forwarded: ReturnType<typeof createDeferred<boolean>>;
+  results: ReturnType<typeof createResultObservers>;
   selfEventsClaimed: boolean;
   selfEventsEnded: boolean;
   selfEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>;
+  subtreeEventsClaimed: boolean;
+  subtreeEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>;
   watching: boolean;
 }
 
-const createBindingGeneration = (): BindingGeneration => ({
+const createBindingGeneration = (
+  subtreeEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>
+): BindingGeneration => ({
+  activeEventStreams: 0,
+  forwarded: createDeferred<boolean>(),
+  results: createResultObservers(),
   selfEventsClaimed: false,
   selfEventsEnded: false,
+  subtreeEventsClaimed: subtreeEventsQueue !== undefined,
+  subtreeEventsQueue,
   watching: false,
 });
 
 const closeSelfEvents = (generation: BindingGeneration): void => {
   generation.selfEventsEnded = true;
   generation.selfEventsQueue?.close();
+  generation.forwarded.resolve(true);
 };
 
 /**
@@ -119,8 +137,6 @@ const closeSelfEvents = (generation: BindingGeneration): void => {
  * generations, child tracking, and cancellation of unobserved execution.
  */
 export class OrchestrationNode {
-  private activeEventStreams = 0;
-  private activeResultAwaiters = 0;
   private activeSubtreeStreams = 0;
   private readonly childForwarders = new Map<
     OrchestrationNode,
@@ -135,7 +151,7 @@ export class OrchestrationNode {
   private lastErrorProjection?: TuvrenErrorProjection;
   private readonly now: () => EpochMs;
   private readonly pendingSteering: InputSignal[] = [];
-  private readonly resultState = createDeferred<boolean>();
+  private readonly nodeResults = createResultObservers();
   private readonly runtime: OrchestrationRuntimeNodeHost;
   private selfPhase: ExecutionStatus["phase"] = "running";
   private selfResultResolved = false;
@@ -143,8 +159,6 @@ export class OrchestrationNode {
   private readonly subtreeEventSubscribers = new Set<
     AsyncEventQueue<TuvrenStreamEvent>
   >();
-  private subtreeEventsClaimed = false;
-  private subtreeEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>;
   private subtreeSettled = false;
   private readonly workerId?: string;
   private readonly localAgent: string;
@@ -190,21 +204,25 @@ export class OrchestrationNode {
    * @throws {TuvrenRuntimeError} With code `event_stream_already_consumed` when
    *   claimed twice within one binding generation.
    */
-  allEvents(): AsyncIterable<TuvrenStreamEvent> {
+  allEvents(assertActive: () => void): AsyncIterable<TuvrenStreamEvent> {
+    const generation = this.bindingGeneration;
     return createSingleConsumerLazyStream({
       alreadyConsumedCode: "event_stream_already_consumed",
       alreadyConsumedMessage:
         "allEvents() can only be consumed once for an orchestration handle",
-      isClaimed: () => this.subtreeEventsClaimed,
+      isClaimed: () => {
+        assertActive();
+        return generation.subtreeEventsClaimed;
+      },
       onClaim: () => {
-        this.subtreeEventsClaimed = true;
+        generation.subtreeEventsClaimed = true;
       },
       onClose: async () => {
-        this.subtreeEventsQueue = undefined;
+        this.bindingGeneration.subtreeEventsQueue = undefined;
         await this.closeSubtreeConsumer();
       },
       onStart: (queue) => {
-        this.subtreeEventsQueue = queue;
+        generation.subtreeEventsQueue = queue;
         this.startSubtreeConsumer(queue);
       },
     });
@@ -217,13 +235,13 @@ export class OrchestrationNode {
   }
 
   /**
-   * Awaits this node's terminal execution result. Requires execution to have
-   * started (`orchestration_parent_not_started` otherwise). When
+   * Only parent aggregation follows a node through approval replacements.
+   * Host observers await the terminal result of their own generation. When
    * initialization failed before a binding existed, resolves to a synthetic
    * failed result carrying the projected initialization error instead of
    * rejecting.
    */
-  async awaitResult(): Promise<ExecutionResult> {
+  async awaitResult(scope: "handle" | "node"): Promise<ExecutionResult> {
     if (!this.startedExecution) {
       throw new TuvrenRuntimeError(
         "awaitResult() requires the orchestration handle to start execution first",
@@ -234,13 +252,15 @@ export class OrchestrationNode {
     }
 
     this.ensureWatchingCurrentBinding();
-    this.activeResultAwaiters += 1;
+    const observers =
+      scope === "node" ? this.nodeResults : this.bindingGeneration.results;
+    observers.count += 1;
 
     try {
-      await this.resultState.promise;
+      const binding = await observers.settled.promise;
 
-      if (this.currentBinding !== undefined) {
-        return await this.currentBinding.handle.awaitResult();
+      if (binding !== undefined) {
+        return await binding.handle.awaitResult();
       }
 
       // Initialization failed — no binding was ever established.
@@ -251,7 +271,7 @@ export class OrchestrationNode {
         status: "failed",
       };
     } finally {
-      this.activeResultAwaiters -= 1;
+      observers.count -= 1;
       this.maybeCancelUnobservedExecution();
     }
   }
@@ -312,14 +332,14 @@ export class OrchestrationNode {
       },
       onClose: () => {
         generation.selfEventsQueue = undefined;
-        this.activeEventStreams -= 1;
+        generation.activeEventStreams -= 1;
         if (generation === this.bindingGeneration) {
           this.maybeCancelUnobservedExecution();
         }
       },
       onStart: (queue) => {
         generation.selfEventsQueue = queue;
-        this.activeEventStreams += 1;
+        generation.activeEventStreams += 1;
         if (generation.selfEventsEnded) {
           queue.close();
           return;
@@ -421,15 +441,16 @@ export class OrchestrationNode {
       ...binding,
       handle: resumedHandle,
     };
-    this.currentBinding = nextBinding;
-    this.currentBindingPromise = Promise.resolve(nextBinding);
-    this.selfPhase = "running";
     const previous = this.bindingGeneration;
-    this.bindingGeneration = createBindingGeneration();
-    closeSelfEvents(previous);
-    if (this.subtreeEventsQueue === undefined) {
-      this.subtreeEventsClaimed = false;
-    }
+    this.currentBinding = nextBinding;
+    this.currentBindingPromise =
+      previous.watching && !previous.selfEventsEnded
+        ? previous.forwarded.promise.then(() => nextBinding)
+        : Promise.resolve(nextBinding);
+    this.selfPhase = "running";
+    this.bindingGeneration = createBindingGeneration(
+      previous.subtreeEventsQueue
+    );
     this.ensureWatchingCurrentBinding();
     return this;
   }
@@ -595,7 +616,7 @@ export class OrchestrationNode {
     }
 
     if (phase === "completed") {
-      this.settleResultSuccess();
+      this.settleResult();
       this.maybeCloseSubtree();
       return;
     }
@@ -643,9 +664,10 @@ export class OrchestrationNode {
     if (
       !this.startedExecution ||
       currentPhase !== "running" ||
-      this.activeEventStreams > 0 ||
+      this.bindingGeneration.activeEventStreams > 0 ||
       this.activeSubtreeStreams > 0 ||
-      this.activeResultAwaiters > 0
+      this.bindingGeneration.results.count > 0 ||
+      this.nodeResults.count > 0
     ) {
       return;
     }
@@ -681,15 +703,17 @@ export class OrchestrationNode {
     return await this.currentBindingPromise;
   }
 
-  private settleResultFailure(error: Error): void {
+  private settleResult(error?: Error): void {
     if (this.selfResultResolved) {
       return;
     }
 
     this.selfResultResolved = true;
-    const projection = projectError(error);
-    this.lastErrorProjection = projection;
-    this.resultState.resolve(true);
+    if (error !== undefined) {
+      this.lastErrorProjection = projectError(error);
+    }
+    this.nodeResults.settled.resolve(this.currentBinding);
+    this.bindingGeneration.results.settled.resolve(this.currentBinding);
   }
 
   private settleResultFailureFromProjection(): void {
@@ -697,18 +721,7 @@ export class OrchestrationNode {
       this.lastErrorProjection ??
       projectError(new Error("orchestration execution failed"));
 
-    this.settleResultFailure(
-      Object.assign(new Error(projection.message), projection)
-    );
-  }
-
-  private settleResultSuccess(): void {
-    if (this.selfResultResolved) {
-      return;
-    }
-
-    this.selfResultResolved = true;
-    this.resultState.resolve(true);
+    this.settleResult(Object.assign(new Error(projection.message), projection));
   }
 
   private async observeChildSettlement(
@@ -774,15 +787,18 @@ export class OrchestrationNode {
   }
 
   private closeSubtreeEventStreams(): void {
-    this.subtreeEventsQueue?.close();
+    this.bindingGeneration.subtreeEventsQueue?.close();
 
     for (const subscriber of this.subtreeEventSubscribers) {
       subscriber.close();
     }
   }
 
-  private publishSubtreeEvent(event: TuvrenStreamEvent): void {
-    this.subtreeEventsQueue?.push(cloneValue(event));
+  private publishSubtreeEvent(
+    event: TuvrenStreamEvent,
+    generation = this.bindingGeneration
+  ): void {
+    generation.subtreeEventsQueue?.push(cloneValue(event));
 
     for (const subscriber of this.subtreeEventSubscribers) {
       subscriber.push(cloneValue(event));
@@ -860,9 +876,8 @@ export class OrchestrationNode {
   /**
    * The per-generation watcher: awaits the binding, mirrors every handle
    * event into the self stream and the subtree fan-out (with attribution),
-   * then settles the node from the handle's terminal phase. A generation
-   * bump (approval resume) makes a superseded watcher return silently; a
-   * watch failure publishes a fatal error event and settles the node failed.
+   * then settles the node only if still current. A superseded watcher owns
+   * its remaining events through the paused turn.end, never the replacement.
    */
   private async watchCurrentBinding(
     generation: BindingGeneration,
@@ -886,25 +901,20 @@ export class OrchestrationNode {
       }
       this.pendingSteering.length = 0;
 
-      const nextEvent = await firstEventPromise;
-      const completedCurrentGeneration = await this.forwardBindingEvents(
+      await this.forwardBindingEvents(
         generation,
         binding,
         eventIterator,
-        nextEvent
+        await firstEventPromise
       );
 
-      if (
-        !completedCurrentGeneration ||
-        generation !== this.bindingGeneration
-      ) {
-        return;
-      }
-
       closeSelfEvents(generation);
-      this.finalizeCurrentBinding(binding);
+      if (generation === this.bindingGeneration) {
+        this.finalizeCurrentBinding(binding);
+      }
     } catch (error: unknown) {
       if (generation !== this.bindingGeneration) {
+        closeSelfEvents(generation);
         return;
       }
 
@@ -929,7 +939,7 @@ export class OrchestrationNode {
       this.publishSubtreeEvent(event);
       closeSelfEvents(generation);
       this.selfPhase = "failed";
-      this.settleResultFailure(normalizedError);
+      this.settleResult(normalizedError);
       this.maybeCloseSubtree();
     }
   }
@@ -939,31 +949,28 @@ export class OrchestrationNode {
     binding: ExecutionBinding,
     eventIterator: AsyncIterator<TuvrenStreamEvent>,
     nextEvent: IteratorResult<TuvrenStreamEvent>
-  ): Promise<boolean> {
+  ): Promise<void> {
     const completion = Promise.withResolvers<boolean>();
     const forwardNext = async (
       currentEvent: IteratorResult<TuvrenStreamEvent>
     ): Promise<void> => {
       try {
-        if (currentEvent.done === true) {
+        if (currentEvent.done === true || generation.selfEventsEnded) {
           completion.resolve(true);
           return;
         }
 
-        if (generation !== this.bindingGeneration) {
-          await eventIterator.return?.();
-          completion.resolve(false);
-          return;
-        }
-
         const event = currentEvent.value;
-        if (event.type === "error") {
+        if (event.type === "error" && generation === this.bindingGeneration) {
           this.lastErrorProjection = event.error;
         }
 
         const decoratedEvent = OrchestrationNode.decorateEvent(event, binding);
         generation.selfEventsQueue?.push(cloneValue(decoratedEvent));
-        this.publishSubtreeEvent(decoratedEvent);
+        this.publishSubtreeEvent(decoratedEvent, generation);
+        if (event.type === "turn.end" && event.status === "paused") {
+          closeSelfEvents(generation);
+        }
         const followingEvent = await eventIterator.next();
         detachPromise(forwardNext(followingEvent));
       } catch (error: unknown) {
@@ -972,10 +979,10 @@ export class OrchestrationNode {
     };
 
     detachPromise(forwardNext(nextEvent));
-    return await completion.promise;
+    await completion.promise;
   }
 
   private async waitUntilSettled(): Promise<void> {
-    await this.resultState.promise;
+    await this.nodeResults.settled.promise;
   }
 }
