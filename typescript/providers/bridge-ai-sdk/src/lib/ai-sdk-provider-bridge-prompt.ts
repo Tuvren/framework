@@ -20,6 +20,9 @@ import type {
   LanguageModelV3Prompt,
   LanguageModelV3ProviderTool,
   LanguageModelV3StreamPart,
+  LanguageModelV3ToolCallPart,
+  LanguageModelV3ToolResult,
+  LanguageModelV3ToolResultPart,
 } from "@ai-sdk/provider";
 import type {
   ProviderMediatedToolConfig,
@@ -446,18 +449,78 @@ const mapAssistantParts = (
   return propagatedParts.map((part) => mapAssistantPart(activeProvider, part));
 };
 
+const mapProviderObservation = (
+  part: Extract<TuvrenPromptPart, { type: "tool_result" }>,
+  toolCallId: string
+):
+  | [LanguageModelV3ToolResultPart]
+  | [LanguageModelV3ToolCallPart, LanguageModelV3ToolResultPart] => {
+  const result = { ...mapToolResultPart(part), toolCallId };
+  const mcp = readMcpResultIdentity(part.output);
+  if (
+    part.providerMetadata?.executionClass !== "provider-mediated" ||
+    mcp?.name !== part.name ||
+    mcp.serverLabel !== part.name ||
+    typeof mcp.arguments !== "string"
+  ) {
+    return [result];
+  }
+  const toolName = `mcp.${part.name}`;
+  let input: unknown;
+  try {
+    input = JSON.parse(mcp.arguments);
+  } catch {
+    return [{ ...result, toolName }];
+  }
+  return [
+    { input, providerExecuted: true, toolCallId, toolName, type: "tool-call" },
+    { ...result, toolName },
+  ];
+};
+
+const mapToolMessage = (
+  message: Extract<TuvrenMessage, { role: "tool" }>,
+  requiresOriginalCall: ReadonlySet<string>
+): LanguageModelV3Prompt => {
+  const messages: LanguageModelV3Prompt = [];
+  for (const part of message.parts) {
+    const previous = messages.at(-1);
+    const metadata = part.providerMetadata;
+    if (metadata?.owner !== "provider") {
+      const result = mapToolResultPart(part);
+      if (previous?.role === "tool") {
+        previous.content.push(result);
+      } else {
+        messages.push({ content: [result], role: "tool" });
+      }
+      continue;
+    }
+    const { providerCallId } = metadata;
+    if (typeof providerCallId !== "string" || !providerCallId) {
+      continue;
+    }
+    const content = mapProviderObservation(part, providerCallId);
+    if (requiresOriginalCall.has(content[0].toolName)) {
+      continue;
+    }
+    if (previous?.role === "assistant") {
+      previous.content.push(...content);
+    } else {
+      messages.push({ content, role: "assistant" });
+    }
+  }
+  return messages;
+};
+
 /**
- * Maps one Tuvren message to its AI SDK equivalent by role: `system` content
- * passes through verbatim, `user`/`tool` parts map part-by-part, and
- * `assistant` parts route through {@link mapAssistantParts} for replay
- * handling.
+ * Maps a non-tool Tuvren message to its AI SDK equivalent by role.
  *
  * @throws {TuvrenProviderError} With code `unsupported_ai_sdk_prompt_part` for
  *   an unrecognized message role.
  */
 const mapPromptMessage = (
   activeProvider: string,
-  message: TuvrenMessage
+  message: Exclude<TuvrenMessage, { role: "tool" }>
 ): LanguageModelV3Message => {
   switch (message.role) {
     case "system": {
@@ -476,12 +539,6 @@ const mapPromptMessage = (
       return {
         content: mapAssistantParts(activeProvider, message.parts),
         role: "assistant",
-      };
-    }
-    case "tool": {
-      return {
-        content: message.parts.map((part) => mapToolResultPart(part)),
-        role: "tool",
       };
     }
     default: {
@@ -504,9 +561,27 @@ const mapPromptMessage = (
  */
 export const mapPromptMessages = (
   activeProvider: string,
-  messages: TuvrenPrompt["messages"]
-): LanguageModelV3Prompt =>
-  messages.map((message) => mapPromptMessage(activeProvider, message));
+  prompt: TuvrenPrompt,
+  store: boolean
+): LanguageModelV3Prompt => {
+  // Responses serializes these as standalone outputs, but the original calls aren't staged.
+  const requiresOriginalCall = new Set<string>();
+  if (activeProvider === "openai.responses") {
+    for (const tool of prompt.providerNativeTools ?? []) {
+      if (
+        tool.id === "openai.shell" ||
+        (!store && tool.id === "openai.tool_search")
+      ) {
+        requiresOriginalCall.add(tool.name);
+      }
+    }
+  }
+  return prompt.messages.flatMap((message) =>
+    message.role === "tool"
+      ? mapToolMessage(message, requiresOriginalCall)
+      : mapPromptMessage(activeProvider, message)
+  );
+};
 
 /**
  * Maps a `TuvrenToolDefinition` (KrakenFrameworkSpecification §8.1) to an AI
@@ -552,7 +627,7 @@ export const mapProviderNativeToolDeclarations = (
 
 /**
  * Maps provider-mediated MCP configs to the OpenAI `openai.mcp` provider
- * tool (AY004). The SDK converts serverLabel and serverUrl to wire keys.
+ * tool (AY004). The declaration owns the endpoint, label and allow-list.
  *
  * @throws {Error} When a config's `mediationType` is not `"mcp"`.
  */
@@ -565,11 +640,17 @@ export const mapProviderMediatedToolConfigs = (
         `Unsupported mediationType ${JSON.stringify(config.mediationType)}: only "mcp" is supported`
       );
     }
+    const options = { ...config.providerOptions };
+    delete options.connectorId;
+    delete options.serverUrl;
     return {
       args: {
-        ...config.providerOptions,
+        ...options,
+        allowedTools: [config.name],
         serverLabel: config.name,
-        serverUrl: config.endpoint,
+        ...(URL.canParse(config.endpoint)
+          ? { serverUrl: config.endpoint }
+          : { connectorId: config.endpoint }),
       },
       id: "openai.mcp",
       name: config.name,
@@ -609,8 +690,32 @@ export type ProviderToolClassLookup = (
 
 const readMcpResultIdentity = (result: unknown) =>
   isPlainObject(result) && result.type === "call" && "serverLabel" in result
-    ? { name: result.name, serverLabel: result.serverLabel }
+    ? result
     : undefined;
+
+export const providerToolResultError = (
+  part: LanguageModelV3ToolResult,
+  executionClass: ProviderToolIdentity["executionClass"]
+): boolean | undefined =>
+  executionClass === "provider-mediated" &&
+  isPlainObject(part.result) &&
+  part.result.error !== undefined &&
+  part.result.error !== null
+    ? true
+    : part.isError;
+
+const matchesExactResult = (
+  part: LanguageModelV3ToolResult,
+  exact: ProviderToolIdentity | undefined
+): boolean => {
+  const result = readMcpResultIdentity(part.result);
+  return (
+    result === undefined ||
+    (!part.toolName.startsWith("mcp.") &&
+      (exact?.executionClass !== "provider-mediated" ||
+        (result.serverLabel === exact.name && result.name === exact.name)))
+  );
+};
 
 export const buildProviderToolClassLookup = (
   prompt: TuvrenPrompt
@@ -636,20 +741,17 @@ export const buildProviderToolClassLookup = (
   const dynamicCalls = new Map<string, string | null>();
   return (part): ProviderToolIdentity | undefined => {
     const name = dynamic.get(part.toolName);
-    if (name === undefined) {
-      const exact = declared.get(part.toolName);
+    const exact = declared.get(part.toolName);
+    if (
+      name === undefined ||
+      (exact?.executionClass === "provider-native" && part.dynamic !== true)
+    ) {
       if (part.type !== "tool-result") {
         return exact;
       }
-      if (dynamicCalls.has(part.toolCallId)) {
-        return undefined;
-      }
-      const result = readMcpResultIdentity(part.result);
       if (
-        result !== undefined &&
-        (part.toolName.startsWith("mcp.") ||
-          (exact?.executionClass === "provider-mediated" &&
-            result.serverLabel !== exact.name))
+        dynamicCalls.has(part.toolCallId) ||
+        !matchesExactResult(part, exact)
       ) {
         return undefined;
       }

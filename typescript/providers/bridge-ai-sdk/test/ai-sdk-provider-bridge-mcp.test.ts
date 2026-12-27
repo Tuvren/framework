@@ -89,6 +89,16 @@ for (const [reason, parts] of [
       },
     ],
   ],
+  [
+    "mismatched name on an exact-name result",
+    [
+      {
+        ...result,
+        toolName: declaration.name,
+        result: { ...result.result, name: "other" },
+      },
+    ],
+  ],
   ["wrong call ID", [call, { ...result, toolCallId: "other" }]],
   [
     "wrong result name",
@@ -124,6 +134,22 @@ test("a literal mcp-prefixed declaration cannot claim an undeclared Responses MC
   );
   expect(generateError).toMatchObject({ code: "unsupported_ai_sdk_content" });
   expect(streamError).toMatchObject({ code: "unsupported_ai_sdk_stream_part" });
+});
+
+test("control: a dynamic MCP alias cannot select a colliding native declaration", async () => {
+  const bridge = withParts(call, result);
+  const collision = {
+    ...prompt,
+    providerNativeTools: [{ id: "openai.web_search", name: call.toolName }],
+  };
+  expect(await captureRejection(bridge.generate(collision))).toMatchObject({
+    code: "unsupported_ai_sdk_content",
+  });
+  expect(
+    await captureRejection(Array.fromAsync(bridge.stream(collision)))
+  ).toMatchObject({
+    code: "unsupported_ai_sdk_content",
+  });
 });
 
 test("control: an ambiguous dynamic MCP name cannot select between endpoints", async () => {

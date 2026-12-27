@@ -658,7 +658,11 @@ const createCallOptions = (
           presencePenalty: settings.presencePenalty,
         }
       : {}),
-    prompt: mapPromptMessages(input.model.provider, input.prompt.messages),
+    prompt: mapPromptMessages(
+      input.model.provider,
+      input.prompt,
+      providerOptions?.openai?.store !== false
+    ),
     ...(providerOptions === undefined
       ? {}
       : {

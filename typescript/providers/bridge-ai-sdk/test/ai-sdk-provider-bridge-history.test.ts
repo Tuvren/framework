@@ -25,6 +25,126 @@ import {
 } from "./ai-sdk-provider-bridge-test-helpers.ts";
 
 describe("provider-bridge-ai-sdk history replay", () => {
+  test("replays durable provider results as assistant observations without converting client results", async () => {
+    let captured: LanguageModelV3CallOptions | undefined;
+    const bridge = createAiSdkProviderBridge({
+      model: createMockModel({
+        doGenerate(options) {
+          captured = options;
+          return createGenerateResult();
+        },
+        provider: "openai.responses",
+      }),
+    });
+    const output = {
+      arguments: '{"key":"missing"}',
+      error: "not found",
+      name: "lookup",
+      serverLabel: "lookup",
+      type: "call",
+    };
+    const client = {
+      callId: "client",
+      name: "lookup",
+      output: "local",
+      type: "tool_result",
+    } as const;
+    await bridge.generate({
+      messages: [
+        {
+          role: "assistant",
+          parts: [
+            {
+              type: "tool_call",
+              callId: client.callId,
+              name: client.name,
+              input: {},
+            },
+          ],
+        },
+        {
+          role: "tool",
+          parts: [
+            client,
+            {
+              callId: "framework-1",
+              isError: true,
+              name: "lookup",
+              output,
+              providerMetadata: {
+                executionClass: "provider-mediated",
+                owner: "provider",
+                providerCallId: "mcp-1",
+              },
+              type: "tool_result",
+            },
+            {
+              callId: "framework-2",
+              name: "search",
+              output: { results: [] },
+              providerMetadata: {
+                executionClass: "provider-native",
+                openai: { itemId: "item-2" },
+                owner: "provider",
+                providerCallId: "native-2",
+              },
+              type: "tool_result",
+            },
+          ],
+        },
+      ],
+    });
+    expect(captured?.prompt).toEqual([
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            input: {},
+            toolCallId: client.callId,
+            toolName: client.name,
+          },
+        ],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            output: { type: "text", value: client.output },
+            toolCallId: client.callId,
+            toolName: client.name,
+          },
+        ],
+      },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            providerExecuted: true,
+            input: { key: "missing" },
+            toolCallId: "mcp-1",
+            toolName: "mcp.lookup",
+          },
+          {
+            type: "tool-result",
+            output: { type: "error-json", value: output },
+            toolCallId: "mcp-1",
+            toolName: "mcp.lookup",
+          },
+          {
+            type: "tool-result",
+            output: { type: "json", value: { results: [] } },
+            providerOptions: { openai: { itemId: "item-2" } },
+            toolCallId: "native-2",
+            toolName: "search",
+          },
+        ],
+      },
+    ]);
+  });
+
   test("preserves generated text provider metadata on canonical text parts", async () => {
     const bridge = createAiSdkProviderBridge({
       model: createMockModel({

@@ -25,6 +25,7 @@ import type {
   TuvrenModelResponse,
 } from "@tuvren/provider-api";
 
+import { providerToolResultError } from "./ai-sdk-provider-bridge-prompt.js";
 import type {
   ProviderToolClassLookup,
   ProviderToolIdentity,
@@ -666,7 +667,7 @@ const mapProviderToolResultStreamPart = (
   const providerMetadata = sanitizeRecord(part.providerMetadata);
   const chunk: Extract<ProviderStreamChunk, { type: "provider_tool_result" }> =
     {
-      isError: part.isError,
+      isError: providerToolResultError(part, executionClass),
       name,
       providerCallId: part.toolCallId,
       providerMetadata: {

@@ -25,6 +25,7 @@ import type {
   TuvrenModelResponse,
 } from "@tuvren/provider-api";
 
+import { providerToolResultError } from "./ai-sdk-provider-bridge-prompt.js";
 import type {
   ProviderToolClassLookup,
   ProviderToolIdentity,
@@ -252,7 +253,9 @@ const mapProviderNativeGenerateResult = (
   return {
     callId,
     executionClass,
-    ...(contentPart.isError === true ? { isError: true } : {}),
+    ...(providerToolResultError(contentPart, executionClass) === true
+      ? { isError: true }
+      : {}),
     name,
     providerCallId: contentPart.toolCallId,
     ...(providerMetadata === undefined ? {} : { providerMetadata }),

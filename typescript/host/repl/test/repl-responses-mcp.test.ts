@@ -23,8 +23,42 @@ const items = ["first", "second"].map((key) => ({
   type: "mcp_call",
 }));
 
-const offlineResponses = (serverLabel: string = declaration.name) => {
-  const output = items.map((item) => ({ ...item, server_label: serverLabel }));
+const failed = {
+  arguments: JSON.stringify({ key: "missing" }),
+  error: { message: "not found", type: "tool_execution_error" },
+  id: "mcp_missing",
+  name: declaration.name,
+  server_label: declaration.name,
+  status: "failed",
+  type: "mcp_call",
+};
+const search = {
+  action: { query: "books", type: "search" },
+  id: "ws_books",
+  status: "completed",
+  type: "web_search_call",
+};
+
+const shell = { call_id: "shell_1", status: "completed" };
+const toolSearch = { call_id: null, execution: "server", status: "completed" };
+const nativeItems = [
+  search,
+  { ...shell, action: { commands: ["pwd"] }, id: "sh_1", type: "shell_call" },
+  { ...shell, id: "sh_2", output: [], type: "shell_call_output" },
+  { ...toolSearch, arguments: {}, id: "ts_1", type: "tool_search_call" },
+  { ...toolSearch, id: "ts_2", tools: [], type: "tool_search_output" },
+];
+const nativeTools = [
+  { id: "openai.web_search", name: "mcp.lookup" },
+  {
+    args: { environment: { type: "containerAuto" } },
+    id: "openai.shell",
+    name: "hosted",
+  },
+  { id: "openai.tool_search", name: "discover" },
+];
+
+const offlineResponses = (output: readonly unknown[] = items) => {
   const requests: unknown[] = [];
   const offlineFetch: typeof fetch = Object.assign(
     async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -45,11 +79,10 @@ const offlineResponses = (serverLabel: string = declaration.name) => {
         body.stream === true
       ) {
         const events = [
-          ...output.map((item, index) => ({
-            item,
-            output_index: index,
-            type: "response.output_item.done",
-          })),
+          ...output.flatMap((item, index) => [
+            { item, output_index: index, type: "response.output_item.added" },
+            { item, output_index: index, type: "response.output_item.done" },
+          ]),
           { response, type: "response.completed" },
         ];
         return new Response(
@@ -197,6 +230,7 @@ for (const mode of ["generate", "stream"] as const) {
       "tools",
       expect.arrayContaining([
         expect.objectContaining({
+          allowed_tools: [declaration.name],
           server_label: declaration.name,
           server_url: declaration.endpoint,
           type: "mcp",
@@ -269,8 +303,189 @@ for (const mode of ["generate", "stream"] as const) {
     }
   });
 
+  for (const endpoint of [declaration.endpoint, "connector_dropbox"]) {
+    test(`Responses MCP ${mode} restricts ${endpoint} to the admitted tool despite overrides`, async () => {
+      const { model, requests } = offlineResponses();
+      await using instance = await createTuvren({
+        backend: createMemoryBackend(),
+        runner: createReActRunner({ providerCallMode: mode }),
+      });
+      const { runtime } = instance;
+      const { branchId, threadId } = await runtime.createThread({});
+      const evaluated: string[] = [];
+      const handle = runtime.executeTurn({
+        branchId,
+        config: {
+          capabilityPolicyEngine: {
+            evaluateExposure: (surfaces) =>
+              surfaces.map(({ name }) => ({
+                exposed: true,
+                surfaceName: name,
+              })),
+            evaluateInvocation({ capabilityId, executionClass }) {
+              evaluated.push(capabilityId);
+              return {
+                admitted: capabilityId === declaration.name,
+                capabilityId,
+                executionClass,
+              };
+            },
+          },
+          model: createAiSdkProviderBridge({ model }),
+          name: "primary",
+          providerMediatedTools: [
+            {
+              ...declaration,
+              endpoint,
+              providerOptions: {
+                allowedTools: [declaration.name, "delete"],
+                connectorId: "connector_other",
+                serverLabel: "other",
+                serverUrl: "https://other.example.org",
+              },
+            },
+            { ...declaration, endpoint, name: "delete" },
+          ],
+        },
+        signal: { parts: [{ text: "Look up both keys", type: "text" }] },
+        threadId,
+      });
+      const events = await Array.fromAsync(handle.events());
+      expect(events.find((event) => event.type === "turn.end")?.status).toBe(
+        "completed"
+      );
+      expect(evaluated).toEqual([declaration.name, "delete"]);
+      expect(requests[0]).toHaveProperty("tools", [
+        {
+          allowed_tools: [declaration.name],
+          ...(endpoint === declaration.endpoint
+            ? { server_url: endpoint }
+            : { connector_id: endpoint }),
+          require_approval: "never",
+          server_label: declaration.name,
+          type: "mcp",
+        },
+      ]);
+    });
+  }
+
+  test(`Responses MCP ${mode} reports a failed call in history and public events without failing the turn`, async () => {
+    const { model } = offlineResponses([failed]);
+    await using instance = await createTuvren({
+      backend: createMemoryBackend(),
+      runner: createReActRunner({ providerCallMode: mode }),
+    });
+    const { runtime } = instance;
+    const { branchId, threadId } = await runtime.createThread({});
+    const handle = runtime.executeTurn({
+      branchId,
+      config: {
+        model: createAiSdkProviderBridge({ model }),
+        name: "primary",
+        providerMediatedTools: [declaration],
+      },
+      signal: { parts: [{ text: "Look up missing", type: "text" }] },
+      threadId,
+    });
+    const events = await Array.fromAsync(handle.events());
+    expect(events.find((event) => event.type === "turn.end")?.status).toBe(
+      "completed"
+    );
+    const { messages } = await runtime.readBranchMessages({ branchId });
+    const staged = messages.flatMap((message) =>
+      "role" in message && message.role === "tool" ? message.parts : []
+    );
+    const failure = {
+      callId: events.find((event) => event.type === "tool.start")?.callId,
+      isError: true,
+      name: declaration.name,
+      output: { error: failed.error },
+    };
+    expect(
+      events.filter((event) => event.type === "tool.result")
+    ).toMatchObject([failure]);
+    expect(staged).toMatchObject([
+      { ...failure, providerMetadata: { providerCallId: failed.id } },
+    ]);
+  });
+
+  for (const [scenario, output, store, replay, tools] of [
+    [
+      "success",
+      items,
+      true,
+      items.map(({ id }) => ({ id, type: "item_reference" })),
+    ],
+    ["failure", [failed], true, [{ id: failed.id, type: "item_reference" }]],
+    ["success without storage", items, false, []],
+    [
+      "native alias",
+      nativeItems,
+      true,
+      [
+        { id: search.id, type: "item_reference" },
+        { id: "ts_2", type: "item_reference" },
+      ],
+      nativeTools,
+    ],
+    ["native alias without storage", nativeItems, false, [search], nativeTools],
+  ] as const) {
+    test(`Responses MCP ${mode} reconstructs the next request after ${scenario}`, async () => {
+      await using instance = await createTuvren({
+        backend: createMemoryBackend(),
+        runner: createReActRunner({ providerCallMode: mode }),
+      });
+      const { runtime } = instance;
+      const { branchId, threadId } = await runtime.createThread({});
+      const turn = async (text: string, response: readonly unknown[]) => {
+        const { model, requests } = offlineResponses(response);
+        const handle = runtime.executeTurn({
+          branchId,
+          config: {
+            model: createAiSdkProviderBridge({
+              defaultProviderOptions: { openai: { store } },
+              model,
+            }),
+            name: "primary",
+            providerMediatedTools: [declaration],
+            providerNativeTools: tools,
+          },
+          signal: { parts: [{ text, type: "text" }] },
+          threadId,
+        });
+        const events = await Array.fromAsync(handle.events());
+        expect(events.find((event) => event.type === "turn.end")?.status).toBe(
+          "completed"
+        );
+        if (tools !== undefined && text === "First") {
+          expect(
+            events.filter((event) => event.type === "tool.result")
+          ).toMatchObject(
+            tools.map(({ name }) => ({
+              name,
+              attribution: {
+                executionClass: "provider-native",
+                owner: "provider",
+              },
+            }))
+          );
+        }
+        return requests[0];
+      };
+      await turn("First", output);
+      const next = await turn("Next", [{ ...output[0], id: "next_id" }]);
+      expect(next).toHaveProperty("input", [
+        { content: [{ text: "First", type: "input_text" }], role: "user" },
+        ...replay,
+        { content: [{ text: "Next", type: "input_text" }], role: "user" },
+      ]);
+    });
+  }
+
   test(`Responses MCP ${mode} rejects a mismatched server label`, async () => {
-    const { model, requests } = offlineResponses("other");
+    const { model, requests } = offlineResponses(
+      items.map((item) => ({ ...item, server_label: "other" }))
+    );
     const bridge = createAiSdkProviderBridge({ model });
     const prompt = { messages: [], providerMediatedTools: [declaration] };
     const result =
