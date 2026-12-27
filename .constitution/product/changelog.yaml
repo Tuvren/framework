@@ -1,4 +1,9 @@
 entries:
+  - version: v0.13.2
+    date: 2026-12-27
+    by: stage
+    fixed:
+      - "product/vision.md: replaced the stale version and Markdown changelog reference with a pointer to the newest entry in changelog.yaml (H-04)."
   - version: v0.13.1
     date: 2026-09-29
     by: stage
