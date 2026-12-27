@@ -375,3 +375,76 @@ tickets:
     status: done
     replaces:
       - "EPIC-DQ#follow-up:7baffbab19d8"
+closeout:
+  tickets_completed: ["KRT-A001", "KRT-A002", "KRT-A003", "KRT-A004", "KRT-A005", "KRT-A006", "KRT-A007", "KRT-A008", "KRT-A009", "KRT-A010", "KRT-A011", "KRT-A012", "KRT-A013", "KRT-A014"]
+  tickets_deferred: []
+  points_completed: 23
+  spec_patches:
+    - path: ".constitution/tech-spec/guidelines.md"
+      summary: "Registers bun run typecheck:tools, describes when check and verify run it, and replaces the Nx-only account of the test-lane coverage gate in section 5.10 rule 12."
+      commit: "8a820de"
+    - path: ".constitution/tech-spec/guidelines.md"
+      summary: "Registers bun run verify --compact and describes the per-export reachable digest, its cache input, representation-only refreshes and the current ledger count."
+      commit: "aff164b"
+    - path: ".constitution/tech-spec/guidelines.md"
+      summary: "Qualifies what the freeze digest covers, separates read-only guardrails from the default freshness mode, states the root tests rule and places the Rust format check before affected targets."
+      commit: "c2b70c4"
+    - path: ".constitution/tech-spec/guidelines.md"
+      summary: "Limits the freeze digest guarantees to the forms the extractor recognizes and names the nominal markers for private and protected members."
+      commit: "bc72ef9"
+  changelog_entries:
+    - directory: "tasks"
+      type: "fixed"
+      text: "Epic A makes the everyday lanes fail on the changes they claim to check. The kernel lane builds the adapter its durability suites launch, every tracked tooling suite has one checked default route, cached certification is keyed on the authority and configuration it reads, and adapter-only Rust formatting and unfiltered tooling type errors fail the inner loop."
+    - directory: "tasks"
+      type: "changed"
+      text: "The host import, public naming, authority placement and API freeze gates judge syntax, resolved ownership and reachable declarations instead of text patterns. The freeze snapshot gained one digest per export without a ledger entry or a target change. The changeset is a patch for @tuvren/core."
+    - directory: "tasks"
+      type: "added"
+      text: "bun run verify --compact prints ordered step results with bounded failure excerpts for the same gate, and CI and release actions are pinned to reviewed commits. Both guides describe one PostgreSQL startup route and every unconditional check step."
+    - directory: "tech-spec"
+      type: "changed"
+      text: "The guidelines register bun run typecheck:tools and bun run verify --compact, and align suite routing, freeze digest, guardrail mode, root tests and inner-loop descriptions with the code."
+  candidate_terms: []
+  routed_upstream:
+    - stage: "tech-spec"
+      item: "The implemented API freeze target set (core root, its subpaths and the SDK root) still differs from the scope ADR-0059 describes. This epic kept the targets unchanged; Stage 3 needs the owner's ruling on the freeze scope."
+  follow_ups:
+    - "rust/kernel/project.json and rust/kernel-grpc-service/project.json can still run their own Cargo lint and test at the same time on one target directory under nx affected. This was true before the epic and lies outside its paths; set parallelism: false on their Cargo targets, as the two certification wrappers now do."
+    - "Dependabot reads the two workflows but not .github/actions/setup-toolchain/action.yml, so action updates there stay manual. An update must change the use, its version comment and tools/scripts/lib/reviewed-actions.ts together after the proposed tag is verified."
+    - "CAP-070 stays assumed. The reachability evidence for audit finding D-08 is in the compiler-backed corpus in tools/scripts/lib/api-freeze-model.test.ts; settling the capability still needs the freeze-scope ruling and the installed-consumer compilation, runtime and provenance proof of KRT-F007."
+    - "EPIC-BL#follow-up:8d233e880600 on external declarations in the frozen surface remains open. The digest names external types and does not freeze their definitions."
+  code_decisions:
+    - summary: "Repository tooling has one unfiltered source-only typecheck command that check selects by compiler-resolved inputs and verify always runs."
+      kind: "pattern"
+      paths: ["package.json", "tools/scripts/check.ts", "tools/scripts/verify.ts"]
+      commit: "3460a42"
+    - summary: "A tooling suite earns route credit only from a closed set of command forms, judged on the configuration Nx resolves."
+      kind: "convention"
+      paths: ["tools/scripts/validate-workspace-test-coverage.ts", "tools/scripts/lib/changeset-workflow.ts"]
+      commit: "1b027d1"
+    - summary: "Framework certification wrappers share the frameworkConformanceAuthority named input, and conformanceEngine lists the configuration files that resolve harness imports."
+      kind: "convention"
+      paths: ["nx.json", "typescript/certification/project.json", "typescript/certification-batteries-included/project.json", "rust/certification/project.json"]
+      commit: "adc66bf"
+    - summary: "Cargo targets of the Rust certification wrappers set parallelism: false so that Nx never overlaps them on the shared target directory."
+      kind: "convention"
+      paths: ["rust/certification/project.json", "rust/kernel-certification/project.json"]
+      commit: "f3aa1af"
+    - summary: "Authority guardrails have a read-only mode for fast lanes, and placement is an allowlist of neutral artifact families under spec/ and of code and configuration under root tests/."
+      kind: "pattern"
+      paths: ["tools/scripts/authority-guardrails/read-only-step.ts", "tools/scripts/authority-guardrails/placement.ts"]
+      commit: "d55d271"
+    - summary: "The API snapshot stores a reachable SHA-256 digest per export that combines selected declaration text with the effect of a projection, checked against compiler verdicts."
+      kind: "contract_shape"
+      paths: ["tools/scripts/lib/api-freeze-extractor.ts", "tools/scripts/lib/api-freeze-model.ts", "tools/scripts/__snapshots__/api-surface/api-surface-snapshot.json"]
+      commit: "9b0432a"
+    - summary: "External workflow actions are pinned to full commit SHAs and compared with a reviewed inventory kept outside the workflow files."
+      kind: "convention"
+      paths: ["tools/scripts/lib/reviewed-actions.ts", "tools/scripts/lib/workflow-actions.test.ts"]
+      commit: "87c2146"
+    - summary: "The full gate has an opt-in compact view that shares the phase runner, log session and output writer with the default view."
+      kind: "pattern"
+      paths: ["tools/scripts/verify.ts", "tools/scripts/lib/verification-logs.ts"]
+      commit: "854a2f6"
+  settled: []
