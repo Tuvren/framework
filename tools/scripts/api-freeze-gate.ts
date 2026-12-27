@@ -47,11 +47,8 @@
 //   --update --minor: absorbs the complete reviewed blocked finding set and
 //             records the 0.x MINOR release class required by ADR-0069.
 //
-// Known limitation (shared with api-extractor-class reports): the signature
-// captured per export is the resolved declaration text of the export itself.
-// A shape change in a referenced type is caught when that type is itself
-// exported from an audited entrypoint (true for the audited surface today);
-// a non-exported referenced type would be a blind spot.
+// Reachability supplements the printed signature without promoting referenced
+// declarations to freeze targets. External declarations remain opaque.
 
 import { spawnSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -102,6 +99,7 @@ const AUTHORITY_DECLARATION_MARKER =
   "the /capabilities subpath is declared wholly experimental";
 const DIST_PREFIX_PATTERN = /^\.\/dist\//u;
 const DECLARATION_SUFFIX_PATTERN = /\.d\.ts$/u;
+const REACHABLE_DIGEST = /^[a-f0-9]{64}$/u;
 export interface SnapshotFile {
   $description: string;
   authority: string[];
@@ -287,6 +285,8 @@ const isStringArray = (value: unknown): value is string[] =>
 const isExportRecord = (value: unknown): value is ExportRecord =>
   isUnknownRecord(value) &&
   (value.kind === "type" || value.kind === "value") &&
+  typeof value.reachable === "string" &&
+  REACHABLE_DIGEST.test(value.reachable) &&
   typeof value.signature === "string" &&
   (value.stability === "experimental" || value.stability === "stable");
 

@@ -27,6 +27,7 @@ export type ExportStability = "experimental" | "stable";
 export interface ExportRecord {
   /** "type" for type-only exports, "value" when the export carries a runtime value. */
   kind: "type" | "value";
+  reachable: string;
   /** Normalized declaration text of the resolved (de-aliased) declaration(s). */
   signature: string;
   stability: ExportStability;
@@ -184,7 +185,11 @@ const classifyExportChange = (
     };
   }
 
-  if (prev.signature === next.signature && prev.kind === next.kind) {
+  if (
+    prev.signature === next.signature &&
+    prev.kind === next.kind &&
+    prev.reachable === next.reachable
+  ) {
     return undefined;
   }
 
@@ -293,6 +298,7 @@ export const runDiffTableSelfTest = (): string[] => {
     [entry]: {
       Widget: {
         kind: "type",
+        reachable: "unchanged",
         signature: "interface Widget { size: number; }",
         stability: "stable",
         ...record,

@@ -14,11 +14,22 @@
  * limitations under the License.
  */
 
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 import {
   getJSDocTags,
+  getNameOfDeclaration,
+  isAccessorDeclaration,
+  isInterfaceDeclaration,
+  isMethodDeclaration,
+  isParameterDeclaration,
+  isPrivateIdentifier,
+  isPrivateKeyword,
+  isPropertyDeclaration,
+  isProtectedKeyword,
   isSourceFile,
+  isTypeAliasDeclaration,
   ScriptTarget,
   SyntaxKind,
 } from "typescript/ast";
@@ -46,7 +57,6 @@ import type {
   ExportRecord,
 } from "./api-freeze-model.js";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const WHITESPACE_RUN_PATTERN = /\s+/gu;
 const SIGNATURE_LAYOUT_BREAK_PATTERN = /\r?\n[\t ]*/gu;
 const SIGNATURE_TERMINATOR_PATTERN = /;$/u;
@@ -59,7 +69,7 @@ export interface EntrypointTarget {
 
 const hasSymbolFlag = (symbol: CompilerSymbol, flag: SymbolFlags): boolean =>
   // biome-ignore lint/suspicious/noBitwiseOperators: SymbolFlags is a bitflag enum; masking is the API's membership test.
-  (symbol.flags & flag) !== 0;
+  (symbol.flags & flag) !== 0; // oxlint-disable-line no-bitwise -- SymbolFlags is a bitflag enum; masking is the API's membership test.
 
 /**
  * Read the `@experimental` TSDoc release tag wherever it is placed: on the
@@ -72,7 +82,7 @@ const symbolCarriesExperimentalTag = async (
   symbol: CompilerSymbol
 ): Promise<boolean> => {
   const declarations = await Promise.all(
-    symbol.declarations.map((handle) => handle.resolve())
+    symbol.declarations.map(async (handle) => await handle.resolve())
   );
   for (const declaration of declarations) {
     let node: Node | undefined = declaration;
@@ -92,7 +102,14 @@ const symbolCarriesExperimentalTag = async (
 
 const hasTypeFlag = (type: Type, flag: TypeFlags): boolean =>
   // biome-ignore lint/suspicious/noBitwiseOperators: TypeFlags is a bitflag enum; masking is the API's membership test.
-  (type.flags & flag) !== 0;
+  (type.flags & flag) !== 0; // oxlint-disable-line no-bitwise -- TypeFlags is a bitflag enum; masking is the API's membership test.
+
+const symbolIsInRepo = (symbol: CompilerSymbol, repoRoot: string): boolean =>
+  symbol.declarations.some(
+    ({ path: fileName }) =>
+      fileName.startsWith(repoRoot + path.sep) &&
+      !fileName.split(path.sep).includes("node_modules")
+  );
 
 /**
  * True when the type is an object type whose symbol has a declaration inside
@@ -100,16 +117,16 @@ const hasTypeFlag = (type: Type, flag: TypeFlags): boolean =>
  * unique symbols) always print via `typeToString`, never member expansion —
  * their apparent members are lib.d.ts surface, not ours.
  */
-const typeIsDeclaredInRepo = async (type: Type): Promise<boolean> => {
+const typeIsDeclaredInRepo = async (
+  type: Type,
+  repoRoot: string
+): Promise<boolean> => {
   if (!hasTypeFlag(type, TypeFlags.Object)) {
     return false;
   }
 
   const symbol = (await type.getSymbol()) ?? (await type.getAliasSymbol());
-  return (symbol?.declarations ?? []).some(
-    ({ path: fileName }) =>
-      fileName.startsWith(REPO_ROOT) && !fileName.includes("node_modules")
-  );
+  return symbol !== undefined && symbolIsInRepo(symbol, repoRoot);
 };
 
 /**
@@ -135,13 +152,12 @@ const describeSignature = async (
   if (declaration === undefined) {
     throw new Error("The compiler could not print a public call signature");
   }
-  const text = (await printer.printNode(declaration))
-    .trim()
-    .replace(SIGNATURE_TERMINATOR_PATTERN, "");
+  const printed = await printer.printNode(declaration);
+  const text = printed.trim().replace(SIGNATURE_TERMINATOR_PATTERN, "");
   // Template literal types can contain meaningful line breaks.
   return text.includes("`")
     ? text
-    : text.replace(SIGNATURE_LAYOUT_BREAK_PATTERN, " ");
+    : text.replaceAll(SIGNATURE_LAYOUT_BREAK_PATTERN, " ");
 };
 
 /**
@@ -153,15 +169,14 @@ const describeSignature = async (
  * TS-internal symbol-ID counters in well-known-symbol names (`__@iterator@49`)
  * that shift on unrelated source edits, corrupting the snapshot with false
  * blocked findings (M2 review P1). Residual well-known-symbol names from
- * in-repo types are ID-normalized for the same reason. Referenced named types
- * print by name; their own shape changes are caught at their own snapshot
- * entries (see the known limitation in the module header).
+ * in-repo types are ID-normalized for the same reason.
  */
 const structuralTypeText = async (
   type: Type,
   location: Node,
   checker: Checker,
-  printer: Printer
+  printer: Printer,
+  repoRoot: string
 ): Promise<string> => {
   const calls = await type.getCallSignatures();
   const constructors = await type.getConstructSignatures();
@@ -176,7 +191,7 @@ const structuralTypeText = async (
     ),
   ]);
 
-  if (await typeIsDeclaredInRepo(type)) {
+  if (await typeIsDeclaredInRepo(type, repoRoot)) {
     const members = await checker.getPropertiesOfType(type);
     const properties = await Promise.all(
       members.map(async (property) => {
@@ -198,13 +213,339 @@ const structuralTypeText = async (
 
   return parts.length > 0
     ? parts.join("; ")
-    : checker.typeToString(type, location, TypeFormatFlags.NoTruncation);
+    : await checker.typeToString(type, location, TypeFormatFlags.NoTruncation);
+};
+
+interface TypeShape {
+  label: string;
+  children: readonly Type[];
+}
+
+const signatureShape = async (
+  signature: Signature,
+  checker: Checker
+): Promise<TypeShape> => {
+  const [parameters, generics, receiver, result, predicate] = await Promise.all(
+    [
+      signature.getParameters(),
+      signature.getTypeParameters(),
+      signature.getThisParameter(),
+      signature.getReturnType(),
+      checker.getTypePredicateOfSignature(signature),
+    ]
+  );
+  const inputs = receiver ? [receiver, ...parameters] : parameters;
+  const inputLabels = await Promise.all(
+    inputs.map(async (parameter) => {
+      const node = await parameter.valueDeclaration?.resolve();
+      const optional =
+        node && isParameterDeclaration(node)
+          ? node.questionToken !== undefined || node.initializer !== undefined
+          : hasSymbolFlag(parameter, SymbolFlags.Optional);
+      return [parameter.name, optional];
+    })
+  );
+  return {
+    label: JSON.stringify([
+      signature.isConstruct,
+      signature.isAbstract,
+      signature.hasRestParameter,
+      generics.length,
+      inputLabels,
+      predicate?.kind,
+      predicate?.parameterIndex,
+      predicate?.type !== undefined,
+    ]),
+    children: [
+      ...generics,
+      ...(await checker.getTypeOfSymbol(inputs)),
+      result,
+      ...(predicate?.type ? [predicate.type] : []),
+    ],
+  };
+};
+
+const propertyShape = async (
+  property: CompilerSymbol,
+  checker: Checker
+): Promise<TypeShape | undefined> => {
+  const declaration = await property.valueDeclaration?.resolve();
+  let protectedMember = false;
+  if (
+    declaration &&
+    (isPropertyDeclaration(declaration) ||
+      isMethodDeclaration(declaration) ||
+      isAccessorDeclaration(declaration) ||
+      isParameterDeclaration(declaration))
+  ) {
+    const name = getNameOfDeclaration(declaration);
+    protectedMember = declaration.modifiers?.some(isProtectedKeyword) ?? false;
+    if (
+      (name && isPrivateIdentifier(name)) ||
+      declaration.modifiers?.some(isPrivateKeyword) === true
+    ) {
+      return undefined;
+    }
+  }
+  return {
+    label: JSON.stringify([
+      normalizeMemberName(property.name),
+      hasSymbolFlag(property, SymbolFlags.Optional),
+      await checker.isReadonlySymbol(property),
+      hasSymbolFlag(property, SymbolFlags.Method),
+      protectedMember,
+    ]),
+    children: [await checker.getTypeOfSymbol(property)],
+  };
+};
+
+const objectShape = async (
+  type: Type,
+  checker: Checker
+): Promise<TypeShape> => {
+  const [members, calls, constructors, indexes] = await Promise.all([
+    type.getProperties(),
+    type.getCallSignatures(),
+    type.getConstructSignatures(),
+    type.getIndexInfos(),
+  ]);
+  const [properties, signatures] = await Promise.all([
+    Promise.all(
+      members.map(async (member) => await propertyShape(member, checker))
+    ),
+    Promise.all(
+      [...calls, ...constructors].map(
+        async (signature) => await signatureShape(signature, checker)
+      )
+    ),
+  ]);
+  const fields = properties
+    .filter((p) => p !== undefined)
+    .toSorted((a, b) => (a.label < b.label ? -1 : 1));
+  return {
+    label: JSON.stringify([
+      "object",
+      fields.map((p) => p.label),
+      signatures.map((s) => s.label),
+      indexes.map((index) => index.isReadonly),
+    ]),
+    children: [
+      ...fields.flatMap((field) => field.children),
+      ...signatures.flatMap((signature) => signature.children),
+      ...indexes.flatMap((index) => [index.keyType, index.valueType]),
+    ],
+  };
+};
+
+const describeType = async (
+  type: Type,
+  checker: Checker,
+  repoRoot: string
+): Promise<TypeShape> => {
+  if (type.isTupleType()) {
+    const target = await type.getTarget();
+    return {
+      label: JSON.stringify(["tuple", target.readonly, target.elementFlags]),
+      children: await checker.getTypeArguments(type),
+    };
+  }
+  if (type.isIntersectionType()) {
+    return { label: "intersection", children: await type.getTypes() };
+  }
+  if (type.isUnionType()) {
+    const members = await type.getTypes();
+    const keyed = await Promise.all(
+      members.map(async (member) => ({
+        member,
+        key: await checker.typeToString(
+          member,
+          undefined,
+          TypeFormatFlags.NoTruncation
+        ),
+      }))
+    );
+    return {
+      label: "union",
+      children: keyed
+        .toSorted((a, b) => (a.key < b.key ? -1 : 1))
+        .map(({ member }) => member),
+    };
+  }
+  if (type.isTypeParameter()) {
+    const constraint = await type.getConstraint();
+    const fallback = await type.getDefault();
+    const symbol = await type.getSymbol();
+    return {
+      label: JSON.stringify(["parameter", symbol?.name, Boolean(constraint)]),
+      children: [constraint, fallback].filter((child) => child !== undefined),
+    };
+  }
+  if (type.isConditionalType()) {
+    return {
+      label: "conditional",
+      children: await Promise.all([
+        type.getCheckType(),
+        type.getExtendsType(),
+        type.getTrueType(),
+        type.getFalseType(),
+      ]),
+    };
+  }
+  if (type.isIndexedAccessType()) {
+    return {
+      label: "access",
+      children: [await type.getObjectType(), await type.getIndexType()],
+    };
+  }
+  if (type.isIndexType() || type.isStringMappingType()) {
+    const symbol = await type.getSymbol();
+    return {
+      label: type.isIndexType() ? "keyof" : (symbol?.name ?? "mapping"),
+      children: [await type.getTarget()],
+    };
+  }
+  if (type.isTemplateLiteralType()) {
+    return {
+      label: JSON.stringify(type.texts),
+      children: await type.getTypes(),
+    };
+  }
+  if (type.isMappedType() || (await typeIsDeclaredInRepo(type, repoRoot))) {
+    return await objectShape(type, checker);
+  }
+  if (type.isTypeReference()) {
+    const symbol = await type.getSymbol();
+    return {
+      label: `external:${symbol?.name}`,
+      children: await checker.getTypeArguments(type),
+    };
+  }
+  return {
+    label: await checker.typeToString(
+      type,
+      undefined,
+      TypeFormatFlags.NoTruncation
+    ),
+    children: [],
+  };
+};
+
+interface Instantiation {
+  target: Type;
+  arguments: readonly Type[];
+}
+
+const genericInstance = async (
+  type: Type,
+  checker: Checker,
+  repoRoot: string
+): Promise<Instantiation | undefined> => {
+  const args = await type.getAliasTypeArguments();
+  if (args.length > 0) {
+    const alias = await type.getAliasSymbol();
+    if (alias && symbolIsInRepo(alias, repoRoot)) {
+      return {
+        target: await checker.getDeclaredTypeOfSymbol(alias),
+        arguments: args,
+      };
+    }
+  }
+  if (
+    type.isTypeReference() &&
+    !type.isTupleType() &&
+    (await typeIsDeclaredInRepo(type, repoRoot))
+  ) {
+    const target = await type.getTarget();
+    if (target.id !== type.id) {
+      return { target, arguments: await checker.getTypeArguments(type) };
+    }
+  }
+  return undefined;
+};
+
+interface GraphNode extends TypeShape {
+  instance: Instantiation | undefined;
+}
+
+const createFingerprinter = (checker: Checker, repoRoot: string) => {
+  const cache = new Map<number, Promise<GraphNode>>();
+  const shape = async (type: Type): Promise<GraphNode> => {
+    const cached = cache.get(type.id);
+    if (cached) {
+      return await cached;
+    }
+    const result = Promise.all([
+      describeType(type, checker, repoRoot),
+      genericInstance(type, checker, repoRoot),
+    ]).then(([node, instance]) => ({ ...node, instance }));
+    cache.set(type.id, result);
+    return await result;
+  };
+  return async (root: Type, parameters: readonly Type[]): Promise<string> => {
+    const ordinals = new Map<number, number>();
+    const queue: { type: Type; ancestors: readonly number[] }[] = [];
+    const intern = (type: Type, ancestors: readonly number[]): number => {
+      const existing = ordinals.get(type.id);
+      if (existing !== undefined) {
+        return existing;
+      }
+      const ordinal = ordinals.size;
+      ordinals.set(type.id, ordinal);
+      queue.push({ type, ancestors });
+      return ordinal;
+    };
+    intern(root, []);
+    const hash = createHash("sha256");
+    if (parameters.length > 0) {
+      hash.update(
+        JSON.stringify(parameters.map((parameter) => intern(parameter, [])))
+      );
+    }
+    const visitLevel = async (): Promise<void> => {
+      const level = await Promise.all(
+        queue.splice(0).map(async ({ type, ancestors }) => {
+          const node = await shape(type);
+          const { instance } = node;
+          if (!instance) {
+            return { ...node, ancestors };
+          }
+          // A recursion like Tree<T[]> grows fresh compiler types forever. Close it over the generic definition and argument edges.
+          if (
+            instance.target.id !== type.id &&
+            ancestors.includes(instance.target.id)
+          ) {
+            return {
+              label: "recursive instance",
+              children: [instance.target, ...instance.arguments],
+              ancestors,
+            };
+          }
+          return { ...node, ancestors: [...ancestors, instance.target.id] };
+        })
+      );
+      for (const { label, children, ancestors } of level) {
+        hash.update(
+          JSON.stringify([
+            label,
+            children.map((child) => intern(child, ancestors)),
+          ])
+        );
+      }
+      if (queue.length > 0) {
+        await visitLevel();
+      }
+    };
+    await visitLevel();
+    return hash.digest("hex");
+  };
 };
 
 const describeExport = async (
   exportSymbol: CompilerSymbol,
   checker: Checker,
-  printer: Printer
+  printer: Printer,
+  repoRoot: string,
+  fingerprint: ReturnType<typeof createFingerprinter>
 ): Promise<ExportRecord> => {
   const resolved = hasSymbolFlag(exportSymbol, SymbolFlags.Alias)
     ? await checker.getAliasedSymbol(exportSymbol)
@@ -228,6 +569,10 @@ const describeExport = async (
   const isValue = hasSymbolFlag(resolved, SymbolFlags.Value);
   const [location] = declarations;
 
+  const root =
+    isValue && location !== undefined
+      ? await checker.getTypeOfSymbolAtLocation(resolved, location)
+      : await checker.getDeclaredTypeOfSymbol(resolved);
   let signature: string;
 
   if (isValue && location !== undefined) {
@@ -237,12 +582,7 @@ const describeExport = async (
     // falsely trip the freeze. The checker text captures call/construct
     // signatures and typed members with inferred types resolved.
     const parts = [
-      await structuralTypeText(
-        await checker.getTypeOfSymbolAtLocation(resolved, location),
-        location,
-        checker,
-        printer
-      ),
+      await structuralTypeText(root, location, checker, printer, repoRoot),
     ];
 
     if (hasSymbolFlag(resolved, SymbolFlags.Class)) {
@@ -251,7 +591,8 @@ const describeExport = async (
           await checker.getDeclaredTypeOfSymbol(resolved),
           location,
           checker,
-          printer
+          printer,
+          repoRoot
         )}`
       );
     }
@@ -262,16 +603,26 @@ const describeExport = async (
     // body-free and captures the full structural shape, including generics
     // and heritage clauses that a type-reference string would elide.
     const printed = await Promise.all(
-      declarations.map((declaration) => printer.printNode(declaration))
+      declarations.map(
+        async (declaration) => await printer.printNode(declaration)
+      )
     );
     signature = printed
-      .map((text) => text.replace(WHITESPACE_RUN_PATTERN, " ").trim())
+      .map((text) => text.replaceAll(WHITESPACE_RUN_PATTERN, " ").trim())
       .toSorted()
       .join(" | ");
   }
 
+  const parameters = declarations.flatMap((declaration) =>
+    isTypeAliasDeclaration(declaration) || isInterfaceDeclaration(declaration)
+      ? (declaration.typeParameters ?? [])
+      : []
+  );
+  const typeParameters =
+    parameters.length > 0 ? await checker.getTypeAtLocation(parameters) : [];
   return {
     kind: isValue ? "value" : "type",
+    reachable: await fingerprint(root, typeParameters),
     signature,
     stability: experimental ? "experimental" : "stable",
   };
@@ -286,7 +637,8 @@ const sortRecord = <T>(record: Record<string, T>): Record<string, T> =>
 
 export const extractSurface = async (
   targets: EntrypointTarget[],
-  workspacePaths: Record<string, string[]>
+  workspacePaths: Record<string, string[]>,
+  repoRoot = path.resolve(import.meta.dirname, "../../..")
 ): Promise<ApiSurface> => {
   await using api = new API();
   await using snapshot = await api.createSnapshot({
@@ -308,6 +660,7 @@ export const extractSurface = async (
   const [program] = snapshot.operation.createdPrograms;
   const { checker } = program.getProject();
   const { printer } = api;
+  const fingerprint = createFingerprinter(checker, repoRoot);
   const surface: ApiSurface = {};
 
   await Promise.all(
@@ -338,7 +691,9 @@ export const extractSurface = async (
           entrySurface[exportSymbol.name] = await describeExport(
             exportSymbol,
             checker,
-            printer
+            printer,
+            repoRoot,
+            fingerprint
           );
         })
       );

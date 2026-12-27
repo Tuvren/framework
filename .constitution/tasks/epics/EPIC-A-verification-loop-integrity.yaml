@@ -325,7 +325,7 @@ tickets:
       evidence: "With unchanged public barrels, the freeze gate blocks a NonEmptyArray tuple-only change through InputSignal.parts and separately blocks a forwarded defaultMaxParallelToolCalls change through CreateTuvrenOptions.runtimeOptions, naming the affected entrypoint, export and stable-signature class. Changing only the excluded defaultRunnerId, an unrelated private type or whitespace yields no public difference. Recursive references terminate with repeatable comparisons. An extractor-only edit invalidates the cached target; fresh and cached checks agree against the reviewed baseline without changing the approval ledger, release classes or experimental floor. The package configuration edit has direct core changeset coverage."
     flows: ["flow-reference-host-proves-sdk"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A013
     title: "Make CI and release action revisions reproducible and reviewable"
     type: Chore

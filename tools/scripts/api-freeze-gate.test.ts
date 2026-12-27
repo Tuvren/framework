@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { rejects } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -31,6 +32,8 @@ import {
   writeApiSnapshot,
 } from "./api-freeze-gate.js";
 import type { SnapshotLedgerEntry } from "./api-freeze-gate.js";
+import { extractSurface } from "./lib/api-freeze-extractor.js";
+import { classifySurfaceDiff } from "./lib/api-freeze-model.js";
 import type {
   ApiSurface,
   DiffFinding,
@@ -43,6 +46,9 @@ const REPOSITORY_SNAPSHOT_PATH = path.join(
   "tools/scripts/__snapshots__/api-surface/api-surface-snapshot.json"
 );
 const CACHE_IGNORE_PATTERN = "**/.cache";
+const REVIEW_REQUIRED = /--minor/u;
+const UNNECESSARY_APPROVAL = /only valid when blocked stable findings exist/u;
+const FLOOR_VIOLATION = /consistency floor/u;
 const ADMISSION_KEY_CHANGESET_PATH = path.join(
   ".changeset",
   "runtime-cs-host-admission-key.md"
@@ -70,6 +76,7 @@ const LIVE_SURFACE: ApiSurface = {
   "@tuvren/core/testing": {
     WriterProbe: {
       kind: "type",
+      reachable: "0".repeat(64),
       signature: "export interface WriterProbe { value: string; }",
       stability: "stable",
     },
@@ -125,7 +132,7 @@ const assertPendingAdmissionKeyChangeset = (contents: string): void => {
     throw new Error("admission-key changeset frontmatter must be readable");
   }
 
-  const frontmatter = yaml.parse(frontmatterSource);
+  const frontmatter: unknown = yaml.parse(frontmatterSource);
   if (!isObject(frontmatter)) {
     throw new Error(
       "admission-key changeset frontmatter must be a YAML mapping"
@@ -171,6 +178,111 @@ const assertAdmissionKeyReleaseIntent = (rootDirectory: string): void => {
   assertConsumedAdmissionKeyChangeset(rootDirectory);
 };
 
+const HIDDEN_TYPES = `
+  type NonEmptyArray<T> = [T, ...T[]];
+  type Private = { ignored: string };
+  interface Branch<T> { next?: Branch<T[]>; value: string; data: T }
+  type Tree<T> = { children: Tree<T[]>[]; item: T };
+  type Choice = ((arg: string) => 1) & ((arg: string) => 2);
+  interface Limit { max: number }
+  export interface InputSignal<T extends Limit = Limit> {
+    parts: NonEmptyArray<Branch<Tree<number>>>;
+    choose: Choice;
+  }
+  export interface RuntimeCoreOptions {
+    defaultRunnerId: string;
+    defaultMaxParallelToolCalls?: number;
+  }
+`;
+
+const compareReachable = async (mutation: string): Promise<SurfaceDiff> => {
+  const directory = await mkdtemp(path.join(tmpdir(), "api-freeze-types-"));
+  try {
+    const hidden = path.join(directory, "hidden.ts");
+    const sourceFile = path.join(directory, "index.ts");
+    await writeFile(
+      sourceFile,
+      `
+      import type { InputSignal, RuntimeCoreOptions } from "./hidden.js";
+      export type { InputSignal };
+      export interface CreateTuvrenOptions {
+        runtimeOptions?: Omit<RuntimeCoreOptions, "defaultRunnerId">;
+      }
+      export declare function create(options: CreateTuvrenOptions): Promise<InputSignal>;
+    `
+    );
+    const extract = async (contents: string): Promise<ApiSurface> => {
+      await writeFile(hidden, contents);
+      return await extractSurface(
+        [{ sourceFile, specifier: "@tuvren/fixture" }],
+        {},
+        directory
+      );
+    };
+    const before = await extract(HIDDEN_TYPES);
+    const after = await extract(mutation);
+    return classifySurfaceDiff(before, after, []);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+};
+
+describe("API freeze reachability through unchanged barrels", () => {
+  test.each([
+    { from: "[T, ...T[]]", to: "[T, T, ...T[]]", affected: "InputSignal" },
+    { from: "value: string", to: "value: number", affected: "InputSignal" },
+    {
+      from: "((arg: string) => 1) & ((arg: string) => 2)",
+      to: "((arg: string) => 2) & ((arg: string) => 1)",
+      affected: "InputSignal",
+    },
+    {
+      from: "defaultMaxParallelToolCalls?: number",
+      to: "defaultMaxParallelToolCalls?: string",
+      affected: "CreateTuvrenOptions",
+    },
+  ])(
+    "blocks a change to $from at each affected export",
+    async ({ from, to, affected }) => {
+      const diff = await compareReachable(HIDDEN_TYPES.replace(from, to));
+      expect(
+        diff.blocked.map(({ entrypoint, exportName, class: change }) => [
+          entrypoint,
+          exportName,
+          change,
+        ])
+      ).toEqual([
+        ["@tuvren/fixture", affected, "stable-signature-changed"],
+        ["@tuvren/fixture", "create", "stable-signature-changed"],
+      ]);
+      expect(diff.allowed).toEqual([]);
+    }
+  );
+
+  test("checks generic constraints without widening a concrete return type", async () => {
+    const diff = await compareReachable(
+      HIDDEN_TYPES.replace("max: number", "max: string")
+    );
+    expect(diff.blocked.map(({ exportName }) => exportName)).toEqual([
+      "InputSignal",
+    ]);
+    expect(diff.blocked[0]?.class).toBe("stable-signature-changed");
+  });
+
+  test.each([
+    { from: "defaultRunnerId: string", to: "defaultRunnerId: number" },
+    { from: "ignored: string", to: "ignored: number" },
+    { from: "[T, ...T[]]", to: "[\n T,  ...T[]\n]" },
+    { from: "next?: Branch", to: "next?: Branch" },
+  ])(
+    "keeps the recursive comparison stable for $from",
+    async ({ from, to }) => {
+      const diff = await compareReachable(HIDDEN_TYPES.replace(from, to));
+      expect(diff.hasDrift).toBe(false);
+    }
+  );
+});
+
 describe("API freeze CLI policy", () => {
   test("accepts only the strict check and reviewed update combinations", () => {
     expect(parseApiFreezeArguments(["--check"])).toEqual({
@@ -202,7 +314,7 @@ describe("API freeze CLI policy", () => {
   test("refuses stable drift by default without calling the writer", async () => {
     let writes = 0;
 
-    await expect(
+    await rejects(
       applySnapshotUpdate({
         diff: surfaceDiff({
           blocked: [
@@ -211,12 +323,13 @@ describe("API freeze CLI policy", () => {
         }),
         live: LIVE_SURFACE,
         reviewedMinor: false,
-        writeSnapshot: () => {
+        writeSnapshot: async () => {
           writes += 1;
-          return Promise.resolve();
+          await Promise.resolve();
         },
-      })
-    ).rejects.toThrow("--minor");
+      }),
+      REVIEW_REQUIRED
+    );
     expect(writes).toBe(0);
   });
 
@@ -235,9 +348,9 @@ describe("API freeze CLI policy", () => {
       diff: surfaceDiff({ blocked }),
       live: LIVE_SURFACE,
       reviewedMinor: true,
-      writeSnapshot: (live, bump, changes) => {
+      writeSnapshot: async (live, bump, changes) => {
         writes.push({ bump, changes, live });
-        return Promise.resolve();
+        await Promise.resolve();
       },
     });
 
@@ -263,9 +376,9 @@ describe("API freeze CLI policy", () => {
       }),
       live: LIVE_SURFACE,
       reviewedMinor: false,
-      writeSnapshot: (_live, bump, changes) => {
+      writeSnapshot: async (_live, bump, changes) => {
         writes.push({ bump, changes });
-        return Promise.resolve();
+        await Promise.resolve();
       },
     });
 
@@ -281,26 +394,27 @@ describe("API freeze CLI policy", () => {
   test("rejects an unnecessary MINOR approval", async () => {
     let writes = 0;
 
-    await expect(
+    await rejects(
       applySnapshotUpdate({
         diff: surfaceDiff({
           allowed: [finding("allowed", "export-added", "NewExport")],
         }),
         live: LIVE_SURFACE,
         reviewedMinor: true,
-        writeSnapshot: () => {
+        writeSnapshot: async () => {
           writes += 1;
-          return Promise.resolve();
+          await Promise.resolve();
         },
-      })
-    ).rejects.toThrow("only valid when blocked stable findings exist");
+      }),
+      UNNECESSARY_APPROVAL
+    );
     expect(writes).toBe(0);
   });
 
   test("keeps consistency-floor violations non-overridable", async () => {
     let writes = 0;
 
-    await expect(
+    await rejects(
       applySnapshotUpdate({
         diff: surfaceDiff({
           blocked: [
@@ -315,12 +429,13 @@ describe("API freeze CLI policy", () => {
         }),
         live: LIVE_SURFACE,
         reviewedMinor: true,
-        writeSnapshot: () => {
+        writeSnapshot: async () => {
           writes += 1;
-          return Promise.resolve();
+          await Promise.resolve();
         },
-      })
-    ).rejects.toThrow("consistency floor");
+      }),
+      FLOOR_VIOLATION
+    );
     expect(writes).toBe(0);
   });
 });
@@ -338,13 +453,15 @@ describe("admission-key release intent", () => {
         `---\n"@tuvren/core": minor\n"@tuvren/sdk": minor\n"@tuvren/runtime": minor\n---\n\nPreserve the host-owned \`admissionKey\`.\n`
       );
 
-      expect(() => assertAdmissionKeyReleaseIntent(directory)).not.toThrow();
+      assertAdmissionKeyReleaseIntent(directory);
 
       await writeFile(
         path.join(directory, ADMISSION_KEY_CHANGESET_PATH),
         `---\n"@tuvren/core": minor\n"@tuvren/sdk": patch\n"@tuvren/runtime": minor\n"@tuvren/extra": minor\n---\n\nNo release marker.\n`
       );
-      expect(() => assertAdmissionKeyReleaseIntent(directory)).toThrow();
+      expect(() => {
+        assertAdmissionKeyReleaseIntent(directory);
+      }).toThrow();
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
@@ -367,7 +484,7 @@ describe("admission-key release intent", () => {
         })
       );
 
-      expect(() => assertAdmissionKeyReleaseIntent(directory)).not.toThrow();
+      assertAdmissionKeyReleaseIntent(directory);
 
       const coreChangelogPath = path.join(
         directory,
@@ -377,16 +494,16 @@ describe("admission-key release intent", () => {
         coreChangelogPath,
         "# Package\n\n## 0.3.0\n\nThe `admissionKey` marker is outside the subsection.\n\n### Minor Changes\n\n- Another change.\n"
       );
-      expect(() => assertAdmissionKeyReleaseIntent(directory)).toThrow(
-        "inside a Minor Changes subsection"
-      );
+      expect(() => {
+        assertAdmissionKeyReleaseIntent(directory);
+      }).toThrow("inside a Minor Changes subsection");
     } finally {
       await rm(directory, { force: true, recursive: true });
     }
   });
 
   test("records release intent in the pending changeset or generated changelogs", () => {
-    expect(() => assertAdmissionKeyReleaseIntent(REPO_ROOT)).not.toThrow();
+    assertAdmissionKeyReleaseIntent(REPO_ROOT);
   });
 });
 

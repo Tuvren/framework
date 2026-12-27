@@ -35,6 +35,7 @@ const surface = (
       name,
       {
         kind: "type",
+        reachable: "before",
         signature: `interface ${name} {}`,
         stability: "stable",
         ...record,
@@ -110,6 +111,20 @@ describe("classifySurfaceDiff (ADR-0056 diff table)", () => {
     expect(experimental.impliedBump).toBe("experimental-only");
   });
 
+  test("reachable changes use the export's existing release class", () => {
+    const before = surface({
+      Stable: {},
+      Probe: { stability: "experimental" },
+    });
+    const after = surface({
+      Stable: { reachable: "after" },
+      Probe: { stability: "experimental", reachable: "after" },
+    });
+    const diff = classifySurfaceDiff(before, after, []);
+    expect(diff.blocked[0]?.class).toBe("stable-signature-changed");
+    expect(diff.allowed[0]?.class).toBe("experimental-signature-changed");
+  });
+
   test("kind flip (type-only to value) counts as a signature change", () => {
     const diff = classifySurfaceDiff(
       surface({ A: { kind: "type" } }),
@@ -173,6 +188,7 @@ describe("classifySurfaceDiff (ADR-0056 diff table)", () => {
   test("orders findings and floor violations deterministically across entrypoints", () => {
     const stable: ExportRecord = {
       kind: "type",
+      reachable: "before",
       signature: "interface Widget {}",
       stability: "stable",
     };

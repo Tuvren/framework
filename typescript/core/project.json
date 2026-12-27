@@ -52,6 +52,7 @@
         "!{workspaceRoot}/typescript/**/dist/**",
         "{workspaceRoot}/typescript/**/src/**/*",
         "{workspaceRoot}/tools/scripts/api-freeze-gate.ts",
+        "{workspaceRoot}/tools/scripts/lib/api-freeze-extractor.ts",
         "{workspaceRoot}/tools/scripts/lib/api-freeze-model.ts",
         "{workspaceRoot}/tools/scripts/lib/walk-package-manifests.ts",
         "{workspaceRoot}/tools/scripts/__snapshots__/api-surface/**/*",
