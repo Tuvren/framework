@@ -71,12 +71,14 @@ direnv allow   # or: eval "$(devenv direnvrc)" && use devenv
 # 2. Install workspace dependencies
 bun install
 
-# 3. Fast inner-loop check (authority gates + affected typecheck/test/lint)
-bun run check
-
-# 4. Run once per session before the first command that needs PostgreSQL
-#    (including either kernel verification lane and the full gate).
+# 3. Start PostgreSQL once per session before the first command that needs it.
+#    Both kernel verification lanes and the full release gate require it.
+#    `bun run check` needs it only when affected tests use PostgreSQL
+#    (for example, in backend-postgres or host-repl).
 bun run services:up
+
+# 4. Fast inner-loop check (authority gates + affected typecheck/test/lint)
+bun run check
 
 # 5. Full release gate
 bun run verify
@@ -92,7 +94,7 @@ The helper confirms readiness only when `pg_isready` reports that PostgreSQL acc
 
 Other startup failures exit nonzero. If a stale daemon blocks startup, run `bun run services:down` and retry. Use the same command to stop services at session end.
 
-Local `devenv version` reported `devenv 2.4.0 (x86_64-linux)`. `devenv.lock` pins project inputs, not the local CLI or its diagnostic wording. CI independently checks for `devenv 2.4.0` in `.github/actions/setup-toolchain/action.yml`. `devenv.nix` lists Bun archives for Apple Silicon, ARM64 Linux and x86-64 Linux.
+Check your local CLI with `devenv version`. `devenv.lock` pins project inputs, not the CLI or its diagnostic wording. CI checks its own CLI version in `.github/actions/setup-toolchain/action.yml`. `devenv.nix` lists Bun archives for Apple Silicon, ARM64 Linux and x86-64 Linux.
 
 ## The certification model
 

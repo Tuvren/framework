@@ -64,7 +64,7 @@ Load the toolchain through direnv, and manage long-lived devenv services only wh
 - Only the caller runs `bun run services:up`, once before the first command that needs PostgreSQL. Never start services from scripts, Nx targets, test harnesses or verification runners.
 - Raw startup can return before PostgreSQL is ready or fail on a repeat. The helper treats an “already running” diagnostic as a no-op and checks readiness on both new and existing daemons. Other startup failures exit nonzero. If a stale daemon blocks startup, run `bun run services:down` and retry. Use the same shutdown command at session end.
 - The helper makes up to 30 `pg_isready` checks, sleeping one second after each failure. It confirms readiness only when PostgreSQL accepts connections. If all checks fail, it exits nonzero; inspect `devenv processes` logs. If `pg_isready` is missing, it warns and exits successfully without checking readiness. Confirm readiness separately before proceeding.
-- Local `devenv version` reported `devenv 2.4.0 (x86_64-linux)`. `devenv.lock` pins project inputs, not the local CLI or its diagnostic wording. CI independently checks for `devenv 2.4.0` in `.github/actions/setup-toolchain/action.yml`. `devenv.nix` lists Bun archives for Apple Silicon, ARM64 Linux and x86-64 Linux.
+- Check your local CLI with `devenv version`. `devenv.lock` pins project inputs, not the CLI or its diagnostic wording. CI checks its own CLI version in `.github/actions/setup-toolchain/action.yml`. `devenv.nix` lists Bun archives for Apple Silicon, ARM64 Linux and x86-64 Linux.
 
 ## Code
 Keep public naming and boundaries clean.
