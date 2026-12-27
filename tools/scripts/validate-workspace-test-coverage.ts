@@ -17,8 +17,12 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import { Transpiler } from "bun";
+import { readNxJson } from "nx/src/config/nx-json.js";
+import { getPluginsSeparated } from "nx/src/project-graph/plugins/get-plugins.js";
+import { retrieveProjectConfigurations } from "nx/src/project-graph/utils/retrieve-workspace-files.js";
 
 import {
   CHANGESET_SUITE,
@@ -87,10 +91,65 @@ export const trackedToolingSuites = (cwd: string): Set<string> =>
       .filter((file) => TEST_NAME.test(file))
   );
 
+const resolveInProcess = async (
+  root: string,
+  config: ReturnType<typeof readNxJson>
+) => {
+  const { NX_DAEMON, NX_ISOLATE_PLUGINS } = process.env;
+  try {
+    process.env.NX_DAEMON = "false";
+    process.env.NX_ISOLATE_PLUGINS = "false";
+    const plugins = await getPluginsSeparated(config, root);
+    return await retrieveProjectConfigurations(plugins, root, config);
+  } finally {
+    if (NX_DAEMON === undefined) {
+      delete process.env.NX_DAEMON;
+    } else {
+      process.env.NX_DAEMON = NX_DAEMON;
+    }
+    if (NX_ISOLATE_PLUGINS === undefined) {
+      delete process.env.NX_ISOLATE_PLUGINS;
+    } else {
+      process.env.NX_ISOLATE_PLUGINS = NX_ISOLATE_PLUGINS;
+    }
+  }
+};
+
+export const resolveTestProjects = async (
+  config = readNxJson()
+): Promise<NxProjectFile[]> => {
+  const root = process.cwd();
+  const { projects } = await resolveInProcess(root, config);
+  const files = loadNxProjectFiles(root);
+  const unresolved = new Map(files.map((file) => [file.path, file]));
+  const resolved: NxProjectFile[] = [];
+  for (const project of Object.values(projects)) {
+    if (!project.targets?.test) {
+      continue;
+    }
+    const file = unresolved.get(path.join(project.root, "project.json"));
+    if (!file || file.name !== project.name) {
+      throw new Error(
+        `Nx test target without matching project.json at ${project.root}`
+      );
+    }
+    resolved.push({ ...file, project });
+    unresolved.delete(file.path);
+  }
+  for (const file of unresolved.values()) {
+    if (file.project.targets?.test) {
+      throw new Error(`${file.path}: test target not resolved by Nx`);
+    }
+  }
+  return resolved;
+};
+
+const workspaceProjects = await resolveTestProjects();
+
 export const readWorkspaceTestCoverage = (): CoverageInputs => ({
   claimCoverage: readFileSync(CLAIM_COVERAGE, "utf-8"),
   phases: createVerificationPhases(),
-  projects: loadNxProjectFiles(process.cwd()),
+  projects: workspaceProjects,
   tracked: trackedToolingSuites(process.cwd()),
   workflow: readFileSync(".github/workflows/ci.yml", "utf-8"),
 });

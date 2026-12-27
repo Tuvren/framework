@@ -20,6 +20,7 @@ import { API, formatDiagnostics } from "typescript/async";
 
 import {
   readWorkspaceTestCoverage,
+  resolveTestProjects,
   trackedToolingSuites,
   workspaceTestCoverageProblems,
 } from "./validate-workspace-test-coverage.js";
@@ -759,6 +760,21 @@ describe("durable tooling acceptance lane", () => {
     );
   });
 
+  test("Nx defaults cannot filter a credited testkit route", async () => {
+    const input = readWorkspaceTestCoverage();
+    const options = { "test-name-pattern": "claims" };
+    const projects = await resolveTestProjects({
+      targetDefaults: { test: { options } },
+    });
+    const problems = workspaceTestCoverageProblems({ ...input, projects });
+    expect(problems).toContain(
+      "kernel-testkit:test unsupported Nx options: test-name-pattern"
+    );
+    expect(problems.join("\n")).toContain(
+      "testkit-undetected-claims.test.ts — missing default test route"
+    );
+  });
+
   test("the plan rejects flags even when they look like suite paths", () => {
     const input = readWorkspaceTestCoverage();
     const phases = input.phases.map((phase) => ({
@@ -829,6 +845,11 @@ describe("durable tooling acceptance lane", () => {
   test("CI requires the complete blocking install, test and startup sequence", () => {
     const input = readWorkspaceTestCoverage();
     const suite = "bun test tools/scripts/changeset-check.test.ts";
+    const stripped = input.workflow.replace("run: |", "run: |-");
+    expect(stripped).not.toBe(input.workflow);
+    expect(
+      workspaceTestCoverageProblems({ ...input, workflow: stripped })
+    ).toEqual([]);
     for (const replacement of [
       `# ${suite}`,
       `if false; then\n              ${suite}\n            fi`,

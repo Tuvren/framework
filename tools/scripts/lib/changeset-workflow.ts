@@ -3,6 +3,7 @@ import { parse } from "yaml";
 export const CHANGESET_SUITE = "tools/scripts/changeset-check.test.ts";
 const BASE_SHA = /^\$\{\{ github\.event\.pull_request\.base\.sha \}\}$/u;
 const CHECK = 'bun run changeset:check --base="$CHANGESET_BASE"';
+const TRAILING_SHELL_SPACE = /[ \t\n]+$/u;
 const SEQUENCE = [
   ["bun install --frozen-lockfile", `bun test ${CHANGESET_SUITE}`],
   [CHECK],
@@ -45,8 +46,11 @@ export const changesetWorkflowCommands = (source: string): string[] => {
   }
   for (const [index, step] of steps.entries()) {
     const commands = SEQUENCE[index] ?? [];
-    const run = `devenv shell -- bash -c '\n  set -euo pipefail\n  ${commands.join("\n  ")}\n'\n`;
-    if (step.run !== run) {
+    const run = `devenv shell -- bash -c '\n  set -euo pipefail\n  ${commands.join("\n  ")}\n'`;
+    if (
+      typeof step.run !== "string" ||
+      step.run.replace(TRAILING_SHELL_SPACE, "") !== run
+    ) {
       throw new Error(
         `ci.yml verify: unsupported command at step ${index + 1}; expected ${commands.join(" then ")}, PR changeset:check must run before services:up; got ${String(step.run)}`
       );
