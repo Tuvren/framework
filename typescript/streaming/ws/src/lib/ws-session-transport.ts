@@ -310,7 +310,11 @@ export const createWsSessionTransport = (
       options.session.detach(reason);
     }
 
-    options.sink.close(code, reason);
+    try {
+      options.sink.close(code, reason);
+    } catch {
+      // Closing a dead socket is best effort, not a session pump failure.
+    }
   };
 
   const sendOrClose = (data: string): boolean => {

@@ -452,6 +452,33 @@ describe("createWsSessionTransport: bounded backpressure", () => {
   });
 });
 
+test("transport.close propagates a session detach failure (control)", async () => {
+  const { binding } = createFakeBinding(createHangingOutboundIterable());
+  const session = createTestSession({
+    binding,
+    clock: {
+      clearTimeout: () => {},
+      scheduleTimeout: () => {
+        throw new Error("disconnect grace scheduling failed");
+      },
+    },
+  });
+  const transport = createWsSessionTransport({
+    session,
+    sink: createFakeSink(),
+  });
+  transport.start();
+  transport.ingest(handshakeMessage());
+  await drainMicrotasks();
+  try {
+    expect(() => {
+      transport.close();
+    }).toThrow("disconnect grace scheduling failed");
+  } finally {
+    session.close();
+  }
+});
+
 describe("createWsSessionTransport: same-session recovery after a throwing send", () => {
   const source = streamAdapterFixtures.completedTurn.slice(0, 7);
   const [start] = source;
@@ -490,8 +517,15 @@ describe("createWsSessionTransport: same-session recovery after a throwing send"
     pong: [...afterPing, { kind: "pong" }],
   };
 
-  for (const [failure, expectedAttempts] of Object.entries(failures)) {
-    test(`reattaches after a failed ${failure} send`, async () => {
+  const cases = Object.entries(failures).flatMap(
+    ([failure, expectedAttempts]) => [
+      { expectedAttempts, failure, throwOnClose: false },
+      { expectedAttempts, failure, throwOnClose: true },
+    ]
+  );
+  for (const { expectedAttempts, failure, throwOnClose } of cases) {
+    const closeFailure = throwOnClose ? " and a throwing close" : "";
+    test(`reattaches after a failed ${failure} send${closeFailure}`, async () => {
       const { binding, events } = createRealBinding();
       const sessionTimers = new Map<unknown, number>();
       const disconnectGraceMs = 30_000;
@@ -542,9 +576,20 @@ describe("createWsSessionTransport: same-session recovery after a throwing send"
           lastGoodCursor = message.cursor;
         }
       };
+      if (throwOnClose) {
+        const close = socket.close.bind(socket);
+        socket.close = (code, reason) => {
+          close(code, reason);
+          throw new Error("socket close failed");
+        };
+      }
       const heartbeat = { intervalMs: 100, timeoutMs: 200 };
+      const warnings: string[] = [];
       const failed = createWsSessionTransport({
         heartbeat,
+        onWarning: (warning) => {
+          warnings.push(warning.code);
+        },
         session,
         sink: socket,
       });
@@ -573,6 +618,7 @@ describe("createWsSessionTransport: same-session recovery after a throwing send"
         }
         expect(attempts).toEqual(expectedAttempts);
         expect(session.isEnded()).toBe(false);
+        expect(warnings).not.toContain("ws_transport_inbound_dispatch_failed");
         expect(socket.closes.map(({ code }) => code)).toEqual([1011]);
         expect(detach).toHaveBeenCalledTimes(1);
         expect(jest.getTimerCount()).toBe(0);
