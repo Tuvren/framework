@@ -27,7 +27,7 @@ import type { VerificationPhase, VerificationStep } from "./verify.js";
 const WORKSPACE_CHECKS = [WORKSPACE_LINT_STEP, FORMAT_CHECK_STEP];
 const UNCONDITIONAL = /\b(?:always|unconditional(?:ly)?|every run)\b/iu;
 const CONDITIONAL =
-  /\b(?:if|when|unless|conditional(?:ly)?|optional(?:ly)?|only (?:for|on)|affected[- ]only)\b/iu;
+  /\b(?:if|when|unless|conditional(?:ly)?|optional(?:ly)?|affected|(?<!\bread-)only)\b/iu;
 const READ_ONLY = /\bread-only\b/u;
 
 const workspaceClaims = (source: string): string[] => {
@@ -93,12 +93,16 @@ const guidanceProblems = (
   const problems: string[] = [];
   for (const step of WORKSPACE_CHECKS) {
     const claim = claims.find((item) => item.includes(commandFor(step)));
-    if (claim === undefined || CONDITIONAL.test(claim)) {
+    if (
+      claim !== undefined &&
+      step === FORMAT_CHECK_STEP &&
+      !READ_ONLY.test(claim)
+    ) {
+      problems.push(`${file}: ${step.id} item must say "read-only"`);
+    } else if (claim === undefined || CONDITIONAL.test(claim)) {
       problems.push(
         `${file}: expected unconditional step: ${step.id} (${step.command.join(" ")})`
       );
-    } else if (step === FORMAT_CHECK_STEP && !READ_ONLY.test(claim)) {
-      problems.push(`${file}: ${step.id} item must say "read-only"`);
     }
     if (
       !plan.some((actual) => isDeepStrictEqual(actual.command, step.command))
@@ -150,6 +154,18 @@ for (const file of ["README.md", "AGENTS.md"]) {
         )
       );
     }
+  });
+
+  test(`${file} rejects workspace lint limited to Rust changes`, async () => {
+    const lint = commandFor(WORKSPACE_LINT_STEP);
+    const changed = claims.map((item) =>
+      item.includes(lint)
+        ? `${lint} — lint the whole workspace only after Rust changes`
+        : item
+    );
+    expect(guidanceProblems(file, changed, await checkPlan([]))).toEqual([
+      `${file}: expected unconditional step: ${WORKSPACE_LINT_STEP.id} (${WORKSPACE_LINT_STEP.command.join(" ")})`,
+    ]);
   });
 
   for (const step of WORKSPACE_CHECKS) {
