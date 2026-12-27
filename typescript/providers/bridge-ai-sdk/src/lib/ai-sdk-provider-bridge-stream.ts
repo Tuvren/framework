@@ -773,10 +773,8 @@ const ensureToolCallsCompleted = (state: StreamMappingState): void => {
 };
 
 /**
- * Structured output may be omitted only for a `tool-calls` finish where
- * every client tool call completed (provider-owned states do not count —
- * KRT-BH005); the model will produce the structured document on a later
- * iteration after tool results return.
+ * Only a `tool-calls` finish with a completed client call can defer the
+ * document. {@link ensureToolCallsCompleted} rejects unfinished calls first.
  */
 const canOmitStructuredStreamOutput = (
   state: StreamMappingState,
@@ -785,22 +783,17 @@ const canOmitStructuredStreamOutput = (
     { type: "finish" }
   >["finishReason"]["unified"]
 ): boolean => {
-  if (finishReason !== "tool-calls" || state.toolStates.size === 0) {
+  if (finishReason !== "tool-calls") {
     return false;
   }
 
   for (const toolState of state.toolStates.values()) {
-    // Provider-owned tool inputs never emit a client tool_call_done; they do not
-    // gate client tool-call completion (KRT-BH005).
-    if (toolState.providerOwned === true) {
-      continue;
-    }
-    if (!toolState.doneEmitted) {
-      return false;
+    if (toolState.providerOwned !== true && toolState.doneEmitted) {
+      return true;
     }
   }
 
-  return true;
+  return false;
 };
 
 /**

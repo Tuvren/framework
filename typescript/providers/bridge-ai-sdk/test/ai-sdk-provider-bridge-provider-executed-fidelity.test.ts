@@ -69,6 +69,77 @@ const WEB_SEARCH_RESULT = {
   results: [{ title: "Tuvren", url: "https://example.com" }],
 };
 
+const WEB_SEARCH_ROUND_TRIP = [
+  {
+    dynamic: true,
+    input: JSON.stringify({ query: "tuvren" }),
+    providerExecuted: true,
+    toolCallId: "ws-1",
+    toolName: "web_search",
+    type: "tool-call",
+  },
+  {
+    result: WEB_SEARCH_RESULT,
+    toolCallId: "ws-1",
+    toolName: "web_search",
+    type: "tool-result",
+  },
+] as const;
+
+const INCREMENTAL_WEB_SEARCH = [
+  {
+    dynamic: true,
+    id: "ws-1",
+    providerExecuted: true,
+    toolName: "web_search",
+    type: "tool-input-start",
+  },
+  { delta: '{"query":', id: "ws-1", type: "tool-input-delta" },
+  { delta: '"tuvren"}', id: "ws-1", type: "tool-input-delta" },
+  { id: "ws-1", type: "tool-input-end" },
+  ...WEB_SEARCH_ROUND_TRIP,
+] as const;
+
+test("provider-only tool-calls cannot defer structured output in generate or stream", async () => {
+  const finishReason = { raw: "tool-calls", unified: "tool-calls" } as const;
+  const usage = createUsage(3, 2);
+  const bridge = createAiSdkProviderBridge({
+    model: createMockModel({
+      doGenerate: () =>
+        createGenerateResult({
+          content: [...WEB_SEARCH_ROUND_TRIP],
+          finishReason,
+          usage,
+        }),
+      doStream: () => ({
+        stream: streamFromParts([
+          ...INCREMENTAL_WEB_SEARCH,
+          { finishReason, type: "finish", usage },
+        ]),
+      }),
+      provider: "openai",
+    }),
+  });
+  const prompt = {
+    messages: [],
+    providerNativeTools: [WEB_SEARCH_DECLARATION],
+    responseFormat: { schema: { type: "object" } },
+  };
+  const generateError = await captureRejection(bridge.generate(prompt));
+  const chunks = [];
+  let streamError: unknown;
+  try {
+    for await (const chunk of bridge.stream(prompt)) {
+      chunks.push(chunk);
+    }
+  } catch (error: unknown) {
+    streamError = error;
+  }
+  expect(generateError).toMatchObject({ code: "structured_output_validation" });
+  expect(streamError).toMatchObject({ code: "structured_output_validation" });
+  expect(chunks.map((chunk) => chunk.type)).toEqual(["provider_tool_result"]);
+});
+
 describe("KRT-BH005 provider-executed/dynamic fidelity (generate)", () => {
   test("attributes a providerExecuted+dynamic round-trip to provider-native without a spurious validation error", async () => {
     const bridge = createAiSdkProviderBridge({
@@ -361,30 +432,7 @@ describe("KRT-BH005 provider-executed/dynamic fidelity (stream)", () => {
         doStream() {
           return {
             stream: streamFromParts([
-              {
-                dynamic: true,
-                id: "ws-1",
-                providerExecuted: true,
-                toolName: "web_search",
-                type: "tool-input-start",
-              },
-              { delta: '{"query":', id: "ws-1", type: "tool-input-delta" },
-              { delta: '"tuvren"}', id: "ws-1", type: "tool-input-delta" },
-              { id: "ws-1", type: "tool-input-end" },
-              {
-                dynamic: true,
-                input: JSON.stringify({ query: "tuvren" }),
-                providerExecuted: true,
-                toolCallId: "ws-1",
-                toolName: "web_search",
-                type: "tool-call",
-              },
-              {
-                result: WEB_SEARCH_RESULT,
-                toolCallId: "ws-1",
-                toolName: "web_search",
-                type: "tool-result",
-              },
+              ...INCREMENTAL_WEB_SEARCH,
               { delta: "ok", id: "t-1", type: "text-delta" },
               {
                 finishReason: { raw: "stop", unified: "stop" },

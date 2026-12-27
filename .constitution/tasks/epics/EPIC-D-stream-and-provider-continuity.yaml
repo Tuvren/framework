@@ -180,4 +180,4 @@ tickets:
       evidence: "Record the pre-repair outcomes through createAiSdkProviderBridge with structured output requested and no document. Give generate and stream equivalent declared provider-only calls and results, including the incremental provider-owned input start, input and completion in the stream, and finish both with unified tool-calls. After repair, generate and the fully consumed stream both fail with structured_output_validation, with no client call emitted. In both modes a genuine completed client call still permits deferral to a later iteration and a valid structured document succeeds."
     flows: ["flow-react-runner-turn-execution", "flow-invocation-time-binding-policy-attribution"]
     certainty: assumed
-    status: planned
+    status: done
