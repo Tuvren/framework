@@ -104,7 +104,10 @@ import {
 import { prepareResumedExecutionStartPrelude as prepareRuntimeResumedExecutionStartPrelude } from "./runtime-core-startup.js";
 import { finalizeTurnStatus } from "./runtime-core-status.js";
 import type { RuntimeTelemetryEmitter } from "./runtime-core-telemetry.js";
-import { finalizeRejectedPausedToolCancellation } from "./runtime-core-tool-resume.js";
+import {
+  checkpointRecoveredPausedCancellation,
+  finalizeRejectedPausedToolCancellation,
+} from "./runtime-core-tool-resume.js";
 import { applyRuntimeCoreTerminalAgentTransitionIfNeeded } from "./runtime-core-transition-support.js";
 import { completeIterationRun } from "./runtime-core-turn-progress.js";
 import type {
@@ -313,6 +316,13 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
       {
         armWallClockBound: this.dependencies.armWallClockBound,
         disarmWallClockBound: this.dependencies.disarmWallClockBound,
+        checkpointRecoveredPausedCancellation: async (...args) => {
+          await checkpointRecoveredPausedCancellation(
+            this.hosts.toolResume,
+            this.hosts.runner,
+            ...args
+          );
+        },
         completeExecution: async (...args) => {
           await completeRuntimeCoreExecution(this.hosts, ...args);
         },

@@ -472,14 +472,14 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
     recoveredHeadState,
     interruptedIterationPlan?.assistantMessageHash
   );
-  const iterationCount = Math.max(
-    0,
-    estimatedIterations.count -
-      Number(
-        estimatedIterations.interruptedAssistantIncluded ||
-          cancelledPause !== undefined
-      )
-  );
+  const iterationCount =
+    cancelledPause === undefined
+      ? Math.max(
+          0,
+          estimatedIterations.count -
+            Number(estimatedIterations.interruptedAssistantIncluded)
+        )
+      : Math.max(1, estimatedIterations.count);
 
   return {
     activeAgentName: await host.readRecoveredActiveAgentName(
@@ -489,7 +489,7 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
     ...(interruptedIterationPlan === undefined
       ? {}
       : { interruptedIterationPlan }),
-    mode: cancelledPause === undefined ? recoveredMode : "skip_fresh_prelude",
+    mode: recoveredMode,
     preempted: true,
     runtimeStatus,
     turnId: expiredRun.turnId,

@@ -9,6 +9,7 @@ import { expect, test } from "bun:test";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { assertKernelRecord, DEFAULT_SCOPE } from "@tuvren/core";
+import type { AgentConfig } from "@tuvren/core/execution";
 import { IDENTITY_PAYLOAD_CODEC } from "@tuvren/core/lifecycle";
 import type { TuvrenMessage } from "@tuvren/core/messages";
 import type { RuntimeRunner } from "@tuvren/core/runner";
@@ -191,7 +192,7 @@ test("recovery dispatches missing calls before any context-engineering run", asy
   expect(contextEngineeringRuns).toBe(0);
 });
 
-const createBatchTakeover = async (gate?: string) => {
+const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
   let clock = 1000;
   const now = () => clock;
   const kernel = createRuntimeKernel({
@@ -246,21 +247,35 @@ const createBatchTakeover = async (gate?: string) => {
   const runtime = runtimeFor("original");
   const { branchId, threadId } = await runtime.createThread({});
   let cleanups = 0;
+  const preparations: string[] = [];
   const request = {
     branchId,
     threadId,
     config: {
       name: "primary",
       tools: [tool],
+      contextPolicy: {
+        evaluate() {
+          preparations.push("contextPolicy");
+          return { action: "none" };
+        },
+      },
       extensions: [
         {
           name: "cleanup",
+          beforeIteration({ messages }) {
+            preparations.push("beforeIteration");
+            return shortCircuit &&
+              messages.some(({ role }) => role === "assistant")
+              ? { verdict: "endTurn", reason: "budget exhausted" }
+              : undefined;
+          },
           afterTurn(): undefined {
             cleanups += 1;
           },
         },
       ],
-    },
+    } satisfies AgentConfig,
     signal: textSignal("batch"),
   };
   const blocked = Promise.withResolvers<void>();
@@ -277,6 +292,7 @@ const createBatchTakeover = async (gate?: string) => {
     clock += 60_000;
     const [stale] = await kernel.runLiveness.listExpired(clock);
     expect(stale?.branchId).toBe(branchId);
+    preparations.length = 0;
     let replacement = runtimeFor("replacement").executeTurn(request);
     const events = await collectEvents(replacement.events());
     if (gate === "b") {
@@ -314,6 +330,7 @@ const createBatchTakeover = async (gate?: string) => {
     inputs,
     interrupt,
     kernel,
+    preparations,
     takeover,
     release: release.resolve,
     start: () => runtime.executeTurn(request),
@@ -460,7 +477,7 @@ const interruptAfter = (
   };
 };
 
-test.each([
+const cancellationPoints = [
   "create:iterate",
   "begin:iterate",
   "tool_message_000000_a",
@@ -471,14 +488,20 @@ test.each([
   "begin:finalize_turn_status",
   "runtime_status_final",
   "checkpoint:finalize_turn_status",
-  "explicit rejection",
-])("recover paused cancellation after %s", async (point) => {
-  const batch = await createBatchTakeover("a");
+];
+
+test.each([
+  ...cancellationPoints.map((point) => [point, "observe"] as const),
+  ...cancellationPoints.map((point) => [point, "endTurn"] as const),
+  ["explicit rejection", "observe"] as const,
+])("recover paused cancellation after %s (%s)", async (point, hook) => {
+  const batch = await createBatchTakeover("a", hook === "endTurn");
   const paused = batch.start();
   await collectEvents(paused.events());
   expect(
     paused.status().approval?.toolCalls.map(({ callId }) => callId)
   ).toEqual(["a"]);
+  expect(batch.preparations).toEqual(["beforeIteration", "contextPolicy"]);
   const explicit = point === "explicit rejection";
   interruptAfter(batch, explicit ? "tool_message_000000_a" : point);
   let draining: Promise<unknown> | undefined;
@@ -505,7 +528,12 @@ test.each([
     expect(extractToolMessages(history)[0]?.parts[0]).toMatchObject({
       callId: "a",
       isError: true,
-      output: { decisionType: "reject" },
+      name: "lookup",
+      type: "tool_result",
+      output: {
+        decisionType: "reject",
+        error: 'Tool "lookup" was rejected during approval.',
+      },
     });
     expect(resultsOf(history)).toEqual(
       explicit
@@ -515,6 +543,12 @@ test.each([
           ]
         : [["a", true]]
     );
+    if (!explicit) {
+      expect(batch.preparations).toEqual([]);
+      expect(events.some((event) => event.type === "iteration.start")).toBe(
+        false
+      );
+    }
   } finally {
     batch.release();
     await draining;

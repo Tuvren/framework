@@ -24,11 +24,15 @@ import type { ApprovalResponse } from "@tuvren/core/tools";
 import type { TurnDeadline } from "./runtime-core-bounds.js";
 import { cloneAgentConfigForRequest } from "./runtime-core-facade-utils.js";
 import type { LoopState } from "./runtime-core-loop.js";
+import type { InterruptedIterationRecoveryPlan } from "./runtime-core-recovery-plan.js";
 import type {
   ExpiredExecutionRecovery,
   LoopOutcome,
 } from "./runtime-core-recovery.js";
-import { createStaleRecoveryContendedError } from "./runtime-core-response.js";
+import {
+  createApprovalRejectionResolution,
+  createStaleRecoveryContendedError,
+} from "./runtime-core-response.js";
 import { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { RuntimeExecutionHandleRuntime } from "./runtime-execution-handle.js";
 import type {
@@ -47,6 +51,11 @@ import type {
 interface RuntimeExecutionStartDependencies {
   armWallClockBound: (handle: RuntimeExecutionHandle) => TurnDeadline;
   disarmWallClockBound: (handle: RuntimeExecutionHandle) => void;
+  checkpointRecoveredPausedCancellation: (
+    handle: RuntimeExecutionHandle,
+    loopState: LoopState,
+    plan: InterruptedIterationRecoveryPlan
+  ) => Promise<void>;
   completeExecution: (
     handle: RuntimeExecutionHandle,
     resolution: RuntimeResolution,
@@ -375,6 +384,36 @@ const completeRuntimeExecutionPrelude = async (
       loopState
     ))
   ) {
+    return true;
+  }
+
+  const plan = recoveredExecution?.interruptedIterationPlan;
+  if (
+    resumedStart === undefined &&
+    (plan?.disposition === "cancel_paused_batch" ||
+      plan?.disposition === "finish_paused_cancellation")
+  ) {
+    handle.updateStatus({
+      activeAgent: loopState.activeConfig.name,
+      iterationCount: recoveredExecution?.iterationCount ?? 1,
+    });
+    // A stale finalize_turn_status run means the previous owner already ran afterTurn.
+    const needsCleanup = plan.disposition === "cancel_paused_batch";
+    if (needsCleanup && plan.assistantMessage !== undefined) {
+      await dependencies.checkpointRecoveredPausedCancellation(
+        handle,
+        loopState,
+        plan
+      );
+    }
+    dependencies.disarmWallClockBound(handle);
+    await dependencies.completeExecution(
+      handle,
+      createApprovalRejectionResolution(),
+      false,
+      loopState,
+      needsCleanup
+    );
     return true;
   }
 

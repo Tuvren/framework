@@ -61,7 +61,6 @@ import {
   finalizeToolBatchProjection,
   withCompletedToolResults,
 } from "./runtime-core-tool-batch-finalization.js";
-import { finishRecoveredPausedCancellation } from "./runtime-core-tool-resume.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import { applySanitizeHookToPart } from "./tool-execution-staging.js";
 
@@ -716,25 +715,7 @@ const executeRecoveredIterationPhase = async (
   input: Parameters<typeof executeIterationPhase>[1],
   recoveryPlan: InterruptedIterationRecoveryPlan
 ): Promise<IterationPhaseResult> => {
-  const { assistantMessage, disposition } = recoveryPlan;
-  if (
-    disposition === "cancel_paused_batch" ||
-    disposition === "finish_paused_cancellation"
-  ) {
-    const runId =
-      assistantMessage === undefined
-        ? undefined
-        : await beginTrackedIteration(host, input);
-    return {
-      kind: "outcome",
-      outcome: await finishRecoveredPausedCancellation(
-        host,
-        input,
-        recoveryPlan,
-        runId
-      ),
-    };
-  }
+  const { assistantMessage } = recoveryPlan;
   if (assistantMessage === undefined) {
     throw new TuvrenRuntimeError(
       "recovered tool-batch execution requires the original assistant message",

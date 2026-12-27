@@ -30,10 +30,6 @@ import {
 import { runAfterIterationHooks } from "./extension-runtime.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
-import type {
-  executeIterationPhase,
-  RuntimeCoreIterationHost,
-} from "./runtime-core-iteration.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { InterruptedIterationRecoveryPlan } from "./runtime-core-recovery-plan.js";
 import { createCancelledResolution } from "./runtime-core-recovery.js";
@@ -45,6 +41,11 @@ import {
   formatToolResultTaskId,
 } from "./runtime-core-response.js";
 import { createSandboxExecutorResolver } from "./runtime-core-runner-support.js";
+import {
+  completeIterationArtifacts,
+  type RuntimeCoreRunnerHost,
+  stageRunnerMessages,
+} from "./runtime-core-runner.js";
 import { normalizeError } from "./runtime-core-shared.js";
 import {
   finalizeToolBatchProjection,
@@ -602,20 +603,34 @@ export const resumePausedToolExecution = async (
   };
 };
 
-export const finishRecoveredPausedCancellation = async (
-  host: RuntimeCoreIterationHost,
-  input: Parameters<typeof executeIterationPhase>[1],
-  plan: InterruptedIterationRecoveryPlan,
-  runId: string | undefined
-): Promise<LoopOutcome> => {
-  const resolution = createApprovalRejectionResolution();
-  const { handle, headState, iterationCount, loopState } = input;
-  if (runId === undefined) {
-    // Once final status has started, afterTurn has already run.
-    loopState.enteredIterationLoop =
-      plan.disposition !== "finish_paused_cancellation";
-    return { resolution };
-  }
+const beginPausedCancellation = async (
+  host: RuntimeCoreToolResumeHost,
+  handle: RuntimeExecutionHandle
+) => {
+  const headState = await host.loadHeadState(handle.request.branchId);
+  const runId = host.createId();
+  await host.createTrackedRun(
+    handle,
+    runId,
+    handle.turnId,
+    handle.request.branchId,
+    handle.schemaId,
+    headState.branchHeadHash,
+    [{ deterministic: false, id: "iterate", sideEffects: true }]
+  );
+  await host.beginIterationStep(runId, "iterate");
+  return { headState, runId };
+};
+
+export const checkpointRecoveredPausedCancellation = async (
+  host: RuntimeCoreToolResumeHost,
+  runnerHost: RuntimeCoreRunnerHost,
+  handle: RuntimeExecutionHandle,
+  loopState: LoopState,
+  plan: InterruptedIterationRecoveryPlan
+): Promise<void> => {
+  const { headState, runId } = await beginPausedCancellation(host, handle);
+  const { iterationCount } = handle.status();
   const hook = loopState.activeConfig.sanitizeToolResult;
   const rejections = plan.missingToolCalls.map((call): TuvrenMessage => {
     const result = createRejectedToolResult(
@@ -634,30 +649,34 @@ export const finishRecoveredPausedCancellation = async (
       ],
     };
   });
-  const hashes = await host.stageRunnerMessages(
+  const hashes = await stageRunnerMessages(
+    runnerHost,
     runId,
     rejections,
     iterationCount
   );
   const manifest = updateContextManifest(
-    headState.manifest,
+    createContextManifest(
+      [...headState.messages, ...plan.stagedMessages],
+      headState.manifest.extensions
+    ),
     rejections,
     loopState.carriedStateUpdates,
     []
   );
-  await host.completeIterationArtifacts(
+  await completeIterationArtifacts(
+    runnerHost,
     handle,
-    input.schemaId,
+    handle.schemaId,
     loopState,
     headState,
     iterationCount,
     runId,
-    resolution,
+    createApprovalRejectionResolution(),
     manifest,
     [...plan.stagedMessageHashes, ...hashes]
   );
   handle.updateStatus({ manifest });
-  return { resolution };
 };
 
 /**
@@ -679,25 +698,7 @@ export const finalizeRejectedPausedToolCancellation = async (
   const { pausedIteration } = pauseContext;
 
   loopState.enteredIterationLoop = true;
-  const headState = await host.loadHeadState(handle.request.branchId);
-  const runId = host.createId();
-
-  await host.createTrackedRun(
-    handle,
-    runId,
-    handle.turnId,
-    handle.request.branchId,
-    handle.schemaId,
-    headState.branchHeadHash,
-    [
-      {
-        deterministic: false,
-        id: "iterate",
-        sideEffects: true,
-      },
-    ]
-  );
-  await host.beginIterationStep(runId, "iterate");
+  const { headState, runId } = await beginPausedCancellation(host, handle);
 
   let toolBatch: ToolBatchOutcome;
 
