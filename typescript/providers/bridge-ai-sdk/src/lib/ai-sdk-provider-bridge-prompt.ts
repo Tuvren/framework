@@ -15,12 +15,14 @@
  */
 
 import type {
+  LanguageModelV3CallOptions,
   LanguageModelV3FunctionTool,
   LanguageModelV3Message,
   LanguageModelV3Prompt,
   LanguageModelV3ProviderTool,
   LanguageModelV3StreamPart,
   LanguageModelV3ToolResult,
+  SharedV3ProviderOptions,
 } from "@ai-sdk/provider";
 import type {
   ProviderMediatedToolConfig,
@@ -602,19 +604,47 @@ const restrictMcpAllowedTools = (name: string, allowedTools: unknown) => {
  *
  * @throws {Error} When a config's `mediationType` is not `"mcp"`.
  */
-export const mapProviderMediatedToolConfigs = (
-  configs: ProviderMediatedToolConfig[]
-): LanguageModelV3ProviderTool[] =>
-  configs.map((config) => {
+export const mapProviderMediatedToolConfigs = (prompt: TuvrenPrompt) => {
+  const configs = prompt.providerMediatedTools ?? [];
+  const aliases = new Map<string, string>();
+  const tools: LanguageModelV3ProviderTool[] = [];
+  if (configs.length === 0) {
+    return { aliases, tools };
+  }
+
+  // Responses rewrites even historical function names matching a provider alias.
+  const reserved = new Set(
+    buildDeclaredProviderToolNames(prompt.providerNativeTools, configs)
+  );
+  for (const tool of prompt.tools ?? []) {
+    reserved.add(tool.name);
+  }
+  for (const message of prompt.messages) {
+    if (message.role === "assistant" || message.role === "tool") {
+      for (const part of message.parts) {
+        if (part.type === "tool_call" || part.type === "tool_result") {
+          reserved.add(part.name);
+        }
+      }
+    }
+  }
+
+  for (const config of configs) {
     if (config.mediationType !== "mcp") {
       throw new Error(
         `Unsupported mediationType ${JSON.stringify(config.mediationType)}: only "mcp" is supported`
       );
     }
+    let alias = `mcp.${config.name}`;
+    while (reserved.has(alias)) {
+      alias = `mcp.${alias}`;
+    }
+    reserved.add(alias);
+    aliases.set(config.name, alias);
     const options = { ...config.providerOptions };
     delete options.connectorId;
     delete options.serverUrl;
-    return {
+    tools.push({
       args: {
         ...options,
         allowedTools: restrictMcpAllowedTools(
@@ -627,10 +657,57 @@ export const mapProviderMediatedToolConfigs = (
           : { connectorId: config.endpoint }),
       },
       id: "openai.mcp",
-      name: config.name,
+      name: alias,
       type: "provider",
-    };
-  });
+    });
+  }
+  return { aliases, tools };
+};
+
+export const mapMediatedToolChoice = (
+  aliases: ReadonlyMap<string, string>,
+  toolChoice: LanguageModelV3CallOptions["toolChoice"],
+  providerOptions: SharedV3ProviderOptions | undefined
+) => {
+  const selected =
+    toolChoice?.type === "tool" && aliases.has(toolChoice.toolName)
+      ? toolChoice.toolName
+      : undefined;
+  const openai = providerOptions?.openai;
+  const allowed = openai?.allowedTools;
+  if (aliases.size === 0 || (selected === undefined && allowed === undefined)) {
+    return { providerOptions, toolChoice };
+  }
+  const filter = isPlainObject(allowed) ? allowed : undefined;
+  const names = allowed === undefined ? [] : filter?.toolNames;
+  if (
+    !Array.isArray(names) ||
+    !names.every((name) => typeof name === "string") ||
+    (selected !== undefined &&
+      allowed !== undefined &&
+      !names.includes(selected))
+  ) {
+    throw bridgeError(
+      "OpenAI allowedTools must permit the selected MCP tool",
+      "invalid_ai_sdk_bridge_config",
+      { key: "allowedTools", name: selected }
+    );
+  }
+  const toolNames = selected === undefined ? names : [selected];
+  // A named SDK toolChoice only selects the MCP family, not the server.
+  const allowedTools = {
+    ...filter,
+    ...(selected === undefined ? {} : { mode: "required" }),
+    toolNames: toolNames.map((name) => aliases.get(name) ?? name),
+  };
+  return {
+    providerOptions: {
+      ...providerOptions,
+      openai: { ...openai, allowedTools },
+    },
+    toolChoice: selected === undefined ? toolChoice : undefined,
+  };
+};
 
 /**
  * Builds the declared provider tool name set for conditional acceptance of
@@ -670,13 +747,19 @@ const readMcpResultIdentity = (result: unknown) =>
 export const providerToolResultError = (
   part: LanguageModelV3ToolResult,
   executionClass: ProviderToolIdentity["executionClass"]
-): boolean | undefined =>
-  executionClass === "provider-mediated" &&
-  isPlainObject(part.result) &&
-  part.result.error !== undefined &&
-  part.result.error !== null
+): boolean | undefined => {
+  const result = readMcpResultIdentity(part.result);
+  return executionClass === "provider-mediated" &&
+    typeof result?.serverLabel === "string" &&
+    typeof result.name === "string" &&
+    typeof result.arguments === "string" &&
+    (result.output === undefined ||
+      result.output === null ||
+      typeof result.output === "string") &&
+    (typeof result.error === "string" || isPlainObject(result.error))
     ? true
     : part.isError;
+};
 
 const matchesExactResult = (
   part: LanguageModelV3ToolResult,

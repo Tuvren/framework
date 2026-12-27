@@ -787,24 +787,25 @@ const ensureToolCallsCompleted = (state: StreamMappingState): void => {
 };
 
 export const closeStreamMapping = (
-  state: StreamMappingState
+  state: StreamMappingState,
+  aborted: boolean
 ): ProviderStreamChunk[] => {
   ensureToolCallsCompleted(state);
+  if (!aborted) {
+    ensureStructuredStreamCompleted(state);
+  }
   return state.reasoning.close();
 };
 
-/**
- * Only a `tool-calls` finish with a completed client call can defer the
- * document. {@link ensureToolCallsCompleted} rejects unfinished calls first.
- */
+/** A completed client call can defer the document at EOF or a `tool-calls` finish. */
 const canOmitStructuredStreamOutput = (
   state: StreamMappingState,
-  finishReason: Extract<
+  finishReason?: Extract<
     LanguageModelV3StreamPart,
     { type: "finish" }
   >["finishReason"]["unified"]
 ): boolean => {
-  if (finishReason !== "tool-calls") {
+  if (finishReason !== undefined && finishReason !== "tool-calls") {
     return false;
   }
 
@@ -826,7 +827,7 @@ const canOmitStructuredStreamOutput = (
  */
 const ensureStructuredStreamCompleted = (
   state: StreamMappingState,
-  finishReason: Extract<
+  finishReason?: Extract<
     LanguageModelV3StreamPart,
     { type: "finish" }
   >["finishReason"]["unified"]

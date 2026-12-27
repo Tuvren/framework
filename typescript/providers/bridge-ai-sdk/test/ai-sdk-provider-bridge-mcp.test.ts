@@ -197,6 +197,45 @@ test("control: a distinct native MCP server label preserves mediated attribution
 });
 
 for (const mode of ["generate", "stream"] as const) {
+  for (const [scenario, data, isError] of [
+    ["false application flag", { error: false, data: "OK" }, false],
+    ["application error field", { error: "previous attempt" }, undefined],
+    [
+      "incomplete envelope",
+      {
+        type: "call",
+        name: "lookup",
+        serverLabel: "lookup",
+        error: "previous attempt",
+      },
+      false,
+    ],
+    ["non-SDK error", { ...result.result, error: false }, false],
+    ["control: explicit failure", { data: "failed" }, true],
+  ] as const) {
+    test(`${mode} respects the SDK failure flag for declared synthetic results (${scenario})`, async () => {
+      const bridge = withParts({
+        ...result,
+        dynamic: true,
+        isError,
+        result: data,
+        toolName: declaration.name,
+      });
+      const response =
+        mode === "generate"
+          ? await bridge.generate(prompt)
+          : await Array.fromAsync(bridge.stream(prompt));
+      const observation = Array.isArray(response)
+        ? response.find((chunk) => chunk.type === "provider_tool_result")
+        : response.providerToolResults?.[0];
+      expect(observation).toMatchObject({
+        name: declaration.name,
+        result: data,
+      });
+      expect(observation?.isError).toBe(isError);
+    });
+  }
+
   for (const [scenario, duplicate] of [
     ["two mediated declarations sharing an exact name", ambiguous],
     ["native and mediated declarations sharing an exact name", mixed],

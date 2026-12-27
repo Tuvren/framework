@@ -1,9 +1,7 @@
 import type {
   LanguageModelV3,
   LanguageModelV3CallOptions,
-  LanguageModelV3FunctionTool,
   LanguageModelV3GenerateResult,
-  LanguageModelV3ProviderTool,
   ProviderV3,
   SharedV3ProviderOptions,
 } from "@ai-sdk/provider";
@@ -21,6 +19,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import { mapGenerateResult } from "./ai-sdk-provider-bridge-generate.js";
 import {
   buildProviderToolClassLookup,
+  mapMediatedToolChoice,
   mapPromptMessages,
   mapProviderMediatedToolConfigs,
   mapProviderNativeToolDeclarations,
@@ -509,9 +508,7 @@ const normalizeToolChoice = (
  * client function tools (`prompt.tools`), provider-native declarations
  * (AY002), and provider-mediated MCP configs (AY004), in that order.
  */
-const buildAllTools = (
-  prompt: TuvrenPrompt
-): (LanguageModelV3FunctionTool | LanguageModelV3ProviderTool)[] => {
+const buildAllTools = (prompt: TuvrenPrompt) => {
   const functionTools =
     prompt.tools !== undefined && prompt.tools.length > 0
       ? prompt.tools.map(mapToolDefinition)
@@ -521,12 +518,8 @@ const buildAllTools = (
     prompt.providerNativeTools.length > 0
       ? mapProviderNativeToolDeclarations(prompt.providerNativeTools)
       : [];
-  const mediatedTools =
-    prompt.providerMediatedTools !== undefined &&
-    prompt.providerMediatedTools.length > 0
-      ? mapProviderMediatedToolConfigs(prompt.providerMediatedTools)
-      : [];
-  return [...functionTools, ...nativeTools, ...mediatedTools];
+  const { aliases, tools } = mapProviderMediatedToolConfigs(prompt);
+  return { aliases, allTools: [...functionTools, ...nativeTools, ...tools] };
 };
 
 /**
@@ -612,7 +605,7 @@ const createCallOptions = (
   assertProviderMediatedToolsSupported(input.prompt, input.model.provider);
 
   const headers = mergeHeaders(input.defaultHeaders, settings.headers);
-  const providerOptions = mergeProviderOptions(
+  const mergedOptions = mergeProviderOptions(
     mergeProviderOptions(
       input.defaultProviderOptions,
       // Thread providerContinuity artifacts into providerOptions so the provider
@@ -621,8 +614,12 @@ const createCallOptions = (
     ),
     settings.providerOptions
   );
-  const toolChoice = normalizeToolChoice(settings.toolChoice);
-  const allTools = buildAllTools(input.prompt);
+  const { aliases, allTools } = buildAllTools(input.prompt);
+  const { providerOptions, toolChoice } = mapMediatedToolChoice(
+    aliases,
+    normalizeToolChoice(settings.toolChoice),
+    mergedOptions
+  );
 
   return {
     // Forward the framework's cooperative cancellation signal so the underlying
@@ -1067,7 +1064,7 @@ class AiSdkProviderBridge implements TuvrenProvider {
           parseStructuredOutput,
         });
       });
-      yield* closeStreamMapping(state);
+      yield* closeStreamMapping(state, prompt.signal?.aborted === true);
     } catch (error: unknown) {
       throw normalizeBridgeError(error, "ai_sdk_stream_failed", {
         modelId: this.model.modelId,

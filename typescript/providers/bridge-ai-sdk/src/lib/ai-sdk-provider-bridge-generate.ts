@@ -241,6 +241,7 @@ const mapProviderNativeGenerateResult = (
 ): NonNullable<TuvrenModelResponse["providerToolResults"]>[number] => {
   const callId = randomUUID();
   const metadata = sanitizeRecord(contentPart.providerMetadata);
+  const isError = providerToolResultError(contentPart, executionClass);
   const providerMetadata =
     executionClass === "provider-mediated"
       ? {
@@ -253,9 +254,7 @@ const mapProviderNativeGenerateResult = (
   return {
     callId,
     executionClass,
-    ...(providerToolResultError(contentPart, executionClass) === true
-      ? { isError: true }
-      : {}),
+    ...(isError === undefined ? {} : { isError }),
     name,
     providerCallId: contentPart.toolCallId,
     ...(providerMetadata === undefined ? {} : { providerMetadata }),

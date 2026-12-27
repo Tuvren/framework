@@ -58,12 +58,63 @@ const nativeTools = [
   { id: "openai.tool_search", name: "discover" },
 ];
 
-const offlineResponses = (output: readonly unknown[] = items) => {
+const clientNames = [declaration.name, "mcp.lookup"];
+const clientCalls = clientNames.map((name, index) => ({
+  arguments: "{}",
+  call_id: `call_${index}`,
+  id: `fc_${index}`,
+  name,
+  status: "completed",
+  type: "function_call",
+}));
+const answer = {
+  content: [{ annotations: [], text: "done", type: "output_text" }],
+  id: "msg_done",
+  role: "assistant",
+  status: "completed",
+  type: "message",
+};
+
+interface OfflineItem {
+  arguments?: unknown;
+  id: string;
+  type?: string;
+}
+
+const streamDeltas = (item: OfflineItem, index: number) => {
+  const ids = { item_id: item.id, output_index: index };
+  if (item.type === "function_call") {
+    return [
+      {
+        ...ids,
+        delta: item.arguments,
+        type: "response.function_call_arguments.delta",
+      },
+    ];
+  }
+  if (item.type === "message") {
+    return [
+      {
+        ...ids,
+        content_index: 0,
+        delta: "done",
+        type: "response.output_text.delta",
+      },
+    ];
+  }
+  return [];
+};
+
+const offlineResponses = (
+  firstOutput: readonly OfflineItem[] = items,
+  nextOutput: readonly OfflineItem[] = firstOutput
+) => {
   const requests: unknown[] = [];
   const offlineFetch: typeof fetch = Object.assign(
     async (url: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(url, init);
       const body: unknown = await request.json();
+      const output = requests.length === 0 ? firstOutput : nextOutput;
       requests.push(body);
       const response = {
         created_at: 1_760_000_000,
@@ -81,6 +132,7 @@ const offlineResponses = (output: readonly unknown[] = items) => {
         const events = [
           ...output.flatMap((item, index) => [
             { item, output_index: index, type: "response.output_item.added" },
+            ...streamDeltas(item, index),
             { item, output_index: index, type: "response.output_item.done" },
           ]),
           { response, type: "response.completed" },
@@ -124,6 +176,12 @@ const captureRejection = async (promise: Promise<unknown>) => {
   }
   throw new Error("Expected bridge rejection");
 };
+
+const requiredServer = (label: string) => ({
+  mode: "required",
+  tools: [{ server_label: label, type: "mcp" }],
+  type: "allowed_tools",
+});
 
 for (const mode of ["generate", "stream"] as const) {
   test(`Responses MCP ${mode} control: installed SDK emits dynamic calls paired by native ID`, async () => {
@@ -301,6 +359,207 @@ for (const mode of ["generate", "stream"] as const) {
         output: resultFor(item),
       });
     }
+  });
+
+  for (const scenario of ["same turn", "later turn"]) {
+    test(`Responses MCP ${mode} keeps client names and IDs in the ${scenario}`, async () => {
+      const mixed = scenario === "same turn";
+      const { model, requests } = offlineResponses(
+        mixed ? [...items, ...clientCalls] : clientCalls,
+        [answer]
+      );
+      await using instance = await createTuvren({
+        backend: createMemoryBackend(),
+        runner: createReActRunner({ providerCallMode: mode }),
+      });
+      const { runtime } = instance;
+      const thread = await runtime.createThread({});
+      const executions: string[] = [];
+      const bridge = createAiSdkProviderBridge({ model });
+      const first = runtime.executeTurn({
+        branchId: thread.branchId,
+        config: {
+          model: bridge,
+          name: "primary",
+          providerMediatedTools: mixed ? [declaration] : [],
+          tools: clientNames.map((name) => ({
+            description: "local lookup",
+            execute() {
+              executions.push(name);
+              return "local";
+            },
+            inputSchema: { type: "object" },
+            name,
+          })),
+        },
+        signal: { parts: [{ text: "First", type: "text" }] },
+        threadId: thread.threadId,
+      });
+      const events = await Array.fromAsync(first.events());
+      expect(events.find((event) => event.type === "turn.end")?.status).toBe(
+        "completed"
+      );
+      expect(executions.toSorted()).toEqual(clientNames.toSorted());
+      expect(requests).toHaveLength(2);
+      const expected = events
+        .filter((event) => event.type === "tool.start")
+        .filter((event) => event.attribution?.owner !== "provider")
+        .map(({ callId, name }): unknown =>
+          expect.objectContaining({
+            call_id: callId,
+            name,
+            type: "function_call",
+          })
+        );
+      expect(expected).toHaveLength(2);
+      expect(requests[1]).toHaveProperty(
+        "input",
+        expect.arrayContaining(expected)
+      );
+      if (mixed) {
+        expect(
+          events.filter(
+            (event) =>
+              event.type === "tool.result" &&
+              event.attribution?.owner === "provider"
+          )
+        ).toHaveLength(items.length);
+        return;
+      }
+      const next = runtime.executeTurn({
+        branchId: thread.branchId,
+        config: {
+          model: bridge,
+          name: "primary",
+          providerMediatedTools: [declaration],
+        },
+        signal: { parts: [{ text: "Next", type: "text" }] },
+        threadId: thread.threadId,
+      });
+      const nextEvents = await Array.fromAsync(next.events());
+      expect(
+        nextEvents.find((event) => event.type === "turn.end")?.status
+      ).toBe("completed");
+      expect(requests).toHaveLength(3);
+      expect(requests[2]).toHaveProperty(
+        "input",
+        expect.arrayContaining(expected)
+      );
+    });
+  }
+
+  for (const [name, choice, expected] of [
+    ["lookup", "lookup", requiredServer("lookup")],
+    [
+      "inspect",
+      { type: "tool", toolName: "inspect" },
+      requiredServer("inspect"),
+    ],
+    ["control: client", "mcp.lookup", { name: "mcp.lookup", type: "function" }],
+    ["control: native", "search", { type: "web_search" }],
+  ] as const) {
+    test(`Responses MCP ${mode} selects only ${name} on the wire`, async () => {
+      const { model, requests } = offlineResponses([answer]);
+      const bridge = createAiSdkProviderBridge({ model });
+      const config = { settings: { toolChoice: choice } };
+      await using instance = await createTuvren({
+        backend: createMemoryBackend(),
+        runner: createReActRunner({ providerCallMode: mode }),
+      });
+      const { runtime } = instance;
+      const { branchId, threadId } = await runtime.createThread({});
+      const handle = runtime.executeTurn({
+        branchId,
+        config: {
+          model: {
+            id: bridge.id,
+            generate: async (prompt) =>
+              await bridge.generate({ ...prompt, config }),
+            stream: (prompt) => bridge.stream({ ...prompt, config }),
+          },
+          name: "primary",
+          providerMediatedTools: [
+            declaration,
+            {
+              ...declaration,
+              name: "inspect",
+              endpoint: "https://inspect.example.org/mcp",
+            },
+          ],
+          providerNativeTools: [{ id: "openai.web_search", name: "search" }],
+          tools: [
+            {
+              description: "client",
+              execute: () => "local",
+              inputSchema: { type: "object" },
+              name: "mcp.lookup",
+            },
+          ],
+        },
+        signal: { parts: [{ text: "Choose", type: "text" }] },
+        threadId,
+      });
+      const events = await Array.fromAsync(handle.events());
+      expect(events.find((event) => event.type === "turn.end")?.status).toBe(
+        "completed"
+      );
+      expect(requests).toHaveLength(1);
+      for (const label of ["lookup", "inspect"]) {
+        expect(requests[0]).toHaveProperty(
+          "tools",
+          expect.arrayContaining([
+            expect.objectContaining({
+              allowed_tools: [label],
+              server_label: label,
+              type: "mcp",
+            }),
+          ])
+        );
+      }
+      expect(requests[0]).toHaveProperty("tool_choice", expected);
+    });
+  }
+
+  test(`Responses MCP ${mode} control: a provider allow-list keeps its public names`, async () => {
+    const { model, requests } = offlineResponses();
+    const bridge = createAiSdkProviderBridge({
+      defaultProviderOptions: {
+        openai: { allowedTools: { toolNames: [declaration.name] } },
+      },
+      model,
+    });
+    const prompt = { messages: [], providerMediatedTools: [declaration] };
+    await (mode === "generate"
+      ? bridge.generate(prompt)
+      : Array.fromAsync(bridge.stream(prompt)));
+    expect(requests[0]).toHaveProperty("tool_choice", {
+      mode: "auto",
+      tools: [{ server_label: declaration.name, type: "mcp" }],
+      type: "allowed_tools",
+    });
+  });
+
+  test(`Responses MCP ${mode} refuses a named choice excluded by the provider allow-list`, async () => {
+    const { model, requests } = offlineResponses();
+    const bridge = createAiSdkProviderBridge({
+      defaultProviderOptions: {
+        openai: { allowedTools: { toolNames: ["inspect"] } },
+      },
+      model,
+    });
+    const prompt = {
+      config: { settings: { toolChoice: declaration.name } },
+      messages: [],
+      providerMediatedTools: [declaration, { ...declaration, name: "inspect" }],
+    };
+    const result =
+      mode === "generate"
+        ? bridge.generate(prompt)
+        : Array.fromAsync(bridge.stream(prompt));
+    expect(await captureRejection(result)).toMatchObject({
+      code: "invalid_ai_sdk_bridge_config",
+    });
+    expect(requests).toHaveLength(0);
   });
 
   test(`Responses MCP ${mode} preserves read-only and approval filters for distinct names on one endpoint`, async () => {

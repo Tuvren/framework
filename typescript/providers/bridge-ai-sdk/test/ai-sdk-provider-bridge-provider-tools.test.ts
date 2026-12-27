@@ -315,8 +315,13 @@ describe("provider-bridge-ai-sdk provider-mediated tools", () => {
     expect(capturedTools).toBeDefined();
     expect(capturedTools).toHaveLength(1);
     expect(capturedTools?.[0]).toMatchObject({
-      args: { serverLabel: config.name, serverUrl: config.endpoint },
-      name: "mcp_tool",
+      args: {
+        allowedTools: [config.name],
+        serverLabel: config.name,
+        serverUrl: config.endpoint,
+      },
+      id: "openai.mcp",
+      name: "mcp.mcp_tool",
       type: "provider",
     });
   });

@@ -69,7 +69,7 @@ const finish = {
 } as const;
 const responseFormat = { schema: { type: "object" } };
 
-const streamCalls = (parts: LanguageModelV3StreamPart[]) =>
+const streamCalls = (parts: LanguageModelV3StreamPart[], structured = true) =>
   createAiSdkProviderBridge({
     model: createMockModel({
       provider: "openai",
@@ -78,7 +78,7 @@ const streamCalls = (parts: LanguageModelV3StreamPart[]) =>
   }).stream({
     messages: [],
     providerNativeTools: [declaration],
-    responseFormat,
+    ...(structured ? { responseFormat } : {}),
   });
 
 const runTurn = async (
@@ -223,6 +223,72 @@ test("bridge and ReAct reject unfinished local input at EOF even after a complet
     code: "unsupported_ai_sdk_stream_part",
     details: { providerCallId: "local-1" },
   });
+});
+
+const providerOnly = [
+  { ...start, providerExecuted: true },
+  delta,
+  end,
+  { ...call, providerExecuted: true },
+  {
+    type: "tool-result",
+    toolCallId: call.toolCallId,
+    toolName: call.toolName,
+    result: { ok: true },
+  },
+] as const;
+
+for (const [scenario, parts] of [
+  ["no output", []],
+  ["provider-only execution", providerOnly],
+] as const) {
+  test(`bridge rejects missing structured output at EOF after ${scenario}`, async () => {
+    const iterator = streamCalls([...parts])[Symbol.asyncIterator]();
+    if (parts.length > 0) {
+      expect(await iterator.next()).toMatchObject({
+        done: false,
+        value: {
+          type: "provider_tool_result",
+          providerCallId: call.toolCallId,
+        },
+      });
+    }
+    expect(await captureRejection(iterator.next())).toMatchObject({
+      code: "structured_output_validation",
+    });
+  });
+}
+
+test("control: EOF accepts completed client calls, completed documents and unstructured provider results", async () => {
+  const client = await collectAsyncIterable(streamCalls([call]));
+  expect(client.at(-1)).toMatchObject({ type: "tool_call_done", input });
+  const output = await collectAsyncIterable(streamCalls([document, textEnd]));
+  expect(output.at(-1)).toMatchObject({
+    type: "structured_done",
+    data: { ok: true },
+  });
+  const unstructured = await collectAsyncIterable(
+    streamCalls([...providerOnly], false)
+  );
+  expect(unstructured.map((chunk) => chunk.type)).toEqual([
+    "provider_tool_result",
+  ]);
+});
+
+test("control: abort followed by ordinary EOF does not require a document", async () => {
+  const controller = new AbortController();
+  const bridge = createAiSdkProviderBridge({
+    model: createMockModel({
+      doStream() {
+        controller.abort();
+        return { stream: streamFromParts([]) };
+      },
+    }),
+  });
+  const chunks = await collectAsyncIterable(
+    bridge.stream({ messages: [], responseFormat, signal: controller.signal })
+  );
+  expect(chunks).toEqual([]);
 });
 
 test("control: ReAct executes a completed client call once at EOF", async () => {
