@@ -63,19 +63,6 @@ const createScratchDirectory = (): string => {
   return directory;
 };
 
-const isUnknownRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
-
-const requireObject = (
-  value: unknown,
-  label: string
-): Record<string, unknown> => {
-  if (!isUnknownRecord(value)) {
-    throw new Error(`${label} must be an object`);
-  }
-  return value;
-};
-
 afterEach(() => {
   for (const directory of scratchDirectories.splice(0)) {
     rmSync(directory, { force: true, recursive: true });
@@ -529,6 +516,15 @@ const createGuardrailFixture = (): string => {
     "tests/workspace.test.ts":
       'import { expect, test } from "bun:test";\ntest("workspace metadata", () => expect(Bun.version).toBeDefined());\n',
     "spec/interop/proto/BUILD.bazel": "proto_library(name = 'kernel')\n",
+    "spec/core/typespec/models/messages.tsp": "model Message { text: string; }",
+    "spec/kernel/cddl/records/v1/message.cddl": "message = tstr",
+    "spec/core/docs/messages/README.md": "# Messages",
+    "spec/core/artifacts/json-schema/models/Message.json":
+      readRepo(GENERATED_SCHEMA),
+    "spec/core/artifacts/openapi/v1/messages.openapi.json":
+      '{"openapi":"3.1.0"}',
+    "spec/conformance/interop/schemas/v1/message.schema.json":
+      readRepo(GENERATED_SCHEMA),
     "regenerate.ts": `await Bun.write("generator-ran", "yes"); await Bun.write("${METRICS}", "{}");`,
     "spec/telemetry/artifacts/README.md": "# Generated vocabulary\n",
     "spec/conformance/streaming/fixtures/tuvren.framework.event-stream-ws.scenarios.json":
@@ -679,8 +675,14 @@ describe("read-only authority guardrails", () => {
         telemetry.replace("metrics.*.name", "metrics.*.missing")
       );
       writeFixture(root, "spec/conformance/kernel/src/main.ts", "");
+      writeFixture(root, "spec/core/typespec/models/src/messages.tsp", "");
       const options = readRepo("dart/kernel/analysis_options.yaml");
       const misplaced = {
+        "spec/core/typespec/models/messages.ts": "",
+        "spec/core/typespec/models/package.json": "{}",
+        "spec/core/artifacts/json-schema/models/package.json":
+          readRepo(GENERATED_SCHEMA),
+        "spec/core/artifacts/json-schema/models/Invalid.json": "{}",
         "spec/kernel/Cargo.toml": "",
         "spec/kernel/package.json": "{}",
         "spec/kernel/tsconfig.build.json": "{}",
@@ -731,8 +733,11 @@ describe("read-only authority guardrails", () => {
       expect(rejected.code, rejected.stderr).toBe(1);
       expect(rejected.stderr).not.toContain("runner-oracle:");
       for (const file of [METRICS, ...Object.keys(misplaced)]) {
-        expect(rejected.stderr).toContain(`spec-placement: ${file}`);
+        expect(rejected.stderr).toContain(`spec-placement: ${file} `);
       }
+      expect(rejected.stderr).toContain(
+        "spec-placement: spec/core/typespec/models/src "
+      );
       expect(rejected.stderr).toContain("rust/<area>/");
       expect(rejected.stderr).toContain(
         "spec-placement: spec/conformance/kernel/src"
@@ -757,38 +762,26 @@ describe("read-only authority guardrails", () => {
 });
 
 describe("generated prerequisite phase", () => {
+  const checkInput = { base: "generated-prerequisite-test", changedFiles: [] };
+
   test("uses the cache by default and bypasses it for a fresh lane", () => {
     expect(GENERATED_PREREQUISITE_PROJECT).toBe("kernel-interop-grpc");
-    expect(createGeneratedPrerequisitePhase({ fresh: false }).steps).toEqual([
-      {
-        command: ["bun", "run", "nx", "run", "kernel-interop-grpc:codegen"],
-        id: "kernel interop generated prerequisite",
-      },
-    ]);
-    expect(createGeneratedPrerequisitePhase({ fresh: true }).steps).toEqual([
-      {
-        command: [
-          "bun",
-          "run",
-          "nx",
-          "run",
-          "kernel-interop-grpc:codegen",
-          "--skipNxCache",
-        ],
-        id: "kernel interop generated prerequisite",
-      },
-    ]);
+    const command = ["bun", "run", "nx", "run", "kernel-interop-grpc:codegen"];
+    for (const fresh of [false, true]) {
+      expect(createGeneratedPrerequisitePhase({ fresh }).steps).toEqual([
+        {
+          command: fresh ? [...command, "--skipNxCache"] : command,
+          id: "kernel interop generated prerequisite",
+        },
+      ]);
+    }
   });
 
   test("places generation before authority validation", () => {
-    const authorityPhase: VerificationPhase = {
-      id: "authority validation",
-      steps: [],
-    };
-
-    const phases = prependGeneratedPrerequisitePhase([authorityPhase], {
-      fresh: false,
-    });
+    const phases = prependGeneratedPrerequisitePhase(
+      [{ id: "authority validation", steps: [] }],
+      { fresh: false }
+    );
 
     expect(phases.map((phase) => phase.id)).toEqual([
       "generated prerequisites",
@@ -799,13 +792,7 @@ describe("generated prerequisite phase", () => {
   test("every executable lane factory prepends the shared cached prerequisite", async () => {
     const expected = createGeneratedPrerequisitePhase({ fresh: false });
     const plans: readonly [string, readonly VerificationPhase[]][] = [
-      [
-        "check",
-        await createCheckPhases({
-          base: "generated-prerequisite-test",
-          changedFiles: [],
-        }),
-      ],
+      ["check", await createCheckPhases(checkInput)],
       ["codegen", createCodegenPhases()],
       ["verify-kernel", createKernelVerificationPhases({ fresh: false })],
       ["verify", createVerificationPhases()],
@@ -816,60 +803,81 @@ describe("generated prerequisite phase", () => {
     }
   });
 
-  for (const fresh of [false, true]) {
-    test(`${fresh ? "fresh" : "cached"} kernel durability tests require a successful private adapter build`, async () => {
-      const phases = createKernelVerificationPhases({ fresh });
-      expect(phases[0]).toEqual(createGeneratedPrerequisitePhase({ fresh }));
-
-      const target = "kernel-typescript-conformance-adapter:build";
-      const buildsAdapter = (step: VerificationStep): boolean =>
-        step.command.includes(target);
-      const steps = phases.flatMap((phase) => phase.steps);
-      const builds = steps.filter(buildsAdapter);
-      expect(builds.map((step) => step.command)).toEqual([
-        [
-          "bun",
-          "run",
-          "nx",
-          "run",
-          target,
-          ...(fresh ? ["--skipNxCache"] : []),
-        ],
-      ]);
-      const buildPhase = phases.find((phase) =>
-        phase.steps.some(buildsAdapter)
-      );
-      expect(buildPhase?.concurrency).toBe(1);
-
-      const executed: VerificationStep[] = [];
-      const results = await runVerificationPhases(phases, {
-        executeStep: (step) => {
-          executed.push(step);
-          return buildsAdapter(step) ? 23 : 0;
-        },
-      });
-      expect(results.at(-1)?.code).toBe(23);
-      expect(executed.at(-1)).toBe(builds[0]);
-      const certification = executed.find((step) =>
-        step.command.includes("conformance")
-      );
-      const projects = certification?.command.flatMap((arg) => arg.split(","));
-      for (const project of [
-        "kernel-typescript-certification",
-        "kernel-typescript-sqlite-certification",
-        "kernel-typescript-postgres-certification",
-      ]) {
-        expect(projects).toContain(project);
+  for (const lane of ["cached", "fresh", "verify"]) {
+    test.each(lane === "fresh" ? ["graph"] : ["graph", "leaf"])(
+      `${lane} durability tests stop on private adapter %s failure`,
+      async (failure) => {
+        const fresh = lane === "fresh";
+        const phases =
+          lane === "verify"
+            ? createVerificationPhases()
+            : createKernelVerificationPhases({ fresh });
+        expect(phases[0]).toEqual(createGeneratedPrerequisitePhase({ fresh }));
+        const barrier =
+          "tools/conformance/harness/test/durable-barrier.test.ts";
+        const phase = phases.find(({ steps }) =>
+          steps.some(({ command }) => command.includes(barrier))
+        );
+        if (phase?.concurrency !== 1) {
+          throw new Error("expected serial durability phase");
+        }
+        const { steps } = phase;
+        const reader = steps.findIndex(({ command }) =>
+          command.includes(barrier)
+        );
+        expect(steps[reader].command.slice(0, 2)).toEqual(["bun", "test"]);
+        expect(steps[reader].command).toContain(
+          "tools/conformance/harness/test/durable-crash.test.ts"
+        );
+        const project = "kernel-typescript-conformance-adapter";
+        const build = ["bun", "run", "nx", "run", `${project}:build`];
+        const graph = reader - (fresh ? 1 : 2);
+        const all = phases.flatMap((item) => item.steps);
+        const builds = all.filter(({ command }) =>
+          command.includes(`${project}:build`)
+        );
+        expect(builds).toEqual(
+          steps.slice(lane === "verify" ? reader - 1 : graph, reader)
+        );
+        if (lane === "verify") {
+          const { command } = steps[graph];
+          expect(command.slice(0, 7).join(" ")).toBe(
+            "bun run nx run-many -t build -p"
+          );
+          expect(command[7].split(",")).toContain(project);
+        } else {
+          expect(steps[graph].command).toEqual(
+            fresh ? [...build, "--skipNxCache"] : build
+          );
+          const certification = steps[graph - 1].command;
+          expect(certification).toContain("conformance");
+          const projects = certification.flatMap((arg) => arg.split(","));
+          for (const backend of ["", "-sqlite", "-postgres"]) {
+            expect(projects).toContain(
+              `kernel-typescript${backend}-certification`
+            );
+          }
+        }
+        if (!fresh) {
+          expect(steps[reader - 1].command).toEqual([
+            ...build,
+            "--skipNxCache",
+            "--excludeTaskDependencies",
+          ]);
+        }
+        const failed = steps[failure === "graph" ? graph : reader - 1];
+        const executed: VerificationStep[] = [];
+        const results = await runVerificationPhases([phase], {
+          executeStep: (step) => {
+            executed.push(step);
+            return step === failed ? 23 : 0;
+          },
+        });
+        expect(results.at(-1)?.code).toBe(23);
+        expect(executed.at(-1)).toBe(failed);
+        expect(executed).not.toContain(steps[reader]);
       }
-      for (const suite of [
-        "tools/conformance/harness/test/durable-barrier.test.ts",
-        "tools/conformance/harness/test/durable-crash.test.ts",
-      ]) {
-        const reader = steps.find((step) => step.command.includes(suite));
-        expect(reader?.command.slice(0, 2), suite).toEqual(["bun", "test"]);
-        expect(executed, suite).not.toContain(reader);
-      }
-    });
+    );
   }
 
   test("artifact-writing freshness guardrails run in isolated phases", () => {
@@ -921,16 +929,11 @@ describe("generated prerequisite phase", () => {
   });
 
   test("the actual check plan materializes a missing output before validation", async () => {
-    const scratch = createScratchDirectory();
     const generatedDirectory = path.join(
-      scratch,
-      "generated",
-      "kernel-interop"
+      createScratchDirectory(),
+      "generated/kernel-interop"
     );
-    const plan = await createCheckPhases({
-      base: "generated-prerequisite-test",
-      changedFiles: [],
-    });
+    const plan = await createCheckPhases(checkInput);
     const phases = plan.slice(0, 2);
     const executed: string[] = [];
     const results = await runVerificationPhases(phases, {
@@ -966,10 +969,7 @@ describe("generated prerequisite phase", () => {
   });
 
   test("the actual check plan does not validate after generation fails", async () => {
-    const plan = await createCheckPhases({
-      base: "generated-prerequisite-test",
-      changedFiles: [],
-    });
+    const plan = await createCheckPhases(checkInput);
     const phases = plan.slice(0, 2);
     const executed: VerificationStep[] = [];
     const results = await runVerificationPhases(phases, {
@@ -987,14 +987,10 @@ describe("generated prerequisite phase", () => {
   });
 
   test("the cached prerequisite target declares its generated bindings output", () => {
-    const projectPath = path.join(REPO_ROOT, "spec/interop/project.json");
-    const parsed: unknown = JSON.parse(readFileSync(projectPath, "utf-8"));
-    const project = requireObject(parsed, projectPath);
-    const targets = requireObject(project.targets, `${projectPath}#targets`);
-    const codegen = requireObject(targets.codegen, `${projectPath}#codegen`);
-
-    expect(codegen.outputs).toEqual([
+    const project: unknown = JSON.parse(readRepo("spec/interop/project.json"));
+    const outputs = [
       "{workspaceRoot}/typescript/kernel/grpc-client/src/lib/generated/kernel-interop",
-    ]);
+    ];
+    expect(project).toMatchObject({ targets: { codegen: { outputs } } });
   });
 });

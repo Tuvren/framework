@@ -17,7 +17,10 @@
 import process from "node:process";
 
 import { READ_ONLY_AUTHORITY_GUARDRAILS_STEP } from "./authority-guardrails/read-only-step.js";
-import { prependGeneratedPrerequisitePhase } from "./lib/generated-prerequisites.js";
+import {
+  prependGeneratedPrerequisitePhase,
+  REBUILD_KERNEL_ADAPTER_STEP,
+} from "./lib/generated-prerequisites.js";
 import { loadNxProjectFiles } from "./lib/nx-projects.js";
 import { runVerificationMain } from "./verify.js";
 import type { VerificationPhase } from "./verify.js";
@@ -183,8 +186,9 @@ export const createKernelVerificationPhases = (options: {
               "kernel-typescript-conformance-adapter:build",
               ...cacheModeArgs,
             ],
-            id: "build private kernel adapter for direct harness tests",
+            id: "build private kernel adapter and dependencies",
           },
+          ...(options.fresh ? [] : [REBUILD_KERNEL_ADAPTER_STEP]),
           {
             command: [
               "bun",

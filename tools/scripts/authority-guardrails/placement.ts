@@ -56,12 +56,14 @@ const PROTO_FILE =
 const BAZEL_FILE =
   /^(?:BUILD|WORKSPACE|.*\.(?:bazel|bzl|bazelrc|bazelignore|bazelversion|bazel\.lock))$/u;
 const CONTRACT_SOURCE =
-  /^(?:typespec\/(?:[\w-]+\.tsp|tspconfig\.yaml)|cddl\/[\w-]+\.cddl|bindings\/(?:typescript|rust|go|python|dart)\.(?:md|tsp)|artifacts\/README\.md)$/u;
-const CONTRACT_DOC = /^[\w-]+\.md$/u;
-const GENERATED_SCHEMA = /^artifacts\/json-schema\/[\w-]+\.json$/u;
-const OPENAPI = /^artifacts\/openapi\/[\w-]+\.openapi\.json$/u;
+  /^(?:typespec\/(?:[\w.-]+\/)*[\w.-]+\.tsp|cddl\/(?:[\w-]+\/)*[\w-]+\.cddl)$/u;
+const CONTRACT_METADATA =
+  /^(?:typespec\/tspconfig\.yaml|bindings\/(?:typescript|rust|go|python|dart)\.(?:md|tsp)|artifacts\/README\.md)$/u;
+const CONTRACT_DOC = /^(?:docs\/(?:[\w-]+\/)*)?[\w-]+\.md$/u;
+const GENERATED_SCHEMA = /^artifacts\/json-schema\/(?:[\w-]+\/)*[\w-]+\.json$/u;
+const OPENAPI = /^artifacts\/openapi\/(?:[\w-]+\/)*[\w-]+\.openapi\.json$/u;
 const SEMCONV = /^spec\/telemetry\/semconv\/[\w-]+\.ya?ml$/u;
-const CONFORMANCE_SCHEMA = /^schemas\/[\w-]+\.schema\.json$/u;
+const CONFORMANCE_SCHEMA = /^schemas\/(?:[\w-]+\/)*[\w-]+\.schema\.json$/u;
 const PLAN = /^plans\/[\w-]+(?:\.[\w-]+)*\.json$/u;
 const CONFORMANCE_DATA =
   /^(?:fixtures|scenarios)\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.json$/u;
@@ -109,7 +111,7 @@ const isSchema = (value: unknown): boolean =>
 const isSemconv = async (path: string): Promise<boolean> => {
   const text = await readFile(path, "utf-8");
   try {
-    const value: unknown = Bun.YAML.parse(text);
+    const value: unknown = globalThis.Bun.YAML.parse(text);
     if (!isRecord(value)) {
       return false;
     }
@@ -162,6 +164,7 @@ const isConformanceAsset = (
     port === "interop" &&
     tail.length > 2 &&
     tail[0] !== "fixtures" &&
+    tail[0] !== "schemas" &&
     tail[0] !== "scenarios"
       ? tail.slice(1).join("/")
       : tail.join("/");
@@ -197,24 +200,28 @@ const hasResolvedKeys = (value: unknown, path: string): boolean => {
 const records = (value: unknown): Record<string, unknown>[] =>
   Array.isArray(value) ? value.filter(isRecord) : [];
 
+const packetReferences = (packet: Record<string, unknown>): unknown[] => {
+  const metadata = PACKET_REFERENCES.map((key) => packet[key]);
+  if (isRecord(packet.undetectedRegisters)) {
+    metadata.push(...Object.values(packet.undetectedRegisters));
+  }
+  for (const source of records(packet.authoritativeSources)) {
+    if (source.format === "fixture-set") {
+      metadata.push(source.path);
+    }
+  }
+  return metadata;
+};
+
 const declaredAssets = (
   documents: ReadonlyMap<string, unknown>
 ): Set<string> => {
   const paths = new Set<string>();
   for (const [label, packet] of documents) {
-    if (!label.endsWith("/authority-packet.json") || !isRecord(packet)) {
+    if (!(label.endsWith("/authority-packet.json") && isRecord(packet))) {
       continue;
     }
-    const metadata = PACKET_REFERENCES.map((key) => packet[key]);
-    if (isRecord(packet.undetectedRegisters)) {
-      metadata.push(...Object.values(packet.undetectedRegisters));
-    }
-    for (const source of records(packet.authoritativeSources)) {
-      if (source.format === "fixture-set") {
-        metadata.push(source.path);
-      }
-    }
-    for (const path of metadata) {
+    for (const path of packetReferences(packet)) {
       if (typeof path === "string" && path.startsWith("spec/conformance/")) {
         paths.add(path);
       }
@@ -272,7 +279,7 @@ const isNeutralAsset = (
     );
   }
   if (WEAVER_OUTPUT.test(label)) {
-    return CONTRACT_SOURCE.test(parts.join("/")) || declared.has(label);
+    return CONTRACT_METADATA.test(parts.join("/")) || declared.has(label);
   }
   if (documents.has(`spec/${port}/${parts[0]}/authority-packet.json`)) {
     parts.shift();
@@ -284,7 +291,10 @@ const isContractAsset = (asset: string, value: unknown): boolean =>
   asset === "authority-packet.json" ||
   CONTRACT_DOC.test(asset) ||
   CONTRACT_SOURCE.test(asset) ||
-  (GENERATED_SCHEMA.test(asset) && isSchema(value)) ||
+  CONTRACT_METADATA.test(asset) ||
+  (GENERATED_SCHEMA.test(asset) &&
+    !RESERVED_JSON.test(basename(asset)) &&
+    isSchema(value)) ||
   (OPENAPI.test(asset) && isRecord(value) && typeof value.openapi === "string");
 
 export const checkSpecPlacement = async (

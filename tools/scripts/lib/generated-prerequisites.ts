@@ -14,9 +14,24 @@
  * limitations under the License.
  */
 
-import type { VerificationPhase } from "../verify.js";
+import type { VerificationPhase, VerificationStep } from "../verify.js";
 
 export const GENERATED_PREREQUISITE_PROJECT = "kernel-interop-grpc";
+
+// The adapter bundles harness sources outside its Nx key. After the cached
+// build graph succeeds, rerun just the leaf before launching host.mjs.
+export const REBUILD_KERNEL_ADAPTER_STEP: VerificationStep = {
+  command: [
+    "bun",
+    "run",
+    "nx",
+    "run",
+    "kernel-typescript-conformance-adapter:build",
+    "--skipNxCache",
+    "--excludeTaskDependencies",
+  ],
+  id: "rebuild private kernel adapter for direct harness tests",
+};
 
 export interface GeneratedPrerequisiteOptions {
   fresh: boolean;

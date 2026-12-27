@@ -29,6 +29,7 @@ import type { CancellationSignal } from "./lib/command-runner.js";
 import {
   GENERATED_PREREQUISITE_PROJECT,
   prependGeneratedPrerequisitePhase,
+  REBUILD_KERNEL_ADAPTER_STEP,
 } from "./lib/generated-prerequisites.js";
 import { loadNxProjectFiles } from "./lib/nx-projects.js";
 import {
@@ -720,6 +721,7 @@ const CORE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
         ],
         id: "transition-line targeted builds",
       },
+      REBUILD_KERNEL_ADAPTER_STEP,
       {
         command: ["bun", "test", ...BUILT_ADAPTER_ACCEPTANCE_TESTS],
         id: "built-adapter tooling acceptance suites",
