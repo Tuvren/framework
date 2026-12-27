@@ -2,7 +2,7 @@ id: A
 name: "Make everyday verification fail on the changes it claims to check"
 kind: tooling
 capabilities: [CAP-035, CAP-036, CAP-037, CAP-038, CAP-049, CAP-070]
-depends_on: []
+depends_on: [I]
 priority: 1
 scope:
   paths:
@@ -319,15 +319,13 @@ tickets:
       - "STOP any expansion to SDK advanced, leaf packages or external declaration policy; route the BL001 versus ADR-0059 target discrepancy to the owner and Stage 3."
       - "STOP the baseline write if it would absorb unreviewed stable drift, alter historical ledger entries or change release classification; obtain owner review under ADR-0056 and ADR-0069."
       - "STOP any proposed public API or authority change needed to make the checker pass; route it to Stage 3 rather than changing the consumer contract."
-    description: "Make tools/scripts/api-freeze-gate.ts, tools/scripts/lib/api-freeze-extractor.ts and tools/scripts/lib/api-freeze-model.ts compare consumer-visible in-repository types even when the exported declaration text stays unchanged. Six snapshot entries reference types without their definitions, including the tuple in typescript/core/src/lib/runtime-data-contract-shapes.ts and projected options from typescript/runtime/src/lib/runtime-core-options.ts exposed by typescript/sdk/src/lib/create-tuvren.ts. Refresh the reviewed baseline only for BL001's core root and subpaths and SDK root, and include the extractor in the cached gate in typescript/core/project.json. The BL follow-up's external-reference gap remains outstanding, and the Stage 3 owner retains the discrepancy with ADR-0059 over additional targets. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-070. Source: audit 2026-12-26 finding D-08."
+    description: "Make tools/scripts/api-freeze-gate.ts, tools/scripts/lib/api-freeze-extractor.ts and tools/scripts/lib/api-freeze-model.ts compare consumer-visible in-repository types even when the exported declaration text stays unchanged. Six snapshot entries reference types without their definitions, including the tuple in typescript/core/src/lib/runtime-data-contract-shapes.ts and projected options from typescript/runtime/src/lib/runtime-core-options.ts exposed by typescript/sdk/src/lib/create-tuvren.ts. Refresh the reviewed baseline only for BL001's core root and subpaths and SDK root, and include the extractor in the cached gate in typescript/core/project.json. The out-of-repository reference-type gap in EPIC-BL#follow-up:8d233e880600 remains outstanding with no owner in this plan. Stage 3 retains the discrepancy with ADR-0059 over additional targets. This contributes evidence toward product/capabilities.yaml#CAP-070; settle it at closeout only if D-08 freeze reachability is established for the supported surface and the release owner also supplies D-09 installed-consumer compilation and runtime proof on the exact release artifacts with verified provenance (KRT-F007). Keep the record assumed pending the owner ruling on freeze scope and the missing release evidence. Source: audit 2026-12-26 finding D-08."
     acceptance:
       mode: contract_test
       evidence: "With unchanged public barrels, the freeze gate blocks a NonEmptyArray tuple-only change through InputSignal.parts and separately blocks a forwarded defaultMaxParallelToolCalls change through CreateTuvrenOptions.runtimeOptions, naming the affected entrypoint, export and stable-signature class. Changing only the excluded defaultRunnerId, an unrelated private type or whitespace yields no public difference. Recursive references terminate with repeatable comparisons. An extractor-only edit invalidates the cached target; fresh and cached checks agree against the reviewed baseline without changing the approval ledger, release classes or experimental floor. The package configuration edit has direct core changeset coverage."
     flows: ["flow-reference-host-proves-sdk"]
     certainty: assumed
     status: planned
-    replaces:
-      - "EPIC-BL#follow-up:8d233e880600"
   - id: KRT-A013
     title: "Make CI and release action revisions reproducible and reviewable"
     type: Chore

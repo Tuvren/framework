@@ -16,7 +16,7 @@ scope:
     - "tools/conformance/certification/certified-projects.json"
     - "spec/kernel/legacy/authority-packet.json"
   tech_spec_patchable: []
-estimated_diff_lines: 11000
+estimated_diff_lines: 11900
 estimate_source: planned
 tickets:
   - id: KRT-DG001
@@ -87,7 +87,7 @@ tickets:
     title: Certify the Go kernel under kernel.memory
     type: Feature
     effort: 5
-    depends_on: [KRT-DG003, KRT-DG009]
+    depends_on: [KRT-DG003, KRT-DG009, KRT-DG010, KRT-DG011]
     scope:
       in:
         - go/kernel
@@ -224,5 +224,51 @@ tickets:
       mode: contract_test
       evidence: "After a baseline checkpoint, capture the pending step's staged results and require a token-matched after-commit-before-ack receipt. Read the Go branch head independently, verify it advanced from the baseline to its direct successor and call RecoveryState without adapter repair. The recovered node and subsequent head must equal that successor, the last completed step must be pending, the node and recovery must report the captured work as consumed, and reported and independently observed staging must both be empty. A missing receipt, stale baseline step or stale consumption fails even with the correct head. Verify the earlier ReconcileRun scenario separately."
     flows: ["flow-crash-mid-checkpoint-recovery", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DG010
+    title: "Prove deterministic Go thread ordering and complete pagination across ties"
+    type: Chore
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DG002]
+    scope:
+      in:
+        - "go/kernel"
+        - "go/kernel-conformance-adapter"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; kernel.syscall.logical.thread_list runs and passes on Go with the complete and paginated results in the same authority order."
+    stop_conditions:
+      - "STOP if the shared vector is unavailable or non-applicable on Go after KRT-DG002; hold certification and route the selection or binding gap to the kernel owner."
+      - "STOP if passing requires a different tie order, cursor contract or adapter-side sorting; hold Go parity for the kernel owner and Stage 3."
+    description: "Once the canonical Go binding is enabled, run EPIC-F's equal-time enumeration vector from KRT-F003 against the Go kernel itself. Use the same deterministic order for listing and cursor continuation. Neither the legacy enumeration claim nor a pass from another implementation proves Go behavior. Source: audit 2026-12-26 finding A-03."
+    acceptance:
+      mode: contract_test
+      evidence: "Through Go's canonical kernel.thread.list, compare a complete listing with concatenated one-row pages under a frozen clock for a, Z, non-ASCII IDs and distinct canonically equivalent spellings. Vary insertion order and filters. Both results must match the shared vector exactly, with every eligible ID once and no final nextCursor. As a negative control, a continuation that skips a tied ID must fail the shared check even when the complete listing is correct."
+    flows: ["flow-host-lists-threads-reads-state", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DG011
+    title: "Preserve step booleans and metadata through Go syscall round trips"
+    type: Chore
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DG002]
+    scope:
+      in:
+        - "go/kernel-conformance-adapter"
+        - "go/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; Go adapter checks distinguish missing and mistyped booleans from false and preserve omitted versus explicit-null metadata through the canonical binding."
+    stop_conditions:
+      - "STOP if the canonical representation cannot preserve field presence or error provenance; hold Go certification and route the contract gap to the kernel owner and Stage 3."
+      - "STOP if the repair requires changing a selected legacy handler; isolate the replacement binding and leave retirement to KRT-DG004."
+    description: "The legacy projection at go/kernel-conformance-adapter/operations_runtime.go:136-137 defaults invalid booleans to false and drops metadata. Keep it unchanged until KRT-DG004. In the canonical binding preserve the distinctions recognized by ValidateStepDeclaration in go/kernel/validate.go and keep malformed binding input separate from native domain errors. Source: audit 2026-12-26 finding D-12."
+    acceptance:
+      mode: contract_test
+      evidence: "Send step arguments directly through the canonical Go kernel.run.create binding, varying deterministic and sideEffects independently. For each field, distinguish omission from a string in place of a boolean and reject both without creating a run or synthesizing a native error. On valid retries with explicit false, compare the returned stepSequence and kernel.run.beginStep observation: false survives, omitted metadata stays absent and explicit null returns as a present null. Coercing either malformed case to false or dropping the null must fail the round trip; a plan compiler rejection alone is not binding proof."
+    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: planned

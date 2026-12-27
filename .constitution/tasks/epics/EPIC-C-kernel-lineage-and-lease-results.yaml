@@ -1,17 +1,15 @@
 id: C
-name: "Keep kernel lineage, lease results and backend certification truthful"
+name: "Preserve kernel lineage and return the public lease state"
 kind: product
-capabilities: [CAP-001, CAP-002, CAP-003, CAP-005, CAP-006, CAP-007, CAP-008, CAP-036, CAP-037, CAP-038, CAP-039, CAP-066]
-depends_on: []
+capabilities: [CAP-001, CAP-002, CAP-003, CAP-005, CAP-006, CAP-007, CAP-008, CAP-066]
+depends_on: [I]
 priority: 3
 scope:
   paths:
     - "typescript/kernel/runtime"
     - "typescript/kernel/backends"
-    - "typescript/kernel/testkit"
-    - "docs/guides/add-a-kernel-backend.md"
   tech_spec_patchable: []
-estimated_diff_lines: 6000
+estimated_diff_lines: 4000
 estimate_source: planned
 tickets:
   - id: KRT-C001
@@ -32,7 +30,8 @@ tickets:
       - "STOP if the fix requires weaker stored-run checks, different archive reachability or a second transaction; hold the repair for the kernel owner and Stage 3."
       - "STOP if the rewind requires changing timestamp policy or moving the turn head on hard failure; hold those changes for the owners of OD-20 or OD-24 respectively."
       - "STOP if a durable backend cannot be exercised and reopened; hold its acceptance claim for the verification owner rather than substituting memory evidence."
-    description: "Make backward branch.setHead in runtime-core.ts and typescript/kernel/runtime/src/lib/runtime-kernel.ts archive the old head, clear staging and fail affected running or paused runs in one transaction. All three stores reject a failed run that retains lease ownership under kernel-validation-stored.ts, so match ordinary termination in runtime-kernel-runs.ts without changing segment selection in runtime-kernel-lineage.ts or the OD-20 interim clock. The SPI archive case and the unleased regression in runtime-kernel-rollback.test.ts do not exercise leased rewind. Use the SQLite and PostgreSQL packages' existing runtime test dependencies for reopen checks, not new runtime dependencies. The kernel owner handles compound hard-failure rewind separately under OD-24. Source: audit 2026-12-26 finding A-01."
+      - "STOP if the repair requires any change in typescript/runtime; report it to the wave lead instead of editing EPIC-B's area."
+    description: "Treat typescript/runtime/src/lib/runtime-core.ts as the read-only caller. Repair backward branch.setHead in typescript/kernel/runtime/src/lib/runtime-kernel.ts to archive the old head, clear staging and fail affected running or paused runs in one transaction. All three stores reject a failed run that retains lease ownership under kernel-validation-stored.ts, so match ordinary termination in runtime-kernel-runs.ts without changing segment selection in runtime-kernel-lineage.ts or the OD-20 interim clock. The SPI archive case and the unleased regression in runtime-kernel-rollback.test.ts do not exercise leased rewind. Use the SQLite and PostgreSQL packages' existing runtime test dependencies for reopen checks, not new runtime dependencies. The kernel owner handles compound hard-failure rewind separately under OD-24. Source: audit 2026-12-26 finding A-01."
     acceptance:
       mode: contract_test
       evidence: "On memory, SQLite and PostgreSQL use runLiveness.createLeasedRun, checkpoint on the segment to abandon, leave a step active and stage another result. Confirm ownership and staging before the move. Backward branch.setHead succeeds instead of returning invalid_run_liveness_status. Branch reads show the linked archive at the old head and the original branch at the target; staging.current is empty and the backend transaction's runs.get shows failed status without executionOwnerId, fencingToken, leaseExpiresAtMs or pending signals. Repeat those reads after reopening both durable stores. The unleased rewind still succeeds and a run outside the abandoned segment is unchanged."
@@ -53,8 +52,8 @@ tickets:
       expected: "Exit 0; the kernel-runtime liveness tests establish the exact public shape, stored ownership, token rotation, stale-token rejection and unleased omission."
     stop_conditions:
       - "STOP if the two-field result requires changing the public type, catalogue, stored ownership or checkpoint behavior; hold the change for the kernel owner and Stage 3."
-      - "STOP if proof would require changing shared plans or Rust signatures; hold parity work for EPIC-DS and route plan changes to the conformance owner."
-    description: "Return exactly the public RunLeaseState from run.completeStep in typescript/kernel/runtime/src/lib/runtime-kernel-runs.ts as specified by kernel-types.ts and spec/conformance/kernel/operations.json. Keep the owner on the running record in runtime-kernel-storage.ts and preserve checkpoint behavior. The token checks in runtime-kernel-run-liveness.test.ts can pass despite an extra field, and the shared liveness plan does not call completeStep. Inspect the raw TypeScript result in the runtime package tests, which the kernel gate alone does not run. EPIC-DS owns the separate Rust rotation and return-value gap, not this TypeScript correction. Source: audit 2026-12-26 finding A-05."
+      - "STOP if proof would require changing shared plans or Rust signatures; report the unassigned Rust parity gap to the kernel owner and route plan changes to the conformance owner."
+    description: "Return exactly the public RunLeaseState from run.completeStep in typescript/kernel/runtime/src/lib/runtime-kernel-runs.ts as specified by kernel-types.ts and spec/conformance/kernel/operations.json. Keep the owner on the running record in runtime-kernel-storage.ts and preserve checkpoint behavior. The token checks in runtime-kernel-run-liveness.test.ts can pass despite an extra field, and the shared liveness plan does not call completeStep. Inspect the raw TypeScript result in the runtime package tests, which the kernel gate alone does not run. Rust rotation and return-value parity remain outstanding under EPIC-DL#follow-up:c76f00cc3cd8 with no owner in this plan. EPIC-DS must not use TypeScript evidence as proof of Rust parity. Source: audit 2026-12-26 finding A-05."
     acceptance:
       mode: contract_test
       evidence: "Before adapter normalization, the lease returned by RuntimeKernel.run.completeStep has exactly two own keys: fencingToken and leaseExpiresAtMs. The catalogue lease schema accepts that value and rejects the same value with executionOwnerId added. The token rotates, the expiry is unchanged and the stored running record retains its owner and matches both returned fields. For that owner runLiveness.renewLease rejects the old token and accepts the returned one. Unleased completion omits lease entirely."
@@ -133,75 +132,5 @@ tickets:
       mode: invariant
       evidence: "For successively doubled valid histories in one scope, compare RuntimeKernel.store.get hits and misses for one large thread and many small threads. The same bytes or null must return while the candidate counter excludes a full scan per turn on both shapes and detects the original T² visits for T turns. Replay invalid and stale parents under the unchanged lineage rules and abort a backend transaction after a draft write. Rejections must match the baseline, reads must expose only committed state, and a subsequent valid write and maintenance.reclaim must see no stale or invalid draft."
     flows: ["flow-host-lists-threads-reads-state", "flow-react-runner-turn-execution"]
-    certainty: assumed
-    status: planned
-  - id: KRT-C006
-    title: "Report only fault points the selected backend seam can arm"
-    type: Chore
-    effort: 1
-    depends_on: []
-    category: Correctness
-    scope:
-      in:
-        - "typescript/kernel/testkit"
-    verification:
-      command: "bun run nx run-many -t test"
-      expected: "Exit 0; kernel-testkit public inventory tests match actual arming across the full substrate and capability matrix, and the memory profile retains its passing certification."
-    stop_conditions:
-      - "STOP if classification requires new fault points, moving the OD-25 before-commit position or changing profile thresholds; hold the change for the conformance owner."
-      - "STOP if the existing public dispositions cannot distinguish absent capability from an unreachable point; hold the inventory change for Stage 3 contract review."
-    description: "Make the public inventory in backend-certification.ts and backend-certification-inventory.ts reflect the controller selected by kernel-conformance-binding.ts rather than assuming durable support. Both required memory points work in kernel-test-controls.ts, but only durable-fault-control.ts also supports the two intermediate points. The existing backend-certification.test.ts checks only the unreachable commit-outcome-unknown point. Correct classification without changing arming, unsupported reasons, profile thresholds or tracked outcomes; EPIC-DC owns the separate evidence ledger. Source: audit 2026-12-26 finding A-26."
-    acceptance:
-      mode: contract_test
-      evidence: "Compare inventory() and certify().inventory with kernel.fault.arm for all five catalogue points in throw mode with a valid checkpoint selector and occurrence one. Applicable points return a token; unsupported points reject with kernel_fault_point_unsupported, not a selector error. Process-only backends admit exactly before-commit and after-commit-before-ack. Durable backends also admit after-turn-node-write-before-head and after-head-move-before-staging-clear even when requesting kernel.memory. Both reject commit-outcome-unknown. Without kernel.fault-injection an otherwise reachable point is not_applicable with the missing-capability reason. With support, the complete memory certificate and required control kills remain valid."
-    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
-    certainty: assumed
-    status: planned
-  - id: KRT-C007
-    title: "Certify class-based backend repositories without losing native behavior"
-    type: Chore
-    effort: 3
-    depends_on: [KRT-C006]
-    category: Correctness
-    scope:
-      in:
-        - "typescript/kernel/testkit"
-    verification:
-      command: "bun run verify:kernel"
-      expected: "Exit 0; the testkit and kernel conformance controls pass against the actual implementation. Separately the packed-consumer recipe reports complete kernel.memory, kernel.backend-spi, kernel.persistent-reopen and kernel.process-crash certification for the foreign fixture."
-    stop_conditions:
-      - "STOP if support requires a public SPI change, plain-object restriction, mutation of a frozen backend or platform-only dependency; hold the wrapper change for the testkit owner and Stage 3."
-      - "STOP if rollback, fault position, cleanup, activation attribution or exact rejection identity changes; hold certification for testkit owner review under OD-21, OD-25 and OD-31."
-      - "STOP if proof needs new crash detectors or native cloning guarantees; hold those extensions for the owners of OD-26 and OD-33."
-    description: "Preserve native receivers, lazy access, callbacks and cleanup in kernel-conformance-binding.ts, fault-injecting-backend.ts and durable-fault-control.ts so class repositories reach the intended fault. Prevent kernel-mutant-backend.ts and kernel-mutant-registry.ts from following unrelated members or cycling through transaction back-references. Exercise the installed testkit with class and flat versions of typescript/kernel/testkit/smoke/packed-consumer/repositories.ts because package import tests do not certify a foreign backend. Until EPIC-A lands G-01, a fresh checkout needs the kernel conformance adapter built before verify:kernel, not before fixture work. EPIC-F owns thread pagination and the installed-declaration probe; coordinate shared fixture edits without changing plans or refreshing tracked evidence. Source: audit 2026-12-26 finding E-02."
-    acceptance:
-      mode: live_probe
-      evidence: "From the recipe's fresh packed installation, compare the flat foreign backend with one whose stagedResults.listByRun and runs.set require their original receivers, whose repository refers back to its transaction and whose unrelated getter fails on access. Both complete a positive checkpoint, reach the intended faults with matching tokens or receipts, roll back intermediate faults and hold before-commit after writes but before commit. Each implementation's own mutants activate and meet the designated failure or exact rejection criteria, with passing baselines before and after, reopen and crash recovery evidence and successful cleanup. Require complete certificates and the log line 'backend-testkit packed consumer certified kernel.memory kernel.backend-spi kernel.persistent-reopen kernel.process-crash'. The noncanonical rejection remains uncertified; wrapper exceptions, getter access, recursion and reference-memory results cannot count as detection."
-      recipe: backend-testkit-packed-consumer
-    flows: ["flow-multi-implementation-conformance-compatibility", "flow-crash-mid-checkpoint-recovery"]
-    certainty: assumed
-    status: planned
-  - id: KRT-C008
-    title: "Explain backend opt-outs and prove foundational certificate eligibility"
-    type: Chore
-    effort: 1
-    depends_on: [KRT-C007]
-    category: Feature-Evolution
-    scope:
-      in:
-        - "docs/guides/add-a-kernel-backend.md"
-        - "typescript/kernel/testkit/test"
-    verification:
-      command: "bun run nx run-many -t test"
-      expected: "Exit 0 with the kernel-testkit public-interface cases distinguishing declared non-support, working support and advertised-but-broken support."
-    stop_conditions:
-      - "STOP if a new profile or weaker kernel.memory requirements appear necessary; hold the change for the authority owner and Stage 3 under ADR-0084."
-      - "STOP if the distinction requires changing the published testkit or runtime opt-out semantics; hold implementation changes for Stage 3 contract review."
-      - "STOP if clarification would decide reopened-field coverage; hold that extension for the OD-32 owner."
-    description: "Clarify in docs/guides/add-a-kernel-backend.md that runtime-kernel.ts permits opting out of thread enumeration or reclamation, but spec/conformance/kernel/profiles.json requires both for kernel.memory. The guide covers optional SPI profiles without explaining why they cannot substitute for the foundational profile expected of every backend. Map each declaration to the exact missing capability reported through kernel-binding-substrate.ts, backend-certification.ts and backend-certification-inventory.ts. Extend backend-certification.test.ts beyond its missing-barrier example to distinguish declared support from working operations without changing the profiles. Source: audit 2026-12-26 finding I-03."
-    acceptance:
-      mode: contract_test
-      evidence: "Check the guide's feature map against public inventory() and certify() for kernel.memory, varying only thread.list or maintenance.reclaim in turn. An opt-out is not_applicable with the exact missing capability kernel-protocol.thread.enumeration or kernel.reclamation and receives no complete certificate. A capable backend executes both operations and earns the unfiltered certificate with its own controls. A backend advertising support whose method actually runs and fails remains applicable by declaration but fails execution and receives no complete certificate. Neither an unrelated missing capability nor an optional SPI certificate substitutes for these observations."
-    flows: ["flow-multi-implementation-conformance-compatibility", "flow-host-lists-threads-reads-state"]
     certainty: assumed
     status: planned

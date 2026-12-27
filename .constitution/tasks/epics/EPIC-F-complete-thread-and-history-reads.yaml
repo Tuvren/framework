@@ -1,8 +1,8 @@
 id: F
-name: "Read threads and history completely through the SDK and its hosts"
+name: "Read threads and history through the SDK and certify backend behavior"
 kind: product
-capabilities: [CAP-035, CAP-036, CAP-037, CAP-038, CAP-039, CAP-041, CAP-043, CAP-044, CAP-045, CAP-046, CAP-047, CAP-049, CAP-050, CAP-051, CAP-052, CAP-063, CAP-068, CAP-070]
-depends_on: [E, D]
+capabilities: [CAP-005, CAP-035, CAP-036, CAP-037, CAP-038, CAP-039, CAP-041, CAP-043, CAP-044, CAP-045, CAP-046, CAP-047, CAP-049, CAP-050, CAP-051, CAP-052, CAP-063, CAP-066, CAP-068, CAP-070]
+depends_on: [C, D, E]
 priority: 6
 scope:
   paths:
@@ -11,6 +11,7 @@ scope:
     - "typescript/kernel/backends"
     - "typescript/kernel/runtime"
     - "typescript/kernel/testkit"
+    - "docs/guides/add-a-kernel-backend.md"
     - "typescript/core"
     - "typescript/sdk"
     - "spec/conformance/kernel"
@@ -24,7 +25,7 @@ scope:
     - "reports/compatibility"
   tech_spec_patchable:
     - ".constitution/tech-spec/data-models/durable-read-cursors.meta.yaml"
-estimated_diff_lines: 9000
+estimated_diff_lines: 11000
 estimate_source: planned
 tickets:
   - id: KRT-F001
@@ -71,7 +72,7 @@ tickets:
     stop_conditions:
       - "STOP before finalizing a changed cursor representation or legacy remote fallback without SDK owner agreement; hold those choices for a Stage 3 patch to durable-read-cursors.meta.yaml and clarification of its companion §3.8."
       - "STOP if the correction requires a public SDK or protobuf shape change, private kernel imports or guessing a discarded server token; hold that route for the SDK and interop owners and Stage 3 review."
-    description: "Preserve the kernel's opaque thread continuation in typescript/runtime/src/lib/durable-reads.ts so typescript/kernel/grpc-client/src/lib/grpc-kernel-client.ts returns it unchanged to rust/kernel-grpc-service/src/lib.rs. Reconstructing the token from a row can repeat the first page indefinitely even when local SDK and native service checks pass. Extend tools/scripts/repl-host-interop-smoke.ts and refresh its interop evidence because reloading a known thread does not prove pagination. Preserve filter binding and local v1 decoding, and agree on a fallback with Stage 3 because old remote cursors discarded information. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-043. Source: audit 2026-12-26 finding A-02."
+    description: "Preserve the kernel's opaque thread continuation in typescript/runtime/src/lib/durable-reads.ts so typescript/kernel/grpc-client/src/lib/grpc-kernel-client.ts returns it unchanged to rust/kernel-grpc-service/src/lib.rs. Reconstructing the token from a row can repeat the first page indefinitely even when local SDK and native service checks pass. Extend tools/scripts/repl-host-interop-smoke.ts and refresh its interop evidence because reloading a known thread does not prove pagination. Preserve filter binding and local v1 decoding, and agree on a fallback with Stage 3 because old remote cursors discarded information. This contributes evidence toward product/capabilities.yaml#CAP-043; settle it at closeout only if filtered SDK listings preserve opaque continuations over Rust (A-02) and A-03 also proves complete pagination across equal-time ties, including TypeScript memory (KRT-F003). Source: audit 2026-12-26 finding A-02."
     acceptance:
       mode: contract_test
       evidence: "Through createTuvren with createGrpcRuntimeKernel and the real Rust service, list two positive-timestamp threads under an isolated schema filter with a limit of one. The two pages return the expected distinct IDs in order and only the first has a continuation. A changed filter fails with durable_read_cursor_filter_mismatch and a malformed cursor with invalid_durable_read_cursor. Repeat with a kernel issuing a token unrelated to row data: it receives that exact token and rejects a row reconstruction. A prior local v1 cursor resumes correctly and prior remote cursors follow the agreed fallback without silently restarting."
@@ -95,15 +96,17 @@ tickets:
         - "reports/compatibility"
     verification:
       command: "bun run conformance"
-      expected: "Exit 0; the canonical enumeration vector passes on the advertising implementations without omitted, duplicated or reordered IDs, and unsupported implementations retain their capability disposition."
+      expected: "Exit 0; the canonical enumeration vector passes on TypeScript memory, SQLite, PostgreSQL and Rust without omitted, duplicated or reordered IDs. The packed-consumer probe separately proves the same vector on the foreign fixture; non-applicability is not a pass."
     stop_conditions:
       - "STOP before extending shared authority if the kernel owner has not confirmed tie order and old-cursor behavior against the SQL keyset evidence; hold the vector for an owner ruling and Stage 3 clarification."
       - "STOP if the vector needs a pinned plan or observation schema change; hold that extension for Stage 3 review."
       - "STOP if another port fails or a certificate predates the changed authority; hold its parity claim for the certification owner in EPIC-DS or EPIC-DG through EPIC-DI and refresh affected evidence rather than normalizing adapter output."
-    description: "Make sorting and continuation use the same order for equal-time thread IDs in typescript/kernel/backends/memory/src/lib/memory-backend.ts and the advertising foreign fixture in packed-consumer/repositories.ts. The lowercase examples in runtime-kernel-cursor.test.ts and kernel-protocol-extended-syscall.json miss the skip caused by sorting with locale rules and seeking with a different comparison. Preserve ascending creation time and capability opt-outs under kernel-types.ts, using the existing byte-wise SQL ordering as evidence for the kernel owner's tie and legacy cursor ruling. Refresh the canonical plan, packet metadata, generated authority and compatibility evidence together without changing legacy composites or requiring identical cursor bytes. Source: audit 2026-12-26 finding A-03."
+    description: "Make sorting and continuation use the same order for equal-time thread IDs in typescript/kernel/backends/memory/src/lib/memory-backend.ts and the advertising foreign fixture in packed-consumer/repositories.ts. The lowercase examples in runtime-kernel-cursor.test.ts and kernel-protocol-extended-syscall.json miss the skip caused by sorting with locale rules and seeking with a different comparison. Preserve ascending creation time and capability opt-outs under kernel-types.ts, using the existing byte-wise SQL ordering as evidence for the kernel owner's tie and legacy cursor ruling. Refresh the canonical plan, packet metadata, generated authority and compatibility evidence together without changing legacy composites or requiring identical cursor bytes. Go, Python and Dart advertise enumeration but lack kernel.syscall in this wave. Running the same authority vector is a binding obligation of KRT-DG010, KRT-DH008 and KRT-DI010 respectively, not parity established here. Source: audit 2026-12-26 finding A-03."
     acceptance:
       mode: invariant
-      evidence: "On every backend advertising enumeration, including the packed foreign fixture, the shared syscall plan compares thread.list with concatenated one-row pages: both match the confirmed order, visit each eligible ID exactly once and finish without a cursor. Freeze creation time for a and Z, non-ASCII IDs and distinct canonically equivalent spellings; vary insertion order and filters and include a distinct-timestamp control. The checker detects a skipped ID when locale sort and relational seek disagree. An existing tie cursor must exhibit the agreed continuation behavior, not merely decode."
+      supplementary: [live_probe]
+      recipe: backend-testkit-packed-consumer
+      evidence: "On the TypeScript memory, SQLite and PostgreSQL backends, Rust and the packed foreign fixture, require execution of the same kernel.syscall enumeration vector. For the fixture, retain the executed check from the installed testkit's complete kernel.memory certificate alongside the recipe's four-profile success marker. The shared syscall plan compares thread.list with concatenated one-row pages: both match the confirmed order, visit each eligible ID exactly once and finish without a cursor. Freeze creation time for a and Z, non-ASCII IDs and distinct canonically equivalent spellings; vary insertion order and filters and include a distinct-timestamp control. The checker detects a skipped ID when locale sort and relational seek disagree. An existing tie cursor must exhibit the agreed continuation behavior, not merely decode."
     flows: ["flow-host-lists-threads-reads-state", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: planned
@@ -171,7 +174,7 @@ tickets:
       - "STOP if an operator read requires private kernel access, backend-direct inspection or a new SDK operation; hold that read for the Stage 3 host-runtime contract owner."
       - "STOP if a history exhaustion-and-resume proof requires an SDK-issued cursor; hold it outside this ticket for the I-01 owner ruling and Stage 3 host-runtime contract amendment."
       - "STOP if the command surface requires a new transcript format, scripting language or server projection; hold that expansion for the reference-host owner and upstream scope review."
-    description: "Expose thread listing, unpaginated branch listing, historical turn state and newest-first history alongside branch messages in repl-shell.ts, cli.ts and repl-headless-mode.ts. Record and replay all five existing SDK reads through repl-transcript.ts and repl-replay.ts using EPIC-D's replay identity work. Cached thread summaries, reload of a known thread in repl-scenarios.ts and separate SDK adapter coverage do not prove operator access. History exhaustion and resume with an SDK-issued cursor are out of scope pending the I-01 owner ruling and Stage 3 host-runtime contract amendment. When this lands with its evidence, the closeout can settle architecture/boundaries.yaml#BND-21. Source: audit 2026-12-26 finding I-05."
+    description: "Expose thread listing, unpaginated branch listing, historical turn state and newest-first history alongside branch messages in repl-shell.ts, cli.ts and repl-headless-mode.ts. Record and replay all five existing SDK reads through repl-transcript.ts and repl-replay.ts using EPIC-D's replay identity work. Cached thread summaries, reload of a known thread in repl-scenarios.ts and separate SDK adapter coverage do not prove operator access. History exhaustion and resume with an SDK-issued cursor are out of scope pending the I-01 owner ruling and Stage 3 host-runtime contract amendment. This contributes evidence toward architecture/boundaries.yaml#BND-21; settle it at closeout only if both host modes prove all five reads through public SDK commands and E-03 also replaces the proving host's internal telemetry import with supported imports while preserving observed telemetry (KRT-F008). Source: audit 2026-12-26 finding I-05."
     acceptance:
       mode: contract_test
       evidence: "Through both the interactive shell and stdin-driven headless CLI, create two threads, advance and fork a branch and inspect a non-head node. For listThreads, listBranches, getTurnState, getTurnHistory and readBranchMessages, the recorded operation, input ordinal and result match public SDK observations of thread and branch membership, earlier state, newest-first lineage and selected branch messages. Reopen the populated durable store without recreating the threads and recover the same enumeration and lineage without the shell cache. Separately replay the capture from equivalent fresh seed state: it matches, but changing a recorded branch or historical result produces a mismatch."
@@ -221,16 +224,90 @@ tickets:
       command: "bun run check"
       expected: "Exit 0; affected consumer and host checks accept the documented public imports and correlated telemetry, and the unsupported examples fail the consumer control."
     stop_conditions:
-      - "STOP if the examples require dynamic detach guidance or any addition to the frozen SDK composition surface, including a dynamic endpoint factory or telemetry vocabulary export; hold that work for an ADR-0059 owner ruling and a Stage 3 host-runtime.meta.yaml amendment."
+      - "STOP before claiming the built-in boundary's attach-detach-observe lifecycle through supported imports. That proof remains owner-held for an ADR-0059 ruling; route any new factory, telemetry export or change to the frozen composition surface to Stage 3 for a host-runtime.meta.yaml amendment."
       - "STOP if preserving canonical telemetry requires a proving-only exception or wider import gate; hold that route for the SDK and telemetry owners under ADR-0059."
       - "STOP if the consumer control would prohibit or publish sanctioned private session wiring; hold that change for the ADR-0068 owner."
-    description: "Correct spec/host/client-endpoint-integration.md and the public guidance in capability-shapes.ts to teach supported endpoint attachment and distinguish tool registration from dispatch availability. Neither SDK entry exports the internal dynamic factory, so changing only the import name would break the example. Use supported SDK telemetry imports in repl-scenarios-support.ts and repl-types.ts and check the documented examples as an external consumer, since host-boundary-gate.ts intentionally covers only three engine packages. Dynamic detach guidance, new exports, proving-only exceptions and gate expansion are out of scope for this ticket and require the ADR-0059 owner's ruling. Neither BL obligation closes on documentation alone. Source: audit 2026-12-26 finding E-03."
+    description: "Correct spec/host/client-endpoint-integration.md and the public guidance in capability-shapes.ts to teach supported endpoint attachment and distinguish tool registration from dispatch availability. Neither SDK entry exports the internal dynamic factory, so changing only the import name would break the example. Use supported SDK telemetry imports in repl-scenarios-support.ts and repl-types.ts and check the documented examples as an external consumer, since host-boundary-gate.ts intentionally covers only three engine packages. AgentConfig.clientEndpointBoundary accepts a pre-built host boundary by reference; it does not expose the runtime-created boundary or its factory. Prove the host-supplied route with the public ClientEndpointBoundary interface, not a new export. E-03 is only partly planned: the built-in boundary's attach-detach-observe lifecycle proof through supported imports remains owner-held pending an ADR-0059 ruling, as do any new exports, proving-only exceptions or gate expansion. Neither BL obligation closes on documentation alone. Source: audit 2026-12-26 finding E-03."
     acceptance:
       mode: contract_test
-      evidence: "An external consumer compiles the documented examples against published SDK entry points without workspace aliases. An endpoint supplied through clientEndpoints advertises its tool and receives a dispatch, and a public telemetry sink observes correlated turn records. The proving host retains the established observed keys and schema identity without importing internal telemetry vocabulary. The consumer control rejects examples using @tuvren/runtime, @tuvren/telemetry-semconv or a nonexistent SDK factory export, identifies the offending import and points to the supported route. Approved advanced and gRPC imports still work and sanctioned private session fixtures remain separate."
+      evidence: "An external consumer compiles the documented examples using only supported public SDK and core imports without workspace aliases. Register the endpoint through clientEndpoints and pass a host-supplied @tuvren/core/capabilities ClientEndpointBoundary with that endpoint attached through AgentConfig.clientEndpointBoundary. Observe isAvailable true and a successful dispatch, then detach by endpoint ID on that same boundary. Observe isAvailable false and capability_binding_unavailable on the next invocation of the registered tool with no second dispatch. A public telemetry sink observes correlated turn records across both outcomes. The proving host retains the established observed keys and schema identity without importing internal telemetry vocabulary. The consumer control rejects examples using @tuvren/runtime, @tuvren/telemetry-semconv or a nonexistent SDK factory export, identifies the offending import and points to the supported route. Approved advanced and gRPC imports still work and sanctioned private session fixtures remain separate."
     flows: ["flow-reference-host-proves-sdk", "flow-tuvren-client-capability-lease-dispatch", "flow-operational-telemetry-export"]
     certainty: assumed
     status: planned
     replaces:
       - "EPIC-BL#follow-up:398d420f07c7"
       - "EPIC-BL#follow-up:d8595dd1287a"
+  - id: KRT-F009
+    title: "Report only fault points the selected backend seam can arm"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/kernel/testkit"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; kernel-testkit public inventory tests match actual arming across the full substrate and capability matrix, and the memory profile retains its passing certification."
+    stop_conditions:
+      - "STOP if classification requires new fault points, moving the OD-25 before-commit position or changing profile thresholds; hold the change for the conformance owner."
+      - "STOP if the existing public dispositions cannot distinguish absent capability from an unreachable point; hold the inventory change for Stage 3 contract review."
+    description: "Make the public inventory in backend-certification.ts and backend-certification-inventory.ts reflect the controller selected by kernel-conformance-binding.ts rather than assuming durable support. Both required memory points work in kernel-test-controls.ts, but only durable-fault-control.ts also supports the two intermediate points. The existing backend-certification.test.ts checks only the unreachable commit-outcome-unknown point. Correct classification without changing arming, unsupported reasons, profile thresholds or tracked outcomes; EPIC-DC owns the separate evidence ledger. Regenerate the portable harness digest and affected compatibility evidence for changed testkit sources. Source: audit 2026-12-26 finding A-26."
+    acceptance:
+      mode: contract_test
+      evidence: "Compare inventory() and certify().inventory with kernel.fault.arm for all five catalogue points in throw mode with a valid checkpoint selector and occurrence one. Applicable points return a token; unsupported points reject with kernel_fault_point_unsupported, not a selector error. Process-only backends admit exactly before-commit and after-commit-before-ack. Durable backends also admit after-turn-node-write-before-head and after-head-move-before-staging-clear even when requesting kernel.memory. Both reject commit-outcome-unknown. Without kernel.fault-injection an otherwise reachable point is not_applicable with the missing-capability reason. With support, the complete memory certificate and required control kills remain valid."
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
+    certainty: assumed
+    status: planned
+  - id: KRT-F010
+    title: "Certify class-based backend repositories without losing native behavior"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-F009]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/kernel/testkit"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run verify:kernel"
+      expected: "Exit 0; the testkit and kernel conformance controls pass against the actual implementation. Separately the packed-consumer recipe reports complete kernel.memory, kernel.backend-spi, kernel.persistent-reopen and kernel.process-crash certification for the foreign fixture."
+    stop_conditions:
+      - "STOP if support requires a public SPI change, plain-object restriction, mutation of a frozen backend or platform-only dependency; hold the wrapper change for the testkit owner and Stage 3."
+      - "STOP if rollback, fault position, cleanup, activation attribution or exact rejection identity changes; hold certification for testkit owner review under OD-21, OD-25 and OD-31."
+      - "STOP if proof needs new crash detectors or native cloning guarantees; hold those extensions for the owners of OD-26 and OD-33."
+    description: "Preserve native receivers, lazy access, callbacks and cleanup in kernel-conformance-binding.ts, fault-injecting-backend.ts and durable-fault-control.ts so class repositories reach the intended fault. Prevent kernel-mutant-backend.ts and kernel-mutant-registry.ts from following unrelated members or cycling through transaction back-references. Exercise the installed testkit with class and flat versions of typescript/kernel/testkit/smoke/packed-consumer/repositories.ts because package import tests do not certify a foreign backend. Coordinate fixture edits with KRT-F003 and KRT-F007 and refresh the portable harness digest and affected compatibility evidence without changing the plans. Source: audit 2026-12-26 finding E-02."
+    acceptance:
+      mode: live_probe
+      evidence: "From the recipe's fresh packed installation, compare the flat foreign backend with one whose stagedResults.listByRun and runs.set require their original receivers, whose repository refers back to its transaction and whose unrelated getter fails on access. Both complete a positive checkpoint, reach the intended faults with matching tokens or receipts, roll back intermediate faults and hold before-commit after writes but before commit. Each implementation's own mutants activate and meet the designated failure or exact rejection criteria, with passing baselines before and after, reopen and crash recovery evidence and successful cleanup. Require complete certificates and the log line 'backend-testkit packed consumer certified kernel.memory kernel.backend-spi kernel.persistent-reopen kernel.process-crash'. The noncanonical rejection remains uncertified; wrapper exceptions, getter access, recursion and reference-memory results cannot count as detection."
+      recipe: backend-testkit-packed-consumer
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-crash-mid-checkpoint-recovery"]
+    certainty: assumed
+    status: planned
+  - id: KRT-F011
+    title: "Explain backend opt-outs and prove foundational certificate eligibility"
+    type: Chore
+    effort: 1
+    depends_on: [KRT-F010]
+    category: Feature-Evolution
+    scope:
+      in:
+        - "docs/guides/add-a-kernel-backend.md"
+        - "typescript/kernel/testkit/test"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0 with the kernel-testkit public-interface cases distinguishing declared non-support, working support and advertised-but-broken support."
+    stop_conditions:
+      - "STOP if a new profile or weaker kernel.memory requirements appear necessary; hold the change for the authority owner and Stage 3 under ADR-0084."
+      - "STOP if the distinction requires changing the published testkit or runtime opt-out semantics; hold implementation changes for Stage 3 contract review."
+      - "STOP if clarification would decide reopened-field coverage; hold that extension for the OD-32 owner."
+    description: "Clarify in docs/guides/add-a-kernel-backend.md that runtime-kernel.ts permits opting out of thread enumeration or reclamation, but spec/conformance/kernel/profiles.json requires both for kernel.memory. The guide covers optional SPI profiles without explaining why they cannot substitute for the foundational profile expected of every backend. Map each declaration to the exact missing capability reported through kernel-binding-substrate.ts, backend-certification.ts and backend-certification-inventory.ts. Extend backend-certification.test.ts beyond its missing-barrier example to distinguish declared support from working operations without changing the profiles. Source: audit 2026-12-26 finding I-03."
+    acceptance:
+      mode: contract_test
+      evidence: "Check the guide's feature map against public inventory() and certify() for kernel.memory, varying only thread.list or maintenance.reclaim in turn. An opt-out is not_applicable with the exact missing capability kernel-protocol.thread.enumeration or kernel.reclamation and receives no complete certificate. A capable backend executes both operations and earns the unfiltered certificate with its own controls. A backend advertising support whose method actually runs and fails remains applicable by declaration but fails execution and receives no complete certificate. Neither an unrelated missing capability nor an optional SPI certificate substitutes for these observations."
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-host-lists-threads-reads-state"]
+    certainty: assumed
+    status: planned

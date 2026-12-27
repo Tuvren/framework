@@ -1,7 +1,7 @@
 id: DH
 name: Certify the Python kernel on the kernel catalog
 kind: product
-capabilities: [CAP-001, CAP-002, CAP-005, CAP-035, CAP-036, CAP-037, CAP-038]
+capabilities: [CAP-001, CAP-002, CAP-005, CAP-035, CAP-036, CAP-037, CAP-038, CAP-039]
 depends_on: [DG]
 priority: 11
 scope:
@@ -16,7 +16,7 @@ scope:
     - "tools/conformance/certification/certified-projects.json"
     - "spec/kernel/legacy/authority-packet.json"
   tech_spec_patchable: []
-estimated_diff_lines: 9000
+estimated_diff_lines: 9450
 estimate_source: planned
 tickets:
   - id: KRT-DH001
@@ -87,7 +87,7 @@ tickets:
     title: Certify the Python kernel under kernel.memory
     type: Feature
     effort: 5
-    depends_on: [KRT-DH003, KRT-DH007]
+    depends_on: [KRT-DH003, KRT-DH007, KRT-DH008]
     scope:
       in:
         - python/kernel
@@ -180,5 +180,28 @@ tickets:
       mode: contract_test
       evidence: "After a baseline checkpoint, capture the pending step's staged results and require a token-matched after-commit-before-ack receipt. Read the Python branch head independently, verify it advanced from the baseline to its direct successor and call run.recover without adapter repair. The recovered node and subsequent head must equal that successor, the last completed step must be pending, the node and recovery must report the captured work as consumed, and reported staging and list_staged must both be empty. A missing receipt, stale baseline step or stale consumption fails even with the correct head. Separately verify explicit run.reconcile on the earlier fault and distinguish get_run returning no run from a present run with no pending checkpoint."
     flows: ["flow-crash-mid-checkpoint-recovery", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DH008
+    title: "Prove deterministic Python thread ordering and complete pagination across ties"
+    type: Chore
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DH002]
+    scope:
+      in:
+        - "python/kernel"
+        - "python/kernel-conformance-adapter"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; kernel.syscall.logical.thread_list runs and passes on Python with the complete and paginated results in the same authority order."
+    stop_conditions:
+      - "STOP if the shared vector is unavailable or non-applicable on Python after KRT-DH002; hold certification and route the selection or binding gap to the kernel owner."
+      - "STOP if passing requires a different tie order, cursor contract or adapter-side sorting; hold Python parity for the kernel owner and Stage 3."
+    description: "Once the canonical Python binding is enabled, run EPIC-F's equal-time enumeration vector from KRT-F003 against the Python kernel itself. Use the same deterministic order for listing and cursor continuation. Neither the legacy enumeration claim nor a pass from another implementation proves Python behavior. Source: audit 2026-12-26 finding A-03."
+    acceptance:
+      mode: contract_test
+      evidence: "Through Python's canonical kernel.thread.list, compare a complete listing with concatenated one-row pages under a frozen clock for a, Z, non-ASCII IDs and distinct canonically equivalent spellings. Vary insertion order and filters. Both results must match the shared vector exactly, with every eligible ID once and no final nextCursor. As a negative control, a continuation that skips a tied ID must fail the shared check even when the complete listing is correct."
+    flows: ["flow-host-lists-threads-reads-state", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: planned

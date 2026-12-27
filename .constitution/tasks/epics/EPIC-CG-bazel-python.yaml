@@ -51,15 +51,15 @@ tickets:
         - tools/bazel/python.bzl
     verification:
       command: bun run conformance
-      expected: "Exit 0; the scoped acceptance assertions pass and unaffected lanes retain their baseline results."
+      expected: "Exit 0; existing conformance lanes retain their baseline results. This gate does not establish the separate Bazel and uv adoption evidence."
     stop_conditions:
       - "STOP interpreter-dependent work until the owner and Stage 3 resolve the Bazel versus development Python alignment and any conflicting ADR-0073 pin wording."
-      - "STOP rules_python adoption if either environment lacks full parity; route to the ADR-0073 aspect_rules_py fallback under the same proof requirements."
+      - "STOP this ticket for an owner-approved amendment of OD-07 if the 298-test baseline can no longer be reproduced. If the baseline is reproducible but rules_python fails either environment, hold adoption and route to the ADR-0073 aspect_rules_py fallback under the same proof requirements."
       - "STOP if either path requires a rule override, an undeclared input or a change to native locks or runtime authority; hold that path for the owner and Stage 3."
-    description: "Port all three pyproject.toml workspace packages through provisional rules_python with script bootstrap and run Ruff from uv.lock through aspect_rules_lint. Use the MODULE.bazel interpreter mirror only after its alignment with devenv.nix and devenv.lock is approved. SPK-KRT-OD007 demonstrated 289 tests on one rules_python target; only the approved aspect_rules_py fallback demonstrated the historical 298 tests across all three packages. Corrected for audit 2026-12-26 finding F-02."
+    description: "Port all three pyproject.toml workspace packages through provisional rules_python with script bootstrap and run Ruff from uv.lock through aspect_rules_lint. Use the MODULE.bazel interpreter mirror only after its alignment with devenv.nix and devenv.lock is approved. SPK-KRT-OD007 demonstrated 289 tests on one rules_python target; only the approved aspect_rules_py fallback demonstrated all three packages. Under closed OD-07, ADR-0073 decision 3 and stack.yaml, adopting rules_python requires all 298 tests (289 + 8 + 1) in both environments in addition to same-revision identity parity. Stage 3 owns declaration of the Bazel and uv verification command. Corrected for audit 2026-12-26 finding F-02."
     acceptance:
       mode: contract_test
-      evidence: "On scrubbed-PATH NixOS devenv and Ubuntu CI, compare executed pytest identities in both directions between Bazel and native uv at the same commit for kernel, conformance adapter and certification wrapper. All three packages must pass without an ambient virtualenv; a single passing package or a substituted test with an unchanged total fails parity. Confirm the Ruff target uses the uv.lock version."
+      evidence: "On both scrubbed-PATH NixOS devenv and Ubuntu CI, demonstrate all 298 ruled tests (289 kernel, 8 conformance adapter, 1 certification wrapper) passing without an ambient virtualenv. Trace each baseline test by identity, naming its replacement and the behavior it preserves if the original has left the suite since the ruling. Also compare executed pytest identities in both directions between Bazel and native uv at the same commit and require every current test to pass in both. A shared omission from the ruled baseline, an unrelated substitution at equal totals or a missing package fails acceptance. Confirm the Ruff target uses the uv.lock version."
     flows: []
     certainty: assumed
     status: planned
