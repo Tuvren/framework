@@ -1167,11 +1167,12 @@ service KernelRunService {
 - The ledger must answer whether a named implementation passes a named suite version, whether a named cross-language pairing passes its interop-smoke suite, and which evidence artifact supports each claim.
 - Every implementation and interop result must name the executed `checkIds` and a `checkSummary` so reviewers can distinguish check-level semantic evidence from coarse suite success.
 - Raw `status` is exactly `pass`, `fail`, `unsupported`, or `not_applicable`.
-- `pass` requires `applicableChecks > 0`, `failedChecks === 0`, and `passedChecks === applicableChecks`.
+- `applicableChecks` counts passed, failed, and explicitly unsupported results. The evaluated count is `applicableChecks - unsupportedChecks`, where `unsupportedChecks` defaults to zero.
+- `pass` requires at least one evaluated check, `failedChecks === 0`, and `passedChecks` equal to the evaluated count.
 - `fail` means `failedChecks > 0`.
-- `unsupported` means the implementation advertises no capabilities required by the suite, while the suite is otherwise relevant to that implementation boundary.
-- `not_applicable` means the suite does not target the implementation boundary, surface, or authority packet.
-- `status: "pass"` with `applicableChecks === 0` is invalid and must fail report generation.
+- `unsupported` means no checks were evaluated and at least one check was explicitly unsupported or non-applicable.
+- `not_applicable` means no checks were evaluated and no checks were explicitly unsupported or non-applicable.
+- `status: "pass"` with zero evaluated checks is invalid and must fail report generation.
 - `reportStatus` may remain as a presentation/classification field such as `full_pass`, `partial`, `unsupported`, or `not_applicable`, but it must not contradict raw `status`.
 - A raw `pass` status is necessary but not sufficient for TypeScript readiness or future implementation-line activation. Sufficiency is defined by the active staged gates from ADR-0033 and `§5.4`: product-proof evidence, platform evidence, portability evidence, and any current clean-checkout verification checks named by the live build sequence.
 - Ledger wording must stay conservative and measured enough that the file can move toward external readiness signaling without later semantic cleanup.
@@ -1794,7 +1795,7 @@ export declare function createTuvren(
 - `telemetry` and `bounds` are convenience aliases for `runtimeOptions.telemetry` and `runtimeOptions.bounds`; supplying both top-level and nested copies of the same setting is invalid and surfaces `invalid_createtuvren_options`.
 - `[Symbol.asyncDispose]` closes any `McpToolSource` references in `tools`, releases backend resources (closes the SQLite file handle, returns the PostgreSQL pool), and resolves any pending kernel work cleanly. Hosts using TC39 `using` syntax can write `await using tuvren = await createTuvren({ backend: "memory" });` for automatic cleanup.
 - `provider` is optional; turns may pass per-call providers in `AgentConfig.model` instead.
-- The `tools` array accepts both literal `TuvrenToolDefinition` arrays and `McpToolSource` references. At construction, `createTuvren` takes a snapshot of each source’s `.tools` for the default agent and retains the source for disposal. `await source.refresh()` replaces the source’s definitions, not the existing agent’s snapshot. A later `createTuvren` call using that source picks up the refreshed definitions.
+- The `tools` array accepts `TuvrenToolDefinition` values and `McpToolSource` references. At construction, `createTuvren` snapshots each source’s `.tools` for the default agent. Each instance retains every source object it receives and calls `source.close()` on disposal. `await source.refresh()` replaces the source’s definitions without changing the existing agent’s snapshot. To build a later instance from the refreshed definitions without giving it the source to close, pass `tools: source.tools` rather than `tools: [source]`.
 
 ### 4.17 Reference Host Headless Mode and Transcript Protocol
 
