@@ -293,11 +293,11 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
     const turn = await kernel.turn.get(turnId);
     const branch = await kernel.branch.get(branchId);
     const status = async (hash: string | undefined) => {
-      if (hash === undefined || hash === "") {
+      if (hash === undefined || !hash) {
         return hash;
       }
       const head = await kernel.node.get(hash);
-      if (head === null) {
+      if (!head) {
         return head;
       }
       const recovered = await readRecoveredRuntimeStatus(

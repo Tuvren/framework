@@ -178,8 +178,7 @@ const runGrowingTurn = async (size: number, withHook: boolean) => {
   }
   const bodyReads = (key: Phase) =>
     reads[key].filter((hash) => hashes.includes(hash));
-  const { messages } = await runtime.readBranchMessages({ branchId });
-  return {
+  const observations = {
     bodyReads,
     decisions,
     hashes,
@@ -191,6 +190,10 @@ const runGrowingTurn = async (size: number, withHook: boolean) => {
     reads,
     result,
     tree,
+  };
+  const { messages } = await runtime.readBranchMessages({ branchId });
+  return {
+    ...observations,
     durable: toKrakenMessages(messages),
     manifest: await readBranchContextManifest(kernel, branchId),
     status: handle.status(),

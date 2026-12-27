@@ -247,6 +247,8 @@ test.each([
         name: "inner",
         async aroundTool(context, next) {
           const { callId } = context;
+          const emit = context.emit.bind(context);
+          const forward = context.forward.bind(context);
           await gate.promise;
           if (response === "fallback") {
             try {
@@ -257,8 +259,8 @@ test.each([
           }
           released = true;
           const late = { name: "late", data: callId };
-          context.emit(late);
-          context.forward(
+          emit(late);
+          forward(
             { ...late, type: "custom", timestamp: 0 },
             { agent: "worker" }
           );
@@ -786,8 +788,9 @@ test.each([
           timestamp: runtime.now(),
         });
       }
+      const publish = runtime.emit.bind(runtime);
       const emit = () => {
-        const _publication = runtime.emit({
+        const _publication = publish({
           ...late,
           timestamp: runtime.now(),
           type: "custom",
@@ -823,44 +826,40 @@ test.each([
         {
           name: "observer",
           async beforeTurn(context) {
+            const emit = context.emit.bind(context, late);
             let outcome: InterceptResult | undefined;
             if (scenario === "beforeTurn") {
-              await hold(() => {
-                context.emit(late);
-              });
+              await hold(emit);
               outcome = { state: { abandoned: true } };
             }
             return outcome;
           },
           async beforeIteration(context) {
+            const emit = context.emit.bind(context, late);
             if (scenario === "beforeIteration") {
-              await hold(() => {
-                context.emit(late);
-              });
+              await hold(emit);
             }
           },
           aroundTool:
             scenario === "aroundTool"
               ? async (context, next) => {
-                  await hold(() => {
-                    context.emit(late);
-                  });
+                  await hold(context.emit.bind(context, late));
                   return await next();
                 }
               : undefined,
           async afterIteration(context) {
+            const emit = context.emit.bind(context, late);
             callbacks.push("afterIteration");
             if (scenario === "afterIteration") {
-              await hold(() => {
-                context.emit(late);
-              });
+              await hold(emit);
             }
           },
           async afterTurn(context) {
+            const emit = context.emit.bind(context, late);
             callbacks.push("afterTurn");
             if (scenario === "afterIteration") {
               await gate.promise;
-              context.emit(late);
+              emit();
             }
           },
         },
