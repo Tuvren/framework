@@ -1,6 +1,6 @@
 # Tuvren
 
-Tuvren is an embeddable, durable agent framework over a kernel. [The product vision](.constitution/prd/vision.md) and [architecture strategy](.constitution/architecture/strategy.md) define that posture. [ReAct](spec/runners/react/authority-packet.json) is one runner.
+Tuvren is an embeddable, durable agent framework over a kernel. [The product vision](.constitution/product/vision.md) and [architecture strategy](.constitution/architecture/strategy.md) define that posture. [ReAct](spec/runners/react/authority-packet.json) is one runner.
 
 It applies the model of content-addressed storage, parent-linked history, and movable references — the way Git tracks source history — to continuous runtime checkpointing, so an agent's execution state survives crashes, restarts, and branching without a separate durability layer bolted on top.
 
