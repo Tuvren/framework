@@ -279,11 +279,10 @@ const runClientDispatch = async (
     ]);
     const messages = await harness.readBranchMessages(thread.branchId);
     order.push("history-read");
-    const committedCallIds = extractToolMessages(messages)
+    const durableResults = extractToolMessages(messages)
       .flatMap((message) => message.parts)
-      .filter((part) => toOptionalRecord(part.output)?.committed === true)
-      .map((part) => part.callId);
-    return { abortReason, committedCallIds, dispatches, order, reply, result };
+      .map(({ callId, isError, output }) => ({ callId, isError, output }));
+    return { abortReason, dispatches, durableResults, order, reply, result };
   } finally {
     clearTimeout(timer);
   }
@@ -426,7 +425,7 @@ describe("KRT-BG004 — client-result-as-proposal", () => {
   });
 
   test("setup held through renewal admits one dispatch before lease loss; the matching late success does not mutate committed history", async () => {
-    const { abortReason, committedCallIds, dispatches, order, reply, result } =
+    const { abortReason, dispatches, durableResults, order, reply, result } =
       await runClientDispatch(capabilityId, "lost");
     expect(order).toEqual([
       "renewal-started",
@@ -449,11 +448,11 @@ describe("KRT-BG004 — client-result-as-proposal", () => {
       content: { committed: true },
       isError: false,
     });
-    expect(committedCallIds).toEqual([]);
+    expect(durableResults).toEqual([]);
   });
 
   test("the same leased client dispatch commits once under valid authority", async () => {
-    const { committedCallIds, dispatches, order, reply, result } =
+    const { dispatches, durableResults, order, reply, result } =
       await runClientDispatch(capabilityId, "valid");
     expect(order).toEqual([
       "dispatch-entered",
@@ -462,12 +461,15 @@ describe("KRT-BG004 — client-result-as-proposal", () => {
     ]);
     expect(result.status).toBe("completed");
     expect(dispatches).toHaveLength(1);
+    expect(dispatches[0]?.callId).toBe("call-bg004");
     expect(reply).toEqual({
       ...dispatches[0],
       content: { committed: true },
       isError: false,
     });
-    expect(committedCallIds).toEqual(["call-bg004"]);
+    expect(durableResults).toEqual([
+      { callId: reply.callId, isError: false, output: reply.content },
+    ]);
   });
 
   test("missing client dispatch entry fails within the exercise bound", async () => {

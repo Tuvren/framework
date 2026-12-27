@@ -750,7 +750,7 @@ export const createFrameworkAdapterRecoveryScenarios = (
     };
   };
 
-  const committedClientCalls = (message: unknown): unknown[] => {
+  const readDurableToolResults = (message: unknown): unknown[] => {
     if (
       !dependencies.isRecord(message) ||
       message.role !== "tool" ||
@@ -759,10 +759,8 @@ export const createFrameworkAdapterRecoveryScenarios = (
       return [];
     }
     return message.parts.flatMap((part: unknown) =>
-      dependencies.isRecord(part) &&
-      dependencies.isRecord(part.output) &&
-      part.output.committed === true
-        ? [part.callId]
+      dependencies.isRecord(part) && part.type === "tool_result"
+        ? [{ callId: part.callId, isError: part.isError, output: part.output }]
         : []
     );
   };
@@ -943,13 +941,11 @@ export const createFrameworkAdapterRecoveryScenarios = (
       ]);
       const messages = await harness.readBranchMessages(thread.branchId);
       order.push("history-read");
-      const committedCallIds = messages.flatMap(committedClientCalls);
       const proposal = {
         abortCode,
         clientDispatchCount: dispatches.length,
-        clientSuccessCommitted: committedCallIds.length > 0,
-        committedCallIds,
         dispatches,
+        durableResults: messages.flatMap(readDurableToolResults),
         order,
         reply,
         status: result.status,

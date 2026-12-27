@@ -889,13 +889,8 @@
           "kind": "resultField"
         },
         {
-          "equals": false,
-          "field": "$.proposal.clientSuccessCommitted",
-          "kind": "resultField"
-        },
-        {
           "equals": [],
-          "field": "$.proposal.committedCallIds",
+          "field": "$.proposal.durableResults",
           "kind": "resultField"
         }
       ],
@@ -913,8 +908,7 @@
         "result.proposal.status",
         "result.proposal.dispatches",
         "result.proposal.reply",
-        "result.proposal.clientSuccessCommitted",
-        "result.proposal.committedCallIds"
+        "result.proposal.durableResults"
       ]
     },
     {
@@ -965,8 +959,14 @@
           "kind": "resultField"
         },
         {
-          "equals": ["call-proposal"],
-          "field": "$.proposal.committedCallIds",
+          "equals": [
+            {
+              "callId": "call-proposal",
+              "isError": false,
+              "output": { "committed": true }
+            }
+          ],
+          "field": "$.proposal.durableResults",
           "kind": "resultField"
         }
       ],
@@ -983,7 +983,7 @@
         "result.proposal.status",
         "result.proposal.dispatches",
         "result.proposal.reply",
-        "result.proposal.committedCallIds"
+        "result.proposal.durableResults"
       ]
     },
     {
