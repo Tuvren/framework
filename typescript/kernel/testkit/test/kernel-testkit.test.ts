@@ -16,6 +16,7 @@
 
 import { describe, expect, mock, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type {
@@ -501,8 +502,6 @@ describe("@tuvren/backend-testkit fixtures", () => {
         "typescript",
         "-g",
         "!**/dist/**",
-        "-g",
-        "!**/CHANGELOG.md",
       ],
       {
         cwd: repositoryRoot,
@@ -514,7 +513,10 @@ describe("@tuvren/backend-testkit fixtures", () => {
       throw search.error;
     }
 
-    const matches = search.stdout.split("\n").filter((line) => line.length > 0);
+    const matches = search.stdout.split("\n").filter((line) => {
+      const [filePath] = line.split(/:\d+:/u, 1);
+      return filePath.length > 0 && path.basename(filePath) !== "CHANGELOG.md";
+    });
     const certificationImports = matches.filter((line) =>
       line.startsWith("typescript/kernel/certification/")
     );
