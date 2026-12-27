@@ -347,8 +347,9 @@ describe("framework-runtime-core", () => {
     expect(handle.status().phase).toBe("failed");
   });
 
-  test("stages a partial assistant message when cancellation follows iteration.end", async () => {
+  test("stages a partial assistant message when the next runner is cancelled after iteration.end", async () => {
     const harness = createFakeKernelHarness();
+    const secondRunnerStarted = Promise.withResolvers<null>();
     let executeCount = 0;
     const runner = {
       async execute(context) {
@@ -361,6 +362,7 @@ describe("framework-runtime-core", () => {
           };
         }
 
+        secondRunnerStarted.resolve(null);
         await waitForAbort(context.signal);
         return {
           messages: [assistantText("interrupted")],
@@ -391,6 +393,7 @@ describe("framework-runtime-core", () => {
 
     for await (const event of handle.events()) {
       if (event.type === "iteration.end" && !cancelledAfterIterationEnd) {
+        await secondRunnerStarted.promise;
         cancelledAfterIterationEnd = true;
         handle.cancel();
       }

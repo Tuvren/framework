@@ -535,7 +535,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
           ),
         executeRunner: async (...args) => {
           const startMs = this.now();
-          loopState.throwIfWallClockExpired?.();
+          loopState.throwIfExecutionStopped?.();
 
           try {
             const result = await executeRuntimeCoreRunnerCall(...args);

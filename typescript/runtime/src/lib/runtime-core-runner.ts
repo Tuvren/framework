@@ -393,6 +393,7 @@ const executeRequestedToolBatch = async (
       input.toolExecutionMode
     );
   } catch (error: unknown) {
+    input.loopState.throwIfExecutionStopped?.();
     await host.failTrackedRunWithoutBranchAdvance(
       input.handle,
       input.runId,
@@ -574,6 +575,7 @@ export const applyAfterIterationResolution = async (
     resolution,
     response,
     runId,
+    throwIfExecutionStopped: loopState.throwIfExecutionStopped,
     toolResults,
     turnId: handle.turnId,
   });

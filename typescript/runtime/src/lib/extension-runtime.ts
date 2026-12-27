@@ -63,6 +63,7 @@ interface HookExecutionOptions {
   manifest: ContextManifest;
   messages: TuvrenMessage[];
   runId: string;
+  throwIfExecutionStopped?: () => void;
   turnId: string;
 }
 
@@ -337,6 +338,7 @@ const runInterceptHooks = async (
       return;
     }
 
+    options.throwIfExecutionStopped?.();
     const timeoutController = new AbortController();
 
     try {
@@ -450,6 +452,7 @@ export const runAfterIterationHooks = async (
     if (extension === undefined || handler === undefined) {
       return;
     }
+    options.throwIfExecutionStopped?.();
     const timeoutController = new AbortController();
 
     try {
@@ -500,7 +503,20 @@ export const runAfterIterationHooks = async (
     await runHookAt(nextIndex + 1);
   };
 
-  await runHookAt(0);
+  try {
+    await runHookAt(0);
+    options.throwIfExecutionStopped?.();
+  } catch (error: unknown) {
+    // Return through pause reconciliation: the iteration may already be paused.
+    return {
+      resolution: {
+        error: normalizeError(error),
+        fatality: "hard",
+        type: "fail",
+      },
+      updates: [],
+    };
+  }
 
   return {
     resolution,

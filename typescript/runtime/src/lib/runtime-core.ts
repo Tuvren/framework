@@ -736,9 +736,7 @@ class RuntimeCore implements TuvrenRuntime {
       if (!handle.abortSignal.aborted && remaining() <= 0) {
         expire();
       }
-      if (isBoundExceededError(handle.abortSignal.reason)) {
-        throw handle.abortSignal.reason;
-      }
+      handle.abortSignal.throwIfAborted();
     };
   }
 

@@ -31,6 +31,7 @@ import { createFakeKernelHarness } from "./fake-kernel.ts";
 import {
   fromSynchronousVariadicAwaited,
   assistantText,
+  assistantToolCalls,
   collectEvents,
   delay,
   hasAssistantText,
@@ -166,6 +167,98 @@ describe("framework-runtime-core", () => {
       )
     ).toBe(true);
   });
+
+  test.each(["runner", "approval", "aroundTool", "paused afterIteration"])(
+    "fresh dispatch stops on expiry in %s and leaves the branch reusable",
+    async (scenario) => {
+      let clock = 0;
+      const calls: string[] = [];
+      const visit = (step: string) => {
+        calls.push(step);
+        if (step === scenario) {
+          clock = 1001;
+        }
+      };
+      const runner = {
+        execute: fromSynchronousVariadicAwaited(() => {
+          if (calls.length > 0) {
+            return {
+              resolution: { reason: "done", type: "end_turn" as const },
+            };
+          }
+          visit("runner");
+          return {
+            messages: [
+              assistantToolCalls([{ callId: "a", input: {}, name: "probe" }]),
+            ],
+            resolution: { type: "continue_iteration" as const },
+            toolExecutionMode: "sequential" as const,
+          };
+        }),
+        id: "probe",
+      } satisfies RuntimeRunner;
+      const runtime = createTuvrenRuntime({
+        bounds: { maxWallClockMs: 1000 },
+        defaultRunnerId: runner.id,
+        kernel: createFakeKernelHarness().kernel,
+        now: () => clock,
+        runnerRegistry: createRunnerRegistry([runner]),
+      });
+      const { branchId, threadId } = await runtime.createThread({});
+      const request = { branchId, signal: textSignal("probe"), threadId };
+      const handle = runtime.executeTurn({
+        ...request,
+        config: {
+          extensions: [
+            {
+              afterIteration({ resolution }) {
+                if (resolution.type === "pause") {
+                  visit("paused afterIteration");
+                }
+              },
+              async aroundTool(_context, next) {
+                visit("aroundTool");
+                return await next();
+              },
+              name: "probe",
+            },
+          ],
+          name: "primary",
+          tools: [
+            {
+              approval() {
+                visit("approval");
+                return scenario === "paused afterIteration";
+              },
+              description: "probe",
+              execute() {
+                visit("tool");
+                return {};
+              },
+              inputSchema: { type: "object" },
+              name: "probe",
+            },
+          ],
+        },
+      });
+      const events = await collectEvents(handle.events());
+      expect(calls.at(-1)).toBe(scenario);
+      expect(events.some((event) => event.type === "tool.start")).toBe(false);
+      expect(handle.status().phase).toBe("failed");
+      expect(await handle.awaitResult()).toMatchObject({
+        error: {
+          code: "execution_bound_exceeded",
+          details: { bound: "maxWallClockMs" },
+        },
+        status: "failed",
+      });
+      const next = runtime.executeTurn({
+        ...request,
+        config: { name: "primary" },
+      });
+      expect(await next.awaitResult()).toMatchObject({ status: "completed" });
+    }
+  );
 
   test("persists beforeTurn state updates on terminal short-circuits", async () => {
     const harness = createFakeKernelHarness();

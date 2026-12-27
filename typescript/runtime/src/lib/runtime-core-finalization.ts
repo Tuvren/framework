@@ -356,7 +356,7 @@ export const completeExecution = async (
   loopState: LoopState,
   enteredIterationLoop: boolean
 ): Promise<void> => {
-  if (enteredIterationLoop) {
+  if (enteredIterationLoop && !handle.abortSignal.aborted) {
     const headState = await host.loadHeadState(handle.request.branchId);
     const afterTurn = await runAfterTurnHooks({
       emit: (event) => {
@@ -367,8 +367,10 @@ export const completeExecution = async (
       manifest: headState.manifest,
       messages: headState.messages,
       runId: host.createId(),
+      throwIfExecutionStopped: loopState.throwIfExecutionStopped,
       turnId: handle.turnId,
     });
+    loopState.throwIfExecutionStopped?.();
 
     if (afterTurn.resolution?.type === "fail") {
       host.publishProjectedError(
@@ -378,6 +380,8 @@ export const completeExecution = async (
         loopState
       );
     }
+  } else if (resolution.type !== "fail") {
+    loopState.throwIfExecutionStopped?.();
   }
 
   try {

@@ -536,10 +536,80 @@ describe("framework execution bounds (KRT-BD006)", () => {
   );
 
   test.each([
+    "beforeTurn",
+    "beforeIteration",
+    "afterIteration",
+    "afterTurn",
+  ] as const)(
+    "expiry in terminal %s stops the hook chain and fails the turn",
+    async (hook) => {
+      let clock = 0;
+      const calls: string[] = [];
+      const first = {
+        [hook]() {
+          calls.push("first");
+          clock = 1001;
+          return { reason: "done", verdict: "endTurn" as const };
+        },
+        name: "first",
+      };
+      const second = {
+        [hook]() {
+          calls.push("second");
+        },
+        name: "second",
+      };
+      const { runtime, harness } = createBoundsRuntime({
+        bounds: { maxWallClockMs: 1000 },
+        now: () => clock,
+        runner: {
+          ...runawayTextRunner,
+          execute: fromSynchronousVariadicAwaited(() => {
+            calls.push("runner");
+            return {
+              messages: [assistantText("done")],
+              resolution: { reason: "done", type: "end_turn" as const },
+            };
+          }),
+        },
+      });
+      const { branchId, threadId } = await runtime.createThread({});
+      const before = hook.startsWith("before");
+      const handle = runtime.executeTurn({
+        branchId,
+        config: {
+          extensions: before ? [first, second] : [second, first],
+          name: AGENT,
+        },
+        signal: textSignal("terminal hook"),
+        threadId,
+      });
+      const events = await collectEvents(handle.events());
+      expectDeadlineFailure(await handle.awaitResult(), events);
+      expect(calls).toEqual(before ? ["first"] : ["runner", "first"]);
+      expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
+        state: "failed",
+      });
+    }
+  );
+
+  test.each([
     "expired while paused",
     "expired in aroundTool",
+    "cancelled in aroundTool",
+    "cancelled and expired in aroundTool",
+    "cancel after bound abort",
+    "expired throwing tool",
+    "expired retryable tool",
+    "expired afterIteration",
+    "in-budget terminal afterIteration",
     "just inside budget",
   ])("approval resume uses the original deadline: %s", async (scenario) => {
+    const throwing =
+      scenario === "expired throwing tool" ||
+      scenario === "expired retryable tool";
+    const cancelled = scenario.startsWith("cancelled");
+    const terminalHook = scenario.endsWith("afterIteration");
     let clockValue = 0;
     const now = (): EpochMs => clockValue;
 
@@ -561,7 +631,10 @@ describe("framework execution bounds (KRT-BD006)", () => {
               ]),
             ],
             resolution: { type: "continue_iteration" as const },
-            toolExecutionMode: "parallel" as const,
+            toolExecutionMode:
+              throwing || cancelled
+                ? ("sequential" as const)
+                : ("parallel" as const),
           };
         }
         return {
@@ -604,12 +677,36 @@ describe("framework execution bounds (KRT-BD006)", () => {
         capabilityPolicyEngine: engine,
         extensions: [
           {
-            async aroundTool(_context, next) {
-              if (scenario === "expired in aroundTool") {
-                clockValue = 1000;
+            afterIteration({ resolution }) {
+              if (terminalHook && resolution.type !== "pause") {
+                if (scenario === "expired afterIteration") {
+                  clockValue = 1001;
+                }
+                return { reason: "done", verdict: "endTurn" };
               }
-              return await next();
             },
+            aroundTool: throwing
+              ? undefined
+              : async (_context, next) => {
+                  if (scenario === "cancel after bound abort") {
+                    clockValue = 1000;
+                    try {
+                      return await next();
+                    } finally {
+                      resumedHandle.cancel();
+                    }
+                  }
+                  if (
+                    scenario === "expired in aroundTool" ||
+                    scenario === "cancelled and expired in aroundTool"
+                  ) {
+                    clockValue = 1000;
+                  }
+                  if (cancelled) {
+                    resumedHandle.cancel();
+                  }
+                  return await next();
+                },
             beforeTurn() {
               clockValue += 250;
             },
@@ -622,8 +719,13 @@ describe("framework execution bounds (KRT-BD006)", () => {
             description: "High-risk dangerous tool",
             execute() {
               invocations += 1;
+              if (throwing) {
+                clockValue = 1001;
+                throw new Error("late failure");
+              }
               return { deleted: true };
             },
+            idempotent: scenario === "expired retryable tool",
             inputSchema: { type: "object" },
             name: highRiskTool,
             riskClass: "high",
@@ -644,7 +746,6 @@ describe("framework execution bounds (KRT-BD006)", () => {
     });
     expect(startsAtClose).toEqual([]);
     const events = await collectEvents(resumedHandle.events());
-    const result = await resumedHandle.awaitResult();
     expect(startsAtClose).toEqual([1]);
     expect(
       capture.events.filter((event) => event.kind === "turn.start")
@@ -657,9 +758,31 @@ describe("framework execution bounds (KRT-BD006)", () => {
     const toolMessages = messages.filter(
       (message) => "role" in message && message.role === "tool"
     );
-    if (scenario === "just inside budget") {
+    if (cancelled) {
+      expect(invocations).toBe(0);
+      expect(toolMessages).toEqual([]);
+      expect(
+        events.some(
+          (event) => event.type === "tool.start" || event.type === "tool.result"
+        )
+      ).toBe(false);
+      expect(events.filter((event) => event.type === "error")).toMatchObject([
+        { error: { code: "runtime_execution_cancelled" }, fatal: true },
+      ]);
+      await expect(resumedHandle.awaitResult()).rejects.toMatchObject({
+        code: "execution_cancelled",
+      });
+      return;
+    }
+    const result = await resumedHandle.awaitResult();
+    if (scenario === "just inside budget" || terminalHook) {
       expect(invocations).toBe(1);
-      expect(result).toMatchObject({ status: "completed" });
+      expect(runnerCalls).toBe(terminalHook ? 1 : 2);
+      if (scenario === "expired afterIteration") {
+        expectDeadlineFailure(result, events);
+      } else {
+        expect(result).toMatchObject({ status: "completed" });
+      }
       expect(toolMessages).toHaveLength(1);
       expect(toolMessages).toMatchObject([
         {
@@ -675,12 +798,15 @@ describe("framework execution bounds (KRT-BD006)", () => {
       return;
     }
 
-    expect(invocations).toBe(0);
+    expect(invocations).toBe(throwing ? 1 : 0);
     expect(runnerCalls).toBe(1);
     expect(toolMessages).toEqual([]);
+    expect(events.some((event) => event.type === "tool.start")).toBe(throwing);
+    expect(events.some((event) => event.type === "tool.result")).toBe(false);
     expect(
       events.some(
-        (event) => event.type === "tool.start" || event.type === "tool.result"
+        (event) =>
+          event.type === "tool.audit" && event.lifecycle === "retry_attempt"
       )
     ).toBe(false);
     expectDeadlineFailure(result, events);
