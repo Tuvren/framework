@@ -58,6 +58,7 @@ import {
 import type { Node, SourceFile, StringLiteralLikeNode } from "typescript/ast";
 import { API, ModuleKind, ModuleResolutionKind } from "typescript/async";
 import type { ModuleResolver, RawCompilerOptions } from "typescript/async";
+import { serverFS } from "typescript/fs";
 
 import { loadNxProjectFiles } from "./lib/nx-projects.js";
 
@@ -177,12 +178,20 @@ const engineInventory = () => {
   return { byPackage, byRoot };
 };
 
+const existingAncestor = (target: string): string => {
+  let current = target;
+  while (!existsSync(current) && current !== path.dirname(current)) {
+    current = path.dirname(current);
+  }
+  return realpathSync(current);
+};
+
 const forbiddenOwner = (
   inventory: ReturnType<typeof engineInventory>,
   { specifier, target }: FoundSpecifier
 ): EngineProject | undefined => {
   if (target !== undefined) {
-    let current = existsSync(target) ? realpathSync(target) : target;
+    let current = existingAncestor(target);
     while (current !== path.dirname(current)) {
       if (inventory.byRoot.has(current)) {
         return inventory.byRoot.get(current);
@@ -322,10 +331,34 @@ const moduleSpecifiers = (sourceFile: SourceFile): Map<number, string> => {
   return specifiers;
 };
 
+const relativeSpecifier = /^\.\.?(?:\/|$)/u;
+const isPathSpecifier = (specifier: string): boolean =>
+  path.isAbsolute(specifier) || relativeSpecifier.test(specifier);
+
+// Let TypeScript retry unresolved path aliases and package exports without requiring a build.
+const outputPath = /(?:^|\/)(?:dist|generated)(?:\/|$)/u;
+const outputExists = (target: string): true | typeof serverFS.useOS =>
+  outputPath.test(path.relative(REPO_ROOT, target)) || serverFS.useOS;
+
+const outputApi = (): API =>
+  new API({
+    fs: {
+      directoryExists: outputExists,
+      fileExists: outputExists,
+      getAccessibleEntries: serverFS.useOS,
+      readFile: serverFS.useOS,
+      realpath: serverFS.useOS,
+      stat: serverFS.useOS,
+      writeFile: serverFS.useOS,
+      removeFile: serverFS.useOS,
+    },
+  });
+
 const resolveImports = async (
   api: API,
   options: RawCompilerOptions,
   resolver: ModuleResolver,
+  outputResolver: ModuleResolver,
   fileName: string
 ): Promise<FoundSpecifier[]> => {
   await using file = await api.createSourceFileFromFile(fileName);
@@ -339,7 +372,16 @@ const resolveImports = async (
   ): void => {
     const { line, character } =
       sourceFile.getLineAndCharacterOfPosition(position);
-    results.push({ column: character + 1, line: line + 1, specifier, target });
+    results.push({
+      column: character + 1,
+      line: line + 1,
+      specifier,
+      target:
+        target ??
+        (isPathSpecifier(specifier)
+          ? path.resolve(directory, specifier)
+          : undefined),
+    });
   };
   for (const reference of sourceFile.referencedFiles) {
     add(
@@ -369,7 +411,15 @@ const resolveImports = async (
         specifier,
         directory
       );
-      add(position, specifier, resolvedModule?.resolvedFileName);
+      if (resolvedModule || isPathSpecifier(specifier)) {
+        add(position, specifier, resolvedModule?.resolvedFileName);
+        return;
+      }
+      const fallback = await outputResolver.resolveModuleName(
+        specifier,
+        directory
+      );
+      add(position, specifier, fallback.resolvedModule?.resolvedFileName);
     }
   );
   return results.toSorted((a, b) => a.line - b.line || a.column - b.column);
@@ -396,15 +446,23 @@ const main = async (): Promise<void> => {
 
   const inventory = engineInventory();
   await using api = new API();
+  await using outputs = outputApi();
   const violations: HostBoundaryViolation[] = [];
   await forEachSequential(
     Map.groupBy(files, hostConfig),
     async ([config, sources]) => {
       const options = await compilerOptions(api, config);
       await using resolver = await api.createModuleResolver(options);
+      await using outputResolver = await outputs.createModuleResolver(options);
       await forEachSequential(sources, async (filePath) => {
         const relativePath = path.relative(REPO_ROOT, filePath);
-        const imports = await resolveImports(api, options, resolver, filePath);
+        const imports = await resolveImports(
+          api,
+          options,
+          resolver,
+          outputResolver,
+          filePath
+        );
         for (const found of imports) {
           const owner = forbiddenOwner(inventory, found);
           if (owner) {

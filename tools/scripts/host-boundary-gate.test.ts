@@ -187,6 +187,76 @@ test("the host's inherited and overridden paths identify the direct module, not 
   });
 });
 
+test("relative, absolute, mapped and exported output imports keep their owners before and after builds", () => {
+  withHost((cwd) => {
+    const project = path.join(cwd, "typescript/host/repl");
+    writeFileSync(
+      path.join(project, "tsconfig.lib.json"),
+      JSON.stringify({
+        extends: "../../../tsconfig.base.json",
+        compilerOptions: {
+          paths: {
+            "@output/*": ["../../runtime/dist/*"],
+            "@output/advanced": ["../../sdk/dist/advanced.js"],
+          },
+        },
+      })
+    );
+    const packages = path.join(project, "node_modules/@tuvren");
+    mkdirSync(packages, { recursive: true });
+    for (const name of ["runtime", "sdk"]) {
+      const directory = path.join(cwd, "typescript", name);
+      symlinkSync(directory, path.join(packages, name), "dir");
+      symlinkSync(directory, path.join(packages, `${name}-alias`), "dir");
+    }
+    const runtime = path.join(cwd, "typescript/runtime/dist/index.js");
+    const sdk = path.join(cwd, "typescript/sdk/dist/advanced.js");
+    const forbidden = [
+      "../../../runtime/dist/index.js",
+      "../../../sdk/../runtime/dist/index.js",
+      runtime,
+      "@output/index.js",
+      "@tuvren/runtime",
+      "@tuvren/runtime-alias",
+    ];
+    const allowed = [
+      "../../../sdk/dist/advanced.js",
+      "../../../runtime/../sdk/dist/advanced.js",
+      sdk,
+      "@output/advanced",
+      "@tuvren/sdk/advanced",
+      "@tuvren/sdk-alias/advanced",
+    ];
+    const lines = [...forbidden, ...allowed].map(
+      (specifier) => `await import(import.meta.resolve("${specifier}"));`
+    );
+    writeFileSync(path.join(cwd, host), lines.join("\n"));
+    const expected = forbidden.map(
+      (specifier, index) =>
+        `  [host-import-boundary] ${host}:${index + 1}:34 imports forbidden engine specifier "${specifier}" (@tuvren/runtime, project framework-runtime); use @tuvren/sdk or @tuvren/sdk/advanced`
+    );
+    for (const built of [[], [runtime], [sdk], [runtime, sdk]]) {
+      for (const file of [runtime, sdk]) {
+        const directory = path.dirname(file);
+        if (built.includes(file)) {
+          mkdirSync(directory, { recursive: true });
+          writeFileSync(file, "export {};");
+        } else {
+          rmSync(directory, { recursive: true, force: true });
+        }
+      }
+      const result = runGate(cwd);
+      expect(result.status, result.stderr).toBe(1);
+      expect(
+        result.stderr
+          .split("\n")
+          .filter((line) => line.includes("[host-import-boundary]")),
+        `built: ${built.join(", ")}`
+      ).toEqual(expected);
+    }
+  });
+});
+
 test("compiler reference directives resolve relative paths and type roots, not lookalike comments", () => {
   withHost((cwd) => {
     const project = path.join(cwd, "typescript/host/repl");
@@ -254,12 +324,18 @@ test("relative ownership follows project inventory, not the engine's directory s
     writeFileSync(path.join(nested, "index.ts"), "export const local = true;");
     writeFileSync(
       path.join(cwd, host),
-      `import "../../../composition/runtime";\nimport "../../../composition/src/index.js";`
+      `import "../../../composition/runtime";
+import "../../../composition/src/index.js";
+require("../../../composition/runtime/dist/index.js");
+require("../../../composition/dist/index.js");`
     );
     const result = runGate(cwd);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
       `${host}:2:8 imports forbidden engine specifier "../../../composition/src/index.js" (@tuvren/runtime, project framework-runtime)`
+    );
+    expect(result.stderr).toContain(
+      `${host}:4:9 imports forbidden engine specifier "../../../composition/dist/index.js" (@tuvren/runtime, project framework-runtime)`
     );
     expect(result.stderr).not.toContain("../../../composition/runtime");
   });
