@@ -28,6 +28,7 @@ import {
   resolveProviderToolExecutionClass,
 } from "./ai-sdk-provider-bridge-prompt.js";
 import {
+  closeStreamMapping,
   createStreamMappingState,
   mapStreamPart,
 } from "./ai-sdk-provider-bridge-stream.js";
@@ -1091,7 +1092,7 @@ class AiSdkProviderBridge implements TuvrenProvider {
           parseStructuredOutput,
         });
       });
-      yield* state.reasoning.close();
+      yield* closeStreamMapping(state);
     } catch (error: unknown) {
       throw normalizeBridgeError(error, "ai_sdk_stream_failed", {
         modelId: this.model.modelId,

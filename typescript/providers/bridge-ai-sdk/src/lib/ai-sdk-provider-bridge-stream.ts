@@ -74,6 +74,7 @@ export interface StreamMappingState {
   streamRawParts: unknown[];
   streamSources: unknown[];
   streamWarnings: unknown[];
+  callsAfterDocument: ProviderStreamChunk[];
   structuredChunks: string[];
   structuredDoneEmitted: boolean;
   toolStates: Map<string, StreamToolState>;
@@ -139,6 +140,7 @@ export const createStreamMappingState = (input: {
   streamRawParts: [],
   streamSources: [],
   streamWarnings: [],
+  callsAfterDocument: [],
   structuredChunks: [],
   structuredDoneEmitted: false,
   toolStates: new Map<string, StreamToolState>(),
@@ -230,24 +232,22 @@ const createTextDeltaChunks = (
 /**
  * Emits the `structured_done` chunk once buffered structured text exists:
  * joins the deltas, parses and validates them against the requested schema,
- * and marks structured output complete. Returns `undefined` when structured
- * output was not requested, already emitted, or nothing buffered yet.
+ * then releases client calls that would have split the document.
  */
-const createStructuredStreamDoneChunk = (
+const closeStructuredDocument = (
   state: StreamMappingState,
   helpers: StreamMappingHelpers
-): ProviderStreamChunk | undefined => {
+): ProviderStreamChunk[] => {
   if (
     state.responseFormat === undefined ||
     state.structuredDoneEmitted ||
     state.structuredChunks.length === 0
   ) {
-    return undefined;
+    return [];
   }
 
   state.structuredDoneEmitted = true;
-
-  return {
+  const done: ProviderStreamChunk = {
     data: helpers.parseStructuredOutput(
       state.structuredChunks.join(""),
       state.responseFormat
@@ -259,6 +259,7 @@ const createStructuredStreamDoneChunk = (
         }),
     type: "structured_done",
   };
+  return [done, ...state.callsAfterDocument.splice(0)];
 };
 
 /**
@@ -282,8 +283,7 @@ const handleTextStreamPart = (
   }
 
   if (part.type === "text-end") {
-    const structuredChunk = createStructuredStreamDoneChunk(state, helpers);
-    return structuredChunk === undefined ? [] : [structuredChunk];
+    return closeStructuredDocument(state, helpers);
   }
 
   return undefined;
@@ -616,7 +616,17 @@ const handleToolCallStreamPart = (
     readStreamToolPartProviderMetadata(part)
   );
   state.toolStates.set(part.toolCallId, tool);
-  return completeClientToolCall(part.toolCallId, tool, state.model);
+  const withheld = existingState?.started === false;
+  const chunks = completeClientToolCall(part.toolCallId, tool, state.model);
+  if (
+    withheld &&
+    state.structuredChunks.length > 0 &&
+    !state.structuredDoneEmitted
+  ) {
+    state.callsAfterDocument.push(...chunks);
+    return [];
+  }
+  return chunks;
 };
 
 /**
@@ -719,17 +729,24 @@ const flushCompletedToolCalls = (
 };
 
 /**
- * Asserts at finish time that every client tool call emitted its
- * `tool_call_done`; provider-owned states are exempt (KRT-BH005).
+ * At bare EOF the runner can check live calls, but not withheld ones.
+ * An explicit finish requires every client call to be complete.
  *
  * @throws {TuvrenProviderError} With code `unsupported_ai_sdk_stream_part`.
  */
-const ensureToolCallsCompleted = (state: StreamMappingState): void => {
+const ensureToolCallsCompleted = (
+  state: StreamMappingState,
+  boundary: "finish" | "eof"
+): void => {
   for (const [providerCallId, toolState] of state.toolStates.entries()) {
     // Provider-owned tool inputs never emit a client-facing tool_call_done — they
     // are skipped bookkeeping for the provider's own executed call (KRT-BH005), so
     // they are not subject to the client tool-call completeness invariant.
-    if (toolState.doneEmitted || toolState.providerOwned === true) {
+    if (
+      toolState.doneEmitted ||
+      toolState.providerOwned === true ||
+      (boundary === "eof" && toolState.started)
+    ) {
       continue;
     }
 
@@ -744,6 +761,13 @@ const ensureToolCallsCompleted = (state: StreamMappingState): void => {
       }
     );
   }
+};
+
+export const closeStreamMapping = (
+  state: StreamMappingState
+): ProviderStreamChunk[] => {
+  ensureToolCallsCompleted(state, "eof");
+  return state.reasoning.close();
 };
 
 /**
@@ -830,8 +854,8 @@ const buildStreamFinishProviderMetadata = (
   });
 
 /**
- * Produces the end-of-stream chunk sequence for a `finish` part: flushes any
- * ended-but-unemitted tool calls, emits pending `structured_done`, asserts
+ * Produces the end-of-stream chunk sequence for a `finish` part: closes any
+ * pending document, flushes ended-but-unemitted tool calls, asserts
  * every client tool call and requested structured output completed, and
  * closes with a `finish` chunk carrying the normalized finish reason,
  * canonical usage, and aggregated provider metadata.
@@ -843,15 +867,11 @@ const createFinishStreamChunks = (
 ): ProviderStreamChunk[] => {
   const chunks = [
     ...state.reasoning.close(),
+    ...closeStructuredDocument(state, helpers),
     ...flushCompletedToolCalls(state),
   ];
-  const structuredChunk = createStructuredStreamDoneChunk(state, helpers);
 
-  if (structuredChunk !== undefined) {
-    chunks.push(structuredChunk);
-  }
-
-  ensureToolCallsCompleted(state);
+  ensureToolCallsCompleted(state, "finish");
   ensureStructuredStreamCompleted(state, part.finishReason.unified);
   const usage = helpers.mapUsage(part.usage);
   const providerMetadata = buildStreamFinishProviderMetadata(
