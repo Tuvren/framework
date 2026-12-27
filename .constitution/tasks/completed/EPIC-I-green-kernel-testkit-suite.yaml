@@ -1,37 +1,36 @@
 id: I
-name: "Restore a green kernel testkit suite on master"
+name: Restore a green kernel testkit suite on master
 kind: tooling
 capabilities: [CAP-036]
 depends_on: []
 priority: 1
 scope:
   paths:
-    - "typescript/kernel/testkit/test/kernel-testkit.test.ts"
+    - typescript/kernel/testkit/test/kernel-testkit.test.ts
     - ".changeset/kernel-testkit-fault-seam-scan.md"
   tech_spec_patchable: []
 estimated_diff_lines: 50
 estimate_source: planned
 tickets:
   - id: KRT-I001
-    title: "Keep release changelogs out of the fault-seam import guard"
+    title: Keep release changelogs out of the fault-seam import guard
     type: Chore
     effort: 1
     depends_on: []
     verification:
-      command: "bun run check"
-      expected: "Exit 0 with the kernel-testkit suite passing."
+      command: bun run check
+      expected: Exit 0 with the kernel-testkit suite passing.
     stop_conditions:
       - "STOP if the repair would exclude any source or configuration file type, relax the certification import rules or allow production fault-seam use; hold the change for the testkit owner."
     description: "Release 0.5.0 at 32fe18d added a dependency mention in typescript/kernel/certification/CHANGELOG.md that fails the certification assertion before the downstream exemption runs. Follow the reviewed repair at e43f1df: exclude CHANGELOG.md at the ripgrep call and remove the redundant downstream exemption. Keep the guard intact for source and configuration files and supply direct changeset coverage under ADR-0069."
     acceptance:
       mode: contract_test
       evidence: "The package's kernel-testkit.test.ts fault-seam test passes with the release changelog present, still requires the public @tuvren/backend-testkit and @tuvren/backend-testkit/node imports in certification and still rejects production use. In a disposable negative control, adding a ../testkit/src import inside typescript/kernel/certification fails that same test; removing only that import restores the pass. The changeset at .changeset/kernel-testkit-fault-seam-scan.md directly covers @tuvren/backend-testkit under ADR-0069."
-    flows: ["flow-multi-implementation-conformance-compatibility"]
+    flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: done
 closeout:
-  tickets_completed:
-    - KRT-I001
+  tickets_completed: [KRT-I001]
   tickets_deferred: []
   points_completed: 1
   spec_patches: []
@@ -44,3 +43,14 @@ closeout:
   follow_ups: []
   code_decisions: []
   settled: []
+  actuals:
+    diff_lines: 44
+    files_touched: 3
+    milestones: 4
+    review_rounds: 0
+    per_ticket:
+      - id: KRT-I001
+        diff_lines: 44
+        review_rounds: 0
+    merged_commit: 6eea3e3
+    measured_at: 2026-12-27
