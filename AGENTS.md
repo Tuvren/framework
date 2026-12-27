@@ -49,7 +49,7 @@ Use native tools as ecosystem truth and Nx as a wrapper.
 - `verify` runs in phases with intra-phase parallelism and a per-phase worktree-purity guard; set `VERIFY_SERIAL=1` to force fully-serial execution when bisecting a drift failure.
 - Run `bun run verify:kernel` for the cached fast kernel lane before broader verification when working on kernel-owned behavior.
 - Run `bun run verify:kernel:fresh` when you need the same kernel lane forced through uncached Nx targets.
-- `verify:kernel` includes PostgreSQL conformance; on a clean session, make sure direnv has loaded the repo environment and run `devenv up -d` once before either kernel verify lane.
+- Both kernel verify lanes include PostgreSQL conformance. After direnv loads the repo environment, run `bun run services:up` once per session before either lane or the full `bun run verify`.
 - Run `bun run verify` before claiming broad workspace readiness.
 - Run `bun run nx run <project>:test`, `:typecheck`, or `:build` for narrow TypeScript checks.
 - Keep Cargo operations sharing `target/` sequential, and keep artifact regeneration separate from checks that read those artifacts. Independent checkouts own their outputs and services separately.
@@ -61,10 +61,10 @@ Use native tools as ecosystem truth and Nx as a wrapper.
 Load the toolchain through direnv, and manage long-lived devenv services only when a command actually needs them.
 
 - Let `.envrc` / direnv provide the repository environment before running Bun, Cargo, Buf, TypeSpec, Weaver, Nx, or validation commands.
-- Run `bun run services:up` once at the start of a session when postgres or another devenv-managed service is required. It wraps `devenv up -d` idempotently (a second call is a no-op instead of a hard failure), so it is safe to re-run. This is a manual session helper only — do not embed it inside scripts, Nx targets, or runner commands.
-- `devenv up` itself is **not idempotent** — raw `devenv up -d` exits with "Processes already running" if the devenv daemon is already active. Calling it a second time from a certification project or test harness will fail the entire run, which is why runners must never call it; use `bun run services:up` at session start instead.
-- Commands that need postgres assume direnv has already loaded the environment and that the caller has started the service with `bun run services:up`; they must run the underlying `bun`, `cargo`, or native command directly.
-- Run `bun run services:down` (or `devenv processes down`) to stop all devenv-managed services cleanly at the end of a session or to recover from a stale daemon that is blocking a new start.
+- Only the caller runs `bun run services:up`, once before the first command that needs PostgreSQL. Never start services from scripts, Nx targets, test harnesses or verification runners.
+- Raw startup can return before PostgreSQL is ready or fail on a repeat. The helper treats an “already running” diagnostic as a no-op and checks readiness on both new and existing daemons. Other startup failures exit nonzero. If a stale daemon blocks startup, run `bun run services:down` and retry. Use the same shutdown command at session end.
+- The helper makes up to 30 `pg_isready` checks, sleeping one second after each failure. It confirms readiness only when PostgreSQL accepts connections. If all checks fail, it exits nonzero; inspect `devenv processes` logs. If `pg_isready` is missing, it warns and exits successfully without checking readiness. Confirm readiness separately before proceeding.
+- Local `devenv version` reported `devenv 2.4.0 (x86_64-linux)`. `devenv.lock` pins project inputs, not the local CLI or its diagnostic wording. CI independently checks for `devenv 2.4.0` in `.github/actions/setup-toolchain/action.yml`. `devenv.nix` lists Bun archives for Apple Silicon, ARM64 Linux and x86-64 Linux.
 
 ## Code
 Keep public naming and boundaries clean.

@@ -12,6 +12,7 @@
   "tools/scripts/json-source-check.ts",
   "tools/scripts/json-source-integrity.test.ts",
   "tools/scripts/oxc-project-discovery.test.ts",
+  "tools/scripts/services-up.test.ts",
   "tools/scripts/telemetry-codegen.test.ts",
   "tools/scripts/typecheck-source-aliases.test.ts",
   "tools/scripts/portability-gate.test.ts",

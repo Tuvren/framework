@@ -60,8 +60,7 @@ TypeScript is the full framework implementation. Rust, Go, Python, and Dart are 
 ```sh
 # 0. One-time prerequisites: install Nix and devenv (as CI's setup-toolchain
 #    action does), plus direnv for the local .envrc hook (CI enters the devenv
-#    shell directly instead). CI pins the canonical devenv version in
-#    .github/actions/setup-toolchain/action.yml.
+#    shell directly instead).
 curl -fsSL https://install.determinate.systems/nix | sh -s -- install
 # ... restart your shell so `nix` is on PATH, then:
 nix profile install nixpkgs#devenv nixpkgs#direnv   # then enable direnv's shell hook
@@ -75,7 +74,8 @@ bun install
 # 3. Fast inner-loop check (authority gates + affected typecheck/test/lint)
 bun run check
 
-# 4. Start devenv-managed services once per session (Postgres, for kernel/verify lanes)
+# 4. Run once per session before the first command that needs PostgreSQL
+#    (including either kernel verification lane and the full gate).
 bun run services:up
 
 # 5. Full release gate
@@ -83,6 +83,16 @@ bun run verify
 ```
 
 Narrower lanes exist for iterating on the kernel boundary specifically: `bun run verify:kernel` (cached) and `bun run verify:kernel:fresh` (forced through uncached Nx targets).
+
+### PostgreSQL startup
+
+Start PostgreSQL yourself with `bun run services:up` only when needed. Scripts, Nx targets, test harnesses and verification runners must not start it. Raw startup can return too early or fail on a repeat. The helper treats an “already running” diagnostic as a no-op and checks readiness even on repeat calls.
+
+The helper confirms readiness only when `pg_isready` reports that PostgreSQL accepts connections. It checks up to 30 times, sleeping one second after each failure. If all checks fail, it exits nonzero and points to `devenv processes` logs. If `pg_isready` is missing, it warns and exits successfully without checking readiness. Confirm readiness separately before proceeding.
+
+Other startup failures exit nonzero. If a stale daemon blocks startup, run `bun run services:down` and retry. Use the same command to stop services at session end.
+
+Local `devenv version` reported `devenv 2.4.0 (x86_64-linux)`. `devenv.lock` pins project inputs, not the local CLI or its diagnostic wording. CI independently checks for `devenv 2.4.0` in `.github/actions/setup-toolchain/action.yml`. `devenv.nix` lists Bun archives for Apple Silicon, ARM64 Linux and x86-64 Linux.
 
 ## The certification model
 

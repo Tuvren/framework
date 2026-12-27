@@ -253,7 +253,7 @@ tickets:
       evidence: "Given controlled daemon and readiness commands with no real daemon, when the documented helper starts a clean session or sees an already-running daemon, then it waits through delayed readiness and reports success only on confirmation while pg_isready is available. Persistent unavailability fails visibly; missing pg_isready exits successfully with a skipped-wait warning and no readiness claim. An unrelated startup failure remains nonzero with recovery guidance. When verification runs independently, then the startup fixture records no calls. Both guides match these outcomes, distinguish the observed local CLI from CI's check and list only the evidenced archive platforms."
     flows: ["flow-multi-implementation-conformance-compatibility", "flow-reference-host-headless-transcript"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A010
     title: "Reject direct host engine imports regardless of literal spelling"
     type: Chore
