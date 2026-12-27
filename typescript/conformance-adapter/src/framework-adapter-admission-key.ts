@@ -70,7 +70,7 @@ interface KeyedTextUserMessage {
 }
 const buildNodeChild = async (temporaryDirectory: string): Promise<string> => {
   const childPath = path.join(temporaryDirectory, "admission-key-child.mjs");
-  const buildResult = await Bun.build({
+  const buildResult = await globalThis.Bun.build({
     entrypoints: [import.meta.path],
     external: ["better-sqlite3"],
     format: "esm",
@@ -96,7 +96,7 @@ const spawnNodeChild = (
   role: "recover" | "write",
   args: string[]
 ): SpawnedNodeChild => {
-  const child = Bun.spawn({
+  const child = globalThis.Bun.spawn({
     cmd: ["node", childPath, CHILD_MARKER, role, ...args],
     stderr: "ignore",
     stdin: "ignore",
@@ -555,22 +555,6 @@ const runWriterChild = async (config: WriterChildConfig): Promise<void> => {
   };
   const kernel: RuntimeKernel & RuntimeKernelRunLiveness = {
     ...baseKernel,
-    branch: {
-      ...baseKernel.branch,
-      async setHead(targetBranchId, turnNodeHash) {
-        const result = await baseKernel.branch.setHead(
-          targetBranchId,
-          turnNodeHash
-        );
-        if (
-          config.crashPoint === "committed_before_event" &&
-          steeringTurnNodeHash === turnNodeHash
-        ) {
-          await phaseReady();
-        }
-        return result;
-      },
-    },
     run: {
       ...baseKernel.run,
       async completeStep(runId, stepId, eventHash, observeResults, treeHash) {
@@ -588,9 +572,21 @@ const runWriterChild = async (config: WriterChildConfig): Promise<void> => {
           treeHash
         );
         if (stepId === "incorporate_steering") {
-          steeringTurnNodeHash = result.turnNodeHash;
+          steeringTurnNodeHash ??= result.turnNodeHash;
         }
         return result;
+      },
+    },
+    turn: {
+      ...baseKernel.turn,
+      async updateHead(turnId, turnNodeHash) {
+        await baseKernel.turn.updateHead(turnId, turnNodeHash);
+        if (
+          config.crashPoint === "committed_before_event" &&
+          steeringTurnNodeHash === turnNodeHash
+        ) {
+          await phaseReady();
+        }
       },
     },
   };

@@ -308,12 +308,14 @@ export const runExecutionBoundsWallClockSignalDelivery =
   async (): Promise<AdapterProjection> => {
     const capture = createBoundsTelemetryCapture();
     const harness = createConformanceKernelHarness();
+    let enteredAt: number | undefined;
     let toolObservedAbort = false;
     let toolCompletedAfterAbort = false;
 
     const hangingTool: TuvrenToolDefinition = {
       description: "awaits the cooperative cancellation signal",
       async execute(_input, context) {
+        enteredAt = Date.now();
         const { signal } = context;
         if (signal !== undefined && !signal.aborted) {
           await once(signal, "abort");
@@ -343,13 +345,12 @@ export const runExecutionBoundsWallClockSignalDelivery =
     });
 
     const runtime = createTuvrenRuntimeCore({
-      // Real clock + a real deadline comfortably larger than turn setup so the
-      // out-of-band abort timer fires while the owned tool is awaiting its signal
-      // (the tool hangs indefinitely until aborted).
       bounds: { maxWallClockMs: 150 },
       createId: createConformanceIdFactory(),
       defaultRunnerId: RUNNER_ID,
       kernel: harness.kernel,
+      // Measure real elapsed time from tool entry, not cold turn setup.
+      now: () => (enteredAt === undefined ? 0 : Date.now() - enteredAt),
       runnerRegistry: createRunnerRegistry([runner]),
       telemetry: capture.sink,
     });

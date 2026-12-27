@@ -183,36 +183,36 @@ const readChildMessageChunk = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
   decoder: TextDecoder,
   buffer: string,
-  timeoutMs: number
+  label: string
 ): Promise<unknown> => {
   const newlineIndex = buffer.indexOf("\n");
   if (newlineIndex !== -1) {
     return JSON.parse(buffer.slice(0, newlineIndex));
   }
-  const read = await withDeadline(
-    reader.read(),
-    "child IPC message",
-    timeoutMs
-  );
+  const read = await reader.read();
   if (read.done) {
-    throw new Error("admission-key child closed IPC before a message");
+    throw new Error(`admission-key child closed IPC before ${label}`);
   }
   return await readChildMessageChunk(
     reader,
     decoder,
     buffer + decoder.decode(read.value, { stream: true }),
-    timeoutMs
+    label
   );
 };
 
 const readChildMessage = async (
   child: NodeChild,
-  timeoutMs: number
+  label: string
 ): Promise<unknown> => {
   const reader = child.stdout.getReader();
   const decoder = new TextDecoder();
   try {
-    return await readChildMessageChunk(reader, decoder, "", timeoutMs);
+    return await withDeadline(
+      readChildMessageChunk(reader, decoder, "", label),
+      label,
+      PARENT_PHASE_WAIT_MS
+    );
   } finally {
     reader.releaseLock();
   }
@@ -299,7 +299,10 @@ export const runCrashRecoveryScenario = async (
       ...scenario.steeringKeys,
     ]);
     const phaseMessage = readPhaseReadyMessage(
-      await readChildMessage(writer.process, PARENT_PHASE_WAIT_MS)
+      await readChildMessage(
+        writer.process,
+        `writer ${scenario.crashPoint} barrier`
+      )
     );
     writer.process.kill("SIGKILL");
     const writerExitCode = await awaitChildExit(writer.process);
@@ -316,7 +319,7 @@ export const runCrashRecoveryScenario = async (
       scenario.text,
     ]);
     const recoveryMessage = readRecoveryMessage(
-      await readChildMessage(recovery.process, PARENT_PHASE_WAIT_MS)
+      await readChildMessage(recovery.process, "recovery result")
     );
     const recoveryExitCode = await awaitChildExit(recovery.process);
     if (recoveryExitCode !== 0) {
