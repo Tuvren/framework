@@ -94,7 +94,7 @@ tickets:
       evidence: "In separate executeTurn cases hold a runner and a tool after entry despite abort, with no earlier independent timeout. Before releasing each, require a failed awaitResult with execution_bound_exceeded for maxWallClockMs, one matching fatal error followed by the final turn.end, a closed events stream and released run ownership. Record kernel branch.get and readBranchMessages, then release late callbacks and results and verify unchanged events, head, messages and terminal result with no late staging. In-budget work succeeds, cooperative work receives abort and ordinary cancellation retains intentional partial output. Races with completion, cancellation or lease loss must yield only one terminal outcome."
     flows: ["flow-bounded-execution-runaway-turn", "flow-react-runner-turn-execution", "flow-preemption-idempotent-side-effect"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-B004
     title: "Continue untouched sequential tool calls after approval without replaying results"
     type: Feature
@@ -240,3 +240,41 @@ tickets:
     flows: ["flow-context-engineering-steering", "flow-react-runner-turn-execution"]
     certainty: assumed
     status: planned
+decisions:
+  - id: OD-45
+    question: "Must turn finalization validate active message bodies that no consumer reads, so that a body erased or lost after the last iteration still fails the turn?"
+    blocks: [KRT-B009]
+    options:
+      - name: Validate where a consumer reads
+        pros:
+          - "Matches the KRT-B009 acceptance, which asks for zero body reads in metadata-only finalization, and ADR-0051 decision 2, which surfaces erasure when content is read."
+          - "Erasing a subject while a turn is finishing no longer fails a turn whose work is already complete; the next turn that needs the body still fails with the typed code."
+        cons:
+          - "A turn can finish as completed although one of its bodies is already missing or erased; before, the handle failed and the durable status stayed running."
+          - "Storage loss after the last iteration is noticed only when something reads the body."
+      - name: Validate every active body at finalization
+        pros:
+          - "Keeps the earlier outcome: loss or erasure before the final status fails the turn."
+        cons:
+          - "Needs at least one full read of the active set for each turn, which contradicts the KRT-B009 acceptance."
+          - "Cannot see a loss that happens after the read, so it narrows the window without closing it."
+      - name: Add an existence check to the kernel
+        pros:
+          - "Detects missing bodies without loading or decrypting them."
+        cons:
+          - "Needs a new kernel operation in every implementation, which KRT-B009 excludes, and does not detect a destroyed key."
+    recommendation: Validate where a consumer reads
+    closure: ruling
+    ruler: "Owner of BND-05 (Context Assembly and Engineering), after the EPIC-B merge"
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-B
+    proposed_by: EPIC-B @ c81c774
+    interim:
+      assumption: "A body is required where a consumer reads it. Finalization without an afterTurn hook neither reads nor validates active bodies; resume, runner input, context rewrites, afterTurn hooks and new input over earlier history still fail with missing_message or kernel_payload_erased."
+      applied_by:
+        - typescript/runtime/src/lib/runtime-core-finalization.ts
+        - typescript/runtime/src/lib/runtime-core-status.ts
+        - typescript/runtime/test/runtime-core.head-reads.test.ts
+        - KRT-B009
