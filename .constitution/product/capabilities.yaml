@@ -8,7 +8,7 @@ capabilities:
     jobs:
       - JOB-01
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-002
     legacy_id: CAP-P0-002
     group: Durable Stateful Runtime Foundation
@@ -18,7 +18,7 @@ capabilities:
     jobs:
       - JOB-01
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-003
     legacy_id: CAP-P0-003
     group: Durable Stateful Runtime Foundation
@@ -39,7 +39,7 @@ capabilities:
       - JOB-01
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-004
     legacy_id: CAP-P0-004
     group: Turn Execution and Recovery
@@ -49,7 +49,7 @@ capabilities:
     jobs:
       - JOB-01
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-005
     legacy_id: CAP-P0-005
     group: Turn Execution and Recovery
@@ -59,7 +59,7 @@ capabilities:
     jobs:
       - JOB-01
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-006
     legacy_id: CAP-P0-006
     group: Turn Execution and Recovery
@@ -69,7 +69,7 @@ capabilities:
     jobs:
       - JOB-01
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-007
     legacy_id: CAP-P0-007
     group: Conversational and Structural State
@@ -80,7 +80,7 @@ capabilities:
       - JOB-01
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-008
     legacy_id: CAP-P0-008
     group: Conversational and Structural State
@@ -91,7 +91,7 @@ capabilities:
       - JOB-01
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-009
     legacy_id: CAP-P1-009
     group: Conversational and Structural State
@@ -102,7 +102,7 @@ capabilities:
       - JOB-01
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-010
     legacy_id: CAP-P0-010
     group: Context Engineering
@@ -113,7 +113,7 @@ capabilities:
       - JOB-01
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-011
     legacy_id: CAP-P1-011
     group: Context Engineering
@@ -124,7 +124,7 @@ capabilities:
       - JOB-01
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-012
     legacy_id: CAP-P0-012
     group: Model and Tool Interaction
@@ -135,7 +135,7 @@ capabilities:
       - JOB-01
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-013
     legacy_id: CAP-P0-013
     group: Model and Tool Interaction
@@ -146,7 +146,7 @@ capabilities:
       - JOB-01
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-014
     legacy_id: CAP-P0-014
     group: Model and Tool Interaction
@@ -157,7 +157,7 @@ capabilities:
       - JOB-01
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-015
     legacy_id: CAP-P1-015
     group: Model and Tool Interaction
@@ -167,7 +167,7 @@ capabilities:
     jobs:
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-040
     legacy_id: CAP-P0-040
     group: Model and Tool Interaction
@@ -177,7 +177,7 @@ capabilities:
     jobs:
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-041
     legacy_id: CAP-P0-041
     group: Model and Tool Interaction
@@ -187,7 +187,7 @@ capabilities:
     jobs:
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-056
     legacy_id: CAP-P0-056
     group: Capability Orchestration and Execution Classes
@@ -197,7 +197,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-057
     legacy_id: CAP-P0-057
     group: Capability Orchestration and Execution Classes
@@ -207,7 +207,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-058
     legacy_id: CAP-P0-058
     group: Capability Orchestration and Execution Classes
@@ -217,7 +217,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-059
     legacy_id: CAP-P0-059
     group: Capability Orchestration and Execution Classes
@@ -227,7 +227,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-060
     legacy_id: CAP-P0-060
     group: Capability Orchestration and Execution Classes
@@ -237,7 +237,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-061
     legacy_id: CAP-P0-061
     group: Capability Orchestration and Execution Classes
@@ -247,7 +247,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-062
     legacy_id: CAP-P1-062
     group: Capability Orchestration and Execution Classes
@@ -257,7 +257,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-063
     legacy_id: CAP-P1-063
     group: Capability Orchestration and Execution Classes
@@ -267,7 +267,7 @@ capabilities:
     jobs:
       - JOB-09
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-016
     legacy_id: CAP-P0-016
     group: Human-in-the-Loop Governance
@@ -277,7 +277,7 @@ capabilities:
     jobs:
       - JOB-05
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-017
     legacy_id: CAP-P0-017
     group: Human-in-the-Loop Governance
@@ -287,7 +287,7 @@ capabilities:
     jobs:
       - JOB-05
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-018
     legacy_id: CAP-P1-018
     group: Human-in-the-Loop Governance
@@ -297,7 +297,7 @@ capabilities:
     jobs:
       - JOB-05
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-019
     legacy_id: CAP-P0-019
     group: Host Control and Streaming Observability
@@ -307,7 +307,7 @@ capabilities:
     jobs:
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-020
     legacy_id: CAP-P0-020
     group: Host Control and Streaming Observability
@@ -317,7 +317,7 @@ capabilities:
     jobs:
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-021
     legacy_id: CAP-P1-021
     group: Host Control and Streaming Observability
@@ -327,7 +327,7 @@ capabilities:
     jobs:
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-022
     legacy_id: CAP-P1-022
     group: Host Control and Streaming Observability
@@ -338,7 +338,7 @@ capabilities:
       - JOB-02
       - JOB-05
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-042
     legacy_id: CAP-P0-042
     group: Host Control and Streaming Observability
@@ -348,7 +348,7 @@ capabilities:
     jobs:
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-043
     legacy_id: CAP-P0-043
     group: Single-Tenant Durable-Read Surface
@@ -358,7 +358,7 @@ capabilities:
     jobs:
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-044
     legacy_id: CAP-P0-044
     group: Single-Tenant Durable-Read Surface
@@ -368,7 +368,7 @@ capabilities:
     jobs:
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-045
     legacy_id: CAP-P0-045
     group: Single-Tenant Durable-Read Surface
@@ -378,7 +378,7 @@ capabilities:
     jobs:
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-046
     legacy_id: CAP-P0-046
     group: Single-Tenant Durable-Read Surface
@@ -388,7 +388,7 @@ capabilities:
     jobs:
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-047
     legacy_id: CAP-P0-047
     group: Single-Tenant Durable-Read Surface
@@ -398,7 +398,7 @@ capabilities:
     jobs:
       - JOB-03
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-023
     legacy_id: CAP-P0-023
     group: Extensibility and Policy Composition
@@ -408,7 +408,7 @@ capabilities:
     jobs:
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-024
     legacy_id: CAP-P1-024
     group: Extensibility and Policy Composition
@@ -418,7 +418,7 @@ capabilities:
     jobs:
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-025
     legacy_id: CAP-P1-025
     group: Extensibility and Policy Composition
@@ -428,7 +428,7 @@ capabilities:
     jobs:
       - JOB-04
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-033
     legacy_id: CAP-P0-033
     group: Runner Modularity
@@ -439,7 +439,7 @@ capabilities:
       - JOB-01
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-034
     legacy_id: CAP-P1-034
     group: Runner Modularity
@@ -450,7 +450,7 @@ capabilities:
       - JOB-01
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-026
     legacy_id: CAP-P0-026
     group: Multi-Agent Orchestration
@@ -501,7 +501,7 @@ capabilities:
       - JOB-01
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-031
     legacy_id: CAP-P1-031
     group: Portability and Provider Neutrality
@@ -512,7 +512,7 @@ capabilities:
       - JOB-01
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-035
     legacy_id: CAP-P1-035
     group: Portability and Provider Neutrality
@@ -522,7 +522,7 @@ capabilities:
     jobs:
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-036
     legacy_id: CAP-P1-036
     group: Portability and Provider Neutrality
@@ -532,7 +532,7 @@ capabilities:
     jobs:
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-037
     legacy_id: CAP-P0-037
     group: Portability and Provider Neutrality
@@ -542,7 +542,7 @@ capabilities:
     jobs:
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-038
     legacy_id: CAP-P1-038
     group: Portability and Provider Neutrality
@@ -552,7 +552,7 @@ capabilities:
     jobs:
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-048
     legacy_id: CAP-P0-048
     group: Host Developer Ergonomics
@@ -562,7 +562,7 @@ capabilities:
     jobs:
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-049
     legacy_id: CAP-P0-049
     group: Host Developer Ergonomics
@@ -572,7 +572,7 @@ capabilities:
     jobs:
       - JOB-02
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-050
     legacy_id: CAP-P1-050
     group: Reference Host Operational Ergonomics
@@ -582,7 +582,7 @@ capabilities:
     jobs:
       - JOB-08
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-051
     legacy_id: CAP-P1-051
     group: Reference Host Operational Ergonomics
@@ -592,7 +592,7 @@ capabilities:
     jobs:
       - JOB-08
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-032
     legacy_id: CAP-P1-032
     group: Reader and Operator Clarity
@@ -603,7 +603,7 @@ capabilities:
       - JOB-01
       - JOB-07
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-052
     legacy_id: CAP-P0-052
     group: Operational Observability and Telemetry
@@ -613,7 +613,7 @@ capabilities:
     jobs:
       - JOB-11
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-053
     legacy_id: CAP-P1-053
     group: Operational Observability and Telemetry
@@ -623,7 +623,7 @@ capabilities:
     jobs:
       - JOB-11
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-071
     legacy_id: CAP-P0-071
     group: Operational Observability and Telemetry
@@ -634,7 +634,7 @@ capabilities:
       - JOB-10
       - JOB-11
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-072
     legacy_id: CAP-P0-072
     group: Operational Observability and Telemetry
@@ -645,7 +645,7 @@ capabilities:
       - JOB-10
       - JOB-11
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-073
     legacy_id: CAP-P1-073
     group: Operational Observability and Telemetry
@@ -656,7 +656,7 @@ capabilities:
       - JOB-10
       - JOB-11
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-054
     legacy_id: CAP-P0-054
     group: Execution Safety and Trust Boundaries
@@ -666,7 +666,7 @@ capabilities:
     jobs:
       - JOB-11
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-055
     legacy_id: CAP-P0-055
     group: Execution Safety and Trust Boundaries
@@ -677,7 +677,7 @@ capabilities:
       - JOB-10
       - JOB-11
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-064
     legacy_id: CAP-P0-064
     group: Tenancy-Agnostic Scope and Isolation
@@ -687,7 +687,7 @@ capabilities:
     jobs:
       - JOB-10
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-065
     legacy_id: CAP-P0-065
     group: Tenancy-Agnostic Scope and Isolation
@@ -697,7 +697,7 @@ capabilities:
     jobs:
       - JOB-10
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-066
     legacy_id: CAP-P0-066
     group: Data Lifecycle and Erasure
@@ -707,7 +707,7 @@ capabilities:
     jobs:
       - JOB-10
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-067
     legacy_id: CAP-P0-067
     group: Data Lifecycle and Erasure
@@ -717,7 +717,7 @@ capabilities:
     jobs:
       - JOB-10
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-068
     legacy_id: CAP-P0-068
     group: Execution Sovereignty Under Preemption
@@ -727,7 +727,7 @@ capabilities:
     jobs:
       - JOB-10
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-069
     legacy_id: CAP-P0-069
     group: Conversation-State Ownership
@@ -738,7 +738,7 @@ capabilities:
       - JOB-01
       - JOB-10
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
   - id: CAP-070
     legacy_id: CAP-P0-070
     group: SDK Stability and Distribution
@@ -749,4 +749,4 @@ capabilities:
       - JOB-02
       - JOB-10
     certainty: assumed
-    assumption: Migrated verbatim from product/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.
+    assumption: Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact.

@@ -8,7 +8,7 @@ constraints:
     goal: 100%
     fail: any injected interruption that leaves partial, torn, or corrupt lineage, or that neither resumes nor fails cleanly
     certainty: assumed
-    assumption: Migrated from product/constraints.md, which stated the guarantee in prose without naming a threshold; the 100% goal is the restated absolute, not a measured result.
+    assumption: Migrated from prd/constraints.md, which stated the guarantee in prose without naming a threshold; the 100% goal is the restated absolute, not a measured result.
   - id: NFC-02
     legacy_id: Security & Privacy — approval gates
     class: security
@@ -18,7 +18,7 @@ constraints:
     goal: 0
     fail: any path that completes an approval-gated action without an explicit decision
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-03
     legacy_id: Security & Privacy — secret isolation
     class: privacy
@@ -28,7 +28,7 @@ constraints:
     goal: 0
     fail: any credential or provider secret reaching durable state, telemetry, or a transcript
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-04
     legacy_id: Security & Privacy — untrusted edges and bounded execution
     class: security
@@ -38,7 +38,7 @@ constraints:
     goal: 0
     fail: any unbounded turn, or any untrusted payload accepted without validation
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-05
     legacy_id: Data Funnel Separation
     class: reliability
@@ -48,7 +48,7 @@ constraints:
     goal: 0
     fail: any session behavior change caused by the telemetry destination
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-06
     legacy_id: Tenancy & Isolation
     class: security
@@ -58,7 +58,7 @@ constraints:
     goal: 0
     fail: any successful cross-scope read, enumeration, or existence probe
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-07
     legacy_id: Data Lifecycle & Erasure
     class: privacy
@@ -68,7 +68,7 @@ constraints:
     goal: 0
     fail: any reachable state released, any lineage corruption, or any erased payload that remains recoverable
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-08
     legacy_id: Execution Sovereignty
     class: reliability
@@ -78,7 +78,7 @@ constraints:
     goal: 0
     fail: any duplicated non-idempotent side effect, or any lease expiry decided by a worker clock
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-09
     legacy_id: Distribution & API Stability
     class: compatibility
@@ -88,7 +88,7 @@ constraints:
     goal: 0
     fail: any unstable surface published inside the stability guarantee, or any first-party host import below the curated boundary
     certainty: assumed
-    assumption: Migrated from product/constraints.md; the prose states the absolute, and no measurement record was carried over.
+    assumption: Migrated from prd/constraints.md; the prose states the absolute, and no measurement record was carried over.
   - id: NFC-10
     class: archetype
     statement: The product must not depend on provider-native content or tool-call shapes as its canonical internal model.
@@ -97,7 +97,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-11
     class: reliability
     statement: The product must not require the core runtime to call back into higher layers in order to satisfy its own durability or recovery obligations.
@@ -106,7 +106,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-12
     class: archetype
     statement: The product must not treat destructive deletion of prior committed history as the normal way to correct or redirect work.
@@ -115,7 +115,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-13
     class: reliability
     statement: The product must not collapse delegation, handoff, approval, and cancellation into one generic control concept.
@@ -124,7 +124,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-14
     class: compatibility
     statement: The product must not let any implementation language file, generic runner source file, or human-prose document act as the authoritative source of a cross-implementation semantic.
@@ -133,7 +133,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-15
     class: compatibility
     statement: The product must not satisfy a portability or compatibility claim through smoke success, object existence, or runner-internal assertions alone; every such claim must trace to an authority packet plus measured evidence.
@@ -142,7 +142,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-16
     class: compatibility
     statement: The product must not let the first-party reference host depend on any private seam that downstream hosts cannot use; durable-read needs that today justify a private inspector must instead be promoted onto the host-facing SDK boundary.
@@ -151,7 +151,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-17
     class: compatibility
     statement: The product must not lock tool authoring into a single schema validator; the tool-authoring helper must accept multiple schema shapes without breaking the underlying boundary contract.
@@ -160,7 +160,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-18
     class: security
     statement: The product must not expose cross-tenant search, indexed querying, or multi-tenant access-control *policy* through the embeddable SDK; those concerns belong to the host or a separately-scoped future hosted/server projection. The tenancy-agnostic scope seam and isolation-by-construction mechanism the host binds against are in scope.
@@ -169,7 +169,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-19
     class: security
     statement: The product must not resolve durable identity (content addressing) globally across scopes, because a shared identity space lets one scope probe the existence of another scope's content.
@@ -178,7 +178,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-20
     class: archetype
     statement: The product must not depend on any provider-managed conversation state or stateful provider API for correctness; provider server-side state and continuity artifacts may be carried only as reconstructable optimizations.
@@ -187,7 +187,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-21
     class: privacy
     statement: The product must not store sensitive untrusted-edge payloads (provider, client, MCP, tool results, carried continuity artifacts) in a form that cannot be erased without rewriting committed lineage.
@@ -196,7 +196,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-22
     class: reliability
     statement: The product must not let recovery of a stale execution re-run an in-flight non-idempotent side effect, and must not let a stale or late client-reported result mutate committed history.
@@ -205,7 +205,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-23
     class: compatibility
     statement: The product must not publish an unstable surface as part of the SDK stability guarantee; surfaces still in flux must be explicitly marked experimental.
@@ -214,7 +214,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-24
     class: compatibility
     statement: The product must not let the curated SDK surface split shared primitives into multiple separately-versioned packages; primitives ship under one shared package so leaf packages can peer-depend on a single primitive instance.
@@ -223,7 +223,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-25
     class: reliability
     statement: The product must not claim crash-safe recovery or durability guarantees that are not backed by reproducible fault-injection and crash-recovery evidence; design-time assertion alone is not sufficient proof for a first-class durability promise.
@@ -232,7 +232,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-26
     class: reliability
     statement: The product must not allow a single turn to run unbounded iterations, tool calls, or resource consumption without enforced limits and a safe, observable stop.
@@ -241,7 +241,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-27
     class: privacy
     statement: The product must not allow approval gates to be bypassed, and must not let sensitive credentials or secrets reach durable history, operational telemetry, or transcripts.
@@ -250,7 +250,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-28
     class: reliability
     statement: The product must not make session correctness, continuity, or recovery depend on the telemetry funnel, and must not commingle one funnel's data into the other funnel's destination except through the host's explicit funnel-routing decision.
@@ -259,7 +259,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-29
     class: archetype
     statement: The product must not represent execution-class differences with a single `origin` field on a tool, nor with a rigid tool subclass taxonomy that hard-codes current deployment patterns; the model must be compositional (tool surface, capability, binding, endpoint, policy, observation).
@@ -268,7 +268,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-30
     class: archetype
     statement: The product must not model provider-native tools as locally executable functions, nor model client-side capabilities as ordinary server functions.
@@ -277,7 +277,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-31
     class: archetype
     statement: The product must not treat MCP as a top-level execution class; its execution class depends on who invokes or runs the MCP server.
@@ -286,7 +286,7 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
   - id: NFC-32
     class: archetype
     statement: The product must not imply stronger observation or control over an invocation than its execution class actually grants.
@@ -295,9 +295,9 @@ constraints:
     goal: holds
     fail: any violation
     certainty: assumed
-    assumption: Migrated verbatim from the Prohibited Patterns section of product/constraints.md; no measurement evidence was carried over.
+    assumption: Migrated verbatim from the Prohibited Patterns section of prd/constraints.md; no measurement evidence was carried over.
 deferred:
   - class: performance
-    risk: product/constraints.md asks that long-lived sessions stay usable and that routine context decisions avoid full-history rescans, but names no latency, throughput, or memory numbers. Without a meter, a regression in context assembly or durable-read paging can ship unnoticed, and the near-term roadmap already lists performance characterization with regression budgets as a named but undecomposed theme.
+    risk: prd/constraints.md asks that long-lived sessions stay usable and that routine context decisions avoid full-history rescans, but names no latency, throughput, or memory numbers. Without a meter, a regression in context assembly or durable-read paging can ship unnoticed, and the near-term roadmap already lists performance characterization with regression budgets as a named but undecomposed theme.
   - class: operability
     risk: The embeddability, real-time observation, control-point, and telemetry-export obligations are stated qualitatively. Without a meter, telemetry completeness and the usefulness of the control points for incident response cannot be judged except by opinion.
