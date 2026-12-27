@@ -7,7 +7,7 @@
 
 ## Question
 
-- **Owner:** KRT-C004 (`.constitution/tasks/epics/EPIC-C-kernel-lineage-and-backend-certification.yaml`).
+- **Owner:** KRT-C004 (`.constitution/tasks/epics/EPIC-C-kernel-lineage-and-lease-results.yaml`).
 - **Decision this spike must produce:** Under the OD-20 interim clocks, does SQL commit-time turn-parent validation agree with full lineage validation closely enough for KRT-C005 to preserve the existing predecessor rule?
 - **Enough evidence:** Identify the smallest shared-head history that separates the checks, or show agreement for both witnesses and their controls on memory, SQLite and PostgreSQL. Record the first differing operation, committed state and maintenance consequences, identify which existing histories are exposed and recommend whether the optimization can proceed. Missing observations are inconclusive, not agreement.
 
