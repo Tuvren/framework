@@ -117,7 +117,7 @@ tickets:
       evidence: "Start a sequential batch of gated A followed by B through executeTurn. Only A is inspected and presented before resolveApproval; once A is approved, B runs once or requests its own approval before model re-entry. Check events, invocation counts, readBranchMessages and the next runner input for one ordered result per resolved original call ID. Repeat with a completed prefix, edited input, a second pause and a replacement runtime recovering an expired run: the edit takes effect, completed work never repeats and a maxToolCalls limit equal to the original batch size suffices. Rejection never executes the rejected call and follows the selected continuation policy; cancelling the paused handle dispatches no remaining calls. Parallel admission remains unchanged."
     flows: ["flow-tool-approval-pause-resume", "flow-crash-mid-checkpoint-recovery"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-B005
     title: "Apply the initiating agent's server budget consistently across approvals and handoffs"
     type: Feature
