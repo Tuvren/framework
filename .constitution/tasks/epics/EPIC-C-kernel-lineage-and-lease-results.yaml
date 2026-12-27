@@ -160,3 +160,49 @@ decisions:
     status: proposed
     asked: { date: 2026-12-27, in: "EPIC-C" }
     proposed_by: "EPIC-C at 04693158"
+closeout:
+  tickets_completed: [KRT-C001, KRT-C002, KRT-C003, KRT-C004]
+  tickets_deferred:
+    - id: KRT-C005
+      route: "Kernel owner ruling OD-34, then Stage 3 and a separate correctness ticket"
+      reason: "SPK-KRT-C004 showed that SQLite and PostgreSQL commit turn history that their own full validation rejects, and that identifier order decides which parent is accepted when creation times tie. The ticket's stop condition holds the memory index until the predecessor rule is settled and corrected."
+  points_completed: 8
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: fixed
+      text: "Epic C makes a backward branch move fail abandoned leased runs in the same transaction on memory, SQLite and PostgreSQL, and makes run.completeStep return only the public lease fields. Checkpoint incorporation copies each touched ordered path once instead of once per staged result."
+    - directory: tasks
+      type: added
+      text: "SPK-KRT-C004 records a two-turn history that SQLite and PostgreSQL commit but reject in full validation. KRT-C005 is deferred until the kernel owner rules on OD-34."
+  candidate_terms: []
+  routed_upstream:
+    - stage: tech-spec
+      item: "After OD-34 is ruled, record which turns are eligible predecessors and how turns with equal creation times are ordered, in docs/KrakenKernelSpecification.md §5.3 and Appendix B and in the kernel authority packet and plans."
+    - stage: tasks
+      item: "Plan a correctness ticket that makes turn-parent checks agree at commit, in full validation and in maintenance on memory, SQLite and PostgreSQL, covering both SPK-KRT-C004 witnesses and the tied-clock controls. KRT-C005 depends on it."
+  follow_ups:
+    - "Kernel owner: assess existing SQLite files and PostgreSQL scopes for the histories SPK-KRT-C004 describes before any repair. An affected scope still reads normally, but fsck returns ok: false and maintenance.reclaim throws."
+    - "Kernel owner: Rust fencing-token rotation and the lease returned from step completion remain outstanding under EPIC-DL#follow-up:c76f00cc3cd8. The TypeScript tests for KRT-C002 are not evidence of Rust parity."
+  obligation_resolutions:
+    - source: "EPIC-DL#follow-up:2f443f55c69f"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: "typescript/kernel/runtime/test/runtime-kernel-run-liveness.test.ts"
+        version: "2651a3e61c42dd511a8538ddef9951f132460576"
+        date: 2026-12-27
+        note: "Checks the raw step lease against the catalogue schema: exactly fencingToken and leaseExpiresAtMs."
+  code_decisions:
+    - summary: "The SQLite and PostgreSQL package tests import one shared rewind test helper from typescript/kernel/runtime/test, so all three backends run the same assertions."
+      kind: convention
+      paths:
+        - "typescript/kernel/runtime/test/runtime-kernel-rewind.ts"
+        - "typescript/kernel/backends/sqlite/test/backend-sqlite.reclamation.test.ts"
+        - "typescript/kernel/backends/postgres/test/backend-postgres.reclamation.test.ts"
+      commit: "2651a3e"
+    - summary: "The kernel-runtime test target adds one Nx input with the \"...\" spread, which keeps the inherited inputs. It is the first use of that syntax in the repository."
+      kind: pattern
+      paths: ["typescript/kernel/runtime/project.json"]
+      commit: "dd9be70"
+  settled: []
