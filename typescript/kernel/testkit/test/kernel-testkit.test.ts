@@ -501,6 +501,8 @@ describe("@tuvren/backend-testkit fixtures", () => {
         "typescript",
         "-g",
         "!**/dist/**",
+        "-g",
+        "!**/CHANGELOG.md",
       ],
       {
         cwd: repositoryRoot,
@@ -541,9 +543,7 @@ describe("@tuvren/backend-testkit fixtures", () => {
           line.includes("/conformance-adapter/") ||
           line.includes("/test/") ||
           line.includes("/bench/") ||
-          line.includes("package.json:") ||
-          // Changeset-generated release notes list dependency bumps by package name.
-          line.includes("CHANGELOG.md:")
+          line.includes("package.json:")
         )
     );
 
