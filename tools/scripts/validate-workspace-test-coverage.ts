@@ -17,20 +17,31 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 
 import { Transpiler } from "bun";
 
-import { changesetWorkflowCommands } from "./lib/changeset-workflow.js";
+import {
+  CHANGESET_SUITE,
+  changesetWorkflowCommands,
+} from "./lib/changeset-workflow.js";
 import { loadNxProjectFiles, targetCommandStrings } from "./lib/nx-projects.js";
 import type { NxProjectFile, NxProjectTarget } from "./lib/nx-projects.js";
 import { createVerificationPhases } from "./verify.js";
 import type { VerificationPhase } from "./verify.js";
 
-const CARGO_TEST = /^\s*cargo\s+test(?:\s|$)/u;
-const AND = /\s*&&\s*/u;
-const SPACE = /\s+/u;
-const TEST_PATH = /^(?:\.\/)?[\w./-]+\.test\.ts$/u;
+const CARGO_TEST =
+  /^cargo test(?: -p \w[\w-]*)*(?: && (?<secondary>bun test .+))?$/u;
+const PROJECT_LIST = /^\w[\w-]*(?:,\w[\w-]*)*$/u;
+const TEST_NAME = /[._](?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/iu;
+const TEST_PATH =
+  /^(?:\.\/)?(?:tools|typescript)\/(?:[\w-][\w.-]*\/)*[\w.-]+$/u;
+const NX_OPTIONS = new Set([
+  "command",
+  "commands",
+  "cwd",
+  "parallel",
+  "forwardAllArgs",
+]);
 const WORKSPACE_TEST = ["bun", "run", "nx", "run-many", "-t", "test", "-p"];
 const CARGO_WORKSPACE = ["cargo", "test", "--workspace"];
 const matches = (
@@ -57,7 +68,6 @@ const TESTKIT_SUITES = [
 const CLAIM_COVERAGE =
   "tools/conformance/meta-conformance/claim-coverage.test.ts";
 const CONTROL_LINK = "tools/conformance/certification/control-link.test.ts";
-const CHANGESET_SUITE = "tools/scripts/changeset-check.test.ts";
 
 interface CoverageInputs {
   claimCoverage: string;
@@ -67,79 +77,135 @@ interface CoverageInputs {
   workflow: string;
 }
 
+export const trackedToolingSuites = (cwd: string): Set<string> =>
+  new Set(
+    execFileSync("git", ["ls-files", "-z", "--", "tools"], {
+      cwd,
+      encoding: "utf-8",
+    })
+      .split("\0")
+      .filter((file) => TEST_NAME.test(file))
+  );
+
 export const readWorkspaceTestCoverage = (): CoverageInputs => ({
   claimCoverage: readFileSync(CLAIM_COVERAGE, "utf-8"),
   phases: createVerificationPhases(),
   projects: loadNxProjectFiles(process.cwd()),
-  tracked: new Set(
-    execFileSync("git", ["ls-files", "-z", "--", "tools/**/*.test.ts"], {
-      encoding: "utf-8",
-    })
-      .split("\0")
-      .filter(Boolean)
-  ),
+  tracked: trackedToolingSuites(process.cwd()),
   workflow: readFileSync(".github/workflows/ci.yml", "utf-8"),
 });
 
-const defaultCommands = (target: NxProjectTarget): string[] => {
-  const configuration = target.defaultConfiguration;
-  const options = {
-    ...target.options,
-    ...(configuration === undefined
-      ? {}
-      : target.configurations?.[configuration]),
-  };
-  if (
-    (options.cwd ?? ".") !== "." ||
-    options.args !== undefined ||
-    options.__unparsed__ !== undefined
-  ) {
-    return [];
-  }
-  return targetCommandStrings({ executor: target.executor, options }).flatMap(
-    (command) => command.split(AND)
-  );
-};
-
-const bunSuites = (argv: readonly string[]): string[] => {
+const bunSuites = (argv: readonly string[]): string[] | undefined => {
   const [runtime, subcommand, ...files] = argv;
   if (
     runtime !== "bun" ||
     subcommand !== "test" ||
-    !files.every((file) => TEST_PATH.test(file))
+    files.length === 0 ||
+    !files.every((file) => TEST_PATH.test(file) && TEST_NAME.test(file))
+  ) {
+    return undefined;
+  }
+  return files.map((file) => (file.startsWith("./") ? file.slice(2) : file));
+};
+
+interface SuiteCommand {
+  command: string;
+  files: string[];
+}
+
+const defaultSuites = (
+  name: string,
+  target: NxProjectTarget,
+  problems: string[]
+): SuiteCommand[] => {
+  targetCommandStrings(target);
+  const configuration = target.defaultConfiguration ?? "";
+  const options = {
+    ...target.options,
+    ...(configuration === "" ? {} : target.configurations?.[configuration]),
+  };
+  const commands = targetCommandStrings({ executor: target.executor, options });
+  const atRoot = (options.cwd ?? ".") === ".";
+  if (
+    !CARGO_PROJECTS.has(name) &&
+    name !== "kernel-testkit" &&
+    !(atRoot && commands.some((command) => command.includes("tools/")))
   ) {
     return [];
   }
-  return files
-    .map((file) => path.posix.normalize(file))
-    .filter((file) => file.startsWith("tools/"));
+  const unsupported = Object.keys(options).filter(
+    (key) => !NX_OPTIONS.has(key)
+  );
+  if (!atRoot) {
+    unsupported.push("cwd");
+  }
+  if (unsupported.length > 0) {
+    problems.push(
+      `${name}:test unsupported Nx options: ${unsupported.join(", ")}`
+    );
+    return [];
+  }
+  return parseTestCommands(name, commands, problems);
+};
+
+const parseTestCommands = (
+  name: string,
+  commands: readonly string[],
+  problems: string[]
+): SuiteCommand[] => {
+  const suites: SuiteCommand[] = [];
+  const excluded = CARGO_PROJECTS.has(name);
+  let cargo = false;
+  for (const raw of commands) {
+    if (
+      name === "kernel-testkit" &&
+      raw === "bun test ./typescript/kernel/testkit/test"
+    ) {
+      continue;
+    }
+    const match = excluded ? CARGO_TEST.exec(raw) : null;
+    if (match !== null) {
+      cargo = true;
+      if (match.groups?.secondary === undefined) {
+        continue;
+      }
+    }
+    const command = match?.groups?.secondary ?? raw;
+    const files = bunSuites(command.split(" "));
+    if (
+      !files ||
+      (excluded && files.some((file) => !file.startsWith("tools/")))
+    ) {
+      problems.push(`${name}:test unsupported default command: ${raw}`);
+      return [];
+    }
+    suites.push({ command, files });
+  }
+  if (excluded && !cargo) {
+    problems.push(
+      `${name}:test has no default cargo test command to justify its exclusion`
+    );
+    return [];
+  }
+  return suites;
 };
 
 const checkProjects = (
   projects: readonly NxProjectFile[],
   registered: ReadonlySet<string>,
   problems: string[]
-): Map<string, NxProjectTarget> => {
-  const targets = new Map<string, NxProjectTarget>();
+): Map<string, SuiteCommand[]> => {
+  const targets = new Map<string, SuiteCommand[]>();
   for (const { name, path: file, project } of projects) {
     const target = project.targets?.test;
     if (target === undefined) {
       continue;
     }
-    targets.set(name, target);
+    targets.set(name, defaultSuites(name, target, problems));
     if (CARGO_PROJECTS.has(name)) {
       if (registered.has(name)) {
         problems.push(
           `${name} (${file}) is both in WORKSPACE_TEST_PROJECTS and excluded — pick one`
-        );
-      }
-      if (
-        !targetCommandStrings(target).some((command) =>
-          CARGO_TEST.test(command)
-        )
-      ) {
-        problems.push(
-          `${name}:test (${file}) no longer invokes cargo test; cargo test --workspace cannot justify this exclusion`
         );
       }
     } else if (!registered.has(name)) {
@@ -160,28 +226,12 @@ const checkProjects = (
 
 const checkMixedCommands = (
   name: string,
-  target: NxProjectTarget,
+  suites: readonly SuiteCommand[],
   routes: ReadonlyMap<string, string>,
   problems: string[]
 ): void => {
   const secondary = new Set<string>();
-  const commands = defaultCommands(target);
-  const mixed = commands.length > 1 || name === MIXED_TARGET;
-  if (mixed && !commands.some((command) => CARGO_TEST.test(command))) {
-    problems.push(
-      `${name}:test has no default cargo test command to justify its exclusion`
-    );
-  }
-  for (const command of commands) {
-    if (CARGO_TEST.test(command)) {
-      continue;
-    }
-    const files = bunSuites(command.split(SPACE));
-    if (files.length === 0 && (mixed || command.startsWith("bun test"))) {
-      problems.push(
-        `${name}:test — cargo test --workspace does not cover secondary command: ${command}`
-      );
-    }
+  for (const { command, files } of suites) {
     for (const file of files) {
       secondary.add(file);
       if (!routes.has(file)) {
@@ -204,19 +254,14 @@ const checkMixedCommands = (
 };
 
 const registerNxSuites = (
-  targets: ReadonlyMap<string, NxProjectTarget>,
+  targets: ReadonlyMap<string, SuiteCommand[]>,
   registered: ReadonlySet<string>,
   register: (file: string, command: string) => void,
   problems: string[]
 ): void => {
   const testkitSuites = new Set<string>();
   for (const name of registered) {
-    const target = targets.get(name);
-    if (!target) {
-      continue;
-    }
-    for (const command of defaultCommands(target)) {
-      const files = bunSuites(command.split(SPACE));
+    for (const { command, files } of targets.get(name) ?? []) {
       for (const file of files) {
         register(file, `${name}:test — ${command}`);
         if (name === "kernel-testkit") {
@@ -234,31 +279,39 @@ const registerNxSuites = (
   }
 };
 
-export const workspaceTestCoverageProblems = (
-  input: CoverageInputs
-): string[] => {
-  const problems: string[] = [];
-  const routes = new Map<string, string>();
-  const register = (file: string, command: string): void => {
-    const previous = routes.get(file);
-    if (previous !== undefined) {
-      problems.push(
-        `${file} has duplicate default routes: ${previous} and ${command}`
-      );
-    }
-    if (!(input.tracked.has(file) && existsSync(file))) {
-      problems.push(`${file} — stale registration in ${command}`);
-    }
-    routes.set(file, command);
-  };
-
-  const steps = input.phases.flatMap((phase) => phase.steps);
+const registerPlan = (
+  phases: readonly VerificationPhase[],
+  register: (file: string, command: string) => void,
+  problems: string[]
+): Set<string> => {
+  const steps = phases.flatMap((phase) => phase.steps);
   const projects: string[] = [];
   for (const { command, id } of steps) {
-    if (matches(command.slice(0, -1), WORKSPACE_TEST)) {
-      projects.push(...(command.at(-1) ?? "").split(","));
+    if (matches(command.slice(0, WORKSPACE_TEST.length), WORKSPACE_TEST)) {
+      const names = command[WORKSPACE_TEST.length] ?? "";
+      if (
+        command.length !== WORKSPACE_TEST.length + 1 ||
+        !PROJECT_LIST.test(names)
+      ) {
+        problems.push(
+          `${id}: unsupported Nx test command: ${command.join(" ")}`
+        );
+      } else {
+        projects.push(...names.split(","));
+      }
+      continue;
     }
-    for (const file of bunSuites(command)) {
+    if (command[0] !== "bun" || command[1] !== "test") {
+      continue;
+    }
+    const files = bunSuites(command);
+    if (!files) {
+      problems.push(
+        `${id}: unsupported bun test command: ${command.join(" ")}`
+      );
+      continue;
+    }
+    for (const file of files) {
       register(file, `${id}: bun test`);
     }
   }
@@ -271,10 +324,36 @@ export const workspaceTestCoverageProblems = (
       `missing cargo test --workspace for ${[...CARGO_PROJECTS].join(", ")}`
     );
   }
+  return registered;
+};
+
+export const workspaceTestCoverageProblems = (
+  input: CoverageInputs
+): string[] => {
+  const problems: string[] = [];
+  const routes = new Map<string, string>();
+  const register = (file: string, command: string): void => {
+    if (!file.startsWith("tools/")) {
+      return;
+    }
+    const previous = routes.get(file);
+    if (previous !== undefined) {
+      problems.push(
+        `${file} has duplicate default routes: ${previous} and ${command}`
+      );
+    }
+    if (!(input.tracked.has(file) && existsSync(file))) {
+      problems.push(`${file} — stale registration in ${command}`);
+    }
+    routes.set(file, command);
+  };
+
+  const registered = registerPlan(input.phases, register, problems);
   const targets = checkProjects(input.projects, registered, problems);
   registerNxSuites(targets, registered, register, problems);
-  const { imports } = new Transpiler({ loader: "ts" }).scan(
-    input.claimCoverage
+  const transpiler = new Transpiler({ loader: "ts", trimUnusedImports: true });
+  const { imports } = transpiler.scan(
+    transpiler.transformSync(input.claimCoverage)
   );
   if (
     routes.has(CLAIM_COVERAGE) &&
@@ -287,27 +366,13 @@ export const workspaceTestCoverageProblems = (
     register(CONTROL_LINK, `static import from ${CLAIM_COVERAGE}`);
   } else {
     problems.push(
-      `${CONTROL_LINK} requires a static import from routed ${CLAIM_COVERAGE}`
+      `${CONTROL_LINK} requires a static import from routed ${CLAIM_COVERAGE} that survives Bun transpilation`
     );
   }
-  const commands = changesetWorkflowCommands(input.workflow);
-  const suiteCommand = `bun test ${CHANGESET_SUITE}`;
-  if (
-    commands.filter((command) => command === suiteCommand).length === 1 &&
-    commands.indexOf(suiteCommand) <
-      commands.indexOf('bun run changeset:check --base="$CHANGESET_BASE"')
-  ) {
-    register(CHANGESET_SUITE, ".github/workflows/ci.yml verify: bun test");
-  } else {
-    problems.push(
-      `.github/workflows/ci.yml verify must run bun test ${CHANGESET_SUITE} once`
-    );
-  }
+  changesetWorkflowCommands(input.workflow);
+  register(CHANGESET_SUITE, ".github/workflows/ci.yml verify: bun test");
   for (const name of CARGO_PROJECTS) {
-    const target = targets.get(name);
-    if (target) {
-      checkMixedCommands(name, target, routes, problems);
-    }
+    checkMixedCommands(name, targets.get(name) ?? [], routes, problems);
   }
   for (const file of input.tracked) {
     if (!routes.has(file)) {

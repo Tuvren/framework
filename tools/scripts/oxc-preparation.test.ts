@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { SpawnSyncReturns } from "node:child_process";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -19,6 +20,7 @@ import { API, formatDiagnostics } from "typescript/async";
 
 import {
   readWorkspaceTestCoverage,
+  trackedToolingSuites,
   workspaceTestCoverageProblems,
 } from "./validate-workspace-test-coverage.js";
 import {
@@ -572,6 +574,49 @@ describe("durable tooling acceptance lane", () => {
     ).toBeGreaterThan(rust);
   });
 
+  test("the Git inventory includes immediate and nested Bun suites, not untracked files", () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "tools-inventory-"));
+    try {
+      const files = [
+        "tools/unregistered.test.ts",
+        "tools/nested/example.spec.ts",
+        "tools/a_test.js",
+        "tools/b_spec.jsx",
+        "tools/c.TEST.tsx",
+        "tools/d.spec.mts",
+        "tools/e_test.cts",
+        "tools/f.spec.mjs",
+        "tools/nested/line\nbreak_spec.cjs",
+      ];
+      mkdirSync(path.join(cwd, "tools/nested"), { recursive: true });
+      for (const file of [
+        ...files,
+        "tools/helper.ts",
+        "tools/suite.test.ts.bak",
+        "other.test.ts",
+      ]) {
+        writeFileSync(path.join(cwd, file), "");
+      }
+      execFileSync("git", ["init", "--quiet"], { cwd });
+      execFileSync("git", ["add", "."], { cwd });
+      writeFileSync(path.join(cwd, "tools/untracked.test.ts"), "");
+      const tracked = trackedToolingSuites(cwd);
+      expect(tracked).toEqual(new Set(files));
+      const input = readWorkspaceTestCoverage();
+      const problems = workspaceTestCoverageProblems({
+        ...input,
+        tracked: new Set([...input.tracked, ...tracked]),
+      });
+      for (const file of files) {
+        expect(problems).toContain(
+          `${file} — missing default test route; register it in tools/scripts/verify.ts`
+        );
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   test("reconciles tracked files and actual default commands in both directions", () => {
     const input = readWorkspaceTestCoverage();
     expect(workspaceTestCoverageProblems(input)).toEqual([]);
@@ -635,7 +680,121 @@ describe("durable tooling acceptance lane", () => {
     );
   });
 
-  test("indirect routes require an active testkit command, static import and independent CI suite", () => {
+  test("Nx routes require complete, unfiltered default commands", () => {
+    const input = readWorkspaceTestCoverage();
+    const kit = "kernel-testkit";
+    const rust = "kernel-rust-certification";
+    const kernel = "kernel-rust-kernel";
+    const mutate = (
+      name: string,
+      options: Record<string, unknown>,
+      optional = false
+    ): string => {
+      const projects = input.projects.map((project) => {
+        if (project.name !== name) {
+          return project;
+        }
+        const target = project.project.targets?.test;
+        const testTarget = {
+          ...target,
+          options: { ...target?.options, ...options },
+          ...(optional
+            ? { configurations: { optional: target?.options ?? {} } }
+            : {}),
+        };
+        return { ...project, project: { targets: { test: testTarget } } };
+      });
+      return workspaceTestCoverageProblems({ ...input, projects }).join("\n");
+    };
+    const commands = input.projects.find((project) => project.name === kit)
+      ?.project.targets?.test?.options?.commands;
+    const mixed = input.projects.find((project) => project.name === rust)
+      ?.project.targets?.test?.options?.command;
+    if (
+      !Array.isArray(commands) ||
+      typeof commands[1] !== "string" ||
+      typeof mixed !== "string"
+    ) {
+      throw new TypeError("missing testkit or mixed Rust command");
+    }
+    const bun: string = commands[1];
+    for (const command of [
+      `true # && ${bun}`,
+      `exit 0 && ${bun}`,
+      `false || ${bun}`,
+      `echo '${bun}'`,
+      `${bun} -t claims`,
+      `${bun} --only`,
+      `${bun} --filter.test.ts`,
+      `${bun} || true`,
+      `${bun}\nexit 0`,
+    ]) {
+      const problems = mutate(kit, { commands: [commands[0], command] });
+      expect(problems).toContain(
+        `${kit}:test unsupported default command: ${command}`
+      );
+      expect(problems).toContain(
+        "testkit-undetected-claims.test.ts — missing default test route"
+      );
+    }
+    expect(mutate(kit, { commands: [bun, "exit 0"] })).toContain(
+      "testkit-undetected-claims.test.ts — missing default test route"
+    );
+    for (const key of ["test-name-pattern", "args", "readyWhen", "unknown"]) {
+      expect(mutate(kit, { [key]: "claims" })).toContain(
+        `${kit}:test unsupported Nx options: ${key}`
+      );
+    }
+    for (const command of [
+      mixed.replace(" && ", " # && "),
+      `${mixed} --only`,
+      "cargo test --no-run",
+    ]) {
+      expect(mutate(rust, { command })).toContain(
+        `${rust}:test unsupported default command: ${command}`
+      );
+    }
+    expect(mutate(kernel, { command: "echo skipped" }, true)).toContain(
+      `${kernel}:test unsupported default command: echo skipped`
+    );
+  });
+
+  test("the plan rejects flags even when they look like suite paths", () => {
+    const input = readWorkspaceTestCoverage();
+    const phases = input.phases.map((phase) => ({
+      ...phase,
+      steps: phase.steps.map((step) => {
+        if (step.id === TOOLING_ACCEPTANCE_STEP.id) {
+          return { ...step, command: [...step.command, "--only.test.ts"] };
+        }
+        if (
+          step.command.includes("run-many") &&
+          step.command.includes("test")
+        ) {
+          return {
+            ...step,
+            command: [...step.command, "--test-name-pattern=claims"],
+          };
+        }
+        return step;
+      }),
+    }));
+    const problems = workspaceTestCoverageProblems({ ...input, phases }).join(
+      "\n"
+    );
+    expect(problems).toContain(
+      `${TOOLING_ACCEPTANCE_STEP.id}: unsupported bun test command:`
+    );
+    expect(problems).toContain(
+      "oxc-preparation.test.ts — missing default test route"
+    );
+    expect(problems).toContain("unsupported Nx test command:");
+    expect(problems).toContain(
+      "testkit-undetected-claims.test.ts — missing default test route"
+    );
+  });
+
+  test("indirect routes require an active testkit command and runtime import", () => {
     const input = readWorkspaceTestCoverage();
     const phases = input.phases.map((phase) => ({
       ...phase,
@@ -649,10 +808,6 @@ describe("durable tooling acceptance lane", () => {
       phases,
       claimCoverage:
         'if (false) import("../certification/control-link.test.ts");',
-      workflow: input.workflow.replace(
-        "bun test tools/scripts/changeset-check.test.ts",
-        "# bun test tools/scripts/changeset-check.test.ts"
-      ),
     }).join("\n");
     expect(problems).toContain(
       "kernel-testkit:test missing default bun test command for tools/conformance/certification/testkit-undetected-claims.test.ts"
@@ -660,8 +815,52 @@ describe("durable tooling acceptance lane", () => {
     expect(problems).toContain(
       "control-link.test.ts requires a static import from routed tools/conformance/meta-conformance/claim-coverage.test.ts"
     );
-    expect(problems).toContain(
-      "ci.yml verify must run bun test tools/scripts/changeset-check.test.ts once"
+    for (const claimCoverage of [
+      'import * as controls from "../certification/control-link.test.ts"; export type Controls = typeof controls;',
+      'import type { Controls } from "../certification/control-link.test.ts";',
+      '// import "../certification/control-link.test.ts";',
+    ]) {
+      expect(
+        workspaceTestCoverageProblems({ ...input, claimCoverage }).join("\n")
+      ).toContain("control-link.test.ts requires a static import from routed");
+    }
+  });
+
+  test("CI requires the complete blocking install, test and startup sequence", () => {
+    const input = readWorkspaceTestCoverage();
+    const suite = "bun test tools/scripts/changeset-check.test.ts";
+    for (const replacement of [
+      `# ${suite}`,
+      `if false; then\n              ${suite}\n            fi`,
+      `exit 0\n            ${suite}`,
+      `${suite} --only`,
+      `${suite} || true`,
+      `${suite}\n            ${suite}`,
+    ]) {
+      const workflow = input.workflow.replace(suite, replacement);
+      expect(() =>
+        workspaceTestCoverageProblems({ ...input, workflow })
+      ).toThrow("unsupported command at step 1");
+    }
+    for (const operation of [
+      "bun install --frozen-lockfile",
+      "bun run services:up",
+      "bun run verify",
+    ]) {
+      const workflow = input.workflow.replace(
+        `            ${operation}\n`,
+        "            true\n"
+      );
+      expect(() =>
+        workspaceTestCoverageProblems({ ...input, workflow })
+      ).toThrow("unsupported command at step");
+    }
+    const workflow = input.workflow.replace(
+      "run: |",
+      "shell: 'true {0}'\n        run: |"
+    );
+    expect(() => workspaceTestCoverageProblems({ ...input, workflow })).toThrow(
+      "unsupported shell"
     );
   });
 

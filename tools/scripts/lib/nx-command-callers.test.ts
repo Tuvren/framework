@@ -34,6 +34,7 @@ interface CallerScenario {
   name: string;
   target: NxProjectTarget;
   classified?: boolean;
+  defaultCargo?: boolean;
   outcome?: "present" | "absent";
 }
 
@@ -226,7 +227,13 @@ const arrayScenarios = (command: string, other: string): CallerScenario[] => {
   ];
   for (const entry of validArrays) {
     for (const defaultConfiguration of [undefined, "array", "missing", ""]) {
+      const active =
+        defaultConfiguration === "array"
+          ? (entry.override ?? entry.base)
+          : entry.base;
       scenarios.push({
+        defaultCargo:
+          (Array.isArray(active) ? active.join(" ") : active) === CARGO,
         name: `${entry.name}:${defaultConfiguration}`,
         outcome: entry.outcome,
         target: {
@@ -288,17 +295,29 @@ const arrayScenarios = (command: string, other: string): CallerScenario[] => {
   return scenarios;
 };
 
+const CARGO_FAILURE =
+  /kernel-rust-kernel:test (?:unsupported default command|has no default cargo test command)/u;
+
+const expectsSuccess = (
+  scenario: CallerScenario,
+  caller: "certification" | "coverage"
+): boolean => {
+  if (caller === "certification") {
+    return scenario.outcome === "absent" || scenario.classified === true;
+  }
+  return scenario.defaultCargo ?? scenario.outcome === "present";
+};
+
 test("actual absence and presence callers preserve valid controls and fail explicitly on invalid metadata", () => {
   const invalidMessage: unknown = expect.stringContaining(
     "TypeError: invalid nx:run-commands"
   );
   const successMessage: unknown = expect.stringContaining(": OK");
   for (const caller of ["certification", "coverage"] as const) {
-    const failureMessage: unknown = expect.stringContaining(
+    const failureMessage: unknown =
       caller === "certification"
-        ? "invokes the shared engine"
-        : "no longer invokes cargo"
-    );
+        ? expect.stringContaining("invokes the shared engine")
+        : expect.stringMatching(CARGO_FAILURE);
     const command = caller === "certification" ? HARNESS : CARGO;
     const scenarios: CallerScenario[] = [
       {
@@ -413,10 +432,11 @@ test("actual absence and presence callers preserve valid controls and fail expli
           stdout: "",
         });
       } else {
-        const passes =
-          caller === "certification"
-            ? scenario.outcome === "absent" || scenario.classified === true
-            : scenario.outcome === "present";
+        const present = targetCommandStrings(scenario.target).some((literal) =>
+          literal.trimStart().startsWith(command)
+        );
+        expect(present, scenario.name).toBe(scenario.outcome === "present");
+        const passes = expectsSuccess(scenario, caller);
         expect(result).toMatchObject({
           exit: passes ? 0 : 1,
           name: scenarios[index]?.name,
