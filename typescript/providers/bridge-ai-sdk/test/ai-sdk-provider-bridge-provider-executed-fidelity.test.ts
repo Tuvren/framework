@@ -42,8 +42,11 @@ import type {
   LanguageModelV3StreamPart,
 } from "@ai-sdk/provider";
 import { TuvrenProviderError } from "@tuvren/core";
-import type { ProviderStreamChunk } from "@tuvren/provider-api";
+import type { ProviderStreamChunk, TuvrenPrompt } from "@tuvren/provider-api";
+import { createReActRunner } from "@tuvren/runner-react";
+import { createRunnerRegistry, createTuvrenRuntime } from "@tuvren/runtime";
 
+import { createFakeKernelHarness } from "../../../runtime/test/fake-kernel.ts";
 import { createAiSdkProviderBridge } from "../src/index.ts";
 import {
   collectAsyncIterable,
@@ -67,6 +70,18 @@ const USER_FUNCTION_TOOLS = [
 // A provider-executed web search, declared to Tuvren as a provider-native tool.
 const WEB_SEARCH_DECLARATION = {
   id: "openai.web_search_preview",
+  name: "web_search",
+};
+
+const MEDIATED_SEARCH = {
+  endpoint: "https://example.com/mcp",
+  mediationType: "mcp" as const,
+  name: "web_search",
+};
+
+const LOCAL_SEARCH = {
+  description: "local search",
+  inputSchema: { type: "object" as const },
   name: "web_search",
 };
 
@@ -148,7 +163,14 @@ const createToolTurn = (
       provider: "openai",
     }),
   });
-  return { bridge, lastPart: () => source.at(pulls - 1)?.type };
+  const observe = async (prompt: TuvrenPrompt) => {
+    const observed = [];
+    for await (const chunk of bridge.stream(prompt)) {
+      observed.push([source.at(pulls - 1)?.type, chunk]);
+    }
+    return observed;
+  };
+  return { bridge, observe };
 };
 
 const drainStream = async (stream: AsyncIterable<ProviderStreamChunk>) => {
@@ -167,10 +189,11 @@ test.each([
   "control: flagged native",
   "unflagged native",
   "unflagged mediated",
+  "unflagged mediated with shared name",
 ])(
   "provider-only tool-calls cannot defer structured output in generate or stream (%s)",
   async (scenario) => {
-    const mediated = scenario === "unflagged mediated";
+    const mediated = scenario.includes("mediated");
     const { bridge } = createToolTurn(
       [...WEB_SEARCH_ROUND_TRIP],
       scenario === "control: flagged native"
@@ -180,16 +203,9 @@ test.each([
     const prompt = {
       ...STRUCTURED_PROMPT,
       ...(mediated
-        ? {
-            providerMediatedTools: [
-              {
-                endpoint: "https://example.com/mcp",
-                mediationType: "mcp" as const,
-                name: "web_search",
-              },
-            ],
-          }
+        ? { providerMediatedTools: [MEDIATED_SEARCH] }
         : { providerNativeTools: [WEB_SEARCH_DECLARATION] }),
+      ...(scenario.endsWith("shared name") ? { tools: [LOCAL_SEARCH] } : {}),
     };
     const generateError = await captureRejection(bridge.generate(prompt));
     const { chunks, streamError } = await drainStream(bridge.stream(prompt));
@@ -207,10 +223,179 @@ test.each([
   }
 );
 
-test.each(["unflagged provider start", "control: shared tool name"])(
-  "only the live client call defers structured output in generate and stream (%s)",
+test("streamed ReAct never executes a same-named local tool when only the complete call flags provider execution", async () => {
+  const { bridge } = createToolTurn(
+    [...WEB_SEARCH_ROUND_TRIP],
+    [...UNFLAGGED_WEB_SEARCH]
+  );
+  const runtime = createTuvrenRuntime({
+    defaultRunnerId: "react",
+    kernel: createFakeKernelHarness().kernel,
+    runnerRegistry: createRunnerRegistry([createReActRunner()]),
+  });
+  const thread = await runtime.createThread({});
+  let executions = 0;
+  const handle = runtime.executeTurn({
+    branchId: thread.branchId,
+    config: {
+      model: bridge,
+      name: "primary",
+      providerMediatedTools: [MEDIATED_SEARCH],
+      responseFormat: STRUCTURED_PROMPT.responseFormat,
+      tools: [
+        {
+          ...LOCAL_SEARCH,
+          execute() {
+            executions += 1;
+            return { executed: true };
+          },
+        },
+      ],
+    },
+    signal: { parts: [{ text: "search", type: "text" }] },
+    threadId: thread.threadId,
+  });
+  const events = await collectAsyncIterable(handle.events());
+  expect(executions).toBe(0);
+  expect(events.filter((event) => event.type === "error")).toMatchObject([
+    { error: { code: "structured_output_validation" } },
+  ]);
+  expect(handle.status().phase).toBe("failed");
+});
+
+const PATCH_DECLARATION = { id: "openai.apply_patch", name: "patch" };
+const PATCH_INPUT = {
+  callId: "patch-1",
+  operation: { type: "delete_file", path: "old.txt" },
+};
+const PATCH_CALL = {
+  input: JSON.stringify(PATCH_INPUT),
+  providerMetadata: { openai: { itemId: "ap-1" } },
+  toolCallId: PATCH_INPUT.callId,
+  toolName: PATCH_DECLARATION.name,
+  type: "tool-call",
+} as const;
+const PATCH_PRELUDE = [
+  { id: "patch-1", toolName: "patch", type: "tool-input-start" },
+  { delta: PATCH_CALL.input, id: "patch-1", type: "tool-input-delta" },
+  { id: "patch-1", type: "tool-input-end" },
+] as const;
+const PATCH_CHUNKS = [
+  { name: "patch", providerCallId: "patch-1", type: "tool_call_start" },
+  {
+    delta: PATCH_CALL.input,
+    providerCallId: "patch-1",
+    type: "tool_call_args_delta",
+  },
+  {
+    input: PATCH_INPUT,
+    name: "patch",
+    providerCallId: "patch-1",
+    type: "tool_call_done",
+  },
+];
+
+test.each(["structured", "ordinary"])(
+  "unflagged OpenAI apply_patch is a client call in generate and stream (%s)",
+  async (mode) => {
+    const { bridge, observe } = createToolTurn(
+      [PATCH_CALL],
+      [...PATCH_PRELUDE, PATCH_CALL]
+    );
+    const prompt = {
+      messages: [],
+      providerNativeTools: [PATCH_DECLARATION],
+      ...(mode === "structured" ? STRUCTURED_PROMPT : {}),
+    };
+    const response = await bridge.generate(prompt);
+    expect(response.finishReason).toBe("tool_call");
+    expect(response.parts).toMatchObject([
+      {
+        input: PATCH_INPUT,
+        name: "patch",
+        providerMetadata: {
+          ...PATCH_CALL.providerMetadata,
+          providerCallId: "patch-1",
+        },
+        type: "tool_call",
+      },
+    ]);
+    const observed = await observe(prompt);
+    expect(observed).toMatchObject([
+      ...PATCH_CHUNKS.map((chunk) => ["tool-call", chunk]),
+      ["finish", { finishReason: "tool_call", type: "finish" }],
+    ]);
+    expect(observed[2]?.[1]).toMatchObject({
+      providerMetadata: PATCH_CALL.providerMetadata,
+    });
+  }
+);
+
+test("undecided input does not block text or a live client call, and the two client calls stay contiguous", async () => {
+  const client = {
+    input: "{}",
+    toolCallId: "cl-1",
+    toolName: "my_function",
+    type: "tool-call",
+  } as const;
+  const { observe } = createToolTurn(
+    [client, PATCH_CALL],
+    [
+      ...PATCH_PRELUDE,
+      { delta: "hello", id: "text-1", type: "text-delta" },
+      { id: "cl-1", toolName: client.toolName, type: "tool-input-start" },
+      PATCH_CALL,
+      { delta: "{}", id: "cl-1", type: "tool-input-delta" },
+      { id: "cl-1", type: "tool-input-end" },
+      client,
+    ]
+  );
+  const observed = await observe({
+    messages: [],
+    providerNativeTools: [PATCH_DECLARATION],
+    tools: USER_FUNCTION_TOOLS,
+  });
+  expect(observed).toMatchObject([
+    ["text-delta", { text: "hello", type: "text_delta" }],
+    ["tool-input-start", { providerCallId: "cl-1", type: "tool_call_start" }],
+    [
+      "tool-input-delta",
+      { providerCallId: "cl-1", type: "tool_call_args_delta" },
+    ],
+    ["tool-call", { providerCallId: "cl-1", type: "tool_call_done" }],
+    ...PATCH_CHUNKS.map((chunk) => ["tool-call", chunk]),
+    ["finish", { type: "finish" }],
+  ]);
+});
+
+test("finish flushes ended undecided input as a client call but rejects unfinished input", async () => {
+  const prompt = {
+    ...STRUCTURED_PROMPT,
+    providerNativeTools: [PATCH_DECLARATION],
+  };
+  const ended = createToolTurn([], [...PATCH_PRELUDE]);
+  const unfinished = createToolTurn([], PATCH_PRELUDE.slice(0, 2));
+  const incomplete = await drainStream(unfinished.bridge.stream(prompt));
+  expect(incomplete.chunks).toEqual([]);
+  expect(incomplete.streamError).toMatchObject({
+    code: "unsupported_ai_sdk_stream_part",
+  });
+  expect(await ended.observe(prompt)).toMatchObject([
+    ...PATCH_CHUNKS.map((chunk) => ["finish", chunk]),
+    ["finish", { finishReason: "tool_call", type: "finish" }],
+  ]);
+});
+
+test.each([
+  "control: unflagged provider start",
+  "control: explicit client start",
+  "shared tool name",
+])(
+  "only the client call defers structured output in generate and stream (%s)",
   async (scenario) => {
-    const shared = scenario === "control: shared tool name";
+    const shared = scenario !== "control: unflagged provider start";
+    const explicit = scenario === "control: explicit client start";
+    const deferred = shared && !explicit;
     const toolName = shared ? "web_search" : "my_function";
     const client = {
       input: "{}",
@@ -218,11 +403,16 @@ test.each(["unflagged provider start", "control: shared tool name"])(
       toolName,
       type: "tool-call",
     } as const;
-    const { bridge, lastPart } = createToolTurn(
+    const { bridge, observe } = createToolTurn(
       [...WEB_SEARCH_ROUND_TRIP, client],
       [
         ...(shared ? INCREMENTAL_WEB_SEARCH : UNFLAGGED_WEB_SEARCH),
-        { id: "cl-1", toolName, type: "tool-input-start" },
+        {
+          id: "cl-1",
+          toolName,
+          type: "tool-input-start",
+          ...(explicit ? { providerExecuted: false } : {}),
+        },
         { delta: "{}", id: "cl-1", type: "tool-input-delta" },
         { id: "cl-1", type: "tool-input-end" },
         client,
@@ -246,18 +436,14 @@ test.each(["unflagged provider start", "control: shared tool name"])(
     expect(response.providerToolResults).toMatchObject([
       { providerCallId: "ws-1" },
     ]);
-    const observed = [];
-    for await (const chunk of bridge.stream(prompt)) {
-      observed.push([lastPart(), chunk]);
-    }
-    expect(observed).toMatchObject([
+    expect(await observe(prompt)).toMatchObject([
       ["tool-result", { providerCallId: "ws-1", type: "provider_tool_result" }],
       [
-        "tool-input-start",
+        deferred ? "tool-call" : "tool-input-start",
         { name: toolName, providerCallId: "cl-1", type: "tool_call_start" },
       ],
       [
-        "tool-input-delta",
+        deferred ? "tool-call" : "tool-input-delta",
         { delta: "{}", providerCallId: "cl-1", type: "tool_call_args_delta" },
       ],
       [

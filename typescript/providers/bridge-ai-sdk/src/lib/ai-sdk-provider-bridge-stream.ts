@@ -23,7 +23,6 @@ import type {
   ProviderStreamChunk,
   StructuredOutputRequest,
   TuvrenModelResponse,
-  TuvrenPrompt,
 } from "@tuvren/provider-api";
 
 import type { ProviderToolClassLookup } from "./ai-sdk-provider-bridge-generate.js";
@@ -59,7 +58,6 @@ type AiSdkStreamResult = Awaited<ReturnType<LanguageModelV3["doStream"]>>;
  * {@link createStreamMappingState}; never share it across calls.
  */
 export interface StreamMappingState {
-  clientTools: TuvrenPrompt["tools"];
   model: LanguageModelV3;
   /** Lookup for provider-native/mediated declared tool names; undefined = none declared. */
   providerToolClassLookup?: ProviderToolClassLookup;
@@ -117,13 +115,11 @@ export interface StreamMappingHelpers {
  * can be attributed on the terminal `finish` chunk's provider metadata.
  */
 export const createStreamMappingState = (input: {
-  clientTools: TuvrenPrompt["tools"];
   model: LanguageModelV3;
   providerToolClassLookup?: ProviderToolClassLookup;
   responseFormat?: StructuredOutputRequest;
   streamResult: AiSdkStreamResult;
 }): StreamMappingState => ({
-  clientTools: input.clientTools,
   model: input.model,
   ...(input.providerToolClassLookup === undefined
     ? {}
@@ -302,40 +298,35 @@ const readStreamToolPartProviderMetadata = (part: {
     : undefined;
 
 /**
- * Seeds the per-call tool state and, for client tools, emits
- * `tool_call_start`. Declared provider-owned tools are marked in state and
- * emit nothing here; undeclared provider-owned tools are rejected.
+ * Only start known client calls live. An unflagged provider-defined tool
+ * can be executed by either side; wait for its complete call.
  */
 const handleToolInputStartPart = (
   part: Extract<LanguageModelV3StreamPart, { type: "tool-input-start" }>,
   state: StreamMappingState
 ): ProviderStreamChunk[] => {
-  const flagged = isProviderOwnedToolPart(part);
+  const providerOwned = isProviderOwnedToolPart(part);
   const declared = state.providerToolClassLookup?.(part.toolName) !== undefined;
-  if (flagged && !declared) {
+  if (providerOwned && !declared) {
     throw providerOwnedToolExecutionUnsupportedError(
       part.toolName,
       state.model
     );
   }
 
-  // Flags may first arrive on tool-call. Infer ownership only for unambiguous names.
-  const providerOwned =
-    flagged ||
-    (declared &&
-      part.providerExecuted === undefined &&
-      state.clientTools?.some((tool) => tool.name === part.toolName) !== true);
+  const started =
+    !providerOwned && (!declared || part.providerExecuted === false);
   state.toolStates.set(part.id, {
     doneEmitted: false,
     ended: false,
     inputBuffer: "",
     name: part.toolName,
     providerMetadata: readStreamToolPartProviderMetadata(part),
-    ...(providerOwned ? { providerOwned: true } : {}),
-    started: true,
+    providerOwned,
+    started,
   });
 
-  if (providerOwned) {
+  if (!started) {
     return [];
   }
 
@@ -376,6 +367,10 @@ const handleToolInputDeltaPart = (
     toolState.providerMetadata,
     readStreamToolPartProviderMetadata(part)
   );
+
+  if (!toolState.started) {
+    return [];
+  }
 
   return [
     {
@@ -453,12 +448,7 @@ const assertToolCallCorrelation = (
   const correlatedIds = [...state.toolStates.entries()]
     .filter(
       ([, toolState]) =>
-        // Provider-owned (provider-executed/dynamic) states are skipped
-        // bookkeeping — they linger with inputBuffer === "" and must never
-        // correlate to a client tool-call. Without this guard a same-named client
-        // tool-call with empty input would spuriously match a provider tool's
-        // lingering state and surface a misleading correlation-mismatch error
-        // instead of the accurate input-validation error (KRT-BH005).
+        // Provider bookkeeping must never correlate to a same-named client call.
         toolState.providerOwned !== true &&
         toolState.inputBuffer === part.input &&
         toolState.name === part.toolName
@@ -497,36 +487,41 @@ const assertToolCallCorrelation = (
 };
 
 /**
- * Emits the `tool_call_start` (and args delta) prelude for a complete
- * `tool-call` whose input never streamed incrementally; returns nothing when
- * the prelude was already emitted by `tool-input-start`.
+ * Emits any missing client prelude and the completion exactly once, whether
+ * the SDK sent a complete tool-call or only ended the incremental input.
  */
-const createToolCallPreludeChunks = (
-  part: Extract<LanguageModelV3StreamPart, { type: "tool-call" }>,
-  state: StreamMappingState
+const completeClientToolCall = (
+  providerCallId: string,
+  tool: StreamToolState,
+  model: LanguageModelV3
 ): ProviderStreamChunk[] => {
-  const existingState = state.toolStates.get(part.toolCallId);
-
-  if (existingState?.started === true) {
+  if (tool.doneEmitted) {
     return [];
   }
 
-  const chunks: ProviderStreamChunk[] = [
-    {
-      name: part.toolName,
-      providerCallId: part.toolCallId,
-      type: "tool_call_start",
-    },
-  ];
-
-  if (part.input.length > 0) {
-    chunks.push({
-      delta: part.input,
-      providerCallId: part.toolCallId,
-      type: "tool_call_args_delta",
-    });
+  const chunks: ProviderStreamChunk[] = [];
+  if (!tool.started) {
+    chunks.push({ name: tool.name, providerCallId, type: "tool_call_start" });
+    if (tool.inputBuffer.length > 0) {
+      chunks.push({
+        delta: tool.inputBuffer,
+        providerCallId,
+        type: "tool_call_args_delta",
+      });
+    }
+    tool.started = true;
   }
-
+  chunks.push(
+    createToolCallDoneChunk(
+      providerCallId,
+      tool.name,
+      tool.inputBuffer,
+      model,
+      tool.providerMetadata
+    )
+  );
+  tool.doneEmitted = true;
+  tool.ended = true;
   return chunks;
 };
 
@@ -591,52 +586,37 @@ const handleToolCallStreamPart = (
   // terminal tool-call, neither this marker nor the flag check below would catch
   // it; no shipped provider does either, so that doubly-hypothetical shape is out
   // of the audited contract.
-  const seededToolState = state.toolStates.get(part.toolCallId);
-  if (seededToolState?.providerOwned === true) {
+  const existingState = state.toolStates.get(part.toolCallId);
+  if (existingState?.providerOwned === true) {
     return [];
   }
   if (isProviderOwnedToolPart(part)) {
-    if (state.providerToolClassLookup?.(part.toolName) !== undefined) {
-      return [];
+    if (state.providerToolClassLookup?.(part.toolName) === undefined) {
+      throw providerOwnedToolExecutionUnsupportedError(
+        part.toolName,
+        state.model
+      );
     }
-    throw providerOwnedToolExecutionUnsupportedError(
-      part.toolName,
-      state.model
-    );
+    if (existingState?.started === false) {
+      existingState.providerOwned = true;
+    }
+    return [];
   }
   assertToolCallCorrelation(part, state);
 
-  const chunks = createToolCallPreludeChunks(part, state);
-  const existingState = state.toolStates.get(part.toolCallId);
-  const providerMetadata = mergeProviderMetadataRecords(
-    existingState?.providerMetadata,
-    readStreamToolPartProviderMetadata(part)
-  );
-
-  if (existingState?.doneEmitted === true) {
-    existingState.providerMetadata = providerMetadata;
-    return chunks;
-  }
-
-  chunks.push(
-    createToolCallDoneChunk(
-      part.toolCallId,
-      part.toolName,
-      part.input,
-      state.model,
-      providerMetadata
-    )
-  );
-  state.toolStates.set(part.toolCallId, {
-    doneEmitted: true,
-    ended: true,
+  const tool: StreamToolState = existingState ?? {
+    doneEmitted: false,
+    ended: false,
     inputBuffer: part.input,
     name: part.toolName,
-    providerMetadata,
-    started: true,
-  });
-
-  return chunks;
+    started: false,
+  };
+  tool.providerMetadata = mergeProviderMetadataRecords(
+    tool.providerMetadata,
+    readStreamToolPartProviderMetadata(part)
+  );
+  state.toolStates.set(part.toolCallId, tool);
+  return completeClientToolCall(part.toolCallId, tool, state.model);
 };
 
 /**
@@ -722,19 +702,16 @@ const flushCompletedToolCalls = (
   const chunks: ProviderStreamChunk[] = [];
 
   for (const [providerCallId, toolState] of state.toolStates.entries()) {
-    if (toolState.doneEmitted || !toolState.ended) {
+    if (
+      toolState.providerOwned === true ||
+      toolState.doneEmitted ||
+      !toolState.ended
+    ) {
       continue;
     }
 
-    toolState.doneEmitted = true;
     chunks.push(
-      createToolCallDoneChunk(
-        providerCallId,
-        toolState.name,
-        toolState.inputBuffer,
-        state.model,
-        toolState.providerMetadata
-      )
+      ...completeClientToolCall(providerCallId, toolState, state.model)
     );
   }
 

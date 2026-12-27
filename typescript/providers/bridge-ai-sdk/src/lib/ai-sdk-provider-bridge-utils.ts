@@ -57,11 +57,9 @@ export interface StreamToolState {
   inputBuffer: string;
   name: string;
   providerMetadata?: Record<string, unknown>;
-  /**
-   * Seeded at tool-input-start from the SDK flags or an unambiguous provider
-   * declaration so later input parts stay out of the client tool_call stream.
-   */
+  /** Set by SDK execution flags on the input start or complete call. */
   providerOwned?: boolean;
+  /** Whether a client-facing tool_call_start was emitted. */
   started: boolean;
 }
 
