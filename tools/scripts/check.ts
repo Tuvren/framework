@@ -43,6 +43,10 @@ const BASE_FLAG = "--base=";
 const DEFAULT_BASE = "master";
 const CARGO_MANIFEST_PATTERN = /(?:^|\/)Cargo\.(?:toml|lock)$/u;
 const SOURCE_PATTERN = /\.(?:[cm]?[jt]sx?|json)$/u;
+const RUST_FORMAT_STEP: VerificationStep = {
+  command: ["cargo", "fmt", "--all", "--", "--check"],
+  id: "Rust workspace formatting (rust files changed)",
+};
 const WORKSPACE_LINT_STEP: VerificationStep = {
   command: ["bun", "run", "lint"],
   id: "workspace lint",
@@ -138,6 +142,8 @@ export const createCheckPhases = async (
   options: CheckPhaseOptions
 ): Promise<VerificationPhase[]> => {
   const { changedFiles, root = process.cwd() } = options;
+  const includeRust =
+    changedFiles === undefined || changedFiles.some(isRustInput);
   const includeTools =
     changedFiles === undefined || (await toolsChanged(changedFiles, root));
   const phases = prependGeneratedPrerequisitePhase(
@@ -157,6 +163,7 @@ export const createCheckPhases = async (
         concurrency: 1,
         id: `affected typecheck/test/lint (base ${options.base})`,
         steps: [
+          ...(includeRust ? [RUST_FORMAT_STEP] : []),
           {
             command: [
               "bun",
@@ -175,15 +182,11 @@ export const createCheckPhases = async (
     { fresh: false }
   );
 
-  if (changedFiles === undefined || changedFiles.some(isRustInput)) {
+  if (includeRust) {
     phases.push({
       concurrency: 1,
       id: "Rust workspace gate (rust files changed)",
       steps: [
-        {
-          command: ["cargo", "fmt", "--all", "--", "--check"],
-          id: "Rust workspace formatting (rust files changed)",
-        },
         {
           command: [
             "cargo",

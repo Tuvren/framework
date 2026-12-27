@@ -7,6 +7,7 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
+      "parallelism": false,
       "outputs": [],
       "options": {
         "cwd": ".",
@@ -15,6 +16,7 @@
     },
     "conformance": {
       "executor": "nx:run-commands",
+      "parallelism": false,
       "inputs": [
         "default",
         "^production",
@@ -33,6 +35,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "parallelism": false,
       "inputs": [
         "...",
         "^production",
@@ -45,6 +48,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "parallelism": false,
       "options": {
         "cwd": ".",
         "command": "cargo test -p tuvren-framework-rust-certification -p tuvren-framework-rust-conformance-adapter"

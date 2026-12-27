@@ -29,6 +29,11 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { filterAffected } from "nx/src/project-graph/affected/affected-project-graph.js";
+import { calculateFileChanges } from "nx/src/project-graph/file-utils.js";
+import { createProjectGraphAsync } from "nx/src/project-graph/project-graph.js";
+import { createTaskGraph } from "nx/src/tasks-runner/create-task-graph.js";
+
 import { createCheckPhases } from "./check.js";
 import { createCodegenPhases } from "./codegen.js";
 import { runCommand } from "./lib/command-runner.js";
@@ -260,34 +265,77 @@ describe("source-only tools typecheck", () => {
   }
 });
 
-const rustPhases = async (changedFiles: readonly string[] | undefined) => {
+const affectedAndRustPhases = async (
+  changedFiles: readonly string[] | undefined
+) => {
   const phases = await createCheckPhases({ base: "master", changedFiles });
   return phases.filter((phase) =>
-    phase.steps.some((step) => step.command[0] === "cargo")
+    phase.steps.some(
+      ({ command }) => command[0] === "cargo" || command.includes("affected")
+    )
   );
 };
 
+const AFFECTED_TARGETS = ["typecheck", "test", "lint"];
+const AFFECTED_COMMAND = [
+  "bun",
+  "run",
+  "nx",
+  "affected",
+  "-t",
+  AFFECTED_TARGETS.join(","),
+  "--base=master",
+];
+const ADAPTERS = [
+  {
+    source: "rust/conformance-adapter/src/main.rs",
+    project: "framework-rust-certification",
+    targets: ["lint", "test"],
+  },
+  {
+    source: "rust/kernel-conformance-adapter/src/main.rs",
+    project: "kernel-rust-certification",
+    targets: ["build", "lint", "test"],
+  },
+];
+
 describe("conditional Rust workspace gate", () => {
-  for (const adapter of ["conformance-adapter", "kernel-conformance-adapter"]) {
-    const source = `rust/${adapter}/src/main.rs`;
-    test(`check reports formatting drift in ${source} before Clippy and tests`, async () => {
-      const phases = await rustPhases([source]);
-      expect(phases).toHaveLength(1);
-      const [phase] = phases;
-      expect(phase.concurrency).toBe(1);
-      expect(phase.steps.map((step) => step.command[1])).toEqual([
-        "fmt",
-        "clippy",
-        "test",
+  for (const { source, project, targets } of ADAPTERS) {
+    test(`${source} alone selects exclusive Cargo tasks, including prerequisites`, async () => {
+      const graph = await createProjectGraphAsync();
+      const touched = await filterAffected(
+        graph,
+        calculateFileChanges([source])
+      );
+      const { tasks } = createTaskGraph(
+        graph,
+        {},
+        Object.keys(touched.nodes),
+        AFFECTED_TARGETS,
+        undefined,
+        {}
+      );
+      for (const target of targets) {
+        const id = `${project}:${target}`;
+        expect(tasks[id]?.parallelism, id).toBe(false);
+      }
+    });
+
+    test(`check reports formatting drift in ${source} before affected targets, Clippy and tests`, async () => {
+      const phases = await affectedAndRustPhases([source]);
+      expect(phases).toHaveLength(2);
+      const [affected, rust] = phases;
+      expect(affected.concurrency).toBe(1);
+      expect(rust.concurrency).toBe(1);
+      expect(rust.steps.map((step) => step.command.slice(0, 2))).toEqual([
+        ["cargo", "clippy"],
+        ["cargo", "test"],
       ]);
-      const [format] = phase.steps;
-      expect(format.command).toEqual([
-        "cargo",
-        "fmt",
-        "--all",
-        "--",
-        "--check",
+      expect(affected.steps.map((step) => step.command)).toEqual([
+        ["cargo", "fmt", "--all", "--", "--check"],
+        AFFECTED_COMMAND,
       ]);
+      const [format] = affected.steps;
 
       const root = createScratchDirectory();
       const file = path.join(root, source);
@@ -327,10 +375,13 @@ path = "${source}"
   }
 
   test("check skips non-Rust edits but keeps the full gate for an unresolved base", async () => {
-    expect(await rustPhases(["README.md"])).toEqual([]);
-    const fallback = await rustPhases(undefined);
-    expect(fallback).toHaveLength(1);
-    expect(fallback).toEqual(await rustPhases(["Cargo.toml"]));
+    const nonRust = await affectedAndRustPhases(["README.md"]);
+    expect(
+      nonRust.flatMap((phase) => phase.steps.map((step) => step.command))
+    ).toEqual([AFFECTED_COMMAND]);
+    const fallback = await affectedAndRustPhases(undefined);
+    expect(fallback).toEqual(await affectedAndRustPhases([ADAPTERS[0].source]));
+    expect(fallback).toEqual(await affectedAndRustPhases(["Cargo.toml"]));
   });
 });
 
