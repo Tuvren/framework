@@ -226,13 +226,36 @@ const runAroundToolHandlers = async (
   sharedExports: Record<string, Record<string, unknown>>,
   toolStartState: ToolStartState,
   startBarrier: ToolStartBarrier,
-  parentActive?: () => boolean
+  parentActive: () => boolean = () => true
 ): Promise<RawSingleToolOutcome> => {
   if (environment.deadline?.sample()) {
     environment.signal?.throwIfAborted();
   }
+  const timeoutController = new AbortController();
+  let finished = false;
+  const withinLifetime = () =>
+    !timeoutController.signal.aborted && parentActive();
+  const active = () => !finished && withinLifetime();
+  const failure = (
+    error: unknown,
+    updates: ExtensionStateUpdate[] = []
+  ): RawSingleToolOutcome => ({
+    result: createExecutionFailureResult(
+      toolCall.toolCall,
+      error,
+      toolCall.approvalDecision,
+      toolCall.approvalAudit
+    ),
+    updates,
+  });
+  const acceptResult = (
+    normalize: () => RawSingleToolOutcome | Promise<RawSingleToolOutcome>
+  ) =>
+    withinLifetime()
+      ? normalize()
+      : failure(new Error("Enclosing aroundTool handler is no longer active"));
+
   if (index >= handlers.length) {
-    const timeoutController = new AbortController();
     const startPromise = emitToolStartIfNeeded(
       toolCall,
       environment,
@@ -245,7 +268,8 @@ const runAroundToolHandlers = async (
       toolCall.toolCall,
       toolCall.tool,
       environment,
-      composeAbortSignals(environment.signal, timeoutController.signal)
+      composeAbortSignals(environment.signal, timeoutController.signal),
+      active
     );
     // Sandbox tools (endpoint.kind === "tuvren-sandbox") use the registered
     // sandbox executor instead of tool.execute. (AX004)
@@ -270,54 +294,41 @@ const runAroundToolHandlers = async (
           },
         }
       );
-    } catch (error: unknown) {
+    } finally {
+      finished = true;
       await startPromise;
-      throw error;
     }
-
-    await startPromise;
     environment.deadline?.signal.throwIfAborted();
-
-    // Output validation per §4.21 / AX001. Extracted to applyOutputValidation
-    // to keep runAroundToolHandlers below the cognitive-complexity threshold.
-    const validation = applyOutputValidation(toolCall, output, environment);
-    if (!validation.ok) {
-      return validation.outcome;
-    }
-    const resolvedOutput = validation.resolved;
-
-    if (isDirectToolResult(resolvedOutput, toolCall)) {
+    return await acceptResult(() => {
+      const validation = applyOutputValidation(toolCall, output, environment);
+      if (!validation.ok) {
+        return validation.outcome;
+      }
+      const resolved = validation.resolved;
       return {
-        result: resolvedOutput,
+        result: isDirectToolResult(resolved, toolCall)
+          ? resolved
+          : {
+              callId: toolCall.toolCall.callId,
+              name: toolCall.tool.name,
+              output: resolved,
+              type: "tool_result",
+            },
         updates: [],
       };
-    }
-
-    return {
-      result: {
-        callId: toolCall.toolCall.callId,
-        name: toolCall.tool.name,
-        output: resolvedOutput,
-        type: "tool_result",
-      },
-      updates: [],
-    };
+    });
   }
 
   const { extensionName, handler, receiver, timeout } = handlers[index];
   const nestedUpdates: ExtensionStateUpdate[] = [];
   let nestedResult: ToolResultPart | undefined;
-  const timeoutController = new AbortController();
-  let finished = false;
-  const active = () =>
-    !(finished || timeoutController.signal.aborted) &&
-    (parentActive?.() ?? true);
   const context = createAroundToolContext(
     toolCall,
     extensionName,
     environment,
     sharedExports,
-    composeAbortSignals(environment.signal, timeoutController.signal)
+    environment.signal,
+    active
   );
   const next: Parameters<AroundToolHandler>[1] = async (nextContext) => {
     if (!active()) {
@@ -340,8 +351,10 @@ const runAroundToolHandlers = async (
       throw new ToolPauseSignalError(outcome.approval, outcome.updates);
     }
 
-    nestedUpdates.push(...outcome.updates);
-    nestedResult = outcome.result;
+    if (active()) {
+      nestedUpdates.push(...outcome.updates);
+      nestedResult = outcome.result;
+    }
     return outcome.result;
   };
 
@@ -371,15 +384,17 @@ const runAroundToolHandlers = async (
       throw normalizeError(environment.signal?.reason);
     }
 
-    return await normalizeAroundToolResult(
-      extensionName,
-      handlerResult,
-      nestedUpdates,
-      nestedResult,
-      context,
-      environment,
-      toolStartState,
-      startBarrier
+    return await acceptResult(() =>
+      normalizeAroundToolResult(
+        extensionName,
+        handlerResult,
+        nestedUpdates,
+        nestedResult,
+        context,
+        environment,
+        toolStartState,
+        startBarrier
+      )
     );
   } catch (error: unknown) {
     if (environment.deadline?.sample()) {
@@ -396,7 +411,7 @@ const runAroundToolHandlers = async (
       throw error;
     }
 
-    if (nestedResult !== undefined) {
+    if (nestedResult !== undefined && parentActive()) {
       environment.reportSoftError(normalizeError(error));
       return {
         result: nestedResult,
@@ -404,15 +419,7 @@ const runAroundToolHandlers = async (
       };
     }
 
-    return {
-      result: createExecutionFailureResult(
-        toolCall.toolCall,
-        error,
-        toolCall.approvalDecision,
-        toolCall.approvalAudit
-      ),
-      updates: nestedUpdates,
-    };
+    return failure(error, nestedUpdates);
   }
 };
 

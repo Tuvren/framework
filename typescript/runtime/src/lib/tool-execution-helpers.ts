@@ -144,9 +144,11 @@ export const createBatchScopedEnvironment = (
 
 const toolEventCallbacks = (
   environment: ToolBatchEnvironment,
-  signal: AbortSignal | undefined
+  signal: AbortSignal | undefined,
+  active?: () => boolean
 ) => {
-  const closed = () => signal?.aborted || environment.deadline?.sample();
+  const closed = () =>
+    signal?.aborted || active?.() === false || environment.deadline?.sample();
   return {
     emit: (event: { data: unknown; name: string }) => {
       if (!closed()) {
@@ -181,10 +183,11 @@ export const createToolExecutionContext = (
   toolCall: ToolCallPart,
   tool: TuvrenToolDefinition,
   environment: ToolBatchEnvironment,
-  timeoutSignal: AbortSignal | undefined
+  timeoutSignal: AbortSignal | undefined,
+  active?: () => boolean
 ): ToolExecutionContext => ({
   callId: toolCall.callId,
-  ...toolEventCallbacks(environment, timeoutSignal),
+  ...toolEventCallbacks(environment, timeoutSignal, active),
   idempotencyKey: deriveIdempotencyKey(environment.turnId, toolCall.callId),
   metadata:
     tool.metadata === undefined
@@ -219,8 +222,8 @@ const cloneRecord = (value: unknown): Record<string, unknown> =>
  * `tool`, `toolCall`) is a deep clone — handlers observe snapshots and cannot
  * mutate runtime state in place; state flows back only through the handler's
  * returned `state` and through the context object it passes to `next()`.
- * `emit`/`forward` publish to the turn stream and are silenced once the
- * handler's timeout signal aborts. `extensionState` is this extension's own
+ * `emit`/`forward` publish only while this handler and its ancestors
+ * are active. `extensionState` is this extension's own
  * slice of the context manifest.
  */
 export const createAroundToolContext = (
@@ -228,11 +231,12 @@ export const createAroundToolContext = (
   extensionName: string,
   environment: ToolBatchEnvironment,
   sharedExports: Record<string, Record<string, unknown>>,
-  timeoutSignal: AbortSignal | undefined
+  timeoutSignal: AbortSignal | undefined,
+  active?: () => boolean
 ): AroundToolContext => ({
   approvalDecision: toolCall.approvalDecision,
   callId: toolCall.toolCall.callId,
-  ...toolEventCallbacks(environment, timeoutSignal),
+  ...toolEventCallbacks(environment, timeoutSignal, active),
   extensionState: cloneRecord(environment.manifest.extensions[extensionName]),
   input: cloneValue(toolCall.input),
   iterationCount: environment.iterationCount,
@@ -276,41 +280,34 @@ export const toExecutableToolCall = (
 /**
  * Emits the call's `tool.start` event exactly once, in wave turn order.
  *
- * Waits for the call's turn in the wave's start chain, re-checks `emitted`
+ * Waits for the call's turn in the wave's start chain, re-checks `settled`
  * (a nested `aroundTool` `next()` may have emitted while waiting), publishes
  * `tool.start` with capability attribution, then settles the wave barrier and
  * releases the next call's turn. Per framework spec §6.4, `tool.start` fires
  * only when the framework actually enters the first executable step for the
  * call — never merely because the model requested the tool.
  */
-export const emitToolStartIfNeeded = async (
+export const emitToolStartIfNeeded = (
   toolCall: ExecutableToolCall,
   environment: ToolBatchEnvironment,
   toolStartState: ToolStartState,
   startBarrier: ToolStartBarrier
 ): Promise<void> => {
-  if (toolStartState.emitted || environment.deadline?.resolution) {
-    return;
+  if (environment.deadline?.resolution) {
+    return Promise.resolve();
   }
 
-  await toolStartState.waitForTurn();
-
-  if (toolStartState.emitted) {
-    return;
-  }
-
-  toolStartState.emitted = true;
-  toolStartState.settled = true;
-  environment.publishEvent({
-    attribution: buildToolAttribution(toolCall.tool),
-    callId: toolCall.toolCall.callId,
-    input: toolCall.input,
-    name: toolCall.tool.name,
-    timestamp: environment.now(),
-    type: "tool.start",
+  return settleToolStartIfNeeded(toolStartState, startBarrier, () => {
+    toolStartState.emitted = true;
+    environment.publishEvent({
+      attribution: buildToolAttribution(toolCall.tool),
+      callId: toolCall.toolCall.callId,
+      input: toolCall.input,
+      name: toolCall.tool.name,
+      timestamp: environment.now(),
+      type: "tool.start",
+    });
   });
-  startBarrier.markSettled();
-  toolStartState.releaseTurn();
 };
 
 /**
@@ -503,15 +500,16 @@ export const isPauseResult = (
   "verdict" in result && result.verdict === "pause";
 
 /**
- * Marks a call as settled without emitting `tool.start` — used when a call
- * pauses for approval or fails before execution begins. Waits for the call's
+ * Settles a call with its admitted start, or silently when the call pauses
+ * for approval or fails before execution begins. Waits for the call's
  * turn (so start ordering stays intact for siblings), decrements the wave
  * barrier, and releases the next call's turn; no-op when the call already
  * emitted or settled.
  */
 export const settleToolStartIfNeeded = async (
   toolStartState: ToolStartState,
-  startBarrier: ToolStartBarrier
+  startBarrier: ToolStartBarrier,
+  publishStart?: () => void
 ): Promise<void> => {
   if (toolStartState.settled) {
     return;
@@ -524,6 +522,7 @@ export const settleToolStartIfNeeded = async (
   }
 
   toolStartState.settled = true;
+  publishStart?.();
   startBarrier.markSettled();
   toolStartState.releaseTurn();
 };

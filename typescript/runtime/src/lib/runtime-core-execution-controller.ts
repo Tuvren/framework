@@ -70,7 +70,10 @@ import {
   loadHeadStateFacade,
   resolveExecutionSchemaIdFacade,
 } from "./runtime-core-facade-ops.js";
-import { finalizePausedCancellation as finalizeRuntimePausedCancellation } from "./runtime-core-finalization.js";
+import {
+  finalizePausedCancellation as finalizeRuntimePausedCancellation,
+  type RuntimeCoreFinalizationHost,
+} from "./runtime-core-finalization.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import {
   ensureRuntimeAssistantEvents,
@@ -86,6 +89,7 @@ import {
 import type { LoopOutcome } from "./runtime-core-recovery.js";
 import {
   completeRuntimeCoreRecoveredTerminalExecution,
+  completeRuntimeCoreTrackedRun,
   createRuntimeCoreTrackedRun,
   failRuntimeCoreTrackedRunWithoutBranchAdvance,
   reconcileRuntimeCoreCheckpointedPauseResolution,
@@ -98,8 +102,11 @@ import {
   normalizeInputSignal,
 } from "./runtime-core-shared.js";
 import { prepareResumedExecutionStartPrelude as prepareRuntimeResumedExecutionStartPrelude } from "./runtime-core-startup.js";
+import { finalizeTurnStatus } from "./runtime-core-status.js";
 import type { RuntimeTelemetryEmitter } from "./runtime-core-telemetry.js";
+import { finalizeRejectedPausedToolCancellation } from "./runtime-core-tool-resume.js";
 import { applyRuntimeCoreTerminalAgentTransitionIfNeeded } from "./runtime-core-transition-support.js";
+import { completeIterationRun } from "./runtime-core-turn-progress.js";
 import type {
   RuntimeExecutionHandle,
   RuntimeExecutionHandleRuntime,
@@ -181,6 +188,38 @@ export interface RuntimeCoreExecutionController extends RuntimeExecutionHandleRu
   ) => RuntimeExecutionHandle;
 }
 
+const createPausedCancellationHost = (
+  hosts: RuntimeCoreFacadeHosts,
+  handle: RuntimeExecutionHandle
+): RuntimeCoreFinalizationHost => {
+  const liveness: RuntimeCoreFacadeHosts["liveness"] = {
+    ...hosts.liveness,
+    completeKernelRun: async (runId, status, eventHash) => {
+      // The rejection and final status runs may commit even if their replies are lost.
+      if (handle.getActiveRunId() === runId) {
+        handle.takeActiveRunId();
+      }
+      return await hosts.liveness.completeKernelRun(runId, status, eventHash);
+    },
+  };
+  const completeTrackedRun: RuntimeCoreFacadeHosts["status"]["completeTrackedRun"] =
+    async (...args) => await completeRuntimeCoreTrackedRun(liveness, ...args);
+  const status = { ...hosts.status, completeTrackedRun };
+  const progress = { ...hosts.turnProgress, completeTrackedRun };
+  const resume: RuntimeCoreFacadeHosts["toolResume"] = {
+    ...hosts.toolResume,
+    completeIterationRun: async (...args) =>
+      await completeIterationRun(progress, ...args),
+  };
+  return {
+    ...hosts.finalization,
+    finalizeRejectedPausedToolCancellation: async (...args) =>
+      await finalizeRejectedPausedToolCancellation(resume, ...args),
+    finalizeTurnStatus: async (...args) =>
+      await finalizeTurnStatus(status, ...args),
+  };
+};
+
 class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionController {
   private readonly dependencies: RuntimeCoreExecutionControllerDependencies;
 
@@ -246,33 +285,17 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
     }
 
     const cancellationTask = finalizeRuntimePausedCancellation(
-      this.hosts.finalization,
+      createPausedCancellationHost(this.hosts, handle),
       handle,
-      pauseContext,
-      async (
-        activeHandle,
-        resolution,
-        partial,
-        loopState,
-        enteredIterationLoop
-      ) => {
-        await completeRuntimeCoreExecution(
-          this.hosts,
-          activeHandle,
-          resolution,
-          partial,
-          loopState,
-          enteredIterationLoop
-        );
-      }
-    ).catch(async (error: unknown) => {
-      try {
+      pauseContext
+    )
+      .catch(async (error: unknown) => {
         await handleRuntimeCoreExecutionFailure(this.hosts, handle, error);
-      } finally {
+      })
+      .finally(() => {
         stopRuntimeCoreRunLeaseLoop(this.hosts.liveness, handle);
         handle.finish();
-      }
-    });
+      });
     handle.rememberPausedCancellation(cancellationTask);
     detachPromise(cancellationTask);
   }

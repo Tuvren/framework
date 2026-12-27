@@ -211,6 +211,88 @@ test.each(["fresh", "resumed", "outer timeout", "returned", "threw"])(
   }
 );
 
+test.each([
+  ["fresh", "cache hit"],
+  ["fresh", "fallback"],
+  ["resumed", "cache hit"],
+  ["resumed", "fallback"],
+] as const)(
+  "outer timeout fences late nested publication: %s %s",
+  async (scenario, response) => {
+    const gate = Promise.withResolvers<void>();
+    let nested: Promise<unknown> | undefined;
+    let released = false;
+    let calls = 0;
+    const { handle, snapshot } = await startToolTurn(scenario, () => ++calls, [
+      {
+        name: "outer",
+        timeout: 10,
+        aroundTool(_context, next) {
+          const pending = next();
+          nested = pending;
+          return pending;
+        },
+      },
+      {
+        name: "inner",
+        async aroundTool({ callId, emit, forward }, next) {
+          await gate.promise;
+          if (response === "fallback") {
+            try {
+              return await next();
+            } catch {
+              // Fall back to the cached value.
+            }
+          }
+          released = true;
+          const late = { name: "late", data: callId };
+          emit(late);
+          forward(
+            { ...late, type: "custom", timestamp: 0 },
+            { agent: "worker" }
+          );
+          const result = {
+            callId,
+            name: "work",
+            output: response,
+            type: "tool_result" as const,
+          };
+          return response === "fallback" ? { result } : result;
+        },
+        async beforeIteration() {
+          if (nested !== undefined) {
+            gate.resolve();
+            await Promise.allSettled([nested]);
+          }
+        },
+      },
+    ]);
+    try {
+      const events = await beforeRelease(collectEvents(handle.events()));
+      expect((await handle.awaitResult()).status).toBe("completed");
+      expect(released).toBe(true);
+      expect(calls).toBe(0);
+      const timeout = {
+        callId: "a",
+        isError: true,
+        output: { error: expect.stringContaining("timed out") },
+      };
+      expect(
+        events.filter(
+          ({ type }) =>
+            type === "tool.start" || type === "tool.result" || type === "custom"
+        )
+      ).toMatchObject([{ ...timeout, type: "tool.result" }]);
+      const { messages } = (await snapshot()).history;
+      expect(
+        extractToolMessages(messages).flatMap(({ parts }) => parts)
+      ).toMatchObject([timeout]);
+    } finally {
+      gate.resolve();
+    }
+  }
+);
+
 test.each(["fresh", "resumed", "parallel"])(
   "synchronous expiry in emit preserves admitted starts: %s",
   async (scenario) => {

@@ -16,7 +16,10 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { RuntimeRunner } from "@tuvren/core/runner";
+import type { RuntimeKernel } from "@tuvren/kernel-protocol";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import {
   createRunnerRegistry as createBaseRunnerRegistry,
@@ -188,8 +191,7 @@ describe("framework-runtime-core awaitResult", () => {
     expect(handle.status().phase).toBe("failed");
   });
 
-  test("settles paused cancellation when final status staging fails", async () => {
-    const { kernel, readBranchRuns } = createFakeKernelHarness();
+  const startPausedTurn = async (kernel: RuntimeKernel) => {
     const runner = {
       id: "fake",
       execute: fromSynchronousVariadicAwaited(() => ({
@@ -225,6 +227,55 @@ describe("framework-runtime-core awaitResult", () => {
     });
     await collectEvents(handle.events());
     expect(handle.status().phase).toBe("paused");
+    return {
+      branchId,
+      handle,
+      history: () => runtime.readBranchMessages({ branchId }),
+    };
+  };
+
+  test.each(["iterate", "finalize_turn_status"])(
+    "does not close a committed %s run again after losing its reply",
+    async (step) => {
+      const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+      const { handle, history } = await startPausedTurn(kernel);
+      const { complete } = kernel.run;
+      let committed: string | undefined;
+      const retries: string[] = [];
+      kernel.run.complete = async (id, status, hash) => {
+        if (id === committed) {
+          retries.push(status);
+        }
+        const reply = await complete(id, status, hash);
+        if (
+          status === "completed" &&
+          (await kernel.run.recover(id)).lastCompletedStepId === step
+        ) {
+          committed = id;
+          throw new Error("lost completion reply");
+        }
+        return reply;
+      };
+      const result = captureCancellation(handle.awaitResult());
+      handle.cancel();
+      expect(await settleWithin(result, 1000)).toMatchObject({
+        code: "execution_cancelled",
+      });
+      expect(handle.status().phase).toBe("failed");
+      expect(committed).toBeDefined();
+      expect(retries).toEqual([]);
+      expect((await history()).messages.at(-1)).toMatchObject({
+        role: "tool",
+        parts: [
+          { callId: "a", isError: true, output: { decisionType: "reject" } },
+        ],
+      });
+    }
+  );
+
+  test("settles paused cancellation when final status staging fails", async () => {
+    const { kernel, readBranchRuns } = createFakeKernelHarness();
+    const { handle, branchId } = await startPausedTurn(kernel);
     const { stage } = kernel.staging;
     kernel.staging.stage = async (...args) => {
       if (args[2] === "runtime_status_final") {

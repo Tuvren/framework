@@ -373,6 +373,7 @@ const startApprovalTurn = async (
     handle,
     middle,
     releaseMiddle: middleGate.resolve,
+    kernel: harness.kernel,
     root,
     failFinalizedHeadRead() {
       const { get } = harness.kernel.branch;
@@ -423,27 +424,27 @@ const capturePausedTurn = async (target: "root" | "child") => {
 
 describe("orchestration-runtime approval generations", () => {
   test.each([
-    ["middle first", "completed"],
-    ["cancellation first", "completed"],
-    ["middle first", "failed"],
-    ["cancellation first", "failed"],
+    ["middle first", "completed", []],
+    ["cancellation first", "completed", []],
+    ["middle first", "head read", []],
+    ["cancellation first", "head read", []],
+    ["middle first", "lost reply", ["completed"]],
+    ["cancellation first", "lost reply", ["completed"]],
+    ["middle first", "cleanup failure", ["failed"]],
+    ["cancellation first", "cleanup failure", ["failed"]],
   ] as const)(
     "closes both ancestor streams after paused grandchild cancellation: %s, finalization %s",
-    async (order, phase) => {
+    async (order, scenario, expectedCloses) => {
       const turn = await startApprovalTurn("grandchild");
-      const { handle, middle, root } = turn;
+      const { handle, kernel, middle, root } = turn;
+      const phase = scenario === "completed" ? "completed" : "failed";
       if (middle === undefined) {
         throw new Error("missing middle worker");
       }
+      const phases = () => [middle.status().phase, handle.status().phase];
       const ancestors = [root, middle].map((ancestor) => {
-        const stream = startEventCapture(ancestor.allEvents());
-        return {
-          events: stream.events,
-          closedAt: stream.done.then(() => [
-            middle.status().phase,
-            handle.status().phase,
-          ]),
-        };
+        const { events, done } = startEventCapture(ancestor.allEvents());
+        return { events, closedAt: done.then(phases) };
       });
       const middleSelf = collectEvents(middle.events());
       const paused = await collectEvents(handle.events());
@@ -458,8 +459,31 @@ describe("orchestration-runtime approval generations", () => {
         expect(middle.status().phase).toBe("completed");
       }
 
-      if (phase === "failed") {
+      const closes: string[] = [];
+      if (scenario === "head read") {
         turn.failFinalizedHeadRead();
+      } else if (scenario !== "completed") {
+        const { stage } = kernel.staging;
+        const { complete } = kernel.run;
+        kernel.staging.stage = async (...args) => {
+          if (args[2] === "runtime_status_final") {
+            kernel.staging.stage = stage;
+            kernel.run.complete = async (id, status, hash) => {
+              if (id !== args[0]) {
+                return await complete(id, status, hash);
+              }
+              closes.push(status);
+              if (scenario === "lost reply" && closes.length === 1) {
+                await complete(id, status, hash);
+              }
+              throw new Error("completion unavailable");
+            };
+            if (scenario === "cleanup failure") {
+              throw new Error("cannot stage");
+            }
+          }
+          return await stage(...args);
+        };
       }
       handle.cancel();
       if (order === "cancellation first") {
@@ -480,6 +504,7 @@ describe("orchestration-runtime approval generations", () => {
         });
       }
       expect(handle.status().phase).toBe(phase);
+      expect(closes).toEqual([...expectedCloses]);
       if (order === "cancellation first") {
         expect(middle.status().phase).toBe("running");
         turn.releaseMiddle();

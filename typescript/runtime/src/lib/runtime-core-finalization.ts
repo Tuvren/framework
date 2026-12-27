@@ -244,7 +244,7 @@ export const handleExecutionFailure = async (
   error: unknown,
   failActiveRunIfNeeded: (handle: RuntimeExecutionHandle) => Promise<void>
 ): Promise<void> => {
-  const finalizationFailure =
+  let finalizationFailure =
     error instanceof FinalizationFailureError ? error : undefined;
   const runtimeError = normalizeError(error);
   const rootError =
@@ -273,42 +273,29 @@ export const handleExecutionFailure = async (
     type: "fail",
   };
 
-  await failActiveRunIfNeeded(handle);
-
-  if (finalizationFailure !== undefined) {
-    projectFinalizationFailure(host, handle, loopState, finalizationFailure);
-    return;
-  }
-
-  if (await host.kernelTurnExists(handle.turnId)) {
-    try {
+  try {
+    await failActiveRunIfNeeded(handle);
+    if (
+      finalizationFailure === undefined &&
+      (await host.kernelTurnExists(handle.turnId))
+    ) {
       await host.finalizeTurnStatus(
         handle,
         failureResolution,
         false,
         loopState
       );
-    } catch (finalizeError: unknown) {
-      handle.replaceStatus({
-        activeAgent: loopState.activeConfig.name,
-        iterationCount: handle.status().iterationCount,
-        manifest: handle.status().manifest,
-        phase: "failed",
-      });
-      host.publishProjectedError(
-        handle,
-        failureResolution.error,
-        true,
-        loopState
-      );
-      host.publishProjectedError(
-        handle,
-        normalizeError(finalizeError),
-        false,
-        loopState
-      );
-      return;
     }
+  } catch (cleanupError: unknown) {
+    finalizationFailure ??= new FinalizationFailureError(
+      normalizeError(cleanupError),
+      effectiveError
+    );
+  }
+
+  if (finalizationFailure !== undefined) {
+    projectFinalizationFailure(host, handle, loopState, finalizationFailure);
+    return;
   }
 
   host.publishProjectedError(handle, effectiveError, true, loopState);
@@ -422,19 +409,12 @@ export const completeExecution = async (
  * Rebuilds the loop state from the pause context, marks the paused run as
  * `failed` (recording a `paused_run_cancelled` event), lets the host
  * finalize the rejected paused tool calls into a cancellation outcome, and
- * completes the execution with that outcome via `completeExecutionFn`.
+ * completes the execution with that outcome.
  */
 export const finalizePausedCancellation = async (
   host: RuntimeCoreFinalizationHost,
   handle: RuntimeExecutionHandle,
-  pauseContext: PauseContext,
-  completeExecutionFn: (
-    handle: RuntimeExecutionHandle,
-    resolution: RuntimeResolution,
-    partial: boolean,
-    loopState: LoopState,
-    enteredIterationLoop: boolean
-  ) => Promise<void>
+  pauseContext: PauseContext
 ): Promise<void> => {
   const loopState: LoopState = {
     activeConfig: pauseContext.activeConfig,
@@ -459,7 +439,8 @@ export const finalizePausedCancellation = async (
     pauseContext
   );
 
-  await completeExecutionFn(
+  await completeExecution(
+    host,
     handle,
     cancelledOutcome.resolution,
     cancelledOutcome.partial ?? false,
