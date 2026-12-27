@@ -33,6 +33,11 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "...",
+        "^production",
+        "{workspaceRoot}/rust/conformance-adapter/**/*"
+      ],
       "options": {
         "cwd": ".",
         "command": "cargo fmt --package tuvren-framework-rust-certification -- --check && cargo fmt --package tuvren-framework-rust-conformance-adapter -- --check && cargo clippy -p tuvren-framework-rust-certification --all-targets -- -D warnings && cargo clippy -p tuvren-framework-rust-conformance-adapter --all-targets -- -D warnings"

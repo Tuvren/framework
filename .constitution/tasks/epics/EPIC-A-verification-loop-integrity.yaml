@@ -179,7 +179,7 @@ tickets:
       evidence: "Given warm caches for both wrappers, when a formatting-only error like the one corrected in b5975d0 is introduced separately in rust/conformance-adapter and rust/kernel-conformance-adapter, then the inner loop fails and names the offending file even if affected selection skips the wrapper. When the corresponding wrapper lint is invoked separately, then it reruns and fails instead of replaying a pass. Reverting each edit restores both passes. Given an unrelated non-Rust edit, when the base resolves, then the Rust phase stays absent; when it cannot be resolved, then the defensive Rust check remains selected."
     flows: ["flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DQ#follow-up:6a49e101b2dc"
   - id: KRT-A007

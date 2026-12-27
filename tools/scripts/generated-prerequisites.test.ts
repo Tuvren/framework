@@ -17,6 +17,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -257,6 +258,80 @@ describe("source-only tools typecheck", () => {
       }
     });
   }
+});
+
+const rustPhases = async (changedFiles: readonly string[] | undefined) => {
+  const phases = await createCheckPhases({ base: "master", changedFiles });
+  return phases.filter((phase) =>
+    phase.steps.some((step) => step.command[0] === "cargo")
+  );
+};
+
+describe("conditional Rust workspace gate", () => {
+  for (const adapter of ["conformance-adapter", "kernel-conformance-adapter"]) {
+    const source = `rust/${adapter}/src/main.rs`;
+    test(`check reports formatting drift in ${source} before Clippy and tests`, async () => {
+      const phases = await rustPhases([source]);
+      expect(phases).toHaveLength(1);
+      const [phase] = phases;
+      expect(phase.concurrency).toBe(1);
+      expect(phase.steps.map((step) => step.command[1])).toEqual([
+        "fmt",
+        "clippy",
+        "test",
+      ]);
+      const [format] = phase.steps;
+      expect(format.command).toEqual([
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check",
+      ]);
+
+      const root = createScratchDirectory();
+      const file = path.join(root, source);
+      copyFileSync(
+        path.join(REPO_ROOT, "rust-toolchain.toml"),
+        path.join(root, "rust-toolchain.toml")
+      );
+      cpSync(path.join(REPO_ROOT, path.dirname(source)), path.dirname(file), {
+        recursive: true,
+      });
+      writeFileSync(
+        path.join(root, "Cargo.toml"),
+        `[workspace]
+[package]
+name = "format-probe"
+version = "0.1.0"
+edition = "2024"
+[[bin]]
+name = "adapter"
+path = "${source}"
+`
+      );
+      const check = async () =>
+        await runCommand(format.command, { captureOutput: true, cwd: root });
+      const clean = readFileSync(file, "utf-8");
+      writeFileSync(file, `${clean}\n`);
+      const failed = await check();
+      const output = failed.stdout + failed.stderr;
+      expect(failed.code, output).toBe(1);
+      expect(output).toContain("Diff in ");
+      expect(output).toContain(`${source}:`);
+      expect(readFileSync(file, "utf-8")).toBe(`${clean}\n`);
+      writeFileSync(file, clean);
+      const restored = await check();
+      expect(restored.code, restored.stdout + restored.stderr).toBe(0);
+    });
+  }
+
+  test("check skips non-Rust edits but keeps the full gate for an unresolved base", async () => {
+    expect(await rustPhases(["README.md"])).toEqual([]);
+    const fallback = await rustPhases(undefined);
+    expect(fallback).toHaveLength(1);
+    expect(fallback).toEqual(await rustPhases(["Cargo.toml"]));
+  });
 });
 
 describe("generated prerequisite phase", () => {

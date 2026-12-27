@@ -181,6 +181,10 @@ export const createCheckPhases = async (
       id: "Rust workspace gate (rust files changed)",
       steps: [
         {
+          command: ["cargo", "fmt", "--all", "--", "--check"],
+          id: "Rust workspace formatting (rust files changed)",
+        },
+        {
           command: [
             "cargo",
             "clippy",
