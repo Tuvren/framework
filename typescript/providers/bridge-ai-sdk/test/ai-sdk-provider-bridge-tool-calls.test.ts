@@ -757,6 +757,9 @@ describe("provider-bridge-ai-sdk tool-call normalization", () => {
             ],
             warnings: [],
           },
+          reasoningDeltaBindings: {
+            0: { key: "thoughtSignature", namespace: "google" },
+          },
         },
         type: "finish",
         usage: {

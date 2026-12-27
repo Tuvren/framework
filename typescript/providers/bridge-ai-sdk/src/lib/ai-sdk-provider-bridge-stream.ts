@@ -29,13 +29,13 @@ import type { ProviderToolClassLookup } from "./ai-sdk-provider-bridge-generate.
 import {
   bridgeError,
   buildProviderMetadata,
-  hasAnthropicRedactedReasoningMetadata,
   isPlainObject,
   isProviderOwnedToolPart,
   mergeProviderMetadataRecords,
   parseJsonInput,
   providerOwnedToolExecutionUnsupportedError,
   readReasoningStreamSignature,
+  readRedactedReasoningMetadata,
   requireToolState,
   sanitizeMetadataValue,
   sanitizeRecord,
@@ -62,6 +62,12 @@ export interface StreamMappingState {
   model: LanguageModelV3;
   /** Lookup for provider-native/mediated declared tool names; undefined = none declared. */
   providerToolClassLookup?: ProviderToolClassLookup;
+  /** Destination only for signatures; the value travels on the canonical delta. */
+  reasoningDeltaBindings: Record<
+    number,
+    { key: string; namespace: string; redacted?: string }
+  >;
+  reasoningDeltaCount: number;
   requestBody?: unknown;
   responseFormat?: StructuredOutputRequest;
   responseHeaders?: unknown;
@@ -124,6 +130,8 @@ export const createStreamMappingState = (input: {
   ...(input.providerToolClassLookup === undefined
     ? {}
     : { providerToolClassLookup: input.providerToolClassLookup }),
+  reasoningDeltaBindings: {},
+  reasoningDeltaCount: 0,
   requestBody:
     input.streamResult.request?.body === undefined
       ? undefined
@@ -293,16 +301,18 @@ const handleTextStreamPart = (
  * the redacted block's existence survives even though no text will stream.
  */
 const createReasoningStartChunks = (
-  part: Extract<LanguageModelV3StreamPart, { type: "reasoning-start" }>
-): ProviderStreamChunk[] =>
-  hasAnthropicRedactedReasoningMetadata(part.providerMetadata)
-    ? [
-        {
-          text: "",
-          type: "reasoning_delta",
-        },
-      ]
-    : [];
+  part: Extract<LanguageModelV3StreamPart, { type: "reasoning-start" }>,
+  state: StreamMappingState
+): ProviderStreamChunk[] => {
+  const metadata = readRedactedReasoningMetadata(part.providerMetadata);
+  if (metadata === undefined) {
+    return [];
+  }
+
+  state.reasoningDeltaBindings[state.reasoningDeltaCount] = metadata;
+  state.reasoningDeltaCount += 1;
+  return [{ text: "", type: "reasoning_delta" }];
+};
 
 /**
  * Maps a reasoning delta, attaching the provider's opaque reasoning
@@ -310,19 +320,19 @@ const createReasoningStartChunks = (
  * present so hosts can replay it on later turns.
  */
 const createReasoningDeltaChunk = (
-  part: Extract<LanguageModelV3StreamPart, { type: "reasoning-delta" }>
+  part: Extract<LanguageModelV3StreamPart, { type: "reasoning-delta" }>,
+  state: StreamMappingState
 ): Extract<ProviderStreamChunk, { type: "reasoning_delta" }> => {
-  const signature = readReasoningStreamSignature(part.providerMetadata);
+  const deltaIndex = state.reasoningDeltaCount;
+  state.reasoningDeltaCount += 1;
+  const metadata = readReasoningStreamSignature(part.providerMetadata);
+  if (metadata === undefined) {
+    return { text: part.delta, type: "reasoning_delta" };
+  }
 
-  return {
-    ...(signature === undefined
-      ? {}
-      : {
-          signature,
-        }),
-    text: part.delta,
-    type: "reasoning_delta",
-  };
+  const { key, namespace, signature } = metadata;
+  state.reasoningDeltaBindings[deltaIndex] = { key, namespace };
+  return { signature, text: part.delta, type: "reasoning_delta" };
 };
 
 /**
@@ -332,14 +342,15 @@ const createReasoningDeltaChunk = (
  * not a reasoning part.
  */
 const handleReasoningStreamPart = (
-  part: LanguageModelV3StreamPart
+  part: LanguageModelV3StreamPart,
+  state: StreamMappingState
 ): ProviderStreamChunk[] | undefined => {
   if (part.type === "reasoning-start") {
-    return createReasoningStartChunks(part);
+    return createReasoningStartChunks(part, state);
   }
 
   if (part.type === "reasoning-delta") {
-    return [createReasoningDeltaChunk(part)];
+    return [createReasoningDeltaChunk(part, state)];
   }
 
   if (part.type === "reasoning-end") {
@@ -919,7 +930,13 @@ const buildStreamFinishProviderMetadata = (
       streamPartMetadata: state.streamPartMetadata,
       warnings: state.streamWarnings,
     },
-    providerMetadata,
+    providerMetadata: {
+      ...providerMetadata,
+      reasoningDeltaBindings:
+        Object.keys(state.reasoningDeltaBindings).length === 0
+          ? undefined
+          : state.reasoningDeltaBindings,
+    },
   });
 
 /**
@@ -1030,7 +1047,7 @@ export const mapStreamPart = (
     return textChunks;
   }
 
-  const reasoningChunks = handleReasoningStreamPart(part);
+  const reasoningChunks = handleReasoningStreamPart(part, state);
 
   if (reasoningChunks !== undefined) {
     return reasoningChunks;

@@ -37,7 +37,13 @@ interface PendingToolCall {
 
 type AccumulatedPart =
   | { done: boolean; kind: "text"; text: string }
-  | { done: boolean; kind: "reasoning"; text: string; signature?: string }
+  | {
+      deltaIndex: number;
+      done: boolean;
+      kind: "reasoning";
+      text: string;
+      signature?: string;
+    }
   | {
       data?: unknown;
       delta: string;
@@ -50,50 +56,38 @@ type AccumulatedPart =
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** True when `providerMetadata.anthropic.redactedData` is present, marking a reasoning part as redacted. */
-const hasAnthropicRedactedData = (
-  providerMetadata: Record<string, unknown> | undefined
-): boolean => {
-  if (!isPlainObject(providerMetadata)) {
-    return false;
+/** A binding supplies the provider-specific destination, never the signature. */
+const reasoningMetadata = (
+  part: Extract<AccumulatedPart, { kind: "reasoning" }>,
+  binding: unknown
+): Record<string, unknown> | undefined => {
+  if (
+    isPlainObject(binding) &&
+    typeof binding.namespace === "string" &&
+    typeof binding.key === "string"
+  ) {
+    const value =
+      part.signature ?? (part.text.length === 0 ? binding.redacted : undefined);
+    if (typeof value === "string") {
+      return { [binding.namespace]: { [binding.key]: value } };
+    }
   }
-
-  const anthropicMetadata = providerMetadata.anthropic;
-
-  return (
-    isPlainObject(anthropicMetadata) &&
-    typeof anthropicMetadata.redactedData === "string"
-  );
+  return part.signature === undefined
+    ? undefined
+    : { signature: part.signature };
 };
 
-/**
- * Finalizes a reasoning part, pairing it with the next queued provider
- * metadata entry when the part has a signature or is empty (redacted
- * reasoning carries no text but does carry provider metadata). An
- * empty/unsigned/metadata-less reasoning part is dropped when `partial`, and
- * otherwise indicates a malformed provider stream.
- *
- * @throws {TuvrenProviderError} With code `react_runner_invalid_provider_stream`
- *   for a non-partial finalization of an empty reasoning part with no
- *   signature or provider metadata (redacted reasoning must carry metadata).
- */
 const finalizeReasoningPart = (
   part: Extract<AccumulatedPart, { kind: "reasoning" }>,
   partial: boolean,
-  pendingReasoningProviderMetadata: Record<string, unknown>[]
+  binding: unknown
 ):
   | Extract<TuvrenModelResponse["parts"][number], { type: "reasoning" }>
   | undefined => {
-  const providerMetadata =
-    part.signature !== undefined || part.text.length === 0
-      ? pendingReasoningProviderMetadata.shift()
-      : undefined;
+  const redacted = part.text.length === 0 && part.signature === undefined;
+  const providerMetadata = reasoningMetadata(part, binding);
 
-  if (
-    part.text.length === 0 &&
-    part.signature === undefined &&
-    providerMetadata === undefined
-  ) {
+  if (redacted && providerMetadata === undefined) {
     if (partial) {
       return undefined;
     }
@@ -107,14 +101,8 @@ const finalizeReasoningPart = (
   }
 
   return {
-    providerMetadata:
-      providerMetadata ??
-      (part.signature === undefined
-        ? undefined
-        : {
-            signature: part.signature,
-          }),
-    redacted: hasAnthropicRedactedData(providerMetadata),
+    providerMetadata,
+    redacted,
     text: part.text,
     type: "reasoning",
   };
@@ -269,7 +257,7 @@ const finalizeToolCallPart = (
 const finalizeAccumulatedPart = (input: {
   part: AccumulatedPart;
   partial: boolean;
-  pendingReasoningProviderMetadata: Record<string, unknown>[];
+  reasoningDeltaBindings?: Record<string, unknown>;
 }): TuvrenModelResponse["parts"][number] | undefined => {
   switch (input.part.kind) {
     case "text": {
@@ -282,7 +270,7 @@ const finalizeAccumulatedPart = (input: {
       return finalizeReasoningPart(
         input.part,
         input.partial,
-        input.pendingReasoningProviderMetadata
+        input.reasoningDeltaBindings?.[input.part.deltaIndex]
       );
     }
     case "structured": {
@@ -333,62 +321,6 @@ const mergeProviderMetadata = (
   }
 
   return merged;
-};
-
-/**
- * Extracts per-reasoning-block provider metadata from the AI SDK bridge's
- * `streamPartMetadata` array (an interop shim for providers bridged through
- * the Vercel AI SDK), keyed by the bridge's own reasoning block id and
- * merged across `reasoning-start`/`-delta`/`-end` entries, in first-seen
- * order. Returns an empty array when no bridge metadata is present.
- */
-const collectReasoningProviderMetadata = (
-  providerMetadata: Record<string, unknown> | undefined
-): Record<string, unknown>[] => {
-  const aiSdkBridge = isPlainObject(providerMetadata?.aiSdkBridge)
-    ? providerMetadata.aiSdkBridge
-    : undefined;
-  const streamPartMetadata = Array.isArray(aiSdkBridge?.streamPartMetadata)
-    ? aiSdkBridge.streamPartMetadata
-    : [];
-  const reasoningMetadataById = new Map<string, Record<string, unknown>>();
-  const reasoningMetadataInOrder: Record<string, unknown>[] = [];
-
-  for (const entry of streamPartMetadata) {
-    if (
-      !isPlainObject(entry) ||
-      (entry.type !== "reasoning-start" &&
-        entry.type !== "reasoning-delta" &&
-        entry.type !== "reasoning-end") ||
-      typeof entry.id !== "string"
-    ) {
-      continue;
-    }
-
-    const entryProviderMetadata = isPlainObject(entry.providerMetadata)
-      ? entry.providerMetadata
-      : undefined;
-
-    if (entryProviderMetadata === undefined) {
-      continue;
-    }
-
-    let reasoningMetadata = reasoningMetadataById.get(entry.id);
-
-    if (reasoningMetadata === undefined) {
-      reasoningMetadata = {};
-      reasoningMetadataById.set(entry.id, reasoningMetadata);
-      reasoningMetadataInOrder.push(reasoningMetadata);
-    }
-
-    for (const [providerName, providerValue] of Object.entries(
-      entryProviderMetadata
-    )) {
-      reasoningMetadata[providerName] = cloneValue(providerValue);
-    }
-  }
-
-  return reasoningMetadataInOrder;
 };
 
 /**
@@ -460,6 +392,7 @@ export class StreamAccumulator {
   private finishChunk:
     | Extract<ProviderStreamChunk, { type: "finish" }>
     | undefined;
+  private reasoningDeltaCount = 0;
   private messageDonePublished = false;
   private readonly messageId: string;
   private readonly now: () => EpochMs;
@@ -630,9 +563,9 @@ export class StreamAccumulator {
   }): TuvrenModelResponse {
     const parts: TuvrenModelResponse["parts"] = [];
     const partial = options?.partial === true;
-    const pendingReasoningProviderMetadata = collectReasoningProviderMetadata(
-      this.finishChunk?.providerMetadata
-    );
+    const providerMetadata = cloneValue(this.finishChunk?.providerMetadata);
+    const bindings = providerMetadata?.reasoningDeltaBindings;
+    delete providerMetadata?.reasoningDeltaBindings;
 
     if (!partial) {
       this.assertCompletedProviderParts();
@@ -642,7 +575,7 @@ export class StreamAccumulator {
       const finalizedPart = finalizeAccumulatedPart({
         part,
         partial,
-        pendingReasoningProviderMetadata,
+        reasoningDeltaBindings: isPlainObject(bindings) ? bindings : undefined,
       });
 
       if (finalizedPart !== undefined) {
@@ -661,7 +594,7 @@ export class StreamAccumulator {
       ...(this._providerToolResults.length > 0
         ? { providerToolResults: [...this._providerToolResults] }
         : {}),
-      providerMetadata: cloneValue(this.finishChunk?.providerMetadata),
+      providerMetadata,
       usage: cloneValue(this.finishChunk?.usage),
     };
   }
@@ -769,13 +702,19 @@ export class StreamAccumulator {
   private appendReasoning(delta: string, signature?: string): void {
     const lastPart = this.parts.at(-1);
 
+    const deltaIndex = this.reasoningDeltaCount;
+    this.reasoningDeltaCount += 1;
     if (lastPart?.kind === "reasoning" && !lastPart.done) {
       lastPart.text += delta;
-      lastPart.signature = signature ?? lastPart.signature;
+      if (signature !== undefined) {
+        lastPart.deltaIndex = deltaIndex;
+        lastPart.signature = signature;
+      }
       return;
     }
 
     this.parts.push({
+      deltaIndex,
       done: false,
       kind: "reasoning",
       signature,

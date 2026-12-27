@@ -27,6 +27,8 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type { LanguageModelV3CallOptions } from "@ai-sdk/provider";
+
 import { createAiSdkProviderBridge } from "../src/index.ts";
 import {
   createGenerateResult,
@@ -149,6 +151,57 @@ describe("provider-bridge-ai-sdk secret screening (KRT-BK004)", () => {
     );
     expect(serialized).not.toContain(JWT_SHAPED_SECRET);
     expect(serialized).toContain("[redacted]");
+  });
+
+  test("control: replays a long generated reasoning signature into a fresh provider request", async () => {
+    const signature = "A".repeat(200);
+    const source = createAiSdkProviderBridge({
+      model: createMockModel({
+        doGenerate() {
+          return createGenerateResult({
+            content: [
+              {
+                providerMetadata: { anthropic: { signature } },
+                text: "Thinking",
+                type: "reasoning",
+              },
+            ],
+          });
+        },
+      }),
+    });
+    const response = await source.generate({
+      messages: [{ parts: [{ text: "Think", type: "text" }], role: "user" }],
+    });
+    const [reasoning] = response.parts;
+    if (reasoning?.type !== "reasoning") {
+      throw new Error("expected generated reasoning");
+    }
+    const requests: LanguageModelV3CallOptions[] = [];
+    const replay = createAiSdkProviderBridge({
+      model: createMockModel({
+        doGenerate(options) {
+          requests.push(options);
+          return createGenerateResult();
+        },
+      }),
+    });
+    await replay.generate({
+      messages: [
+        { parts: [reasoning], role: "assistant" },
+        { parts: [{ text: "Continue", type: "text" }], role: "user" },
+      ],
+    });
+    expect(requests[0]?.prompt[0]).toEqual({
+      content: [
+        {
+          providerOptions: { anthropic: { signature } },
+          text: "Thinking",
+          type: "reasoning",
+        },
+      ],
+      role: "assistant",
+    });
   });
 
   test("leaves providerMetadata (reasoning signatures) completely untouched", async () => {

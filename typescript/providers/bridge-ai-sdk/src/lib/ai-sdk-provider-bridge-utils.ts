@@ -758,56 +758,36 @@ export const mergeProviderMetadataRecords = (
  */
 export const readReasoningStreamSignature = (
   providerMetadata: Record<string, unknown> | undefined
-): string | undefined => {
+): { key: string; namespace: string; signature: string } | undefined => {
   const sanitized = sanitizeRecord(providerMetadata);
 
   if (sanitized === undefined) {
     return undefined;
   }
 
-  const anthropicMetadata = sanitized.anthropic;
-  const googleMetadata = sanitized.google;
-  const vertexMetadata = sanitized.vertex;
-
-  if (
-    isPlainObject(anthropicMetadata) &&
-    typeof anthropicMetadata.signature === "string"
-  ) {
-    return anthropicMetadata.signature;
+  for (const namespace of ["anthropic", "google", "vertex"]) {
+    const key = namespace === "anthropic" ? "signature" : "thoughtSignature";
+    const metadata = sanitized[namespace];
+    const signature = isPlainObject(metadata) ? metadata[key] : undefined;
+    if (typeof signature === "string") {
+      return { key, namespace, signature };
+    }
   }
-
-  if (
-    isPlainObject(googleMetadata) &&
-    typeof googleMetadata.thoughtSignature === "string"
-  ) {
-    return googleMetadata.thoughtSignature;
-  }
-
-  return isPlainObject(vertexMetadata) &&
-    typeof vertexMetadata.thoughtSignature === "string"
-    ? vertexMetadata.thoughtSignature
-    : undefined;
+  return undefined;
 };
 
-/**
- * True when provider metadata carries Anthropic redacted-reasoning content
- * (`anthropic.redactedData`), which streams no visible text.
- */
-export const hasAnthropicRedactedReasoningMetadata = (
+/** Keep only the opaque payload for a redacted reasoning block. */
+export const readRedactedReasoningMetadata = (
   providerMetadata: Record<string, unknown> | undefined
-): boolean => {
-  const sanitized = sanitizeRecord(providerMetadata);
-
-  if (sanitized === undefined) {
-    return false;
-  }
-
-  const anthropicMetadata = sanitized.anthropic;
-
-  return (
-    isPlainObject(anthropicMetadata) &&
-    typeof anthropicMetadata.redactedData === "string"
-  );
+): { key: string; namespace: string; redacted: string } | undefined => {
+  const anthropic = providerMetadata?.anthropic;
+  return isPlainObject(anthropic) && typeof anthropic.redactedData === "string"
+    ? {
+        key: "redactedData",
+        namespace: "anthropic",
+        redacted: anthropic.redactedData,
+      }
+    : undefined;
 };
 
 /** Shallow-clones a headers record so callers cannot mutate bridge defaults. */

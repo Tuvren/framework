@@ -16,7 +16,12 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { ProviderV3 } from "@ai-sdk/provider";
+import type {
+  LanguageModelV3CallOptions,
+  ProviderV3,
+  SharedV3ProviderOptions,
+} from "@ai-sdk/provider";
+import type { ProviderStreamChunk, TuvrenProvider } from "@tuvren/provider-api";
 import { createReActRunner } from "@tuvren/runner-react";
 import {
   createRunnerRegistry,
@@ -364,6 +369,192 @@ describe("provider-bridge-ai-sdk runtime", () => {
       role: "assistant",
     });
     expect(committedMessages).toContainEqual(expectedMessage);
+  });
+
+  test("replays signed reasoning around a redacted block from durable history, not screened diagnostics", async () => {
+    const longSignature = "A".repeat(200);
+    const credential = "authorization: Bearer synthetic-credential";
+    const redactedData = "redacted-stream";
+    const bridge = createAiSdkProviderBridge({
+      model: createMockModel({
+        doStream() {
+          return {
+            stream: streamFromParts([
+              { id: "first", type: "reasoning-start" },
+              { delta: "First ", id: "first", type: "reasoning-delta" },
+              {
+                delta: "thought",
+                id: "first",
+                providerMetadata: {
+                  anthropic: {
+                    note: "diagnostic-only",
+                    signature: longSignature,
+                  },
+                  trace: { header: credential },
+                },
+                type: "reasoning-delta",
+              },
+              { id: "first", type: "reasoning-end" },
+              {
+                id: "hidden",
+                providerMetadata: {
+                  anthropic: { note: "diagnostic-only", redactedData },
+                },
+                type: "reasoning-start",
+              },
+              { id: "hidden", type: "reasoning-end" },
+              { id: "last", type: "reasoning-start" },
+              {
+                delta: "Last ",
+                id: "last",
+                providerMetadata: { google: { thoughtSignature: "sig-last" } },
+                type: "reasoning-delta",
+              },
+              { delta: "thought", id: "last", type: "reasoning-delta" },
+              { id: "last", type: "reasoning-end" },
+              {
+                finishReason: { raw: "stop", unified: "stop" },
+                type: "finish",
+                usage: createUsage(4, 3),
+              },
+            ]),
+          };
+        },
+      }),
+    });
+    const chunks: ProviderStreamChunk[] = [];
+    const recordingProvider: TuvrenProvider = {
+      generate: async (prompt) => await bridge.generate(prompt),
+      id: bridge.id,
+      async *stream(prompt) {
+        for await (const chunk of bridge.stream(prompt)) {
+          chunks.push(structuredClone(chunk));
+          yield chunk;
+        }
+      },
+    };
+    const harness = createFakeKernelHarness();
+    const createRuntime = () =>
+      createTuvrenRuntimeCore({
+        defaultRunnerId: "react",
+        kernel: harness.kernel,
+        runnerRegistry: createRunnerRegistry([createReActRunner()]),
+      });
+    const runtime = createRuntime();
+    const { branchId, threadId } = await runtime.createThread({});
+    const first = runtime.executeTurn({
+      branchId,
+      config: { model: recordingProvider, name: "primary" },
+      signal: { parts: [{ text: "Think", type: "text" }] },
+      threadId,
+    });
+    const firstResult = await first.awaitResult();
+    expect(firstResult.status).toBe("completed");
+    const deltas = chunks.filter((chunk) => chunk.type === "reasoning_delta");
+    expect(deltas).toEqual([
+      { text: "First ", type: "reasoning_delta" },
+      { signature: longSignature, text: "thought", type: "reasoning_delta" },
+      { text: "", type: "reasoning_delta" },
+      { signature: "sig-last", text: "Last ", type: "reasoning_delta" },
+      { text: "thought", type: "reasoning_delta" },
+    ]);
+    const finish = chunks.find((chunk) => chunk.type === "finish");
+    const diagnostics = finish?.providerMetadata?.aiSdkBridge;
+    expect(diagnostics).toMatchObject({
+      streamPartMetadata: [
+        {
+          id: "first",
+          providerMetadata: {
+            anthropic: { note: "diagnostic-only", signature: "[redacted]" },
+            trace: { header: "[redacted]" },
+          },
+        },
+        { id: "hidden" },
+        { id: "last" },
+      ],
+    });
+    expect(JSON.stringify(finish)).not.toContain(longSignature);
+    expect(JSON.stringify(chunks)).not.toContain("synthetic-credential");
+    const { messages } = await runtime.readBranchMessages({ branchId });
+    expect(JSON.stringify(messages)).not.toContain("synthetic-credential");
+    const assistant = messages.find(
+      (message) => "role" in message && message.role === "assistant"
+    );
+    if (assistant === undefined || !("parts" in assistant)) {
+      throw new Error("expected committed assistant reasoning");
+    }
+
+    const requests: LanguageModelV3CallOptions[] = [];
+    const replay = createAiSdkProviderBridge({
+      model: createMockModel({
+        doStream(options) {
+          requests.push(options);
+          return {
+            stream: streamFromParts([
+              { id: "answer", type: "text-start" },
+              { delta: "Done", id: "answer", type: "text-delta" },
+              { id: "answer", type: "text-end" },
+              {
+                finishReason: { raw: "stop", unified: "stop" },
+                type: "finish",
+                usage: createUsage(3, 1),
+              },
+            ]),
+          };
+        },
+      }),
+    });
+    const second = createRuntime().executeTurn({
+      branchId,
+      config: { model: replay, name: "primary" },
+      signal: { parts: [{ text: "Continue", type: "text" }] },
+      threadId,
+    });
+    const secondResult = await second.awaitResult();
+    expect(secondResult.status).toBe("completed");
+    expect(requests).toHaveLength(1);
+    const replayed = requests[0]?.prompt.find(
+      (message) => message.role === "assistant"
+    );
+    expect(JSON.stringify(requests)).not.toContain("synthetic-credential");
+    expect(JSON.stringify(requests)).not.toContain("diagnostic-only");
+    const signature = deltas[1]?.signature;
+    const thoughtSignature = deltas[3]?.signature;
+    if (signature === undefined || thoughtSignature === undefined) {
+      throw new Error("missing canonical reasoning signatures");
+    }
+    const blocks: {
+      metadata: SharedV3ProviderOptions;
+      redacted: boolean;
+      text: string;
+    }[] = [
+      {
+        metadata: { anthropic: { signature } },
+        redacted: false,
+        text: "First thought",
+      },
+      { metadata: { anthropic: { redactedData } }, redacted: true, text: "" },
+      {
+        metadata: { google: { thoughtSignature } },
+        redacted: false,
+        text: "Last thought",
+      },
+    ];
+    expect([...assistant.parts]).toEqual(
+      blocks.map(({ metadata, redacted, text }) => ({
+        providerMetadata: metadata,
+        redacted,
+        text,
+        type: "reasoning",
+      }))
+    );
+    expect(replayed?.content).toEqual(
+      blocks.map(({ metadata, text }) => ({
+        providerOptions: metadata,
+        text,
+        type: "reasoning",
+      }))
+    );
   });
 
   test("preserves streamed Anthropic redacted thinking on canonical assistant history", async () => {

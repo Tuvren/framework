@@ -157,7 +157,7 @@ tickets:
       evidence: "Drive a public streamed ReAct turn through createAiSdkProviderBridge with two distinguishable signed reasoning blocks, one carrying the existing synthetic long opaque marker. Compare each canonical delta with its persisted assistant part and the following provider request rebuilt from durable messages alone: signatures remain exact and on the correct blocks even when diagnostic copies are screened. Verify an empty redacted block remains redacted without displacing either signature. Bridge diagnostics mask the long marker and synthetic credential, and neither the credential nor unrelated diagnostic data becomes continuity. The long-value generate control still round-trips."
     flows: ["flow-react-runner-turn-execution", "flow-two-funnel-routing"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-D007
     title: "Require a completed client call before deferring structured output"
     type: Chore
