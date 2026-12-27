@@ -31,54 +31,33 @@
  * and specifier. When no such import exists it passes with exit 0, and it runs
  * inside `bun run check` (inner-loop authority gate) and `bun run verify`.
  *
- * Scoping (ADR-0059-aware):
- *  - `@tuvren/kernel-grpc-client` is an allowed leaf: it is neither
- *    `@tuvren/kernel-runtime` nor a subpath of it, so the prefix rule below
- *    passes it through by construction.
- *  - `@tuvren/sdk/advanced` is an allowed curated subpath: it is not in the
- *    forbidden set, so it passes through as well.
- *
- * Detection: specifiers are extracted from a real TypeScript parse (the compiler
- * AST), not a line/regex heuristic. Only genuine module-specifier positions are
- * inspected — static `import`/`export ... from`, side-effect `import "x"`,
- * `import x = require("x")`, import types, and `import("x")`/`require("x")` calls —
- * so a package name that merely appears inside a string literal (e.g. a
- * `runtimeVersion: "@tuvren/runtime@0.0.0"` transcript payload or an
- * `import ... from "@tuvren/runtime"` example rendered as demo text) or inside a
- * comment is never mistaken for an import, and a real import can never be hidden
- * from the gate by an adjacent string/comment or by line-wrapping. Both
- * quoted-string and no-substitution-template (`` `@tuvren/kernel-runtime` ``)
- * specifiers are covered. The gate is deliberately narrowed to
- * `typescript/host/**`; documentation code examples are out of scope for this
- * epic (KRT-BJ003 STOP condition), with the known drift in
- * `spec/host/client-endpoint-integration.md` recorded as a follow-up in the epic
- * file rather than enforced here.
+ * Resolve literal specifiers at the host's direct module boundary, without
+ * chasing re-exports. Computed specifiers and documentation are out of scope.
  */
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 import {
   SyntaxKind,
   isAssertionExpression,
   isCallExpression,
-  isExportDeclaration,
-  isExternalModuleReference,
+  isElementAccessExpression,
   isIdentifier,
-  isImportDeclaration,
-  isImportEqualsDeclaration,
   isImportTypeNode,
   isLiteralTypeNode,
+  isMetaProperty,
   isNonNullExpression,
   isParenthesizedExpression,
   isParenthesizedTypeNode,
+  isPropertyAccessExpression,
   isSatisfiesExpression,
   isStringLiteralLikeNode,
 } from "typescript/ast";
-import type { Node, StringLiteralLikeNode } from "typescript/ast";
+import type { Node, SourceFile, StringLiteralLikeNode } from "typescript/ast";
 import { API, ModuleKind, ModuleResolutionKind } from "typescript/async";
-import type { ModuleResolver } from "typescript/async";
+import type { ModuleResolver, RawCompilerOptions } from "typescript/async";
 
 import { loadNxProjectFiles } from "./lib/nx-projects.js";
 
@@ -91,6 +70,7 @@ interface FoundSpecifier {
   column: number;
   line: number;
   specifier: string;
+  target: string | undefined;
 }
 
 interface HostBoundaryViolation extends FoundSpecifier {
@@ -101,11 +81,6 @@ interface HostBoundaryViolation extends FoundSpecifier {
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const HOST_ROOT = path.resolve(REPO_ROOT, "typescript/host");
 
-// Engine-tier specifiers a host must never import directly (ADR-0057 §3,
-// ADR-0059 §3). A specifier violates the boundary when it equals one of these
-// exactly or is a subpath of it (`<pkg>/...`). The prefix form is what keeps
-// the allowed `@tuvren/kernel-grpc-client` leaf from colliding with the
-// forbidden `@tuvren/kernel-runtime` engine package.
 const FORBIDDEN_SPECIFIERS: readonly string[] = [
   "@tuvren/runtime",
   "@tuvren/kernel-protocol",
@@ -202,73 +177,97 @@ const engineInventory = () => {
   return { byPackage, byRoot };
 };
 
-const forbiddenOwner = async (
+const forbiddenOwner = (
   inventory: ReturnType<typeof engineInventory>,
-  resolver: ModuleResolver,
-  file: string,
-  specifier: string
-): Promise<EngineProject | undefined> => {
+  { specifier, target }: FoundSpecifier
+): EngineProject | undefined => {
+  if (target !== undefined) {
+    let current = existsSync(target) ? realpathSync(target) : target;
+    while (current !== path.dirname(current)) {
+      if (inventory.byRoot.has(current)) {
+        return inventory.byRoot.get(current);
+      }
+      current = path.dirname(current);
+    }
+  }
   for (const [name, project] of inventory.byPackage) {
     if (specifier === name || specifier.startsWith(`${name}/`)) {
       return project;
     }
   }
-  if (!(
-    specifier.startsWith("./") ||
-    specifier.startsWith("../") ||
-    path.isAbsolute(specifier)
-  )) {
-    return undefined;
-  }
-  const directory = path.dirname(file);
-  const { resolvedModule } = await resolver.resolveModuleName(
-    specifier,
-    directory
-  );
-  const target =
-    resolvedModule?.resolvedFileName ?? path.resolve(directory, specifier);
-  let current = existsSync(target) ? realpathSync(target) : target;
-  while (current !== path.dirname(current)) {
-    if (inventory.byRoot.has(current)) {
-      return inventory.byRoot.get(current);
+  return undefined;
+};
+
+const hostConfig = (file: string): string | undefined => {
+  let directory = path.dirname(file);
+  while (directory !== path.dirname(REPO_ROOT)) {
+    for (const name of [
+      "tsconfig.typecheck.json",
+      "tsconfig.lib.json",
+      "tsconfig.json",
+      "tsconfig.base.json",
+    ]) {
+      const config = path.join(directory, name);
+      if (existsSync(config)) {
+        return config;
+      }
     }
-    current = path.dirname(current);
+    directory = path.dirname(directory);
   }
   return undefined;
+};
+
+const compilerOptions = async (
+  api: API,
+  config: string | undefined
+): Promise<RawCompilerOptions> => {
+  if (config === undefined) {
+    return {
+      module: ModuleKind.ESNext,
+      moduleResolution: ModuleResolutionKind.Bundler,
+    };
+  }
+  const parsed = await api.parseConfigFile(config);
+  if (parsed.errors.length) {
+    throw new Error(
+      `host import boundary gate: invalid ${config}: ${JSON.stringify(parsed.errors)}`
+    );
+  }
+  return parsed.options;
 };
 
 const isScannable = (fileName: string): boolean =>
   SCANNABLE_EXTENSIONS.some((extension) => fileName.endsWith(extension));
 
-// Resolve the module specifier a node imports, or `undefined` if the node is
-// not an import position (or its specifier is not statically known — e.g. a
-// `${...}` template, which cannot be a compile-time module specifier).
-const moduleSpecifierOf = (node: Node): StringLiteralLikeNode | undefined => {
-  if (isImportTypeNode(node)) {
-    return staticSpecifier(node.argument);
+const isModuleCall = (expression: Node): boolean => {
+  const callee = unwrap(expression);
+  if (callee.kind === SyntaxKind.ImportKeyword) {
+    return true;
   }
-  // Static `import ... from "x"`, `export ... from "x"`, and side-effect
-  // `import "x"`. `export { x }` with no `from` has no moduleSpecifier.
-  if (isImportDeclaration(node) || isExportDeclaration(node)) {
-    return staticSpecifier(node.moduleSpecifier);
+  if (isIdentifier(callee)) {
+    return callee.text === "require";
   }
-  // `import x = require("x")`
+  if (!(
+    isPropertyAccessExpression(callee) || isElementAccessExpression(callee)
+  )) {
+    return false;
+  }
+  const method = isPropertyAccessExpression(callee)
+    ? callee.name.text
+    : staticSpecifier(callee.argumentExpression)?.text;
+  const receiver = unwrap(callee.expression);
   if (
-    isImportEqualsDeclaration(node) &&
-    isExternalModuleReference(node.moduleReference)
+    isMetaProperty(receiver) &&
+    receiver.keywordToken === SyntaxKind.ImportKeyword &&
+    receiver.name.text === "meta"
   ) {
-    return staticSpecifier(node.moduleReference.expression);
+    return method === "require" || method === "resolve";
   }
-  // Dynamic `import("x")` and `require("x")`.
-  if (isCallExpression(node)) {
-    const callee = unwrap(node.expression);
-    const isImportCall = callee.kind === SyntaxKind.ImportKeyword;
-    const isRequireCall = isIdentifier(callee) && callee.text === "require";
-    if (isImportCall || isRequireCall) {
-      return staticSpecifier(node.arguments[0]);
-    }
-  }
-  return undefined;
+  return (
+    method === "resolve" &&
+    isIdentifier(receiver) &&
+    receiver.text === "require"
+  );
 };
 
 const findScannableFiles = async (directory: string): Promise<string[]> => {
@@ -297,32 +296,83 @@ const findScannableFiles = async (directory: string): Promise<string[]> => {
   return paths.toSorted();
 };
 
-const extractImports = async (
-  api: API,
-  content: string,
-  fileName: string
-): Promise<FoundSpecifier[]> => {
-  await using file = await api.createSourceFile(fileName, content);
-  const { sourceFile } = file;
-  const results: FoundSpecifier[] = [];
-
+const moduleSpecifiers = (sourceFile: SourceFile): Map<number, string> => {
+  const specifiers = new Map<number, string>();
+  const collect = (node: Node | undefined): void => {
+    const literal = staticSpecifier(node);
+    if (literal) {
+      specifiers.set(literal.getStart(sourceFile), literal.text);
+    }
+  };
+  for (const node of [
+    ...sourceFile.imports,
+    ...sourceFile.moduleAugmentations,
+  ]) {
+    collect(node);
+  }
   const visit = (node: Node): void => {
-    const specifier = moduleSpecifierOf(node);
-    if (specifier !== undefined) {
-      const { line, character } = sourceFile.getLineAndCharacterOfPosition(
-        specifier.getStart(sourceFile)
-      );
-      results.push({
-        column: character + 1,
-        line: line + 1,
-        specifier: specifier.text,
-      });
+    if (isImportTypeNode(node)) {
+      collect(node.argument);
+    } else if (isCallExpression(node) && isModuleCall(node.expression)) {
+      collect(node.arguments[0]);
     }
     node.forEachChild(visit);
   };
-
   visit(sourceFile);
-  return results;
+  return specifiers;
+};
+
+const resolveImports = async (
+  api: API,
+  options: RawCompilerOptions,
+  resolver: ModuleResolver,
+  fileName: string
+): Promise<FoundSpecifier[]> => {
+  await using file = await api.createSourceFileFromFile(fileName);
+  const { sourceFile } = file;
+  const directory = path.dirname(fileName);
+  const results: FoundSpecifier[] = [];
+  const add = (
+    position: number,
+    specifier: string,
+    target: string | undefined
+  ): void => {
+    const { line, character } =
+      sourceFile.getLineAndCharacterOfPosition(position);
+    results.push({ column: character + 1, line: line + 1, specifier, target });
+  };
+  for (const reference of sourceFile.referencedFiles) {
+    add(
+      reference.pos - 1,
+      reference.fileName,
+      path.resolve(directory, reference.fileName)
+    );
+  }
+  if (sourceFile.typeReferenceDirectives.length) {
+    await using program = await api.createProgram([fileName], options);
+    await forEachSequential(
+      sourceFile.typeReferenceDirectives,
+      async (reference) => {
+        const resolved =
+          await program.getResolvedTypeReferenceDirectiveFromTypeReferenceDirective(
+            reference,
+            fileName
+          );
+        add(reference.pos - 1, reference.fileName, resolved?.resolvedFileName);
+      }
+    );
+  }
+  await forEachSequential(
+    moduleSpecifiers(sourceFile),
+    async ([position, specifier]) => {
+      const { resolvedModule } = await resolver.resolveModuleName(
+        specifier,
+        directory
+      );
+      add(position, specifier, resolvedModule?.resolvedFileName);
+    }
+  );
+  return results.toSorted((a, b) => a.line - b.line || a.column - b.column);
 };
 
 const main = async (): Promise<void> => {
@@ -346,29 +396,24 @@ const main = async (): Promise<void> => {
 
   const inventory = engineInventory();
   await using api = new API();
-  await using resolver = await api.createModuleResolver({
-    module: ModuleKind.ESNext,
-    moduleResolution: ModuleResolutionKind.Bundler,
-  });
   const violations: HostBoundaryViolation[] = [];
-
-  await forEachSequential(files, async (filePath) => {
-    const content = await readFile(filePath, "utf-8");
-    const relativePath = path.relative(REPO_ROOT, filePath);
-
-    const imports = await extractImports(api, content, filePath);
-    await forEachSequential(imports, async (found) => {
-      const owner = await forbiddenOwner(
-        inventory,
-        resolver,
-        filePath,
-        found.specifier
-      );
-      if (owner) {
-        violations.push({ ...found, owner, relativePath });
-      }
-    });
-  });
+  await forEachSequential(
+    Map.groupBy(files, hostConfig),
+    async ([config, sources]) => {
+      const options = await compilerOptions(api, config);
+      await using resolver = await api.createModuleResolver(options);
+      await forEachSequential(sources, async (filePath) => {
+        const relativePath = path.relative(REPO_ROOT, filePath);
+        const imports = await resolveImports(api, options, resolver, filePath);
+        for (const found of imports) {
+          const owner = forbiddenOwner(inventory, found);
+          if (owner) {
+            violations.push({ ...found, owner, relativePath });
+          }
+        }
+      });
+    }
+  );
 
   if (violations.length > 0) {
     console.error(

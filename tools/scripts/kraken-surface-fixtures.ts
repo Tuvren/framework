@@ -15,6 +15,16 @@ export const allowedSurface = `
   export { KrakenFactory as createPublic } from "./internal";
   export const { KrakenKey: clean } = value;
   namespace Private { export const KrakenHidden = 1; }
+  export namespace Public {
+    class KrakenOpen {}
+    namespace Private { export const KrakenNested = 1; }
+    export namespace Nested { const KrakenLocal = 1; export class Clean {} }
+  }
+  export namespace Public.Deep { class KrakenDeep {} }
+  namespace KrakenLocal { export class Visible {} }
+  export { KrakenLocal as PublicLocal };
+  export declare namespace Ambient { class Clean {} }
+  export declare namespace Selective { class KrakenLocal {} export { KrakenLocal as Clean }; }
 `;
 
 const prohibitedExports = [
@@ -56,6 +66,33 @@ const prohibitedExports = [
     source: "export const { nested: [, KrakenValue] } = value;",
     problem: "KrakenValue",
     column: 29,
+  },
+  {
+    source: "export namespace Public { export class KrakenOpen {} }",
+    problem: "KrakenOpen",
+    column: 42,
+  },
+  {
+    source:
+      "export namespace Public { export namespace Nested { export const KrakenNested = 1; } }",
+    problem: "KrakenNested",
+    column: 68,
+  },
+  {
+    source: "export namespace Public.Deep { export class KrakenDeep {} }",
+    problem: "KrakenDeep",
+    column: 47,
+  },
+  {
+    source:
+      "namespace Local { export class KrakenMember {} } export { Local as Clean };",
+    problem: "KrakenMember",
+    column: 34,
+  },
+  {
+    source: "export declare namespace Ambient { class KrakenImplicit {} }",
+    problem: "KrakenImplicit",
+    column: 44,
   },
 ];
 

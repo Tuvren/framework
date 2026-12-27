@@ -21,6 +21,7 @@ import process from "node:process";
 import {
   isClassDeclaration,
   isEnumDeclaration,
+  isExportAssignment,
   isExportDeclaration,
   isFunctionDeclaration,
   isIdentifier,
@@ -164,7 +165,30 @@ const bindingNames = (binding: BindingName): ModuleExportName[] => {
   );
 };
 
-const declaredNames = (statement: Statement): ModuleExportName[] => {
+const exportedLocals = (statements: readonly Statement[]): Set<string> => {
+  const locals = new Set<string>();
+  for (const statement of statements) {
+    if (isExportAssignment(statement) && isIdentifier(statement.expression)) {
+      locals.add(statement.expression.text);
+    }
+    if (
+      isExportDeclaration(statement) &&
+      !statement.moduleSpecifier &&
+      statement.exportClause &&
+      isNamedExports(statement.exportClause)
+    ) {
+      for (const { propertyName, name } of statement.exportClause.elements) {
+        locals.add((propertyName ?? name).text);
+      }
+    }
+  }
+  return locals;
+};
+
+const declaredNames = (
+  statement: Statement,
+  implicit: boolean
+): ModuleExportName[] => {
   if (isNamespaceExportDeclaration(statement)) {
     return [statement.name];
   }
@@ -182,7 +206,8 @@ const declaredNames = (statement: Statement): ModuleExportName[] => {
   }
   const modifiers = statement.modifiers ?? [];
   if (
-    !modifiers.some(({ kind }) => kind === SyntaxKind.ExportKeyword) ||
+    (!implicit &&
+      !modifiers.some(({ kind }) => kind === SyntaxKind.ExportKeyword)) ||
     modifiers.some(({ kind }) => kind === SyntaxKind.DefaultKeyword)
   ) {
     return [];
@@ -205,9 +230,12 @@ const checkEntry = (entry: Entry, source: SourceFile): string[] => {
       `- ${entry.packageName} (${entry.file}:${line + 1}:${character + 1}): ${problem}; use explicit named exports with a public alias, e.g. export { KrakenInternal as PublicName }`
     );
   };
-  const publicNames = (statement: Statement): ModuleExportName[] => {
+  const publicNames = (
+    statement: Statement,
+    implicit: boolean
+  ): ModuleExportName[] => {
     if (!isExportDeclaration(statement)) {
-      return declaredNames(statement);
+      return declaredNames(statement, implicit);
     }
     const { exportClause, isTypeOnly } = statement;
     if (exportClause && isNamedExports(exportClause)) {
@@ -220,13 +248,34 @@ const checkEntry = (entry: Entry, source: SourceFile): string[] => {
     );
     return [];
   };
-  for (const statement of source.statements) {
-    for (const name of publicNames(statement)) {
-      if (name.text.includes("Kraken")) {
-        report(name, name.text);
+  const visit = (statements: readonly Statement[], ambient: boolean): void => {
+    const locals = exportedLocals(statements);
+    const implicit = ambient && !statements.some(isExportDeclaration);
+    for (const statement of statements) {
+      const names = publicNames(statement, implicit);
+      for (const name of names) {
+        if (name.text.includes("Kraken")) {
+          report(name, name.text);
+        }
       }
+      if (
+        !isModuleDeclaration(statement) ||
+        !statement.body ||
+        !(names.length || locals.has(statement.name.text))
+      ) {
+        continue;
+      }
+      const { body } = statement;
+      visit(
+        isModuleDeclaration(body) ? [body] : body.statements,
+        ambient ||
+          (statement.modifiers ?? []).some(
+            ({ kind }) => kind === SyntaxKind.DeclareKeyword
+          )
+      );
     }
-  }
+  };
+  visit(source.statements, false);
   return violations;
 };
 

@@ -65,8 +65,14 @@ const withHost = (check: (cwd: string) => void): void => {
         );
       }
     }
-    const advanced = "typescript/sdk/src/advanced.ts";
-    copyFileSync(path.join(root, advanced), path.join(cwd, advanced));
+    for (const file of [
+      "tsconfig.base.json",
+      "typescript/host/repl/tsconfig.lib.json",
+      "typescript/host/repl/tsconfig.typecheck.json",
+      "typescript/sdk/src/advanced.ts",
+    ]) {
+      copyFileSync(path.join(root, file), path.join(cwd, file));
+    }
     check(cwd);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -103,6 +109,11 @@ test("engine package, subpath and resolved source all report the same direct pro
           `void import(\`${specifier}\`);`,
           `require("${specifier}");`,
           `(require)((\`${specifier}\` as const));`,
+          `declare module "${specifier}" {}`,
+          `import.meta.require("${specifier}");`,
+          `import.meta["require"]("${specifier}");`,
+          `await import(require.resolve("${specifier}"));`,
+          `await import(import.meta.resolve(\`${specifier}\`));`,
         ]) {
           lines.push(source);
           expected.push(
@@ -119,6 +130,107 @@ test("engine package, subpath and resolved source all report the same direct pro
         .split("\n")
         .filter((line) => line.includes("[host-import-boundary]"))
     ).toEqual(expected.map((message) => `  [host-import-boundary] ${message}`));
+  });
+});
+
+test("the host's inherited and overridden paths identify the direct module, not re-exported types", () => {
+  withHost((cwd) => {
+    const project = path.join(cwd, "typescript/host/repl");
+    writeFileSync(
+      path.join(project, "tsconfig.lib.json"),
+      JSON.stringify({
+        extends: "../../../tsconfig.base.json",
+        compilerOptions: {
+          paths: {
+            "@engine/*": ["../../runtime/src/*"],
+            "@composition/options": ["../../sdk/src/advanced.ts"],
+          },
+        },
+      })
+    );
+    const nested = path.join(project, "src/curated");
+    mkdirSync(nested);
+    writeFileSync(
+      path.join(nested, "tsconfig.json"),
+      JSON.stringify({
+        extends: "../../tsconfig.typecheck.json",
+        compilerOptions: {
+          paths: {
+            "@engine/index": ["../../../../sdk/src/advanced.ts"],
+            "@composition/options": ["../../../../runtime/src/index.ts"],
+          },
+        },
+        include: ["probe.ts"],
+      })
+    );
+    const probe = [
+      'type Options = import("@engine/index").RuntimeCoreOptions;',
+      'type Public = import("@composition/options").RuntimeCoreOptions;',
+      'require.resolve("@engine/index");',
+      'import.meta.resolve("@composition/options");',
+    ].join("\n");
+    writeFileSync(path.join(nested, "probe.ts"), probe);
+    writeFileSync(path.join(cwd, host), probe);
+    const result = runGate(cwd);
+    expect(result.status, result.stderr).toBe(1);
+    for (const location of ["1:23", "3:17"]) {
+      expect(result.stderr).toContain(
+        `${host}:${location} imports forbidden engine specifier "@engine/index" (@tuvren/runtime, project framework-runtime)`
+      );
+    }
+    for (const location of ["2:22", "4:21"]) {
+      expect(result.stderr).toContain(
+        `curated/probe.ts:${location} imports forbidden engine specifier "@composition/options" (@tuvren/runtime, project framework-runtime)`
+      );
+    }
+    expect(result.stderr.match(/\[host-import-boundary\]/gu)).toHaveLength(4);
+  });
+});
+
+test("compiler reference directives resolve relative paths and type roots, not lookalike comments", () => {
+  withHost((cwd) => {
+    const project = path.join(cwd, "typescript/host/repl");
+    writeFileSync(
+      path.join(project, "tsconfig.typecheck.json"),
+      JSON.stringify({
+        extends: "./tsconfig.lib.json",
+        compilerOptions: { typeRoots: ["./types"] },
+      })
+    );
+    mkdirSync(path.join(project, "types"));
+    for (const [name, target] of [
+      ["engine", "runtime"],
+      ["public", "sdk"],
+    ]) {
+      writeFileSync(
+        path.join(cwd, "typescript", target, "src/index.d.ts"),
+        "export {};"
+      );
+      symlinkSync(
+        path.join(cwd, "typescript", target, "src"),
+        path.join(project, "types", name),
+        "dir"
+      );
+    }
+    writeFileSync(
+      path.join(cwd, host),
+      `/// <reference path="../../../runtime/src/index.ts" />
+/// <reference path="../../../sdk/src/advanced.ts" />
+/// <reference types="engine" />
+/// <reference types="public" />
+// <reference path="../../../kernel/runtime/src/index.ts" />
+export {};
+/// <reference path="../../../kernel/protocol/src/index.ts" />`
+    );
+    const result = runGate(cwd);
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain(
+      `${host}:1:21 imports forbidden engine specifier "../../../runtime/src/index.ts" (@tuvren/runtime, project framework-runtime)`
+    );
+    expect(result.stderr).toContain(
+      `${host}:3:22 imports forbidden engine specifier "engine" (@tuvren/runtime, project framework-runtime)`
+    );
+    expect(result.stderr.match(/\[host-import-boundary\]/gu)).toHaveLength(2);
   });
 });
 
@@ -191,6 +303,18 @@ test("curated re-exports, local names, allowed leaves and demo text are not engi
       import type { RuntimeCoreOptions as Options } from "@tuvren/sdk/advanced";
       type ViaSdk = import("@tuvren/sdk/advanced").RuntimeCoreOptions;
       type ViaSource = import("../../../sdk/src/advanced.js").RuntimeCoreOptions;
+      declare module "@tuvren/sdk/advanced" {}
+      import.meta.require("../../../sdk/src/advanced.ts");
+      import.meta["require"]("@tuvren/sdk");
+      await import(require.resolve("@tuvren/sdk/advanced"));
+      await import(import.meta.resolve(\`@tuvren/sdk\`));
+      helper.require("@tuvren/runtime");
+      helper.resolve("@tuvren/runtime");
+      const name = "@tuvren/runtime";
+      await import(name);
+      import.meta.require(\`\${name}\`);
+      require.resolve(name);
+      import.meta.resolve("@tuvren/" + "runtime");
       import "@tuvren/kernel-grpc-client";
       import "@tuvren/runtime-example";
       import "../../../kernel/grpc-client/src/index.js";
