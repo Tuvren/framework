@@ -410,6 +410,7 @@ closeout:
     - stage: "tech-spec"
       item: "The implemented API freeze target set (core root, its subpaths and the SDK root) still differs from the scope ADR-0059 describes. This epic kept the targets unchanged; Stage 3 needs the owner's ruling on the freeze scope."
   follow_ups:
+    - "The build target in typescript/kernel/conformance-adapter/project.json does not list the harness sources that the adapter bundles, so a cached build can be stale. The verification lanes rebuild the adapter without the cache, but a direct cached build stays exposed until its owner adds the conformanceEngine input."
     - "rust/kernel/project.json and rust/kernel-grpc-service/project.json can still run their own Cargo lint and test at the same time on one target directory under nx affected. This was true before the epic and lies outside its paths; set parallelism: false on their Cargo targets, as the two certification wrappers now do."
     - "Dependabot reads the two workflows but not .github/actions/setup-toolchain/action.yml, so action updates there stay manual. An update must change the use, its version comment and tools/scripts/lib/reviewed-actions.ts together after the proposed tag is verified."
     - "CAP-070 stays assumed. The reachability evidence for audit finding D-08 is in the compiler-backed corpus in tools/scripts/lib/api-freeze-model.test.ts; settling the capability still needs the freeze-scope ruling and the installed-consumer compilation, runtime and provenance proof of KRT-F007."
