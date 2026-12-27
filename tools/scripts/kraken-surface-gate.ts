@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -23,6 +23,7 @@ import {
   isEnumDeclaration,
   isExportAssignment,
   isExportDeclaration,
+  isExportSpecifier,
   isFunctionDeclaration,
   isIdentifier,
   isImportEqualsDeclaration,
@@ -30,22 +31,33 @@ import {
   isModuleDeclaration,
   isNamedExports,
   isNamespaceExportDeclaration,
+  isSourceFile,
   isTypeAliasDeclaration,
   isVariableStatement,
   SyntaxKind,
 } from "typescript/ast";
 import type {
   BindingName,
+  ModuleDeclaration,
   ModuleExportName,
   Node,
   SourceFile,
   Statement,
 } from "typescript/ast";
-import { API } from "typescript/async";
+import {
+  API,
+  ModuleKind,
+  ModuleResolutionKind,
+  SymbolFlags,
+} from "typescript/async";
+import type { Program, Symbol as CompilerSymbol } from "typescript/async";
+import { serverFS } from "typescript/fs";
+import type { FileSystemCallbacks } from "typescript/fs";
 
 interface Entry {
   file: string;
   packageName: string;
+  specifier: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -101,7 +113,9 @@ const collectEntries = (packageDir: string): Entry[] => {
   }
   if (exportsValue === undefined) {
     const file = path.join(packageDir, "src/index.ts");
-    return existsSync(file) ? [{ file, packageName }] : [];
+    return existsSync(file)
+      ? [{ file, packageName, specifier: packageName }]
+      : [];
   }
   if (!(
     isRecord(exportsValue) &&
@@ -152,7 +166,11 @@ const collectEntries = (packageDir: string): Entry[] => {
         `kraken-surface-gate: ${packageName} (${packageDir}) unsupported exports target for "${subpath}": ${JSON.stringify(target)} — point each condition at the same conventional source entry`
       );
     }
-    return { file: path.join(packageDir, `src/${entry}.ts`), packageName };
+    return {
+      file: path.join(packageDir, `src/${entry}.ts`),
+      packageName,
+      specifier: subpath === "." ? packageName : `${packageName}/${relative}`,
+    };
   });
 };
 
@@ -163,26 +181,6 @@ const bindingNames = (binding: BindingName): ModuleExportName[] => {
   return binding.elements.flatMap(({ name }) =>
     name ? bindingNames(name) : []
   );
-};
-
-const exportedLocals = (statements: readonly Statement[]): Set<string> => {
-  const locals = new Set<string>();
-  for (const statement of statements) {
-    if (isExportAssignment(statement) && isIdentifier(statement.expression)) {
-      locals.add(statement.expression.text);
-    }
-    if (
-      isExportDeclaration(statement) &&
-      !statement.moduleSpecifier &&
-      statement.exportClause &&
-      isNamedExports(statement.exportClause)
-    ) {
-      for (const { propertyName, name } of statement.exportClause.elements) {
-        locals.add((propertyName ?? name).text);
-      }
-    }
-  }
-  return locals;
 };
 
 const declaredNames = (
@@ -205,9 +203,10 @@ const declaredNames = (
     return [];
   }
   const modifiers = statement.modifiers ?? [];
+  const exported =
+    implicit || modifiers.some(({ kind }) => kind === SyntaxKind.ExportKeyword);
   if (
-    (!implicit &&
-      !modifiers.some(({ kind }) => kind === SyntaxKind.ExportKeyword)) ||
+    !exported ||
     modifiers.some(({ kind }) => kind === SyntaxKind.DefaultKeyword)
   ) {
     return [];
@@ -220,78 +219,198 @@ const declaredNames = (
   return statement.name ? [statement.name] : [];
 };
 
-const checkEntry = (entry: Entry, source: SourceFile): string[] => {
+const isAmbientNamespace = (node: Node): boolean => {
+  if (isSourceFile(node)) {
+    return node.isDeclarationFile;
+  }
+  if (
+    isModuleDeclaration(node) &&
+    node.modifiers?.some(({ kind }) => kind === SyntaxKind.DeclareKeyword) ===
+      true
+  ) {
+    return true;
+  }
+  return isAmbientNamespace(node.parent);
+};
+
+const workspaceFiles = (dirs: string[]): FileSystemCallbacks => {
+  const roots = dirs.map((dir) => `${path.resolve(dir)}${path.sep}`);
+  const inside = (file: string): boolean =>
+    !file.split(path.sep).includes("node_modules") &&
+    roots.some((root) => `${file}${path.sep}`.startsWith(root));
+  const local = (file: string): boolean =>
+    inside(file) && existsSync(file) && inside(realpathSync(file));
+  return {
+    directoryExists: (dir) => (local(dir) ? serverFS.useOS : false),
+    fileExists: (file) => (local(file) ? serverFS.useOS : false),
+    readFile: (file) => (local(file) ? serverFS.useOS : undefined),
+    getAccessibleEntries: () => ({
+      files: [],
+      directories: [],
+      symlinks: undefined,
+    }),
+    realpath: serverFS.identity,
+    stat: serverFS.fakeStat,
+    writeFile: serverFS.error,
+    removeFile: serverFS.error,
+  };
+};
+
+const checkEntry = async (
+  entry: Entry,
+  program: Program
+): Promise<string[]> => {
+  const { checker } = program.getProject();
+  const visited = new Set<SourceFile | ModuleDeclaration | CompilerSymbol>();
   const violations: string[] = [];
   const report = (node: Node, problem: string): void => {
+    const source = node.getSourceFile();
+    const file = path.relative(process.cwd(), source.fileName);
+    const location = file === entry.file ? file : `${entry.file} -> ${file}`;
     const { line, character } = source.getLineAndCharacterOfPosition(
       node.getStart(source)
     );
     violations.push(
-      `- ${entry.packageName} (${entry.file}:${line + 1}:${character + 1}): ${problem}; use explicit named exports with a public alias, e.g. export { KrakenInternal as PublicName }`
+      `- ${entry.packageName} (${location}:${line + 1}:${character + 1}): ${problem}; use explicit named exports with a public alias, e.g. export { KrakenInternal as PublicName }`
     );
   };
-  const publicNames = (
-    statement: Statement,
-    implicit: boolean
-  ): ModuleExportName[] => {
-    if (!isExportDeclaration(statement)) {
-      return declaredNames(statement, implicit);
+  const publicBindings = (statement: Statement, implicit: boolean) => {
+    if (isExportAssignment(statement) && isIdentifier(statement.expression)) {
+      return { names: [], aliases: [statement.expression] };
     }
-    const { exportClause, isTypeOnly } = statement;
+    if (!isExportDeclaration(statement)) {
+      const names = declaredNames(statement, implicit);
+      return {
+        names,
+        aliases: isImportEqualsDeclaration(statement) ? names : [],
+      };
+    }
+    const { exportClause, isTypeOnly, moduleSpecifier } = statement;
     if (exportClause && isNamedExports(exportClause)) {
-      return exportClause.elements.map(({ name }) => name);
+      const names = exportClause.elements.map(({ name }) => name);
+      return { names, aliases: names };
     }
     const namespace = exportClause ? ` as ${exportClause.name.text}` : "";
     report(
       statement,
       `export ${isTypeOnly ? "type " : ""}*${namespace} (wildcard)`
     );
-    return [];
+    return {
+      names: [],
+      aliases: exportClause && moduleSpecifier ? [moduleSpecifier] : [],
+    };
   };
-  const visit = (statements: readonly Statement[], ambient: boolean): void => {
-    const locals = exportedLocals(statements);
-    const implicit = ambient && !statements.some(isExportDeclaration);
+  const checkStatements = (
+    statements: readonly Statement[],
+    implicit: boolean
+  ) => {
+    const aliases: Node[] = [];
+    const namespaces: ModuleDeclaration[] = [];
     for (const statement of statements) {
-      const names = publicNames(statement, implicit);
+      const { names, aliases: targets } = publicBindings(statement, implicit);
+      aliases.push(...targets);
       for (const name of names) {
         if (name.text.includes("Kraken")) {
           report(name, name.text);
         }
       }
-      if (
-        !isModuleDeclaration(statement) ||
-        !statement.body ||
-        !(names.length || locals.has(statement.name.text))
-      ) {
-        continue;
+      if (isModuleDeclaration(statement) && names.length) {
+        namespaces.push(statement);
       }
-      const { body } = statement;
-      visit(
-        isModuleDeclaration(body) ? [body] : body.statements,
-        ambient ||
-          (statement.modifiers ?? []).some(
-            ({ kind }) => kind === SyntaxKind.DeclareKeyword
-          )
-      );
     }
+    return { aliases, namespaces };
   };
-  visit(source.statements, false);
+  const visitSymbol = async (
+    symbol: CompilerSymbol | undefined
+  ): Promise<void> => {
+    if (!symbol || visited.has(symbol)) {
+      return;
+    }
+    visited.add(symbol);
+    if (
+      symbol.flags === SymbolFlags.Alias ||
+      symbol.declarations.some(isExportSpecifier.Handle)
+    ) {
+      await visitSymbol(await checker.getImmediateAliasedSymbol(symbol));
+    }
+    await Promise.all(
+      symbol.declarations.map(async (declaration) => {
+        if (!(
+          isModuleDeclaration.Handle(declaration) ||
+          isSourceFile.Handle(declaration)
+        )) {
+          return;
+        }
+        const container = await declaration.resolve();
+        if (!container) {
+          throw new Error(
+            `kraken-surface-gate: cannot resolve ${symbol.name} published by ${entry.file}`
+          );
+        }
+        await visit(container);
+      })
+    );
+  };
+  const visit = async (
+    container: SourceFile | ModuleDeclaration
+  ): Promise<void> => {
+    if (visited.has(container)) {
+      return;
+    }
+    visited.add(container);
+    const body = isSourceFile(container) ? container : container.body;
+    if (!body) {
+      return;
+    }
+    const statements = isModuleDeclaration(body) ? [body] : body.statements;
+    const implicit =
+      isModuleDeclaration(body) ||
+      (isModuleDeclaration(container) &&
+        isAmbientNamespace(container) &&
+        !statements.some(isExportDeclaration));
+    const { aliases, namespaces } = checkStatements(statements, implicit);
+    const symbols = await checker.getSymbolAtLocation(aliases);
+    await Promise.all([...namespaces.map(visit), ...symbols.map(visitSymbol)]);
+  };
+  const source = await program.getSourceFile(path.resolve(entry.file));
+  if (!source) {
+    throw new Error(
+      `kraken-surface-gate: cannot read ${entry.file} in workspace`
+    );
+  }
+  await visit(source);
   return violations;
 };
 
-const entries = resolveWorkspaceDirs().flatMap(collectEntries);
+const dirs = resolveWorkspaceDirs();
+const entries = dirs.flatMap(collectEntries);
 if (entries.length === 0) {
   throw new Error("kraken-surface-gate: no public entrypoints found");
 }
 
-await using api = new API();
+await using api = new API({ fs: workspaceFiles(dirs) });
+await using snapshot = await api.createSnapshot({
+  createPrograms: [
+    {
+      rootFiles: entries.map(({ file }) => path.resolve(file)),
+      compilerOptions: {
+        module: ModuleKind.ESNext,
+        moduleResolution: ModuleResolutionKind.Bundler,
+        paths: Object.fromEntries(
+          entries.map(({ file, specifier }) => [
+            specifier,
+            [path.resolve(file)],
+          ])
+        ),
+        noLib: true,
+        types: [],
+      },
+    },
+  ],
+});
+const [program] = snapshot.operation.createdPrograms;
 const results = await Promise.all(
-  entries.map(async (entry) => {
-    await using file = await api.createSourceFileFromFile(
-      path.resolve(entry.file)
-    );
-    return checkEntry(entry, file.sourceFile);
-  })
+  entries.map(async (entry) => await checkEntry(entry, program))
 );
 const violations = results.flat();
 if (violations.length > 0) {
