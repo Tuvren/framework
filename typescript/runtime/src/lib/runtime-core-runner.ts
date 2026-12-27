@@ -525,10 +525,13 @@ export const completeIterationArtifacts = async (
     "turn_lineage_checkpoint",
     resolution.type === "pause" ? interruptedToolBatch : undefined
   );
+  // Recovery folds the ordered batch into headState instead of appending it.
+  const hasMessageProgress =
+    appendedMessageHashes.length > 0 || interruptedToolBatch !== undefined;
   const nextTreeHash =
     resolution.type === "fail" &&
     resolution.fatality === "hard" &&
-    !(isDeadlineAbort(loopState.deadline) && appendedMessageHashes.length > 0)
+    !(isDeadlineAbort(loopState.deadline) && hasMessageProgress)
       ? undefined
       : await host.createIterationTree(
           schemaId,

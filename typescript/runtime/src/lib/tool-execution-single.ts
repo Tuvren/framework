@@ -527,6 +527,9 @@ export const executeSingleTool = async (
         startBarrier
       );
 
+      if (!startState.settled) {
+        await settleToolStartIfNeeded(startState, startBarrier);
+      }
       return await stageSingleToolOutcome(
         outcome,
         toolCall,

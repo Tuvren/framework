@@ -338,6 +338,9 @@ const runInterceptHooks = async (
     if (extension === undefined || handler === undefined) {
       return;
     }
+    if (hookName !== "afterTurn" && options.deadline?.sample()) {
+      return;
+    }
 
     const timeoutController = new AbortController();
 
@@ -381,9 +384,7 @@ const runInterceptHooks = async (
       );
     }
 
-    if (hookName === "afterTurn" || !options.deadline?.sample()) {
-      await runHookAt(nextIndex + 1);
-    }
+    await runHookAt(nextIndex + 1);
   };
 
   await runHookAt(0);

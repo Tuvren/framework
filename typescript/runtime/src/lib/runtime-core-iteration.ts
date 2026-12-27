@@ -622,7 +622,7 @@ const completePreparedIteration = async (
     resolution,
     cleanManifest,
     checkpointAppendedHashes,
-    resolution.type === "pause" &&
+    (resolution.type === "pause" || finalizedProjection !== undefined) &&
       prepared.assistantMessageHash !== undefined &&
       prepared.requestedToolCalls.length > 0
       ? {
