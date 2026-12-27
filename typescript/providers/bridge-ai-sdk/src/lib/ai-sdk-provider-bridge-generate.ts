@@ -25,6 +25,10 @@ import type {
   TuvrenModelResponse,
 } from "@tuvren/provider-api";
 
+import type {
+  ProviderToolClassLookup,
+  ProviderToolIdentity,
+} from "./ai-sdk-provider-bridge-prompt.js";
 import {
   bridgeError,
   buildProviderMetadata,
@@ -38,10 +42,6 @@ import {
   sanitizeMetadataValue,
   sanitizeRecord,
 } from "./ai-sdk-provider-bridge-utils.js";
-/** Lookup function that returns the execution class for a provider-owned tool name, or undefined if not declared. */
-export type ProviderToolClassLookup = (
-  toolName: string
-) => "provider-native" | "provider-mediated" | undefined;
 
 /**
  * Mapping callbacks injected by the bridge so the generate mapper shares the
@@ -200,7 +200,7 @@ const mapGeneratedToolCallPart = (
   // the runtime would try to execute. Undeclared provider-owned execution stays
   // out of scope for the baseline bridge (baseline protection).
   if (isProviderOwnedToolPart(contentPart)) {
-    if (providerToolClassLookup?.(contentPart.toolName) !== undefined) {
+    if (providerToolClassLookup?.(contentPart) !== undefined) {
       return undefined;
     }
     throw providerOwnedToolExecutionUnsupportedError(contentPart.toolName, {
@@ -236,15 +236,24 @@ const mapProviderNativeGenerateResult = (
     LanguageModelV3GenerateResult["content"][number],
     { type: "tool-result" }
   >,
-  executionClass: "provider-native" | "provider-mediated"
+  { executionClass, name }: ProviderToolIdentity
 ): NonNullable<TuvrenModelResponse["providerToolResults"]>[number] => {
   const callId = randomUUID();
-  const providerMetadata = sanitizeRecord(contentPart.providerMetadata);
+  const metadata = sanitizeRecord(contentPart.providerMetadata);
+  const providerMetadata =
+    executionClass === "provider-mediated"
+      ? {
+          ...metadata,
+          executionClass,
+          owner: "provider",
+          providerCallId: contentPart.toolCallId,
+        }
+      : metadata;
   return {
     callId,
     executionClass,
     ...(contentPart.isError === true ? { isError: true } : {}),
-    name: contentPart.toolName,
+    name,
     providerCallId: contentPart.toolCallId,
     ...(providerMetadata === undefined ? {} : { providerMetadata }),
     result: sanitizeMetadataValue(contentPart.result) ?? null,
@@ -289,14 +298,12 @@ const appendGenerateContentPart = (
       return;
     }
     case "tool-result": {
-      if (providerToolClassLookup !== undefined) {
-        const executionClass = providerToolClassLookup(contentPart.toolName);
-        if (executionClass !== undefined) {
-          state.providerToolResults.push(
-            mapProviderNativeGenerateResult(contentPart, executionClass)
-          );
-          return;
-        }
+      const identity = providerToolClassLookup?.(contentPart);
+      if (identity !== undefined) {
+        state.providerToolResults.push(
+          mapProviderNativeGenerateResult(contentPart, identity)
+        );
+        return;
       }
       throw bridgeError(
         "provider-executed tool results are out of scope for the baseline AI SDK bridge",

@@ -133,7 +133,7 @@ tickets:
       evidence: "Pass the installed createOpenAI default Responses model to createAiSdkProviderBridge with an offline injected fetch and one MCP declaration containing only name, mediation type and a non-secret endpoint. In generate and stream, check that the outbound request includes a server label and the declared URL. Supply a Responses MCP reply for that label so the installed SDK emits a dynamic mcp.<name> call and result. Bridge results and public turn events identify the declared tool, original call ID, provider ownership and provider-mediated execution, with no local execution or tool.audit event. An unsupported model is rejected even with an OpenAI bridge ID. Separately reject a mismatched server label and an undeclared result. Declared synthetic results remain supported and orphan provider calls produce neither a result observation nor a client call."
     flows: ["flow-invocation-time-binding-policy-attribution", "flow-react-runner-turn-execution"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-D006
     title: "Preserve streamed reasoning signatures through durable history and replay"
     type: Chore

@@ -25,7 +25,10 @@ import type {
   TuvrenModelResponse,
 } from "@tuvren/provider-api";
 
-import type { ProviderToolClassLookup } from "./ai-sdk-provider-bridge-generate.js";
+import type {
+  ProviderToolClassLookup,
+  ProviderToolIdentity,
+} from "./ai-sdk-provider-bridge-prompt.js";
 import { ReasoningContinuity } from "./ai-sdk-provider-bridge-reasoning.js";
 import {
   bridgeError,
@@ -318,10 +321,7 @@ const handleToolInputStartPart = (
   // via the marker. Undeclared provider-owned execution stays rejected (baseline
   // protection).
   const providerOwned = isProviderOwnedToolPart(part);
-  if (
-    providerOwned &&
-    state.providerToolClassLookup?.(part.toolName) === undefined
-  ) {
+  if (providerOwned && state.providerToolClassLookup?.(part) === undefined) {
     throw providerOwnedToolExecutionUnsupportedError(
       part.toolName,
       state.model
@@ -611,7 +611,7 @@ const handleToolCallStreamPart = (
         }
       );
     }
-    if (state.providerToolClassLookup?.(part.toolName) !== undefined) {
+    if (state.providerToolClassLookup?.(part) !== undefined) {
       return [];
     }
     throw providerOwnedToolExecutionUnsupportedError(
@@ -661,18 +661,21 @@ const handleToolCallStreamPart = (
  */
 const mapProviderToolResultStreamPart = (
   part: Extract<LanguageModelV3StreamPart, { type: "tool-result" }>,
-  executionClass: "provider-native" | "provider-mediated"
+  { executionClass, name }: ProviderToolIdentity
 ): ProviderStreamChunk[] => {
   const providerMetadata = sanitizeRecord(part.providerMetadata);
   const chunk: Extract<ProviderStreamChunk, { type: "provider_tool_result" }> =
     {
       isError: part.isError,
-      name: part.toolName,
+      name,
       providerCallId: part.toolCallId,
       providerMetadata: {
         ...providerMetadata,
         executionClass,
         owner: "provider",
+        ...(executionClass === "provider-mediated"
+          ? { providerCallId: part.toolCallId }
+          : {}),
       },
       result: sanitizeMetadataValue(part.result) ?? null,
       type: "provider_tool_result",
@@ -710,11 +713,9 @@ const handleToolStreamPart = (
 
   if (part.type === "tool-result") {
     // Accept for declared provider-native/mediated tools; reject undeclared (baseline protection).
-    if (state.providerToolClassLookup !== undefined) {
-      const executionClass = state.providerToolClassLookup(part.toolName);
-      if (executionClass !== undefined) {
-        return mapProviderToolResultStreamPart(part, executionClass);
-      }
+    const identity = state.providerToolClassLookup?.(part);
+    if (identity !== undefined) {
+      return mapProviderToolResultStreamPart(part, identity);
     }
     throw unsupportedStreamPartError(part.type, state.model);
   }

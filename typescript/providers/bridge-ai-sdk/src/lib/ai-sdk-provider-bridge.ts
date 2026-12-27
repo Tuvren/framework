@@ -19,13 +19,12 @@ import Ajv2019 from "ajv/dist/2019.js";
 import Ajv2020 from "ajv/dist/2020.js";
 
 import { mapGenerateResult } from "./ai-sdk-provider-bridge-generate.js";
-import type { ProviderToolClassLookup } from "./ai-sdk-provider-bridge-generate.js";
 import {
+  buildProviderToolClassLookup,
   mapPromptMessages,
   mapProviderMediatedToolConfigs,
   mapProviderNativeToolDeclarations,
   mapToolDefinition,
-  resolveProviderToolExecutionClass,
 } from "./ai-sdk-provider-bridge-prompt.js";
 import {
   closeStreamMapping,
@@ -349,7 +348,8 @@ const assertProviderMediatedToolsSupported = (
   if (
     prompt.providerMediatedTools !== undefined &&
     prompt.providerMediatedTools.length > 0 &&
-    activeProvider !== "openai"
+    activeProvider !== "openai" &&
+    activeProvider !== "openai.responses"
   ) {
     throw bridgeError(
       "provider-mediated tools require an OpenAI-bound model; bind an openai provider or remove providerMediatedTools",
@@ -709,29 +709,6 @@ const createCallOptions = (
         }
       : {}),
   };
-};
-
-/**
- * Builds the tool-name → execution-class lookup used by the generate and
- * stream mappers to accept provider-owned results only for tools the host
- * actually declared. Returns `undefined` when the prompt declares no
- * provider-native or provider-mediated tools, which keeps the baseline
- * rejection of provider-owned execution in force.
- */
-const buildProviderToolClassLookup = (
-  prompt: TuvrenPrompt
-): ProviderToolClassLookup | undefined => {
-  const hasNative = (prompt.providerNativeTools?.length ?? 0) > 0;
-  const hasMediated = (prompt.providerMediatedTools?.length ?? 0) > 0;
-  if (!(hasNative || hasMediated)) {
-    return undefined;
-  }
-  return (toolName: string) =>
-    resolveProviderToolExecutionClass(
-      toolName,
-      prompt.providerNativeTools,
-      prompt.providerMediatedTools
-    );
 };
 
 /**

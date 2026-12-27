@@ -1,0 +1,144 @@
+import { expect, test } from "bun:test";
+
+import type {
+  LanguageModelV3ToolCall,
+  LanguageModelV3ToolResult,
+} from "@ai-sdk/provider";
+
+import { createAiSdkProviderBridge } from "../src/index.ts";
+import {
+  captureRejection,
+  createGenerateResult,
+  createMockModel,
+  createUsage,
+  streamFromParts,
+} from "./ai-sdk-provider-bridge-test-helpers.ts";
+
+const declaration = {
+  endpoint: "https://catalog.example.org/mcp",
+  mediationType: "mcp",
+  name: "lookup",
+} as const;
+const prompt = { messages: [], providerMediatedTools: [declaration] };
+const call = {
+  dynamic: true,
+  input: "{}",
+  providerExecuted: true,
+  toolCallId: "call_1",
+  toolName: "mcp.lookup",
+  type: "tool-call",
+} as const;
+const result = {
+  result: {
+    arguments: call.input,
+    name: "lookup",
+    serverLabel: "lookup",
+    type: "call",
+  },
+  toolCallId: call.toolCallId,
+  toolName: call.toolName,
+  type: "tool-result",
+} as const;
+const withParts = (
+  ...parts: (LanguageModelV3ToolCall | LanguageModelV3ToolResult)[]
+) =>
+  createAiSdkProviderBridge({
+    model: createMockModel({
+      doGenerate: () => createGenerateResult({ content: parts }),
+      doStream: () => ({
+        stream: streamFromParts([
+          ...parts,
+          {
+            finishReason: { raw: "stop", unified: "stop" },
+            type: "finish",
+            usage: createUsage(1, 1),
+          },
+        ]),
+      }),
+      provider: "openai",
+    }),
+  });
+
+test("orphan dynamic MCP call emits neither a result observation nor a client call", async () => {
+  const bridge = withParts(call);
+  const response = await bridge.generate(prompt);
+  expect(response.parts).toEqual([]);
+  expect(response.providerToolResults ?? []).toEqual([]);
+  const chunks = await Array.fromAsync(bridge.stream(prompt));
+  expect(chunks.map((chunk) => chunk.type)).toEqual(["finish"]);
+});
+
+for (const [reason, parts] of [
+  [
+    "undeclared result",
+    [
+      {
+        ...result,
+        toolName: "mcp.unknown",
+        result: { ...result.result, name: "unknown" },
+      },
+    ],
+  ],
+  [
+    "mismatched label on an exact-name result",
+    [
+      {
+        ...result,
+        toolName: declaration.name,
+        result: { ...result.result, serverLabel: "other" },
+      },
+    ],
+  ],
+  ["wrong call ID", [call, { ...result, toolCallId: "other" }]],
+  [
+    "wrong result name",
+    [call, { ...result, result: { ...result.result, name: "other" } }],
+  ],
+  ["duplicate result", [call, result, result]],
+] as const) {
+  test(`control: rejects dynamic MCP attribution with ${reason}`, async () => {
+    const bridge = withParts(...parts);
+    const generateError = await captureRejection(bridge.generate(prompt));
+    const streamError = await captureRejection(
+      Array.fromAsync(bridge.stream(prompt))
+    );
+    expect(generateError).toMatchObject({
+      code: "unsupported_ai_sdk_content",
+      details: { partType: "tool-result" },
+    });
+    expect(streamError).toMatchObject({
+      code: "unsupported_ai_sdk_stream_part",
+    });
+  });
+}
+
+test("a literal mcp-prefixed declaration cannot claim an undeclared Responses MCP result", async () => {
+  const bridge = withParts(call, result);
+  const literal = {
+    messages: [],
+    providerMediatedTools: [{ ...declaration, name: call.toolName }],
+  };
+  const generateError = await captureRejection(bridge.generate(literal));
+  const streamError = await captureRejection(
+    Array.fromAsync(bridge.stream(literal))
+  );
+  expect(generateError).toMatchObject({ code: "unsupported_ai_sdk_content" });
+  expect(streamError).toMatchObject({ code: "unsupported_ai_sdk_stream_part" });
+});
+
+test("control: an ambiguous dynamic MCP name cannot select between endpoints", async () => {
+  const bridge = withParts(call, result);
+  const ambiguous = {
+    messages: [],
+    providerMediatedTools: [
+      declaration,
+      { ...declaration, endpoint: "https://other.example.org/mcp" },
+    ],
+  };
+  const generateError = await captureRejection(bridge.generate(ambiguous));
+  const streamError = await captureRejection(
+    Array.fromAsync(bridge.stream(ambiguous))
+  );
+  expect(generateError).toMatchObject({ code: "unsupported_ai_sdk_content" });
+  expect(streamError).toMatchObject({ code: "unsupported_ai_sdk_content" });
+});

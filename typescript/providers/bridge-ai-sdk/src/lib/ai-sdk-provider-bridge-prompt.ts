@@ -19,6 +19,7 @@ import type {
   LanguageModelV3Message,
   LanguageModelV3Prompt,
   LanguageModelV3ProviderTool,
+  LanguageModelV3StreamPart,
 } from "@ai-sdk/provider";
 import type {
   ProviderMediatedToolConfig,
@@ -551,8 +552,7 @@ export const mapProviderNativeToolDeclarations = (
 
 /**
  * Maps provider-mediated MCP configs to the OpenAI `openai.mcp` provider
- * tool (AY004), threading the endpoint as `server_url` plus any
- * provider-specific options.
+ * tool (AY004). The SDK converts serverLabel and serverUrl to wire keys.
  *
  * @throws {Error} When a config's `mediationType` is not `"mcp"`.
  */
@@ -567,8 +567,9 @@ export const mapProviderMediatedToolConfigs = (
     }
     return {
       args: {
-        server_url: config.endpoint,
         ...config.providerOptions,
+        serverLabel: config.name,
+        serverUrl: config.endpoint,
       },
       id: "openai.mcp",
       name: config.name,
@@ -594,26 +595,90 @@ export const buildDeclaredProviderToolNames = (
   return names;
 };
 
-/**
- * Returns the execution class for a given declared provider tool name
- * (`"provider-native"` before `"provider-mediated"` when both lists are
- * searched), or `undefined` when the name was never declared. Used to tag
- * provider-owned results with the correct class for attribution.
- */
-export const resolveProviderToolExecutionClass = (
-  toolName: string,
-  providerNativeTools: ProviderNativeToolDeclaration[] | undefined,
-  providerMediatedTools: ProviderMediatedToolConfig[] | undefined
-): "provider-native" | "provider-mediated" | undefined => {
-  for (const decl of providerNativeTools ?? []) {
-    if (decl.name === toolName) {
-      return "provider-native";
-    }
+export interface ProviderToolIdentity {
+  executionClass: "provider-native" | "provider-mediated";
+  name: string;
+}
+
+export type ProviderToolClassLookup = (
+  part: Extract<
+    LanguageModelV3StreamPart,
+    { type: "tool-call" | "tool-input-start" | "tool-result" }
+  >
+) => ProviderToolIdentity | undefined;
+
+const readMcpResultIdentity = (result: unknown) =>
+  isPlainObject(result) && result.type === "call" && "serverLabel" in result
+    ? { name: result.name, serverLabel: result.serverLabel }
+    : undefined;
+
+export const buildProviderToolClassLookup = (
+  prompt: TuvrenPrompt
+): ProviderToolClassLookup | undefined => {
+  const declared = new Map<string, ProviderToolIdentity>();
+  for (const { name } of prompt.providerMediatedTools ?? []) {
+    declared.set(name, { executionClass: "provider-mediated", name });
   }
-  for (const config of providerMediatedTools ?? []) {
-    if (config.name === toolName) {
-      return "provider-mediated";
-    }
+  for (const { name } of prompt.providerNativeTools ?? []) {
+    declared.set(name, { executionClass: "provider-native", name });
   }
-  return undefined;
+  if (declared.size === 0) {
+    return undefined;
+  }
+
+  const dynamic = new Map<string, string | null>();
+  for (const { name } of prompt.providerMediatedTools ?? []) {
+    const alias = `mcp.${name}`;
+    dynamic.set(alias, declared.has(alias) || dynamic.has(alias) ? null : name);
+  }
+
+  // Responses supplies the server label only on the result. Retain IDs, not parts.
+  const dynamicCalls = new Map<string, string | null>();
+  return (part): ProviderToolIdentity | undefined => {
+    const name = dynamic.get(part.toolName);
+    if (name === undefined) {
+      const exact = declared.get(part.toolName);
+      if (part.type !== "tool-result") {
+        return exact;
+      }
+      if (dynamicCalls.has(part.toolCallId)) {
+        return undefined;
+      }
+      const result = readMcpResultIdentity(part.result);
+      if (
+        result !== undefined &&
+        (part.toolName.startsWith("mcp.") ||
+          (exact?.executionClass === "provider-mediated" &&
+            result.serverLabel !== exact.name))
+      ) {
+        return undefined;
+      }
+      return exact;
+    }
+    if (name === null || part.type === "tool-input-start") {
+      return undefined;
+    }
+    const { toolCallId } = part;
+    if (part.type === "tool-call") {
+      if (
+        part.dynamic !== true ||
+        part.providerExecuted !== true ||
+        dynamicCalls.has(toolCallId)
+      ) {
+        return undefined;
+      }
+      dynamicCalls.set(toolCallId, name);
+    } else {
+      const result = readMcpResultIdentity(part.result);
+      if (
+        dynamicCalls.get(toolCallId) !== name ||
+        result?.name !== name ||
+        result.serverLabel !== name
+      ) {
+        return undefined;
+      }
+      dynamicCalls.set(toolCallId, null);
+    }
+    return { executionClass: "provider-mediated", name };
+  };
 };

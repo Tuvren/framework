@@ -287,7 +287,7 @@ describe("provider-bridge-ai-sdk provider-native tools", () => {
 // ---------------------------------------------------------------------------
 
 describe("provider-bridge-ai-sdk provider-mediated tools", () => {
-  test("maps provider-mediated MCP config to LanguageModelV3ProviderTool with server_url", async () => {
+  test("maps provider-mediated MCP config to LanguageModelV3ProviderTool with serverLabel and serverUrl", async () => {
     let capturedTools: unknown[] | undefined;
     const bridge = createAiSdkProviderBridge({
       model: createMockModel({
@@ -315,7 +315,7 @@ describe("provider-bridge-ai-sdk provider-mediated tools", () => {
     expect(capturedTools).toBeDefined();
     expect(capturedTools).toHaveLength(1);
     expect(capturedTools?.[0]).toMatchObject({
-      args: { server_url: "https://my-mcp-server.example.com/mcp" },
+      args: { serverLabel: config.name, serverUrl: config.endpoint },
       name: "mcp_tool",
       type: "provider",
     });
