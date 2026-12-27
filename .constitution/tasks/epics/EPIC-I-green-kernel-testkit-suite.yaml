@@ -28,4 +28,4 @@ tickets:
       evidence: "The package's kernel-testkit.test.ts fault-seam test passes with the release changelog present, still requires the public @tuvren/backend-testkit and @tuvren/backend-testkit/node imports in certification and still rejects production use. In a disposable negative control, adding a ../testkit/src import inside typescript/kernel/certification fails that same test; removing only that import restores the pass. The changeset at .changeset/kernel-testkit-fault-seam-scan.md directly covers @tuvren/backend-testkit under ADR-0069."
     flows: ["flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
