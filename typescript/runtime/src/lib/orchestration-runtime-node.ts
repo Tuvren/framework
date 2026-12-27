@@ -622,13 +622,16 @@ export class OrchestrationNode {
   }
 
   private async closeSubtreeConsumer(): Promise<void> {
+    const generation = this.bindingGeneration;
     this.activeSubtreeStreams -= 1;
 
     if (this.activeSubtreeStreams === 0) {
       await this.stopAllChildForwarders();
     }
 
-    this.maybeCancelUnobservedExecution();
+    if (generation === this.bindingGeneration) {
+      this.maybeCancelUnobservedExecution();
+    }
   }
 
   /**

@@ -409,6 +409,26 @@ describe("orchestration-runtime approval generations", () => {
       expect(tree.events).toEqual([...original, ...live.events]);
     });
 
+    test(`returning the paused ${target} subtree does not cancel an immediately approved replacement`, async () => {
+      const { calls, handle, parentEvents, requested } =
+        await startApprovalTurn(target);
+      const self = handle.events()[Symbol.asyncIterator]();
+      const subtree = handle.allEvents()[Symbol.asyncIterator]();
+      await Promise.all([self.next(), subtree.next()]);
+      await requested;
+      expect(handle.status().phase).toBe("paused");
+
+      const cleanup = subtree.return?.();
+      const resumed = approve(handle);
+      expect(await cleanup).toMatchObject({ done: true });
+      expect(await settleWithin(resumed.awaitResult(), 1000)).toMatchObject({
+        status: "completed",
+      });
+      expect(calls()).toBe(2);
+      await self.return?.();
+      await parentEvents;
+    });
+
     test(`accepts keyed ${target} steering after returning the original subtree`, async () => {
       const { handle, messages, parentEvents, requested } =
         await startApprovalTurn(target);
@@ -630,6 +650,20 @@ describe("orchestration-runtime approval generations", () => {
       });
     });
   }
+
+  test("abandoning the only allEvents() consumer cancels a running replacement", async () => {
+    const { handle } = await startApprovalTurn("root");
+    await collectEvents(handle.events());
+    const resumed = approve(handle);
+    const subtree = resumed.allEvents()[Symbol.asyncIterator]();
+    expect(await subtree.next()).toMatchObject({
+      value: { type: "turn.start" },
+    });
+    await subtree.return?.();
+    expect(settleWithin(resumed.awaitResult(), 1000)).rejects.toMatchObject({
+      code: "execution_cancelled",
+    });
+  });
 
   test("rejects spawning while paused and closes late events() on the replacement", async () => {
     const { calls, handle } = await startApprovalTurn("root");
