@@ -148,6 +148,8 @@ export interface ToolBatchEnvironment {
    * to commit results under the dead owner (ADR-0052 / KRT-BG004).
    */
   signal?: AbortSignal;
+  /** Recheck the turn budget after admission and middleware, before dispatch. */
+  throwIfWallClockExpired?: () => void;
   /**
    * Durably stages one completed tool result before the batch as a whole
    * returns, so partial batch progress is crash-recoverable and recovery can

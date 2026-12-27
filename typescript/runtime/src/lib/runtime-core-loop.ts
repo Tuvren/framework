@@ -100,6 +100,8 @@ export interface LoopState {
   interruptedIterationPlan?: InterruptedIterationRecoveryPlan;
   /** Cached rate limiter for the active agent's server execution class. (AX003) */
   serverExecutionRateLimiter?: ServerRateLimiter;
+  /** Synchronous deadline guard while an execution session is active. */
+  throwIfWallClockExpired?: () => void;
 }
 
 /**
@@ -539,9 +541,9 @@ export const runExecutionLoop = async (
 ): Promise<LoopOutcome> => {
   const bounds = host.executionBounds();
 
-  const runNextIteration = async (): Promise<LoopOutcome | "continue"> => {
-    const currentIterationCount = handle.status().iterationCount;
-
+  const checkIterationBounds = (
+    currentIterationCount: number
+  ): LoopOutcome | undefined => {
     // Framework execution-bounds guard (ADR-0043, BD006), enforced above the
     // runner's loop policy. The wall-clock deadline is also enforced by an
     // out-of-band abort timer; this boundary check is the deterministic backstop.
@@ -574,6 +576,16 @@ export const runExecutionLoop = async (
           type: "end_turn",
         },
       };
+    }
+
+    return undefined;
+  };
+
+  const runNextIteration = async (): Promise<LoopOutcome | "continue"> => {
+    const currentIterationCount = handle.status().iterationCount;
+    const bounded = checkIterationBounds(currentIterationCount);
+    if (bounded !== undefined) {
+      return bounded;
     }
 
     const nextIteration = currentIterationCount + 1;
@@ -619,7 +631,7 @@ export const runExecutionLoop = async (
     publishIterationEnd(host, handle, loopState, nextIteration, now);
     const cancelledAfterIteration = createCancelledLoopOutcome(
       handle,
-      phaseResult.kind === "executed" ? phaseResult.result.partial : false
+      phaseResult.result.partial
     );
 
     if (cancelledAfterIteration !== undefined) {

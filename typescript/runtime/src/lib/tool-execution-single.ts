@@ -24,6 +24,7 @@ import { buildToolAttribution } from "./capability-attribution.js";
 import { runWithTimeout } from "./execution-timeouts.js";
 import { buildSharedExports } from "./extension-runtime.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
+import { isBoundExceededError } from "./runtime-core-bounds.js";
 import { ToolBatchStagingError } from "./tool-execution-errors.js";
 import {
   composeAbortSignals,
@@ -228,6 +229,7 @@ const runAroundToolHandlers = async (
   startBarrier: ToolStartBarrier
 ): Promise<RawSingleToolOutcome> => {
   if (index >= handlers.length) {
+    environment.throwIfWallClockExpired?.();
     const timeoutController = new AbortController();
     const startPromise = emitToolStartIfNeeded(
       toolCall,
@@ -517,6 +519,7 @@ export const executeSingleTool = async (
         startBarrier
       );
 
+      environment.throwIfWallClockExpired?.();
       return await stageSingleToolOutcome(
         outcome,
         toolCall,
@@ -526,6 +529,10 @@ export const executeSingleTool = async (
         executionClass
       );
     } catch (error: unknown) {
+      if (isBoundExceededError(environment.signal?.reason)) {
+        await settleToolStartIfNeeded(startState, startBarrier);
+        throw environment.signal.reason;
+      }
       if (error instanceof ToolBatchStagingError) {
         throw error;
       }

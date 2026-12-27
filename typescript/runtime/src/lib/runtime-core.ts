@@ -470,9 +470,7 @@ class RuntimeCore implements TuvrenRuntime {
         ),
     });
     this.executionController = createRuntimeCoreExecutionController({
-      armWallClockBound: (handle) => {
-        this.armWallClockBound(handle);
-      },
+      armWallClockBound: (handle) => this.armWallClockBound(handle),
       boundsDeadlineMs: (handle) => this.getBoundsTurnState(handle).deadlineMs,
       carryBoundsTurnState: (previousHandle, resumedHandle) => {
         this.carryBoundsTurnState(previousHandle, resumedHandle);
@@ -709,32 +707,42 @@ class RuntimeCore implements TuvrenRuntime {
     return state;
   }
 
-  /**
-   * Arm the end-to-end wall-clock deadline as a real timer so the framework
-   * stops awaiting in-flight model/tool work at `maxWallClockMs` by aborting
-   * the handle with the bounds terminal error. The abort propagates through
-   * `TuvrenPrompt.signal` and `ToolExecutionContext.signal`. The timer is
-   * unref'd so it never keeps the process alive.
-   */
-  private armWallClockBound(handle: RuntimeExecutionHandle): void {
+  /** Arm cooperative abort and return the synchronous guard for work admission. */
+  private armWallClockBound(handle: RuntimeExecutionHandle): () => void {
     const state = this.getBoundsTurnState(handle);
-    if (state.wallClockTimer !== undefined) {
-      return;
-    }
     const limit = this.options.bounds.maxWallClockMs;
-    const remaining = Math.max(0, state.deadlineMs - this.options.now());
-    const timer = setTimeout(() => {
+    const remaining = () => state.deadlineMs - this.options.now();
+    const expire = () => {
       handle.abortWithError(
         createBoundExceededError("maxWallClockMs", limit, limit)
       );
-    }, remaining);
-    if (typeof timer.unref === "function") {
-      timer.unref();
-    }
-    state.wallClockTimer = timer;
+    };
+    const schedule = (delay: number) => {
+      state.wallClockTimer = setTimeout(
+        () => {
+          const left = remaining();
+          if (left > 0) {
+            schedule(left);
+          } else {
+            expire();
+          }
+        },
+        Math.min(delay, 2_147_483_647)
+      );
+      state.wallClockTimer.unref?.();
+    };
+    schedule(Math.max(0, remaining()));
+    return () => {
+      if (!handle.abortSignal.aborted && remaining() <= 0) {
+        expire();
+      }
+      if (isBoundExceededError(handle.abortSignal.reason)) {
+        throw handle.abortSignal.reason;
+      }
+    };
   }
 
-  /** Cancels the armed wall-clock timer, if any, when a loop run exits. */
+  /** Cancels the armed wall-clock timer, if any, when a session exits. */
   private disarmWallClockBound(handle: RuntimeExecutionHandle): void {
     const state = this.boundsTurnStates.get(handle);
     if (state?.wallClockTimer !== undefined) {

@@ -36,6 +36,10 @@ import type {
 
 // ── Test doubles ─────────────────────────────────────────────────────────────
 
+const ignoreTelemetry = () => {
+  // Only construction is under test.
+};
+
 const makeMockBackend = (): {
   backend: RuntimeBackend & { close: () => Promise<void> };
   closed: { count: number };
@@ -159,13 +163,10 @@ describe("createTuvren", () => {
 
   describe("kernel option", () => {
     test("rejects duplicate top-level and runtimeOptions telemetry sinks", () => {
-      const telemetry = {
-        event() {},
-        span() {},
-      };
+      const telemetry = { event: ignoreTelemetry, span: ignoreTelemetry };
 
       expect(() => {
-        void createTuvren(
+        const _unexpected = createTuvren(
           baseOptions({ runtimeOptions: { telemetry }, telemetry })
         );
       }).toThrow(TuvrenValidationError);
@@ -173,7 +174,7 @@ describe("createTuvren", () => {
 
     test("rejects supplying both top-level and runtimeOptions bounds (KRT-BD006)", () => {
       expect(() => {
-        void createTuvren(
+        const _unexpected = createTuvren(
           baseOptions({
             bounds: { maxIterations: 8 },
             runtimeOptions: { bounds: { maxIterations: 16 } },
@@ -217,6 +218,126 @@ describe("createTuvren", () => {
       expect(closed.count).toBe(0);
     });
   });
+
+  test.each(["approval", "approval middleware", "terminal hook"])(
+    "reports turn expiry and allows same-branch reuse after %s",
+    async (scenario) => {
+      let clock = 0;
+      let runnerCalls = 0;
+      let toolCalls = 0;
+      const runner = makeMinimalRunnerFactory();
+      await using instance = await createTuvren(
+        baseOptions({
+          bounds: { maxWallClockMs: 1000 },
+          runner: {
+            id: runner.id,
+            create() {
+              const base = runner.create();
+              return {
+                ...base,
+                async execute(context) {
+                  runnerCalls += 1;
+                  if (scenario === "terminal hook" || runnerCalls > 1) {
+                    return await base.execute(context);
+                  }
+                  return {
+                    messages: [
+                      {
+                        parts: [
+                          {
+                            callId: "call",
+                            input: {},
+                            name: "send",
+                            type: "tool_call",
+                          },
+                        ],
+                        role: "assistant",
+                      },
+                    ],
+                    resolution: { type: "continue_iteration" },
+                    toolExecutionMode: "sequential",
+                  };
+                },
+              };
+            },
+          },
+          runtimeOptions: { now: () => clock },
+        })
+      );
+      const { runtime } = instance;
+      const { branchId, threadId } = await runtime.createThread({});
+      const handle = runtime.executeTurn({
+        branchId,
+        config: {
+          extensions: [
+            {
+              async aroundTool(_context, next) {
+                if (scenario === "approval middleware") {
+                  clock = 1001;
+                }
+                return await next();
+              },
+              beforeTurn() {
+                clock = scenario === "terminal hook" ? 1001 : 0;
+                return scenario === "terminal hook"
+                  ? { reason: "done", verdict: "endTurn" }
+                  : undefined;
+              },
+              name: "startup",
+            },
+          ],
+          name: "agent",
+          tools: [
+            {
+              ...makeMinimalTool("send"),
+              approval: true,
+              execute() {
+                toolCalls += 1;
+                return { sent: true };
+              },
+            },
+          ],
+        },
+        signal: { parts: [{ text: "start", type: "text" }] },
+        threadId,
+      });
+      let active = handle;
+      if (scenario !== "terminal hook") {
+        await Array.fromAsync(handle.events());
+        expect(handle.status().phase).toBe("paused");
+        clock = scenario === "approval" ? 1001 : 999;
+        active = handle.resolveApproval({
+          decisions: [{ callId: "call", type: "approve" }],
+        });
+      }
+      const events = await Array.fromAsync(active.events());
+      const error = {
+        code: "execution_bound_exceeded",
+        details: { bound: "maxWallClockMs", limit: 1000, observed: 1000 },
+      };
+      expect(await active.awaitResult()).toMatchObject({
+        error,
+        status: "failed",
+      });
+      expect(events.slice(-2)).toMatchObject([
+        { error, fatal: true, type: "error" },
+        { status: "failed", type: "turn.end" },
+      ]);
+      expect(toolCalls).toBe(0);
+      expect(runnerCalls).toBe(scenario === "terminal hook" ? 0 : 1);
+      const { messages } = await runtime.readBranchMessages({ branchId });
+      expect(
+        messages.some((message) => "role" in message && message.role === "tool")
+      ).toBe(false);
+      const next = runtime.executeTurn({
+        branchId,
+        config: { name: "agent" },
+        signal: { parts: [{ text: "again", type: "text" }] },
+        threadId,
+      });
+      expect(await next.awaitResult()).toMatchObject({ status: "completed" });
+    }
+  );
 
   // ── runner option (instances only) ───────────────────────────────────────────
 

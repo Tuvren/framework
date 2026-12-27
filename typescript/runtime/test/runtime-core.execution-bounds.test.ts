@@ -27,6 +27,7 @@ import type {
   TelemetryEvent,
   TuvrenTelemetrySink,
 } from "@tuvren/core/telemetry";
+import { gc, sleep } from "bun";
 
 import {
   createCapabilityPolicyEngine,
@@ -60,6 +61,10 @@ import {
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 const AGENT = "bounds-agent";
+
+const ignoreProbeEvent = () => {
+  // The memory probe does not retain events or pause.
+};
 
 interface TelemetryCapture {
   events: TelemetryEvent[];
@@ -123,6 +128,30 @@ const expectBoundsFailure = (
     limit: details.limit,
     observed: details.observed,
   };
+};
+
+const expectDeadlineFailure = (
+  result: ExecutionResult,
+  events: TuvrenStreamEvent[]
+): void => {
+  const details = expectBoundsFailure(result, "maxWallClockMs");
+  expect(details).toEqual({
+    bound: "maxWallClockMs",
+    limit: 1000,
+    observed: 1000,
+  });
+  expect(
+    events.filter(
+      (event) => event.type === "error" || event.type === "turn.end"
+    )
+  ).toMatchObject([
+    {
+      error: { code: "execution_bound_exceeded", details },
+      fatal: true,
+      type: "error",
+    },
+    { status: "failed", type: "turn.end" },
+  ]);
 };
 
 const eventIndex = (
@@ -204,7 +233,7 @@ describe("framework execution bounds (KRT-BD006)", () => {
 
   test("keeps high-iteration loop memory bounded", async () => {
     const iterationLimit = 100_000;
-    Bun.gc(true);
+    gc(true);
     const baselineHeapBytes = process.memoryUsage().heapUsed;
     const hash = "a".repeat(64);
     const request = {
@@ -214,7 +243,7 @@ describe("framework execution bounds (KRT-BD006)", () => {
       threadId: "thread-bounds-probe",
     };
     const handleRuntime: RuntimeExecutionHandleRuntime = {
-      cancelPausedExecution() {},
+      cancelPausedExecution: ignoreProbeEvent,
       createResumedExecutionHandle() {
         throw new Error("resume was not expected");
       },
@@ -280,8 +309,8 @@ describe("framework execution bounds (KRT-BD006)", () => {
       },
       async incorporateQueuedSteeringIfNeeded() {
         if (executions === iterationLimit - 1) {
-          await Bun.sleep(1);
-          Bun.gc(true);
+          await sleep(1);
+          gc(true);
           const retainedHeapGrowth =
             process.memoryUsage().heapUsed - baselineHeapBytes;
           expect(retainedHeapGrowth).toBeLessThan(16 * 1024 * 1024);
@@ -305,9 +334,9 @@ describe("framework execution bounds (KRT-BD006)", () => {
           },
         };
       },
-      publishCustomEvent() {},
-      publishEvent() {},
-      publishProjectedError() {},
+      publishCustomEvent: ignoreProbeEvent,
+      publishEvent: ignoreProbeEvent,
+      publishProjectedError: ignoreProbeEvent,
       recordBoundsToolCalls(_handle, count) {
         return count;
       },
@@ -442,28 +471,89 @@ describe("framework execution bounds (KRT-BD006)", () => {
     expect(result.status).toBe("failed");
   });
 
-  test("a resumed turn carries the wall-clock deadline forward across an approval pause", async () => {
-    // Execution bounds are per logical turn: a resumed handle continues the same
-    // turn, so the end-to-end wall-clock deadline is carried forward rather than
-    // reset (runtime-core.ts resumeApprovedExecution / getBoundsTurnState).
-    // Otherwise a runner could reset the hard-stop budget on every approval
-    // pause. We pin that here — the deadline is captured on the first run, the
-    // turn pauses for human approval, the controllable clock then advances past
-    // the original deadline, and the resume MUST fail with maxWallClockMs at the
-    // carried deadline (limit 1000). If the deadline were reset on resume it
-    // would become now()+1000 = 6000 and the turn would proceed instead.
+  test.each([
+    ["expired beforeTurn", 1001, false],
+    ["expired terminal", 1001, true],
+    ["in-budget terminal", 999, true],
+    ["expired beforeIteration", 999, false],
+  ] as const)(
+    "startup hooks respect the lazy turn deadline: %s",
+    async (_scenario, hookMs, terminal) => {
+      let clock = 0;
+      let runnerCalls = 0;
+      const { runtime, harness } = createBoundsRuntime({
+        bounds: { maxWallClockMs: 1000 },
+        now: () => clock,
+        runner: {
+          ...runawayTextRunner,
+          execute: fromSynchronousVariadicAwaited(() => {
+            runnerCalls += 1;
+            return {
+              messages: [],
+              resolution: { reason: "done", type: "end_turn" as const },
+            };
+          }),
+        },
+      });
+      const { branchId, threadId } = await runtime.createThread({});
+      const handle = runtime.executeTurn({
+        branchId,
+        config: {
+          extensions: [
+            {
+              beforeIteration() {
+                clock += 1;
+              },
+              beforeTurn() {
+                clock += hookMs;
+                return terminal
+                  ? { reason: "done", verdict: "endTurn" }
+                  : undefined;
+              },
+              name: "startup",
+              timeout: 10_000,
+            },
+          ],
+          name: AGENT,
+        },
+        signal: textSignal("start"),
+        threadId,
+      });
+      const stream = handle.events();
+      clock = 5000;
+      const events = await collectEvents(stream);
+      const result = await handle.awaitResult();
+      expect(runnerCalls).toBe(0);
+      if (terminal && hookMs < 1000) {
+        expect(result.status).toBe("completed");
+      } else {
+        expectDeadlineFailure(result, events);
+      }
+      expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
+        state: result.status,
+      });
+    }
+  );
+
+  test.each([
+    "expired while paused",
+    "expired in aroundTool",
+    "just inside budget",
+  ])("approval resume uses the original deadline: %s", async (scenario) => {
     let clockValue = 0;
     const now = (): EpochMs => clockValue;
 
     const highRiskTool = "dangerous.delete";
-    let toolExecutedAtPause = false;
+    let invocations = 0;
+    let runnerCalls = 0;
 
     const engine = createCapabilityPolicyEngine({
       requireApprovalForRiskClass: "high",
     });
     const approvalRunner = {
-      execute: fromSynchronousVariadicAwaited((context) => {
-        if (!context.messages.some((m) => m.role === "tool")) {
+      execute: fromSynchronousVariadicAwaited(() => {
+        runnerCalls += 1;
+        if (runnerCalls === 1) {
           return {
             messages: [
               assistantToolCalls([
@@ -485,23 +575,53 @@ describe("framework execution bounds (KRT-BD006)", () => {
       }),
     } satisfies RuntimeRunner;
 
-    const { runtime } = createBoundsRuntime({
+    const capture = createTelemetryCapture();
+    const { harness, runtime } = createBoundsRuntime({
       bounds: { maxIterations: 100, maxWallClockMs: 1000 },
       now,
       runner: approvalRunner,
+      telemetry: capture.sink,
     });
+    let pausedRunId: string | undefined;
+    const { complete } = harness.kernel.run;
+    const startsAtClose: number[] = [];
+    harness.kernel.run.complete = async (runId, status, eventHash) => {
+      const completion = await complete(runId, status, eventHash);
+      if (status === "paused") {
+        pausedRunId = runId;
+      } else if (runId === pausedRunId && status === "failed") {
+        startsAtClose.push(
+          capture.events.filter((event) => event.kind === "turn.start").length
+        );
+      }
+      return completion;
+    };
 
     const thread = await runtime.createThread({});
     const handle = runtime.executeTurn({
       branchId: thread.branchId,
       config: {
         capabilityPolicyEngine: engine,
+        extensions: [
+          {
+            async aroundTool(_context, next) {
+              if (scenario === "expired in aroundTool") {
+                clockValue = 1000;
+              }
+              return await next();
+            },
+            beforeTurn() {
+              clockValue += 250;
+            },
+            name: "dispatch",
+          },
+        ],
         name: AGENT,
         tools: [
           {
             description: "High-risk dangerous tool",
             execute() {
-              toolExecutedAtPause = true;
+              invocations += 1;
               return { deleted: true };
             },
             inputSchema: { type: "object" },
@@ -515,22 +635,68 @@ describe("framework execution bounds (KRT-BD006)", () => {
     });
     await collectEvents(handle.events());
 
-    // The turn paused awaiting approval, well before the 1000ms deadline.
     expect(handle.status().phase).toBe("paused");
-    expect(toolExecutedAtPause).toBe(false);
-
-    // Human deliberation elapses past the original deadline.
-    clockValue = 5000;
-
+    expect(invocations).toBe(0);
+    const { branchId, threadId } = thread;
+    clockValue = scenario === "expired while paused" ? 1001 : 999;
     const resumedHandle = handle.resolveApproval({
       decisions: [{ callId: "risk-1", type: "approve" }],
     });
-    await collectEvents(resumedHandle.events());
+    expect(startsAtClose).toEqual([]);
+    const events = await collectEvents(resumedHandle.events());
     const result = await resumedHandle.awaitResult();
+    expect(startsAtClose).toEqual([1]);
+    expect(
+      capture.events.filter((event) => event.kind === "turn.start")
+    ).toHaveLength(2);
+    expect(events.slice(0, 2).map((event) => event.type)).toEqual([
+      "turn.start",
+      "approval.resolved",
+    ]);
+    const { messages } = await runtime.readBranchMessages({ branchId });
+    const toolMessages = messages.filter(
+      (message) => "role" in message && message.role === "tool"
+    );
+    if (scenario === "just inside budget") {
+      expect(invocations).toBe(1);
+      expect(result).toMatchObject({ status: "completed" });
+      expect(toolMessages).toHaveLength(1);
+      expect(toolMessages).toMatchObject([
+        {
+          parts: [
+            {
+              callId: "risk-1",
+              output: { deleted: true },
+              type: "tool_result",
+            },
+          ],
+        },
+      ]);
+      return;
+    }
 
-    // The carried (not reset) deadline trips on resume.
-    const details = expectBoundsFailure(result, "maxWallClockMs");
-    expect(details.limit).toBe(1000);
+    expect(invocations).toBe(0);
+    expect(runnerCalls).toBe(1);
+    expect(toolMessages).toEqual([]);
+    expect(
+      events.some(
+        (event) => event.type === "tool.start" || event.type === "tool.result"
+      )
+    ).toBe(false);
+    expectDeadlineFailure(result, events);
+    expect(
+      capture.events.filter((event) => event.kind === "execution.bounded")
+    ).toHaveLength(1);
+    expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
+      state: "failed",
+    });
+    const next = runtime.executeTurn({
+      branchId,
+      config: { name: AGENT },
+      signal: textSignal("again"),
+      threadId,
+    });
+    expect(await next.awaitResult()).toMatchObject({ status: "completed" });
   });
 
   test("emits an execution.bounded telemetry event on a hard-stop breach", async () => {

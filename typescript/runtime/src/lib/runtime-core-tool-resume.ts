@@ -29,6 +29,7 @@ import {
 } from "./context-manifest.js";
 import { runAfterIterationHooks } from "./extension-runtime.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
+import { isBoundExceededError } from "./runtime-core-bounds.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { LoopOutcome } from "./runtime-core-recovery.js";
@@ -276,6 +277,7 @@ const createToolBatchEnvironment = (
       return await stage;
     },
     threadId: handle.request.threadId,
+    throwIfWallClockExpired: loopState.throwIfWallClockExpired,
     toolRegistry: loopState.activeToolRegistry,
     turnId: handle.turnId,
   };
@@ -339,6 +341,7 @@ export const resumePausedToolExecution = async (
     );
   }
 
+  loopState.throwIfWallClockExpired?.();
   let toolBatch: ToolBatchOutcome;
 
   try {
@@ -356,6 +359,9 @@ export const resumePausedToolExecution = async (
       pausedIteration.toolExecutionMode
     );
   } catch (error: unknown) {
+    if (isBoundExceededError(handle.abortSignal.reason)) {
+      throw handle.abortSignal.reason;
+    }
     await host.failTrackedRunWithoutBranchAdvance(
       handle,
       runId,

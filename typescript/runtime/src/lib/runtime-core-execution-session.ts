@@ -44,6 +44,8 @@ import type {
  * between them.
  */
 interface RuntimeExecutionStartDependencies {
+  armWallClockBound: (handle: RuntimeExecutionHandle) => () => void;
+  disarmWallClockBound: (handle: RuntimeExecutionHandle) => void;
   completeExecution: (
     handle: RuntimeExecutionHandle,
     resolution: RuntimeResolution,
@@ -361,23 +363,15 @@ const completeRuntimeExecutionPrelude = async (
         resumedStart.pendingStateObservability.manifest
       );
     }
-  }
-
-  if (
-    resumedStart !== undefined &&
-    (await dependencies.finishResumedExecutionStart(
+    loopState.throwIfWallClockExpired = dependencies.armWallClockBound(handle);
+    return await dependencies.finishResumedExecutionStart(
       handle,
       schemaId,
       loopState
-    ))
-  ) {
-    return true;
+    );
   }
 
-  if (
-    resumedStart === undefined &&
-    recoveredExecution?.mode === "complete_terminal_status"
-  ) {
+  if (recoveredExecution?.mode === "complete_terminal_status") {
     await dependencies.completeRecoveredTerminalExecution(
       handle,
       loopState,
@@ -386,16 +380,13 @@ const completeRuntimeExecutionPrelude = async (
     return true;
   }
 
-  return (
-    resumedStart === undefined &&
-    (await dependencies.prepareFreshExecutionStart(
-      handle,
-      schemaId,
-      loopState,
-      recoveredExecution?.mode,
-      recoveredExecution?.iterationCount,
-      recoveredExecution?.needsInputReincorporation ?? false
-    ))
+  return await dependencies.prepareFreshExecutionStart(
+    handle,
+    schemaId,
+    loopState,
+    recoveredExecution?.mode,
+    recoveredExecution?.iterationCount,
+    recoveredExecution?.needsInputReincorporation ?? false
   );
 };
 
@@ -450,6 +441,10 @@ export const startRuntimeExecutionSession = async (
   handle: RuntimeExecutionHandle
 ): Promise<void> => {
   try {
+    const freshDeadlineCheck =
+      handle.resumedFrom === undefined && !handle.abortSignal.aborted
+        ? dependencies.armWallClockBound(handle)
+        : undefined;
     if (await shouldSkipRuntimeExecutionStart(handle)) {
       return;
     }
@@ -459,6 +454,7 @@ export const startRuntimeExecutionSession = async (
       handle
     );
 
+    context.loopState.throwIfWallClockExpired = freshDeadlineCheck;
     if (await completeRuntimeExecutionPrelude(dependencies, handle, context)) {
       return;
     }
@@ -467,6 +463,7 @@ export const startRuntimeExecutionSession = async (
   } catch (error: unknown) {
     await dependencies.handleExecutionFailure(handle, error);
   } finally {
+    dependencies.disarmWallClockBound(handle);
     dependencies.stopRunLeaseLoop(handle);
     handle.finish();
   }

@@ -338,6 +338,7 @@ export const prepareFreshExecutionStart = async (
     return false;
   }
 
+  loopState.throwIfWallClockExpired?.();
   const beforeTurn = await runBeforeTurnHooks({
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
@@ -349,6 +350,7 @@ export const prepareFreshExecutionStart = async (
     runId: host.createId(),
     turnId: handle.turnId,
   });
+  loopState.throwIfWallClockExpired?.();
   loopState.carriedStateUpdates.push(...beforeTurn.updates);
 
   if (beforeTurn.resolution === undefined) {
@@ -376,6 +378,7 @@ export const prepareFreshExecutionStart = async (
     0
   );
   loopState.carriedStateUpdates = [];
+  loopState.throwIfWallClockExpired?.();
   await host.completeExecution(
     handle,
     beforeTurn.resolution,
@@ -476,6 +479,7 @@ export const finishResumedExecutionStart = async (
   }
 
   handle.clearPendingResumeCancellation();
+  loopState.throwIfWallClockExpired?.();
   const cancelledOutcome = createCancelledLoopOutcome(handle);
 
   if (cancelledOutcome !== undefined) {
