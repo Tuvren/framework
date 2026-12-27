@@ -104,35 +104,51 @@ const base64UrlDecode = (token: string): string => {
   return Buffer.from(token, "base64url").toString("utf-8");
 };
 
-const CLAIM = Symbol("claim");
-
-/** Enter the projection's for-await loop before the first real pull. */
-const claimedEvents = <T>(
-  input: AsyncIterator<T>
-): AsyncIterable<T | typeof CLAIM> => ({
-  [Symbol.asyncIterator]() {
-    let initial = true;
-    return {
-      async next() {
-        if (initial) {
-          initial = false;
-          return { done: false, value: CLAIM };
-        }
-        return await input.next();
-      },
-      get return() {
-        return input.return?.bind(input);
-      },
-    };
+/** Wraps an already-claimed iterator as a single-use `AsyncIterable`, so `for await` drives (and cleans up) that exact iterator. */
+const createIteratorIterable = <T>(
+  iterator: AsyncIterator<T>
+): AsyncIterable<T> => ({
+  [Symbol.asyncIterator](): AsyncIterator<T> {
+    return iterator;
   },
 });
 
-/** Only the private claim step yields undefined. */
-function prime<T>(output: AsyncGenerator<T | undefined>): AsyncIterable<T>;
-function prime(output: AsyncGenerator) {
-  void Promise.allSettled([output.next()]);
-  return output;
+/* oxlint-disable typescript/promise-function-async -- Forward native iterator promises without changing request settlement order. */
+/** Queue termination behind a private yield so native loop closing releases the unread input. */
+function closeUnread(
+  input: AsyncIterator<unknown>
+): AsyncGenerator<never, unknown>;
+function closeUnread(
+  input: AsyncIterator<unknown>
+): AsyncGenerator<unknown, unknown> {
+  const closing = (async function* abandon() {
+    for await (const value of createIteratorIterable({
+      next: () => Promise.resolve({ done: false, value: undefined }),
+      return: () =>
+        input.return?.() ?? Promise.resolve({ done: true, value: undefined }),
+    })) {
+      yield value;
+    }
+  })();
+  void Promise.allSettled([closing.next()]);
+  return closing;
 }
+
+const withClaim = <T>(
+  input: AsyncIterator<unknown>,
+  output: AsyncGenerator<T, unknown>
+): AsyncIterableIterator<T, unknown> => {
+  let current: AsyncGenerator<T, unknown> | undefined;
+  return {
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    next: (...args) => (current ??= output).next(...args),
+    return: (value) => (current ??= closeUnread(input)).return(value),
+    throw: (error) => (current ??= closeUnread(input)).throw(error),
+  };
+};
+/* oxlint-enable typescript/promise-function-async */
 
 /* oxlint-disable jsdoc/check-tag-names -- Preserve the established @experimental API stability marker. */
 /**
@@ -242,9 +258,7 @@ export const createSequencedTuvrenStreamEvents = (
   // tee branch) observe the subscription before any awaiting begins.
   const sourceIterator = events[Symbol.asyncIterator]();
 
-  const createSequencedStream = async function* createSequencedStream(
-    claimed: AsyncIterable<TuvrenStreamEvent | typeof CLAIM>
-  ) {
+  const output = (async function* createSequencedStream() {
     let turnId: string | undefined;
     let turnNodeHash: string | undefined;
     let sequence = 0;
@@ -253,11 +267,7 @@ export const createSequencedTuvrenStreamEvents = (
     // (consumer break/throw/return) to `sourceIterator.return()`, releasing
     // upstream resources such as a tee branch — the disconnect scenario this
     // module exists to serve.
-    for await (const event of claimed) {
-      if (event === CLAIM) {
-        yield;
-        continue;
-      }
+    for await (const event of createIteratorIterable(sourceIterator)) {
       if (event.type === "turn.start") {
         ({ turnId } = event);
         turnNodeHash = undefined;
@@ -296,9 +306,9 @@ export const createSequencedTuvrenStreamEvents = (
 
       sequence += 1;
     }
-  };
+  })();
 
-  return prime(createSequencedStream(claimedEvents(sourceIterator)));
+  return withClaim(sourceIterator, output);
 };
 /* oxlint-enable jsdoc/check-tag-names */
 

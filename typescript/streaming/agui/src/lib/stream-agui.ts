@@ -132,35 +132,51 @@ const throwUnreachableEvent = (event: never): never => {
   );
 };
 
-const CLAIM = Symbol("claim");
-
-/** Enter the projection's for-await loop before the first real pull. */
-const claimedEvents = <T>(
-  input: AsyncIterator<T>
-): AsyncIterable<T | typeof CLAIM> => ({
-  [Symbol.asyncIterator]() {
-    let initial = true;
-    return {
-      async next() {
-        if (initial) {
-          initial = false;
-          return { done: false, value: CLAIM };
-        }
-        return await input.next();
-      },
-      get return() {
-        return input.return?.bind(input);
-      },
-    };
+/** Wraps an already-obtained iterator as a single-use `AsyncIterable` that always returns the same iterator. */
+const createIteratorIterable = <T>(
+  iterator: AsyncIterator<T>
+): AsyncIterable<T> => ({
+  [Symbol.asyncIterator](): AsyncIterator<T> {
+    return iterator;
   },
 });
 
-/** Only the private claim step yields undefined. */
-function prime<T>(output: AsyncGenerator<T | undefined>): AsyncIterable<T>;
-function prime(output: AsyncGenerator) {
-  void Promise.allSettled([output.next()]);
-  return output;
+/* oxlint-disable typescript/promise-function-async -- Forward native iterator promises without changing request settlement order. */
+/** Queue termination behind a private yield so native loop closing releases the unread input. */
+function closeUnread(
+  input: AsyncIterator<unknown>
+): AsyncGenerator<never, unknown>;
+function closeUnread(
+  input: AsyncIterator<unknown>
+): AsyncGenerator<unknown, unknown> {
+  const closing = (async function* abandon() {
+    for await (const value of createIteratorIterable({
+      next: () => Promise.resolve({ done: false, value: undefined }),
+      return: () =>
+        input.return?.() ?? Promise.resolve({ done: true, value: undefined }),
+    })) {
+      yield value;
+    }
+  })();
+  void Promise.allSettled([closing.next()]);
+  return closing;
 }
+
+const withClaim = <T>(
+  input: AsyncIterator<unknown>,
+  output: AsyncGenerator<T, unknown>
+): AsyncIterableIterator<T, unknown> => {
+  let current: AsyncGenerator<T, unknown> | undefined;
+  return {
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    next: (...args) => (current ??= output).next(...args),
+    return: (value) => (current ??= closeUnread(input)).return(value),
+    throw: (error) => (current ??= closeUnread(input)).throw(error),
+  };
+};
+/* oxlint-enable typescript/promise-function-async */
 
 /**
  * @throws {TuvrenRuntimeError} With code `invalid_stream_adapter_state` when
@@ -375,9 +391,9 @@ const flushPendingAgUiSubstreams = (
  */
 /* oxlint-disable eslint/complexity -- Protocol projection intentionally keeps the canonical-to-AG-UI mapping table in one switch. */
 const toAgUiEventsSubscribed = async function* toAgUiEventsSubscribed(
-  events: AsyncIterable<TuvrenStreamEvent | typeof CLAIM>,
+  events: AsyncIterable<TuvrenStreamEvent>,
   options?: StreamAdapterOptions
-): AsyncGenerator<AGUIEvent | undefined> {
+): AsyncGenerator<AGUIEvent> {
   const reportWarning = createStreamAdapterWarningReporter(options);
   const reasoningStates = new Map<string, PendingReasoningState>();
   const textStates = new Map<string, PendingTextState>();
@@ -389,10 +405,6 @@ const toAgUiEventsSubscribed = async function* toAgUiEventsSubscribed(
     | undefined;
 
   for await (const event of events) {
-    if (event === CLAIM) {
-      yield;
-      continue;
-    }
     switch (event.type) {
       case "turn.start": {
         // AG-UI already models resumed lineage with parentRunId, so resumed
@@ -906,12 +918,12 @@ const toAgUiEventsSubscribed = async function* toAgUiEventsSubscribed(
 export const toAgUiEvents = (
   events: AsyncIterable<TuvrenStreamEvent>,
   options?: StreamAdapterOptions
-): AsyncIterable<AGUIEvent> =>
+): AsyncIterable<AGUIEvent> => {
   // Claim tee-backed sources immediately so sibling adapter branches can still
   // subscribe before any one consumer starts pulling the shared source stream.
-  prime(
-    toAgUiEventsSubscribed(
-      claimedEvents(events[Symbol.asyncIterator]()),
-      options
-    )
+  const input = events[Symbol.asyncIterator]();
+  return withClaim(
+    input,
+    toAgUiEventsSubscribed(createIteratorIterable(input), options)
   );
+};

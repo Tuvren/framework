@@ -105,8 +105,95 @@ const setup = (
 };
 
 export const testAdapterClaims = (projection: Projection): void => {
+  const adapt = (source: AsyncIterable<TuvrenStreamEvent>) =>
+    projection.adapt(source, (input) => input)[Symbol.asyncIterator]();
+
   describe(`${projection.name} claim`, () => {
+    test("the first next pulls the source before returning", async () => {
+      let pulls = 0;
+      const adapter = adapt({
+        async *[Symbol.asyncIterator]() {
+          pulls += 1;
+          yield* events;
+        },
+      });
+      expect(pulls).toBe(0);
+      const first = adapter.next();
+      expect(pulls).toBe(1);
+      expect(await first).toMatchObject({
+        done: false,
+        value: projection.first,
+      });
+      await adapter.return?.();
+    });
+
+    test("the first requester wins a single-consumer source", async () => {
+      let claimed = false;
+      const consumed = new Error("already consumed");
+      const source = {
+        async *[Symbol.asyncIterator]() {
+          if (claimed) {
+            throw consumed;
+          }
+          claimed = true;
+          yield* events;
+        },
+      };
+      const adapter = adapt(source);
+      const direct = source[Symbol.asyncIterator]();
+      const requests = await Promise.allSettled([
+        adapter.next(),
+        direct.next(),
+      ]);
+      expect(requests).toMatchObject([
+        {
+          status: "fulfilled",
+          value: { done: false, value: projection.first },
+        },
+        { reason: consumed, status: "rejected" },
+      ]);
+      await adapter.return?.();
+    });
+
+    test("multiple pulls look up the input next method once", async () => {
+      let lookups = 0;
+      const reader = sourceEvents();
+      const adapter = adapt({
+        [Symbol.asyncIterator]: () => ({
+          get next() {
+            lookups += 1;
+            return async () => await reader.next();
+          },
+          return: async () => await reader.return(),
+        }),
+      });
+      expect(await adapter.next()).toMatchObject({ done: false });
+      expect(await adapter.next()).toMatchObject({ done: false });
+      await adapter.return?.();
+      expect(lookups).toBe(1);
+    });
+
     for (const started of [false, true]) {
+      test(`${started ? "started" : "unread"} closes a callable return without bind`, async () => {
+        const reader = sourceEvents();
+        let releases = 0;
+        const input: AsyncIterator<TuvrenStreamEvent> = {
+          next: async () => await reader.next(),
+        };
+        const adapter = adapt({ [Symbol.asyncIterator]: () => input });
+        if (started) {
+          await adapter.next();
+        }
+        const close = async () => {
+          releases += 1;
+          return await reader.return();
+        };
+        Object.setPrototypeOf(close, null);
+        input.return = close;
+        await adapter.return?.();
+        expect(releases).toBe(1);
+      });
+
       const state = started ? "control: started" : "unread";
       for (const repeated of [false, true]) {
         test(`${state} ${repeated ? "repeated returns release" : "return releases"} each input before sibling progress`, async () => {
