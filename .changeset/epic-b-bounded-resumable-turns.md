@@ -1,0 +1,14 @@
+---
+"@tuvren/runtime": patch
+"@tuvren/sdk": patch
+---
+
+Turns now stay within their wall-clock limit from start to finish, and approvals, handoffs and takeovers resume without losing or repeating work.
+
+- `maxWallClockMs` covers startup hooks and the time spent waiting for an approval. An expired turn never runs an approved tool, and it settles with `execution_bound_exceeded` even when a runner, tool or hook ignores the abort. Late results and events are dropped, and the branch can be used again at once.
+- After an approval gate in a sequential batch, the remaining calls run in order, each under its own policy and approval checks, also across repeated pauses and when another runtime takes over. Completed calls are not repeated.
+- The server rate limit of the agent that starts a turn applies to the whole segment, including after a handoff. A call is charged once, before either kind of approval, and not again for approval or retry.
+- A fresh `turn.start` no longer has an own `resumedFrom` property. A resumed one carries the pause checkpoint, live and over SSE.
+- The first late `events()` pull on a finished orchestration handle ends instead of waiting, and `allEvents()` keeps delivering a descendant's events until its whole subtree has finished.
+- Finishing a turn no longer reads message bodies that nothing consumes. A body lost or erased after the last iteration therefore fails the next turn that needs it, not the turn that is finishing.
+- A turn that loses its branch to another runtime stops before hooks, policies or the runner see the other turn's context, and never moves the branch back.
