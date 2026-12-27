@@ -71,7 +71,7 @@ tickets:
       evidence: "Given either a default parent or one requesting serial diagnostics, when the parallel fixture receives SIGTERM with two steps running and one queued, then the child exits 143 and reports all three results in plan order with code 143. The queued command never starts, no live descendant remains and cancellation logs are retained. Given an ordinary child inheriting serial mode, when the first step fails or is cancelled, then only that step reports a result and no later command starts."
     flows: ["flow-multi-implementation-conformance-compatibility"]
     certainty: settled
-    status: planned
+    status: done
     replaces:
       - "EPIC-DT#follow-up:66e3519e0b69"
   - id: KRT-A003
