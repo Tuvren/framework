@@ -33,6 +33,7 @@ import {
 } from "./context-manifest.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import type { HelperBundle } from "./runtime-core-context.js";
+import { loadTurnContent } from "./runtime-core-finalization.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
@@ -193,7 +194,7 @@ export const applyContextEngineeringPlan = async (
   }
 ): Promise<void> => {
   const runId = host.createId();
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const headState = await loadTurnContent(host, handle, loopState);
   const messageHashes = [
     ...headState.messageHashes,
     ...(recoveredHistory?.messageHashes ?? []),
@@ -357,7 +358,7 @@ export const applyHandoff = async (
     );
   }
 
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const headState = await loadTurnContent(host, handle, loopState);
   const helperBundle = host.createContextEngineeringHelpers(
     headState.messageHashes,
     headState.messages

@@ -25,6 +25,7 @@ import type { RuntimeKernel } from "@tuvren/kernel-protocol";
 import { createEmptyContextManifest } from "./context-manifest.js";
 import { decryptStoredMessage } from "./payload-codec-seam.js";
 import type { PayloadCodecBinding } from "./payload-codec-seam.js";
+import { requireTurnHead } from "./runtime-core-finalization.js";
 import type { HeadMetadata, HeadState } from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
 import { decodeKrakenMessageRecord } from "./runtime-core-recovery.js";
@@ -35,6 +36,7 @@ import {
 } from "./runtime-core-response.js";
 import type { TurnLineageRecord } from "./runtime-core-response.js";
 import { isRecord } from "./runtime-core-shared.js";
+import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { ExecutionSessionRequest } from "./runtime-execution-types.js";
 
 const readManifest = async (
@@ -163,6 +165,35 @@ const readMessages = async (
   return messages;
 };
 
+// Preemption may append checkpoints before recovery advances the turn record.
+const ownsRecoveredHead = async (
+  kernel: RuntimeKernel,
+  turnId: string,
+  head: HeadMetadata["turnNode"]
+): Promise<boolean> => {
+  const turn = await kernel.turn.get(turnId);
+  if (turn === null) {
+    return false;
+  }
+  let node: HeadMetadata["turnNode"] | null = head;
+  while (node !== null && node.hash !== turn.headTurnNodeHash) {
+    if (node.eventHash === null || node.previousTurnNodeHash === null) {
+      return false;
+    }
+    const payload = await kernel.store.get(node.eventHash);
+    const event =
+      payload === null ? undefined : decodeDeterministicKernelRecord(payload);
+    if (!isRecord(event) || event.type !== "stale_running_preempted") {
+      return false;
+    }
+    if (node.previousTurnNodeHash === turn.headTurnNodeHash) {
+      return true;
+    }
+    node = await kernel.node.get(node.previousTurnNodeHash);
+  }
+  return node !== null;
+};
+
 /** Read the current head without resolving the ordered messages path. */
 export const loadHeadMetadata = async (
   kernel: RuntimeKernel,
@@ -185,7 +216,12 @@ export const loadHeadMetadata = async (
     branchHeadHash,
     manifest,
     turnNode,
-    ...(turnLineage === null ? {} : { turnLineage }),
+    ...(turnLineage === null
+      ? {
+          isTurnHead: async (turnId: string) =>
+            await ownsRecoveredHead(kernel, turnId, turnNode),
+        }
+      : { turnLineage }),
   };
 };
 
@@ -226,15 +262,16 @@ const hydrateHeadState = async (
 export const loadIterationHead = async (
   kernel: RuntimeKernel,
   payloadCodecBinding: PayloadCodecBinding,
-  branchId: string
+  handle: RuntimeExecutionHandle
 ) => {
-  const head = await loadHeadMetadata(kernel, branchId);
+  const head = await requireTurnHead(
+    await loadHeadMetadata(kernel, handle.request.branchId),
+    handle.turnId
+  );
   return {
     ...head,
     hydrate: async () =>
       await hydrateHeadState(kernel, payloadCodecBinding, head),
-    isTurnHead: async (turnId: string) =>
-      (await kernel.turn.get(turnId))?.headTurnNodeHash === head.branchHeadHash,
   };
 };
 

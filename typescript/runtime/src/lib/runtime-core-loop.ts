@@ -37,7 +37,6 @@ import type {
   ResolvedExecutionBounds,
   TurnDeadline,
 } from "./runtime-core-bounds.js";
-import { FinalizationFailureError } from "./runtime-core-finalization.js";
 import type {
   ExecutedIterationResult,
   IterationPhaseResult,
@@ -68,6 +67,8 @@ export interface HeadMetadata {
   turnNode: TurnNode;
   /** Runtime-owned turn metadata stored alongside the active turn id. */
   turnLineage?: TurnLineageRecord;
+  /** Recovery fallback for checkpoints predating turn.lineage. */
+  isTurnHead?: (turnId: string) => Promise<boolean>;
 }
 
 export interface HeadState extends HeadMetadata {
@@ -79,7 +80,6 @@ export interface HeadState extends HeadMetadata {
 
 interface DeferredHeadState extends HeadMetadata {
   hydrate: () => Promise<HeadState>;
-  isTurnHead: (turnId: string) => Promise<boolean>;
 }
 
 /**
@@ -109,6 +109,8 @@ export interface LoopState {
   clientEndpointBoundary?: ClientEndpointBoundary;
   /** True once the turn has entered at least one loop iteration. */
   enteredIterationLoop: boolean;
+  /** Reuse the loop's deferred, turn-scoped reader for rewrites and terminal hooks. */
+  loadIterationHead?: RuntimeCoreLoopHost["loadHeadState"];
   /** One-shot durable batch plan consumed before the first recovered model call. */
   interruptedIterationPlan?: InterruptedIterationRecoveryPlan;
   /** Cached rate limiter for the active agent's server execution class. (AX003) */
@@ -180,7 +182,9 @@ export interface RuntimeCoreLoopHost {
     schemaId: string,
     loopState: LoopState
   ) => Promise<void>;
-  loadHeadState: (branchId: string) => Promise<HeadState | DeferredHeadState>;
+  loadHeadState: (
+    handle: RuntimeExecutionHandle
+  ) => Promise<HeadState | DeferredHeadState>;
   publishCustomEvent: (
     handle: RuntimeExecutionHandle,
     event: { data: unknown; name: string },
@@ -352,24 +356,9 @@ const prepareIterationState = async (
     needsMessages: boolean,
     previous?: HeadState | DeferredHeadState
   ) => {
-    const head = await host.loadHeadState(handle.request.branchId);
-    if (previous !== undefined) {
-      if (head.branchHeadHash === previous.branchHeadHash) {
-        return previous;
-      }
-      // Recovered checkpoints can predate the turn.lineage record.
-      const ownsHead =
-        head.turnLineage === undefined && "isTurnHead" in head
-          ? await head.isTurnHead(handle.turnId)
-          : head.turnLineage?.activeTurnId === handle.turnId;
-      if (!ownsHead) {
-        // Neither execution nor failure finalization owns the new branch head.
-        throw new FinalizationFailureError(
-          new TuvrenRuntimeError("run start turn node must match branch head", {
-            code: "kernel_runtime_run_branch_head_mismatch",
-          })
-        );
-      }
+    const head = await host.loadHeadState(handle);
+    if (head.branchHeadHash === previous?.branchHeadHash) {
+      return previous;
     }
     if (!needsMessages && loopState.interruptedIterationPlan === undefined) {
       return head;
@@ -596,6 +585,7 @@ export const runExecutionLoop = async (
   now: () => number
 ): Promise<LoopOutcome> => {
   const bounds = host.executionBounds();
+  loopState.loadIterationHead = host.loadHeadState;
 
   const checkIterationBounds = (
     currentIterationCount: number

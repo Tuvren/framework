@@ -279,10 +279,18 @@ test("a same-turn checkpoint during beforeIteration refreshes policy metadata be
   });
 });
 
-test.each(["beforeIteration", "afterTurn"])(
+test.each([
+  "beforeTurn",
+  "beforeIteration",
+  "continuing afterIteration",
+  "terminal afterIteration",
+  "afterTurn",
+])(
   "a foreign turn winning during %s keeps its head and is not consumed by the losing turn",
   async (hook) => {
     const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const before = hook === "beforeTurn" || hook === "beforeIteration";
+    const continuing = hook === "continuing afterIteration";
     const calls: string[] = [];
     const makeRuntime = (name: string) =>
       createTuvrenRuntime({
@@ -290,11 +298,14 @@ test.each(["beforeIteration", "afterTurn"])(
         kernel,
         runnerRegistry: createRunnerRegistry([
           {
-            execute: fromSynchronousVariadicAwaited(() => {
+            execute: fromSynchronousVariadicAwaited(({ iterationCount }) => {
               calls.push(name);
               return {
                 messages: [assistantText(name)],
-                resolution: { type: "end_turn", reason: "done" },
+                resolution:
+                  name === "outer" && continuing && iterationCount === 1
+                    ? { type: "continue_iteration" }
+                    : { type: "end_turn", reason: "done" },
               };
             }),
             id: "fake",
@@ -326,7 +337,10 @@ test.each(["beforeIteration", "afterTurn"])(
       };
       return undefined;
     };
-    const before = hook === "beforeIteration";
+    const observe = ({ messages }: { messages: TuvrenMessage[] }) => {
+      hooks.push(messages);
+      return undefined;
+    };
     const handle = runtime.executeTurn({
       ...branch,
       signal: textSignal("first"),
@@ -341,23 +355,31 @@ test.each(["beforeIteration", "afterTurn"])(
         extensions: [
           {
             name: "audit",
-            beforeIteration: before ? advance : undefined,
-            afterTurn: before ? undefined : advance,
+            beforeTurn: hook === "beforeTurn" ? advance : undefined,
+            beforeIteration: hook === "beforeIteration" ? advance : observe,
+            afterIteration:
+              continuing || hook === "terminal afterIteration"
+                ? advance
+                : undefined,
+            afterTurn: hook === "afterTurn" ? advance : observe,
           },
         ],
       },
     });
     const events = await collectEvents(handle.events());
     kernel.store.get = get;
+    expect(calls).toEqual(before ? ["winner"] : ["policy", "outer", "winner"]);
     expect(await handle.awaitResult()).toMatchObject({
       status: "failed",
       error: {
-        code: before
-          ? "kernel_runtime_run_branch_head_mismatch"
-          : "memory_backend_run_turn_span_mismatch",
+        code:
+          hook === "afterTurn"
+            ? "memory_backend_run_turn_span_mismatch"
+            : "kernel_runtime_run_branch_head_mismatch",
       },
     });
-    expect(calls).toEqual(before ? ["winner"] : ["policy", "outer", "winner"]);
+    const errors = events.filter((event) => event.type === "error");
+    expect(errors.map((event) => event.fatal)).toEqual([true]);
     expect(events.some((event) => event.type === "turn.end")).toBe(false);
     const stored = await runtime.getTurnState(branch);
     expect(winningHead).toBe(stored.turnNodeHash);
@@ -369,12 +391,13 @@ test.each(["beforeIteration", "afterTurn"])(
       (await runtime.readBranchMessages({ branchId })).messages
     );
     expect(durable).toHaveLength(before ? 3 : 4);
-    expect(hooks).toEqual([durable.slice(0, -2)]);
+    const own = durable.slice(0, -2);
+    expect(hooks).toEqual(before ? [own] : [own.slice(0, 1), own]);
     expect(durable.at(-1)).toEqual(assistantText("winner"));
     expect(stored.manifest).toEqual(createContextManifest(durable));
     expect(handle.status()).toMatchObject({
       phase: "failed",
-      manifest: createContextManifest(durable.slice(0, -2)),
+      manifest: createContextManifest(own),
     });
     expect(
       await readRecoveredRuntimeStatus(kernel, stored.turnTreeHash)
