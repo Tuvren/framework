@@ -372,6 +372,6 @@ tickets:
       evidence: "The registered guidance check accepts both guides when they describe workspace lint and read-only formatting as unconditional steps in the inner-loop plan. In disposable fixtures, omitting either step from either guide, describing formatting as a write or changing the corresponding step in the plan alone fails with the affected document and mismatched step. Restoring agreement clears the diagnostic without duplicating AGENTS.md through the CLAUDE.md symlink."
     flows: ["flow-authority-packet-driven-conformance", "flow-reference-host-proves-sdk", "flow-crash-mid-checkpoint-recovery"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DQ#follow-up:7baffbab19d8"

@@ -373,6 +373,7 @@ export const ORIGINAL_BP_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
 
 export const FOLLOWUP_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/scripts/api-freeze-gate.test.ts",
+  "tools/scripts/check-guidance.test.ts",
   "tools/scripts/generated-prerequisites.test.ts",
   "tools/scripts/host-boundary-gate.test.ts",
   "tools/scripts/json-check.test.ts",

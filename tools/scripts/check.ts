@@ -48,7 +48,7 @@ const RUST_FORMAT_STEP: VerificationStep = {
   command: ["cargo", "fmt", "--all", "--", "--check"],
   id: "Rust workspace formatting (rust files changed)",
 };
-const WORKSPACE_LINT_STEP: VerificationStep = {
+export const WORKSPACE_LINT_STEP: VerificationStep = {
   command: ["bun", "run", "lint"],
   id: "workspace lint",
 };

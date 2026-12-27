@@ -77,12 +77,21 @@ bun install
 #    (for example, in backend-postgres or host-repl).
 bun run services:up
 
-# 4. Fast inner-loop check (authority gates + affected typecheck/test/lint)
+# 4. Fast inner-loop check
 bun run check
 
 # 5. Full release gate
 bun run verify
 ```
+
+`bun run check` always runs these workspace checks before affected targets:
+
+- `bun run lint` — workspace lint
+- `bun run format:check` — Oxfmt formatting check (read-only)
+
+The format check is a separate step even though the lint runner also calls it. The [inner-loop plan](tools/scripts/check.ts) first prepares the generated gRPC bindings, then runs both checks alongside read-only machine authority guardrails and the authority gates (docs and API freezes, portability, host imports, gap-plan freshness, authority packets, conformance plans, adapter protocol, certification discovery, test coverage, harness meta-conformance and vocabulary). It then runs `nx affected -t typecheck,test,lint` against the working tree. Only this second lint pass is limited to affected projects.
+
+Changes to tools inputs add `bun run typecheck:tools` to the authority phase. Changes to Rust sources, Cargo manifests or lockfiles, or `rust-toolchain.toml` add `cargo fmt --all -- --check` before affected targets and workspace Clippy and tests afterward. If Git cannot list changes, both sets of checks run.
 
 Narrower lanes exist for iterating on the kernel boundary specifically: `bun run verify:kernel` (cached) and `bun run verify:kernel:fresh` (forced through uncached Nx targets).
 

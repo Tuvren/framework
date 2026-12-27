@@ -5,6 +5,7 @@
   "tools/scripts/docs-authority-freeze-gate.ts",
   "tools/scripts/api-freeze-gate.test.ts",
   "tools/scripts/changeset-check.test.ts",
+  "tools/scripts/check-guidance.test.ts",
   "tools/scripts/generator-oxfmt.test.ts",
   "tools/scripts/generated-prerequisites.test.ts",
   "tools/scripts/json-check.test.ts",
