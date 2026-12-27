@@ -32,7 +32,7 @@ routed:
   - stage: tech-spec
     item: "code decision (convention): The final suppression handoff preserves complete identities and dispositions while inheriting duplicated historical proof fields by identity from the pinned KRT-BZ002 ledger and referencing shared final project proofs. [.constitution/evidence/KRT-BZ004/suppressions.json] at 9574c54"
     from: BZ
-  - stage: prd
+  - stage: product
     item: "Align the Idempotency Envelope glossary definition, which still narrates the retired run/call/fencing tuple, with the ruled `(turnId, callId)` identity."
     from: CR
   - stage: architecture

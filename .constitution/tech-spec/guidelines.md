@@ -595,7 +595,7 @@ The core, host, and session authority packets, their TypeSpec sources and genera
 ### 5.3 Documentation Drift Prevention
 
 - `docs/KrakenKernelSpecification.md` and `docs/KrakenFrameworkSpecification.md` remain the authoritative behavioral sources that this TechSpec realizes physically.
-- `.constitution/prd/`, `.constitution/architecture/`, `.constitution/tech-spec/`, and `.constitution/tasks/` remain the governing artifacts for product, logical architecture, technical implementation posture, and execution posture.
+- `.constitution/product/`, `.constitution/architecture/`, `.constitution/tech-spec/`, and `.constitution/tasks/` remain the governing artifacts for product, logical architecture, technical implementation posture, and execution posture.
 - Generated live support artifacts such as the Epic AD docs-to-authority coverage matrix and the Epic AF gap-plan outputs live under `.constitution/reports/`. They are checked-in support inputs for docs portability classification and freshness verification, not additions to the four-document authority chain.
 - Historical constitutional support material that no longer drives forward execution lives under `.constitution/archived/` and remains historical context only.
 - Changes to provider posture, backend posture, record encoding, hash algorithm, or public framework contracts require a TechSpec update in the same change.
@@ -612,7 +612,7 @@ The core, host, and session authority packets, their TypeSpec sources and genera
 ### 5.4 Initial Build Sequence
 
 1. Treat Epics A-AG and related closure inventories as historical context under `.constitution/archived/`, not as the active implementation posture, so live authority paths stay narrow and trustworthy.
-2. Reconfirm the live authority chain: `docs/` carries timeless runtime semantics; `.constitution/prd/`, `.constitution/architecture/`, `.constitution/tech-spec/`, and `.constitution/tasks/` carry live planning and execution posture; `.constitution/reports/` holds generated support inputs without becoming authority; `.constitution/` routes contributors to that chain without becoming a fifth authority source; archived material is historical only.
+2. Reconfirm the live authority chain: `docs/` carries timeless runtime semantics; `.constitution/product/`, `.constitution/architecture/`, `.constitution/tech-spec/`, and `.constitution/tasks/` carry live planning and execution posture; `.constitution/reports/` holds generated support inputs without becoming authority; `.constitution/` routes contributors to that chain without becoming a fifth authority source; archived material is historical only.
 3. Expand the TypeScript line from “promoted subset is green” to “full product line is being proven”: keep conformance hardening active by subsystem while product work proceeds, but stop treating the AG subset as the whole readiness story.
 4. Normalize TypeScript package naming and topology immediately before the serious REPL host build so the lived host-building experience, rather than historical package accidents, determines the curated public SDK surface.
 5. Build the serious REPL host entirely on the intended high-level SDK surface. The proving host must exercise durable threads and branches, streaming, steering, approvals, orchestration, extensions, structured output, and SQLite-backed reload without private runtime shortcuts, and its automated evidence must become the decisive `product proof gate` in the canonical verification path.

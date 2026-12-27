@@ -2,7 +2,7 @@ decisions:
   - id: OD-01
     question: "Should Tuvren support merging two divergent Branch histories into one canonical history?"
     blocks:
-      - "prd/capabilities.yaml#CAP-003"
+      - "product/capabilities.yaml#CAP-003"
       - architecture/flows/flow-tenant-offboarding-erasure.md
     options:
       - name: Defer canonical Branch merge
@@ -23,10 +23,10 @@ decisions:
   - id: OD-02
     question: "Should parallel worker executions with an aggregation Step become the supported model for ephemeral multi-agent work?"
     blocks:
-      - "prd/capabilities.yaml#CAP-026"
-      - "prd/capabilities.yaml#CAP-027"
-      - "prd/capabilities.yaml#CAP-028"
-      - "prd/capabilities.yaml#CAP-029"
+      - "product/capabilities.yaml#CAP-026"
+      - "product/capabilities.yaml#CAP-027"
+      - "product/capabilities.yaml#CAP-028"
+      - "product/capabilities.yaml#CAP-029"
       - architecture/flows/flow-runner-handoff-child-orchestration.md
     options:
       - name: Defer generalized fan-out and aggregation

@@ -3,7 +3,7 @@ entries:
     date: 2026-09-03
     by: migrate
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
     added:
       - "architecture/boundaries.yaml: 29 logical boundaries and 68 communication edges synthesized from containers.md with protocol classifications and trust boundary indicators."
       - "architecture/flows/*.md: 22 critical execution flow specifications structured with frontmatter declaring job, capability, and boundary realization."

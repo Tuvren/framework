@@ -186,7 +186,7 @@ closeout:
       text: "Epic CR completes five tickets (28 points): measured crash-head characterization, durable recovery-plan derivation, resume-only-missing execution with original identity, shared conformance and framework authority promotion, and real approval-resume identity proof."
   candidate_terms: []
   routed_upstream:
-    - stage: prd
+    - stage: product
       item: "Align the Idempotency Envelope glossary definition, which still narrates the retired run/call/fencing tuple, with the ruled `(turnId, callId)` identity."
     - stage: architecture
       item: Align the resilience model and flow-preemption-idempotent-side-effect cold-crash wording with the implemented reactive-checkpoint and resume-only-missing behavior.

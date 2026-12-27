@@ -9,14 +9,14 @@ entries:
     by: reconcile
     fast_lane_through: e4611679894f1bae87e2ba6c0287ec6bb7744b4c
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.51.2
   - version: v0.53.0
     date: 2026-12-04
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.51.0
     added:
@@ -28,7 +28,7 @@ entries:
     date: 2026-12-04
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.7
     changed:
@@ -61,7 +61,7 @@ entries:
     by: reconcile
     fast_lane_through: e4de51c554899830152a572e886345b776e96430
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.6
   - version: v0.52.8
@@ -74,7 +74,7 @@ entries:
     by: reconcile
     fast_lane_through: 20edaabd3ecb13ef87a437a05053182d4b5c7cce
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.3
   - version: v0.52.7
@@ -89,7 +89,7 @@ entries:
     by: reconcile
     fast_lane_through: c4e9cee382e3c2e4927e6bc2f79c1e9389465b8d
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.2
   - version: v0.52.6
@@ -108,7 +108,7 @@ entries:
     by: reconcile
     fast_lane_through: fc20d7c583a6779f4a9ccc3bd9a3e03401489f5b
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.2
   - version: v0.52.5
@@ -133,14 +133,14 @@ entries:
     by: reconcile
     fast_lane_through: dc18ffb9364536d8014d349cb8ec2b246ddf1a6e
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.2
   - version: v0.52.4
     date: 2026-11-17
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.2
     changed:
@@ -163,14 +163,14 @@ entries:
     by: reconcile
     fast_lane_through: 4be7ebb0c62b20f007616c2ca44abfe7ca77b05b
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.1
   - version: v0.52.2
     date: 2026-11-13
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.1
     changed:
@@ -196,14 +196,14 @@ entries:
     by: reconcile
     fast_lane_through: 98af76be2200be392b81202ffda9535fa4efc329
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.0
   - version: v0.52.0
     date: 2026-11-01
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.50.0
     added:
@@ -235,7 +235,7 @@ entries:
     by: reconcile
     fast_lane_through: a88de9773a11503eb734cedeadd93f0716b44954
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.49.0
   - version: v0.51.1
@@ -260,14 +260,14 @@ entries:
     by: reconcile
     fast_lane_through: b243e4891ab2854232b1cb108353397b6bb6830c
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.49.0
   - version: v0.51.0
     date: 2026-10-29
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.49.0
     added:
@@ -298,7 +298,7 @@ entries:
     by: reconcile
     fast_lane_through: 79f9631037aa0ec9a71940030297ae5222c63e95
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.48.1
   - version: v0.50.4
@@ -319,7 +319,7 @@ entries:
     by: reconcile
     fast_lane_through: 2f47887998c5b7baea8ea045957092ef2e0bb15d
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.48.1
   - version: v0.50.3
@@ -336,7 +336,7 @@ entries:
     by: reconcile
     fast_lane_through: 3fa1a991c42dce8274907e35ad75b192ff24be8b
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.48.1
   - version: v0.50.2
@@ -355,7 +355,7 @@ entries:
     by: reconcile
     fast_lane_through: 9a10b5aa34ebbf75f7f4c1e66f51aee153a151db
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.48.1
   - version: v0.50.1
@@ -374,13 +374,13 @@ entries:
     by: reconcile
     fast_lane_through: e68cb29abf8febd7229d1966c18ec3d662d75148
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.48.0
   - version: v0.50.0
     date: 2026-10-22
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.48.0
     added:
@@ -429,14 +429,14 @@ entries:
     by: reconcile
     fast_lane_through: 0262ff6a84f3f7dd5bac51918ddd841096a6a77f
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.9
   - version: v0.49.0
     date: 2026-10-18
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.8
     changed:
@@ -451,7 +451,7 @@ entries:
     date: 2026-10-18
     by: patch-lane
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.8
     changed:
@@ -460,7 +460,7 @@ entries:
     date: 2026-10-18
     by: patch-lane
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.8
     changed:
@@ -478,14 +478,14 @@ entries:
     by: reconcile
     fast_lane_through: 8da8e6cfae3be44a238d167b23aea0837d8a7086
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.7
   - version: v0.48.5
     date: 2026-10-17
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.7
     changed:
@@ -494,7 +494,7 @@ entries:
     date: 2026-10-17
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.7
     changed:
@@ -503,7 +503,7 @@ entries:
     date: 2026-10-17
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.7
     changed:
@@ -513,7 +513,7 @@ entries:
     date: 2026-10-17
     by: patch-lane
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.6
     changed:
@@ -543,14 +543,14 @@ entries:
     by: reconcile
     fast_lane_through: cb79e1ced8c68e0c23f8e76a4e5e4430a93c5d10
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.6
   - version: v0.48.0
     date: 2026-10-14
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.5
     added:
@@ -575,7 +575,7 @@ entries:
     by: reconcile
     fast_lane_through: "0b7e1b3d986dad65c611407b441a44e88575fd9e"
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.5
   - version: v0.47.7
@@ -595,14 +595,14 @@ entries:
     by: reconcile
     fast_lane_through: 5508fea3ce1f2f2675d2fa07ef5b48ac6c0d81d7
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.5
   - version: v0.47.6
     date: 2026-10-13
     by: patch-lane
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.5
     changed:
@@ -618,14 +618,14 @@ entries:
     by: reconcile
     fast_lane_through: 6b99a327467c3d32e3a4984ad1a86492995c2a01
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.5
   - version: v0.47.4
     date: 2026-10-01
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.4
     changed:
@@ -650,7 +650,7 @@ entries:
       - Correct fresh-checkout testkit smoke resolution and active project-wide mixed-lint coverage. Enforce read-only native formatter validation and execute all nine BP acceptance suites in the release verification lane.
     fast_lane_through: a1d12d09dc9b48f6abc0edcb9fa52756af50300e
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.2
   - version: v0.47.2
@@ -664,14 +664,14 @@ entries:
     by: reconcile
     fast_lane_through: 5777be3797e80b8bff45d800d5183ee3357f94e2
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.1
   - version: v0.47.1
     date: 2026-09-29
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.0
     changed:
@@ -680,7 +680,7 @@ entries:
     date: 2026-09-29
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.47.0
     added:
@@ -743,14 +743,14 @@ entries:
     by: reconcile
     fast_lane_through: 4077137365163842cf25a324e5a6c009ea0a9583
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.46.1
   - version: v0.46.0
     date: 2026-09-29
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
       tech-spec: v0.46.0
     added:
@@ -762,7 +762,7 @@ entries:
     date: 2026-09-24
     by: patch-lane
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
       architecture: v0.16.0
       tech-spec: v0.45.2
     changed:
@@ -771,7 +771,7 @@ entries:
     date: 2026-09-03
     by: migrate
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
       architecture: v0.16.0
       tech-spec: v0.44.0
     changed:

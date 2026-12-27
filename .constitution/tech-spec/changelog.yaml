@@ -9,7 +9,7 @@ entries:
     date: 2026-12-05
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Align ADR-0082 and the certification contract with EPIC-DN as merged through c627152. Record host exit evidence and runtime identities, first-party wrapper validation against discovery declarations, the portable memory diagnostic for failed controls, and the verifier fingerprint's lockfile inputs."
@@ -18,7 +18,7 @@ entries:
     date: 2026-12-04
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     added:
       - "Record the owner's OD-31 ruling in ADR-0082 and the certification contract. The kernel catalogue declares stable SPI result rejection codes in invariantRejections, and TypeScript backends expose those identifiers in the existing rejection and rollback results. The errors field remains reserved for operation error envelopes."
@@ -28,7 +28,7 @@ entries:
     date: 2026-12-04
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Alignment pass for the tech-spec items routed by reports/2026-12-04-reconciliation.yaml (EPIC-DL). Run unattended: the entries below record what the merged code does and carry no owner ruling, and the owner may reverse any adopted convention. Master SHAs replace the closeout's pre-rebase SHAs: a64689c, 5ce5ef7, 68ea283, 2782a22, 957ca79, 739c01e, da247a0, e71cf01, merged through e4de51c."
@@ -46,14 +46,14 @@ entries:
       - "stack.yaml: @ai-sdk/provider 4.0.40 -> 3.0.19 (from the lockfile)"
       - "stack.yaml: better-sqlite3 13.2.0 -> 12.11.1 (from the lockfile)"
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     by: derive
   - version: v0.50.5
     date: 2026-12-02
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Refresh the development environment and native lockfiles with Bun 1.4.5, Node 26, Rust 1.100.1, Nx 24.1, Bazel 9.3 and the current pinned generators."
@@ -94,14 +94,14 @@ entries:
       - "stack.yaml: better-sqlite3 12.8.0 -> 13.2.0 (from the lockfile)"
       - "stack.yaml: postgres 3.4.9 -> 4.2.0 (from the lockfile)"
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     by: derive
   - version: v0.50.3
     date: 2026-11-24
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Alignment pass for the tech-spec items routed by reports/2026-11-24-reconciliation.yaml (EPIC-DR). No ADR decision text changed. Observed (EPIC-DR) records the three shipped patterns under ADR-0084 decisions 1 and 3, the memory register under decision 7, and the new node:async_hooks gap under decision 5. Guidelines 5.10 rule 13 states the same three patterns. Master SHAs replace the closeout's pre-rebase SHAs: cb77304, b35eec8, 24f6d7e, merged at c4e9cee."
@@ -114,7 +114,7 @@ entries:
     date: 2026-11-17
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Alignment pass for the tech-spec items routed by reports/2026-11-17-reconciliation.yaml (EPIC-DP). ADR-0084 decision 6 no longer says the registers are read through configuration: since 599c6e5 the kernel packet's undetectedRegisters references all four registers. A new Observed (EPIC-DP) section records the met undetected-claims list (599c6e5, a0502c4), replacing the 'not yet met' bullet. The certification companion drops 'The pinned register shape lands in DP003 after DO' and states that the generated authority modules KRT-DK004 introduces must include the registers."
@@ -126,7 +126,7 @@ entries:
     date: 2026-11-13
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Alignment pass for the tech-spec items routed by reports/2026-11-13-reconciliation.yaml (EPIC-DO). ADR-0084 decision 5 now points at the measured non-atomic control, and the ADR's observed consequences record it. Per-call commits are rejected by both backends, a tree commits with its paths, and an isolated head move fails active-run head alignment. The tree with its paths and the TurnNode commit early, and the dependent tail runs in one real backend transaction through a command queue, bound to the armed fault plan. Its feasibility is settled by kernel-mutant-non-atomic.ts and durable-control-mutants.test.ts. The shared-writer, reopen, and expired-lease kills are recorded the same way. ADR-0082 decision 8 points at that record."
@@ -139,7 +139,7 @@ entries:
     date: 2026-11-01
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Added ADR-0084 for implementation-matched negative controls, failure-only memory diagnostics, post-mutant unmutated checks, in-process disclosure, certificate gap lists, and the durable publishing bar. It amends ADR-0079 decisions 1, 3, and 4; ADR-0081 decision 3; and ADR-0082 decisions 8, 10, 12, and 15."
@@ -153,7 +153,7 @@ entries:
     date: 2026-10-29
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Added ADR-0082. The published, runtime-portable `@tuvren/backend-testkit` is reshaped from the private kernel testkit. The CLI harness and the package share one portable runner core. Authority ships as generated modules, and validators are precompiled. A transport-neutral kernel binding runs over a host-supplied substrate lifecycle and process boundary. The inventory reports `applicable`, `not_applicable`, and `unsupported` with reasons for the latter two and is never skipped. Faults are injected at `RuntimeBackend.transact` with no backend hooks. The self-asserting `register*Suite` suites retire into plans through a `claimId` audit, and a persisted-field round-trip family is added. Negative controls run in the backend's runtime, and the package and its kernel import path use web-standard APIs only. It amends ADR-0075 decision 5, ADR-0076 decisions 2, 3, 4, and 5, and ADR-0081 decision 3."
@@ -172,7 +172,7 @@ entries:
     date: 2026-10-22
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Added ADR-0075 to ADR-0081 for observation-only conformance certification: adapters become syscall bridges over per-port operation catalogs, the runner owns scenarios, expectations, clocks, storage, process supervision, and fault arming, observations cross the adapter boundary in a lossless encoding with runner-side kernel content-integrity checks, behavioral negative controls gate certification, profiles and complete evidence bundles define a certificate, and failures are triaged as verification, implementation, specification, or environment findings. ADR-0076 supersedes ADR-0045 for crash and durability certification."
@@ -184,7 +184,7 @@ entries:
     date: 2026-10-19
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Aligned all 22 native-lint code decisions from the October 19 reconciliation into seven bounded TypeScript conventions: local Promise ports and sequential iterators, safe adapter registries, focused one-way module ownership, recursive predicate injection, strict internal variance, native target routing and cache inputs, and shared test-fixture topology."
@@ -201,7 +201,7 @@ entries:
     date: 2026-10-18
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "Corrected the host-session and session-frames sidecars to cite the checked-in framework certification report as repository evidence at its producing commit. Both records remain settled; no compatibility report was copied into constitutional evidence or promoted as a semantic oracle."
@@ -212,7 +212,7 @@ entries:
     date: 2026-10-17
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "ADR-0056 aligns API-freeze baseline approval with ADR-0069 for the 0.x package line: exact stable-signature drift remains blocked by default, an explicit `--minor` update may admit a reviewed pre-adoption break with a MINOR ledger entry, allowed drift records PATCH, and the experimental consistency floor remains non-overridable. The admission-key signature change uses the explicit MINOR path, while keyless bytes and hashes remain a storage-identity invariant. Two independent designs converged on retaining exact signatures; the selected gate-only implementation requires `tools/scripts/api-freeze-gate.ts` and its test, with no parser, allowlist, dependency, extractor, or pure-model change."
@@ -234,7 +234,7 @@ entries:
     date: 2026-10-01
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     changed:
       - "ADR-0070 records the owner's OD-08 ruling: the Oxlint config spreads the complete Ultracite core preset verbatim at the root because the installed extends path loses nine rule-option tuples and the browser environment. The binding as-shipped policy remains unchanged, with no local rule, option, severity, or environment override."
@@ -271,7 +271,7 @@ entries:
     date: 2026-09-29
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     added:
       - "ADR-0070 replaces Biome with oxlint and oxfmt consuming the Ultracite OXC presets as shipped, with type-aware linting. Formatting and import organization switch to oxfmt in one mechanical commit; from then biome lint runs with formatter and assist actions off over unmigrated directories only, each leaving coverage when its lint target switches to oxlint. The first directory is a pilot. The temporary ultracite-biome alias pins npm:ultracite@7.4.2 through biome.jsonc extending ultracite-biome/biome/core while un-aliased ultracite moves to the latest version for OXC; the alias and Biome retire together. This transition is unmeasured and requires verification of unchanged Biome lint output after installing the alias and changing the extension path. tsup is retained. Supersedes ADR-0012."
@@ -309,7 +309,7 @@ entries:
     date: 2026-09-29
     by: stage
     upstream:
-      prd: v0.13.1
+      product: v0.13.1
       architecture: v0.16.0
     added:
       - "ADR-0068 records that @tuvren/stream-ws and the other session-carriage packages remain private until a later ADR defines a public session API; protocol and carriage semantics remain unchanged."
@@ -322,7 +322,7 @@ entries:
     date: 2026-09-24
     by: stage
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
       architecture: v0.16.0
     added:
       - "Four live-verification recipes that resolve today: reference-host-memory-scenario and reference-host-headless-sqlite for the reference host, and kernel-grpc-interop-smoke plus mcp-stdio-smoke for the proving-host interop script. Guidelines §5.9 says the memory scenario does not call createTuvren, why that entrypoint has no recipe, and why PostgreSQL and the remote WebSocket session are omitted because they need a service a dark-factory run cannot assume is up."
@@ -330,7 +330,7 @@ entries:
     date: 2026-09-24
     by: patch-lane
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
       architecture: v0.16.0
     fixed:
       - The data-model index now says the transcript and cursor sidecars point at TypeScript modules. The reference-host assumption names the flag split between cli.ts and repl-config.ts. The transcript companion no longer claims section 3.9 matches the module.
@@ -338,7 +338,7 @@ entries:
     date: 2026-09-24
     by: patch-lane
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
       architecture: v0.16.0
     fixed:
       - "The reference-host sidecar no longer points at the runtime TypeSpec. That file has its own host-runtime sidecar. Steering is named on the streaming and host-session sidecars, which define those shapes, not only on the shared core shapes. Transcript records and durable-read cursor payloads have sidecars. The capability-shapes assumption no longer calls hand-authored schemas generated TypeSpec."
@@ -346,7 +346,7 @@ entries:
     date: 2026-09-24
     by: patch-lane
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
       architecture: v0.16.0
     changed:
       - "Contract and data-model sidecars no longer use the legacy artifact field. Each shipped surface has its own sidecar whose artifact_path points at the boundary-owned file or directory in the code. The two README indexes stay as companion markdown, because they state invariants and authority packets cite them as human references."
@@ -358,7 +358,7 @@ entries:
     date: 2026-09-03
     by: migrate
     upstream:
-      prd: v0.13.0
+      product: v0.13.0
       architecture: v0.16.0
     added:
       - "tech-spec/stack.yaml: 37 bill-of-materials rows recovered from the former stack.md, each reconciled against bun.lock, Cargo.lock, or the devenv.lock nixpkgs revision, plus the pinning rule and the upgrade boundaries that need an ADR."
@@ -560,5 +560,5 @@ entries:
     added: [Initial tech-spec layer scaffolding and baseline tracking.]
     by: init
     upstream:
-      prd: v0.0.1
+      product: v0.0.1
       architecture: v0.0.1
