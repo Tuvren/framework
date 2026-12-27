@@ -1075,6 +1075,7 @@ class AiSdkProviderBridge implements TuvrenProvider {
     const streamResult = await loadStreamResult(this.model, callOptions);
     const providerToolClassLookup = buildProviderToolClassLookup(prompt);
     const state = createStreamMappingState({
+      clientTools: prompt.tools,
       model: this.model,
       ...(providerToolClassLookup === undefined
         ? {}

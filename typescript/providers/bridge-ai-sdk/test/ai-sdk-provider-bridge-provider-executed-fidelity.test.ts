@@ -37,7 +37,12 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type {
+  LanguageModelV3GenerateResult,
+  LanguageModelV3StreamPart,
+} from "@ai-sdk/provider";
 import { TuvrenProviderError } from "@tuvren/core";
+import type { ProviderStreamChunk } from "@tuvren/provider-api";
 
 import { createAiSdkProviderBridge } from "../src/index.ts";
 import {
@@ -86,58 +91,209 @@ const WEB_SEARCH_ROUND_TRIP = [
   },
 ] as const;
 
-const INCREMENTAL_WEB_SEARCH = [
-  {
-    dynamic: true,
-    id: "ws-1",
-    providerExecuted: true,
-    toolName: "web_search",
-    type: "tool-input-start",
-  },
+const UNFLAGGED_START = {
+  id: "ws-1",
+  toolName: "web_search",
+  type: "tool-input-start",
+} as const;
+
+const WEB_SEARCH_AFTER_START = [
   { delta: '{"query":', id: "ws-1", type: "tool-input-delta" },
   { delta: '"tuvren"}', id: "ws-1", type: "tool-input-delta" },
   { id: "ws-1", type: "tool-input-end" },
   ...WEB_SEARCH_ROUND_TRIP,
 ] as const;
 
-test("provider-only tool-calls cannot defer structured output in generate or stream", async () => {
+const INCREMENTAL_WEB_SEARCH = [
+  { ...UNFLAGGED_START, dynamic: true, providerExecuted: true },
+  ...WEB_SEARCH_AFTER_START,
+] as const;
+const UNFLAGGED_WEB_SEARCH = [
+  UNFLAGGED_START,
+  ...WEB_SEARCH_AFTER_START,
+] as const;
+
+const STRUCTURED_PROMPT = {
+  messages: [],
+  responseFormat: { schema: { type: "object" } },
+};
+
+const createToolTurn = (
+  content: LanguageModelV3GenerateResult["content"],
+  parts: LanguageModelV3StreamPart[]
+) => {
   const finishReason = { raw: "tool-calls", unified: "tool-calls" } as const;
   const usage = createUsage(3, 2);
+  const source = [...parts, { finishReason, type: "finish", usage } as const];
+  let pulls = 0;
   const bridge = createAiSdkProviderBridge({
     model: createMockModel({
-      doGenerate: () =>
-        createGenerateResult({
-          content: [...WEB_SEARCH_ROUND_TRIP],
-          finishReason,
-          usage,
-        }),
+      doGenerate: () => createGenerateResult({ content, finishReason, usage }),
       doStream: () => ({
-        stream: streamFromParts([
-          ...INCREMENTAL_WEB_SEARCH,
-          { finishReason, type: "finish", usage },
-        ]),
+        stream: new ReadableStream<LanguageModelV3StreamPart>(
+          {
+            pull(controller) {
+              const part = source.at(pulls);
+              pulls += 1;
+              if (part === undefined) {
+                controller.close();
+              } else {
+                controller.enqueue(part);
+              }
+            },
+          },
+          { highWaterMark: 0 }
+        ),
       }),
       provider: "openai",
     }),
   });
-  const prompt = {
-    messages: [],
-    providerNativeTools: [WEB_SEARCH_DECLARATION],
-    responseFormat: { schema: { type: "object" } },
-  };
-  const generateError = await captureRejection(bridge.generate(prompt));
+  return { bridge, lastPart: () => source.at(pulls - 1)?.type };
+};
+
+const drainStream = async (stream: AsyncIterable<ProviderStreamChunk>) => {
   const chunks = [];
-  let streamError: unknown;
   try {
-    for await (const chunk of bridge.stream(prompt)) {
+    for await (const chunk of stream) {
       chunks.push(chunk);
     }
-  } catch (error: unknown) {
-    streamError = error;
+    return { chunks, streamError: undefined };
+  } catch (streamError: unknown) {
+    return { chunks, streamError };
   }
-  expect(generateError).toMatchObject({ code: "structured_output_validation" });
-  expect(streamError).toMatchObject({ code: "structured_output_validation" });
-  expect(chunks.map((chunk) => chunk.type)).toEqual(["provider_tool_result"]);
+};
+
+test.each([
+  "control: flagged native",
+  "unflagged native",
+  "unflagged mediated",
+])(
+  "provider-only tool-calls cannot defer structured output in generate or stream (%s)",
+  async (scenario) => {
+    const mediated = scenario === "unflagged mediated";
+    const { bridge } = createToolTurn(
+      [...WEB_SEARCH_ROUND_TRIP],
+      scenario === "control: flagged native"
+        ? [...INCREMENTAL_WEB_SEARCH]
+        : [...UNFLAGGED_WEB_SEARCH]
+    );
+    const prompt = {
+      ...STRUCTURED_PROMPT,
+      ...(mediated
+        ? {
+            providerMediatedTools: [
+              {
+                endpoint: "https://example.com/mcp",
+                mediationType: "mcp" as const,
+                name: "web_search",
+              },
+            ],
+          }
+        : { providerNativeTools: [WEB_SEARCH_DECLARATION] }),
+    };
+    const generateError = await captureRejection(bridge.generate(prompt));
+    const { chunks, streamError } = await drainStream(bridge.stream(prompt));
+    expect(generateError).toMatchObject({
+      code: "structured_output_validation",
+    });
+    expect(chunks.map((chunk) => chunk.type)).toEqual(["provider_tool_result"]);
+    expect(streamError).toMatchObject({ code: "structured_output_validation" });
+    expect(chunks[0]).toMatchObject({
+      providerCallId: "ws-1",
+      providerMetadata: {
+        executionClass: mediated ? "provider-mediated" : "provider-native",
+      },
+    });
+  }
+);
+
+test.each(["unflagged provider start", "control: shared tool name"])(
+  "only the live client call defers structured output in generate and stream (%s)",
+  async (scenario) => {
+    const shared = scenario === "control: shared tool name";
+    const toolName = shared ? "web_search" : "my_function";
+    const client = {
+      input: "{}",
+      toolCallId: "cl-1",
+      toolName,
+      type: "tool-call",
+    } as const;
+    const { bridge, lastPart } = createToolTurn(
+      [...WEB_SEARCH_ROUND_TRIP, client],
+      [
+        ...(shared ? INCREMENTAL_WEB_SEARCH : UNFLAGGED_WEB_SEARCH),
+        { id: "cl-1", toolName, type: "tool-input-start" },
+        { delta: "{}", id: "cl-1", type: "tool-input-delta" },
+        { id: "cl-1", type: "tool-input-end" },
+        client,
+      ]
+    );
+    const prompt = {
+      ...STRUCTURED_PROMPT,
+      providerNativeTools: [WEB_SEARCH_DECLARATION],
+      tools: USER_FUNCTION_TOOLS.map((tool) => ({ ...tool, name: toolName })),
+    };
+    const response = await bridge.generate(prompt);
+    expect(response.finishReason).toBe("tool_call");
+    expect(response.parts).toMatchObject([
+      {
+        input: {},
+        name: toolName,
+        providerMetadata: { providerCallId: "cl-1" },
+        type: "tool_call",
+      },
+    ]);
+    expect(response.providerToolResults).toMatchObject([
+      { providerCallId: "ws-1" },
+    ]);
+    const observed = [];
+    for await (const chunk of bridge.stream(prompt)) {
+      observed.push([lastPart(), chunk]);
+    }
+    expect(observed).toMatchObject([
+      ["tool-result", { providerCallId: "ws-1", type: "provider_tool_result" }],
+      [
+        "tool-input-start",
+        { name: toolName, providerCallId: "cl-1", type: "tool_call_start" },
+      ],
+      [
+        "tool-input-delta",
+        { delta: "{}", providerCallId: "cl-1", type: "tool_call_args_delta" },
+      ],
+      [
+        "tool-call",
+        {
+          input: {},
+          name: toolName,
+          providerCallId: "cl-1",
+          type: "tool_call_done",
+        },
+      ],
+      ["finish", { finishReason: "tool_call", type: "finish" }],
+    ]);
+  }
+);
+
+test("control: an undeclared provider call flagged only at completion rejects without client completion in both modes", async () => {
+  const { bridge } = createToolTurn(
+    [...WEB_SEARCH_ROUND_TRIP],
+    [...UNFLAGGED_WEB_SEARCH]
+  );
+  const expected = {
+    code: "unsupported_ai_sdk_content",
+    details: {
+      reason: "provider_owned_tool_execution_unsupported",
+      toolName: "web_search",
+    },
+  };
+  expect(
+    await captureRejection(bridge.generate(STRUCTURED_PROMPT))
+  ).toMatchObject(expected);
+  const { chunks, streamError } = await drainStream(
+    bridge.stream(STRUCTURED_PROMPT)
+  );
+  expect(streamError).toMatchObject(expected);
+  expect(chunks.map((chunk) => chunk.type)).not.toContain("tool_call_done");
 });
 
 describe("KRT-BH005 provider-executed/dynamic fidelity (generate)", () => {
@@ -421,8 +577,7 @@ describe("KRT-BH005 provider-executed/dynamic fidelity (stream)", () => {
     // The shape real providers actually emit. @ai-sdk/openai@3.0.53 streams
     // provider-executed Responses tools (web_search, code_interpreter,
     // computer_use, …) as tool-input-start{providerExecuted} → tool-input-delta →
-    // tool-input-end → tool-call{providerExecuted} → tool-result. Only
-    // tool-input-start carries the providerExecuted/dynamic flags, so the bridge
+    // tool-input-end → tool-call{providerExecuted} → tool-result. The bridge
     // must recognise the declared provider tool at the START of the input stream
     // and stay silent through the whole prelude — never throwing
     // provider_owned_tool_execution_unsupported (KRT-BH005 regression guard) and

@@ -23,6 +23,7 @@ import type {
   ProviderStreamChunk,
   StructuredOutputRequest,
   TuvrenModelResponse,
+  TuvrenPrompt,
 } from "@tuvren/provider-api";
 
 import type { ProviderToolClassLookup } from "./ai-sdk-provider-bridge-generate.js";
@@ -58,6 +59,7 @@ type AiSdkStreamResult = Awaited<ReturnType<LanguageModelV3["doStream"]>>;
  * {@link createStreamMappingState}; never share it across calls.
  */
 export interface StreamMappingState {
+  clientTools: TuvrenPrompt["tools"];
   model: LanguageModelV3;
   /** Lookup for provider-native/mediated declared tool names; undefined = none declared. */
   providerToolClassLookup?: ProviderToolClassLookup;
@@ -115,11 +117,13 @@ export interface StreamMappingHelpers {
  * can be attributed on the terminal `finish` chunk's provider metadata.
  */
 export const createStreamMappingState = (input: {
+  clientTools: TuvrenPrompt["tools"];
   model: LanguageModelV3;
   providerToolClassLookup?: ProviderToolClassLookup;
   responseFormat?: StructuredOutputRequest;
   streamResult: AiSdkStreamResult;
 }): StreamMappingState => ({
+  clientTools: input.clientTools,
   model: input.model,
   ...(input.providerToolClassLookup === undefined
     ? {}
@@ -300,34 +304,27 @@ const readStreamToolPartProviderMetadata = (part: {
 /**
  * Seeds the per-call tool state and, for client tools, emits
  * `tool_call_start`. Declared provider-owned tools are marked in state and
- * emit nothing here (see the inline KRT-BH005 note); undeclared
- * provider-owned tools are rejected.
+ * emit nothing here; undeclared provider-owned tools are rejected.
  */
 const handleToolInputStartPart = (
   part: Extract<LanguageModelV3StreamPart, { type: "tool-input-start" }>,
   state: StreamMappingState
 ): ProviderStreamChunk[] => {
-  // KRT-BH005 / ADR-0055: real providers stream a provider-executed
-  // (providerExecuted/dynamic) tool as tool-input-start → tool-input-delta →
-  // tool-input-end → tool-call → tool-result (e.g. @ai-sdk/openai Responses
-  // web_search / code_interpreter). Only tool-input-start carries the
-  // providerExecuted/dynamic flags, so a declared provider-native/mediated tool is
-  // recognised here, marked provider-owned, and emits no client-facing
-  // tool_call_start — the matching tool-result yields the provider_tool_result
-  // attribution (AY002/AY004) and the subsequent input/tool-call parts are skipped
-  // via the marker. Undeclared provider-owned execution stays rejected (baseline
-  // protection).
-  const providerOwned = isProviderOwnedToolPart(part);
-  if (
-    providerOwned &&
-    state.providerToolClassLookup?.(part.toolName) === undefined
-  ) {
+  const flagged = isProviderOwnedToolPart(part);
+  const declared = state.providerToolClassLookup?.(part.toolName) !== undefined;
+  if (flagged && !declared) {
     throw providerOwnedToolExecutionUnsupportedError(
       part.toolName,
       state.model
     );
   }
 
+  // Flags may first arrive on tool-call. Infer ownership only for unambiguous names.
+  const providerOwned =
+    flagged ||
+    (declared &&
+      part.providerExecuted === undefined &&
+      state.clientTools?.some((tool) => tool.name === part.toolName) !== true);
   state.toolStates.set(part.id, {
     doneEmitted: false,
     ended: false,
