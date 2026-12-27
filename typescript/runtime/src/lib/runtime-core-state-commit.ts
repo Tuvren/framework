@@ -20,6 +20,7 @@ import type { TuvrenMessage } from "@tuvren/core/messages";
 
 import { updateContextManifest } from "./context-manifest.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
+import { loadTurnContent } from "./runtime-core-finalization.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
@@ -144,7 +145,7 @@ export const incorporateInput = async (
   loopState: LoopState
 ): Promise<void> => {
   const runId = host.createId();
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const headState = await loadTurnContent(host, handle, loopState);
   const userMessage: TuvrenMessage = {
     ...(handle.request.signal.admissionKey === undefined
       ? {}
@@ -205,6 +206,8 @@ export const incorporateInput = async (
 
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
+    loopState.knownHeadHash = stepResult.turnNodeHash;
+    handle.updateStatus({ manifest });
     host.emitStateObservability(
       handle,
       loopState,
@@ -236,7 +239,7 @@ export const incorporateSteering = async (
   loopState: LoopState
 ): Promise<void> => {
   const runId = host.createId();
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const headState = await loadTurnContent(host, handle, loopState);
   const steeringMessage: TuvrenMessage = {
     ...(signal.admissionKey === undefined
       ? {}
@@ -290,6 +293,7 @@ export const incorporateSteering = async (
 
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
+    loopState.knownHeadHash = stepResult.turnNodeHash;
     host.emitStateObservability(
       handle,
       loopState,
@@ -341,7 +345,7 @@ export const commitPendingExtensionStateUpdates = async (
     return;
   }
 
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const headState = await loadTurnContent(host, handle, loopState);
   const manifest = updateContextManifest(headState.manifest, [], updates);
   const runId = host.createId();
 
@@ -378,6 +382,7 @@ export const commitPendingExtensionStateUpdates = async (
 
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
+    loopState.knownHeadHash = stepResult.turnNodeHash;
     host.emitStateObservability(
       handle,
       loopState,

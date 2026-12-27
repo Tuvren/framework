@@ -581,42 +581,69 @@ describe("framework-runtime-core", () => {
     expect("subsequentErrors" in result).toBe(false);
   });
 
+  test("completes without rereading the branch after the final checkpoint", async () => {
+    const harness = createFakeKernelHarness();
+    const { get } = harness.kernel.branch;
+    let postCheckpointReads = 0;
+    harness.kernel.branch.get = async (id) => {
+      const status = await harness.readBranchRuntimeStatus(id);
+      if (toOptionalRecord(status)?.state === "completed") {
+        postCheckpointReads += 1;
+        throw new Error("cannot reload finalized head");
+      }
+      return await get(id);
+    };
+    const runtime = createTuvrenRuntime({
+      defaultRunnerId: "fake",
+      kernel: harness.kernel,
+      runnerRegistry: createRunnerRegistry([
+        {
+          execute: fromSynchronousVariadicAwaited(() => ({
+            messages: [assistantText("Done.")],
+            resolution: { reason: "done", type: "end_turn" },
+          })),
+          id: "fake",
+        },
+      ]),
+    });
+    const thread = await runtime.createThread({});
+    const handle = runtime.executeTurn({
+      branchId: thread.branchId,
+      config: { name: "primary" },
+      signal: textSignal("Finish"),
+      threadId: thread.threadId,
+    });
+    const events = await collectEvents(handle.events());
+    expect(
+      await harness.readBranchRuntimeStatus(thread.branchId)
+    ).toMatchObject({
+      state: "completed",
+    });
+    expect(postCheckpointReads).toBe(0);
+    expect(events.at(-1)).toMatchObject({
+      type: "turn.end",
+      status: "completed",
+    });
+    expect(await handle.awaitResult()).toMatchObject({
+      status: "completed",
+      executionStatus: { manifest: { messageCount: 2 } },
+    });
+  });
+
   test("preserves later failures in event order", async () => {
     const harness = createFakeKernelHarness();
     let finalStatusStaged = false;
-    let headReadFailed = false;
-    const kernel = {
-      ...harness.kernel,
-      branch: {
-        ...harness.kernel.branch,
-        async get(branchId) {
-          if (finalStatusStaged && !headReadFailed) {
-            headReadFailed = true;
-            throw new Error("post-failure head read failed");
-          }
-          return await harness.kernel.branch.get(branchId);
-        },
-      },
-      staging: {
-        ...harness.kernel.staging,
-        async stage(runId, blob, taskId, objectType, status, interruptPayload) {
-          if (taskId === "runtime_status_final") {
-            if (headReadFailed) {
-              throw new Error("failure status staging failed");
-            }
-            finalStatusStaged = true;
-          }
-          return await harness.kernel.staging.stage(
-            runId,
-            blob,
-            taskId,
-            objectType,
-            status,
-            interruptPayload
-          );
-        },
-      },
-    } satisfies RuntimeKernel;
+    let turnEndFailed = false;
+    const { stage } = harness.kernel.staging;
+    harness.kernel.staging.stage = async (...args) => {
+      if (args[2] === "runtime_status_final") {
+        if (turnEndFailed) {
+          throw new Error("failure status staging failed");
+        }
+        finalStatusStaged = true;
+      }
+      return await stage(...args);
+    };
     const runner = {
       execute: fromSynchronousVariadicAwaited(() => ({
         resolution: {
@@ -631,7 +658,18 @@ describe("framework-runtime-core", () => {
     } satisfies RuntimeRunner;
     const runtime = createTuvrenRuntime({
       defaultRunnerId: "fake",
-      kernel,
+      kernel: harness.kernel,
+      now() {
+        if (
+          finalStatusStaged &&
+          !turnEndFailed &&
+          handle.status().phase === "failed"
+        ) {
+          turnEndFailed = true;
+          throw new Error("turn.end timestamp failed");
+        }
+        return Date.now();
+      },
       runnerRegistry: createRunnerRegistry([runner]),
     });
     const thread = await runtime.createThread({});
@@ -646,16 +684,22 @@ describe("framework-runtime-core", () => {
     const errors = events.filter((event) => event.type === "error");
     const result = await handle.awaitResult();
 
+    expect(
+      await harness.readBranchRuntimeStatus(thread.branchId)
+    ).toMatchObject({
+      state: "failed",
+    });
+    expect(errors.map((event) => event.fatal)).toEqual([true, true, false]);
     expect(errors.map((event) => event.error.message)).toEqual([
       "runner failed first",
-      "post-failure head read failed",
+      "turn.end timestamp failed",
       "failure status staging failed",
     ]);
     expect(result).toMatchObject({
       error: { code: "runner_failed", message: "runner failed first" },
       status: "failed",
       subsequentErrors: [
-        { message: "post-failure head read failed" },
+        { message: "turn.end timestamp failed" },
         { message: "failure status staging failed" },
       ],
     });

@@ -67,8 +67,6 @@ export interface HeadMetadata {
   turnNode: TurnNode;
   /** Runtime-owned turn metadata stored alongside the active turn id. */
   turnLineage?: TurnLineageRecord;
-  /** Recovery fallback for checkpoints predating turn.lineage. */
-  isTurnHead?: (turnId: string) => Promise<boolean>;
 }
 
 export interface HeadState extends HeadMetadata {
@@ -109,7 +107,9 @@ export interface LoopState {
   clientEndpointBoundary?: ClientEndpointBoundary;
   /** True once the turn has entered at least one loop iteration. */
   enteredIterationLoop: boolean;
-  /** Reuse the loop's deferred, turn-scoped reader for rewrites and terminal hooks. */
+  /** Start, takeover or most recent checkpoint of this turn. */
+  knownHeadHash?: HashString;
+  /** Deferred, turn-scoped reader shared by the prelude, loop and finalization. */
   loadIterationHead?: RuntimeCoreLoopHost["loadHeadState"];
   /** One-shot durable batch plan consumed before the first recovered model call. */
   interruptedIterationPlan?: InterruptedIterationRecoveryPlan;

@@ -46,6 +46,10 @@ import { toOrderedHashArray } from "./runtime-core-response.js";
 import { isRecord } from "./runtime-core-shared.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
+export interface PositionedRecovery extends ExpiredExecutionRecovery {
+  recoveredHeadHash?: HashString;
+}
+
 /**
  * Options enabling expired-run recovery for a runtime instance.
  */
@@ -73,7 +77,10 @@ export interface RuntimeCoreExpiredRecoveryHost {
   getRuntimeKernel: () =>
     | (RuntimeKernel & RuntimeKernelRunLiveness)
     | RuntimeKernel;
-  loadHeadState: (branchId: string) => Promise<HeadState>;
+  loadHeadState: (
+    branchId: string,
+    checkpointHash?: HashString
+  ) => Promise<HeadState>;
   publishTurnEnd: (
     handle: RuntimeExecutionHandle,
     status: "completed" | "failed",
@@ -320,7 +327,7 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
   host: RuntimeCoreExpiredRecoveryHost,
   branchId: string,
   signal: InputSignal
-): Promise<ExpiredExecutionRecovery | undefined> => {
+): Promise<PositionedRecovery | undefined> => {
   const kernel = host.getRuntimeKernel();
   const livenessOptions = host.getRunLivenessOptions();
 
@@ -363,7 +370,10 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
   let recoveredHeadState: HeadState;
 
   try {
-    recoveredHeadState = await host.loadHeadState(branchId);
+    recoveredHeadState = await host.loadHeadState(
+      branchId,
+      recoveryState.lastTurnNodeHash
+    );
   } catch (error: unknown) {
     const interruptedMessage = [
       ...recoveryState.consumedStagedResults,
@@ -405,6 +415,7 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
           iterationCount: 0,
           mode: recoveredMode,
           needsInputReincorporation: false,
+          recoveredHeadHash: recoveryState.lastTurnNodeHash,
           preempted: true,
           turnId: expiredRun.turnId,
         };
@@ -414,6 +425,7 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
           iterationCount: 0,
           mode: recoveredMode,
           needsInputReincorporation: true,
+          recoveredHeadHash: recoveryState.lastTurnNodeHash,
           preempted: true,
           turnId: expiredRun.turnId,
         };
@@ -491,6 +503,7 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
       : { interruptedIterationPlan }),
     mode: recoveredMode,
     preempted: true,
+    recoveredHeadHash: recoveryState.lastTurnNodeHash,
     runtimeStatus,
     turnId: expiredRun.turnId,
   };
@@ -526,7 +539,10 @@ export const completeRecoveredTerminalExecution = async (
     );
   }
 
-  const recoveredHeadState = await host.loadHeadState(handle.request.branchId);
+  const recoveredHeadState = await host.loadHeadState(
+    handle.request.branchId,
+    loopState.knownHeadHash
+  );
   handle.replaceStatus({
     activeAgent:
       recoveredRuntimeStatus.activeAgent ?? loopState.activeConfig.name,

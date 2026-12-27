@@ -269,6 +269,7 @@ export const applyContextEngineeringPlan = async (
   await host.completeTrackedRun(handle, runId, "completed");
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
+    loopState.knownHeadHash = stepResult.turnNodeHash;
     host.emitStateObservability(
       handle,
       loopState,
@@ -464,6 +465,7 @@ export const applyHandoff = async (
 
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
+    loopState.knownHeadHash = stepResult.turnNodeHash;
     host.emitStateObservability(
       handle,
       {

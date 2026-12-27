@@ -32,8 +32,10 @@ import type {
   TurnDeadline,
 } from "./runtime-core-bounds.js";
 import {
+  completeRuntimeIterationRunFacade,
   executeRuntimeIterationPhaseFacade,
   runRuntimeExecutionLoopFacade,
+  turnScopedResumeHost,
 } from "./runtime-core-execution-orchestration.js";
 import {
   createRuntimeExecutionHandle,
@@ -74,7 +76,10 @@ import {
   finalizePausedCancellation as finalizeRuntimePausedCancellation,
   type RuntimeCoreFinalizationHost,
 } from "./runtime-core-finalization.js";
-import { loadIterationHead } from "./runtime-core-head-state.js";
+import {
+  loadIterationHead,
+  requireTurnHeadHash,
+} from "./runtime-core-head-state.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import {
   ensureRuntimeAssistantEvents,
@@ -112,7 +117,6 @@ import {
   finalizeRejectedPausedToolCancellation,
 } from "./runtime-core-tool-resume.js";
 import { applyRuntimeCoreTerminalAgentTransitionIfNeeded } from "./runtime-core-transition-support.js";
-import { completeIterationRun } from "./runtime-core-turn-progress.js";
 import type {
   RuntimeExecutionHandle,
   RuntimeExecutionHandleRuntime,
@@ -249,12 +253,21 @@ const createPausedCancellationHost = (
   const resume: RuntimeCoreFacadeHosts["toolResume"] = {
     ...pausedCancellationTools(hosts),
     completeIterationRun: async (...args) =>
-      await completeIterationRun(progress, ...args),
+      await completeRuntimeIterationRunFacade(progress, ...args),
   };
   return {
     ...hosts.finalization,
-    finalizeRejectedPausedToolCancellation: async (...args) =>
-      await finalizeRejectedPausedToolCancellation(resume, ...args),
+    finalizeRejectedPausedToolCancellation: async (
+      activeHandle,
+      state,
+      pause
+    ) =>
+      await finalizeRejectedPausedToolCancellation(
+        turnScopedResumeHost(resume, activeHandle, state),
+        activeHandle,
+        state,
+        pause
+      ),
     finalizeTurnStatus: async (...args) =>
       await finalizeTurnStatus(status, ...args),
   };
@@ -327,7 +340,8 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
     const cancellationTask = finalizeRuntimePausedCancellation(
       createPausedCancellationHost(this.hosts, handle),
       handle,
-      pauseContext
+      pauseContext,
+      (state) => this.turnHeadReader(state)
     )
       .catch(async (error: unknown) => {
         await handleRuntimeCoreExecutionFailure(this.hosts, handle, error);
@@ -353,11 +367,18 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
       {
         armWallClockBound: this.dependencies.armWallClockBound,
         disarmWallClockBound: this.dependencies.disarmWallClockBound,
-        checkpointRecoveredPausedCancellation: async (...args) => {
+        checkpointRecoveredPausedCancellation: async (
+          activeHandle,
+          state,
+          plan
+        ) => {
+          const host = pausedCancellationTools(this.hosts);
           await checkpointRecoveredPausedCancellation(
-            pausedCancellationTools(this.hosts),
+            turnScopedResumeHost(host, activeHandle, state),
             this.hosts.runner,
-            ...args
+            activeHandle,
+            state,
+            plan
           );
         },
         completeExecution: async (...args) => {
@@ -370,8 +391,14 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
             ...args
           );
         },
-        createExecutionLoopState: (...args) =>
-          createRuntimeCoreExecutionLoopState(this.hosts, ...args),
+        createExecutionLoopState: (...args) => {
+          const state = createRuntimeCoreExecutionLoopState(
+            this.hosts,
+            ...args
+          );
+          state.loadIterationHead = this.turnHeadReader(state);
+          return state;
+        },
         createExecutionTurnIfNeeded: async (...args) => {
           await createRuntimeCoreExecutionTurnIfNeeded(this.hosts, ...args);
         },
@@ -490,6 +517,16 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
     }
   }
 
+  private turnHeadReader(loopState: LoopState) {
+    return async (handle: RuntimeExecutionHandle) =>
+      await loadIterationHead(
+        this.options.kernel,
+        this.payloadBinding(),
+        handle,
+        loopState
+      );
+  }
+
   private async runExecutionLoopFacade(
     handle: RuntimeExecutionHandle,
     schemaId: string,
@@ -500,15 +537,20 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
         applyContextEngineeringPlan: async (...args) => {
           await applyRuntimeCoreContextEngineeringPlan(this.hosts, ...args);
         },
-        applyTerminalAgentTransitionIfNeeded: async (...args) =>
-          await applyRuntimeCoreTerminalAgentTransitionIfNeeded(
+        applyTerminalAgentTransitionIfNeeded: async (...args) => {
+          // Reject a lost head before entering the handoff rollback scope.
+          if (args[2].type === "handoff") {
+            await requireTurnHeadHash(this.options.kernel, handle, loopState);
+          }
+          return await applyRuntimeCoreTerminalAgentTransitionIfNeeded(
             {
               contextOps: this.hosts.contextOps,
               kernel: this.options.kernel,
               payloadCodecBinding: this.payloadBinding(),
             },
             ...args
-          ),
+          );
+        },
         boundsDeadlineMs: (boundsHandle) =>
           this.dependencies.boundsDeadlineMs(boundsHandle),
         commitPendingExtensionStateUpdates: async (...args) => {
@@ -524,12 +566,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
         incorporateQueuedSteeringIfNeeded: async (...args) => {
           await this.incorporateQueuedSteeringIfNeeded(...args);
         },
-        loadHeadState: async (branchId) =>
-          await loadIterationHead(
-            this.options.kernel,
-            this.payloadBinding(),
-            branchId
-          ),
+        loadHeadState: this.turnHeadReader(loopState),
         now: () => this.now(),
         publishCustomEvent: (activeHandle, event, activeLoopState) => {
           publishRuntimeCustomNamedEvent(

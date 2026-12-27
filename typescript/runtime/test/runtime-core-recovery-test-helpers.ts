@@ -25,7 +25,10 @@ import type {
   TelemetrySpan,
   TuvrenTelemetrySink,
 } from "@tuvren/core/telemetry";
-import type { RuntimeKernelRunLiveness } from "@tuvren/kernel-protocol";
+import type {
+  RuntimeKernel,
+  RuntimeKernelRunLiveness,
+} from "@tuvren/kernel-protocol";
 
 import { createRunnerRegistry as createBaseRunnerRegistry } from "../src/index.ts";
 import {
@@ -60,6 +63,33 @@ export const wrapTestRunLiveness = (
   preemptExpired: fromSynchronousVariadicAwaited(runLiveness.preemptExpired),
   renewLease: fromSynchronousVariadicAwaited(runLiveness.renewLease),
 });
+
+export const interruptInputTakeover = async (
+  kernel: RuntimeKernel & RuntimeKernelRunLiveness,
+  time: number
+): Promise<void> => {
+  const [run] = await kernel.runLiveness.listExpired(time);
+  if (run?.stepSequence[0]?.id !== "incorporate_input") {
+    throw new Error("missing stale input run");
+  }
+  const takeover = await kernel.runLiveness.preemptExpired(
+    run.runId,
+    "middle",
+    time,
+    "stale_running_recovery"
+  );
+  await kernel.runLiveness.createLeasedRun({
+    branchId: run.branchId,
+    turnId: run.turnId,
+    runId: "retry",
+    executionOwnerId: "middle",
+    leaseExpiresAtMs: time + 1,
+    schemaId: run.schemaId,
+    steps: run.stepSequence,
+    startTurnNodeHash: takeover.lastTurnNodeHash,
+  });
+  await kernel.run.beginStep("retry", "incorporate_input");
+};
 
 export const hasAssistantTextMessage = (
   messages: readonly unknown[],

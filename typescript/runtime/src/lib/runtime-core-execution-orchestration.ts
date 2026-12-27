@@ -47,6 +47,7 @@ import {
   applyHandoff as applyRuntimeHandoff,
 } from "./runtime-core-context-ops.js";
 import type { RuntimeCoreContextOpsHost } from "./runtime-core-context-ops.js";
+import { loadTurnContent } from "./runtime-core-finalization.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type {
   IterationPhaseResult,
@@ -82,7 +83,10 @@ import {
   incorporateSteering as incorporateRuntimeSteering,
 } from "./runtime-core-state-commit.js";
 import type { RuntimeCoreStateCommitHost } from "./runtime-core-state-commit.js";
-import { resumePausedToolExecution as resumeRuntimePausedToolExecution } from "./runtime-core-tool-resume.js";
+import {
+  resumePausedToolExecution as resumeRuntimePausedToolExecution,
+  type RuntimeCoreToolResumeHost,
+} from "./runtime-core-tool-resume.js";
 import {
   completeIterationRun as completeRuntimeIterationRun,
   createIterationTree as createRuntimeIterationTree,
@@ -636,20 +640,29 @@ export const applyRuntimeAfterIterationResolutionFacade = async (
     manifest
   );
 
+export const turnScopedResumeHost = (
+  host: RuntimeCoreToolResumeHost,
+  handle: RuntimeExecutionHandle,
+  loopState: LoopState
+): RuntimeCoreToolResumeHost => ({
+  ...host,
+  loadHeadState: async () => await loadTurnContent(host, handle, loopState),
+});
+
 /**
  * Pass-through facade over `resumePausedToolExecution`
  * (`runtime-core-tool-resume.ts`): resumes a turn paused on tool approval and
  * drives it to a loop outcome.
  */
 export const resumeRuntimePausedToolExecutionFacade = async (
-  host: Parameters<typeof resumeRuntimePausedToolExecution>[0],
+  host: RuntimeCoreToolResumeHost,
   handle: RuntimeExecutionHandle,
   schemaId: string,
   loopState: LoopState,
   resumeContext: ResumeContext
 ): Promise<LoopOutcome> =>
   await resumeRuntimePausedToolExecution(
-    host,
+    turnScopedResumeHost(host, handle, loopState),
     handle,
     schemaId,
     loopState,
@@ -711,8 +724,8 @@ export const completeRuntimeIterationRunFacade = async (
   iterationCount: number,
   loopState: LoopState,
   treeHash?: HashString
-): Promise<HashString | undefined> =>
-  await completeRuntimeIterationRun(
+): Promise<HashString | undefined> => {
+  const hash = await completeRuntimeIterationRun(
     host,
     handle,
     runId,
@@ -722,6 +735,11 @@ export const completeRuntimeIterationRunFacade = async (
     loopState,
     treeHash
   );
+  if (hash !== undefined) {
+    loopState.knownHeadHash = hash;
+  }
+  return hash;
+};
 
 /**
  * Pass-through facade over `createIterationTree`

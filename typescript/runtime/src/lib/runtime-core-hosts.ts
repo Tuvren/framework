@@ -168,7 +168,7 @@ interface LivenessHostDependencies {
 /** Dependencies for {@link buildRuntimeCoreExpiredRecoveryHost}. */
 interface ExpiredRecoveryHostDependencies {
   kernel: RuntimeKernel;
-  loadHeadState: (branchId: string) => Promise<HeadState>;
+  loadHeadState: RuntimeCoreExpiredRecoveryHost["loadHeadState"];
   now: () => EpochMs;
   payloadCodecBinding: PayloadCodecBinding;
   publishEvent: (
@@ -624,7 +624,7 @@ export const buildRuntimeCoreExpiredRecoveryHost = (
   getPayloadCodecBinding: () => dependencies.payloadCodecBinding,
   getRunLivenessOptions: () => dependencies.runLivenessOptions,
   getRuntimeKernel: () => dependencies.kernel,
-  loadHeadState: async (branchId) => await dependencies.loadHeadState(branchId),
+  loadHeadState: dependencies.loadHeadState,
   publishTurnEnd: (handle, status, loopState) => {
     dependencies.publishEvent(
       handle,

@@ -22,6 +22,10 @@ import type {
 import type { PathValue, RunCompletionStatus } from "@tuvren/kernel-protocol";
 
 import { updateContextManifest } from "./context-manifest.js";
+import {
+  loadTurnContent,
+  loadTurnMetadata,
+} from "./runtime-core-finalization.js";
 import type { HeadStateHost } from "./runtime-core-head-state.js";
 import type { LoopState } from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
@@ -167,7 +171,7 @@ export const finalizeTurnStatus = async (
   loopState: LoopState
 ): Promise<void> => {
   const phase = resolutionToPhase(resolution);
-  const headState = await host.loadHeadMetadata(handle.request.branchId);
+  const headState = await loadTurnMetadata(host, handle, loopState);
   const runId = host.createId();
   await host.createTrackedRun(
     handle,
@@ -209,6 +213,11 @@ export const finalizeTurnStatus = async (
 
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
+    // Only runtime.status changed. Exceptional cleanup has no turn snapshot.
+    if (loopState.knownHeadHash !== undefined) {
+      handle.updateStatus({ manifest: headState.manifest });
+      loopState.knownHeadHash = stepResult.turnNodeHash;
+    }
     host.emitStateObservability(
       handle,
       loopState,
@@ -251,7 +260,7 @@ export const checkpointResumeRunningStatus = async (
   | undefined
 > => {
   // Validate paused content before committing running status or publishing resume.
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const headState = await loadTurnContent(host, handle, loopState);
   const nextManifest =
     loopState.carriedStateUpdates.length === 0
       ? headState.manifest
@@ -322,6 +331,7 @@ export const checkpointResumeRunningStatus = async (
   if (stepResult.turnNodeHash !== undefined) {
     await host.advanceTurnAndBranchHead(handle, stepResult.turnNodeHash);
 
+    loopState.knownHeadHash = stepResult.turnNodeHash;
     const pendingStateObservability = {
       iterationCount,
       manifest:

@@ -34,12 +34,13 @@ import {
   createTuvrenRuntime,
 } from "../src/index.ts";
 import { readRecoveredRuntimeStatus } from "../src/lib/runtime-core-head-state.ts";
-import { createFakeKernelHarness } from "./fake-kernel.ts";
 import { prepareExpiredToolBatch } from "./runtime-core-cold-recovery-test-helpers.ts";
+import { interruptInputTakeover } from "./runtime-core-recovery-test-helpers.ts";
 import {
   assistantText,
   assistantToolCalls,
   collectEvents,
+  extractTurnId,
   fromSynchronousVariadicAwaited,
   overwriteBranchSinglePath,
   readBranchCheckpointEventTypes,
@@ -49,8 +50,7 @@ import {
 } from "./runtime-core-test-helpers.ts";
 
 const runGrowingTurn = async (size: number, withHook: boolean) => {
-  const harness = createFakeKernelHarness();
-  const { kernel } = harness;
+  const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
   type Phase =
     | "startup"
     | "policy"
@@ -170,7 +170,10 @@ const runGrowingTurn = async (size: number, withHook: boolean) => {
   kernel.tree.resolve = resolve;
   kernel.node.get = getNode;
   kernel.node.walkBack = walkBack;
-  const tree = await harness.readBranchManifest(branchId);
+  const { paths: tree, turnTreeHash } = await runtime.getTurnState({
+    branchId,
+    threadId,
+  });
   const hashes = tree.messages;
   if (!Array.isArray(hashes)) {
     throw new Error("missing active message hashes");
@@ -189,10 +192,12 @@ const runGrowingTurn = async (size: number, withHook: boolean) => {
     reads,
     result,
     tree,
-    durable: toKrakenMessages(await harness.readBranchMessages(branchId)),
+    durable: toKrakenMessages(
+      (await runtime.readBranchMessages({ branchId })).messages
+    ),
     manifest: await readBranchContextManifest(kernel, branchId),
     status: handle.status(),
-    storedStatus: await harness.readBranchRuntimeStatus(branchId),
+    storedStatus: await readRecoveredRuntimeStatus(kernel, turnTreeHash),
   };
 };
 
@@ -280,26 +285,46 @@ test("a same-turn checkpoint during beforeIteration refreshes policy metadata be
 });
 
 test.each([
+  "input checkpoint",
   "beforeTurn",
   "beforeIteration",
   "continuing afterIteration",
   "terminal afterIteration",
+  "handoff checkpoint",
   "afterTurn",
 ])(
   "a foreign turn winning during %s keeps its head and is not consumed by the losing turn",
   async (hook) => {
     const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
-    const before = hook === "beforeTurn" || hook === "beforeIteration";
+    const prelude = hook === "input checkpoint";
+    const before =
+      prelude || hook === "beforeTurn" || hook === "beforeIteration";
     const continuing = hook === "continuing afterIteration";
+    const handoff = hook === "handoff checkpoint";
     const calls: string[] = [];
     const makeRuntime = (name: string) =>
       createTuvrenRuntime({
         defaultRunnerId: "fake",
         kernel,
+        resolveAgentConfig: (name) => ({ name }),
         runnerRegistry: createRunnerRegistry([
           {
-            execute: fromSynchronousVariadicAwaited(({ iterationCount }) => {
+            execute: fromSynchronousVariadicAwaited((context) => {
+              const { iterationCount } = context;
               calls.push(name);
+              if (handoff && name === "outer" && iterationCount === 1) {
+                return {
+                  messages: [assistantText(name)],
+                  resolution: {
+                    type: "handoff",
+                    targetAgent: "reviewer",
+                    contextPlan: context.handoff.createContextPlan({
+                      reason: "review",
+                      targetAgent: "reviewer",
+                    }),
+                  },
+                };
+              }
               return {
                 messages: [assistantText(name)],
                 resolution:
@@ -320,8 +345,10 @@ test.each([
     const reads: HashString[] = [];
     const hooks: TuvrenMessage[][] = [];
     let winningHead: HashString | undefined;
-    const advance = async ({ messages }: { messages: TuvrenMessage[] }) => {
-      hooks.push(messages);
+    const advance = async (context?: { messages: TuvrenMessage[] }) => {
+      if (context !== undefined) {
+        hooks.push(context.messages);
+      }
       const next = other.executeTurn({
         ...branch,
         signal: textSignal("second"),
@@ -337,10 +364,24 @@ test.each([
       };
       return undefined;
     };
+    if (prelude || handoff) {
+      const { updateHead } = kernel.turn;
+      let checkpoints = 0;
+      kernel.turn.updateHead = async (...args) => {
+        const result = await updateHead(...args);
+        checkpoints += 1;
+        if (checkpoints === (prelude ? 1 : 2)) {
+          kernel.turn.updateHead = updateHead;
+          await advance();
+        }
+        return result;
+      };
+    }
     const observe = ({ messages }: { messages: TuvrenMessage[] }) => {
       hooks.push(messages);
       return undefined;
     };
+    const beforeTurn = hook === "beforeTurn" ? advance : undefined;
     const handle = runtime.executeTurn({
       ...branch,
       signal: textSignal("first"),
@@ -355,7 +396,7 @@ test.each([
         extensions: [
           {
             name: "audit",
-            beforeTurn: hook === "beforeTurn" ? advance : undefined,
+            beforeTurn: prelude ? observe : beforeTurn,
             beforeIteration: hook === "beforeIteration" ? advance : observe,
             afterIteration:
               continuing || hook === "terminal afterIteration"
@@ -371,12 +412,7 @@ test.each([
     expect(calls).toEqual(before ? ["winner"] : ["policy", "outer", "winner"]);
     expect(await handle.awaitResult()).toMatchObject({
       status: "failed",
-      error: {
-        code:
-          hook === "afterTurn"
-            ? "memory_backend_run_turn_span_mismatch"
-            : "kernel_runtime_run_branch_head_mismatch",
-      },
+      error: { code: "kernel_runtime_run_branch_head_mismatch" },
     });
     const errors = events.filter((event) => event.type === "error");
     expect(errors.map((event) => event.fatal)).toEqual([true]);
@@ -392,7 +428,11 @@ test.each([
     );
     expect(durable).toHaveLength(before ? 3 : 4);
     const own = durable.slice(0, -2);
-    expect(hooks).toEqual(before ? [own] : [own.slice(0, 1), own]);
+    const expectedHooks = before ? [] : [own.slice(0, 1)];
+    if (!(prelude || handoff)) {
+      expectedHooks.push(own);
+    }
+    expect(hooks).toEqual(expectedHooks);
     expect(durable.at(-1)).toEqual(assistantText("winner"));
     expect(stored.manifest).toEqual(createContextManifest(durable));
     expect(handle.status()).toMatchObject({
@@ -404,6 +444,198 @@ test.each([
     ).toMatchObject({
       state: "completed",
       activeAgent: "other",
+    });
+  }
+);
+
+const createMemoryRuntime = (
+  kernel: ReturnType<typeof createRuntimeKernel>,
+  inputs: TuvrenMessage[][],
+  now?: () => number,
+  executionOwnerId = "original"
+) =>
+  createTuvrenRuntime({
+    defaultRunnerId: "fake",
+    kernel,
+    now,
+    runLiveness:
+      now === undefined
+        ? undefined
+        : { executionOwnerId, leaseDurationMs: 50_000 },
+    runnerRegistry: createRunnerRegistry([
+      {
+        id: "fake",
+        execute: fromSynchronousVariadicAwaited(({ messages }) => {
+          inputs.push([...messages]);
+          return {
+            messages: [assistantText(`answer ${inputs.length}`)],
+            resolution: { type: "end_turn", reason: "done" },
+          };
+        }),
+      },
+    ]),
+  });
+
+test.each(["starts", "finishes"])(
+  "a successor %s before the finalized handle settles",
+  async (schedule) => {
+    const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const inputs: TuvrenMessage[][] = [];
+    const first = createMemoryRuntime(kernel, inputs);
+    const next = createMemoryRuntime(kernel, inputs);
+    const { branchId, threadId } = await first.createThread({});
+    const branch = { branchId, threadId };
+    const config = { name: "primary" };
+    const outer = first.executeTurn({
+      ...branch,
+      config,
+      signal: textSignal("first"),
+    });
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const successor = next.executeTurn({
+      ...branch,
+      config: {
+        ...config,
+        extensions: [
+          {
+            name: "gate",
+            async beforeTurn() {
+              started.resolve();
+              if (schedule === "starts") {
+                await release.promise;
+              }
+              return undefined;
+            },
+          },
+        ],
+      },
+      signal: textSignal("next"),
+    });
+    const { updateHead } = kernel.turn;
+    let finalized: HashString | undefined;
+    kernel.turn.updateHead = async (...args) => {
+      const result = await updateHead(...args);
+      if (
+        (await readBranchCheckpointEventTypes(kernel, branchId))[0] ===
+        "turn_status_finalized"
+      ) {
+        kernel.turn.updateHead = updateHead;
+        finalized = args[1];
+        const done = successor.awaitResult();
+        await (schedule === "starts" ? started.promise : done);
+      }
+      return result;
+    };
+    const events = await collectEvents(outer.events());
+    release.resolve();
+    expect(await successor.awaitResult()).toMatchObject({
+      status: "completed",
+    });
+    expect(await outer.awaitResult()).toMatchObject({ status: "completed" });
+    expect(events.at(-1)).toMatchObject({
+      type: "turn.end",
+      status: "completed",
+    });
+    expect(
+      (await kernel.turn.get(extractTurnId(events)))?.headTurnNodeHash
+    ).toBe(finalized);
+    const durable = toKrakenMessages(
+      (await first.readBranchMessages({ branchId })).messages
+    );
+    expect(durable).toHaveLength(4);
+    expect(inputs).toEqual([durable.slice(0, 1), durable.slice(0, 3)]);
+    expect(outer.status()).toMatchObject({
+      phase: "completed",
+      manifest: createContextManifest(durable.slice(0, 2)),
+    });
+    expect(successor.status()).toMatchObject({
+      phase: "completed",
+      manifest: (await next.getTurnState(branch)).manifest,
+    });
+  }
+);
+
+test.each(["before", "after", "repeated before"])(
+  "takes over a partial keyed input %s lineage staging on a nonempty branch",
+  async (schedule) => {
+    let time = 1;
+    const now = () => time;
+    const kernel = createRuntimeKernel({
+      backend: createMemoryBackend({ now }),
+    });
+    const inputs: TuvrenMessage[][] = [];
+    const runtime = createMemoryRuntime(kernel, inputs, now);
+    const { branchId, threadId } = await runtime.createThread({});
+    const branch = { branchId, threadId };
+    const config = { name: "primary" };
+    const first = runtime.executeTurn({
+      ...branch,
+      config,
+      signal: textSignal("first"),
+    });
+    expect((await first.awaitResult()).status).toBe("completed");
+    const history = toKrakenMessages(
+      (await runtime.readBranchMessages({ branchId })).messages
+    );
+    const signal = { ...textSignal("next"), admissionKey: "retry" };
+    const expected: TuvrenMessage[] = [...history, { ...signal, role: "user" }];
+    const staged = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const target = schedule === "after" ? "turn_lineage" : "context_manifest";
+    const { stage } = kernel.staging;
+    kernel.staging.stage = async (...args) => {
+      const result = await stage(...args);
+      if (args[3] === target) {
+        kernel.staging.stage = stage;
+        staged.resolve();
+        await release.promise;
+      }
+      return result;
+    };
+    const interrupted = runtime.executeTurn({ ...branch, config, signal });
+    const original = collectEvents(interrupted.events());
+    await staged.promise;
+    time += 50_001;
+    if (schedule === "repeated before") {
+      await interruptInputTakeover(kernel, time);
+      time += 2;
+    }
+    const hooks: TuvrenMessage[][] = [];
+    const replacement = createMemoryRuntime(kernel, inputs, now, "replacement");
+    const handle = replacement.executeTurn({
+      ...branch,
+      signal,
+      config: {
+        ...config,
+        extensions: [
+          {
+            name: "audit",
+            beforeTurn({ messages }) {
+              hooks.push(messages);
+            },
+          },
+        ],
+      },
+    });
+    const events = await collectEvents(handle.events());
+    release.resolve();
+    expect(extractTurnId(events)).toBe(extractTurnId(await original));
+    expect(await handle.awaitResult()).toMatchObject({ status: "completed" });
+    expect(hooks).toEqual([expected]);
+    expect(inputs[1]).toEqual([
+      ...history,
+      { role: "user", parts: signal.parts },
+    ]);
+    const durable = toKrakenMessages(
+      (await runtime.readBranchMessages({ branchId })).messages
+    );
+    expect(durable).toEqual([...expected, assistantText("answer 2")]);
+    const stored = await runtime.getTurnState(branch);
+    expect(stored.manifest).toEqual(createContextManifest(durable));
+    expect(handle.status()).toMatchObject({
+      phase: "completed",
+      manifest: stored.manifest,
     });
   }
 );
@@ -732,10 +964,8 @@ for (const size of [2, 4, 8]) {
         expect(reads.afterTurn).toEqual(
           withHook ? [...metadata, ...hashes] : []
         );
-        expect(reads.status).toEqual(
-          withHook ? metadata : [...metadata, ...metadata]
-        );
-        expect(reads.handle).toEqual(metadata);
+        expect(reads.status).toEqual(metadata);
+        expect(reads.handle).toEqual([]);
         expect(turn.hooks).toEqual(withHook ? [turn.durable] : []);
         expect(turn.status.manifest).toEqual(turn.manifest);
         expect(turn.manifest.messageCount).toBe(size);

@@ -37,6 +37,7 @@ import {
   assistantText,
   assistantToolCalls,
   collectEvents,
+  extractTurnId,
   settleWithin,
   startEventCapture,
   textSignal,
@@ -368,6 +369,13 @@ const startApprovalTurn = async (
           agent: "primary",
           signal: textSignal("Pause child"),
         });
+  const primaryBranch = () => {
+    if (branchId === undefined) {
+      throw new Error("missing primary branch");
+    }
+    return branchId;
+  };
+  const durableStatus = () => harness.readBranchRuntimeStatus(primaryBranch());
   return {
     calls: () => executeCalls,
     handle,
@@ -375,38 +383,17 @@ const startApprovalTurn = async (
     releaseMiddle: middleGate.resolve,
     kernel: harness.kernel,
     root,
-    failFinalizedHeadRead() {
-      const { get } = harness.kernel.branch;
-      harness.kernel.branch.get = async (id) => {
-        if (
-          id === branchId &&
-          toOptionalRecord(await harness.readBranchRuntimeStatus(id))?.state ===
-            "completed"
-        ) {
-          harness.kernel.branch.get = get;
-          throw new Error("cannot reload finalized head");
-        }
-        return await get(id);
-      };
-    },
+    durableStatus,
     async cancellationOutcome() {
-      if (bound === undefined || branchId === undefined) {
+      if (bound === undefined) {
         throw new Error("missing primary binding");
       }
       const result = await bound.awaitResult();
-      return {
-        result,
-        durable: await harness.readBranchRuntimeStatus(branchId),
-      };
+      return { result, durable: await durableStatus() };
     },
     parentEvents,
     requested: requested.promise,
-    messages() {
-      if (branchId === undefined) {
-        throw new Error("missing primary branch");
-      }
-      return harness.readBranchMessages(branchId);
-    },
+    messages: () => harness.readBranchMessages(primaryBranch()),
   };
 };
 
@@ -426,8 +413,8 @@ describe("orchestration-runtime approval generations", () => {
   test.each([
     ["middle first", "completed", []],
     ["cancellation first", "completed", []],
-    ["middle first", "head read", []],
-    ["cancellation first", "head read", []],
+    ["middle first", "turn update reply lost", []],
+    ["cancellation first", "turn update reply lost", []],
     ["middle first", "lost reply", ["completed"]],
     ["cancellation first", "lost reply", ["completed"]],
     ["middle first", "cleanup failure", ["failed"]],
@@ -460,8 +447,22 @@ describe("orchestration-runtime approval generations", () => {
       }
 
       const closes: string[] = [];
-      if (scenario === "head read") {
-        turn.failFinalizedHeadRead();
+      let lostUpdateReply = false;
+      if (scenario === "turn update reply lost") {
+        const primaryId = extractTurnId(paused);
+        const { updateHead } = kernel.turn;
+        kernel.turn.updateHead = async (id, hash) => {
+          await updateHead(id, hash);
+          if (id !== primaryId) {
+            return;
+          }
+          const status = toOptionalRecord(await turn.durableStatus());
+          if (status?.state === "completed") {
+            kernel.turn.updateHead = updateHead;
+            lostUpdateReply = true;
+            throw new Error("lost final turn head update reply");
+          }
+        };
       } else if (scenario !== "completed") {
         const { stage } = kernel.staging;
         const { complete } = kernel.run;
@@ -505,6 +506,7 @@ describe("orchestration-runtime approval generations", () => {
       }
       expect(handle.status().phase).toBe(phase);
       expect(closes).toEqual([...expectedCloses]);
+      expect(lostUpdateReply).toBe(scenario === "turn update reply lost");
       if (order === "cancellation first") {
         expect(middle.status().phase).toBe("running");
         turn.releaseMiddle();

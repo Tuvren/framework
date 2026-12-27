@@ -22,13 +22,11 @@ import type {
 import type { ApprovalResponse } from "@tuvren/core/tools";
 
 import type { TurnDeadline } from "./runtime-core-bounds.js";
+import type { PositionedRecovery as ExpiredExecutionRecovery } from "./runtime-core-expired-recovery.js";
 import { cloneAgentConfigForRequest } from "./runtime-core-facade-utils.js";
 import type { LoopState } from "./runtime-core-loop.js";
 import type { InterruptedIterationRecoveryPlan } from "./runtime-core-recovery-plan.js";
-import type {
-  ExpiredExecutionRecovery,
-  LoopOutcome,
-} from "./runtime-core-recovery.js";
+import type { LoopOutcome } from "./runtime-core-recovery.js";
 import {
   createApprovalRejectionResolution,
   createStaleRecoveryContendedError,
@@ -319,9 +317,10 @@ const prepareRuntimeExecutionStartContext = async (
   }
 
   const branchHeadHash =
-    recoveredExecution?.preempted === true
+    recoveredExecution?.recoveredHeadHash ??
+    (recoveredExecution?.preempted === true
       ? await dependencies.resolveExecutionBranchHead(handle)
-      : initialBranchHeadHash;
+      : initialBranchHeadHash);
   await dependencies.createExecutionTurnIfNeeded(
     handle,
     branchHeadHash,
@@ -331,6 +330,9 @@ const prepareRuntimeExecutionStartContext = async (
     handle,
     recoveredExecution
   );
+
+  loopState.knownHeadHash =
+    handle.resumedFrom?.pausedTurnNodeHash ?? branchHeadHash;
 
   if (recoveredExecution?.preempted === true) {
     dependencies.emitRecoveryResumed(handle, loopState, recoveredExecution);

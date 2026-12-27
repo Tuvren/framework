@@ -47,7 +47,7 @@ import {
   encodeKernelRecord,
 } from "./runtime-core-facade-utils.js";
 import type { RuntimeCoreFinalizationHost } from "./runtime-core-finalization.js";
-import { loadHeadMetadata } from "./runtime-core-head-state.js";
+import { loadHeadMetadata, loadHeadState } from "./runtime-core-head-state.js";
 import {
   buildRuntimeCoreRunnerHost,
   buildRuntimeCoreToolResumeHost,
@@ -389,10 +389,16 @@ const publishNormalizedError = (
 export const createRuntimeCoreFacadeHosts = (
   dependencies: RuntimeCoreFacadeHostDependencies
 ): RuntimeCoreFacadeHosts => {
+  // The checkpoint atomically advanced the branch. Repeating setHead after
+  // run completion could roll back a successor that has already started.
+  const advanceTurnHead = async (
+    handle: RuntimeExecutionHandle,
+    hash: HashString
+  ) => {
+    await dependencies.kernel.turn.updateHead(handle.turnId, hash);
+  };
   const statusHost: RuntimeCoreStatusHost = {
-    advanceTurnAndBranchHead: async (...args) => {
-      await dependencies.advanceTurnAndBranchHead(...args);
-    },
+    advanceTurnAndBranchHead: advanceTurnHead,
     beginRunStep: async (runId, stepId) => {
       await dependencies.kernel.run.beginStep(runId, stepId);
     },
@@ -430,9 +436,7 @@ export const createRuntimeCoreFacadeHosts = (
   };
   const hosts: RuntimeCoreFacadeHosts = {
     contextOps: buildRuntimeCoreContextOpsHost({
-      advanceTurnAndBranchHead: async (...args) => {
-        await dependencies.advanceTurnAndBranchHead(...args);
-      },
+      advanceTurnAndBranchHead: advanceTurnHead,
       cloneAgentConfigForRequest: (config) =>
         dependencies.cloneAgentConfigForRequest(config),
       completeTrackedRun: async (...args) =>
@@ -481,8 +485,13 @@ export const createRuntimeCoreFacadeHosts = (
     ),
     expiredRecovery: buildRuntimeCoreExpiredRecoveryHost({
       kernel: dependencies.kernel,
-      loadHeadState: async (branchId) =>
-        await dependencies.loadHeadState(branchId),
+      loadHeadState: async (branchId, checkpointHash) =>
+        await loadHeadState(
+          dependencies.kernel,
+          dependencies.payloadCodecBinding,
+          branchId,
+          checkpointHash
+        ),
       now: () => dependencies.now(),
       payloadCodecBinding: dependencies.payloadCodecBinding,
       publishEvent: (handle, event, loopState) => {
@@ -653,9 +662,7 @@ export const createRuntimeCoreFacadeHosts = (
         await dependencies.resumePausedToolExecution(...args),
     }),
     stateCommit: buildRuntimeCoreStateCommitHost({
-      advanceTurnAndBranchHead: async (...args) => {
-        await dependencies.advanceTurnAndBranchHead(...args);
-      },
+      advanceTurnAndBranchHead: advanceTurnHead,
       collectInitialExtensionStateUpdates: (extensions, manifest) =>
         collectInitialExtensionStateUpdates(extensions ?? [], manifest),
       completeTrackedRun: async (...args) =>
@@ -734,9 +741,7 @@ export const createRuntimeCoreFacadeHosts = (
         await dependencies.stageTurnLineage(...args),
     }),
     turnProgress: buildRuntimeCoreTurnProgressHost({
-      advanceTurnAndBranchHead: async (...args) => {
-        await dependencies.advanceTurnAndBranchHead(...args);
-      },
+      advanceTurnAndBranchHead: advanceTurnHead,
       completeTrackedRun: async (...args) =>
         await dependencies.completeTrackedRun(...args),
       emitStateObservability: (...args) => {

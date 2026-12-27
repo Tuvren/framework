@@ -25,9 +25,10 @@ import type { ToolRegistry } from "@tuvren/core/tools";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import { runBeforeTurnHooks } from "./extension-runtime.js";
 import {
-  loadTurnHookContext,
-  type HeadStateHost,
-} from "./runtime-core-head-state.js";
+  loadTurnContent,
+  loadTurnMetadata,
+} from "./runtime-core-finalization.js";
+import type { HeadStateHost } from "./runtime-core-head-state.js";
 import type { LoopState } from "./runtime-core-loop.js";
 import { createCancelledLoopOutcome } from "./runtime-core-recovery.js";
 import type { ExpiredExecutionRecovery } from "./runtime-core-recovery.js";
@@ -335,12 +336,14 @@ export const prepareFreshExecutionStart = async (
   }
 
   const extensions = loopState.activeConfig.extensions ?? [];
-  const headState = await loadTurnHookContext(
-    host,
-    handle.request.branchId,
-    extensions,
-    "beforeTurn"
-  );
+  const headState = extensions.some(
+    (extension) => extension.beforeTurn !== undefined
+  )
+    ? await loadTurnContent(host, handle, loopState)
+    : {
+        manifest: (await loadTurnMetadata(host, handle, loopState)).manifest,
+        messages: [],
+      };
   const initialIterationCount = recoveredIterationCount ?? 0;
   handle.updateStatus({
     activeAgent: loopState.activeConfig.name,
@@ -426,7 +429,7 @@ export const prepareResumedExecutionStartPrelude = async (
     runId: string,
     status: "failed",
     eventHash: HashString
-  ) => Promise<unknown>
+  ) => Promise<{ turnNodeHash?: HashString }>
 ): Promise<
   | {
       completed: boolean;
@@ -444,7 +447,7 @@ export const prepareResumedExecutionStartPrelude = async (
     return undefined;
   }
 
-  await runComplete(
+  const closed = await runComplete(
     resumeContext.pausedRunId,
     "failed",
     await storeEventRecord({
@@ -452,6 +455,8 @@ export const prepareResumedExecutionStartPrelude = async (
       type: "paused_run_resolved",
     })
   );
+  loopState.knownHeadHash =
+    closed.turnNodeHash ?? resumeContext.pausedTurnNodeHash;
   const pendingStateObservability = await host.checkpointResumeRunningStatus(
     handle,
     schemaId,

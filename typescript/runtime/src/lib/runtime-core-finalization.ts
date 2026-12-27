@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-import { TuvrenRuntimeError } from "@tuvren/core";
+import type { HashString } from "@tuvren/core";
 import type { RuntimeResolution } from "@tuvren/core/execution";
 import type { ApprovalResponse } from "@tuvren/core/tools";
 
 import { runAfterTurnHooks } from "./extension-runtime.js";
 import { isBoundExceededError } from "./runtime-core-bounds.js";
 import type { HeadStateHost } from "./runtime-core-head-state.js";
-import type { HeadMetadata, HeadState, LoopState } from "./runtime-core-loop.js";
+import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { LoopOutcome } from "./runtime-core-recovery.js";
 import { resolutionToPhase } from "./runtime-core-response.js";
 import { normalizeError, projectError } from "./runtime-core-shared.js";
@@ -56,23 +56,13 @@ export class FinalizationFailureError extends Error {
   }
 }
 
-export const requireTurnHead = async <T extends HeadMetadata>(
-  head: T,
-  turnId: string
-): Promise<T> => {
-  const owned =
-    head.turnLineage === undefined
-      ? await head.isTurnHead?.(turnId)
-      : head.turnLineage.activeTurnId === turnId;
-  if (!owned) {
-    throw new FinalizationFailureError(
-      new TuvrenRuntimeError("run start turn node must match branch head", {
-        code: "kernel_runtime_run_branch_head_mismatch",
-      })
-    );
-  }
-  return head;
-};
+export const loadTurnMetadata = async (
+  host: HeadStateHost,
+  handle: RuntimeExecutionHandle,
+  loopState: LoopState
+) =>
+  await (loopState.loadIterationHead?.(handle) ??
+    host.loadHeadMetadata(handle.request.branchId));
 
 export const loadTurnContent = async (
   host: Pick<HeadStateHost, "loadHeadState">,
@@ -80,23 +70,11 @@ export const loadTurnContent = async (
   loopState: LoopState
 ): Promise<HeadState> => {
   if (loopState.loadIterationHead === undefined) {
-    return await requireTurnHead(
-      await host.loadHeadState(handle.request.branchId),
-      handle.turnId
-    );
+    return await host.loadHeadState(handle.request.branchId);
   }
   const head = await loopState.loadIterationHead(handle);
   return "hydrate" in head ? await head.hydrate() : head;
 };
-
-const loadTurnMetadata = async (
-  host: HeadStateHost,
-  handle: RuntimeExecutionHandle
-): Promise<HeadMetadata> =>
-  await requireTurnHead(
-    await host.loadHeadMetadata(handle.request.branchId),
-    handle.turnId
-  );
 
 /**
  * Capability surface the finalization helpers require from the runtime core:
@@ -142,7 +120,7 @@ export interface RuntimeCoreFinalizationHost extends HeadStateHost {
     runId: string,
     status: "failed",
     eventHash: string
-  ) => Promise<unknown>;
+  ) => Promise<{ turnNodeHash?: HashString }>;
   storeEventRecord: (event: Record<string, unknown>) => Promise<string>;
 }
 
@@ -390,17 +368,12 @@ export const completeExecution = async (
   loopState: LoopState,
   enteredIterationLoop: boolean
 ): Promise<void> => {
-  if (enteredIterationLoop) {
-    const extensions = loopState.activeConfig.extensions ?? [];
-    const hasAfterTurn = extensions.some(
-      (extension) => extension.afterTurn !== undefined
-    );
-    const headState = hasAfterTurn
-      ? await loadTurnContent(host, handle, loopState)
-      : {
-          manifest: (await loadTurnMetadata(host, handle)).manifest,
-          messages: [],
-        };
+  const extensions = loopState.activeConfig.extensions ?? [];
+  if (
+    enteredIterationLoop &&
+    extensions.some((extension) => extension.afterTurn !== undefined)
+  ) {
+    const headState = await loadTurnContent(host, handle, loopState);
     const afterTurn = await runAfterTurnHooks({
       deadline: loopState.deadline,
       emit: (event) => {
@@ -427,6 +400,9 @@ export const completeExecution = async (
   try {
     await host.finalizeTurnStatus(handle, resolution, partial, loopState);
   } catch (error: unknown) {
+    if (error instanceof FinalizationFailureError) {
+      throw error;
+    }
     throw new FinalizationFailureError(
       normalizeError(error),
       resolution.type === "fail" && resolution.fatality === "hard"
@@ -439,12 +415,10 @@ export const completeExecution = async (
     host.publishProjectedError(handle, resolution.error, true, loopState);
   }
 
-  const finalizedHeadState = await loadTurnMetadata(host, handle);
-
   handle.replaceStatus({
     activeAgent: loopState.activeConfig.name,
     iterationCount: handle.status().iterationCount,
-    manifest: finalizedHeadState.manifest,
+    manifest: handle.status().manifest,
     phase: resolutionToPhase(resolution),
   });
   host.publishEvent(
@@ -470,7 +444,8 @@ export const completeExecution = async (
 export const finalizePausedCancellation = async (
   host: RuntimeCoreFinalizationHost,
   handle: RuntimeExecutionHandle,
-  pauseContext: PauseContext
+  pauseContext: PauseContext,
+  turnHeadReader: (state: LoopState) => LoopState["loadIterationHead"]
 ): Promise<void> => {
   const loopState: LoopState = {
     activeConfig: pauseContext.activeConfig,
@@ -480,7 +455,7 @@ export const finalizePausedCancellation = async (
     clientEndpointBoundary: pauseContext.clientEndpointBoundary,
     enteredIterationLoop: true,
   };
-  await host.runComplete(
+  const closed = await host.runComplete(
     pauseContext.pausedRunId,
     "failed",
     await host.storeEventRecord({
@@ -489,6 +464,9 @@ export const finalizePausedCancellation = async (
     })
   );
 
+  loopState.knownHeadHash =
+    closed.turnNodeHash ?? pauseContext.pausedTurnNodeHash;
+  loopState.loadIterationHead = turnHeadReader(loopState);
   const cancelledOutcome = await host.finalizeRejectedPausedToolCancellation(
     handle,
     loopState,

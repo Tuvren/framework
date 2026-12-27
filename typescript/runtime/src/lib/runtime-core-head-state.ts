@@ -14,10 +14,14 @@
  * limitations under the License.
  */
 
-import { TuvrenLineageError, TuvrenPersistenceError } from "@tuvren/core";
+import {
+  TuvrenLineageError,
+  TuvrenPersistenceError,
+  TuvrenRuntimeError,
+} from "@tuvren/core";
 import type { HashString } from "@tuvren/core";
 import { assertContextManifest } from "@tuvren/core/execution";
-import type { AgentConfig, ContextManifest } from "@tuvren/core/execution";
+import type { ContextManifest } from "@tuvren/core/execution";
 import type { TuvrenMessage } from "@tuvren/core/messages";
 import { decodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import type { RuntimeKernel } from "@tuvren/kernel-protocol";
@@ -25,8 +29,12 @@ import type { RuntimeKernel } from "@tuvren/kernel-protocol";
 import { createEmptyContextManifest } from "./context-manifest.js";
 import { decryptStoredMessage } from "./payload-codec-seam.js";
 import type { PayloadCodecBinding } from "./payload-codec-seam.js";
-import { requireTurnHead } from "./runtime-core-finalization.js";
-import type { HeadMetadata, HeadState } from "./runtime-core-loop.js";
+import { FinalizationFailureError } from "./runtime-core-finalization.js";
+import type {
+  HeadMetadata,
+  HeadState,
+  LoopState,
+} from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
 import { decodeKrakenMessageRecord } from "./runtime-core-recovery.js";
 import {
@@ -165,43 +173,16 @@ const readMessages = async (
   return messages;
 };
 
-// Preemption may append checkpoints before recovery advances the turn record.
-const ownsRecoveredHead = async (
-  kernel: RuntimeKernel,
-  turnId: string,
-  head: HeadMetadata["turnNode"]
-): Promise<boolean> => {
-  const turn = await kernel.turn.get(turnId);
-  if (turn === null) {
-    return false;
-  }
-  let node: HeadMetadata["turnNode"] | null = head;
-  while (node !== null && node.hash !== turn.headTurnNodeHash) {
-    if (node.eventHash === null || node.previousTurnNodeHash === null) {
-      return false;
-    }
-    const payload = await kernel.store.get(node.eventHash);
-    const event =
-      payload === null ? undefined : decodeDeterministicKernelRecord(payload);
-    if (!isRecord(event) || event.type !== "stale_running_preempted") {
-      return false;
-    }
-    if (node.previousTurnNodeHash === turn.headTurnNodeHash) {
-      return true;
-    }
-    node = await kernel.node.get(node.previousTurnNodeHash);
-  }
-  return node !== null;
-};
-
 /** Read the current head without resolving the ordered messages path. */
 export const loadHeadMetadata = async (
   kernel: RuntimeKernel,
-  branchId: string
+  branchId: string,
+  checkpointHash?: HashString
 ): Promise<HeadMetadata> => {
   const { branchHeadHash, turnNode } = await readBranchHeadState(
     kernel,
-    branchId
+    branchId,
+    checkpointHash
   );
   const manifestHash = toOptionalHash(
     await kernel.tree.resolve(turnNode.turnTreeHash, "context.manifest")
@@ -216,12 +197,7 @@ export const loadHeadMetadata = async (
     branchHeadHash,
     manifest,
     turnNode,
-    ...(turnLineage === null
-      ? {
-          isTurnHead: async (turnId: string) =>
-            await ownsRecoveredHead(kernel, turnId, turnNode),
-        }
-      : { turnLineage }),
+    ...(turnLineage === null ? {} : { turnLineage }),
   };
 };
 
@@ -229,19 +205,6 @@ export interface HeadStateHost {
   loadHeadMetadata: (branchId: string) => Promise<HeadMetadata>;
   loadHeadState: (branchId: string) => Promise<HeadState>;
 }
-
-export const loadTurnHookContext = async (
-  host: HeadStateHost,
-  branchId: string,
-  extensions: AgentConfig["extensions"],
-  hook: "beforeTurn" | "afterTurn"
-): Promise<Pick<HeadState, "manifest" | "messages">> => {
-  if (extensions?.some((extension) => extension[hook] !== undefined)) {
-    return await host.loadHeadState(branchId);
-  }
-  const { manifest } = await host.loadHeadMetadata(branchId);
-  return { manifest, messages: [] };
-};
 
 /** Hydrate only the immutable tree from which this manifest was read. */
 const hydrateHeadState = async (
@@ -259,15 +222,67 @@ const hydrateHeadState = async (
   };
 };
 
+// Closing an overridden pause can checkpoint without updating the turn record.
+const isPauseOverride = async (
+  kernel: RuntimeKernel,
+  hash: HashString,
+  previous: HashString | undefined,
+  turnId: string
+): Promise<boolean> => {
+  const node = await kernel.node.get(hash);
+  if (
+    node === null ||
+    node.previousTurnNodeHash !== previous ||
+    node.eventHash === null
+  ) {
+    return false;
+  }
+  const payload = await kernel.store.get(node.eventHash);
+  const event =
+    payload === null ? undefined : decodeDeterministicKernelRecord(payload);
+  return (
+    isRecord(event) &&
+    event.turnId === turnId &&
+    event.type === "paused_run_overridden"
+  );
+};
+
+export const requireTurnHeadHash = async (
+  kernel: RuntimeKernel,
+  handle: RuntimeExecutionHandle,
+  loopState: LoopState
+): Promise<HashString> => {
+  const { branchId } = handle.request;
+  const hash = await readBranchHeadHash(kernel, branchId);
+  if (hash !== loopState.knownHeadHash) {
+    if (
+      hash !== (await kernel.turn.get(handle.turnId))?.headTurnNodeHash &&
+      !(await isPauseOverride(
+        kernel,
+        hash,
+        loopState.knownHeadHash,
+        handle.turnId
+      ))
+    ) {
+      throw new FinalizationFailureError(
+        new TuvrenRuntimeError("run start turn node must match branch head", {
+          code: "kernel_runtime_run_branch_head_mismatch",
+        })
+      );
+    }
+    loopState.knownHeadHash = hash;
+  }
+  return hash;
+};
+
 export const loadIterationHead = async (
   kernel: RuntimeKernel,
   payloadCodecBinding: PayloadCodecBinding,
-  handle: RuntimeExecutionHandle
+  handle: RuntimeExecutionHandle,
+  loopState: LoopState
 ) => {
-  const head = await requireTurnHead(
-    await loadHeadMetadata(kernel, handle.request.branchId),
-    handle.turnId
-  );
+  const hash = await requireTurnHeadHash(kernel, handle, loopState);
+  const head = await loadHeadMetadata(kernel, handle.request.branchId, hash);
   return {
     ...head,
     hydrate: async () =>
@@ -278,12 +293,13 @@ export const loadIterationHead = async (
 export const loadHeadState = async (
   kernel: RuntimeKernel,
   payloadCodecBinding: PayloadCodecBinding,
-  branchId: string
+  branchId: string,
+  checkpointHash?: HashString
 ): Promise<HeadState> =>
   await hydrateHeadState(
     kernel,
     payloadCodecBinding,
-    await loadHeadMetadata(kernel, branchId)
+    await loadHeadMetadata(kernel, branchId, checkpointHash)
   );
 
 /**
@@ -373,13 +389,10 @@ export const resolveExecutionSchemaId = async (
   return await ensureSchemaId(thread?.schemaId);
 };
 
-const readBranchHeadState = async (
+const readBranchHeadHash = async (
   kernel: RuntimeKernel,
   branchId: string
-): Promise<{
-  branchHeadHash: HashString;
-  turnNode: Exclude<Awaited<ReturnType<RuntimeKernel["node"]["get"]>>, null>;
-}> => {
+): Promise<HashString> => {
   const branch = await kernel.branch.get(branchId);
 
   if (branch === null) {
@@ -388,11 +401,21 @@ const readBranchHeadState = async (
     });
   }
 
-  const turnNode = await kernel.node.get(branch.headTurnNodeHash);
+  return branch.headTurnNodeHash;
+};
+
+const readBranchHeadState = async (
+  kernel: RuntimeKernel,
+  branchId: string,
+  checkpointHash?: HashString
+) => {
+  const branchHeadHash =
+    checkpointHash ?? (await readBranchHeadHash(kernel, branchId));
+  const turnNode = await kernel.node.get(branchHeadHash);
 
   if (turnNode === null) {
     throw new TuvrenLineageError(
-      `turn node "${branch.headTurnNodeHash}" does not exist`,
+      `turn node "${branchHeadHash}" does not exist`,
       {
         code: "missing_turn_node",
       }
@@ -400,7 +423,7 @@ const readBranchHeadState = async (
   }
 
   return {
-    branchHeadHash: branch.headTurnNodeHash,
+    branchHeadHash,
     turnNode,
   };
 };
