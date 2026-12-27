@@ -281,7 +281,11 @@ const runClientDispatch = async (
     order.push("history-read");
     const durableResults = extractToolMessages(messages)
       .flatMap((message) => message.parts)
-      .map(({ callId, isError, output }) => ({ callId, isError, output }));
+      .map((part) => ({
+        callId: part.callId,
+        isError: Object.hasOwn(part, "isError") ? part.isError : false,
+        output: part.output,
+      }));
     return { abortReason, dispatches, durableResults, order, reply, result };
   } finally {
     clearTimeout(timer);

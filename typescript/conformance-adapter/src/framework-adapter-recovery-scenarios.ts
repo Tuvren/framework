@@ -758,11 +758,18 @@ export const createFrameworkAdapterRecoveryScenarios = (
     ) {
       return [];
     }
-    return message.parts.flatMap((part: unknown) =>
-      dependencies.isRecord(part) && part.type === "tool_result"
-        ? [{ callId: part.callId, isError: part.isError, output: part.output }]
-        : []
-    );
+    return message.parts.flatMap((part: unknown) => {
+      if (!dependencies.isRecord(part) || part.type !== "tool_result") {
+        return [];
+      }
+      return [
+        {
+          callId: part.callId,
+          isError: Object.hasOwn(part, "isError") ? part.isError : false,
+          output: part.output,
+        },
+      ];
+    });
   };
 
   const runClientResultAsProposal = async (
