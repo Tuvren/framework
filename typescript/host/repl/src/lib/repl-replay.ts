@@ -285,10 +285,11 @@ const readReplayOperation = (input: string): string => {
   const [command = "", subcommand, ...args] = splitReplCommand(input);
   if (
     command === ".backend" &&
-    subcommand === "sqlite" &&
-    readShellTextArgument(args) === "auto"
+    (subcommand === "sqlite" || subcommand === "postgres") &&
+    readShellTextArgument(subcommand === "postgres" ? args.slice(1) : args) ===
+      "auto"
   ) {
-    return ".backend sqlite auto";
+    return `.backend ${subcommand} auto`;
   }
   if (
     command === ".status" ||
@@ -404,6 +405,15 @@ const createIdentityIndex = (liveToRecorded = new Map<string, string>()) => {
   };
 };
 
+const createBackendValueIndex = () => {
+  const values = new Map<string, string>();
+  return {
+    select: createIdentityIndex(values),
+    status: (live: unknown): unknown =>
+      typeof live === "string" ? (values.get(live) ?? live) : live,
+  };
+};
+
 const normalizeEventTimestamp = (live: unknown, recorded: unknown): unknown => {
   if (!Number.isSafeInteger(live)) {
     return { invalidLiveEpochMs: live, recorded };
@@ -431,8 +441,8 @@ const createReplayNormalizer = () => {
   const turn = createIdentityIndex();
   const message = createIdentityIndex();
   const nodes = createIdentityIndex();
-  const paths = new Map<string, string>();
-  const sqlitePath = createIdentityIndex(paths);
+  const postgresSchemaName = createBackendValueIndex();
+  const sqlitePath = createBackendValueIndex();
 
   const node = (live: unknown, recorded: unknown): unknown => {
     if (live === undefined && recorded === undefined) {
@@ -496,10 +506,19 @@ const createReplayNormalizer = () => {
     if (!isRecord(live) || !isRecord(recorded)) {
       return live;
     }
+    if (input === ".backend postgres auto") {
+      return {
+        ...live,
+        postgresSchemaName: postgresSchemaName.select(
+          live.postgresSchemaName,
+          recorded.postgresSchemaName
+        ),
+      };
+    }
     if (input === ".backend sqlite auto") {
       return {
         ...live,
-        sqlitePath: sqlitePath(live.sqlitePath, recorded.sqlitePath),
+        sqlitePath: sqlitePath.select(live.sqlitePath, recorded.sqlitePath),
       };
     }
     if (input === ".status") {
@@ -507,10 +526,8 @@ const createReplayNormalizer = () => {
         ...live,
         activeBranchId: branch(live.activeBranchId, recorded.activeBranchId),
         activeThreadId: thread(live.activeThreadId, recorded.activeThreadId),
-        sqlitePath:
-          typeof live.sqlitePath === "string"
-            ? (paths.get(live.sqlitePath) ?? live.sqlitePath)
-            : live.sqlitePath,
+        postgresSchemaName: postgresSchemaName.status(live.postgresSchemaName),
+        sqlitePath: sqlitePath.status(live.sqlitePath),
       };
     }
     if (input === ".turn start" || input === ".orch start") {

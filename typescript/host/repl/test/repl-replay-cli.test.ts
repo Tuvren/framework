@@ -299,6 +299,58 @@ describe("CLI SQLite path replay", () => {
   });
 });
 
+describe("CLI historical PostgreSQL schema replay", () => {
+  const session = recording(
+    ".backend postgres tuvren_runtime auto\n.status my-project\n",
+    "ai-sdk-mock"
+  );
+
+  test("matches a regenerated PostgreSQL schema in historical status", async () => {
+    expect(session.output(0).postgresSchemaName).toBeString();
+    expect(session.output(1).postgresSchemaName).toBe(
+      session.output(0).postgresSchemaName
+    );
+    const result = await session.replay((record) =>
+      record.recordKind === "header"
+        ? { ...record, runtimeVersion: "@tuvren/runtime@0.0.0" }
+        : record
+    );
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      deterministicAsserted: true,
+      inputCount: 2,
+      mismatches: [],
+      providerMode: "ai-sdk-mock",
+      status: "passed",
+    });
+    expect(result.exitCode).toBe(0);
+  });
+});
+
+describe("CLI PostgreSQL schema replay", () => {
+  const session = recording(
+    '.backend postgres tuvren_runtime "auto"\n.status\n.status my-project\n.backend postgres tuvren_runtime chosen_schema\n.status\n'
+  );
+
+  test.each([3, 4])(
+    "rejects a changed user-selected PostgreSQL schema only at ordinal %i",
+    async (ordinal) => {
+      expect(session.output(ordinal).postgresSchemaName).toBe("chosen_schema");
+      const result = await session.replay((record) =>
+        record.recordKind === "output" && record.ordinal === ordinal
+          ? {
+              ...record,
+              output: JSON.stringify({
+                ...session.output(ordinal),
+                postgresSchemaName: session.output(0).postgresSchemaName,
+              }),
+            }
+          : record
+      );
+      expectMismatch(result, ordinal);
+    }
+  );
+});
+
 describe("CLI deterministic payload replay", () => {
   const session = recording(
     "User text\n.messages show\n.events show\n.thread new\n"
