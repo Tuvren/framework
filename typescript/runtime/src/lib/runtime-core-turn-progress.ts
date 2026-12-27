@@ -108,13 +108,24 @@ export const completeIterationRun = async (
   let turnNodeHash: HashString | undefined;
 
   if (resolution.type === "fail" && resolution.fatality === "hard") {
-    const completion = await host.completeTrackedRun(handle, runId, "failed", {
-      fatality: resolution.fatality,
-      message: resolution.error.message,
-      turnId: handle.turnId,
-      type: "iteration_failed",
-    });
-    ({ turnNodeHash } = completion);
+    const close = () =>
+      host.completeTrackedRun(handle, runId, "failed", {
+        fatality: resolution.fatality,
+        message: resolution.error.message,
+        turnId: handle.turnId,
+        type: "iteration_failed",
+      });
+    try {
+      ({ turnNodeHash } = await close());
+    } catch (error: unknown) {
+      if (
+        !loopState.deadline?.resolution ||
+        handle.getActiveRunId() !== runId
+      ) {
+        throw error;
+      }
+      ({ turnNodeHash } = await close());
+    }
   } else {
     const stepEventHash = await host.storeEventRecord({
       iteration: iterationCount,

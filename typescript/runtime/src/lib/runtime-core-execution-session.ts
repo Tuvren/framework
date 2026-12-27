@@ -47,7 +47,6 @@ import type {
 interface RuntimeExecutionStartDependencies {
   armWallClockBound: (handle: RuntimeExecutionHandle) => TurnDeadline;
   disarmWallClockBound: (handle: RuntimeExecutionHandle) => void;
-  failActiveRunIfNeeded: (handle: RuntimeExecutionHandle) => Promise<void>;
   completeExecution: (
     handle: RuntimeExecutionHandle,
     resolution: RuntimeResolution,
@@ -455,7 +454,7 @@ export const startRuntimeExecutionSession = async (
   handle: RuntimeExecutionHandle
 ): Promise<void> => {
   try {
-    const freshDeadline =
+    const deadline =
       handle.resumedFrom === undefined && !handle.abortSignal.aborted
         ? dependencies.armWallClockBound(handle)
         : undefined;
@@ -468,32 +467,12 @@ export const startRuntimeExecutionSession = async (
       handle
     );
 
-    const { loopState } = context;
-    loopState.deadline = freshDeadline;
-    try {
-      if (
-        await completeRuntimeExecutionPrelude(dependencies, handle, context)
-      ) {
-        return;
-      }
-      await completeRuntimeExecutionLoop(dependencies, handle, context);
-    } catch (error: unknown) {
-      if (
-        !loopState.deadline?.signal.aborted ||
-        error !== loopState.deadline.signal.reason ||
-        !(error instanceof Error)
-      ) {
-        throw error;
-      }
-      await dependencies.failActiveRunIfNeeded(handle);
-      await dependencies.completeExecution(
-        handle,
-        { error, fatality: "hard", type: "fail" },
-        false,
-        loopState,
-        loopState.enteredIterationLoop || handle.resumedFrom !== undefined
-      );
+    context.loopState.deadline = deadline;
+    if (await completeRuntimeExecutionPrelude(dependencies, handle, context)) {
+      return;
     }
+
+    await completeRuntimeExecutionLoop(dependencies, handle, context);
   } catch (error: unknown) {
     dependencies.disarmWallClockBound(handle);
     await dependencies.handleExecutionFailure(handle, error);

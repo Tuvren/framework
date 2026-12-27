@@ -106,6 +106,7 @@ import {
   DEFAULT_MAX_PARALLEL_TOOL_CALLS as sourceDefaultMaxParallelToolCalls,
   resolveRuntimeCoreOptions,
 } from "./runtime-core-options.js";
+import { createCancelledResolution } from "./runtime-core-recovery.js";
 import { hasRunLivenessKernel } from "./runtime-core-response.js";
 import {
   advanceRuntimeCoreTurnAndBranchHead,
@@ -295,9 +296,8 @@ class RuntimeCore implements TuvrenRuntime {
           this.hosts.toolResume,
           ...args
         ),
-      finalizeTurnStatus: async (handle, ...args) => {
-        this.disarmWallClockBound(handle);
-        await finalizeRuntimeTurnStatus(this.hosts.status, handle, ...args);
+      finalizeTurnStatus: async (...args) => {
+        await finalizeRuntimeTurnStatus(this.hosts.status, ...args);
       },
       getManifestExtensionStateWarningBudgetBytes: () =>
         this.options.onWarning === undefined
@@ -709,48 +709,41 @@ class RuntimeCore implements TuvrenRuntime {
     return state;
   }
 
-  /** Only the configured clock can expire the turn. Keep the first abort reason. */
+  /** Both timer delivery and synchronous checkpoints use the configured clock. */
   private armWallClockBound(handle: RuntimeExecutionHandle): TurnDeadline {
-    const deadline = new AbortController();
     const state = this.getBoundsTurnState(handle);
     const limit = this.options.bounds.maxWallClockMs;
     const remaining = () => state.deadlineMs - this.options.now();
-    const expire = () => {
-      handle.abortWithError(
-        createBoundExceededError("maxWallClockMs", limit, limit)
-      );
-      deadline.abort(handle.abortSignal.reason);
-    };
-    const schedule = (delay: number) => {
-      state.wallClockTimer = setTimeout(
-        () => {
-          if (state.wallClockTimer === undefined) {
-            return;
-          }
-          const left = remaining();
-          if (left > 0) {
-            schedule(left);
-          } else {
-            expire();
-          }
-        },
-        Math.min(delay, 2_147_483_647)
-      );
-      state.wallClockTimer.unref?.();
-    };
-    schedule(Math.max(0, remaining()));
-    return {
-      signal: deadline.signal,
-      throwIfExpired() {
-        if (!deadline.signal.aborted && remaining() <= 0) {
-          expire();
+    const deadline: TurnDeadline = {
+      disarm: () => this.disarmWallClockBound(handle),
+      sample: () => {
+        if (
+          state.wallClockTimer !== undefined &&
+          !deadline.resolution &&
+          remaining() <= 0
+        ) {
+          handle.abortWithError(
+            createBoundExceededError("maxWallClockMs", limit, limit)
+          );
+          deadline.resolution = createCancelledResolution(handle);
         }
-        deadline.signal.throwIfAborted();
+        return deadline.resolution;
       },
     };
+    const schedule = () => {
+      const delay = Math.min(Math.max(0, remaining()), 2_147_483_647);
+      state.wallClockTimer = setTimeout(() => {
+        if (state.wallClockTimer !== undefined && !deadline.sample()) {
+          schedule();
+        }
+      }, delay);
+      state.wallClockTimer.unref?.();
+    };
+    schedule();
+    return deadline;
   }
 
-  /** Cancels the armed wall-clock timer, if any, when a session exits. */
+  /** Cancels the armed wall-clock timer, if any, when a loop run exits. */
   private disarmWallClockBound(handle: RuntimeExecutionHandle): void {
     const state = this.boundsTurnStates.get(handle);
     if (state?.wallClockTimer !== undefined) {

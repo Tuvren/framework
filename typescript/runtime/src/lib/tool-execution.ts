@@ -24,6 +24,7 @@ import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import type {
   CapabilityPolicyContextInputs,
   ContextManifest,
+  RuntimeResolution,
   SanitizeToolResultHook,
 } from "@tuvren/core/execution";
 import type { TuvrenExtension } from "@tuvren/core/extensions";
@@ -69,6 +70,7 @@ export interface ToolBatchEnvironment {
    * being executed. When absent, all invocations are admitted (default).
    */
   capabilityPolicyEngine?: CapabilityPolicyEngine;
+  checkDeadline?: () => RuntimeResolution | undefined;
   /**
    * Extensions whose `aroundTool` handlers wrap tool execution (framework
    * spec §6.6/§9) and whose returned state updates are collected into
@@ -148,7 +150,6 @@ export interface ToolBatchEnvironment {
    * to commit results under the dead owner (ADR-0052 / KRT-BG004).
    */
   signal?: AbortSignal;
-  throwIfExpired?: () => void;
   /**
    * Durably stages one completed tool result before the batch as a whole
    * returns, so partial batch progress is crash-recoverable and recovery can
@@ -316,13 +317,14 @@ export interface ToolStartBarrier {
 export type ToolExecutionMode = "parallel" | "sequential";
 
 /**
- * Outcome of one call after staging: either a completed result with its
+ * Expired calls are ignored. Otherwise a call yields a completed result with its
  * durable hash, or a pause carrying an `ApprovalRequest` plus the hashes of
  * sibling results that completed (and were staged) before the pause. Both
  * arms carry the extension state updates collected from the `aroundTool`
  * chain.
  */
 export type SingleToolOutcome =
+  | { ignored: true }
   | {
       approval?: never;
       resultHash: HashString;

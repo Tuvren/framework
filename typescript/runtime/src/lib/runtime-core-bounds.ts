@@ -35,12 +35,14 @@ import type {
   ExecutionBoundExceededDetails,
   ExecutionBoundKind,
   ExecutionBounds,
+  RuntimeResolution,
 } from "@tuvren/core/execution";
 
-/** Separate from the handle signal: only expiry interrupts startup. */
+/** The first abort reason, available once the timer or a checkpoint observes expiry. */
 export interface TurnDeadline {
-  signal: AbortSignal;
-  throwIfExpired: () => void;
+  disarm: () => void;
+  resolution?: RuntimeResolution;
+  sample: () => RuntimeResolution | undefined;
 }
 
 /** Fully-resolved bounds with every field present (defaults applied). */

@@ -339,6 +339,7 @@ export const prepareFreshExecutionStart = async (
   }
 
   const beforeTurn = await runBeforeTurnHooks({
+    checkDeadline: loopState.deadline?.sample,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },
@@ -347,7 +348,6 @@ export const prepareFreshExecutionStart = async (
     manifest: headState.manifest,
     messages: headState.messages,
     runId: host.createId(),
-    deadline: loopState.deadline,
     turnId: handle.turnId,
   });
   loopState.carriedStateUpdates.push(...beforeTurn.updates);
@@ -369,6 +369,7 @@ export const prepareFreshExecutionStart = async (
     return false;
   }
 
+  loopState.deadline?.disarm();
   await host.commitPendingExtensionStateUpdates(
     handle,
     schemaId,
@@ -377,7 +378,6 @@ export const prepareFreshExecutionStart = async (
     0
   );
   loopState.carriedStateUpdates = [];
-  loopState.deadline?.throwIfExpired();
   await host.completeExecution(
     handle,
     beforeTurn.resolution,
@@ -478,20 +478,21 @@ export const finishResumedExecutionStart = async (
   }
 
   handle.clearPendingResumeCancellation();
+  const expired = loopState.deadline?.sample();
   const cancelledOutcome = createCancelledLoopOutcome(handle);
 
   if (cancelledOutcome !== undefined) {
+    loopState.deadline?.disarm();
     await host.completeExecution(
       handle,
       cancelledOutcome.resolution,
       cancelledOutcome.partial ?? false,
       loopState,
-      false
+      expired !== undefined
     );
     return true;
   }
 
-  loopState.deadline?.throwIfExpired();
   const resumedOutcome = await host.resumePausedToolExecution(
     handle,
     schemaId,
@@ -527,6 +528,7 @@ export const finishResumedExecutionStart = async (
       loopState
     ))
   ) {
+    loopState.deadline?.disarm();
     await host.completeExecution(
       handle,
       resumedOutcome.resolution,

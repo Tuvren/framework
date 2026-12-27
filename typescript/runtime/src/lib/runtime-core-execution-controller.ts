@@ -87,7 +87,6 @@ import type { LoopOutcome } from "./runtime-core-recovery.js";
 import {
   completeRuntimeCoreRecoveredTerminalExecution,
   createRuntimeCoreTrackedRun,
-  failRuntimeCoreActiveRunIfNeeded,
   failRuntimeCoreTrackedRunWithoutBranchAdvance,
   reconcileRuntimeCoreCheckpointedPauseResolution,
   recoverRuntimeCoreExpiredExecutionBranchIfNeeded,
@@ -228,7 +227,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
     // Execution bounds are per logical turn. A resumed handle continues the same
     // turn, so carry the cumulative tool-call count and the end-to-end wall-clock
     // deadline forward; otherwise a runner could reset two hard-stop budgets on
-    // every approval pause. The timer is re-armed after the paused run closes.
+    // every approval pause. Resume re-arms against the carried deadline.
     this.dependencies.carryBoundsTurnState(previousHandle, resumedHandle);
     return resumedHandle;
   }
@@ -288,6 +287,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
           await completeRuntimeCoreExecution(this.hosts, ...args);
         },
         completeRecoveredTerminalExecution: async (...args) => {
+          this.dependencies.disarmWallClockBound(handle);
           await completeRuntimeCoreRecoveredTerminalExecution(
             this.hosts.expiredRecovery,
             ...args
@@ -326,12 +326,6 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
             turnNodeHash,
             iterationCount,
             manifest
-          );
-        },
-        failActiveRunIfNeeded: async (activeHandle) => {
-          await failRuntimeCoreActiveRunIfNeeded(
-            this.hosts.status,
-            activeHandle
           );
         },
         finishResumedExecutionStart: async (...args) =>
@@ -402,7 +396,24 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
     );
   }
 
+  /**
+   * Runs one loop entry (fresh start or resume) with the wall-clock bound
+   * armed for its duration; a resume re-enters against the same carried
+   * deadline rather than a fresh budget.
+   */
   private async runExecutionLoop(
+    handle: RuntimeExecutionHandle,
+    schemaId: string,
+    loopState: LoopState
+  ): Promise<LoopOutcome> {
+    try {
+      return await this.runExecutionLoopFacade(handle, schemaId, loopState);
+    } finally {
+      this.dependencies.disarmWallClockBound(handle);
+    }
+  }
+
+  private async runExecutionLoopFacade(
     handle: RuntimeExecutionHandle,
     schemaId: string,
     loopState: LoopState
@@ -544,12 +555,14 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
             activeLoopState
           ),
         executeRunner: async (...args) => {
+          const expired = loopState.deadline?.sample();
+          if (expired !== undefined) {
+            return { resolution: expired };
+          }
           const startMs = this.now();
-          loopState.deadline?.throwIfExpired();
 
           try {
             const result = await executeRuntimeCoreRunnerCall(...args);
-            loopState.deadline?.throwIfExpired();
             this.dependencies.telemetry.span({
               handle,
               kind: "model_call",
@@ -558,7 +571,10 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
               startMs,
               status: "ok",
             });
-            return result;
+            const interrupted = loopState.deadline?.resolution;
+            return interrupted === undefined
+              ? result
+              : { resolution: interrupted };
           } catch (error: unknown) {
             this.dependencies.telemetry.span({
               error,

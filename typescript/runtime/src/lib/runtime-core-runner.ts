@@ -393,7 +393,6 @@ const executeRequestedToolBatch = async (
       input.toolExecutionMode
     );
   } catch (error: unknown) {
-    input.loopState.deadline?.throwIfExpired();
     await host.failTrackedRunWithoutBranchAdvance(
       input.handle,
       input.runId,
@@ -446,6 +445,10 @@ export const applyRequestedToolBatchIfNeeded = async (
     return input.resolution;
   }
 
+  const expired = input.loopState.deadline?.sample();
+  if (expired !== undefined) {
+    return expired;
+  }
   const toolBatch = await executeRequestedToolBatch(host, input);
 
   if ("outcome" in toolBatch) {
@@ -565,6 +568,7 @@ export const applyAfterIterationResolution = async (
   manifest: ContextManifest
 ): Promise<RuntimeResolution> => {
   const afterIteration = await runAfterIterationHooks({
+    checkDeadline: loopState.deadline?.sample,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },
@@ -575,7 +579,6 @@ export const applyAfterIterationResolution = async (
     resolution,
     response,
     runId,
-    deadline: loopState.deadline,
     toolResults,
     turnId: handle.turnId,
   });

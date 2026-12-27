@@ -438,8 +438,6 @@ describe("framework execution bounds (KRT-BD006)", () => {
       async execute(context) {
         enteredAt = Date.now();
         await waitForAbort(context.signal);
-        // The interrupted work completes only AFTER the bounded abort. Its
-        // end_turn must be ignored and cannot reopen the failed turn.
         lateCompletion = true;
         return {
           messages: [assistantText("late completion")],
@@ -470,13 +468,14 @@ describe("framework execution bounds (KRT-BD006)", () => {
       signal: textSignal("run"),
       threadId: thread.threadId,
     });
+    const events = await collectEvents(handle.events());
     const result = await handle.awaitResult();
-
+    expect(
+      events.filter((event) => event.type === "iteration.end")
+    ).toHaveLength(1);
     expect(cleanups).toBe(1);
     const details = expectBoundsFailure(result, "maxWallClockMs");
     expect(details.limit).toBe(25);
-    // The in-flight work did complete late, but its terminal resolution was
-    // ignored: the turn is the bounds failure, not a completed turn.
     expect(lateCompletion).toBe(true);
     expect(result.status).toBe("failed");
     const { messages } = await runtime.readBranchMessages({
@@ -555,7 +554,7 @@ describe("framework execution bounds (KRT-BD006)", () => {
     "afterIteration",
     "afterTurn",
   ] as const)(
-    "expiry in terminal %s stops the hook chain and fails the turn",
+    "expiry in terminal %s respects the cleanup boundary",
     async (hook) => {
       let clock = 0;
       const calls: string[] = [];
@@ -599,10 +598,18 @@ describe("framework execution bounds (KRT-BD006)", () => {
         threadId,
       });
       const events = await collectEvents(handle.events());
-      expectDeadlineFailure(await handle.awaitResult(), events);
-      expect(calls).toEqual(before ? ["first"] : ["runner", "first"]);
+      const result = await handle.awaitResult();
+      const ends = events.filter((event) => event.type === "iteration.end");
+      expect(ends).toHaveLength(hook === "beforeTurn" ? 0 : 1);
+      if (hook === "afterTurn") {
+        expect(calls).toEqual(["runner", "first", "second"]);
+        expect(result.status).toBe("completed");
+      } else {
+        expectDeadlineFailure(result, events);
+        expect(calls).toEqual(before ? ["first"] : ["runner", "first"]);
+      }
       expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
-        state: "failed",
+        state: result.status,
       });
     }
   );

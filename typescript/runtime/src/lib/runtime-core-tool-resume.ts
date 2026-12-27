@@ -222,6 +222,7 @@ const createToolBatchEnvironment = (
     activeAgent: loopState.activeConfig.name,
     branchId: handle.request.branchId,
     capabilityPolicyEngine: policyEngine ?? undefined,
+    checkDeadline: loopState.deadline?.sample,
     extensions: loopState.activeConfig.extensions ?? [],
     iterationCount,
     manifest,
@@ -263,7 +264,6 @@ const createToolBatchEnvironment = (
             `around_tool_state_${orderIndex.toString()}`
           );
         }
-        loopState.deadline?.throwIfExpired();
         return await host.stageMessage(
           runId,
           {
@@ -277,7 +277,6 @@ const createToolBatchEnvironment = (
       return await stage;
     },
     threadId: handle.request.threadId,
-    throwIfExpired: loopState.deadline?.throwIfExpired,
     toolRegistry: loopState.activeToolRegistry,
     turnId: handle.turnId,
   };
@@ -358,7 +357,6 @@ export const resumePausedToolExecution = async (
       pausedIteration.toolExecutionMode
     );
   } catch (error: unknown) {
-    loopState.deadline?.throwIfExpired();
     await host.failTrackedRunWithoutBranchAdvance(
       handle,
       runId,
@@ -412,6 +410,7 @@ export const resumePausedToolExecution = async (
           type: "pause",
         };
 
+  resolution = loopState.deadline?.resolution ?? resolution;
   const runtimeStatusHash =
     resolution.type === "pause"
       ? await host.stageRuntimeStatus(
@@ -463,6 +462,7 @@ export const resumePausedToolExecution = async (
   const latestHeadState = await host.loadHeadState(handle.request.branchId);
   const checkpointedPause = resolution.type === "pause";
   const afterIteration = await runAfterIterationHooks({
+    checkDeadline: loopState.deadline?.sample,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },
@@ -473,7 +473,6 @@ export const resumePausedToolExecution = async (
     resolution,
     response: pausedIteration.response,
     runId,
-    deadline: loopState.deadline,
     toolResults: finalizedProjection.toolResults,
     turnId: handle.turnId,
   });
@@ -516,8 +515,8 @@ export const resumePausedToolExecution = async (
   }
 
   if (resolution.type !== "continue_iteration") {
-    if (!checkpointedPause) {
-      loopState.deadline?.throwIfExpired();
+    if (!checkpointedPause && loopState.deadline?.resolution !== undefined) {
+      return { resolution };
     }
     await host.resolveCheckpointedPausedRun(runId, handle.turnId, resolution);
 

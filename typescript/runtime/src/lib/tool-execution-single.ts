@@ -227,7 +227,9 @@ const runAroundToolHandlers = async (
   toolStartState: ToolStartState,
   startBarrier: ToolStartBarrier
 ): Promise<RawSingleToolOutcome> => {
-  environment.throwIfExpired?.();
+  if (environment.checkDeadline?.()) {
+    environment.signal?.throwIfAborted();
+  }
   if (index >= handlers.length) {
     const timeoutController = new AbortController();
     const startPromise = emitToolStartIfNeeded(
@@ -356,7 +358,6 @@ const runAroundToolHandlers = async (
       startBarrier
     );
   } catch (error: unknown) {
-    environment.throwIfExpired?.();
     if (error instanceof ToolPauseSignalError) {
       throw new ToolPauseSignalError(error.approval, [
         ...nestedUpdates,
@@ -424,6 +425,9 @@ const stageSingleToolOutcome = async (
     executionClass,
     outcome.updates
   );
+  if (staged === undefined) {
+    return { ignored: true };
+  }
   return {
     result: staged.result,
     resultHash: staged.hash,
@@ -519,6 +523,10 @@ export const executeSingleTool = async (
         startBarrier
       );
 
+      if (environment.checkDeadline?.()) {
+        await settleToolStartIfNeeded(startState, startBarrier);
+        return { ignored: true };
+      }
       return await stageSingleToolOutcome(
         outcome,
         toolCall,
@@ -528,11 +536,9 @@ export const executeSingleTool = async (
         executionClass
       );
     } catch (error: unknown) {
-      try {
-        environment.throwIfExpired?.();
-      } catch (abort: unknown) {
+      if (environment.checkDeadline?.()) {
         await settleToolStartIfNeeded(startState, startBarrier);
-        throw abort;
+        return { ignored: true };
       }
       if (error instanceof ToolBatchStagingError) {
         throw error;
@@ -584,6 +590,9 @@ export const executeSingleTool = async (
     startBarrier,
     executionClass
   );
+  if (staged === undefined) {
+    return { ignored: true };
+  }
 
   return {
     result: staged.result,

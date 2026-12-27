@@ -29,7 +29,6 @@ import type {
 import type { TuvrenMessage } from "@tuvren/core/messages";
 
 import { runWithTimeout } from "./execution-timeouts.js";
-import type { TurnDeadline } from "./runtime-core-bounds.js";
 
 /**
  * A state patch returned by one extension's hook, keyed by extension name.
@@ -58,13 +57,13 @@ interface HookRunResult {
 }
 
 interface HookExecutionOptions {
+  checkDeadline?: () => RuntimeResolution | undefined;
   emit: (event: { data: unknown; name: string }) => void;
   extensions: TuvrenExtension[];
   iterationCount: number;
   manifest: ContextManifest;
   messages: TuvrenMessage[];
   runId: string;
-  deadline?: TurnDeadline;
   turnId: string;
 }
 
@@ -195,12 +194,7 @@ const createInterceptContext = (
   options: HookExecutionOptions,
   timeoutSignal: AbortSignal
 ): InterceptContext => ({
-  emit: createTimedEmit(
-    options.emit,
-    options.deadline
-      ? AbortSignal.any([timeoutSignal, options.deadline.signal])
-      : timeoutSignal
-  ),
+  emit: createTimedEmit(options.emit, timeoutSignal),
   extensionState: cloneRecord(options.manifest.extensions[extension.name]),
   iterationCount: options.iterationCount,
   manifest: cloneValue(options.manifest),
@@ -340,7 +334,6 @@ const runInterceptHooks = async (
       handler = extension?.[hookName];
     }
 
-    options.deadline?.throwIfExpired();
     if (extension === undefined || handler === undefined) {
       return;
     }
@@ -386,14 +379,16 @@ const runInterceptHooks = async (
       );
     }
 
-    await runHookAt(nextIndex + 1);
+    if (!options.checkDeadline?.()) {
+      await runHookAt(nextIndex + 1);
+    }
   };
 
   await runHookAt(0);
 
   return {
     cePlan,
-    resolution,
+    resolution: options.checkDeadline?.() ?? resolution,
     updates,
   };
 };
@@ -406,23 +401,8 @@ const runInterceptHooks = async (
  */
 export const runBeforeTurnHooks = async (
   options: HookExecutionOptions
-): Promise<HookRunResult> => {
-  const signal = options.deadline?.signal;
-  if (!signal) {
-    return await runInterceptHooks(options, "beforeTurn", false);
-  }
-  const expired = Promise.withResolvers<never>();
-  const onExpiry = () => expired.reject(signal.reason);
-  signal.addEventListener("abort", onExpiry, { once: true });
-  try {
-    return await Promise.race([
-      runInterceptHooks(options, "beforeTurn", false),
-      expired.promise,
-    ]);
-  } finally {
-    signal.removeEventListener("abort", onExpiry);
-  }
-};
+): Promise<HookRunResult> =>
+  await runInterceptHooks(options, "beforeTurn", false);
 
 /**
  * Runs `beforeIteration` hooks in registration order. Behaves like
@@ -470,7 +450,6 @@ export const runAfterIterationHooks = async (
       handler = extension?.afterIteration;
     }
 
-    options.deadline?.throwIfExpired();
     if (extension === undefined || handler === undefined) {
       return;
     }
@@ -521,28 +500,15 @@ export const runAfterIterationHooks = async (
       );
     }
 
-    await runHookAt(nextIndex + 1);
+    if (!options.checkDeadline?.()) {
+      await runHookAt(nextIndex + 1);
+    }
   };
 
-  try {
-    await runHookAt(0);
-  } catch (error: unknown) {
-    if (!options.deadline?.signal.aborted) {
-      throw error;
-    }
-    // Return through pause reconciliation: the iteration may already be paused.
-    return {
-      resolution: {
-        error: normalizeError(error),
-        fatality: "hard",
-        type: "fail",
-      },
-      updates: [],
-    };
-  }
+  await runHookAt(0);
 
   return {
-    resolution,
+    resolution: options.checkDeadline?.() ?? resolution,
     updates,
   };
 };

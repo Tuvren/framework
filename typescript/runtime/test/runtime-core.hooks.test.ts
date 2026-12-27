@@ -275,6 +275,9 @@ describe("framework-runtime-core", () => {
       });
       const events = await collectEvents(handle.events());
       expect(calls.slice(-2)).toEqual([scenario, "cleanup"]);
+      expect(
+        events.filter((event) => event.type === "iteration.end")
+      ).toHaveLength(1);
       if (scenario === "runner entry") {
         expect(failedCloses).toBe(2);
       }
@@ -300,6 +303,7 @@ describe("framework-runtime-core", () => {
     "cancel after next",
     "cancel and throw after next",
     "expire after next",
+    "expire after second next",
     "cancel during tool with transient close failure",
     "expire during tool with transient close failure",
     "cancel before retry",
@@ -308,6 +312,7 @@ describe("framework-runtime-core", () => {
     const cancelled = scenario.startsWith("cancel");
     const transient = scenario.endsWith("close failure");
     const observerThrows = scenario === "cancel and throw after next";
+    const expireSecond = scenario === "expire after second next";
     let runnerSignal: AbortSignal | undefined;
     let checkpoints = 0;
     const failedCloses: string[] = [];
@@ -375,7 +380,9 @@ describe("framework-runtime-core", () => {
                     stop();
                   }
                   const result = await next();
-                  stop();
+                  if (!expireSecond || invocations === 2) {
+                    stop();
+                  }
                   if (observerThrows && invocations === 1) {
                     runnerSignal?.throwIfAborted();
                   }
@@ -405,11 +412,16 @@ describe("framework-runtime-core", () => {
       },
     });
     const events = await collectEvents(handle.events());
-    expect(invocations).toBe(cancelled ? 2 : 1);
+    expect(invocations).toBe(cancelled || expireSecond ? 2 : 1);
     expect(events.filter((event) => event.type === "tool.start")).toHaveLength(
       invocations
     );
-    expect(checkpoints).toBe(cancelled && !transient ? 1 : 0);
+    expect(checkpoints).toBe(cancelled && transient ? 0 : 1);
+    if (!cancelled) {
+      expect(
+        events.filter((event) => event.type === "iteration.end")
+      ).toHaveLength(1);
+    }
     expect(
       events.filter(
         (event) => event.type === "error" || event.type === "turn.end"
@@ -455,18 +467,18 @@ describe("framework-runtime-core", () => {
     }
     if (scenario.endsWith("next")) {
       const { messages } = await runtime.readBranchMessages({ branchId });
+      expect(handle.status().manifest?.messageCount).toBe(messages.length);
       const results = messages.filter(
         (message) => "role" in message && message.role === "tool"
       );
+      const committed = cancelled ? invocations : invocations - 1;
       expect(
         events.filter((event) => event.type === "tool.result")
-      ).toHaveLength(cancelled ? 2 : 0);
+      ).toHaveLength(committed);
       expect(results).toMatchObject(
-        cancelled
-          ? ["first", "second"].map((callId) => ({
-              parts: [{ callId, output: "done", type: "tool_result" }],
-            }))
-          : []
+        ["first", "second"].slice(0, committed).map((callId) => ({
+          parts: [{ callId, output: "done", type: "tool_result" }],
+        }))
       );
     }
     expect(cleanups).toBe(cancelled && transient ? 0 : 1);
@@ -480,117 +492,135 @@ describe("framework-runtime-core", () => {
     expect(await next.awaitResult()).toMatchObject({ status: "completed" });
   });
 
-  test("a pending beforeTurn cannot hold the deadline open or publish late", async () => {
-    let clock = 0;
-    const release = Promise.withResolvers<void>();
-    const returned = Promise.withResolvers<void>();
-    const { kernel } = createFakeKernelHarness();
-    const runtime = createTuvrenRuntime({
-      bounds: { maxWallClockMs: 1 },
-      defaultRunnerId: "unused",
-      kernel,
-      now: () => clock,
-      runnerRegistry: createRunnerRegistry([
-        {
-          id: "unused",
-          execute: fromSynchronousVariadicAwaited(() => {
-            throw new Error("unexpected runner");
-          }),
-        },
-      ]),
-    });
-    const { branchId, threadId } = await runtime.createThread({});
-    const custom: string[] = [];
-    const handle = runtime.executeTurn({
-      branchId,
-      config: {
-        name: "primary",
-        extensions: [
-          {
-            name: "pending",
-            async beforeTurn({ emit }) {
-              clock = 1;
-              await release.promise;
-              emit({ name: "late", data: {} });
-              returned.resolve();
-            },
-          },
-        ],
-      },
-      signal: textSignal("probe"),
-      threadId,
-    });
-    const events = collectEvents(handle.events());
-    try {
-      expect(await handle.awaitResult()).toMatchObject({
-        status: "failed",
-        error: { code: "execution_bound_exceeded" },
-      });
-    } finally {
-      release.resolve();
-    }
-    await returned.promise;
-    for (const event of await events) {
-      if (event.type === "custom") {
-        custom.push(event.name);
-      }
-    }
-    expect(custom).toEqual([]);
-  });
-
-  test("a late deadline timer cannot replace a hard failure during status persistence", async () => {
+  test.each([
+    "success before cleanup",
+    "success before cleanup (clock only)",
+    "runner failure before cleanup",
+    "maxIterations during afterTurn",
+    "runner failure during status persistence",
+    "terminal startup during status persistence",
+  ])("late expiry preserves the selected outcome: %s", async (scenario) => {
     const { kernel } = createFakeKernelHarness();
     let clock = 0;
     const timer = spyOn(globalThis, "setTimeout");
     const { beginStep } = kernel.run;
-    let fired = false;
-    kernel.run.beginStep = async (...args) => {
-      if (args[1] === "finalize_turn_status") {
-        clock = 12_345;
+    const { get } = kernel.branch;
+    const maxIterations = scenario.startsWith("maxIterations");
+    const startup = scenario.startsWith("terminal startup");
+    const failure = scenario.startsWith("runner failure");
+    let cleanups = 0;
+    let checkpointed = false;
+    const expire = () => {
+      clock = 12_345;
+      if (!scenario.endsWith("(clock only)")) {
         const scheduled = timer.mock.calls.find((call) => call[1] === 12_345);
         if (scheduled && typeof scheduled[0] === "function") {
           scheduled[0]();
-          fired = true;
+        } else {
+          throw new Error("expected a scheduled deadline");
         }
+      }
+    };
+    kernel.branch.get = async (...args) => {
+      if (checkpointed && scenario.includes("before cleanup") && clock === 0) {
+        expire();
+      }
+      return await get(...args);
+    };
+    kernel.run.beginStep = async (...args) => {
+      if (
+        args[1] === "finalize_turn_status" &&
+        scenario.endsWith("status persistence")
+      ) {
+        expire();
       }
       return await beginStep(...args);
     };
     try {
       const runtime = createTuvrenRuntime({
-        bounds: { maxWallClockMs: 12_345 },
+        bounds: { maxIterations: 1, maxWallClockMs: 12_345 },
         defaultRunnerId: "probe",
         kernel,
         now: () => clock,
         runnerRegistry: createRunnerRegistry([
           {
             id: "probe",
-            execute: fromSynchronousVariadicAwaited(() => ({
-              resolution: {
-                type: "fail" as const,
-                fatality: "hard" as const,
-                error: new Error("runner boom"),
-              },
-            })),
+            execute: fromSynchronousVariadicAwaited(() => {
+              if (failure) {
+                return {
+                  resolution: {
+                    type: "fail" as const,
+                    fatality: "hard" as const,
+                    error: new Error("runner boom"),
+                  },
+                };
+              }
+              return {
+                resolution: maxIterations
+                  ? { type: "continue_iteration" as const }
+                  : { type: "end_turn" as const, reason: "done" },
+              };
+            }),
           },
         ]),
       });
       const { branchId, threadId } = await runtime.createThread({});
       const handle = runtime.executeTurn({
         branchId,
-        config: { name: "primary" },
+        config: {
+          name: "primary",
+          extensions: [
+            {
+              name: "observer",
+              beforeTurn() {
+                return startup
+                  ? { verdict: "endTurn", reason: "done" }
+                  : undefined;
+              },
+              afterIteration() {
+                checkpointed = true;
+              },
+              afterTurn() {
+                cleanups += 1;
+                if (maxIterations) {
+                  expire();
+                }
+              },
+            },
+          ],
+        },
         signal: textSignal("probe"),
         threadId,
       });
       const events = await collectEvents(handle.events());
-      expect(fired).toBe(true);
-      expect(events.slice(-2)).toMatchObject([
-        { type: "error", fatal: true, error: { message: "runner boom" } },
-        { type: "turn.end", status: "failed" },
-      ]);
-      expect(await handle.awaitResult()).toMatchObject({
-        status: "failed",
-        error: { message: "runner boom" },
-      });
+      expect(clock).toBe(12_345);
+      expect(cleanups).toBe(startup ? 0 : 1);
+      const terminal = events.filter(
+        (event) => event.type === "error" || event.type === "turn.end"
+      );
+      if (failure || maxIterations) {
+        const error = failure
+          ? { message: "runner boom" }
+          : {
+              code: "execution_bound_exceeded",
+              details: { bound: "maxIterations" },
+            };
+        expect(terminal).toMatchObject([
+          { type: "error", fatal: true, error },
+          { type: "turn.end", status: "failed" },
+        ]);
+        expect(await handle.awaitResult()).toMatchObject({
+          status: "failed",
+          error,
+        });
+      } else {
+        expect(terminal).toMatchObject([
+          { type: "turn.end", status: "completed" },
+        ]);
+        expect(await handle.awaitResult()).toMatchObject({
+          status: "completed",
+        });
+      }
     } finally {
       timer.mockRestore();
     }

@@ -387,16 +387,17 @@ export const stageAndEmitResult = async (
   startBarrier: ToolStartBarrier,
   executionClass?: ExecutionClass,
   updates: ExtensionStateUpdate[] = []
-): Promise<StagedToolResult> => {
+): Promise<StagedToolResult | undefined> => {
   await startBarrier.waitUntilReady();
-  environment.throwIfExpired?.();
   const sanitized = applySanitizeToolResult(
     environment,
     result,
     executionClass
   );
+  if (environment.checkDeadline?.()) {
+    return undefined;
+  }
   const hash = await environment.stageResult(sanitized, orderIndex, updates);
-  environment.throwIfExpired?.();
   emitToolResultEvent(environment, sanitized);
   return { hash, result: sanitized };
 };
@@ -423,16 +424,18 @@ export const stageAndEmitResults = async (
       return;
     }
     const result = results[index];
-    staged.push(
-      await stageAndEmitResult(
-        environment,
-        result,
-        orderIndex,
-        startBarrier,
-        executionClass,
-        index === 0 ? updates : []
-      )
+    const entry = await stageAndEmitResult(
+      environment,
+      result,
+      orderIndex,
+      startBarrier,
+      executionClass,
+      index === 0 ? updates : []
     );
+    if (entry === undefined) {
+      return;
+    }
+    staged.push(entry);
     await stageResultAtIndex(index + 1);
   };
 

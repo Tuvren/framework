@@ -226,6 +226,8 @@ describe("createTuvren", () => {
     "approval status fault",
     "terminal hook status fault",
     "resumed cancellation with endTurn",
+    "fresh cancellation then expiry with close fault",
+    "resumed cancellation then expiry with close fault",
   ])(
     "reports turn expiry or cancellation and allows same-branch reuse after %s",
     async (scenario) => {
@@ -236,6 +238,8 @@ describe("createTuvren", () => {
       const terminalHook = scenario.startsWith("terminal hook");
       const statusFault = scenario.endsWith("status fault");
       const cancelled = scenario === "resumed cancellation with endTurn";
+      const combined = scenario.endsWith("close fault");
+      const fresh = scenario.startsWith("fresh");
       const runner = makeMinimalRunnerFactory();
       await using instance = await createTuvren(
         baseOptions({
@@ -279,6 +283,7 @@ describe("createTuvren", () => {
       const { beginStep, complete } = kernel.run;
       let statusRun: string | undefined;
       let injected = false;
+      const closes: string[] = [];
       kernel.run.beginStep = async (...args) => {
         if (args[1] === "finalize_turn_status") {
           statusRun = args[0];
@@ -286,6 +291,12 @@ describe("createTuvren", () => {
         return await beginStep(...args);
       };
       kernel.run.complete = async (...args) => {
+        if (combined && clock > 1000 && args[1] === "failed") {
+          closes.push(args[0]);
+          if (closes.length === 1) {
+            throw new Error("failed close rejected once");
+          }
+        }
         if (
           statusFault &&
           !injected &&
@@ -304,7 +315,10 @@ describe("createTuvren", () => {
           extensions: [
             {
               async aroundTool(_context, next) {
-                if (scenario === "approval middleware") {
+                if (combined) {
+                  active.cancel();
+                }
+                if (combined || scenario === "approval middleware") {
                   clock = 1001;
                 }
                 return await next();
@@ -330,7 +344,7 @@ describe("createTuvren", () => {
           tools: [
             {
               ...makeMinimalTool("send"),
-              approval: true,
+              approval: !fresh,
               execute() {
                 toolCalls += 1;
                 if (cancelled) {
@@ -345,10 +359,13 @@ describe("createTuvren", () => {
         threadId,
       });
       let active = handle;
-      if (!terminalHook) {
+      if (!(terminalHook || fresh)) {
         await Array.fromAsync(handle.events());
         expect(handle.status().phase).toBe("paused");
-        clock = cancelled || scenario === "approval middleware" ? 999 : 1001;
+        clock =
+          cancelled || combined || scenario === "approval middleware"
+            ? 999
+            : 1001;
         active = handle.resolveApproval({
           decisions: [{ callId: "call", type: "approve" }],
         });
@@ -358,7 +375,7 @@ describe("createTuvren", () => {
       const results = messages.filter(
         (message) => "role" in message && message.role === "tool"
       );
-      if (cancelled) {
+      if (cancelled || combined) {
         await expect(active.awaitResult()).rejects.toMatchObject({
           code: "execution_cancelled",
         });
@@ -366,10 +383,23 @@ describe("createTuvren", () => {
           status: "failed",
           type: "turn.end",
         });
-        expect(toolCalls).toBe(1);
-        expect(results).toMatchObject([
-          { parts: [{ callId: "call", output: { sent: true } }] },
-        ]);
+        if (combined) {
+          expect(closes).toHaveLength(2);
+          expect(closes[1]).toBe(closes[0]);
+          expect(cleanups).toBe(1);
+          expect(toolCalls).toBe(0);
+          expect(results).toEqual([]);
+          expect(
+            events.filter((event) => event.type === "error")
+          ).toMatchObject([
+            { fatal: true, error: { code: "runtime_execution_cancelled" } },
+          ]);
+        } else {
+          expect(toolCalls).toBe(1);
+          expect(results).toMatchObject([
+            { parts: [{ callId: "call", output: { sent: true } }] },
+          ]);
+        }
       } else {
         const error = {
           code: "execution_bound_exceeded",

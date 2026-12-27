@@ -95,6 +95,7 @@ export interface LoopState {
    * array is reset after each commit.
    */
   carriedStateUpdates: ExtensionStateUpdate[];
+  deadline?: TurnDeadline;
   /** Boundary for tuvren-client execution class dispatch. (KRT-AZ001) */
   clientEndpointBoundary?: ClientEndpointBoundary;
   /** True once the turn has entered at least one loop iteration. */
@@ -103,7 +104,6 @@ export interface LoopState {
   interruptedIterationPlan?: InterruptedIterationRecoveryPlan;
   /** Cached rate limiter for the active agent's server execution class. (AX003) */
   serverExecutionRateLimiter?: ServerRateLimiter;
-  deadline?: TurnDeadline;
 }
 
 /**
@@ -342,6 +342,7 @@ const prepareIterationState = async (
   });
 
   const beforeIteration = await runBeforeIterationHooks({
+    checkDeadline: loopState.deadline?.sample,
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },
@@ -350,7 +351,6 @@ const prepareIterationState = async (
     manifest: headState.manifest,
     messages: recoveredIterationMessages(headState, loopState),
     runId: host.createId(),
-    deadline: loopState.deadline,
     turnId: handle.turnId,
   });
   loopState.carriedStateUpdates.push(...beforeIteration.updates);
@@ -394,7 +394,6 @@ const prepareIterationState = async (
     markRecoveredHistoryCommitted(loopState);
     headState = await host.loadHeadState(handle.request.branchId);
     headState = includeRecoveredIterationHistory(headState, loopState);
-    loopState.deadline?.throwIfExpired();
   }
 
   const policyPlan = loopState.activeConfig.contextPolicy?.evaluate(
@@ -552,6 +551,7 @@ export const runExecutionLoop = async (
     // runner's loop policy. The wall-clock deadline is also enforced by an
     // out-of-band abort timer; this boundary check is the deterministic backstop.
     if (now() >= host.boundsDeadlineMs(handle)) {
+      loopState.deadline?.sample();
       return (
         createCancelledLoopOutcome(handle) ??
         boundsFailLoopOutcome(

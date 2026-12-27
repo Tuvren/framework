@@ -22,7 +22,6 @@ import type {
 import type { PathValue, RunCompletionStatus } from "@tuvren/kernel-protocol";
 
 import { updateContextManifest } from "./context-manifest.js";
-import { isBoundExceededError } from "./runtime-core-bounds.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
 import { resolutionToPhase } from "./runtime-core-response.js";
@@ -122,14 +121,7 @@ export const failActiveRunIfNeeded = async (
     return;
   }
 
-  try {
-    await host.completeTrackedRun(handle, activeRunId, "failed");
-  } catch (error: unknown) {
-    if (!isBoundExceededError(handle.abortSignal.reason)) {
-      throw error;
-    }
-    await host.completeTrackedRun(handle, activeRunId, "failed");
-  }
+  await host.completeTrackedRun(handle, activeRunId, "failed");
 };
 
 /**

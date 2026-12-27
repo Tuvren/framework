@@ -139,6 +139,9 @@ const runSequentialToolBatch = async (
       environment,
       createToolStartBarrier(1)
     );
+    if ("ignored" in outcome) {
+      return;
+    }
     updates.push(...outcome.updates);
 
     if (outcome.approval !== undefined) {
@@ -362,6 +365,9 @@ const runParallelToolBatch = async (
         );
 
   for (const [outcomeIndex, outcome] of executableOutcomes.entries()) {
+    if ("ignored" in outcome) {
+      continue;
+    }
     updates.push(...outcome.updates);
     const resultIndex = executable[outcomeIndex]?.index;
 
@@ -396,17 +402,10 @@ export const runToolBatch = async (
   mode: ToolExecutionMode,
   resolveStep: ToolBatchStepResolver
 ): Promise<ToolBatchOutcome> => {
-  const resolve: ToolBatchStepResolver = (index) => {
-    environment.throwIfExpired?.();
-    return resolveStep(index);
-  };
-  const outcome =
-    mode === "sequential"
-      ? await runSequentialToolBatch(totalCalls, environment, resolve)
-      : await runParallelToolBatch(
-          await resolveToolBatchSteps(totalCalls, resolve),
-          environment
-        );
-  environment.throwIfExpired?.();
-  return outcome;
+  if (mode === "sequential") {
+    return await runSequentialToolBatch(totalCalls, environment, resolveStep);
+  }
+
+  const resolvedSteps = await resolveToolBatchSteps(totalCalls, resolveStep);
+  return await runParallelToolBatch(resolvedSteps, environment);
 };
