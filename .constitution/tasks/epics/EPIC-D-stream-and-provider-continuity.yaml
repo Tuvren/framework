@@ -280,6 +280,7 @@ closeout:
     - "Transcript replay does not compare the output of a .backend command when the provider mode is nondeterministic, so a changed path or schema in that output goes unnoticed. The behavior is older than this epic."
     - "Fixture transcripts with approvals or tools still fail replay on generated callId, runId and resumedFrom values, and orchestration events recorded after their command's output make replay reject the transcript. Both are older than this epic."
     - "For a Google function without arguments, the installed adapter streams empty input and completes with an empty object, so the bridge accepts the call in generate and rejects it in stream. The behavior is older than this epic."
+    - "The installed OpenAI SDK renames a stored client call when a provider-native declaration reuses its name, for example lookup becomes web_search. The behavior is older than this epic; mediated declarations avoid it with a private alias."
     - "A mediated MCP declaration names both the server label and its single allowed tool, so a server whose label differs from the tool name cannot be declared. Explicit capability identity belongs to EPIC-G."
   obligation_resolutions:
     - source: "EPIC-BL#follow-up:1ecf1cf060ce"
