@@ -189,7 +189,7 @@ tickets:
       evidence: "Drain allEvents() on successful and failed orchestration handles, then require the first events() pull to terminate within a bounded observation without replay, additional runner invocations or a changed awaitResult(). A second claim fails with event_stream_already_consumed. After resolveApproval(), the superseded handle rejects events() with invalid_orchestration_handle and retains its paused status. The replacement delivers its own live events and terminates; in a separate run its first late pull after subtree closure also terminates."
     flows: ["flow-runner-handoff-child-orchestration", "flow-tool-approval-pause-resume"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-B008
     title: "Forward descendant events until the entire worker subtree finishes"
     type: Feature

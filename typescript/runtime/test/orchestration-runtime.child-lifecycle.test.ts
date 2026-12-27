@@ -37,6 +37,7 @@ import {
   delay,
   detachTestPromise,
   fromSynchronousVariadicAwaited,
+  settleWithin,
   startEventCapture,
   textSignal,
   toKrakenMessages,
@@ -268,6 +269,58 @@ describe("orchestration-runtime child lifecycle", () => {
     expect(executeCalls).toBe(0);
     expect(await harness.readBranchMessages(thread.branchId)).toEqual([]);
   });
+
+  test.each(["completed", "failed"])(
+    "closes late events() without replay after allEvents() drains a %s turn",
+    async (status) => {
+      let executeCalls = 0;
+      const framework = createTuvrenRuntime({
+        defaultRunnerId: "fake",
+        kernel: createFakeKernelHarness().kernel,
+        runnerRegistry: createRunnerRegistry([
+          createStaticRunner(() => {
+            executeCalls += 1;
+            if (status === "failed") {
+              throw new Error("runner failed");
+            }
+            return {
+              messages: [assistantText("Finished.")],
+              resolution: { reason: "done", type: "end_turn" },
+            };
+          }),
+        ]),
+      });
+      const orchestration = createOrchestrationRuntime({
+        agents: { primary: { name: "primary" } },
+        framework,
+      });
+      const { branchId, threadId } = await framework.createThread({});
+      const handle = orchestration.executeTurn({
+        agent: "primary",
+        branchId,
+        signal: textSignal("Start"),
+        threadId,
+      });
+
+      const events = await collectEvents(handle.allEvents());
+      expect(events.at(-1)).toMatchObject({ status, type: "turn.end" });
+      const result = await handle.awaitResult();
+      expect(result.status).toBe(status);
+      expect(executeCalls).toBe(1);
+
+      const iterator = handle.events()[Symbol.asyncIterator]();
+      expect(await settleWithin(iterator.next(), 100)).toEqual({
+        done: true,
+        value: undefined,
+      });
+      const duplicate = handle.events()[Symbol.asyncIterator]();
+      expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
+        code: "event_stream_already_consumed",
+      });
+      expect(await handle.awaitResult()).toEqual(result);
+      expect(executeCalls).toBe(1);
+    }
+  );
 
   test("awaitResult does not satisfy the parent stream-start precondition for spawn", async () => {
     const harness = createFakeKernelHarness();

@@ -33,8 +33,10 @@ import {
   assistantToolCalls,
   collectEvents,
   delay,
+  settleWithin,
   startEventCapture,
   textSignal,
+  TIMEOUT_TOKEN,
   waitFor,
 } from "./runtime-core-test-helpers.ts";
 
@@ -236,13 +238,15 @@ describe("orchestration-runtime approval", () => {
     expect(resumedHandle).not.toBe(handle);
   });
 
-  test("rejects spawning fresh children while the parent is paused", async () => {
+  test("rejects spawning while paused and closes late events() on the replacement", async () => {
     const harness = createFakeKernelHarness();
+    let executeCalls = 0;
     const framework = createTuvrenRuntime({
       defaultRunnerId: "fake",
       kernel: harness.kernel,
       runnerRegistry: createRunnerRegistry([
         createStaticRunner((context) => {
+          executeCalls += 1;
           const toolMessages = context.messages.filter(
             (message) => message.role === "tool"
           );
@@ -310,13 +314,42 @@ describe("orchestration-runtime approval", () => {
 
     await collectEvents(handle.events());
 
-    expect(handle.status().phase).toBe("paused");
+    const pausedStatus = handle.status();
+    expect(pausedStatus.phase).toBe("paused");
     expect(() =>
       handle.spawn({
         agent: "worker",
         signal: textSignal("background"),
       })
     ).toThrow("spawn() requires a running orchestration handle");
+
+    const resumed = handle.resolveApproval({
+      decisions: [{ callId: "call-hold", type: "approve" }],
+    });
+    expect(() => handle.events()).toThrow(
+      expect.objectContaining({ code: "invalid_orchestration_handle" })
+    );
+    const events = await collectEvents(resumed.allEvents());
+    expect(events.at(-1)).toMatchObject({
+      status: "completed",
+      type: "turn.end",
+    });
+    const result = await resumed.awaitResult();
+    expect(result.status).toBe("completed");
+    expect(executeCalls).toBe(2);
+
+    const iterator = resumed.events()[Symbol.asyncIterator]();
+    expect(await settleWithin(iterator.next(), 100)).toEqual({
+      done: true,
+      value: undefined,
+    });
+    const duplicate = resumed.events()[Symbol.asyncIterator]();
+    expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
+      code: "event_stream_already_consumed",
+    });
+    expect(await resumed.awaitResult()).toEqual(result);
+    expect(executeCalls).toBe(2);
+    expect(handle.status()).toEqual(pausedStatus);
   });
 
   test("resolveApproval returns a fresh child handle and awaitResult resolves through the resumed child", async () => {
@@ -414,6 +447,22 @@ describe("orchestration-runtime approval", () => {
 
     const resumedChildHandle = childHandle.resolveApproval({
       decisions: [{ callId: "call-approve-worker", type: "approve" }],
+    });
+    const resumedEvents = await settleWithin(
+      collectEvents(resumedChildHandle.events()),
+      1000
+    );
+    if (resumedEvents === TIMEOUT_TOKEN) {
+      throw new Error("resumed child events() did not terminate");
+    }
+    expect(
+      resumedEvents.find((event) => event.type === "text.done")
+    ).toMatchObject({
+      text: "Worker resumed with approval.",
+    });
+    expect(resumedEvents.at(-1)).toMatchObject({
+      status: "completed",
+      type: "turn.end",
     });
     expect(childHandle.awaitResult()).rejects.toThrow(
       "awaitResult() requires the current orchestration handle"

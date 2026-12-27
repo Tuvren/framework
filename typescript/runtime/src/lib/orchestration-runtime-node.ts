@@ -299,6 +299,10 @@ export class OrchestrationNode {
       onStart: (queue) => {
         this.selfEventsQueue = queue;
         this.activeEventStreams += 1;
+        if (this.selfResultResolved) {
+          queue.close();
+          return;
+        }
         this.startExecution();
       },
     });
