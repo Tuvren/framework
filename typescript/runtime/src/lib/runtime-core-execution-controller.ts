@@ -70,6 +70,7 @@ import {
   resolveExecutionSchemaIdFacade,
 } from "./runtime-core-facade-ops.js";
 import {
+  FinalizationFailureError,
   finalizePausedCancellation as finalizeRuntimePausedCancellation,
   type RuntimeCoreFinalizationHost,
 } from "./runtime-core-finalization.js";
@@ -99,6 +100,8 @@ import {
 import {
   createFrozenSnapshot,
   detachPromise,
+  isRecord,
+  normalizeError,
   normalizeInputSignal,
 } from "./runtime-core-shared.js";
 import { prepareResumedExecutionStartPrelude as prepareRuntimeResumedExecutionStartPrelude } from "./runtime-core-startup.js";
@@ -191,6 +194,40 @@ export interface RuntimeCoreExecutionController extends RuntimeExecutionHandleRu
   ) => RuntimeExecutionHandle;
 }
 
+const pausedCancellationTools = (
+  hosts: RuntimeCoreFacadeHosts
+): RuntimeCoreFacadeHosts["toolResume"] => ({
+  ...hosts.toolResume,
+  async createTrackedRun(handle, runId, ...args) {
+    try {
+      await hosts.toolResume.createTrackedRun(handle, runId, ...args);
+    } catch (error: unknown) {
+      if (hosts.liveness.getRunLivenessOptions() === undefined) {
+        throw error;
+      }
+      if (isRecord(error) && error.code === "kernel_runtime_run_exists") {
+        throw new FinalizationFailureError(normalizeError(error));
+      }
+      // A lost reply must go through the same fenced cleanup as a failed beginStep.
+      try {
+        await hosts.liveness.getRuntimeKernel().run.recover(runId);
+        handle.setActiveRunId(runId);
+      } catch (lookupError: unknown) {
+        if (
+          !isRecord(lookupError) ||
+          lookupError.code !== "kernel_runtime_missing_run"
+        ) {
+          throw new FinalizationFailureError(
+            normalizeError(lookupError),
+            normalizeError(error)
+          );
+        }
+      }
+      throw error;
+    }
+  },
+});
+
 const createPausedCancellationHost = (
   hosts: RuntimeCoreFacadeHosts,
   handle: RuntimeExecutionHandle
@@ -210,7 +247,7 @@ const createPausedCancellationHost = (
   const status = { ...hosts.status, completeTrackedRun };
   const progress = { ...hosts.turnProgress, completeTrackedRun };
   const resume: RuntimeCoreFacadeHosts["toolResume"] = {
-    ...hosts.toolResume,
+    ...pausedCancellationTools(hosts),
     completeIterationRun: async (...args) =>
       await completeIterationRun(progress, ...args),
   };
@@ -318,7 +355,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
         disarmWallClockBound: this.dependencies.disarmWallClockBound,
         checkpointRecoveredPausedCancellation: async (...args) => {
           await checkpointRecoveredPausedCancellation(
-            this.hosts.toolResume,
+            pausedCancellationTools(this.hosts),
             this.hosts.runner,
             ...args
           );

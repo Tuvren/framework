@@ -287,7 +287,24 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
   };
   const history = async () =>
     (await runtime.readBranchMessages({ branchId })).messages;
-  const takeover = async () => {
+  const readHeads = async (turnId: string) => {
+    const turn = await kernel.turn.get(turnId);
+    const branch = await kernel.branch.get(branchId);
+    const status = async (hash: string | undefined) => {
+      const head = hash && (await kernel.node.get(hash));
+      return (
+        head &&
+        (await readRecoveredRuntimeStatus(kernel, head.turnTreeHash))?.state
+      );
+    };
+    return {
+      turn: await status(turn?.headTurnNodeHash),
+      branch: await status(branch?.headTurnNodeHash),
+      turnHead: turn?.headTurnNodeHash,
+      branchHead: branch?.headTurnNodeHash,
+    };
+  };
+  const recover = async () => {
     await blocked.promise;
     clock += 60_000;
     const [stale] = await kernel.runLiveness.listExpired(clock);
@@ -311,16 +328,22 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
       stale?.turnId
     );
     expect(replacement.status().phase).toBe("completed");
-    const turn = await kernel.turn.get(stale.turnId);
-    const head = turn && (await kernel.node.get(turn.headTurnNodeHash));
-    expect(
-      head && (await readRecoveredRuntimeStatus(kernel, head.turnTreeHash))
-    ).toMatchObject({ state: "completed" });
+    const heads = await readHeads(stale.turnId);
+    expect(heads).toMatchObject({ turn: "completed", branch: "completed" });
     expect(cleanups).toBe(1);
     expect(events.at(-1)).toMatchObject({
       type: "turn.end",
       status: "completed",
     });
+    return { events, heads, turnId: stale.turnId };
+  };
+  const takeover = async (draining: Promise<unknown>) => {
+    const { events, heads, turnId } = await recover().finally(async () => {
+      release.resolve();
+      await draining;
+    });
+    expect(await readHeads(turnId)).toEqual(heads);
+    expect(cleanups).toBe(1);
     return events;
   };
   return {
@@ -331,8 +354,8 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
     interrupt,
     kernel,
     preparations,
+    readHeads,
     takeover,
-    release: release.resolve,
     start: () => runtime.executeTurn(request),
     rewind: () => {
       clock -= 1;
@@ -377,32 +400,27 @@ test.each(["clock rollback", "equal time with opaque task id"])(
       return state;
     };
     const draining = collectEvents(batch.start().events());
-    try {
-      const events = await batch.takeover();
-      expect(recoveredOrder).toEqual([
-        rollback ? "tool_result_0_a" : "a_opaque",
-        "message_1_0",
-      ]);
-      expect(batch.dispatches).toEqual(["a", "b"]);
-      expect(
-        events.flatMap((event) =>
-          event.type === "tool.result" ? [event.callId] : []
-        )
-      ).toEqual(["b"]);
-      const results = [
-        ["a", false],
-        ["b", false],
-      ];
-      const history = await batch.history();
-      expect(
-        history.map((message) => ("role" in message ? message.role : "erased"))
-      ).toEqual(["user", "assistant", "tool", "tool", "assistant"]);
-      expect(resultsOf(history)).toEqual(results);
-      expect(batch.inputs.map(resultsOf)).toEqual([[], results]);
-    } finally {
-      batch.release();
-      await draining;
-    }
+    const events = await batch.takeover(draining);
+    expect(recoveredOrder).toEqual([
+      rollback ? "tool_result_0_a" : "a_opaque",
+      "message_1_0",
+    ]);
+    expect(batch.dispatches).toEqual(["a", "b"]);
+    expect(
+      events.flatMap((event) =>
+        event.type === "tool.result" ? [event.callId] : []
+      )
+    ).toEqual(["b"]);
+    const results = [
+      ["a", false],
+      ["b", false],
+    ];
+    const history = await batch.history();
+    expect(
+      history.map((message) => ("role" in message ? message.role : "erased"))
+    ).toEqual(["user", "assistant", "tool", "tool", "assistant"]);
+    expect(resultsOf(history)).toEqual(results);
+    expect(batch.inputs.map(resultsOf)).toEqual([[], results]);
   }
 );
 
@@ -434,6 +452,38 @@ test("paused cancellation has no takeover candidate between Runs or after termin
   expect(batch.dispatches).toEqual([]);
   expect(batch.inputs).toHaveLength(1);
 });
+
+test.each(["before", "after"])(
+  "settles cancellation when creation fails %s committing without takeover",
+  async (timing) => {
+    const batch = await createBatchTakeover("a");
+    const paused = batch.start();
+    const events = await collectEvents(paused.events());
+    const start = events.find((event) => event.type === "turn.start");
+    if (!start) {
+      throw new Error("expected turn.start");
+    }
+    const { runLiveness } = batch.kernel;
+    const { createLeasedRun } = runLiveness;
+    runLiveness.createLeasedRun = async (input) => {
+      runLiveness.createLeasedRun = createLeasedRun;
+      if (timing === "after") {
+        await createLeasedRun(input);
+      }
+      throw new Error("creation failed");
+    };
+    paused.cancel();
+    await expect(paused.awaitResult()).rejects.toMatchObject({
+      code: "execution_cancelled",
+    });
+    expect(await runLiveness.listExpired(61_000)).toEqual([]);
+    expect(await batch.readHeads(start.turnId)).toMatchObject({
+      turn: "failed",
+      branch: "failed",
+    });
+    expect(batch.dispatches).toEqual([]);
+  }
+);
 
 const interruptAfter = (
   batch: Awaited<ReturnType<typeof createBatchTakeover>>,
@@ -504,7 +554,7 @@ test.each([
   expect(batch.preparations).toEqual(["beforeIteration", "contextPolicy"]);
   const explicit = point === "explicit rejection";
   interruptAfter(batch, explicit ? "tool_message_000000_a" : point);
-  let draining: Promise<unknown> | undefined;
+  let draining: Promise<unknown>;
   if (explicit) {
     const resumed = paused.resolveApproval({
       decisions: [{ type: "reject", callId: "a" }],
@@ -512,45 +562,44 @@ test.each([
     draining = collectEvents(resumed.events());
   } else {
     paused.cancel();
+    draining = paused.awaitResult().catch((error: unknown) => error);
   }
-  try {
-    const events = await batch.takeover();
-    expect(batch.dispatches).toEqual(explicit ? ["b"] : []);
-    expect(batch.checks).toEqual(explicit ? ["a", "b"] : ["a"]);
-    expect(batch.inputs).toHaveLength(explicit ? 2 : 1);
-    expect(
-      events.filter(
-        (event) =>
-          event.type === "tool.start" || event.type === "approval.requested"
-      )
-    ).toHaveLength(explicit ? 1 : 0);
-    const history = await batch.history();
-    expect(extractToolMessages(history)[0]?.parts[0]).toMatchObject({
-      callId: "a",
-      isError: true,
-      name: "lookup",
-      type: "tool_result",
-      output: {
-        decisionType: "reject",
-        error: 'Tool "lookup" was rejected during approval.',
-      },
-    });
-    expect(resultsOf(history)).toEqual(
-      explicit
-        ? [
-            ["a", true],
-            ["b", false],
-          ]
-        : [["a", true]]
+  const events = await batch.takeover(draining);
+  if (!explicit) {
+    expect(await draining).toMatchObject({ code: "execution_cancelled" });
+  }
+  expect(batch.dispatches).toEqual(explicit ? ["b"] : []);
+  expect(batch.checks).toEqual(explicit ? ["a", "b"] : ["a"]);
+  expect(batch.inputs).toHaveLength(explicit ? 2 : 1);
+  expect(
+    events.filter(
+      (event) =>
+        event.type === "tool.start" || event.type === "approval.requested"
+    )
+  ).toHaveLength(explicit ? 1 : 0);
+  const history = await batch.history();
+  expect(extractToolMessages(history)[0]?.parts[0]).toMatchObject({
+    callId: "a",
+    isError: true,
+    name: "lookup",
+    type: "tool_result",
+    output: {
+      decisionType: "reject",
+      error: 'Tool "lookup" was rejected during approval.',
+    },
+  });
+  expect(resultsOf(history)).toEqual(
+    explicit
+      ? [
+          ["a", true],
+          ["b", false],
+        ]
+      : [["a", true]]
+  );
+  if (!explicit) {
+    expect(batch.preparations).toEqual([]);
+    expect(events.some((event) => event.type === "iteration.start")).toBe(
+      false
     );
-    if (!explicit) {
-      expect(batch.preparations).toEqual([]);
-      expect(events.some((event) => event.type === "iteration.start")).toBe(
-        false
-      );
-    }
-  } finally {
-    batch.release();
-    await draining;
   }
 });
