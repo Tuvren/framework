@@ -62,12 +62,13 @@ const GENERATED_SCHEMA = /^artifacts\/json-schema\/[\w-]+\.json$/u;
 const OPENAPI = /^artifacts\/openapi\/[\w-]+\.openapi\.json$/u;
 const SEMCONV = /^spec\/telemetry\/semconv\/[\w-]+\.ya?ml$/u;
 const CONFORMANCE_SCHEMA = /^schemas\/[\w-]+\.schema\.json$/u;
-const PLAN = /^plans\/[\w-]+\.json$/u;
+const PLAN = /^plans\/[\w-]+(?:\.[\w-]+)*\.json$/u;
 const CONFORMANCE_DATA =
-  /^(?:fixtures|scenarios)\/(?:[\w-]+\/)*[\w-]+(?:\.bytes)?\.json$/u;
+  /^(?:fixtures|scenarios)\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.json$/u;
+const DATA_NAME = /^[\w-]+(?:\.bytes)?$/u;
 const RESERVED_JSON =
-  /^(?:package(?:-lock)?|tsconfig|jsconfig|project|authority-packet)\.json$/u;
-const PORT_METADATA = /^[\w-]+\.json$/u;
+  /^(?:package(?:-lock)?|[tj]sconfig(?:\.[\w-]+)*|project|authority-packet)\.json$/u;
+const PORT_METADATA = /^[\w-]+(?:\.[\w-]+)*\.json$/u;
 const WEAVER_OUTPUT = /^spec\/telemetry\/artifacts\/[\w-]+\.(?:md|json)$/u;
 const PACKET_REFERENCES = [
   "operationCatalog",
@@ -121,11 +122,18 @@ const isSemconv = async (path: string): Promise<boolean> => {
   }
 };
 
-const isConformanceData = (asset: string, value: unknown): boolean =>
-  CONFORMANCE_DATA.test(asset) &&
-  !RESERVED_JSON.test(basename(asset)) &&
-  (Array.isArray(value) ||
-    (isRecord(value) && !adapterManifestValidator(value)));
+const isConformanceData = (asset: string, value: unknown): boolean => {
+  const name = basename(asset, ".json");
+  return (
+    CONFORMANCE_DATA.test(asset) &&
+    !RESERVED_JSON.test(basename(asset)) &&
+    (DATA_NAME.test(name) ||
+      (isRecord(value) &&
+        (name === value.fixtureSetId || name === value.suiteId))) &&
+    (Array.isArray(value) ||
+      (isRecord(value) && !adapterManifestValidator(value)))
+  );
+};
 
 const isConformanceAsset = (
   parts: string[],
@@ -264,7 +272,7 @@ const isNeutralAsset = (
     );
   }
   if (WEAVER_OUTPUT.test(label)) {
-    return declared.has(label);
+    return CONTRACT_SOURCE.test(parts.join("/")) || declared.has(label);
   }
   if (documents.has(`spec/${port}/${parts[0]}/authority-packet.json`)) {
     parts.shift();

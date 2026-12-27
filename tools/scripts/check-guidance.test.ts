@@ -29,8 +29,15 @@ const UNCONDITIONAL = /\b(?:always|unconditional(?:ly)?|every run)\b/iu;
 const CONDITIONAL =
   /\b(?:if|when|unless|conditional(?:ly)?|optional(?:ly)?|only (?:for|on)|affected[- ]only)\b/iu;
 const READ_ONLY = /\bread[- ]only\b/iu;
+const NEGATED_WRITE =
+  /\b(?:never|not|without)\s+(?:(?:re)?writ(?:es?|ing)|modif(?:y|ies|ying)|edit(?:s|ing)?)\b/giu;
 const WRITE =
-  /\b(?:not read[- ]only|(?:re)?writes?|writing|modifies|edits?|in place)\b/iu;
+  /\b(?:not read[- ]only|(?:re)?writ(?:es?|ing)|modif(?:y|ies|ying)|edit(?:s|ing)?|in place)\b/iu;
+
+const describesReadOnly = (claim: string): boolean => {
+  const normalized = claim.replaceAll(NEGATED_WRITE, "read-only");
+  return READ_ONLY.test(normalized) && !WRITE.test(normalized);
+};
 
 const workspaceClaims = (source: string): string[] => {
   const claims: string[] = [];
@@ -98,8 +105,7 @@ const guidanceProblems = (
     if (
       claim === undefined ||
       CONDITIONAL.test(claim) ||
-      (step === FORMAT_CHECK_STEP &&
-        (!READ_ONLY.test(claim) || WRITE.test(claim)))
+      (step === FORMAT_CHECK_STEP && !describesReadOnly(claim))
     ) {
       problems.push(
         `${file}: expected unconditional step: ${step.id} (${step.command.join(" ")})`
@@ -194,13 +200,25 @@ for (const file of ["README.md", "AGENTS.md"]) {
     });
   }
 
+  test(`${file} accepts explicitly negated writes as read-only`, async () => {
+    const plan = await checkPlan([]);
+    for (const wording of [
+      "read-only; never writes files",
+      "without rewriting",
+    ]) {
+      const changed = workspaceClaims(section.replace(READ_ONLY, wording));
+      expect(guidanceProblems(file, changed, plan)).toEqual([]);
+    }
+  });
+
   test(`${file} rejects write mode in either the command or its description`, async () => {
     const plan = await checkPlan([]);
     const format = commandFor(FORMAT_CHECK_STEP);
     for (const change of [
       (item: string) => item.replace(format, "`bun run format`"),
-      (item: string) => item.replace(READ_ONLY, "writes files"),
+      () => `${format} — writes files`,
       (item: string) => `${item} Rewrites unformatted files in place.`,
+      (item: string) => `${item} Never writes logs, but rewrites files.`,
     ]) {
       const changed = claims.map((item) =>
         item.includes(format) ? change(item) : item

@@ -436,6 +436,7 @@ const LITERAL_PROBES = [
     `dispatch('kernel.codec.hash\\x4fpaque');`,
     `const select = (hash: boolean) => hash ? "${OPERATION}" : fallback;`,
     `const other = (hash: boolean) => hash ? fallback : "${OPERATION}";`,
+    `const pick = hash ? /* codec */ "${OPERATION}" : fallback;`,
   ],
 ] as const;
 
@@ -480,7 +481,6 @@ const createGuardrailFixture = (): string => {
     "spec/kernel/cddl/kernel-records.cddl",
     "spec/kernel/bindings/typescript.md",
     "spec/interop/proto/tuvren/kernel/interop/v1/kernel_types.proto",
-    WIRE_FIXTURE,
     EVENT_FIXTURE,
     "go/kernel-conformance-adapter/go.mod",
     "dart/kernel-conformance-adapter/pubspec.yaml",
@@ -505,12 +505,13 @@ const createGuardrailFixture = (): string => {
     });
   }
   for (const [file, routing] of [
-    [PYTHON_ADAPTER, `routes = {'${OPERATION}': handler}`],
-    [GO_ADAPTER, `switch op { case \`${OPERATION}\`: handler() }`],
-    [DART_ADAPTER, `final routes = {r'${OPERATION}': handler};`],
+    [PYTHON_ADAPTER, `routes = { # codec\n '${OPERATION}': handler}`],
+    [GO_ADAPTER, `switch op { case /* codec */ \`${OPERATION}\`: handler() }`],
+    [DART_ADAPTER, `final routes = { // codec\n r'${OPERATION}': handler};`],
+    [SYSCALLS, `match op { /* codec */ "${OPERATION}" => run(), _ => () }`],
     [
       CERTIFICATION_RUNNER,
-      `switch (op) { case '${OPERATION}': break; }\nconst routes = {'${OPERATION}': handler};\nreadOperationScenario(input, '${OPERATION}');\nreadOperationScenario(\n  input,\n  \`${OPERATION}\`,\n);`,
+      `switch (op) { case // codec\n '${OPERATION}': break; }\nconst routes = {other: fn, // group\n /* codec */ '${OPERATION}': handler};\nreadOperationScenario(input, '${OPERATION}');\nreadOperationScenario(\n  input,\n  \`${OPERATION}\`,\n);`,
     ],
   ]) {
     appendFileSync(path.join(root, file), `\n${routing}\n`);
@@ -529,6 +530,9 @@ const createGuardrailFixture = (): string => {
       'import { expect, test } from "bun:test";\ntest("workspace metadata", () => expect(Bun.version).toBeDefined());\n',
     "spec/interop/proto/BUILD.bazel": "proto_library(name = 'kernel')\n",
     "regenerate.ts": `await Bun.write("generator-ran", "yes"); await Bun.write("${METRICS}", "{}");`,
+    "spec/telemetry/artifacts/README.md": "# Generated vocabulary\n",
+    "spec/conformance/streaming/fixtures/tuvren.framework.event-stream-ws.scenarios.json":
+      readRepo(WIRE_FIXTURE),
     [METRICS]: '{"metrics":[{"name":"tuvren.duration"}]}',
     [ADAPTER_FIXTURE]: '{"language":"typescript","command":["example"]}',
   })) {
@@ -549,8 +553,8 @@ const createGuardrailFixture = (): string => {
     const base = `spec/conformance/${port}`;
     const surface = port === "interop" ? `${base}/channel` : base;
     const manifest = port === "interop" ? `${surface}/spec` : surface;
-    const plan = `${surface}/plans/codec.json`;
-    const operationCatalog = `${base}/operations.json`;
+    const plan = `${surface}/plans/tuvren.kernel.codec.json`;
+    const operationCatalog = `${base}/tuvren.kernel.operations.json`;
     const negativeControlManifest = `${base}/negative-controls.json`;
     writeFixture(root, plan, codec);
     writeFixture(root, operationCatalog, catalog);
@@ -688,6 +692,9 @@ describe("read-only authority guardrails", () => {
         "spec/kernel/bindings/client.js.map": "",
         "spec/kernel/bindings/client.pb.cc": "",
         "spec/kernel/other.json": "{}",
+        "spec/conformance/kernel/plans/invalid.plan.json": "{}",
+        "spec/conformance/kernel/bad.plan.json": kernel("plans/kernel-codec"),
+        "spec/telemetry/artifacts/undeclared.md": "# Not a README\n",
         "spec/kernel/unrecognized.output": "",
         "spec/kernel/BUILD.bazel": "",
         [ADAPTER_FIXTURE]: readRepo(

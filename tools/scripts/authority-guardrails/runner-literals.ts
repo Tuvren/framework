@@ -283,15 +283,27 @@ const collectRunnerOperationLiteralFailures = (
   planOperationNames: ReadonlySet<string>
 ): GuardrailFailure[] => {
   const failures: GuardrailFailure[] = [];
+  let commentStart: number | undefined;
+  let commentEnd = 0;
   for (const match of source.matchAll(literalPattern(sourceLabel))) {
+    if (
+      commentStart !== undefined &&
+      source.slice(commentEnd, match.index).trim()
+    ) {
+      commentStart = undefined;
+    }
     if (match.groups?.body === undefined) {
+      commentStart ??= match.index;
+      commentEnd = match.index + match[0].length;
       continue;
     }
+    const contextEnd = commentStart ?? match.index;
+    commentStart = undefined;
     const { body, prefix = "", quote } = match.groups;
     const operationName = operationText(body, prefix, quote, sourceLabel);
     if (
       !planOperationNames.has(operationName) ||
-      isOperationRouting(source, match.index, match.index + match[0].length)
+      isOperationRouting(source, contextEnd, match.index + match[0].length)
     ) {
       continue;
     }
