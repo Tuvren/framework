@@ -28,16 +28,7 @@ const WORKSPACE_CHECKS = [WORKSPACE_LINT_STEP, FORMAT_CHECK_STEP];
 const UNCONDITIONAL = /\b(?:always|unconditional(?:ly)?|every run)\b/iu;
 const CONDITIONAL =
   /\b(?:if|when|unless|conditional(?:ly)?|optional(?:ly)?|only (?:for|on)|affected[- ]only)\b/iu;
-const READ_ONLY = /\bread[- ]only\b/iu;
-const NEGATED_WRITE =
-  /\b(?:never|not|without)\s+(?:(?:re)?writ(?:es?|ing)|modif(?:y|ies|ying)|edit(?:s|ing)?)\b/giu;
-const WRITE =
-  /\b(?:not read[- ]only|(?:re)?writ(?:es?|ing)|modif(?:y|ies|ying)|edit(?:s|ing)?|in place)\b/iu;
-
-const describesReadOnly = (claim: string): boolean => {
-  const normalized = claim.replaceAll(NEGATED_WRITE, "read-only");
-  return READ_ONLY.test(normalized) && !WRITE.test(normalized);
-};
+const READ_ONLY = /\bread-only\b/u;
 
 const workspaceClaims = (source: string): string[] => {
   const claims: string[] = [];
@@ -102,14 +93,12 @@ const guidanceProblems = (
   const problems: string[] = [];
   for (const step of WORKSPACE_CHECKS) {
     const claim = claims.find((item) => item.includes(commandFor(step)));
-    if (
-      claim === undefined ||
-      CONDITIONAL.test(claim) ||
-      (step === FORMAT_CHECK_STEP && !describesReadOnly(claim))
-    ) {
+    if (claim === undefined || CONDITIONAL.test(claim)) {
       problems.push(
         `${file}: expected unconditional step: ${step.id} (${step.command.join(" ")})`
       );
+    } else if (step === FORMAT_CHECK_STEP && !READ_ONLY.test(claim)) {
+      problems.push(`${file}: ${step.id} item must say "read-only"`);
     }
     if (
       !plan.some((actual) => isDeepStrictEqual(actual.command, step.command))
@@ -141,7 +130,7 @@ for (const file of ["README.md", "AGENTS.md"]) {
   const section = `### \`bun run check\` always runs both workspace checks\n\n${list}`;
 
   test(`${file} accepts rewording and ignores earlier mentions outside the list`, async () => {
-    const reworded = `For formatting alone, use \`bun run format:check\`.\n\n${section.replace(READ_ONLY, "**read only**")}`;
+    const reworded = `For formatting alone, use \`bun run format:check\`.\n\n${section.replace(READ_ONLY, "**read-only**")}`;
     expect(
       guidanceProblems(file, workspaceClaims(reworded), await checkPlan([]))
     ).toEqual([]);
@@ -200,32 +189,31 @@ for (const file of ["README.md", "AGENTS.md"]) {
     });
   }
 
-  test(`${file} accepts explicitly negated writes as read-only`, async () => {
-    const plan = await checkPlan([]);
-    for (const wording of [
-      "read-only; never writes files",
-      "without rewriting",
-    ]) {
-      const changed = workspaceClaims(section.replace(READ_ONLY, wording));
-      expect(guidanceProblems(file, changed, plan)).toEqual([]);
-    }
-  });
-
-  test(`${file} rejects write mode in either the command or its description`, async () => {
+  test(`${file} requires the format:check command and literal read-only term`, async () => {
     const plan = await checkPlan([]);
     const format = commandFor(FORMAT_CHECK_STEP);
-    for (const change of [
-      (item: string) => item.replace(format, "`bun run format`"),
-      () => `${format} — writes files`,
-      (item: string) => `${item} Rewrites unformatted files in place.`,
-      (item: string) => `${item} Never writes logs, but rewrites files.`,
-    ]) {
-      const changed = claims.map((item) =>
-        item.includes(format) ? change(item) : item
+    const writer = workspaceClaims(section.replace(format, "`bun run format`"));
+    expect(guidanceProblems(file, writer, plan)).toEqual([
+      `${file}: expected unconditional step: ${FORMAT_CHECK_STEP.id} (${FORMAT_CHECK_STEP.command.join(" ")})`,
+    ]);
+
+    const withDescription = (description: string) =>
+      claims.map((item) =>
+        item.includes(format) ? `${format} — ${description}` : item
       );
-      expect(guidanceProblems(file, changed, plan)).toEqual([
-        `${file}: expected unconditional step: ${FORMAT_CHECK_STEP.id} (${FORMAT_CHECK_STEP.command.join(" ")})`,
-      ]);
+    for (const description of [
+      "apply Oxfmt fixes to files without writing backups",
+      "rewrites unformatted files in place",
+      "read only",
+      "without rewriting",
+    ]) {
+      expect(
+        guidanceProblems(file, withDescription(description), plan)
+      ).toEqual([`${file}: ${FORMAT_CHECK_STEP.id} item must say "read-only"`]);
     }
+    const valid = withDescription(
+      "run Oxfmt in read-only mode; it never writes files in place"
+    );
+    expect(guidanceProblems(file, valid, plan)).toEqual([]);
   });
 }
