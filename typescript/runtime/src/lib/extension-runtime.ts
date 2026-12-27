@@ -444,6 +444,7 @@ export const runAfterIterationHooks = async (
   const updates: ExtensionStateUpdate[] = [];
   let resolution: RuntimeResolution | undefined;
 
+  const expiredAtCheckpoint = options.deadline?.resolution !== undefined;
   const orderedExtensions = extensions.toReversed();
   const runHookAt = async (index: number): Promise<void> => {
     let nextIndex = index;
@@ -507,7 +508,7 @@ export const runAfterIterationHooks = async (
       );
     }
 
-    if (!options.deadline?.sample()) {
+    if (expiredAtCheckpoint || !options.deadline?.sample()) {
       await runHookAt(nextIndex + 1);
     }
   };

@@ -19,8 +19,13 @@ import { setImmediate } from "node:timers/promises";
 
 import { TuvrenRuntimeError } from "@tuvren/core";
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
-import type { AfterIterationContext } from "@tuvren/core/extensions";
+import type {
+  AfterIterationContext,
+  AroundToolHandler,
+  TuvrenExtension,
+} from "@tuvren/core/extensions";
 import type { RuntimeRunner } from "@tuvren/core/runner";
+import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 import { decodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 
 import { createRunnerRegistry, createTuvrenRuntime } from "../src/index.ts";
@@ -62,18 +67,223 @@ const batch = assistantToolCalls([
   { callId: "b", input: {}, name: "work" },
   { callId: "c", input: {}, name: "work" },
 ]);
-const batchRunner = {
+const createBatchRunner = (calls: typeof batch): RuntimeRunner => ({
   id: "batch",
   execute: fromSynchronousVariadicAwaited(({ messages }) =>
     messages.length === 1
       ? {
-          messages: [batch],
+          messages: [calls],
           resolution: { type: "continue_iteration" as const },
           toolExecutionMode: "parallel" as const,
         }
       : { resolution: { type: "end_turn" as const, reason: "done" } }
   ),
-} satisfies RuntimeRunner;
+});
+const batchRunner = createBatchRunner(batch);
+
+const startToolTurn = async (
+  scenario: string,
+  execute: TuvrenToolDefinition["execute"],
+  extensions: TuvrenExtension[] = []
+) => {
+  const { kernel } = createFakeKernelHarness();
+  const runner =
+    scenario === "parallel"
+      ? batchRunner
+      : createBatchRunner(
+          assistantToolCalls([{ callId: "a", input: {}, name: "work" }])
+        );
+  const clock = { now: 0 };
+  const runtime = createTuvrenRuntime({
+    bounds: { maxWallClockMs: limit },
+    defaultRunnerId: runner.id,
+    kernel,
+    now: () => clock.now,
+    runnerRegistry: createRunnerRegistry([runner]),
+  });
+  const { branchId, threadId } = await runtime.createThread({});
+  const resumed = scenario === "resumed";
+  const initial = runtime.executeTurn({
+    branchId,
+    threadId,
+    signal: textSignal("start"),
+    config: {
+      name: "agent",
+      extensions,
+      tools: [
+        {
+          name: "work",
+          description: "work",
+          inputSchema: { type: "object" },
+          approval: resumed,
+          execute,
+        },
+      ],
+    },
+  });
+  if (resumed) {
+    await collectEvents(initial.events());
+    expect(initial.status().phase).toBe("paused");
+  }
+  const handle = resumed
+    ? initial.resolveApproval({ decisions: [{ callId: "a", type: "approve" }] })
+    : initial;
+  const snapshot = async () => ({
+    branch: await kernel.branch.get(branchId),
+    history: await runtime.readBranchMessages({ branchId }),
+  });
+  return { clock, handle, snapshot };
+};
+
+test.each(["fresh", "resumed", "outer timeout", "returned", "threw"])(
+  "aroundTool cannot dispatch through an expired continuation: %s",
+  async (scenario) => {
+    const gate = Promise.withResolvers<void>();
+    let attempt: Promise<unknown> | undefined;
+    const calls: string[] = [];
+    const hold: AroundToolHandler = ({ callId }, next) => {
+      const late = gate.promise.then(() => next());
+      attempt = late.catch((reason: unknown) => reason);
+      if (scenario === "threw") {
+        throw new Error("preflight failed");
+      }
+      if (scenario === "returned") {
+        return { callId, name: "work", type: "tool_result", output: "cached" };
+      }
+      return late;
+    };
+    const { handle, clock, snapshot } = await startToolTurn(
+      scenario,
+      (_input, { callId }) => {
+        calls.push(callId);
+        return "late";
+      },
+      [
+        {
+          name: "outer",
+          timeout: scenario === "outer timeout" ? 10 : undefined,
+          aroundTool: (_context, next) => next(),
+        },
+        {
+          name: "inner",
+          timeout: scenario === "outer timeout" ? undefined : 10,
+          aroundTool: hold,
+        },
+      ]
+    );
+    try {
+      const [events, result] = await beforeRelease(
+        Promise.all([collectEvents(handle.events()), handle.awaitResult()])
+      );
+      expect(result.status).toBe("completed");
+      expect(events.at(-1)).toMatchObject({
+        type: "turn.end",
+        status: "completed",
+      });
+      const before = await snapshot();
+      const parts = extractToolMessages(before.history.messages).flatMap(
+        ({ parts }) => parts
+      );
+      expect(parts).toMatchObject([
+        scenario === "returned"
+          ? { output: "cached" }
+          : {
+              isError: true,
+              output: {
+                error:
+                  scenario === "threw"
+                    ? "preflight failed"
+                    : expect.stringContaining("timed out"),
+              },
+            },
+      ]);
+      clock.now = limit;
+      gate.resolve();
+      if (attempt === undefined) {
+        throw new Error("inner middleware did not enter");
+      }
+      expect(await beforeRelease(attempt)).toBeInstanceOf(Error);
+      expect(calls).toEqual([]);
+      expect(await snapshot()).toEqual(before);
+    } finally {
+      gate.resolve();
+    }
+  }
+);
+
+test.each(["fresh", "resumed", "parallel"])(
+  "synchronous expiry in emit preserves admitted starts: %s",
+  async (scenario) => {
+    const calls: string[] = [];
+    const expected = scenario === "parallel" ? ["a", "b"] : ["a"];
+    const { clock, handle, snapshot } = await startToolTurn(
+      scenario,
+      (_input, { callId, emit }) => {
+        calls.push(callId);
+        if (callId === expected.at(-1)) {
+          clock.now = limit;
+          emit?.({ name: "late", data: callId });
+        }
+        return "abandoned";
+      }
+    );
+    const events = await collectEvents(handle.events());
+    expect(await handle.awaitResult()).toMatchObject({
+      status: "failed",
+      error,
+    });
+    expect(calls).toEqual(expected);
+    expect(
+      events
+        .filter((event) => event.type === "tool.start")
+        .map((event) => event.callId)
+    ).toEqual(expected);
+    expect(
+      events.filter(
+        (event) => event.type === "custom" || event.type === "tool.result"
+      )
+    ).toEqual([]);
+    expect(extractToolMessages((await snapshot()).history.messages)).toEqual(
+      []
+    );
+  }
+);
+
+test.each(["tool", "observer"])(
+  "afterIteration observer order with expiry during %s",
+  async (scenario) => {
+    const gate = Promise.withResolvers<void>();
+    const observers: string[] = [];
+    const { clock, handle } = await startToolTurn(
+      "fresh",
+      () => {
+        if (scenario === "tool") {
+          clock.now = limit;
+        }
+        return "done";
+      },
+      ["first", "second"].map((name) => ({
+        name,
+        async afterIteration() {
+          observers.push(name);
+          clock.now = limit;
+          await gate.promise;
+        },
+      }))
+    );
+    try {
+      expect(await beforeRelease(handle.awaitResult())).toMatchObject({
+        status: "failed",
+        error,
+      });
+      expect(observers).toEqual(
+        scenario === "tool" ? ["second", "first"] : ["second"]
+      );
+    } finally {
+      gate.resolve();
+    }
+  }
+);
 
 test.each(["held", "sanitizing"])(
   "expiry preserves recovered results in call order: %s sibling",

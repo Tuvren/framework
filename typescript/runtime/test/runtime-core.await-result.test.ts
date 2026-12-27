@@ -26,7 +26,9 @@ import { createFakeKernelHarness } from "./fake-kernel.ts";
 import {
   fromSynchronousVariadicAwaited,
   assistantText,
+  assistantToolCalls,
   collectEvents,
+  settleWithin,
   textSignal,
   waitFor,
   waitForAbort,
@@ -184,6 +186,62 @@ describe("framework-runtime-core awaitResult", () => {
       code: "execution_cancelled",
     });
     expect(handle.status().phase).toBe("failed");
+  });
+
+  test("settles paused cancellation when final status staging fails", async () => {
+    const { kernel, readBranchRuns } = createFakeKernelHarness();
+    const runner = {
+      id: "fake",
+      execute: fromSynchronousVariadicAwaited(() => ({
+        messages: [
+          assistantToolCalls([{ callId: "a", input: {}, name: "work" }]),
+        ],
+        resolution: { type: "continue_iteration" as const },
+        toolExecutionMode: "sequential" as const,
+      })),
+    } satisfies RuntimeRunner;
+    const runtime = createTuvrenRuntime({
+      defaultRunnerId: runner.id,
+      kernel,
+      runnerRegistry: createRunnerRegistry([runner]),
+    });
+    const { branchId, threadId } = await runtime.createThread({});
+    const handle = runtime.executeTurn({
+      branchId,
+      threadId,
+      signal: textSignal("pause"),
+      config: {
+        name: "primary",
+        tools: [
+          {
+            name: "work",
+            description: "work",
+            inputSchema: { type: "object" },
+            approval: true,
+            execute: () => "unexpected",
+          },
+        ],
+      },
+    });
+    await collectEvents(handle.events());
+    expect(handle.status().phase).toBe("paused");
+    const { stage } = kernel.staging;
+    kernel.staging.stage = async (...args) => {
+      if (args[2] === "runtime_status_final") {
+        kernel.staging.stage = stage;
+        throw new Error("cannot stage final status");
+      }
+      return await stage(...args);
+    };
+    const result = captureCancellation(handle.awaitResult());
+    handle.cancel();
+    expect(await settleWithin(result, 1000)).toMatchObject({
+      code: "execution_cancelled",
+    });
+    expect(handle.status().phase).toBe("failed");
+    expect(
+      (await readBranchRuns(branchId)).map((run) => run.status)
+    ).not.toContain("running");
   });
 
   test("rejects with execution_cancelled when cancel() is called before awaitResult() starts execution", async () => {

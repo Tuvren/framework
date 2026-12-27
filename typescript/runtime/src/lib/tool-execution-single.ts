@@ -225,7 +225,8 @@ const runAroundToolHandlers = async (
   environment: ToolBatchEnvironment,
   sharedExports: Record<string, Record<string, unknown>>,
   toolStartState: ToolStartState,
-  startBarrier: ToolStartBarrier
+  startBarrier: ToolStartBarrier,
+  parentActive?: () => boolean
 ): Promise<RawSingleToolOutcome> => {
   if (environment.deadline?.sample()) {
     environment.signal?.throwIfAborted();
@@ -307,6 +308,10 @@ const runAroundToolHandlers = async (
   const nestedUpdates: ExtensionStateUpdate[] = [];
   let nestedResult: ToolResultPart | undefined;
   const timeoutController = new AbortController();
+  let finished = false;
+  const active = () =>
+    !(finished || timeoutController.signal.aborted) &&
+    (parentActive?.() ?? true);
   const context = createAroundToolContext(
     toolCall,
     extensionName,
@@ -314,29 +319,42 @@ const runAroundToolHandlers = async (
     sharedExports,
     composeAbortSignals(environment.signal, timeoutController.signal)
   );
+  const next: Parameters<AroundToolHandler>[1] = async (nextContext) => {
+    if (!active()) {
+      throw new Error(
+        `aroundTool handler for extension "${extensionName}" is no longer active`
+      );
+    }
+    const outcome = await runAroundToolHandlers(
+      handlers,
+      index + 1,
+      toExecutableToolCall(toolCall, nextContext),
+      environment,
+      sharedExports,
+      toolStartState,
+      startBarrier,
+      active
+    );
+
+    if (outcome.approval !== undefined) {
+      throw new ToolPauseSignalError(outcome.approval, outcome.updates);
+    }
+
+    nestedUpdates.push(...outcome.updates);
+    nestedResult = outcome.result;
+    return outcome.result;
+  };
 
   try {
     const handlerResult = await runWithTimeout(
-      async () =>
-        await handler.call(receiver, context, async (nextContext) => {
-          const outcome = await runAroundToolHandlers(
-            handlers,
-            index + 1,
-            toExecutableToolCall(toolCall, nextContext),
-            environment,
-            sharedExports,
-            toolStartState,
-            startBarrier
-          );
-
-          if (outcome.approval !== undefined) {
-            throw new ToolPauseSignalError(outcome.approval, outcome.updates);
-          }
-
-          nestedUpdates.push(...outcome.updates);
-          nestedResult = outcome.result;
-          return outcome.result;
-        }),
+      async () => {
+        try {
+          const result = handler.call(receiver, context, next);
+          return result && "then" in result ? await result : result;
+        } finally {
+          finished = true;
+        }
+      },
       timeout,
       () =>
         new Error(

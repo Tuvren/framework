@@ -265,7 +265,14 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
           enteredIterationLoop
         );
       }
-    );
+    ).catch(async (error: unknown) => {
+      try {
+        await handleRuntimeCoreExecutionFailure(this.hosts, handle, error);
+      } finally {
+        stopRuntimeCoreRunLeaseLoop(this.hosts.liveness, handle);
+        handle.finish();
+      }
+    });
     handle.rememberPausedCancellation(cancellationTask);
     detachPromise(cancellationTask);
   }

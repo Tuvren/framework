@@ -41,6 +41,7 @@ import {
   startEventCapture,
   textSignal,
   TIMEOUT_TOKEN,
+  toOptionalRecord,
   waitFor,
 } from "./runtime-core-test-helpers.ts";
 
@@ -373,6 +374,20 @@ const startApprovalTurn = async (
     middle,
     releaseMiddle: middleGate.resolve,
     root,
+    failFinalizedHeadRead() {
+      const { get } = harness.kernel.branch;
+      harness.kernel.branch.get = async (id) => {
+        if (
+          id === branchId &&
+          toOptionalRecord(await harness.readBranchRuntimeStatus(id))?.state ===
+            "completed"
+        ) {
+          harness.kernel.branch.get = get;
+          throw new Error("cannot reload finalized head");
+        }
+        return await get(id);
+      };
+    },
     async cancellationOutcome() {
       if (bound === undefined || branchId === undefined) {
         throw new Error("missing primary binding");
@@ -407,9 +422,14 @@ const capturePausedTurn = async (target: "root" | "child") => {
 };
 
 describe("orchestration-runtime approval generations", () => {
-  test.each(["middle first", "cancellation first"])(
-    "closes both ancestor streams after paused grandchild cancellation: %s",
-    async (order) => {
+  test.each([
+    ["middle first", "completed"],
+    ["cancellation first", "completed"],
+    ["middle first", "failed"],
+    ["cancellation first", "failed"],
+  ] as const)(
+    "closes both ancestor streams after paused grandchild cancellation: %s, finalization %s",
+    async (order, phase) => {
       const turn = await startApprovalTurn("grandchild");
       const { handle, middle, root } = turn;
       if (middle === undefined) {
@@ -438,6 +458,9 @@ describe("orchestration-runtime approval generations", () => {
         expect(middle.status().phase).toBe("completed");
       }
 
+      if (phase === "failed") {
+        turn.failFinalizedHeadRead();
+      }
       handle.cancel();
       if (order === "cancellation first") {
         expect(() => approve(handle)).toThrow(
@@ -445,11 +468,18 @@ describe("orchestration-runtime approval generations", () => {
         );
         handle.cancel();
       }
-      expect(await turn.cancellationOutcome()).toMatchObject({
-        durable: { state: "completed" },
-        result: { status: "completed" },
-      });
-      expect(handle.status().phase).toBe("completed");
+      const outcome = settleWithin(turn.cancellationOutcome(), 1000);
+      if (phase === "failed") {
+        await expect(outcome).rejects.toMatchObject({
+          code: "execution_cancelled",
+        });
+      } else {
+        expect(await outcome).toMatchObject({
+          durable: { state: "completed" },
+          result: { status: "completed" },
+        });
+      }
+      expect(handle.status().phase).toBe(phase);
       if (order === "cancellation first") {
         expect(middle.status().phase).toBe("running");
         turn.releaseMiddle();
@@ -466,7 +496,7 @@ describe("orchestration-runtime approval generations", () => {
       for (const { events, closedAt } of ancestors) {
         expect(await settleWithin(closedAt, 1000)).toEqual([
           "completed",
-          "completed",
+          phase,
         ]);
         expect(
           events.filter((event) => event.source?.agent === "primary")

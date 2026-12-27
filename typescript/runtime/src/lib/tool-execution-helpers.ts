@@ -289,7 +289,7 @@ export const emitToolStartIfNeeded = async (
   toolStartState: ToolStartState,
   startBarrier: ToolStartBarrier
 ): Promise<void> => {
-  if (toolStartState.emitted) {
+  if (toolStartState.emitted || environment.deadline?.resolution) {
     return;
   }
 
@@ -301,16 +301,14 @@ export const emitToolStartIfNeeded = async (
 
   toolStartState.emitted = true;
   toolStartState.settled = true;
-  if (!environment.deadline?.resolution) {
-    environment.publishEvent({
-      attribution: buildToolAttribution(toolCall.tool),
-      callId: toolCall.toolCall.callId,
-      input: toolCall.input,
-      name: toolCall.tool.name,
-      timestamp: environment.now(),
-      type: "tool.start",
-    });
-  }
+  environment.publishEvent({
+    attribution: buildToolAttribution(toolCall.tool),
+    callId: toolCall.toolCall.callId,
+    input: toolCall.input,
+    name: toolCall.tool.name,
+    timestamp: environment.now(),
+    type: "tool.start",
+  });
   startBarrier.markSettled();
   toolStartState.releaseTurn();
 };
