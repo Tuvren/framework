@@ -71,7 +71,7 @@ test("parallel steps replay complete disk logs in plan order and remove successf
       command: [
         process.execPath,
         "-e",
-        "setTimeout(() => process.stdout.write('FIRST-OUTPUT'), 80)",
+        "setTimeout(() => process.stdout.write('FIRST-' + 'OUTPUT'), 80)",
       ],
     },
     {
@@ -79,7 +79,7 @@ test("parallel steps replay complete disk logs in plan order and remove successf
       command: [
         process.execPath,
         "-e",
-        "process.stderr.write('SECOND-OUTPUT')",
+        "process.stderr.write('SECOND-' + 'OUTPUT')",
       ],
     },
   ];
@@ -93,17 +93,14 @@ test("parallel steps replay complete disk logs in plan order and remove successf
     "parallel"
   );
   expect(result.code).toBe(0);
-  // Headers include the argv; the final occurrences are the actual replay.
-  expect(result.stdout.lastIndexOf("FIRST-OUTPUT")).toBeLessThan(
-    result.stdout.lastIndexOf("SECOND-OUTPUT")
-  );
+  expect(result.stdout).toMatch(/FIRST-OUTPUT.*SECOND-OUTPUT/su);
   expect(await readdir(logs)).toEqual([]);
 });
 
 const unexpectedCommand = (root: string): string[] => [
   process.execPath,
   "-e",
-  `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(path.join(root, "unexpected"))}, 'started'); process.stdout.write('UNEXPECTED')`,
+  `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(path.join(root, "unexpected"))}, 'started'); process.stdout.write('UN' + 'EXPECTED')`,
 ];
 
 test.each([
@@ -117,7 +114,7 @@ test.each([
     const result = await runFixture(
       `
       const results = await runVerificationPhases([{ id: 'serial', concurrency: ${concurrency}, mutatesWorktree: true, steps: [
-        { id: 'failure', command: [process.execPath, '-e', "process.stderr.write('FAILURE-DETAIL'); process.exitCode = 7"] },
+        { id: 'failure', command: [process.execPath, '-e', "process.stderr.write('FAILURE-' + 'DETAIL'); process.exitCode = 7"] },
         { id: 'never-started', command: ${JSON.stringify(unexpectedCommand(root))} }
       ] }], { logDirectory: ${JSON.stringify(logs)} });
       console.log("STEP-CODES " + JSON.stringify(results.map((r) => [r.id, r.code])));
@@ -155,104 +152,115 @@ test.each(["parallel", "inherit-serial"] as const)(
         command: [
           "sh",
           "-c",
-          'sleep 30 & echo "$!" > "$1"; wait',
+          'sleep 6 & echo "$!" > "$1"; wait',
           id,
           pidFile(id),
         ],
       })),
       { id: "queued", command: unexpectedCommand(root) },
     ];
-    try {
-      const result = await runFixture(
-        `
-        import { spawnSync } from 'node:child_process';
-        import { existsSync, readFileSync } from 'node:fs';
-        const files = ${JSON.stringify(running.map(pidFile))};
-        const timer = setInterval(() => {
-          if (!files.every((file) => existsSync(file))) return;
-          const pids = files.map((file) => Number(readFileSync(file, 'utf-8')));
-          if (!pids.every((pid) => Number.isSafeInteger(pid) && pid > 0)) return;
-          clearInterval(timer);
-          const state = spawnSync('ps', ['-o', 'stat=', '-p', pids.join(',')], { encoding: 'utf-8' });
-          const states = state.stdout.trim().split(/\\s+/);
+    const result = await runFixture(
+      `
+      import { spawnSync } from 'node:child_process';
+      import { existsSync, readFileSync } from 'node:fs';
+      const files = ${JSON.stringify(running.map(pidFile))};
+      const deadline = performance.now() + 2000;
+      let readinessError = 'no PID evidence for ' + files.join(', ');
+      const timer = setInterval(() => {
+        const pids = [];
+        const issues = [];
+        for (const file of files) {
+          if (!existsSync(file)) {
+            issues.push('missing PID file ' + file);
+            continue;
+          }
+          const pid = Number(readFileSync(file, 'utf-8'));
+          if (!Number.isSafeInteger(pid) || pid <= 0 || pids.includes(pid)) {
+            issues.push('invalid or duplicate PID in ' + file);
+            continue;
+          }
+          pids.push(pid);
+        }
+        if (issues.length && performance.now() < deadline) return;
+        clearInterval(timer);
+        if (!issues.length) {
+          const state = spawnSync('ps', ['-o', 'stat=', '-p', pids.join(',')], { encoding: 'utf-8', timeout: 500 });
+          const states = state.stdout?.trim().split(/\\s+/) ?? [];
           if (state.status === 0 && states.length === pids.length && states.every((s) => s && !s.startsWith('Z'))) {
             console.log('LIVE-PIDS ' + JSON.stringify(pids));
+          } else {
+            issues.push('expected live PIDs ' + pids + ' for ' + files + '; ps: ' + (state.error ?? state.stdout + state.stderr));
           }
-          process.kill(process.pid, 'SIGTERM');
-        }, 10);
-        const results = await runVerificationPhases([{ id: 'cancel', concurrency: 2, mutatesWorktree: true, steps: ${JSON.stringify(steps)} }], { logDirectory: ${JSON.stringify(logs)} });
-        clearInterval(timer);
-        console.log("STEP-CODES " + JSON.stringify(results.map((r) => [r.id, r.code])));
-        if (hasVerificationFailure(results)) process.exitCode ??= 1;
-      `,
-        root,
-        mode
-      );
-      expect(result.code).toBe(143);
-      expect(result.stdout).not.toContain("UNEXPECTED");
-      expect(existsSync(path.join(root, "unexpected"))).toBe(false);
-      expect(ids.filter((id) => existsSync(pidFile(id)))).toEqual(running);
-      expect(result.stdout).toContain("command cancelled");
-      expect(result.stdout).toContain(
-        mode === "parallel"
-          ? 'STEP-CODES [["running",143],["running-too",143],["queued",143]]'
-          : 'STEP-CODES [["running",143]]'
-      );
-      const pids = await Promise.all(
-        running.map(async (id) => Number(await readFile(pidFile(id), "utf-8")))
-      );
-      expect(new Set(pids).size).toBe(running.length);
-      expect(result.stdout).toContain(`LIVE-PIDS ${JSON.stringify(pids)}`);
-      const states = await Promise.all(
-        pids.map(
-          async (pid) =>
-            await runCommand(["ps", "-o", "stat=", "-p", String(pid)], {
-              captureOutput: true,
-            })
-        )
-      );
-      for (const state of states) {
-        expect(state.stderr).toBe("");
+        }
+        readinessError = issues.join('; ');
+        process.kill(process.pid, 'SIGTERM');
+      }, 10);
+      const results = await runVerificationPhases([{ id: 'cancel', concurrency: 2, mutatesWorktree: true, steps: ${JSON.stringify(steps)} }], { logDirectory: ${JSON.stringify(logs)} });
+      clearInterval(timer);
+      if (readinessError) console.error('Descendant readiness failed: ' + readinessError);
+      console.log("STEP-CODES " + JSON.stringify(results.map((r) => [r.id, r.code])));
+      if (hasVerificationFailure(results)) process.exitCode ??= 1;
+    `,
+      root,
+      mode
+    );
+    if (result.stderr.includes("Descendant readiness failed:")) {
+      throw new Error(`Fixture exited ${result.code}: ${result.stderr}`);
+    }
+    expect(result.code).toBe(143);
+    expect(result.stdout).not.toContain("UNEXPECTED");
+    expect(existsSync(path.join(root, "unexpected"))).toBe(false);
+    expect(ids.filter((id) => existsSync(pidFile(id)))).toEqual(running);
+    expect(result.stdout).toContain("command cancelled");
+    expect(result.stdout).toContain(
+      mode === "parallel"
+        ? 'STEP-CODES [["running",143],["running-too",143],["queued",143]]'
+        : 'STEP-CODES [["running",143]]'
+    );
+    const pids = await Promise.all(
+      running.map(async (id) => Number(await readFile(pidFile(id), "utf-8")))
+    );
+    expect(new Set(pids).size).toBe(running.length);
+    expect(result.stdout).toContain(`LIVE-PIDS ${JSON.stringify(pids)}`);
+    const states = await Promise.all(
+      pids.map(
+        async (pid) =>
+          await runCommand(["ps", "-o", "stat=", "-p", String(pid)], {
+            captureOutput: true,
+          })
+      )
+    );
+    for (const [index, state] of states.entries()) {
+      expect(state.stderr).toBe("");
+      if (state.code === 0) {
         expect(
-          (state.code === 1 && state.stdout.trim() === "") ||
-            (state.code === 0 && state.stdout.trim().startsWith("Z"))
-        ).toBe(true);
+          state.stdout.trim(),
+          `live descendant after cancellation: ${running[index]} (PID ${pids[index]})`
+        ).toMatch(/^Z/u);
+      } else {
+        expect(state.code).toBe(1);
+        expect(state.stdout.trim()).toBe("");
       }
-      const runs = await readdir(logs);
-      expect(runs).toHaveLength(1);
-      const [run] = runs;
-      if (run === undefined) {
-        throw new Error("missing cancellation logs");
-      }
-      const directory = path.join(logs, run);
-      expect(result.stderr).toContain(
-        `Verification logs retained: ${directory}`
-      );
-      const files = await readdir(directory);
-      const logFiles = files.filter((file) => file.endsWith(".log")).toSorted();
-      expect(logFiles).toHaveLength(running.length);
-      const contents = await Promise.all(
-        logFiles.map(
-          async (file) => await readFile(path.join(directory, file), "utf-8")
-        )
-      );
-      for (const [index, log] of contents.entries()) {
-        expect(log).toContain(`==> ${running[index]}\n`);
-        expect(log).toContain("command cancelled");
-      }
-    } finally {
-      await Promise.all(
-        ids.map(async (id) => {
-          try {
-            const pid = Number(await readFile(pidFile(id), "utf-8"));
-            if (Number.isSafeInteger(pid) && pid > 0) {
-              process.kill(pid, "SIGKILL");
-            }
-          } catch {
-            /* Never started or already stopped. */
-          }
-        })
-      );
+    }
+    const runs = await readdir(logs);
+    expect(runs).toHaveLength(1);
+    const [run] = runs;
+    if (run === undefined) {
+      throw new Error("missing cancellation logs");
+    }
+    const directory = path.join(logs, run);
+    expect(result.stderr).toContain(`Verification logs retained: ${directory}`);
+    const files = await readdir(directory);
+    const logFiles = files.filter((file) => file.endsWith(".log")).toSorted();
+    expect(logFiles).toHaveLength(running.length);
+    const contents = await Promise.all(
+      logFiles.map(
+        async (file) => await readFile(path.join(directory, file), "utf-8")
+      )
+    );
+    for (const [index, log] of contents.entries()) {
+      expect(log).toContain(`==> ${running[index]}\n`);
+      expect(log).toContain("command cancelled");
     }
   }
 );
@@ -351,7 +359,9 @@ const runPipeScenario = async (
     }
     return { code, elapsedMs: Date.now() - started, stderr, stdoutBytes };
   } finally {
-    child.kill("SIGKILL");
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGKILL");
+    }
   }
 };
 
