@@ -17,7 +17,7 @@
 import { TuvrenLineageError, TuvrenPersistenceError } from "@tuvren/core";
 import type { HashString } from "@tuvren/core";
 import { assertContextManifest } from "@tuvren/core/execution";
-import type { ContextManifest } from "@tuvren/core/execution";
+import type { AgentConfig, ContextManifest } from "@tuvren/core/execution";
 import type { TuvrenMessage } from "@tuvren/core/messages";
 import { decodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
 import type { RuntimeKernel } from "@tuvren/kernel-protocol";
@@ -25,7 +25,7 @@ import type { RuntimeKernel } from "@tuvren/kernel-protocol";
 import { createEmptyContextManifest } from "./context-manifest.js";
 import { decryptStoredMessage } from "./payload-codec-seam.js";
 import type { PayloadCodecBinding } from "./payload-codec-seam.js";
-import type { HeadState } from "./runtime-core-loop.js";
+import type { HeadMetadata, HeadState } from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
 import { decodeKrakenMessageRecord } from "./runtime-core-recovery.js";
 import {
@@ -163,45 +163,14 @@ const readMessages = async (
   return messages;
 };
 
-/**
- * Load the full {@link HeadState} of a branch from the kernel.
- *
- * Resolves the branch's head turn node, reads the ordered `messages` path and
- * the `context.manifest` path from its turn tree, decodes (and decrypts) each
- * message payload, and falls back to an empty manifest when the tree carries
- * none.
- *
- * @throws {TuvrenLineageError} When the branch, its head turn node, a manifest,
- *   or a message record is missing.
- * @throws {TuvrenPersistenceError} With code `kernel_payload_erased` when a
- *   message payload was crypto-shredded and cannot be reconstructed.
- */
-export const loadHeadState = async (
+/** Read the current head without resolving the ordered messages path. */
+export const loadHeadMetadata = async (
   kernel: RuntimeKernel,
-  payloadCodecBinding: PayloadCodecBinding,
   branchId: string
-): Promise<HeadState> => {
-  const branch = await kernel.branch.get(branchId);
-
-  if (branch === null) {
-    throw new TuvrenLineageError(`branch "${branchId}" does not exist`, {
-      code: "missing_branch",
-    });
-  }
-
-  const turnNode = await kernel.node.get(branch.headTurnNodeHash);
-
-  if (turnNode === null) {
-    throw new TuvrenLineageError(
-      `turn node "${branch.headTurnNodeHash}" does not exist`,
-      {
-        code: "missing_turn_node",
-      }
-    );
-  }
-
-  const messageHashes = toOrderedHashArray(
-    await kernel.tree.resolve(turnNode.turnTreeHash, "messages")
+): Promise<HeadMetadata> => {
+  const { branchHeadHash, turnNode } = await readBranchHeadState(
+    kernel,
+    branchId
   );
   const manifestHash = toOptionalHash(
     await kernel.tree.resolve(turnNode.turnTreeHash, "context.manifest")
@@ -213,14 +182,70 @@ export const loadHeadState = async (
   const turnLineage = await readTurnLineageRecord(kernel, turnNode, branchId);
 
   return {
-    branchHeadHash: branch.headTurnNodeHash,
+    branchHeadHash,
     manifest,
-    messageHashes,
-    messages: await readMessages(kernel, payloadCodecBinding, messageHashes),
     turnNode,
     ...(turnLineage === null ? {} : { turnLineage }),
   };
 };
+
+export interface HeadStateHost {
+  loadHeadMetadata: (branchId: string) => Promise<HeadMetadata>;
+  loadHeadState: (branchId: string) => Promise<HeadState>;
+}
+
+export const loadTurnHookContext = async (
+  host: HeadStateHost,
+  branchId: string,
+  extensions: AgentConfig["extensions"],
+  hook: "beforeTurn" | "afterTurn"
+): Promise<Pick<HeadState, "manifest" | "messages">> => {
+  if (extensions?.some((extension) => extension[hook] !== undefined)) {
+    return await host.loadHeadState(branchId);
+  }
+  const { manifest } = await host.loadHeadMetadata(branchId);
+  return { manifest, messages: [] };
+};
+
+/** Hydrate only the immutable tree from which this manifest was read. */
+const hydrateHeadState = async (
+  kernel: RuntimeKernel,
+  payloadCodecBinding: PayloadCodecBinding,
+  head: HeadMetadata
+): Promise<HeadState> => {
+  const messageHashes = toOrderedHashArray(
+    await kernel.tree.resolve(head.turnNode.turnTreeHash, "messages")
+  );
+  return {
+    ...head,
+    messageHashes,
+    messages: await readMessages(kernel, payloadCodecBinding, messageHashes),
+  };
+};
+
+export const loadIterationHead = async (
+  kernel: RuntimeKernel,
+  payloadCodecBinding: PayloadCodecBinding,
+  branchId: string
+) => {
+  const head = await loadHeadMetadata(kernel, branchId);
+  return {
+    hydrate: async () =>
+      await hydrateHeadState(kernel, payloadCodecBinding, head),
+    manifest: head.manifest,
+  };
+};
+
+export const loadHeadState = async (
+  kernel: RuntimeKernel,
+  payloadCodecBinding: PayloadCodecBinding,
+  branchId: string
+): Promise<HeadState> =>
+  await hydrateHeadState(
+    kernel,
+    payloadCodecBinding,
+    await loadHeadMetadata(kernel, branchId)
+  );
 
 /**
  * Read and validate the durable `runtime.status` record from a turn tree.

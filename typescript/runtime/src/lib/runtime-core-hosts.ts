@@ -40,6 +40,7 @@ import type { HelperBundle } from "./runtime-core-context.js";
 import type { RuntimeCoreEventsHost } from "./runtime-core-events.js";
 import type { RuntimeCoreExpiredRecoveryHost } from "./runtime-core-expired-recovery.js";
 import type { RuntimeCoreFinalizationHost } from "./runtime-core-finalization.js";
+import { loadHeadMetadata } from "./runtime-core-head-state.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type {
   ActiveRunLease,
@@ -698,6 +699,8 @@ export const buildRuntimeCoreFinalizationHost = (
   },
   kernelTurnExists: async (turnId) =>
     (await dependencies.kernel.turn.get(turnId)) !== null,
+  loadHeadMetadata: async (branchId) =>
+    await loadHeadMetadata(dependencies.kernel, branchId),
   loadHeadState: async (branchId) => await dependencies.loadHeadState(branchId),
   now: () => dependencies.now(),
   publishCustomEvent: (...args) => {
@@ -764,6 +767,8 @@ export const buildRuntimeCoreStartupHost = (
     emitStateObservability: (...args) => {
       dependencies.emitStateObservability(...args);
     },
+    loadHeadMetadata: async (branchId) =>
+      await loadHeadMetadata(dependencies.kernel, branchId),
     loadHeadState: async (branchId) =>
       await dependencies.loadHeadState(branchId),
     now: () => dependencies.now(),

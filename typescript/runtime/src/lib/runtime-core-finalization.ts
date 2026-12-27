@@ -19,7 +19,11 @@ import type { ApprovalResponse } from "@tuvren/core/tools";
 
 import { runAfterTurnHooks } from "./extension-runtime.js";
 import { isBoundExceededError } from "./runtime-core-bounds.js";
-import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import {
+  loadTurnHookContext,
+  type HeadStateHost,
+} from "./runtime-core-head-state.js";
+import type { LoopState } from "./runtime-core-loop.js";
 import type { LoopOutcome } from "./runtime-core-recovery.js";
 import { resolutionToPhase } from "./runtime-core-response.js";
 import { normalizeError, projectError } from "./runtime-core-shared.js";
@@ -58,7 +62,7 @@ export class FinalizationFailureError extends Error {
  * turn-status persistence, head-state loading, run completion, event
  * publication, and failure-time config resolution.
  */
-export interface RuntimeCoreFinalizationHost {
+export interface RuntimeCoreFinalizationHost extends HeadStateHost {
   createId: () => string;
   defaultRunnerId: () => string;
   finalizeRejectedPausedToolCancellation: (
@@ -73,7 +77,6 @@ export interface RuntimeCoreFinalizationHost {
     loopState: LoopState
   ) => Promise<void>;
   kernelTurnExists: (turnId: string) => Promise<boolean>;
-  loadHeadState: (branchId: string) => Promise<HeadState>;
   now: () => number;
   publishCustomEvent: (
     handle: RuntimeExecutionHandle,
@@ -279,6 +282,15 @@ export const handleExecutionFailure = async (
       finalizationFailure === undefined &&
       (await host.kernelTurnExists(handle.turnId))
     ) {
+      // A failed content read must still block checkpointing an unreadable head.
+      if (
+        "code" in runtimeError &&
+        (runtimeError.code === "missing_message" ||
+          runtimeError.code === "kernel_payload_erased" ||
+          runtimeError.code === "invalid_tuvren_message")
+      ) {
+        await host.loadHeadState(handle.request.branchId);
+      }
       await host.finalizeTurnStatus(
         handle,
         failureResolution,
@@ -344,13 +356,19 @@ export const completeExecution = async (
   enteredIterationLoop: boolean
 ): Promise<void> => {
   if (enteredIterationLoop) {
-    const headState = await host.loadHeadState(handle.request.branchId);
+    const extensions = loopState.activeConfig.extensions ?? [];
+    const headState = await loadTurnHookContext(
+      host,
+      handle.request.branchId,
+      extensions,
+      "afterTurn"
+    );
     const afterTurn = await runAfterTurnHooks({
       deadline: loopState.deadline,
       emit: (event) => {
         host.publishCustomEvent(handle, event, loopState);
       },
-      extensions: loopState.activeConfig.extensions ?? [],
+      extensions,
       iterationCount: handle.status().iterationCount,
       manifest: headState.manifest,
       messages: headState.messages,
@@ -383,7 +401,9 @@ export const completeExecution = async (
     host.publishProjectedError(handle, resolution.error, true, loopState);
   }
 
-  const finalizedHeadState = await host.loadHeadState(handle.request.branchId);
+  const finalizedHeadState = await host.loadHeadMetadata(
+    handle.request.branchId
+  );
 
   handle.replaceStatus({
     activeAgent: loopState.activeConfig.name,

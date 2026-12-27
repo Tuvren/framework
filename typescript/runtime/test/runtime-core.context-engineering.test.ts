@@ -17,6 +17,8 @@
 import { describe, expect, test } from "bun:test";
 
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
+import type { ContextManifest } from "@tuvren/core/execution";
+import type { TuvrenMessage } from "@tuvren/core/messages";
 import type {
   RunnerExecutionResult,
   RuntimeRunner,
@@ -37,6 +39,7 @@ import {
   extractTurnId,
   hasCountData,
   readBranchCheckpointEventTypes,
+  readBranchContextManifest,
   textSignal,
   toKrakenMessages,
   toOptionalRecord,
@@ -107,6 +110,135 @@ const createRunnerRegistry = (
   runners: (RuntimeRunner | RuntimeRunnerFactory)[] = []
 ) => createBaseRunnerRegistry(runners.map(wrapRunnerEntry));
 describe("framework-runtime-core", () => {
+  test("hook rewrite precedes policy and each consumer sees the newly committed context", async () => {
+    const harness = createFakeKernelHarness();
+    const order: string[] = [];
+    const snapshots: (readonly TuvrenMessage[])[] = [];
+    const decisions: ContextManifest[] = [];
+    const runner = {
+      execute: fromSynchronousVariadicAwaited((context) => {
+        order.push("runner");
+        snapshots.push(context.messages);
+        return {
+          messages: [assistantText("answer")],
+          resolution: { reason: "done", type: "end_turn" },
+        };
+      }),
+      id: "fake",
+    } satisfies RuntimeRunner;
+    const runtime = createTuvrenRuntime({
+      defaultRunnerId: runner.id,
+      kernel: harness.kernel,
+      runnerRegistry: createRunnerRegistry([runner]),
+    });
+    const { branchId, threadId } = await runtime.createThread({});
+    const handle = runtime.executeTurn({
+      branchId,
+      threadId,
+      signal: textSignal("input"),
+      config: {
+        name: "primary",
+        extensions: [
+          {
+            name: "audit",
+            beforeTurn({ messages }) {
+              order.push("beforeTurn");
+              snapshots.push(messages);
+            },
+            beforeIteration({ messages }) {
+              order.push("beforeIteration");
+              snapshots.push(messages);
+              return {
+                state: { rewritten: true },
+                cePlan: {
+                  action: "replace",
+                  execute(context) {
+                    order.push("hook rewrite");
+                    snapshots.push(context.messages);
+                    return [
+                      context.helpers.storeMessage(assistantText("summary")),
+                    ];
+                  },
+                },
+              };
+            },
+            afterIteration({ messages }) {
+              order.push("afterIteration");
+              snapshots.push(messages);
+            },
+            afterTurn({ messages }) {
+              order.push("afterTurn");
+              snapshots.push(messages);
+              return { state: { rewritten: false } };
+            },
+          },
+        ],
+        contextPolicy: {
+          evaluate(manifest) {
+            order.push("policy");
+            decisions.push(manifest);
+            return {
+              action: "append",
+              execute(context) {
+                order.push("policy rewrite");
+                snapshots.push(context.messages);
+                return [
+                  ...context.messageHashes,
+                  context.helpers.storeMessage(assistantText("context")),
+                ];
+              },
+            };
+          },
+        },
+      },
+    });
+    expect(await handle.awaitResult()).toMatchObject({ status: "completed" });
+    const durable = toKrakenMessages(
+      await harness.readBranchMessages(branchId)
+    );
+    const input: TuvrenMessage[] = [
+      { role: "user", parts: textSignal("input").parts },
+    ];
+    const state = { audit: { rewritten: true } };
+    expect(order).toEqual([
+      "beforeTurn",
+      "beforeIteration",
+      "hook rewrite",
+      "policy",
+      "policy rewrite",
+      "runner",
+      "afterIteration",
+      "afterTurn",
+    ]);
+    expect(durable).toEqual([
+      assistantText("summary"),
+      assistantText("context"),
+      assistantText("answer"),
+    ]);
+    expect(decisions).toEqual([
+      createContextManifest(durable.slice(0, 1), state),
+    ]);
+    expect(snapshots).toEqual([
+      input,
+      input,
+      input,
+      durable.slice(0, 1),
+      durable.slice(0, 2),
+      durable,
+      durable,
+    ]);
+    const stored = await readBranchContextManifest(harness.kernel, branchId);
+    expect(stored).toEqual(createContextManifest(durable, state));
+    expect(handle.status()).toMatchObject({
+      manifest: stored,
+      phase: "completed",
+    });
+    expect(await harness.readBranchRuntimeStatus(branchId)).toEqual({
+      state: "completed",
+      activeAgent: "primary",
+    });
+  });
+
   test("emits context-engineering observability before the runner runs with rewritten context", async () => {
     const harness = createFakeKernelHarness();
     const runner = {

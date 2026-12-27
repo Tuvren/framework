@@ -113,6 +113,7 @@ interface StatusHostDependencies {
     iterationCount: number,
     manifest?: ContextManifest
   ) => void;
+  loadHeadMetadata: RuntimeCoreStatusHost["loadHeadMetadata"];
   loadHeadState: (branchId: string) => Promise<HeadState>;
   stageManifest: RuntimeCoreStatusHost["stageManifest"];
   stageRuntimeStatus: RuntimeCoreStatusHost["stageRuntimeStatus"];
@@ -240,6 +241,8 @@ export const buildRuntimeCoreStatusHost = (
   emitStateObservability: (...args) => {
     dependencies.emitStateObservability(...args);
   },
+  loadHeadMetadata: async (branchId) =>
+    await dependencies.loadHeadMetadata(branchId),
   loadHeadState: async (branchId) => await dependencies.loadHeadState(branchId),
   stageManifest: async (...args) => await dependencies.stageManifest(...args),
   stageRuntimeStatus: async (...args) =>

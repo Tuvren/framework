@@ -24,7 +24,11 @@ import type { ToolRegistry } from "@tuvren/core/tools";
 
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import { runBeforeTurnHooks } from "./extension-runtime.js";
-import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import {
+  loadTurnHookContext,
+  type HeadStateHost,
+} from "./runtime-core-head-state.js";
+import type { LoopState } from "./runtime-core-loop.js";
 import { createCancelledLoopOutcome } from "./runtime-core-recovery.js";
 import type { ExpiredExecutionRecovery } from "./runtime-core-recovery.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
@@ -39,7 +43,7 @@ import type { ExecutionSessionRequest } from "./runtime-execution-types.js";
  * runtime core facade can supply its own implementations while the startup
  * sequencing stays testable in isolation.
  */
-export interface RuntimeCoreStartupHost {
+export interface RuntimeCoreStartupHost extends HeadStateHost {
   applyTerminalAgentTransitionIfNeeded: (
     handle: RuntimeExecutionHandle,
     schemaId: string,
@@ -92,7 +96,6 @@ export interface RuntimeCoreStartupHost {
     iterationCount: number,
     manifest?: ContextManifest
   ) => void;
-  loadHeadState: (branchId: string) => Promise<HeadState>;
   now: () => number;
   publishCustomEvent: (
     handle: RuntimeExecutionHandle,
@@ -327,7 +330,13 @@ export const prepareFreshExecutionStart = async (
     await incorporateInput(handle, schemaId, loopState);
   }
 
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const extensions = loopState.activeConfig.extensions ?? [];
+  const headState = await loadTurnHookContext(
+    host,
+    handle.request.branchId,
+    extensions,
+    "beforeTurn"
+  );
   const initialIterationCount = recoveredIterationCount ?? 0;
   handle.updateStatus({
     activeAgent: loopState.activeConfig.name,
@@ -345,7 +354,7 @@ export const prepareFreshExecutionStart = async (
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },
-    extensions: loopState.activeConfig.extensions ?? [],
+    extensions,
     iterationCount: initialIterationCount,
     manifest: headState.manifest,
     messages: headState.messages,

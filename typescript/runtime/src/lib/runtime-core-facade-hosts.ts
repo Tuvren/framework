@@ -47,6 +47,7 @@ import {
   encodeKernelRecord,
 } from "./runtime-core-facade-utils.js";
 import type { RuntimeCoreFinalizationHost } from "./runtime-core-finalization.js";
+import { loadHeadMetadata } from "./runtime-core-head-state.js";
 import {
   buildRuntimeCoreRunnerHost,
   buildRuntimeCoreToolResumeHost,
@@ -412,6 +413,8 @@ export const createRuntimeCoreFacadeHosts = (
     emitStateObservability: (...args) => {
       dependencies.emitStateObservability(...args);
     },
+    loadHeadMetadata: async (branchId) =>
+      await loadHeadMetadata(dependencies.kernel, branchId),
     loadHeadState: async (branchId) =>
       await dependencies.loadHeadState(branchId),
     stageManifest: async (...args) => await dependencies.stageManifest(...args),

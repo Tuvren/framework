@@ -58,19 +58,27 @@ import type { ServerRateLimiter } from "./server-rate-limiter.js";
  * that advances the branch head (input incorporation, context engineering,
  * extension-state commits), so the loop always iterates against durable state.
  */
-export interface HeadState {
+export interface HeadMetadata {
   /** Hash of the branch-head turn node this snapshot was resolved from. */
   branchHeadHash: HashString;
   /** Context manifest resolved from the head turn tree. */
   manifest: ContextManifest;
-  /** Ordered hashes of the decoded {@link HeadState.messages}. */
-  messageHashes: HashString[];
-  /** Decoded conversation messages at the branch head, in order. */
-  messages: TuvrenMessage[];
   /** The turn node record at the branch head. */
   turnNode: TurnNode;
   /** Runtime-owned turn metadata stored alongside the active turn id. */
   turnLineage?: TurnLineageRecord;
+}
+
+export interface HeadState extends HeadMetadata {
+  /** Ordered hashes of the decoded {@link HeadState.messages}. */
+  messageHashes: HashString[];
+  /** Decoded conversation messages at the branch head, in order. */
+  messages: TuvrenMessage[];
+}
+
+interface DeferredHeadState {
+  hydrate: () => Promise<HeadState>;
+  manifest: ContextManifest;
 }
 
 /**
@@ -171,7 +179,7 @@ export interface RuntimeCoreLoopHost {
     schemaId: string,
     loopState: LoopState
   ) => Promise<void>;
-  loadHeadState: (branchId: string) => Promise<HeadState>;
+  loadHeadState: (branchId: string) => Promise<HeadState | DeferredHeadState>;
   publishCustomEvent: (
     handle: RuntimeExecutionHandle,
     event: { data: unknown; name: string },
@@ -335,8 +343,21 @@ const prepareIterationState = async (
   loopState: LoopState,
   iterationCount: number
 ): Promise<IterationPreparationResult> => {
-  let headState = await host.loadHeadState(handle.request.branchId);
-  headState = includeRecoveredIterationHistory(headState, loopState);
+  const extensions = loopState.activeConfig.extensions ?? [];
+  const loadHead = async (needsMessages: boolean) => {
+    const head = await host.loadHeadState(handle.request.branchId);
+    if (!needsMessages && loopState.interruptedIterationPlan === undefined) {
+      return head;
+    }
+    return includeRecoveredIterationHistory(
+      "hydrate" in head ? await head.hydrate() : head,
+      loopState
+    );
+  };
+  let headState = await loadHead(
+    loopState.activeConfig.contextPolicy === undefined ||
+      extensions.some((extension) => extension.beforeIteration !== undefined)
+  );
   handle.updateStatus({
     manifest: headState.manifest,
   });
@@ -346,10 +367,13 @@ const prepareIterationState = async (
     emit: (event) => {
       host.publishCustomEvent(handle, event, loopState);
     },
-    extensions: loopState.activeConfig.extensions ?? [],
+    extensions,
     iterationCount,
     manifest: headState.manifest,
-    messages: recoveredIterationMessages(headState, loopState),
+    messages:
+      "hydrate" in headState
+        ? []
+        : recoveredIterationMessages(headState, loopState),
     runId: host.createId(),
     turnId: handle.turnId,
   });
@@ -392,8 +416,7 @@ const prepareIterationState = async (
     );
     loopState.carriedStateUpdates = [];
     markRecoveredHistoryCommitted(loopState);
-    headState = await host.loadHeadState(handle.request.branchId);
-    headState = includeRecoveredIterationHistory(headState, loopState);
+    headState = await loadHead(false);
   }
 
   const policyPlan = loopState.activeConfig.contextPolicy?.evaluate(
@@ -412,12 +435,11 @@ const prepareIterationState = async (
     );
     loopState.carriedStateUpdates = [];
     markRecoveredHistoryCommitted(loopState);
-    headState = await host.loadHeadState(handle.request.branchId);
-    headState = includeRecoveredIterationHistory(headState, loopState);
+    headState = await loadHead(true);
   }
 
   return {
-    headState,
+    headState: "hydrate" in headState ? await headState.hydrate() : headState,
   };
 };
 

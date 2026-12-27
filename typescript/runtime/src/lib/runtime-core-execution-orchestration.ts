@@ -54,7 +54,11 @@ import type {
 } from "./runtime-core-iteration.js";
 import { executeIterationPhase as executeRuntimeIterationPhase } from "./runtime-core-iteration.js";
 import { runExecutionLoop as runRuntimeExecutionLoop } from "./runtime-core-loop.js";
-import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import type {
+  HeadState,
+  LoopState,
+  RuntimeCoreLoopHost,
+} from "./runtime-core-loop.js";
 import type {
   DurableRuntimeStatus,
   LoopOutcome,
@@ -135,7 +139,7 @@ interface RuntimeExecutionLoopDependencies {
     schemaId: string,
     loopState: LoopState
   ) => Promise<void>;
-  loadHeadState: (branchId: string) => Promise<HeadState>;
+  loadHeadState: RuntimeCoreLoopHost["loadHeadState"];
   now: () => EpochMs;
   publishCustomEvent: (
     handle: RuntimeExecutionHandle,

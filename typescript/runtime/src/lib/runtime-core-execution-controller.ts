@@ -67,13 +67,13 @@ import {
 import type { RuntimeCoreFacadeHosts } from "./runtime-core-facade-hosts.js";
 import {
   ensureSchemaIdFacade,
-  loadHeadStateFacade,
   resolveExecutionSchemaIdFacade,
 } from "./runtime-core-facade-ops.js";
 import {
   finalizePausedCancellation as finalizeRuntimePausedCancellation,
   type RuntimeCoreFinalizationHost,
 } from "./runtime-core-finalization.js";
+import { loadIterationHead } from "./runtime-core-head-state.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import {
   ensureRuntimeAssistantEvents,
@@ -478,7 +478,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
           await this.incorporateQueuedSteeringIfNeeded(...args);
         },
         loadHeadState: async (branchId) =>
-          await loadHeadStateFacade(
+          await loadIterationHead(
             this.options.kernel,
             this.payloadBinding(),
             branchId

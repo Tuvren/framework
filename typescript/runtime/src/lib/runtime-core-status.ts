@@ -22,7 +22,8 @@ import type {
 import type { PathValue, RunCompletionStatus } from "@tuvren/kernel-protocol";
 
 import { updateContextManifest } from "./context-manifest.js";
-import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import type { HeadStateHost } from "./runtime-core-head-state.js";
+import type { LoopState } from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
 import { resolutionToPhase } from "./runtime-core-response.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
@@ -35,7 +36,7 @@ import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
  * {@link failActiveRunIfNeeded}, {@link finalizeTurnStatus}, and
  * {@link checkpointResumeRunningStatus}.
  */
-export interface RuntimeCoreStatusHost {
+export interface RuntimeCoreStatusHost extends HeadStateHost {
   advanceTurnAndBranchHead: (
     handle: RuntimeExecutionHandle,
     turnNodeHash: HashString
@@ -77,7 +78,6 @@ export interface RuntimeCoreStatusHost {
     iterationCount: number,
     manifest?: ContextManifest
   ) => void;
-  loadHeadState: (branchId: string) => Promise<HeadState>;
   stageManifest: (
     runId: string,
     manifest: ContextManifest,
@@ -167,7 +167,7 @@ export const finalizeTurnStatus = async (
   loopState: LoopState
 ): Promise<void> => {
   const phase = resolutionToPhase(resolution);
-  const headState = await host.loadHeadState(handle.request.branchId);
+  const headState = await host.loadHeadMetadata(handle.request.branchId);
   const runId = host.createId();
   await host.createTrackedRun(
     handle,
@@ -250,6 +250,7 @@ export const checkpointResumeRunningStatus = async (
     }
   | undefined
 > => {
+  // Validate paused content before committing running status or publishing resume.
   const headState = await host.loadHeadState(handle.request.branchId);
   const nextManifest =
     loopState.carriedStateUpdates.length === 0
