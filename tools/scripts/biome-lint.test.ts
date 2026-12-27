@@ -16,6 +16,13 @@ import {
   type LintGateResult,
 } from "./biome-lint.js";
 import {
+  allowedSurface,
+  prohibitedSurface,
+  surfaceDiagnostics,
+  surfaceEntry,
+  writeSurface,
+} from "./kraken-surface-fixtures.js";
+import {
   FORMER_ROOT_DELETED_COMMAND,
   FORMER_ROOT_DISCOVERY_COMMAND,
   parseGitFileList,
@@ -341,6 +348,49 @@ describe("biome coverage routing", () => {
       rmSync(directory, { force: true, recursive: true });
     }
   });
+
+  for (const { source, prohibited } of [
+    { source: allowedSurface, prohibited: false },
+    { source: prohibitedSurface, prohibited: true },
+  ]) {
+    test(`the actual surface gate ${prohibited ? "rejects wildcards and forbidden names" : "accepts aliases and non-export text"} through lint`, async () => {
+      const directory = mkdtempSync(path.join(TEST_TMP_ROOT, "lint-surface-"));
+      try {
+        writeCoverageLists(directory, { residual: ["packages"] });
+        const controlled = recordingRunCommand([surfaceEntry], []);
+        writeSurface(directory, source);
+        let diagnostics = "";
+        const result = await runLintGate({
+          coverageDir: directory,
+          listProjectFiles: () => [],
+          repoRoot: REPO_ROOT,
+          runCommand: async (command, options) => {
+            if (command[1] !== "tools/scripts/kraken-surface-gate.ts") {
+              return await controlled(command, options);
+            }
+            const gate = await runCommand(
+              [command[0], path.join(REPO_ROOT, command[1])],
+              {
+                cwd: directory,
+                captureOutput: true,
+              }
+            );
+            diagnostics = gate.stderr;
+            return gate;
+          },
+        });
+        expect(result.failed).toBe(prohibited);
+        expect(result.surfaceGateCode, diagnostics).toBe(prohibited ? 1 : 0);
+        if (prohibited) {
+          for (const expected of surfaceDiagnostics) {
+            expect(diagnostics).toContain(expected);
+          }
+        }
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    });
+  }
 
   test("missing coverage fails before any Biome or surface run", async () => {
     const directory = mkdtempSync(

@@ -17,6 +17,7 @@
   "tools/scripts/portability-gate.test.ts",
   "tools/scripts/portability-check.ts",
   "tools/scripts/host-boundary-gate.ts",
+  "tools/scripts/host-boundary-gate.test.ts",
   "tools/scripts/changeset-check.ts",
   "tools/scripts/compatibility-report.ts",
   "tools/scripts/codegen.ts",
@@ -35,6 +36,8 @@
   "tools/scripts/release-check.ts",
   "tools/scripts/api-freeze-gate.ts",
   "tools/scripts/kraken-surface-gate.ts",
+  "tools/scripts/kraken-surface-gate.test.ts",
+  "tools/scripts/kraken-surface-fixtures.ts",
   "tools/scripts/authority-guardrails",
   "tools/scripts/authority-packet"
 ]

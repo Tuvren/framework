@@ -41,7 +41,7 @@
  * Detection: specifiers are extracted from a real TypeScript parse (the compiler
  * AST), not a line/regex heuristic. Only genuine module-specifier positions are
  * inspected — static `import`/`export ... from`, side-effect `import "x"`,
- * `import x = require("x")`, and dynamic `import("x")`/`require("x")` calls —
+ * `import x = require("x")`, import types, and `import("x")`/`require("x")` calls —
  * so a package name that merely appears inside a string literal (e.g. a
  * `runtimeVersion: "@tuvren/runtime@0.0.0"` transcript payload or an
  * `import ... from "@tuvren/runtime"` example rendered as demo text) or inside a
@@ -55,32 +55,47 @@
  * file rather than enforced here.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
   SyntaxKind,
+  isAssertionExpression,
   isCallExpression,
   isExportDeclaration,
   isExternalModuleReference,
   isIdentifier,
   isImportDeclaration,
   isImportEqualsDeclaration,
+  isImportTypeNode,
+  isLiteralTypeNode,
+  isNonNullExpression,
+  isParenthesizedExpression,
+  isParenthesizedTypeNode,
+  isSatisfiesExpression,
   isStringLiteralLikeNode,
 } from "typescript/ast";
-import type { Expression, Node } from "typescript/ast";
-import { API } from "typescript/async";
+import type { Node, StringLiteralLikeNode } from "typescript/ast";
+import { API, ModuleKind, ModuleResolutionKind } from "typescript/async";
+import type { ModuleResolver } from "typescript/async";
 
-interface HostBoundaryViolation {
-  line: number;
-  relativePath: string;
-  specifier: string;
+import { loadNxProjectFiles } from "./lib/nx-projects.js";
+
+interface EngineProject {
+  name: string;
+  packageName: string;
 }
 
 interface FoundSpecifier {
+  column: number;
   line: number;
   specifier: string;
+}
+
+interface HostBoundaryViolation extends FoundSpecifier {
+  owner: EngineProject;
+  relativePath: string;
 }
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -127,23 +142,100 @@ const forEachSequential = async <T>(
   await visitNext();
 };
 
+const unwrap = (node: Node): Node => {
+  if (
+    isParenthesizedExpression(node) ||
+    isAssertionExpression(node) ||
+    isNonNullExpression(node) ||
+    isSatisfiesExpression(node)
+  ) {
+    return unwrap(node.expression);
+  }
+  if (isParenthesizedTypeNode(node)) {
+    return unwrap(node.type);
+  }
+  return isLiteralTypeNode(node) ? node.literal : node;
+};
+
 const staticSpecifier = (
-  node: Expression | undefined
-): { node: Node; text: string } | undefined => {
-  // `isStringLiteralLikeNode` accepts both quoted strings ("x"/'x') and
-  // no-substitution templates (`x`); a TemplateExpression with substitutions is
-  // deliberately excluded because its value is not statically resolvable.
-  if (node !== undefined && isStringLiteralLikeNode(node)) {
-    return { node, text: node.text };
+  node: Node | undefined
+): StringLiteralLikeNode | undefined => {
+  const value = node && unwrap(node);
+  return value && isStringLiteralLikeNode(value) ? value : undefined;
+};
+
+const engineInventory = () => {
+  const byPackage = new Map<string, EngineProject>();
+  const byRoot = new Map<string, EngineProject | undefined>();
+  const directory = path.join(REPO_ROOT, "typescript");
+  for (const project of loadNxProjectFiles(directory)) {
+    const root = path.dirname(path.join(directory, project.path));
+    byRoot.set(root, undefined);
+    const manifestPath = path.join(root, "package.json");
+    if (!existsSync(manifestPath)) {
+      continue;
+    }
+    const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf-8"));
+    if (
+      manifest === null ||
+      typeof manifest !== "object" ||
+      !("name" in manifest) ||
+      typeof manifest.name !== "string" ||
+      !FORBIDDEN_SPECIFIERS.includes(manifest.name)
+    ) {
+      continue;
+    }
+    if (byPackage.has(manifest.name)) {
+      throw new Error(
+        `host import boundary gate: ambiguous project for ${manifest.name}`
+      );
+    }
+    const owner = { name: project.name, packageName: manifest.name };
+    byPackage.set(manifest.name, owner);
+    byRoot.set(root, owner);
+  }
+  for (const name of FORBIDDEN_SPECIFIERS) {
+    if (!byPackage.has(name)) {
+      throw new Error(`host import boundary gate: no project for ${name}`);
+    }
+  }
+  return { byPackage, byRoot };
+};
+
+const forbiddenOwner = async (
+  inventory: ReturnType<typeof engineInventory>,
+  resolver: ModuleResolver,
+  file: string,
+  specifier: string
+): Promise<EngineProject | undefined> => {
+  for (const [name, project] of inventory.byPackage) {
+    if (specifier === name || specifier.startsWith(`${name}/`)) {
+      return project;
+    }
+  }
+  if (!(
+    specifier.startsWith("./") ||
+    specifier.startsWith("../") ||
+    path.isAbsolute(specifier)
+  )) {
+    return undefined;
+  }
+  const directory = path.dirname(file);
+  const { resolvedModule } = await resolver.resolveModuleName(
+    specifier,
+    directory
+  );
+  const target =
+    resolvedModule?.resolvedFileName ?? path.resolve(directory, specifier);
+  let current = existsSync(target) ? realpathSync(target) : target;
+  while (current !== path.dirname(current)) {
+    if (inventory.byRoot.has(current)) {
+      return inventory.byRoot.get(current);
+    }
+    current = path.dirname(current);
   }
   return undefined;
 };
-
-const isForbidden = (specifier: string): boolean =>
-  FORBIDDEN_SPECIFIERS.some(
-    (forbidden) =>
-      specifier === forbidden || specifier.startsWith(`${forbidden}/`)
-  );
 
 const isScannable = (fileName: string): boolean =>
   SCANNABLE_EXTENSIONS.some((extension) => fileName.endsWith(extension));
@@ -151,9 +243,10 @@ const isScannable = (fileName: string): boolean =>
 // Resolve the module specifier a node imports, or `undefined` if the node is
 // not an import position (or its specifier is not statically known — e.g. a
 // `${...}` template, which cannot be a compile-time module specifier).
-const moduleSpecifierOf = (
-  node: Node
-): { node: Node; text: string } | undefined => {
+const moduleSpecifierOf = (node: Node): StringLiteralLikeNode | undefined => {
+  if (isImportTypeNode(node)) {
+    return staticSpecifier(node.argument);
+  }
   // Static `import ... from "x"`, `export ... from "x"`, and side-effect
   // `import "x"`. `export { x }` with no `from` has no moduleSpecifier.
   if (isImportDeclaration(node) || isExportDeclaration(node)) {
@@ -168,7 +261,7 @@ const moduleSpecifierOf = (
   }
   // Dynamic `import("x")` and `require("x")`.
   if (isCallExpression(node)) {
-    const callee = node.expression;
+    const callee = unwrap(node.expression);
     const isImportCall = callee.kind === SyntaxKind.ImportKeyword;
     const isRequireCall = isIdentifier(callee) && callee.text === "require";
     if (isImportCall || isRequireCall) {
@@ -204,7 +297,7 @@ const findScannableFiles = async (directory: string): Promise<string[]> => {
   return paths.toSorted();
 };
 
-const extractForbiddenImports = async (
+const extractImports = async (
   api: API,
   content: string,
   fileName: string
@@ -215,11 +308,15 @@ const extractForbiddenImports = async (
 
   const visit = (node: Node): void => {
     const specifier = moduleSpecifierOf(node);
-    if (specifier !== undefined && isForbidden(specifier.text)) {
-      const { line } = sourceFile.getLineAndCharacterOfPosition(
-        specifier.node.getStart(sourceFile)
+    if (specifier !== undefined) {
+      const { line, character } = sourceFile.getLineAndCharacterOfPosition(
+        specifier.getStart(sourceFile)
       );
-      results.push({ line: line + 1, specifier: specifier.text });
+      results.push({
+        column: character + 1,
+        line: line + 1,
+        specifier: specifier.text,
+      });
     }
     node.forEachChild(visit);
   };
@@ -247,20 +344,30 @@ const main = async (): Promise<void> => {
     return;
   }
 
+  const inventory = engineInventory();
   await using api = new API();
+  await using resolver = await api.createModuleResolver({
+    module: ModuleKind.ESNext,
+    moduleResolution: ModuleResolutionKind.Bundler,
+  });
   const violations: HostBoundaryViolation[] = [];
 
   await forEachSequential(files, async (filePath) => {
     const content = await readFile(filePath, "utf-8");
     const relativePath = path.relative(REPO_ROOT, filePath);
 
-    for (const found of await extractForbiddenImports(api, content, filePath)) {
-      violations.push({
-        line: found.line,
-        relativePath,
-        specifier: found.specifier,
-      });
-    }
+    const imports = await extractImports(api, content, filePath);
+    await forEachSequential(imports, async (found) => {
+      const owner = await forbiddenOwner(
+        inventory,
+        resolver,
+        filePath,
+        found.specifier
+      );
+      if (owner) {
+        violations.push({ ...found, owner, relativePath });
+      }
+    });
   });
 
   if (violations.length > 0) {
@@ -269,7 +376,7 @@ const main = async (): Promise<void> => {
     );
     for (const violation of violations) {
       console.error(
-        `  [host-import-boundary] ${violation.relativePath}:${violation.line} imports forbidden engine specifier "${violation.specifier}"`
+        `  [host-import-boundary] ${violation.relativePath}:${violation.line}:${violation.column} imports forbidden engine specifier "${violation.specifier}" (${violation.owner.packageName}, project ${violation.owner.name}); use @tuvren/sdk or @tuvren/sdk/advanced`
       );
     }
     console.error(

@@ -277,7 +277,7 @@ tickets:
       evidence: "The host-boundary checker rejects a RuntimeCoreOptions type query against @tuvren/runtime and a relative type import resolving to typescript/runtime/src/index.ts, naming the same owner, offending file, line, specifier and approved SDK route. Direct and subpath imports of runtime, kernel-protocol and kernel-runtime still fail across static, dynamic and assignment forms. A similarly named local file, a local declaration, comments, demo text, core, SDK root, the same type through SDK advanced and kernel-grpc-client all pass. The real host scan is nonempty and clean, and the registered fixtures preserve each decision by project identity rather than project count."
     flows: ["flow-reference-host-proves-sdk"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A011
     title: "Check actual public exports for wildcard and internal naming violations"
     type: Chore
@@ -301,7 +301,7 @@ tickets:
       evidence: "The permanent checker and current lint route reject ordinary, type-only, comment-separated and namespace wildcard exports, but accept wildcard text in a comment or string and an explicitly renamed type. A direct Kraken-named declaration and a forbidden later name in a multiple-declarator export fail; a clean alias of the same internal name passes. Each violation identifies the package, entrypoint, line, form or name and an explicit-export alternative. Missing or unsupported declared entrypoints fail discovery, while the real inventory passes. The registered corpus and expected outcomes remain available to the replacement route independently of the temporary runner's suite."
     flows: ["flow-reference-host-proves-sdk"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-A012
     title: "Detect reachable type changes in frozen public SDK signatures"
     type: Chore
