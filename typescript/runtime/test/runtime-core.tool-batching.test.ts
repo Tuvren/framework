@@ -16,25 +16,33 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { IDENTITY_PAYLOAD_CODEC } from "@tuvren/core/lifecycle";
+import type { TuvrenMessage } from "@tuvren/core/messages";
 import type {
   RunnerExecutionResult,
   RuntimeRunner,
   RuntimeRunnerFactory,
 } from "@tuvren/core/runner";
+import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 
 import {
+  createCapabilityPolicyEngine,
   createRunnerRegistry as createBaseRunnerRegistry,
   createTuvrenRuntime,
 } from "../src/index.ts";
 import { createFakeKernelHarness } from "./fake-kernel.ts";
+import { createFakeRunLivenessKernelHarness } from "./fake-run-liveness-kernel.ts";
 import {
   fromSynchronousVariadicAwaited,
   assistantText,
   assistantToolCalls,
   collectEvents,
   delay,
+  extractToolMessages,
   readQueryInput,
   textSignal,
+  toOptionalRecord,
+  waitFor,
 } from "./runtime-core-test-helpers.ts";
 
 const isKrakenRunnerFactory = (
@@ -101,6 +109,32 @@ const wrapRunnerEntry = (
 const createRunnerRegistry = (
   runners: (RuntimeRunner | RuntimeRunnerFactory)[] = []
 ) => createBaseRunnerRegistry(runners.map(wrapRunnerEntry));
+
+const recordingBatchRunner = (
+  assistant: TuvrenMessage,
+  toolExecutionMode: "parallel" | "sequential"
+) => {
+  const inputs: (readonly TuvrenMessage[])[] = [];
+  const runner = {
+    id: "fake",
+    execute: fromSynchronousVariadicAwaited((context) => {
+      inputs.push(context.messages);
+      if (inputs.length === 1) {
+        return {
+          messages: [assistant],
+          resolution: { type: "continue_iteration" },
+          toolExecutionMode,
+        };
+      }
+      return {
+        messages: [assistantText("Batch resolved.")],
+        resolution: { type: "end_turn", reason: "done" },
+      };
+    }),
+  } satisfies RuntimeRunner;
+  return { inputs, runner };
+};
+
 describe("framework-runtime-core", () => {
   test("runs tool batches sequentially when the runner selects sequential mode", async () => {
     const harness = createFakeKernelHarness();
@@ -216,118 +250,336 @@ describe("framework-runtime-core", () => {
     ]);
   });
 
-  test("stops resolving later sequential tool calls after the first approval gate", async () => {
-    const harness = createFakeKernelHarness();
-    const approvalChecks: string[] = [];
-    const runner = {
-      execute: fromSynchronousVariadicAwaited((context) => {
-        const toolMessages = context.messages.filter(
-          (message) => message.role === "tool"
+  test.each([
+    "approve",
+    "reject",
+    "cancel",
+    "parallel",
+    "suffix stage fault",
+  ] as const)(
+    "first approval gate then an automatic sibling: %s",
+    async (scenario) => {
+      const parallel = scenario === "parallel";
+      const harness = createFakeKernelHarness();
+      const approvalChecks: string[] = [];
+      const dispatches: string[] = [];
+      const results = (messages: readonly unknown[]) =>
+        extractToolMessages(messages).flatMap((message) =>
+          message.parts.map((part) => [part.callId, part.isError === true])
         );
+      const { inputs, runner } = recordingBatchRunner(
+        assistantToolCalls([
+          { callId: "call-first", input: {}, name: "first" },
+          { callId: "call-second", input: {}, name: "second" },
+        ]),
+        parallel ? "parallel" : "sequential"
+      );
+      const tool = (name: string): TuvrenToolDefinition => ({
+        name,
+        description: name,
+        idempotent: true,
+        inputSchema: { type: "object" },
+        approval() {
+          approvalChecks.push(name);
+          return name === "first";
+        },
+        execute(_input, { callId }) {
+          dispatches.push(callId);
+          return { ok: true };
+        },
+      });
+      const runtime = createTuvrenRuntime({
+        bounds: { maxToolCalls: 2 },
+        defaultRunnerId: "fake",
+        kernel: harness.kernel,
+        runnerRegistry: createRunnerRegistry([runner]),
+      });
+      const thread = await runtime.createThread({});
+      const handle = runtime.executeTurn({
+        branchId: thread.branchId,
+        config: {
+          name: "primary",
+          tools: [tool("first"), tool("second")],
+        },
+        signal: textSignal("Pause sequentially at the first approval gate"),
+        threadId: thread.threadId,
+      });
 
-        if (toolMessages.length === 0) {
-          return {
-            messages: [
-              assistantToolCalls([
-                {
-                  callId: "call-first",
-                  input: { query: "first" },
-                  name: "first",
-                },
-                {
-                  callId: "call-second",
-                  input: { query: "second" },
-                  name: "second",
-                },
-              ]),
-            ],
-            resolution: {
-              type: "continue_iteration",
-            },
-            toolExecutionMode: "sequential",
-          };
-        }
+      const events = await collectEvents(handle.events());
+      const approvalEvent = events.find(
+        (event) => event.type === "approval.requested"
+      );
 
-        return {
-          messages: [assistantText("This should not be reached.")],
-          resolution: {
-            reason: "done",
-            type: "end_turn",
-          },
+      expect(handle.status().phase).toBe("paused");
+      expect(approvalChecks).toEqual(
+        parallel ? ["first", "second"] : ["first"]
+      );
+      expect(dispatches).toEqual(parallel ? ["call-second"] : []);
+      expect(inputs).toHaveLength(1);
+      expect(
+        approvalEvent?.request.toolCalls.map((toolCall) => toolCall.callId)
+      ).toEqual(["call-first"]);
+      const history = async () =>
+        results(
+          (await runtime.readBranchMessages({ branchId: thread.branchId }))
+            .messages
+        );
+      expect(await history()).toEqual(parallel ? [["call-second", false]] : []);
+      if (scenario === "cancel") {
+        handle.cancel();
+        await waitFor(() => handle.status().phase === "completed");
+        expect(await history()).toEqual([["call-first", true]]);
+        expect(approvalChecks).toEqual(["first"]);
+        expect(dispatches).toEqual([]);
+        expect(inputs).toHaveLength(1);
+        return;
+      }
+
+      if (scenario === "suffix stage fault") {
+        const { stage } = harness.kernel.staging;
+        harness.kernel.staging.stage = async (...args) => {
+          if (args[2].endsWith("_call-second")) {
+            throw new Error("cannot persist the second result");
+          }
+          return await stage(...args);
         };
-      }),
-      id: "fake",
-      resume: fromSynchronousVariadicAwaited(() => {
-        throw new Error("resume was not expected");
-      }),
-    } satisfies RuntimeRunner;
-    const runtime = createTuvrenRuntime({
-      defaultRunnerId: "fake",
-      kernel: harness.kernel,
-      runnerRegistry: createRunnerRegistry([runner]),
-    });
-    const thread = await runtime.createThread({});
-    const handle = runtime.executeTurn({
-      branchId: thread.branchId,
-      config: {
-        name: "primary",
-        tools: [
-          {
-            approval() {
-              approvalChecks.push("first");
-              return true;
-            },
-            description: "Pause first",
-            execute() {
-              return { ok: false };
-            },
-            inputSchema: {
-              properties: {
-                query: { type: "string" },
-              },
-              required: ["query"],
-              type: "object",
-            },
-            name: "first",
+      }
+      const rejected = scenario === "reject";
+      const resumed = handle.resolveApproval({
+        decisions: [
+          { callId: "call-first", type: rejected ? "reject" : "approve" },
+        ],
+      });
+      const resumedEvents = await collectEvents(resumed.events());
+      if (scenario === "suffix stage fault") {
+        expect(resumed.status().phase).toBe("failed");
+        expect(dispatches).toEqual(["call-first", "call-second"]);
+        expect(inputs).toHaveLength(1);
+        return;
+      }
+      expect(resumed.status().phase).toBe("completed");
+      expect(approvalChecks).toEqual(["first", "second"]);
+      const first = rejected
+        ? ["tool.result:call-first"]
+        : ["tool.start:call-first", "tool.result:call-first"];
+      const second = ["tool.start:call-second", "tool.result:call-second"];
+      expect(
+        [...events, ...resumedEvents].flatMap((event) =>
+          event.type === "tool.start" || event.type === "tool.result"
+            ? [`${event.type}:${event.callId}`]
+            : []
+        )
+      ).toEqual(parallel ? [...second, ...first] : [...first, ...second]);
+      const sequential = rejected
+        ? ["call-second"]
+        : ["call-first", "call-second"];
+      expect(dispatches).toEqual(
+        parallel ? ["call-second", "call-first"] : sequential
+      );
+      const ordered = [
+        ["call-first", rejected],
+        ["call-second", false],
+      ];
+      expect(await history()).toEqual(ordered);
+      expect(inputs.map(results)).toEqual([[], ordered]);
+    }
+  );
+
+  test.each(["ordinary", "expired run"])(
+    "sequential prefix, edit, policy gate and tail: %s",
+    async (scenario) => {
+      const liveness = createFakeRunLivenessKernelHarness(
+        createFakeKernelHarness()
+      );
+      const assistant = assistantToolCalls([
+        { callId: "prefix", input: { query: "before" }, name: "lookup" },
+        { callId: "a", input: { query: "original" }, name: "lookup" },
+        { callId: "b", input: { query: "review" }, name: "sensitive" },
+        { callId: "tail", input: { query: "after" }, name: "isolated" },
+      ]);
+      const results = (messages: readonly unknown[]) =>
+        extractToolMessages(messages).flatMap(({ parts }) =>
+          parts.map(({ callId, output }) => [callId, output])
+        );
+      const { inputs, runner } = recordingBatchRunner(assistant, "sequential");
+      const createRuntime = (owner: string, now: number) =>
+        createTuvrenRuntime({
+          bounds: { maxToolCalls: 4 },
+          defaultRunnerId: runner.id,
+          kernel: liveness.kernel,
+          now: () => now,
+          payloadCodec: IDENTITY_PAYLOAD_CODEC,
+          runLiveness: { executionOwnerId: owner, leaseDurationMs: 50_000 },
+          runnerRegistry: createRunnerRegistry([runner]),
+        });
+      const runtime = createRuntime("original", 21);
+      const { branchId, threadId } = await runtime.createThread({});
+      const checks: string[] = [];
+      const dispatches: string[][] = [];
+      const lookup: TuvrenToolDefinition = {
+        name: "lookup",
+        description: "Lookup",
+        inputSchema: { type: "object" },
+        approval(_input, { callId }) {
+          checks.push(callId);
+          return callId === "a";
+        },
+        execute(input, { callId }) {
+          const query = readQueryInput(input);
+          dispatches.push([callId, query]);
+          return query;
+        },
+      };
+      const tools: TuvrenToolDefinition[] = [
+        lookup,
+        { ...lookup, name: "sensitive", riskClass: "high" },
+        {
+          ...lookup,
+          name: "isolated",
+          metadata: { sandbox: { endpointId: "remote" } },
+          execute() {
+            throw new Error("sandbox bypassed");
           },
+        },
+      ];
+      const remote = {
+        execute(input: unknown, context: unknown) {
+          const query = readQueryInput(input);
+          dispatches.push([String(toOptionalRecord(context)?.callId), query]);
+          return query;
+        },
+      };
+      const request = {
+        branchId,
+        threadId,
+        signal: textSignal("Approve sequentially"),
+        config: {
+          name: "primary",
+          tools,
+          sandboxExecutors: new Map([["remote", remote]]),
+          capabilityPolicyEngine: createCapabilityPolicyEngine({
+            requireApprovalForRiskClass: "high",
+          }),
+        },
+      };
+      const history = async () =>
+        results((await runtime.readBranchMessages({ branchId })).messages);
+      const calls = [
+        ["prefix", "before"],
+        ["a", "edited"],
+        ["b", "review"],
+        ["tail", "after"],
+      ];
+      const expected = [
+        calls[0],
+        [
+          "a",
           {
-            approval() {
-              approvalChecks.push("second");
-              return false;
+            approval: {
+              type: "edit",
+              originalInput: { query: "original" },
+              editedInput: { query: "edited" },
             },
-            description: "Should not be inspected yet",
-            execute() {
-              return { ok: true };
-            },
-            inputSchema: {
-              properties: {
-                query: { type: "string" },
-              },
-              required: ["query"],
-              type: "object",
-            },
-            name: "second",
+            result: "edited",
           },
         ],
-      },
-      signal: textSignal("Pause sequentially at the first approval gate"),
-      threadId: thread.threadId,
-    });
+        calls[2],
+        calls[3],
+      ];
+      const paused = runtime.executeTurn(request);
+      const events = await collectEvents(paused.events());
+      expect(
+        paused.status().approval?.toolCalls.map((call) => call.callId)
+      ).toEqual(["a"]);
+      expect(checks).toEqual(["prefix", "a"]);
+      expect(dispatches).toEqual(calls.slice(0, 1));
+      expect(await history()).toEqual(expected.slice(0, 1));
 
-    const events = await collectEvents(handle.events());
-    const approvalEvent = events.find(
-      (
-        event
-      ): event is Extract<
-        (typeof events)[number],
-        { type: "approval.requested" }
-      > => event.type === "approval.requested"
-    );
-
-    expect(handle.status().phase).toBe("paused");
-    expect(approvalChecks).toEqual(["first"]);
-    expect(
-      approvalEvent?.request.toolCalls.map((toolCall) => toolCall.callId)
-    ).toEqual(["call-first"]);
-  });
+      const checkpoint = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const { stage } = liveness.kernel.staging;
+      const recover = scenario === "expired run";
+      if (recover) {
+        liveness.kernel.staging.stage = async (...args) => {
+          if (args[2] === "runtime_status_paused") {
+            liveness.kernel.staging.stage = stage;
+            checkpoint.resolve();
+            await release.promise;
+            throw new Error("stale owner cannot checkpoint the second pause");
+          }
+          return await stage(...args);
+        };
+      }
+      const edited = paused.resolveApproval({
+        decisions: [
+          { callId: "a", type: "edit", editedInput: { query: "edited" } },
+        ],
+      });
+      const editing = collectEvents(edited.events());
+      let second = edited;
+      try {
+        if (recover) {
+          const finishedBeforeCheckpoint = await Promise.race([
+            checkpoint.promise,
+            editing,
+          ]);
+          expect(finishedBeforeCheckpoint === undefined).toBe(true);
+          second = createRuntime("replacement", 60_000).executeTurn(request);
+          const recovered = await collectEvents(second.events());
+          expect(liveness.getPreemptCalls()).toBe(1);
+          release.resolve();
+          events.push(...(await editing), ...recovered);
+        } else {
+          events.push(...(await editing));
+        }
+      } finally {
+        release.resolve();
+      }
+      if (!recover) {
+        expect(
+          second.status().approval?.completedResults.map(({ callId }) => callId)
+        ).toEqual(["prefix", "a"]);
+      }
+      expect(
+        second.status().approval?.toolCalls.map((call) => call.callId)
+      ).toEqual(["b"]);
+      expect(checks).toEqual(["prefix", "a"]);
+      expect(dispatches).toEqual(calls.slice(0, 2));
+      expect(await history()).toEqual(expected.slice(0, 2));
+      expect(inputs).toHaveLength(1);
+      const last = second.resolveApproval({
+        decisions: [{ callId: "b", type: "approve" }],
+      });
+      events.push(...(await collectEvents(last.events())));
+      expect(last.status().phase).toBe("completed");
+      expect(checks).toEqual(["prefix", "a", "tail"]);
+      expect(dispatches).toEqual(calls);
+      const starts = events.filter((event) => event.type === "turn.start");
+      expect(starts).toHaveLength(recover ? 4 : 3);
+      expect(new Set(starts.map((event) => event.turnId)).size).toBe(1);
+      expect(await history()).toEqual(expected);
+      expect(inputs.map(results)).toEqual([[], expected]);
+      expect(
+        events.flatMap((event) => {
+          if (event.type === "approval.requested") {
+            return event.request.toolCalls.map((call) => `gate:${call.callId}`);
+          }
+          return event.type === "tool.start" || event.type === "tool.result"
+            ? [`${event.type}:${event.callId}`]
+            : [];
+        })
+      ).toEqual([
+        "tool.start:prefix",
+        "tool.result:prefix",
+        "gate:a",
+        "tool.start:a",
+        "tool.result:a",
+        "gate:b",
+        "tool.start:b",
+        "tool.result:b",
+        "tool.start:tail",
+        "tool.result:tail",
+      ]);
+    }
+  );
 });

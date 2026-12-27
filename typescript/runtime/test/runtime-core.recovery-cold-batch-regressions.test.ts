@@ -28,6 +28,7 @@ import {
   assistantText,
   assistantToolCalls,
   collectEvents,
+  extractToolMessages,
   fromSynchronousVariadicAwaited,
   textSignal,
   toOptionalRecord,
@@ -740,80 +741,91 @@ test("rebuilds the recovered manifest when one missing call is completed", async
   expect(handle.status().manifest?.toolResults.total).toBe(1);
 });
 
-test("approval resume keeps missing and durable results in original call order", async () => {
-  const assistant = requireAssistantMessage(
-    assistantToolCalls([
-      { callId: "approval-first", input: {}, name: "lookup" },
-      { callId: "durable-second", input: {}, name: "lookup" },
-    ])
-  );
-  const fixture = await prepareExpiredToolBatch(
-    "approval_recovery_order",
-    "Resume in original order",
-    [assistant, toolResultMessage("durable-second", 2)]
-  );
-  const runtime = createTuvrenRuntime({
-    defaultRunnerId: "fake",
-    kernel: fixture.kernel,
-    now: () => 21,
-    payloadCodec: IDENTITY_PAYLOAD_CODEC,
-    runLiveness: {
-      executionOwnerId: "approval-recovery-order",
-      leaseDurationMs: 50_000,
-    },
-    runnerRegistry: createRunnerRegistry([
-      {
-        execute: fromSynchronousVariadicAwaited(() => ({
-          messages: [assistantText("approved recovered result")],
-          resolution: { reason: "done", type: "end_turn" },
-        })),
-        id: "fake",
+test.each(["sequential", "parallel"] as const)(
+  "approval resume keeps missing and durable results in original call order: %s",
+  async (mode) => {
+    const dispatches: string[] = [];
+    const assistant = requireAssistantMessage(
+      assistantToolCalls([
+        { callId: "approval-first", input: {}, name: "lookup" },
+        { callId: "durable-second", input: {}, name: "lookup" },
+        { callId: "missing-third", input: {}, name: "lookup" },
+      ])
+    );
+    const fixture = await prepareExpiredToolBatch(
+      "approval_recovery_order",
+      "Resume in original order",
+      [assistant, toolResultMessage("durable-second", 2)],
+      mode === "sequential" ? mode : undefined
+    );
+    const runtime = createTuvrenRuntime({
+      bounds: { maxToolCalls: 3 },
+      defaultRunnerId: "fake",
+      kernel: fixture.kernel,
+      now: () => 21,
+      payloadCodec: IDENTITY_PAYLOAD_CODEC,
+      runLiveness: {
+        executionOwnerId: "approval-recovery-order",
+        leaseDurationMs: 50_000,
       },
-    ]),
-  });
-  const paused = runtime.executeTurn({
-    branchId: fixture.thread.branchId,
-    config: {
-      name: "primary",
-      tools: [
+      runnerRegistry: createRunnerRegistry([
         {
-          approval: true,
-          description: "lookup",
-          execute() {
-            return { value: 1 };
-          },
-          inputSchema: { type: "object" },
-          name: "lookup",
+          execute: fromSynchronousVariadicAwaited(() => ({
+            messages: [assistantText("approved recovered result")],
+            resolution: { reason: "done", type: "end_turn" },
+          })),
+          id: "fake",
         },
-      ],
-    },
-    signal: textSignal("Resume in original order"),
-    threadId: fixture.thread.threadId,
-  });
-  await collectEvents(paused.events());
-  expect(paused.status().phase).toBe("paused");
-
-  const resumed = paused.resolveApproval({
-    decisions: [{ callId: "approval-first", type: "approve" }],
-  });
-  await collectEvents(resumed.events());
-
-  expect(resumed.status().phase).toBe("completed");
-  const branchMessages = await fixture.harness.readBranchMessages(
-    fixture.thread.branchId
-  );
-  const resultCallIds = branchMessages.flatMap((message) => {
-    const messageRecord = toOptionalRecord(message);
-    if (messageRecord?.role !== "tool" || !Array.isArray(messageRecord.parts)) {
-      return [];
-    }
-    return messageRecord.parts.flatMap((part) => {
-      const partRecord = toOptionalRecord(part);
-      return typeof partRecord?.callId === "string" ? [partRecord.callId] : [];
+      ]),
     });
-  });
-  expect(resultCallIds).toEqual(["approval-first", "durable-second"]);
-});
+    const paused = runtime.executeTurn({
+      branchId: fixture.thread.branchId,
+      config: {
+        name: "primary",
+        tools: [
+          {
+            approval: (_input, { callId }) => callId === "approval-first",
+            description: "lookup",
+            execute(_input, { callId }) {
+              dispatches.push(callId);
+              return { value: callId === "approval-first" ? 1 : 3 };
+            },
+            inputSchema: { type: "object" },
+            name: "lookup",
+          },
+        ],
+      },
+      signal: textSignal("Resume in original order"),
+      threadId: fixture.thread.threadId,
+    });
+    await collectEvents(paused.events());
+    expect(paused.status().phase).toBe("paused");
+    expect(dispatches).toEqual(mode === "sequential" ? [] : ["missing-third"]);
+
+    const resumed = paused.resolveApproval({
+      decisions: [{ callId: "approval-first", type: "approve" }],
+    });
+    await collectEvents(resumed.events());
+
+    expect(resumed.status().phase).toBe("completed");
+    const { messages } = await runtime.readBranchMessages({
+      branchId: fixture.thread.branchId,
+    });
+    const resultCallIds = extractToolMessages(messages).flatMap(({ parts }) =>
+      parts.map(({ callId }) => callId)
+    );
+    expect(dispatches).toEqual(
+      mode === "sequential"
+        ? ["approval-first", "missing-third"]
+        : ["missing-third", "approval-first"]
+    );
+    expect(resultCallIds).toEqual([
+      "approval-first",
+      "durable-second",
+      "missing-third",
+    ]);
+  }
+);
 
 test("recovers aroundTool state before accepting its durable tool result", async () => {
   const harness = createFakeKernelHarness();

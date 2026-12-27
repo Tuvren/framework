@@ -20,7 +20,7 @@ import type {
   ContextManifest,
   RuntimeResolution,
 } from "@tuvren/core/execution";
-import type { TuvrenMessage } from "@tuvren/core/messages";
+import type { ToolCallPart, TuvrenMessage } from "@tuvren/core/messages";
 
 import { buildCapabilityMetadataFromTools } from "./capability-policy-engine.js";
 import {
@@ -38,10 +38,12 @@ import {
   createRejectedApprovalResponse,
   formatToolResultTaskId,
 } from "./runtime-core-response.js";
+import { createSandboxExecutorResolver } from "./runtime-core-runner-support.js";
 import { normalizeError } from "./runtime-core-shared.js";
 import { finalizeToolBatchProjection } from "./runtime-core-tool-batch-finalization.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { PauseContext, ResumeContext } from "./runtime-execution-types.js";
+import { ToolBatchStagingError } from "./tool-execution-errors.js";
 import { resumeToolBatch } from "./tool-execution.js";
 import type {
   ToolBatchEnvironment,
@@ -202,7 +204,7 @@ const createToolBatchEnvironment = (
   handle: RuntimeExecutionHandle,
   loopState: LoopState,
   manifest: ContextManifest,
-  iterationCount: number,
+  pauseContext: PauseContext,
   runId: string
 ): ToolBatchEnvironment => {
   // BB005: include capability policy engine and context so the resume-path
@@ -224,7 +226,7 @@ const createToolBatchEnvironment = (
     capabilityPolicyEngine: policyEngine ?? undefined,
     deadline: loopState.deadline,
     extensions: loopState.activeConfig.extensions ?? [],
-    iterationCount,
+    iterationCount: pauseContext.pausedIteration.iterationCount,
     manifest,
     maxParallelToolCalls: host.resolveActiveMaxParallelToolCalls(loopState),
     now: () => host.now(),
@@ -239,6 +241,9 @@ const createToolBatchEnvironment = (
     reportSoftError: (error) => {
       host.publishProjectedError(handle, error, false, loopState);
     },
+    resolveSandboxExecutor: createSandboxExecutorResolver(
+      loopState.activeConfig.sandboxExecutors
+    ),
     runId,
     sanitizeToolResult: loopState.activeConfig.sanitizeToolResult,
     signal: handle.abortSignal,
@@ -274,12 +279,52 @@ const createToolBatchEnvironment = (
         );
       })();
       resultStagingQueue = stage;
-      return await stage;
+      if (orderIndex < pauseContext.approval.toolCalls.length) {
+        return await stage;
+      }
+      // Fresh siblings must not retry an executed effect on a staging fault.
+      try {
+        return await stage;
+      } catch (error: unknown) {
+        throw new ToolBatchStagingError(error);
+      }
     },
     threadId: handle.request.threadId,
     toolRegistry: loopState.activeToolRegistry,
     turnId: handle.turnId,
   };
+};
+
+const unvisitedSequentialCalls = (
+  head: HeadState,
+  { approval, pausedIteration }: PauseContext
+): ToolCallPart[] => {
+  const batch = head.turnLineage?.interruptedToolBatch;
+  if (
+    pausedIteration.toolExecutionMode !== "sequential" ||
+    !batch?.executable ||
+    batch.assistantMessageHash === undefined
+  ) {
+    return [];
+  }
+  const assistant =
+    head.messages[head.messageHashes.lastIndexOf(batch.assistantMessageHash)];
+  if (assistant?.role !== "assistant") {
+    return [];
+  }
+  const pending = new Set(approval.toolCalls.map((call) => call.callId));
+  const completed = new Set(
+    pausedIteration.toolResults.map((result) => result.callId)
+  );
+  const calls = assistant.parts.filter((part) => part.type === "tool_call");
+  const gate = calls.findIndex((call) => pending.has(call.callId));
+  return gate === -1
+    ? []
+    : calls
+        .slice(gate + 1)
+        .filter(
+          (call) => !(pending.has(call.callId) || completed.has(call.callId))
+        );
 };
 
 /**
@@ -351,10 +396,11 @@ export const resumePausedToolExecution = async (
         handle,
         loopState,
         headState.manifest,
-        pausedIteration.iterationCount,
+        resumeContext.pauseContext,
         runId
       ),
-      pausedIteration.toolExecutionMode
+      pausedIteration.toolExecutionMode,
+      unvisitedSequentialCalls(headState, resumeContext.pauseContext)
     );
   } catch (error: unknown) {
     await host.failTrackedRunWithoutBranchAdvance(
@@ -401,14 +447,18 @@ export const resumePausedToolExecution = async (
     loopState,
   });
 
+  const approval =
+    pausedIteration.toolExecutionMode === "sequential" &&
+    toolBatch.approval !== undefined
+      ? {
+          ...toolBatch.approval,
+          completedResults: finalizedProjection.toolResults,
+        }
+      : toolBatch.approval;
   let resolution: RuntimeResolution =
-    toolBatch.approval === undefined
+    approval === undefined
       ? { type: "continue_iteration" }
-      : {
-          approval: toolBatch.approval,
-          reason: "approval_required",
-          type: "pause",
-        };
+      : { approval, reason: "approval_required", type: "pause" };
 
   resolution = loopState.deadline?.resolution ?? resolution;
   const runtimeStatusHash =
@@ -427,14 +477,12 @@ export const resumePausedToolExecution = async (
     runId,
     handle.turnId,
     "turn_lineage_resume_checkpoint",
-    toolBatch.approval === undefined ? undefined : interruptedToolBatch
+    approval === undefined ? undefined : interruptedToolBatch
   );
   const nextTreeHash = await host.createIterationTree(
     schemaId,
     headState.turnNode.turnTreeHash,
-    interruptedToolBatch?.assistantMessageHash === undefined
-      ? headState.messageHashes
-      : finalizedHeadState.messageHashes,
+    finalizedHeadState.messageHashes,
     interruptedToolBatch?.assistantMessageHash === undefined
       ? toolBatch.resultHashes
       : [],
@@ -580,7 +628,7 @@ export const finalizeRejectedPausedToolCancellation = async (
         handle,
         loopState,
         headState.manifest,
-        pausedIteration.iterationCount,
+        pauseContext,
         runId
       ),
       pausedIteration.toolExecutionMode

@@ -63,7 +63,8 @@ const stageInterruptedMessages = async (
 export const prepareExpiredToolBatch = async (
   suffix: string,
   signalText: string,
-  interruptedMessages: TuvrenMessage[]
+  interruptedMessages: TuvrenMessage[],
+  toolExecutionMode?: "sequential" | "parallel"
 ) => {
   const harness = createFakeKernelHarness();
   const livenessHarness = createFakeRunLivenessKernelHarness(harness);
@@ -119,6 +120,18 @@ export const prepareExpiredToolBatch = async (
   });
   await livenessHarness.kernel.run.beginStep(staleRunId, "iterate");
 
+  if (toolExecutionMode !== undefined) {
+    await livenessHarness.kernel.staging.stage(
+      staleRunId,
+      encodeDeterministicKernelRecord({
+        activeTurnId: staleTurn.turnId,
+        interruptedToolBatch: { executable: true, toolExecutionMode },
+      }),
+      "interrupted_tool_batch_eligibility",
+      "turn_lineage",
+      "completed"
+    );
+  }
   await stageInterruptedMessages(
     livenessHarness.kernel,
     staleRunId,

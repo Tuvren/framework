@@ -102,6 +102,18 @@ export interface RuntimeCoreRunnerSupportHost {
   ) => Promise<void>;
 }
 
+export const createSandboxExecutorResolver = (
+  executors: LoopState["activeConfig"]["sandboxExecutors"]
+): ToolBatchEnvironment["resolveSandboxExecutor"] =>
+  executors === undefined
+    ? undefined
+    : (endpointId) =>
+        executors.get(
+          endpointId.startsWith(TUVREN_SANDBOX_ENDPOINT_ID_PREFIX)
+            ? endpointId.slice(TUVREN_SANDBOX_ENDPOINT_ID_PREFIX.length)
+            : endpointId
+        );
+
 /**
  * Assembles the {@link ToolBatchEnvironment} passed to `executeToolBatch`
  * for one iteration.
@@ -202,20 +214,9 @@ export const createToolBatchEnvironment = (
     reportSoftError: (error) => {
       host.publishProjectedError(handle, error, false, loopState);
     },
-    resolveSandboxExecutor:
-      loopState.activeConfig.sandboxExecutors === undefined
-        ? undefined
-        : (endpointId: string) => {
-            // binding-resolver prefixes the id with TUVREN_SANDBOX_ENDPOINT_ID_PREFIX
-            // ("sandbox:") — strip it so AgentConfig.sandboxExecutors is keyed
-            // by the raw endpointId declared in metadata.sandbox.endpointId. (AX004)
-            const rawId = endpointId.startsWith(
-              TUVREN_SANDBOX_ENDPOINT_ID_PREFIX
-            )
-              ? endpointId.slice(TUVREN_SANDBOX_ENDPOINT_ID_PREFIX.length)
-              : endpointId;
-            return loopState.activeConfig.sandboxExecutors?.get(rawId);
-          },
+    resolveSandboxExecutor: createSandboxExecutorResolver(
+      loopState.activeConfig.sandboxExecutors
+    ),
     runId,
     sanitizeToolResult: loopState.activeConfig.sanitizeToolResult,
     serverExecutionRateLimiter: loopState.serverExecutionRateLimiter,

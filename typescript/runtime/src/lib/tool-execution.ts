@@ -341,6 +341,17 @@ export type RawSingleToolOutcome =
       updates: ExtensionStateUpdate[];
     };
 
+const resolveUnvisitedToolCall = async (
+  call: ToolCallPart,
+  environment: ToolBatchEnvironment
+) =>
+  environment.deadline?.sample()
+    ? undefined
+    : await awaitBeforeDeadline(
+        resolveExecutableToolCall(call, environment),
+        environment.deadline
+      );
+
 /**
  * Executes a batch of model-requested tool calls — the runtime's Tool
  * Execution Gateway entry point for a fresh batch.
@@ -377,13 +388,8 @@ export const executeToolBatch = async (
   environment: ToolBatchEnvironment,
   mode: ToolExecutionMode
 ): Promise<ToolBatchOutcome> =>
-  await runToolBatch(toolCalls.length, environment, mode, async (index) =>
-    environment.deadline?.sample()
-      ? undefined
-      : await awaitBeforeDeadline(
-          resolveExecutableToolCall(toolCalls[index], environment),
-          environment.deadline
-        )
+  await runToolBatch(toolCalls.length, environment, mode, (index) =>
+    resolveUnvisitedToolCall(toolCalls[index], environment)
   );
 
 /**
@@ -409,24 +415,34 @@ export const executeToolBatch = async (
  * @param response - Host decisions keyed by `callId`.
  * @param environment - Per-iteration services and policy seams.
  * @param mode - Execution mode recorded for the paused batch.
- * @returns Outcome of the resumed calls; `approval` reappears if an
- *   `aroundTool` handler pauses again during the resume.
+ * @param unvisitedCalls - Sequential siblings after the gate. These have not
+ *   passed admission yet and cannot inherit a decision for a pending call.
  */
 export const resumeToolBatch = async (
   request: ApprovalRequest,
   response: ApprovalResponse,
   environment: ToolBatchEnvironment,
-  mode: ToolExecutionMode
+  mode: ToolExecutionMode,
+  unvisitedCalls: ToolCallPart[] = []
 ): Promise<ToolBatchOutcome> => {
   const responseMap = new Map<string, ApprovalDecision>();
   for (const decision of response.decisions) {
     responseMap.set(decision.callId, decision);
   }
   return await runToolBatch(
-    request.toolCalls.length,
+    request.toolCalls.length + unvisitedCalls.length,
     environment,
     mode,
-    (index) => {
+    async (index) => {
+      if (index >= request.toolCalls.length) {
+        if (environment.signal?.aborted) {
+          return undefined;
+        }
+        const call = unvisitedCalls[index - request.toolCalls.length];
+        const resolved = await resolveUnvisitedToolCall(call, environment);
+        return environment.signal?.aborted ? undefined : resolved;
+      }
+
       const pendingToolCall = request.toolCalls[index];
       const decision = responseMap.get(pendingToolCall.callId);
 
