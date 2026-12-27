@@ -44,8 +44,15 @@ interface Projection {
 
 const setup = (
   { adapt, tee }: Projection,
-  failure?: Error,
-  gate?: Promise<void>
+  {
+    cleanupFailure,
+    failure,
+    gate,
+  }: {
+    cleanupFailure?: Error;
+    failure?: Error;
+    gate?: Promise<void>;
+  } = {}
 ) => {
   const source = { closes: 0, pulls: 0 };
   const inputs: { claims: number; releases: number }[] = [];
@@ -62,6 +69,9 @@ const setup = (
             counts.releases += 1;
             await gate;
             await reader.return?.();
+            if (cleanupFailure !== undefined) {
+              throw cleanupFailure;
+            }
             return { done: true, value: undefined };
           },
         };
@@ -147,7 +157,7 @@ export const testAdapterClaims = (projection: Projection): void => {
 
       test(`${state} repeated returns preserve the sibling's source failure`, async () => {
         const failure = new Error("second pull failed");
-        const { inputs, output, sibling } = setup(projection, failure);
+        const { inputs, output, sibling } = setup(projection, { failure });
         const adapter = output[Symbol.asyncIterator]();
         if (started) {
           await adapter.next();
@@ -181,11 +191,9 @@ export const testAdapterClaims = (projection: Projection): void => {
 
       test(`${state} concurrent returns queue behind input cleanup`, async () => {
         const gate = Promise.withResolvers<undefined>();
-        const { inputs, output, sibling, source } = setup(
-          projection,
-          undefined,
-          gate.promise
-        );
+        const { inputs, output, sibling, source } = setup(projection, {
+          gate: gate.promise,
+        });
         const adapter = output[Symbol.asyncIterator]();
         const first = started ? adapter.next() : undefined;
         const closing = adapter.return?.("first");
@@ -213,6 +221,61 @@ export const testAdapterClaims = (projection: Projection): void => {
       });
     }
 
+    test("unread return queues a reentrant next without pulling or releasing twice", async () => {
+      const gate = Promise.withResolvers<undefined>();
+      const { inputs, output, sibling, source } = setup(projection, {
+        gate: gate.promise,
+      });
+      const adapter = output[Symbol.asyncIterator]();
+      let later: Promise<IteratorResult<unknown>> | undefined;
+      const closing = adapter.return?.({
+        // oxlint-disable-next-line unicorn/no-thenable -- Exercise synchronous reentry during thenable assimilation.
+        get then() {
+          later = adapter.next();
+          return (resolve: (value: number) => void) => {
+            resolve(5);
+          };
+        },
+      });
+      await setImmediate();
+      gate.resolve(undefined);
+      expect(await closing).toEqual({ done: true, value: 5 });
+      const next = await later;
+      expect({ inputs, next, source }).toEqual({
+        inputs: inputs.map(() => ({ claims: 1, releases: 1 })),
+        next: { done: true, value: undefined },
+        source: { closes: 0, pulls: 0 },
+      });
+      await sibling.return?.();
+    });
+
+    test("unread throw settles before the next request", async () => {
+      const { output, sibling } = setup(projection);
+      const adapter = output[Symbol.asyncIterator]();
+      const error = new Error("consumer stopped");
+      const thrown = adapter.throw?.(error);
+      const next = adapter.next();
+      expect(await Promise.allSettled([Promise.race([thrown, next])])).toEqual([
+        { reason: error, status: "rejected" },
+      ]);
+      expect(await next).toEqual({ done: true, value: undefined });
+      await sibling.return?.();
+    });
+
+    test("unread return preserves a rejected value over a cleanup failure", async () => {
+      const { inputs, output, sibling } = setup(projection, {
+        cleanupFailure: new Error("cleanup failed"),
+      });
+      const adapter = output[Symbol.asyncIterator]();
+      const error = new Error("return value failed");
+      const closing = adapter.return?.(Promise.reject(error));
+      expect(await Promise.allSettled([closing])).toEqual([
+        { reason: error, status: "rejected" },
+      ]);
+      expect(inputs).toEqual(inputs.map(() => ({ claims: 1, releases: 1 })));
+      await sibling.return?.();
+    });
+
     test("control: open adapter holds the first event and backpressures the second pull", async () => {
       const { inputs, output, sibling, source } = setup(projection);
       expect(inputs).toEqual(inputs.map(() => ({ claims: 1, releases: 0 })));
@@ -234,7 +297,7 @@ export const testAdapterClaims = (projection: Projection): void => {
 
     test("control: source failure reaches both open readers", async () => {
       const failure = new Error("second pull failed");
-      const { output, sibling } = setup(projection, failure);
+      const { output, sibling } = setup(projection, { failure });
       const adapter = output[Symbol.asyncIterator]();
       await Promise.all([adapter.next(), sibling.next()]);
       const rejected = { reason: failure, status: "rejected" } as const;

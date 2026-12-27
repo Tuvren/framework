@@ -132,45 +132,35 @@ const throwUnreachableEvent = (event: never): never => {
   );
 };
 
-/** Before the first next(), the generator's for-await loop cannot close its input. */
-const projectClaimed = <T, U>(
-  input: AsyncIterator<T>,
-  project: (events: AsyncIterable<T>) => AsyncGenerator<U, unknown>
-): AsyncIterableIterator<U> => {
-  const output = project({ [Symbol.asyncIterator]: () => input });
-  let unread = true;
-  const release = async (value: unknown): Promise<unknown> => {
-    unread = false;
-    try {
-      return await value;
-    } finally {
-      await input.return?.();
-    }
-  };
+const CLAIM = Symbol("claim");
 
-  return {
-    [Symbol.asyncIterator]() {
-      return this;
-    },
-    async next() {
-      unread = false;
-      return await output.next();
-    },
-    async return(value?: unknown) {
-      // The native generator queues subsequent requests behind the cleanup promise.
-      return await output.return(unread ? release(value) : value);
-    },
-    async throw(reason?: unknown) {
-      if (!unread) {
-        return await output.throw(reason);
-      }
-      const closing = output.return(release(undefined));
-      const thrown = output.throw(reason);
-      await Promise.allSettled([closing]);
-      return await thrown;
-    },
-  };
-};
+/** Enter the projection's for-await loop before the first real pull. */
+const claimedEvents = <T>(
+  input: AsyncIterator<T>
+): AsyncIterable<T | typeof CLAIM> => ({
+  [Symbol.asyncIterator]() {
+    let initial = true;
+    return {
+      async next() {
+        if (initial) {
+          initial = false;
+          return { done: false, value: CLAIM };
+        }
+        return await input.next();
+      },
+      get return() {
+        return input.return?.bind(input);
+      },
+    };
+  },
+});
+
+/** Only the private claim step yields undefined. */
+function prime<T>(output: AsyncGenerator<T | undefined>): AsyncIterable<T>;
+function prime(output: AsyncGenerator) {
+  void Promise.allSettled([output.next()]);
+  return output;
+}
 
 /**
  * @throws {TuvrenRuntimeError} With code `invalid_stream_adapter_state` when
@@ -385,9 +375,9 @@ const flushPendingAgUiSubstreams = (
  */
 /* oxlint-disable eslint/complexity -- Protocol projection intentionally keeps the canonical-to-AG-UI mapping table in one switch. */
 const toAgUiEventsSubscribed = async function* toAgUiEventsSubscribed(
-  events: AsyncIterable<TuvrenStreamEvent>,
+  events: AsyncIterable<TuvrenStreamEvent | typeof CLAIM>,
   options?: StreamAdapterOptions
-): AsyncGenerator<AGUIEvent> {
+): AsyncGenerator<AGUIEvent | undefined> {
   const reportWarning = createStreamAdapterWarningReporter(options);
   const reasoningStates = new Map<string, PendingReasoningState>();
   const textStates = new Map<string, PendingTextState>();
@@ -399,6 +389,10 @@ const toAgUiEventsSubscribed = async function* toAgUiEventsSubscribed(
     | undefined;
 
   for await (const event of events) {
+    if (event === CLAIM) {
+      yield;
+      continue;
+    }
     switch (event.type) {
       case "turn.start": {
         // AG-UI already models resumed lineage with parentRunId, so resumed
@@ -915,6 +909,9 @@ export const toAgUiEvents = (
 ): AsyncIterable<AGUIEvent> =>
   // Claim tee-backed sources immediately so sibling adapter branches can still
   // subscribe before any one consumer starts pulling the shared source stream.
-  projectClaimed(events[Symbol.asyncIterator](), (claimed) =>
-    toAgUiEventsSubscribed(claimed, options)
+  prime(
+    toAgUiEventsSubscribed(
+      claimedEvents(events[Symbol.asyncIterator]()),
+      options
+    )
   );

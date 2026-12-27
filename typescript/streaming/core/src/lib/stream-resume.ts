@@ -104,45 +104,35 @@ const base64UrlDecode = (token: string): string => {
   return Buffer.from(token, "base64url").toString("utf-8");
 };
 
-/** Before the first next(), the generator's for-await loop cannot close its input. */
-const projectClaimed = <T, U>(
-  input: AsyncIterator<T>,
-  project: (events: AsyncIterable<T>) => AsyncGenerator<U, unknown>
-): AsyncIterableIterator<U> => {
-  const output = project({ [Symbol.asyncIterator]: () => input });
-  let unread = true;
-  const release = async (value: unknown): Promise<unknown> => {
-    unread = false;
-    try {
-      return await value;
-    } finally {
-      await input.return?.();
-    }
-  };
+const CLAIM = Symbol("claim");
 
-  return {
-    [Symbol.asyncIterator]() {
-      return this;
-    },
-    async next() {
-      unread = false;
-      return await output.next();
-    },
-    async return(value?: unknown) {
-      // The native generator queues subsequent requests behind the cleanup promise.
-      return await output.return(unread ? release(value) : value);
-    },
-    async throw(reason?: unknown) {
-      if (!unread) {
-        return await output.throw(reason);
-      }
-      const closing = output.return(release(undefined));
-      const thrown = output.throw(reason);
-      await Promise.allSettled([closing]);
-      return await thrown;
-    },
-  };
-};
+/** Enter the projection's for-await loop before the first real pull. */
+const claimedEvents = <T>(
+  input: AsyncIterator<T>
+): AsyncIterable<T | typeof CLAIM> => ({
+  [Symbol.asyncIterator]() {
+    let initial = true;
+    return {
+      async next() {
+        if (initial) {
+          initial = false;
+          return { done: false, value: CLAIM };
+        }
+        return await input.next();
+      },
+      get return() {
+        return input.return?.bind(input);
+      },
+    };
+  },
+});
+
+/** Only the private claim step yields undefined. */
+function prime<T>(output: AsyncGenerator<T | undefined>): AsyncIterable<T>;
+function prime(output: AsyncGenerator) {
+  void Promise.allSettled([output.next()]);
+  return output;
+}
 
 /* oxlint-disable jsdoc/check-tag-names -- Preserve the established @experimental API stability marker. */
 /**
@@ -253,7 +243,7 @@ export const createSequencedTuvrenStreamEvents = (
   const sourceIterator = events[Symbol.asyncIterator]();
 
   const createSequencedStream = async function* createSequencedStream(
-    claimed: AsyncIterable<TuvrenStreamEvent>
+    claimed: AsyncIterable<TuvrenStreamEvent | typeof CLAIM>
   ) {
     let turnId: string | undefined;
     let turnNodeHash: string | undefined;
@@ -264,6 +254,10 @@ export const createSequencedTuvrenStreamEvents = (
     // upstream resources such as a tee branch — the disconnect scenario this
     // module exists to serve.
     for await (const event of claimed) {
+      if (event === CLAIM) {
+        yield;
+        continue;
+      }
       if (event.type === "turn.start") {
         ({ turnId } = event);
         turnNodeHash = undefined;
@@ -304,7 +298,7 @@ export const createSequencedTuvrenStreamEvents = (
     }
   };
 
-  return projectClaimed(sourceIterator, createSequencedStream);
+  return prime(createSequencedStream(claimedEvents(sourceIterator)));
 };
 /* oxlint-enable jsdoc/check-tag-names */
 

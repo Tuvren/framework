@@ -40,45 +40,35 @@ export interface TuvrenSseFrame {
   retry?: number;
 }
 
-/** Before the first next(), the generator's for-await loop cannot close its input. */
-const projectClaimed = <T, U>(
-  input: AsyncIterator<T>,
-  project: (events: AsyncIterable<T>) => AsyncGenerator<U, unknown>
-): AsyncIterableIterator<U> => {
-  const output = project({ [Symbol.asyncIterator]: () => input });
-  let unread = true;
-  const release = async (value: unknown): Promise<unknown> => {
-    unread = false;
-    try {
-      return await value;
-    } finally {
-      await input.return?.();
-    }
-  };
+const CLAIM = Symbol("claim");
 
-  return {
-    [Symbol.asyncIterator]() {
-      return this;
-    },
-    async next() {
-      unread = false;
-      return await output.next();
-    },
-    async return(value?: unknown) {
-      // The native generator queues subsequent requests behind the cleanup promise.
-      return await output.return(unread ? release(value) : value);
-    },
-    async throw(reason?: unknown) {
-      if (!unread) {
-        return await output.throw(reason);
-      }
-      const closing = output.return(release(undefined));
-      const thrown = output.throw(reason);
-      await Promise.allSettled([closing]);
-      return await thrown;
-    },
-  };
-};
+/** Enter the projection's for-await loop before the first real pull. */
+const claimedEvents = <T>(
+  input: AsyncIterator<T>
+): AsyncIterable<T | typeof CLAIM> => ({
+  [Symbol.asyncIterator]() {
+    let initial = true;
+    return {
+      async next() {
+        if (initial) {
+          initial = false;
+          return { done: false, value: CLAIM };
+        }
+        return await input.next();
+      },
+      get return() {
+        return input.return?.bind(input);
+      },
+    };
+  },
+});
+
+/** Only the private claim step yields undefined. */
+function prime<T>(output: AsyncGenerator<T | undefined>): AsyncIterable<T>;
+function prime(output: AsyncGenerator) {
+  void Promise.allSettled([output.next()]);
+  return output;
+}
 
 /** Replaces embedded line breaks in an `event`/`id` field value with spaces, since SSE fields are single-line. */
 const sanitizeSseField = (value: string): string =>
@@ -140,12 +130,16 @@ const mergeSseHeaders = (headersInit: HeadersInit | undefined): Headers => {
 
 const toResumableSseFramesSubscribed =
   async function* toResumableSseFramesSubscribed(
-    sequencedEvents: AsyncIterable<SequencedTuvrenStreamEvent>,
+    sequencedEvents: AsyncIterable<SequencedTuvrenStreamEvent | typeof CLAIM>,
     options?: StreamAdapterOptions
-  ): AsyncGenerator<TuvrenSseFrame> {
+  ): AsyncGenerator<TuvrenSseFrame | undefined> {
     const reportWarning = createStreamAdapterWarningReporter(options);
 
     for await (const sequenced of sequencedEvents) {
+      if (sequenced === CLAIM) {
+        yield;
+        continue;
+      }
       const { event } = sequenced;
 
       if (event.type === "file.done" && event.data instanceof Uint8Array) {
@@ -168,12 +162,16 @@ const toResumableSseFramesSubscribed =
   };
 
 const toSseFramesSubscribed = async function* toSseFramesSubscribed(
-  events: AsyncIterable<TuvrenStreamEvent>,
+  events: AsyncIterable<TuvrenStreamEvent | typeof CLAIM>,
   options?: StreamAdapterOptions
-): AsyncGenerator<TuvrenSseFrame> {
+): AsyncGenerator<TuvrenSseFrame | undefined> {
   const reportWarning = createStreamAdapterWarningReporter(options);
 
   for await (const event of events) {
+    if (event === CLAIM) {
+      yield;
+      continue;
+    }
     if (event.type === "file.done" && event.data instanceof Uint8Array) {
       reportWarning({
         code: "sse_binary_payload_json_encoded",
@@ -215,8 +213,11 @@ export const toSseFrames = (
 ): AsyncIterable<TuvrenSseFrame> =>
   // Claim tee-backed sources immediately so sibling adapter branches can still
   // subscribe before any one consumer starts pulling the shared source stream.
-  projectClaimed(events[Symbol.asyncIterator](), (claimed) =>
-    toSseFramesSubscribed(claimed, options)
+  prime(
+    toSseFramesSubscribed(
+      claimedEvents(events[Symbol.asyncIterator]()),
+      options
+    )
   );
 
 /* oxlint-disable jsdoc/check-tag-names -- Preserve the established @experimental API stability marker. */
@@ -242,8 +243,11 @@ export const toResumableSseFrames = (
 ): AsyncIterable<TuvrenSseFrame> =>
   // Claim tee-backed sources immediately so sibling adapter branches can still
   // subscribe before any one consumer starts pulling the shared source stream.
-  projectClaimed(sequencedEvents[Symbol.asyncIterator](), (claimed) =>
-    toResumableSseFramesSubscribed(claimed, options)
+  prime(
+    toResumableSseFramesSubscribed(
+      claimedEvents(sequencedEvents[Symbol.asyncIterator]()),
+      options
+    )
   );
 /* oxlint-enable jsdoc/check-tag-names */
 
