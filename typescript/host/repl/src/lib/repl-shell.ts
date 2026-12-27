@@ -1196,18 +1196,19 @@ const runFreeformTurn = async (
   return {};
 };
 
+export const splitReplCommand = (input: string): string[] =>
+  input.trim().split(COMMAND_SPLIT_PATTERN);
+
 export const runReplCommand = async (
   shell: ReplShell,
   input: string,
   options?: ReplInputOptions
 ): Promise<ReplCommandResult> => {
-  const trimmed = input.trim();
+  const [command, ...args] = splitReplCommand(input);
 
-  if (trimmed.length === 0) {
+  if (!command) {
     return {};
   }
-
-  const [command, ...args] = trimmed.split(COMMAND_SPLIT_PATTERN);
 
   switch (command) {
     case ".help": {
@@ -1267,7 +1268,7 @@ export const runReplInput = async (
     return {};
   }
 
-  const [command] = trimmed.split(COMMAND_SPLIT_PATTERN);
+  const [command] = splitReplCommand(trimmed);
 
   // Known dot-commands stay operator controls; any other leading-dot input is
   // treated as chat text so prompts like ".env file" remain expressible.

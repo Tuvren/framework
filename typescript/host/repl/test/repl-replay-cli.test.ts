@@ -233,16 +233,87 @@ describe("CLI transcript replay across active identities", () => {
   });
 });
 
+describe("CLI historical command dispatch", () => {
+  const session = recording(
+    ".thread new my-project\n.thread show my-project\n.branch fork my-project\n.status my-project\n"
+  );
+
+  test("replays commands with trailing words ignored by the shell", async () => {
+    const result = await session.replay((record) =>
+      record.recordKind === "header"
+        ? { ...record, runtimeVersion: "@tuvren/runtime@0.0.0" }
+        : record
+    );
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      inputCount: 4,
+      mismatches: [],
+      status: "passed",
+    });
+  });
+});
+
 describe("CLI deterministic payload replay", () => {
-  const session = recording("User text\n.messages show\n");
+  const session = recording(
+    "User text\n.messages show\n.events show\n.thread new\n"
+  );
 
   test("control: replays the original message output", async () => {
     const result = await session.replay();
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
-      inputCount: 2,
+      inputCount: 4,
       mismatches: [],
       status: "passed",
+    });
+  });
+
+  test("rejects a changed root tree hash on first observation", async () => {
+    const thread = session.output(3);
+    const rootTurnTreeHash = "a".repeat(64);
+    expect(thread.rootTurnTreeHash).not.toBe(rootTurnTreeHash);
+    const result = await session.replay((record) =>
+      record.recordKind === "output" && record.ordinal === 3
+        ? { ...record, output: JSON.stringify({ ...thread, rootTurnTreeHash }) }
+        : record
+    );
+    expectMismatch(result, 3);
+  });
+
+  test("rejects a missing stream timestamp and an invalid .events show timestamp", async () => {
+    const result = await session.replay((record) => {
+      if (
+        record.recordKind === "stream-event" &&
+        record.event.type === "turn.start"
+      ) {
+        return parseReplTranscriptRecord(
+          JSON.stringify({
+            ...record,
+            event: { ...record.event, timestamp: undefined },
+          })
+        );
+      }
+      if (
+        record.recordKind !== "output" ||
+        record.ordinal !== 2 ||
+        record.output === null
+      ) {
+        return record;
+      }
+      const events: unknown = JSON.parse(record.output);
+      if (!Array.isArray(events) || !isObject(events[0])) {
+        throw new Error("expected a captured event");
+      }
+      events[0].timestamp = "not-an-epoch";
+      return { ...record, output: JSON.stringify(events) };
+    });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      mismatches: [
+        { ordinal: 0, recordKind: "stream-event" },
+        { ordinal: 2, recordKind: "output" },
+      ],
+      status: "failed",
     });
   });
 
@@ -271,18 +342,96 @@ describe("CLI deterministic payload replay", () => {
 });
 
 describe("CLI non-deterministic replay", () => {
-  const session = recording("User text\n.status\n", "ai-sdk-mock");
+  const session = recording(
+    ".turn start streaming\n.turn await\n.backend memory\n.turn start streaming\n.turn await\n.status\n" +
+      ".backend memory\n.turn start streaming\n.turn await\n.branch fork\n.status\n" +
+      ".backend memory\nUser text\n.status\n",
+    "ai-sdk-mock"
+  );
+
+  test.each([
+    { active: "activeThreadId", id: "threadId" },
+    { active: "activeBranchId", id: "branchId" },
+  ])(
+    "rejects an earlier $active after a provider turn",
+    async ({ active, id }) => {
+      const earlier = session.output(0)[id];
+      expect(earlier).toBeString();
+      expect(session.output(3)[id]).not.toBe(earlier);
+      expect(session.output(5)[active]).toBe(session.output(3)[id]);
+      const output = JSON.stringify({
+        ...session.output(5),
+        [active]: earlier,
+      });
+      const result = await session.replay((record) =>
+        record.recordKind === "output" && record.ordinal === 5
+          ? { ...record, output }
+          : record
+      );
+      expectMismatch(result, 5);
+    }
+  );
+
+  test("rejects reusing the provider turn branch in both fork and status", async () => {
+    const { branchId } = session.output(7);
+    expect(branchId).toBeString();
+    expect(session.output(9).branchId).not.toBe(branchId);
+    const result = await session.replay((record) => {
+      if (record.recordKind !== "output") {
+        return record;
+      }
+      if (record.ordinal === 9) {
+        return {
+          ...record,
+          output: JSON.stringify({ ...session.output(9), branchId }),
+        };
+      }
+      if (record.ordinal === 10) {
+        return {
+          ...record,
+          output: JSON.stringify({
+            ...session.output(10),
+            activeBranchId: branchId,
+          }),
+        };
+      }
+      return record;
+    });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      deterministicAsserted: true,
+      mismatches: [
+        { ordinal: 9, recordKind: "output" },
+        { ordinal: 10, recordKind: "output" },
+      ],
+      nonDeterministicRecorded: true,
+      status: "failed",
+    });
+  });
+
+  test("checks status against the thread from a freeform provider event", async () => {
+    const output = JSON.stringify({
+      ...session.output(13),
+      activeThreadId: "unseen",
+    });
+    const result = await session.replay((record) =>
+      record.recordKind === "output" && record.ordinal === 13
+        ? { ...record, output }
+        : record
+    );
+    expectMismatch(result, 13);
+  });
 
   test("records a changed provider response but still asserts status", async () => {
     const result = await session.replay((record) =>
-      record.recordKind === "output" && record.ordinal === 0
+      record.recordKind === "output" && record.ordinal === 12
         ? { ...record, output: "different provider response" }
         : record
     );
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
       deterministicAsserted: true,
-      inputCount: 2,
+      inputCount: 14,
       mismatches: [],
       nonDeterministicRecorded: true,
       providerMode: "ai-sdk-mock",

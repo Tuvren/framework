@@ -21,7 +21,11 @@ import type { TuvrenStreamEvent } from "@tuvren/sdk";
 import { readReplEnv } from "./repl-config.js";
 import { createReplHostUsingCreateTuvren } from "./repl-host.js";
 import { REPL_RUNTIME_VERSION } from "./repl-runtime-version.js";
-import { createReplShellFromHost, runReplInput } from "./repl-shell.js";
+import {
+  createReplShellFromHost,
+  runReplInput,
+  splitReplCommand,
+} from "./repl-shell.js";
 import type { ReplShell } from "./repl-shell.js";
 import { serializeReplTranscriptRecord } from "./repl-transcript.js";
 import type {
@@ -63,8 +67,6 @@ interface ReplayGroup {
   output?: ReplTranscriptOutputRecord;
   streamEvents: ReplTranscriptStreamEventRecord[];
 }
-
-const SHELL_WHITESPACE_PATTERN = /\s+/u;
 
 const isDeterministicProviderMode = (value: string): boolean =>
   value === "fixture" || value.startsWith("aimock-");
@@ -277,23 +279,29 @@ const createReplayConfig = (header: ReplTranscriptHeader): ReplConfig => {
   };
 };
 
-const normalizeReplayInput = (input: string): string =>
-  input.trim().split(SHELL_WHITESPACE_PATTERN).join(" ");
-
-const isDeterministicReplayInput = (input: string): boolean => {
-  const normalizedInput = normalizeReplayInput(input);
-
-  return (
-    normalizedInput === ".branch fork" ||
-    normalizedInput === ".events show" ||
-    normalizedInput === ".help" ||
-    normalizedInput === ".messages show" ||
-    normalizedInput === ".status" ||
-    normalizedInput === ".thread new" ||
-    normalizedInput === ".thread show" ||
-    normalizedInput === ".exit"
-  );
+const readReplayOperation = (input: string): string => {
+  const [command = "", subcommand] = splitReplCommand(input);
+  if (
+    command === ".status" ||
+    command === ".help" ||
+    command === ".exit" ||
+    subcommand === undefined
+  ) {
+    return command;
+  }
+  return `${command} ${subcommand}`;
 };
+
+const DETERMINISTIC_OPERATIONS = new Set([
+  ".branch fork",
+  ".events show",
+  ".help",
+  ".messages show",
+  ".status",
+  ".thread new",
+  ".thread show",
+  ".exit",
+]);
 
 const runReplayInput = async (
   shell: ReplShell,
@@ -388,13 +396,19 @@ const createIdentityIndex = () => {
   };
 };
 
+const normalizeEventTimestamp = (live: unknown, recorded: unknown): unknown => {
+  if (!Number.isSafeInteger(live)) {
+    return { invalidLiveEpochMs: live, recorded };
+  }
+  return Number.isSafeInteger(recorded) ? recorded : live;
+};
+
 const createReplayNormalizer = () => {
   const thread = createIdentityIndex();
   const branch = createIdentityIndex();
   const turn = createIdentityIndex();
   const message = createIdentityIndex();
   const node = createIdentityIndex();
-  const tree = createIdentityIndex();
 
   const event = (live: unknown, recorded: unknown): unknown => {
     if (!isRecord(live) || !isRecord(recorded)) {
@@ -411,7 +425,7 @@ const createReplayNormalizer = () => {
             }
           : live.source,
       threadId: thread(live.threadId, recorded.threadId),
-      timestamp: recorded.timestamp,
+      timestamp: normalizeEventTimestamp(live.timestamp, recorded.timestamp),
       turnId: turn(live.turnId, recorded.turnId),
       turnNodeHash: node(live.turnNodeHash, recorded.turnNodeHash),
     };
@@ -439,7 +453,7 @@ const createReplayNormalizer = () => {
       input === ".thread new" ||
       input === ".thread show" ||
       input === ".branch fork" ||
-      input.startsWith(".turn start ") ||
+      input === ".turn start" ||
       input === ".orch start"
     ) {
       return {
@@ -453,10 +467,6 @@ const createReplayNormalizer = () => {
           live.rootTurnNodeHash,
           recorded.rootTurnNodeHash
         ),
-        rootTurnTreeHash: tree(
-          live.rootTurnTreeHash,
-          recorded.rootTurnTreeHash
-        ),
         threadId: thread(live.threadId, recorded.threadId),
       };
     }
@@ -466,9 +476,11 @@ const createReplayNormalizer = () => {
   return { event, output };
 };
 
-const compareRecordedOutput = (
+const processReplayOutput = (
   group: ReplayGroup,
   liveOutput: ReplTranscriptOutputRecord,
+  operation: string,
+  assertDeterministic: boolean,
   normalize: ReturnType<typeof createReplayNormalizer>,
   mismatches: ReplReplayMismatch[]
 ): void => {
@@ -488,6 +500,10 @@ const compareRecordedOutput = (
     recorded.output === null ? undefined : parseJsonOutput(recorded.output);
   const liveValue =
     liveOutput.output === null ? undefined : parseJsonOutput(liveOutput.output);
+  const normalized = normalize.output(operation, liveValue, recordedValue);
+  if (!assertDeterministic) {
+    return;
+  }
   const expected = serializeReplTranscriptRecord({
     ...recorded,
     recordedAtMs: liveOutput.recordedAtMs,
@@ -501,13 +517,7 @@ const compareRecordedOutput = (
     output:
       liveValue === undefined
         ? liveOutput.output
-        : stringifyReplayValue(
-            normalize.output(
-              normalizeReplayInput(group.input.input),
-              liveValue,
-              recordedValue
-            )
-          ),
+        : stringifyReplayValue(normalized),
   });
 
   if (expected !== actual) {
@@ -547,8 +557,9 @@ const compareRecordedStreamEvents = (
   }
 };
 
+// Both recorders emit durable reads only for the exact two-token command.
 const isMessagesShowInput = (input: string): boolean =>
-  normalizeReplayInput(input) === ".messages show";
+  splitReplCommand(input).join(" ") === ".messages show";
 
 const parseReplayDurableReadOutput = (output: string): unknown => {
   try {
@@ -612,21 +623,19 @@ const compareRecordedDurableReads = (
   }
 };
 
-const compareRecordedOutputPresence = (
+const observeProviderEvents = (
   group: ReplayGroup,
-  liveOutput: ReplTranscriptOutputRecord,
-  mismatches: ReplReplayMismatch[]
+  liveEvents: readonly TuvrenStreamEvent[],
+  normalize: ReturnType<typeof createReplayNormalizer>
 ): void => {
-  if (group.output !== undefined) {
-    return;
+  // Provider chunk counts can differ before the next host event.
+  const recorded = Map.groupBy(
+    group.streamEvents.toReversed(),
+    (entry) => entry.event.type
+  );
+  for (const event of liveEvents) {
+    normalize.event(event, recorded.get(event.type)?.pop()?.event);
   }
-
-  mismatches.push({
-    actual: serializeReplTranscriptRecord(liveOutput),
-    expected: "<missing output record>",
-    ordinal: group.input.ordinal,
-    recordKind: "output",
-  });
 };
 
 const readReplayWarnings = (header: ReplTranscriptHeader): string[] =>
@@ -654,8 +663,9 @@ export const replayReplTranscript = async (
   try {
     // Array.fromAsync awaits each callback before dispatching the next input.
     await Array.fromAsync(groups, async (group) => {
+      const operation = readReplayOperation(group.input.input);
       const assertDeterministic =
-        deterministic || isDeterministicReplayInput(group.input.input);
+        deterministic || DETERMINISTIC_OPERATIONS.has(operation);
       const liveEvents: TuvrenStreamEvent[] = [];
       const result = await runReplayInput(shell, group.input.input, liveEvents);
       const output = result.output ?? readReplayStreamText(liveEvents);
@@ -668,14 +678,21 @@ export const replayReplTranscript = async (
         v: 1,
       } satisfies ReplTranscriptOutputRecord;
 
+      processReplayOutput(
+        group,
+        liveOutput,
+        operation,
+        assertDeterministic,
+        normalize,
+        mismatches
+      );
       if (assertDeterministic) {
         deterministicAsserted = true;
-        compareRecordedOutput(group, liveOutput, normalize, mismatches);
         compareRecordedStreamEvents(group, liveEvents, normalize, mismatches);
         compareRecordedDurableReads(group, result.output, mismatches);
       } else {
         nonDeterministicRecorded = true;
-        compareRecordedOutputPresence(group, liveOutput, mismatches);
+        observeProviderEvents(group, liveEvents, normalize);
       }
     });
   } finally {
