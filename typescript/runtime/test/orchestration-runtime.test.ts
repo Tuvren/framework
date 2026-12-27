@@ -35,6 +35,7 @@ import {
   delay,
   detachTestPromise,
   fromSynchronousVariadicAwaited,
+  settleWithin,
   startEventCapture,
   textSignal,
   toKrakenMessages,
@@ -176,19 +177,33 @@ describe("orchestration-runtime", () => {
       threadId: thread.threadId,
     });
 
-    detachTestPromise(collectEvents(handle.allEvents()));
-    await delay(0);
+    const subtree = collectEvents(handle.allEvents());
     const childHandle = handle.spawn({
       agent: "worker",
       signal: textSignal("failure"),
     });
-
+    const childEvents = collectEvents(childHandle.allEvents());
     const childResult = await childHandle.awaitResult();
     expect(childResult.status).toBe("failed");
     if (childResult.status !== "failed") {
       throw new Error("unreachable");
     }
     expect(childResult.error.message).toBe("worker exploded");
+    expect(await settleWithin(childEvents, 1000)).toContainEqual(
+      expect.objectContaining({ type: "turn.end", status: "failed" })
+    );
+    expect(
+      await settleWithin(collectEvents(childHandle.events()), 100)
+    ).toEqual([]);
+    expect(
+      settleWithin(collectEvents(childHandle.events()), 100)
+    ).rejects.toMatchObject({ code: "event_stream_already_consumed" });
+    expect(await settleWithin(childHandle.awaitResult(), 100)).toEqual(
+      childResult
+    );
+    expect(await settleWithin(subtree, 1000)).toContainEqual(
+      expect.objectContaining({ type: "turn.end", status: "completed" })
+    );
   });
 
   test("inherits the caller runnerId and explicit tools when spawning a child", async () => {

@@ -98,6 +98,24 @@ describe("orchestration-runtime child lifecycle", () => {
     });
     expect("subsequentErrors" in result).toBe(false);
     await capture.done;
+    const errors = capture.events.filter((event) => event.type === "error");
+    expect(errors).toMatchObject([
+      { fatal: true, source: { agent: "worker" } },
+    ]);
+    const workerId = errors[0]?.source?.workerId;
+    if (!workerId) {
+      throw new Error("missing failed child's worker id");
+    }
+    expect(child.status().phase).toBe("failed");
+    expect(await settleWithin(handle.awaitResult(), 1000)).toMatchObject({
+      status: "completed",
+      childResults: {
+        [workerId]: {
+          status: "failed",
+          error: { message: "thread lookup failed" },
+        },
+      },
+    });
   });
 
   test("requires the parent handle to start execution before spawning children", async () => {
