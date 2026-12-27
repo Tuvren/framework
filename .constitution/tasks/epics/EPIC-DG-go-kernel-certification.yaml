@@ -1,7 +1,7 @@
 id: DG
 name: Certify the Go kernel on the kernel catalog
 kind: product
-capabilities: [CAP-035, CAP-036, CAP-037, CAP-038]
+capabilities: [CAP-002, CAP-005, CAP-035, CAP-036, CAP-037, CAP-038, CAP-039]
 depends_on: [DE, DS]
 priority: 10
 scope:
@@ -16,7 +16,7 @@ scope:
     - "tools/conformance/certification/certified-projects.json"
     - "spec/kernel/legacy/authority-packet.json"
   tech_spec_patchable: []
-estimated_diff_lines: 7000
+estimated_diff_lines: 11000
 estimate_source: planned
 tickets:
   - id: KRT-DG001
@@ -45,7 +45,7 @@ tickets:
     title: Re-express the Go fault seam and clocks and bind the memory-profile families
     type: Feature
     effort: 5
-    depends_on: [KRT-DG001]
+    depends_on: [KRT-DG001, KRT-DG005, KRT-DG006, KRT-DG007, KRT-DG008]
     scope:
       in:
         - go/kernel
@@ -87,7 +87,7 @@ tickets:
     title: Certify the Go kernel under kernel.memory
     type: Feature
     effort: 5
-    depends_on: [KRT-DG003]
+    depends_on: [KRT-DG003, KRT-DG009]
     scope:
       in:
         - go/kernel
@@ -110,5 +110,119 @@ tickets:
       mode: contract_test
       evidence: "Assert the kernel.memory run is complete without the legacy packet, every profile-tagged control is killed against Go with matching identity and unmutated reruns, the certificate lists remaining undetected claims, and each failure has a triage entry and, for implementation findings, an issue with a replay command. No handler is removed while selected by a retained legacy plan; the packet reference, transitional adapter entry and all composite handlers retire together. Both scope-isolation plan selections are deduplicated."
     flows: [flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+  - id: KRT-DG005
+    title: "Make Go thread creation atomic when the initial branch is already owned"
+    type: Chore
+    category: Correctness
+    effort: 3
+    depends_on: [KRT-DG001]
+    scope:
+      in:
+        - "go/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; the Go kernel checks demonstrate clean rejection, successful retry and one complete winner under contention."
+    stop_conditions:
+      - "STOP before promoting a shared collision assertion or changing the pinned operation catalogue; hold both for the kernel owner's ruling through Stage 3 under ADR-0081."
+      - "STOP if atomic publication requires a different exported backend API, conflict precedence, root uniqueness or fault guarantee; hold that change for the Go and kernel owners and Stage 3."
+    description: "In go/kernel/kernel_runtime.go and go/kernel/memory_backend.go, a branch collision leaves the existing branch intact but publishes a new thread and root reservation. Make the thread, unique root ownership and initial branch visible together, even to competing creators. Earlier availability checks in Python do not prove concurrent atomicity in Go. This transitional port has no current kernel.memory certificate, and spec/conformance/kernel/operations.json lists only the injected fault for creation. The native repair and proof belong here; the kernel owner controls any shared collision assertion or portable error through Stage 3. Source: audit 2026-12-26 finding A-27."
+    acceptance:
+      mode: contract_test
+      evidence: "Use Go CreateThread to reserve a branch for A and reject B on it. ListThreads must show only A, GetThread and GetThreadByRootTurnNode must find no B or owner for its prospective root, and GetBranch must show A's unchanged owner and head. Retry B on a free branch and verify a distinct root with the correct owner and head. With simultaneous creators competing for one free branch in the same store, exactly one complete thread wins and the loser leaves no reservation and can retry; rejection alone is insufficient."
+    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility", "flow-host-lists-threads-reads-state"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DG006
+    title: "Keep Go tree manifests stable when callers mutate ordered inputs"
+    type: Chore
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DG001]
+    scope:
+      in:
+        - "go/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; Go kernel checks preserve the original and derived tree manifests after native input and read-back mutations."
+    stop_conditions:
+      - "STOP if isolating stored values requires changing identity, path validation or public collection semantics; hold that change for the kernel owner and Stage 3."
+      - "STOP if proof expands to SQLite or PostgreSQL; leave that separate native-reference question with OD-33 and retain the Go memory checks."
+    description: "Tree creation in go/kernel/kernel_runtime.go and insertion in go/kernel/memory_backend.go retain caller-owned ordered values. Isolate nested collections as they enter storage so a saved identity always returns its original manifest, including for trees derived from a base. The defensive reads covered by go/kernel/memory_backend_test.go protect the opposite direction, and serialized adapter calls cannot preserve native aliases. Source: audit 2026-12-26 finding A-28."
+    acceptance:
+      mode: contract_test
+      evidence: "Save the key from Go CreateTurnTree, replace an entry in the caller's map and mutate an element through the original ordered slice. GetTurnTree at that key must return the original identity and manifest. Repeat with changes based on the first tree and verify both saved histories. Mutating a retrieved tree must not alter the next read; a check that never mutates the nested input misses the retained alias."
+    flows: ["flow-host-lists-threads-reads-state", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DG007
+    title: "Expose an ordered Go ancestor walk before enabling the catalogue binding"
+    type: Feature
+    category: Feature-Evolution
+    effort: 2
+    depends_on: [KRT-DG001]
+    scope:
+      in:
+        - "go/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; the public Go traversal passes the native three-node identity, order, termination and missing-tip checks."
+    stop_conditions:
+      - "STOP before publishing the Go API if the KRT-DG001 finding, DS-based re-estimate or Go owner's approval of the iterator shape and versioning is missing; hold publication for that owner and Stage 3 review of the pinned kernel protocol."
+      - "STOP if the walk needs a new portable error, changed observation schema or different traversal contract; hold the affected binding for the kernel owner and Stage 3."
+      - "STOP if another required public operation is missing; hold its binding and route it to KRT-DG001 triage rather than implementing it in the adapter."
+    description: "The point reads and unsorted children in go/kernel/backend.go and the private membership walk in go/kernel/kernel_runtime.go do not return ordered full ancestors. Inventory the required catalogue operations against public Go methods, distinguishing private helpers and unresolved gaps. Prove the existing kernel.node.walkBack behavior in spec/conformance/kernel/operations.json through a public Go traversal before enabling its binding. Leave the missing operation triaged in KRT-DG001 until then; KRT-DG002 must pass kernel.syscall.protocol.node_identity_walk by collecting the native result losslessly under ADR-0075. Source: audit 2026-12-26 finding I-04."
+    acceptance:
+      mode: contract_test
+      evidence: "Through the public Go walk, the node_identity_walk example from kernel-protocol-core-syscall.json yields exactly the checkpoint tip, first completed node and thread root, in order. Verify all three complete node identities, each predecessor link and the root's null predecessor. A missing tip exercises the native failure path, not a successful empty history. The binding inventory must identify the public producer of this sequence; adapter traversal, sorting or repair cannot satisfy it."
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance", "flow-host-lists-threads-reads-state"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DG008
+    title: "Reject duplicate schema paths at native Go registration"
+    type: Feature
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DG001]
+    scope:
+      in:
+        - "go/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; Go registration rejects repeated paths without storing a schema or reserving its identifier, and the corrected retry passes."
+    stop_conditions:
+      - "STOP if the canonical negative case cannot reach public Go registration intact; hold that binding for KRT-DG001 triage and route any contract gap to Stage 3."
+      - "STOP if syscall selection would require changing the interim separation of kernel.edge-validation.composite; hold that change for the OD-19 owner ruling."
+      - "STOP if a selected composite would have to be removed or the rejection assertion weakened; hold retirement for KRT-DG004 and KRT-DJ001."
+    description: "Go registration in go/kernel/kernel_runtime.go accepts typed duplicate paths because go/kernel/memory_backend.go checks only schema identifiers. Reject repeated paths at registration before publishing a schema. The transitional pass from go/kernel-conformance-adapter/operations_runtime.go proves decoder rejection only, not native enforcement or a failed certificate. Keep parser coverage separate under the proposed OD-19 interim and leave the legacy handler to KRT-DG004. KRT-DG002 must forward the native rejection for the canonical kernel.schema.register case. Source: audit 2026-12-26 finding D-10."
+    acceptance:
+      mode: contract_test
+      evidence: "Call Go RegisterSchema directly with a typed schema repeating the messages path from kernel-protocol-extended-syscall.json. Require duplicate_schema_path and no GetSchema result, then register and read a corrected schema under the same ID. A second registration of the valid ID still fails for identifier conflict. A decoder-only rejection that bypasses RegisterSchema cannot count as syscall evidence."
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DG009
+    title: "Prove Go checkpoint recovery without adapter reconciliation"
+    type: Feature
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DG001, KRT-DG002]
+    scope:
+      in:
+        - "go/kernel"
+        - "go/kernel-conformance-adapter"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; the Go after_commit_before_ack trace confirms activation and directly observes complete committed progress and empty staging."
+    stop_conditions:
+      - "STOP if the adapter must reconcile or derive an expected head; hold Go certification and route the finding through KRT-DG002 to the kernel owner."
+      - "STOP if the actual post-commit point cannot be armed or observed; hold that claim for the Go owner under ADR-0076 rather than relabeling an earlier fault."
+      - "STOP if intermediate writes are separately durable; hold intermediate coverage for the observed-durability branches required by closed OD-21 and Stage 3 alignment."
+    description: "In go/kernel/kernel_runtime.go the legacy fault can interrupt between the head write and run bookkeeping, while go/kernel-conformance-adapter/operations_liveness.go reconciles before reading progress. Locate the actual commit boundary and observe public recovery directly as required by kernel-restart-recovery-syscall.json. Any necessary repair belongs to the supported Go lifecycle, not the adapter. Preserve the earlier torn-write and explicit reconciliation exercise separately; its result proves neither permanent loss nor a current certificate failure. Source: audit 2026-12-26 finding D-11."
+    acceptance:
+      mode: contract_test
+      evidence: "After a baseline checkpoint, capture the pending step's staged results and require a token-matched after-commit-before-ack receipt. Read the Go branch head independently, verify it advanced from the baseline to its direct successor and call RecoveryState without adapter repair. The recovered node and subsequent head must equal that successor, the last completed step must be pending, the node and recovery must report the captured work as consumed, and reported and independently observed staging must both be empty. A missing receipt, stale baseline step or stale consumption fails even with the correct head. Verify the earlier ReconcileRun scenario separately."
+    flows: ["flow-crash-mid-checkpoint-recovery", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: planned

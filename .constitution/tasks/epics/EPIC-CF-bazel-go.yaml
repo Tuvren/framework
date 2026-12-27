@@ -29,13 +29,14 @@ tickets:
       command: bun run check
       expected: "Exit 0; the scoped acceptance assertions pass and unaffected lanes retain their baseline results."
     stop_conditions:
-      - "STOP if the change requires a rule override, an undeclared input, or a change to runtime authority occurs; do not improvise."
-    description: "ADR-0071 and ADR-0073; SPK-KRT-OD007. Validate the three module BUILD seeds from CC before invoking go_deps and finish gazelle 0.54.0 generation through rules_go 0.63.0 over go.work. Keep the approved Go 1.25.7 pin; the shared module registrations are already wired."
+      - "STOP if ADR-0073 pin wording conflicts with go.work or locked devenv, or Gazelle requires changing the language minimum; hold the affected wiring for the owner and Stage 3."
+      - "STOP if generation requires a rule override, undeclared input or runtime authority change; hold generation for Stage 3 review."
+    description: "Validate the three module BUILD seeds from CC before invoking go_deps and finish Gazelle generation through the shared rules_go registration in MODULE.bazel under ADR-0071 and ADR-0073. Check the go.work toolchain suggestion against the Go toolchain provisioned by devenv.nix and devenv.lock without changing the separate language minimum. SPK-KRT-OD007 did not establish third-party dependency resolution for non-root members. Corrected for audit 2026-12-26 finding F-02."
     acceptance:
       mode: contract_test
-      evidence: "Assert all three module imports resolve and repeated gazelle generation is clean. No dependency is selected outside native workspace authority; adding the first third-party go.sum is recorded as a mandatory re-test trigger."
+      evidence: "All three module imports resolve and repeated Gazelle generation is clean with the approved Go mirror. The sync gate rejects a mirror set to the distinct go.work language minimum instead of the suggested toolchain. No dependency is selected outside native workspace authority; adding the first third-party go.sum is recorded as a mandatory re-test trigger."
     flows: []
-    certainty: settled
+    certainty: assumed
     status: planned
   - id: KRT-CF002
     title: Run Go tests and nogo through native Bazel rules

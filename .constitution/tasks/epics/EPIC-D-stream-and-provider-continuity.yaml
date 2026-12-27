@@ -1,0 +1,182 @@
+id: D
+name: "Deliver streams and provider continuity faithfully to hosts"
+kind: product
+capabilities: [CAP-012, CAP-019, CAP-020, CAP-030, CAP-031, CAP-050, CAP-051, CAP-055, CAP-057, CAP-061, CAP-062, CAP-063, CAP-069]
+depends_on: []
+priority: 4
+scope:
+  paths:
+    - "typescript/streaming"
+    - "typescript/providers/bridge-ai-sdk"
+    - "typescript/runners/react"
+    - "typescript/host/repl"
+  tech_spec_patchable: []
+estimated_diff_lines: 4500
+estimate_source: planned
+tickets:
+  - id: KRT-D001
+    title: "Keep three staggered stream readers moving when capacity returns"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/streaming/core"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; stream-core tests complete every staggered schedule without a rescue read, overproduction, missing delivery or leaked source."
+    stop_conditions:
+      - "STOP if progress requires more buffering, dropped events or relaxed claims; hold the tee change for Stage 3 contract review."
+      - "STOP if progress depends on changing runtime scheduling or REPL consumption; hold those changes for a boundary owner ruling."
+      - "STOP if the repair requires a spec artifact, conformance plan or tracked compatibility evidence change; hold the affected work for EPIC-H."
+    description: "Restore progress in typescript/streaming/core/src/lib/stream-core.ts when two slow readers free their slots in succession and the producer misses the last notification. Preserve one unread event per open branch, ordered delivery, subscription before the first source pull and cleanup when the last reader leaves. The two-reader case in stream-core.test.ts has only one idle reader. The three collectors in typescript/host/repl/src/lib/repl-host.ts show why this matters but do not establish that the REPL hit this schedule. Source: audit 2026-12-26 finding A-12."
+    acceptance:
+      mode: invariant
+      evidence: "A barrier-controlled trace checker permutes all three claimed reader roles on teeTuvrenStreamEvents and records source pulls, deliveries and releases. With A waiting for event two, let B consume event one, allow the producer to recheck capacity while C is still full, then let C consume or cancel. No second pull occurs while C is full; A receives event two before any further B or C read or close, without relying on elapsed time. Every open reader receives each event once in order. In separate traces a failing next pull reaches every open reader as an error, returning the last reader releases a nonexhausted source exactly once, and late and duplicate claims remain rejected."
+    flows: ["flow-reference-host-proves-sdk", "flow-stream-resume-and-ws-transport"]
+    certainty: assumed
+    status: planned
+  - id: KRT-D002
+    title: "Release claimed stream branches when an adapter returns before its first pull"
+    type: Chore
+    effort: 2
+    depends_on: [KRT-D001]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/streaming/core"
+        - "typescript/streaming/sse"
+        - "typescript/streaming/agui"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; all projection and sequencer cases release abandoned claims exactly once and retain synchronous subscription and ordinary output behavior."
+    stop_conditions:
+      - "STOP if cleanup requires lazy subscription, weaker claim errors, a new published iterator API or a new package dependency; hold that change for Stage 3 review."
+      - "STOP if cleanup requires changing resume cursors, a spec artifact, a conformance plan or tracked compatibility evidence; hold that work for EPIC-H."
+    description: "Release the input claimed by stream-sse.ts, stream-agui.ts and stream-resume.ts even when a consumer returns before requesting any output. Preserve synchronous subscription under stream-core.ts and release each input only once, including when resumable SSE wraps the sequencer. The existing stream-resume.test.ts case exits after two pulls and cannot detect an abandoned unstarted adapter. This failure needs only two branches, independently of the three-reader stall; EPIC-H owns resume-cursor semantics. Source: audit 2026-12-26 finding A-13."
+    acceptance:
+      mode: contract_test
+      evidence: "Claim both tee branches before the first pull, adapting one with toSseFrames, toAgUiEvents, createSequencedTuvrenStreamEvents or the sequencer followed by toResumableSseFrames. Return the adapter unread without starting the source, read two events from its sibling without touching the adapter again, then return the sibling while more data remains. The adapter releases its input once and the source closes exactly once, only after the sibling leaves. Repeat after consumption starts and with repeated returns, checking that source errors still surface. As a control, leave the adapter unstarted but open while its sibling pulls: it retains the first event for projection and backpressures the next pull rather than subscribing late."
+    flows: ["flow-reference-host-proves-sdk", "flow-stream-resume-and-ws-transport"]
+    certainty: assumed
+    status: planned
+  - id: KRT-D003
+    title: "Keep remote sessions reattachable after WebSocket send failures"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/streaming/ws"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; the transport failure matrix passes, the replacement connection remains usable and the existing fatal remote-session failure controls still pass."
+    stop_conditions:
+      - "STOP if recovery requires changing grace, redelivery or fatal binding semantics; hold the lifecycle change for the ADR-0063 owner."
+      - "STOP if recovery requires new close codes or public session packaging; hold that change for Stage 3 review under ADR-0062 and ADR-0068."
+      - "STOP if recovery requires a spec artifact, conformance plan or tracked compatibility evidence change; hold the affected work for EPIC-H."
+    description: "Isolate synchronous socket send failures in typescript/streaming/ws/src/lib/ws-session-transport.ts so a live send cannot end the session and a failed replay cannot leave its sink attached. Acknowledgement and heartbeat ping sends already have guards; cover live delivery, replay, redelivery and pong replies without masking fatal binding failures in typescript/host/remote-session/src/lib/remote-client-session.ts. Hosts still report socket termination outside calls to this private transport. EPIC-H owns resume-cursor semantics and binary WebSocket frames. When this lands with its evidence, the closeout can settle architecture/boundaries.yaml#BND-01. Source: audit 2026-12-26 finding A-14."
+    acceptance:
+      mode: contract_test
+      evidence: "Drive createWsSessionTransport with the throwing sink from ws-session-transport.test.ts, heartbeat enabled and positive disconnect grace. Seed a session with one turn start, a known cursor, retained events and an unanswered invocation. Independently throw on acknowledgement, first live frame, first replay frame, invocation redelivery and pong. Each failed socket closes and detaches once with no remaining heartbeat timers. Reattach to the same session within grace: the replacement receives acknowledgement, the exact retained suffix after the last good cursor, the unanswered invocation with its original correlation identity and subsequent live frames in order. A stale close cannot detach the replacement, while a broken underlying binding still ends the session."
+    flows: ["flow-remote-session-reattach-and-redelivery", "flow-stream-resume-and-ws-transport"]
+    certainty: assumed
+    status: planned
+  - id: KRT-D004
+    title: "Preserve active identities and report the runtime version in transcript replay"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/host/repl"
+    verification:
+      command: "bun run nx run host-repl:test"
+      expected: "Exit 0; built CLI recording and replay pass the creation, status, fork, version and historical compatibility cases, and the deliberately corrupted transcripts are rejected."
+    stop_conditions:
+      - "STOP if identity comparison requires changing the transcript schema or its compatibility rules; hold that change for the Stage 3 transcript contract owner."
+      - "STOP if obtaining build identity requires a direct host import of an internal engine package; hold the metadata route for ADR-0059 owner review."
+      - "STOP if replay requires changes to a spec artifact, conformance plan or tracked compatibility evidence; hold the affected work for EPIC-H on streaming or EPIC-G on providers."
+    description: "Make repl-replay.ts recognize the active thread and branch reported by repl-shell.ts across fresh runtimes without ignoring changes to user data. The passing CLI fixture in repl.test.ts stops at creation, before status reveals the fresh identifiers. Capture and compare the actual runtime build version in cli.ts and repl-replay.ts instead of the shared placeholder, keeping historical headers readable and version differences informational. Preserve the distinction between deterministic commands and nondeterministic provider responses; EPIC-F owns additional durable reads. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-051. Source: audit 2026-12-26 finding A-16."
+    acceptance:
+      mode: contract_test
+      evidence: "Through the built headless reference CLI, isolate both recording and replay from local credentials and provider fallbacks. With the fixture provider, record .thread new, .status, a second .thread new and .status, then .branch fork and .status. Fresh replay asserts deterministic equality across regenerated IDs, distinguishes the threads and changes only the branch on fork. Substituting an earlier active thread or branch fails at the affected ordinal, as does altering a nested user field named threadId in a deterministic payload. The recorded runtimeVersion matches runtime build metadata and replays without a version warning; a historical @tuvren/runtime@0.0.0 header warns with both versions but still passes. Real-provider responses retain their nondeterministic treatment."
+    flows: ["flow-reference-host-headless-transcript", "flow-reference-host-proves-sdk"]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-BL#follow-up:1ecf1cf060ce"
+  - id: KRT-D005
+    title: "Make mediated MCP calls work through the pinned Responses provider"
+    type: Chore
+    effort: 3
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/providers/bridge-ai-sdk"
+        - "typescript/host/repl"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; the real offline provider exercises both modes, all attribution and rejection controls pass, and existing provider-native and client-call behavior remains intact."
+    stop_conditions:
+      - "STOP if ProviderMediatedToolConfig cannot identify the server and returned call unambiguously or a new public result field is needed; hold that attribution for a Stage 3 providers ruling."
+      - "STOP if the repair requires a native provider client, a provider upgrade or live credentials; hold that expansion for the ADR-0055 owner."
+      - "STOP if attribution requires a spec artifact, conformance plan or tracked compatibility evidence change; hold that work for EPIC-G."
+    description: "Make ai-sdk-provider-bridge.ts and ai-sdk-provider-bridge-prompt.ts honor the minimal MCP endpoint declaration in spec/providers/typespec/main.tsp with the installed OpenAI Responses model. Supplemental options cannot bypass the model check, and neither the intermediate argument assertion in ai-sdk-provider-bridge-provider-tools.test.ts nor the synthetic model in provider-mediated-execution-class.ts proves the SDK accepts the request. Exercise both modes offline through the private REPL package, which declares the pinned SDK, without changing the AY007 plan. Attribute only unambiguous dynamic results to the declared provider-mediated tool by name; EPIC-G owns explicit capability ID propagation. Source: audit 2026-12-26 finding A-17."
+    acceptance:
+      mode: contract_test
+      evidence: "Pass the installed createOpenAI default Responses model to createAiSdkProviderBridge with an offline injected fetch and one MCP declaration containing only name, mediation type and a non-secret endpoint. In generate and stream, check that the outbound request includes a server label and the declared URL. Supply a Responses MCP reply for that label so the installed SDK emits a dynamic mcp.<name> call and result. Bridge results and public turn events identify the declared tool, original call ID, provider ownership and provider-mediated execution, with no local execution or tool.audit event. An unsupported model is rejected even with an OpenAI bridge ID. Separately reject a mismatched server label and an undeclared result. Declared synthetic results remain supported and orphan provider calls produce neither a result observation nor a client call."
+    flows: ["flow-invocation-time-binding-policy-attribution", "flow-react-runner-turn-execution"]
+    certainty: assumed
+    status: planned
+  - id: KRT-D006
+    title: "Preserve streamed reasoning signatures through durable history and replay"
+    type: Chore
+    effort: 2
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/providers/bridge-ai-sdk"
+        - "typescript/runners/react"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; streamed multi-block persistence and subsequent request replay retain the original continuity values, while the independent screening and generate controls pass."
+    stop_conditions:
+      - "STOP if preserving continuity requires weakening ADR-0044 diagnostic screening or copying arbitrary diagnostic content into durable reasoning; hold the repair for a ruling from the security and provider boundary owners."
+      - "STOP if correct block association requires changing the published provider chunk or durable message shape; hold the contract change for Stage 3 review."
+      - "STOP if continuity requires a spec artifact, conformance plan or tracked compatibility evidence change; hold the affected work for EPIC-G."
+    description: "Preserve each canonical reasoning signature from ai-sdk-provider-bridge-stream.ts when react-runner-stream-support.ts finalizes the assistant message, without relying on provider-specific diagnostic keys. The next request from ai-sdk-provider-bridge-prompt.ts must recover the original values from durable history alone, not the screened copies from ai-sdk-provider-bridge-utils.ts. The long-value test and short conformance probe cover generate, while inspecting a streamed delta alone cannot establish persistence or reconstruction. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-030, product/capabilities.yaml#CAP-031, product/capabilities.yaml#CAP-069, architecture/boundaries.yaml#BND-07. Source: audit 2026-12-26 finding A-18."
+    acceptance:
+      mode: contract_test
+      evidence: "Drive a public streamed ReAct turn through createAiSdkProviderBridge with two distinguishable signed reasoning blocks, one carrying the existing synthetic long opaque marker. Compare each canonical delta with its persisted assistant part and the following provider request rebuilt from durable messages alone: signatures remain exact and on the correct blocks even when diagnostic copies are screened. Verify an empty redacted block remains redacted without displacing either signature. Bridge diagnostics mask the long marker and synthetic credential, and neither the credential nor unrelated diagnostic data becomes continuity. The long-value generate control still round-trips."
+    flows: ["flow-react-runner-turn-execution", "flow-two-funnel-routing"]
+    certainty: assumed
+    status: planned
+  - id: KRT-D007
+    title: "Require a completed client call before deferring structured output"
+    type: Chore
+    effort: 1
+    depends_on: [KRT-D006]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/providers/bridge-ai-sdk"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; direct bridge generate and stream agree on the provider-only rejection and retain valid client-call deferral and structured completion."
+    stop_conditions:
+      - "STOP if the direct trace does not establish the suspected exemption; hold the behavioral edit and send the trace to the bridge owner for a ruling."
+      - "STOP if aligning completion requires replacing the schema validator; hold that separate work for the OD-23 owner ruling."
+      - "STOP if completion requires a spec artifact, conformance plan or tracked compatibility evidence change; hold the affected work for EPIC-G."
+    description: "First establish whether ai-sdk-provider-bridge-stream.ts accepts a missing structured document after only provider-owned tool input and completion, unlike ai-sdk-provider-bridge-generate.ts. This is a suspected direct-bridge discrepancy, not a reproduced incident or a claim about live-provider frequency. Normal ReAct validation in react-runner.ts already rejects the missing document. Align the two bridge modes while retaining deferral for completed client calls and leaving validator selection to OD-23. Source: audit 2026-12-26 finding A-21."
+    acceptance:
+      mode: contract_test
+      evidence: "Record the pre-repair outcomes through createAiSdkProviderBridge with structured output requested and no document. Give generate and stream equivalent declared provider-only calls and results, including the incremental provider-owned input start, input and completion in the stream, and finish both with unified tool-calls. After repair, generate and the fully consumed stream both fail with structured_output_validation, with no client call emitted. In both modes a genuine completed client call still permits deferral to a later iteration and a valid structured document succeeds."
+    flows: ["flow-react-runner-turn-execution", "flow-invocation-time-binding-policy-attribution"]
+    certainty: assumed
+    status: planned

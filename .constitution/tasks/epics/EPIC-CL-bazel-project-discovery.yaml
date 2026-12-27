@@ -31,13 +31,13 @@ tickets:
       command: bun run check
       expected: "Exit 0; the scoped acceptance assertions pass and unaffected lanes retain their baseline results."
     stop_conditions:
-      - "STOP if the change requires a rule override, an undeclared input, or a change to runtime authority occurs; do not improvise."
-    description: "ADR-0071 decision 7. Declare boundary and layer tags in a Starlark macro and generate a project manifest that retains all 57 Nx project identities. Export target names, commands and tags needed by discovery consumers; do not use bazel query inside sandboxed tests."
+      - "STOP if parity requires a rule override, undeclared input, runtime authority change or weaker sandbox; hold the affected mapping for the owner and Stage 3 under ADR-0071."
+    description: "Under ADR-0071 decision 7, declare boundary and layer tags in a Starlark macro and generate tools/bazel/projects.json for every Nx project on the same commit. Include providers-typescript-conformance-adapter from typescript/providers/conformance-adapter/project.json, already selected by tools/scripts/verify.ts. Export target names, commands and tags needed by discovery consumers; do not use bazel query inside sandboxed tests. Corrected for audit 2026-12-26 finding G-06."
     acceptance:
       mode: contract_test
-      evidence: "Assert the generated manifest has a one-to-one mapping to the 57 baseline projects, preserves boundary and layer tags, and regenerates deterministically from declared build metadata."
+      evidence: "The generated manifest regenerates deterministically from declared build metadata and matches the same-commit Nx inventory one-to-one in both directions by project name, tags and target mappings. Adding, removing or retagging one project on one side in separate fixtures fails by project name, as does a missing target or an identity substitution that preserves the count."
     flows: []
-    certainty: settled
+    certainty: assumed
     status: planned
   - id: KRT-CL002
     title: Make discovery gates read the generated manifest

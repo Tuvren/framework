@@ -67,11 +67,13 @@ tickets:
       command: bun run verify
       expected: "Exit 0; the scoped acceptance assertions pass and unaffected lanes retain their baseline results."
     stop_conditions:
-      - "STOP if module resolution needs a carried ruleset patch or host gcc occurs; do not improvise."
-    description: "ADR-0071 and ADR-0073; SPK-KRT-OD007. Register rules_rust 0.74.0, rules_go 0.63.0, gazelle 0.54.0, rules_python 2.3.4, rules_buf 0.5.4 and aspect_rules_lint 2.9.1. Mirror Rust 1.95.0, Go 1.25.7, Python 3.13 and ruff 0.15.21 pins. Register a hermetic C toolchain, protobuf 33.4 and prefer_prebuilt_protoc. Retain Nx while targets are ported. Assumption: The combined module graph and selected hermetic C registration retain the isolated spike results. Complete the native language extension wiring over the Go BUILD seeds and exported Python requirements prepared by CC001, so later language epics never race to edit MODULE.bazel."
+      - "STOP where ADR-0073 pin wording conflicts with current authorities; hold affected registrations for an owner ruling and Stage 3 clarification."
+      - "STOP the Python mirror until the owner and Stage 3 resolve the planned Bazel Python 3.13 versus development Python 3.14.10 alignment."
+      - "STOP if resolution requires host gcc, a carried ruleset patch, a native lock change or departure from OD-07; hold the affected graph for the owner and Stage 3."
+    description: "Preserve the rules_rust pin in MODULE.bazel and the Rust toolchain already matching rust-toolchain.toml. Wire the approved rules_go, gazelle, provisional rules_python, rules_buf and aspect_rules_lint registrations over CC001's Go BUILD seeds and frozen Python export under ADR-0071 and ADR-0073. Mirror the go.work toolchain suggestion rather than the language minimum, take Ruff from uv.lock and use only the approved Python alignment with devenv.nix and devenv.lock. Register hermetic C tools and the approved protobuf dependency with prefer_prebuilt_protoc; SPK-KRT-OD007 did not prove the combined graph. Keep Nx during the port and Dart native-wrapped against the devenv SDK and pubspec.yaml workspace with pubspec.lock authoritative. Corrected for audit 2026-12-26 finding F-02."
     acceptance:
       mode: runbook_probe
-      evidence: "Apply module resolution with a scrubbed host PATH and on ubuntu. Probe C compiler selection and prebuilt protoc authenticity. Expect analysis without host gcc and exact ruleset/toolchain pins, with native locks unchanged."
+      evidence: "Resolve and analyze the combined Bazel graph on scrubbed-PATH NixOS and Ubuntu CI. Compare resolved rulesets with the approved Stage 3 pins in stack.yaml and ADR-0073 after clarification. Check Rust against rust-toolchain.toml, Go against go.work and locked devenv, Python against the approved alignment and Ruff against uv.lock. Confirm prebuilt protoc authenticity and hermetic C selection with host gcc unavailable; both environments must succeed without changing native locks."
     flows: []
     certainty: assumed
     status: planned
@@ -111,18 +113,18 @@ tickets:
         - tools/bazel/toolchain-sync.test.ts
         - tools/bazel/toolchain-sync.bzl
         - tools/bazel/BUILD.bazel
-        - go.work
     verification:
       command: bun run check
       expected: "Exit 0; the scoped acceptance assertions pass and unaffected lanes retain their baseline results."
     stop_conditions:
-      - "STOP if a native authority must change beyond the approved version mirror occurs; do not improvise."
-    description: "ADR-0071 and ADR-0073; SPK-KRT-OD007. Mirror approved Go 1.25.7 in go.work where gazelle requires it. Add sync checks for MODULE pins against rust-toolchain.toml, go.work, uv.lock and devenv, including ruff. Preserve Cargo.lock and language workspace files as dependency authorities."
+      - "STOP if ADR-0073 pin wording conflicts with native authorities or sync would require changing a native lock or language minimum; hold that check for the owner and Stage 3."
+      - "STOP the Python sync check until the owner and Stage 3 resolve the Bazel versus development interpreter alignment."
+    description: "Gate MODULE.bazel mirrors in tools/bazel/toolchain-sync.ts against rust-toolchain.toml, go.work, the toolchains provisioned by devenv.nix and devenv.lock, and Ruff in uv.lock. Check the Go toolchain suggestion separately from the workspace language minimum and apply only the approved Python interpreter alignment. Preserve Cargo.lock and native workspace files as dependency authorities under ADR-0071 and ADR-0073. Corrected for audit 2026-12-26 finding F-02."
     acceptance:
       mode: contract_test
-      evidence: "Assert deliberate changes to each mirrored Rust, Go, Python or ruff pin fail the sync gate and restored matching pins pass. The Go workspace minimum is compatible with gazelle 0.54.0 and no third-party dependency is invented."
+      evidence: "The sync gate accepts matching Rust, Go, Python and Ruff mirrors and rejects each deliberately altered mirror in isolation until restored. Substituting the distinct go.work language minimum for the toolchain suggestion fails. Gazelle runs with the approved toolchain without changing the minimum, native locks or third-party dependencies."
     flows: []
-    certainty: settled
+    certainty: assumed
     status: planned
   - id: KRT-CC005
     title: Record installed Bazel rule pins separately

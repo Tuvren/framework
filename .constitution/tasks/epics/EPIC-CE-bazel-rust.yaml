@@ -28,13 +28,13 @@ tickets:
       command: "bun run verify:kernel"
       expected: "Exit 0; the scoped acceptance assertions pass and unaffected lanes retain their baseline results."
     stop_conditions:
-      - "STOP if the change requires a rule override, an undeclared input, or a change to runtime authority occurs; do not improvise."
-    description: "ADR-0071 and ADR-0073; SPK-KRT-OD007. Use crate_universe over Cargo.lock for the kernel library and unit tests, with rustfmt and Clippy aspects. Restore the 27 kernel tests omitted by the standing Bazel island."
+      - "STOP if parity requires a rule override, undeclared input or runtime authority change; hold the affected target for the owner and Stage 3 rather than dropping tests."
+    description: "Under ADR-0071 and ADR-0073, use crate_universe over Cargo.lock for the kernel library and unit tests, with rustfmt and Clippy aspects. Restore the full Cargo unit inventory, including both rollback tests in rust/kernel/src/memory/journal.rs imported through rust/kernel/src/memory.rs. The standing kernel_baseline_test in rust/kernel/BUILD.bazel covers rust/kernel/tests/kernel_baseline.rs separately, not the unit suite. Corrected for audit 2026-12-26 finding G-06."
     acceptance:
       mode: contract_test
-      evidence: "Assert all 27 kernel unit tests are selected by the Bazel test target and match Cargo on the same commit. A kernel source edit reruns the target, and unchanged inputs cache correctly."
+      evidence: "Cargo and Bazel test reports match by fully qualified test name in both directions on the same commit, comparing kernel unit and kernel_baseline integration inventories separately. Omitting either journal rollback test fails parity by name even if another test preserves the total; integration tests cannot substitute. A kernel source edit reruns the target, and unchanged inputs cache correctly."
     flows: []
-    certainty: settled
+    certainty: assumed
     status: planned
   - id: KRT-CE002
     title: Port gRPC service and build-script generation

@@ -1,0 +1,242 @@
+id: B
+name: "Keep turns bounded and resumable across approval and handoff"
+kind: product
+capabilities: [CAP-005, CAP-009, CAP-013, CAP-014, CAP-016, CAP-017, CAP-019, CAP-020, CAP-026, CAP-027, CAP-036, CAP-042, CAP-054, CAP-060, CAP-061, CAP-063, CAP-068]
+depends_on: []
+priority: 2
+scope:
+  paths:
+    - "typescript/runtime"
+    - "typescript/sdk"
+    - "typescript/conformance-adapter"
+    - "spec/conformance/engine"
+    - "spec/conformance/tools"
+    - "spec/core/authority-packet.json"
+    - "tools/conformance/harness/generated"
+    - "reports/compatibility"
+  tech_spec_patchable: []
+estimated_diff_lines: 11500
+estimate_source: planned
+tickets:
+  - id: KRT-B001
+    title: "Prevent expired turns from dispatching approved tools or completing through hooks"
+    type: Feature
+    effort: 2
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+        - "typescript/sdk/test"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; runtime and SDK tests distinguish expired from valid approval and hook execution, including durable reads and branch reuse."
+    stop_conditions:
+      - "STOP if expiration cannot release the paused run using existing lifecycle operations; hold that transition for the kernel owner and Stage 3 review rather than adding a syscall."
+      - "STOP if the repair requires changing the public execution result, approval contract or bound definitions; hold the shape change for Stage 3."
+      - "STOP if enforcing startup expiry requires atomic rewind after a hard iteration failure; hold that work for the OD-24 owner."
+    description: "Apply the ADR-0043 turn deadline in runtime-core.ts, runtime-core-execution-controller.ts and runtime-core-execution-session.ts throughout startup and approval resume, not just in runtime-core-loop.ts. In runtime-core-startup.ts and runtime-core-tool-resume.ts, close the paused run before the resumed start and prevent approved dispatch once the original deadline expires. The existing runtime-core.execution-bounds.test.ts checks for execution only before approval, so a later timeout can hide an external action. On a fresh turn, even a terminal beforeTurn hook must respect the turn deadline independently of the extension timeout. Hard-failure rewind remains with the OD-24 owner. Source: audit 2026-12-26 finding A-06."
+    acceptance:
+      mode: contract_test
+      evidence: "Advance the injected clock past the executeTurn deadline while paused. After resolveApproval, require zero invocations, no result for the call in readBranchMessages, a failed awaitResult with execution_bound_exceeded for maxWallClockMs and the matching fatal error before turn.end in events. Verify the paused run closes before resumed startup and a new turn completes on that branch. Just inside the original budget the same approval executes once and commits its result. Advance the clock inside a fresh beforeTurn hook: expiry prevents runner entry and yields the same failure even for a terminal resolution, whereas an in-budget terminal hook completes normally without runner entry. Confirm the host-visible failure and branch reuse through createTuvren as well as the runtime clock exercise."
+    flows: ["flow-bounded-execution-runaway-turn", "flow-tool-approval-pause-resume"]
+    certainty: assumed
+    status: planned
+  - id: KRT-B002
+    title: "Prove client dispatch precedes lease loss and late success cannot commit"
+    type: Chore
+    effort: 2
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime/test"
+        - "typescript/conformance-adapter"
+        - "spec/conformance/engine"
+        - "spec/core/authority-packet.json"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0; both the framework-runtime package exercise and shared runtime-lifecycle-af.client-result-as-proposal-authority-lost assertions pass under the ordered schedule, with valid-authority control and fresh evidence."
+    stop_conditions:
+      - "STOP if the exercise must alter production renewal timing, backend clock authority or client dispatch semantics; hold the production change for the runtime owner."
+      - "STOP if proving cancellation requires a new public observation or a pinned adapter or plan schema change; hold that extension for Stage 3."
+      - "STOP if loss can be ordered only by waiting for dispatch completion or relying on timer scheduling; hold the exercise for a verification owner ruling."
+    description: "In server-execution-class.bg004-authority-loss.test.ts and framework-adapter-recovery-scenarios.ts, the reply already waits for renewal failure but dispatch can start too late. Allow simulated renewal failure in framework-adapter-runtime.ts only after dispatch starts, and release the reply only after observing cancellation. Have runtime-api-lifecycle-extended.json judge that order rather than just dispatch count and committed success. Keep the backend clock authoritative for real leases and refresh generated authority and tracked compatibility evidence with the plan. This corrects a load-dependent exercise, not a demonstrated production lease defect. Source: audit 2026-12-26 finding D-15."
+    acceptance:
+      mode: contract_test
+      evidence: "Stall setup beyond the former renewal threshold in both the package exercise and runtime.client-result-as-proposal. Observe one endpoint dispatch entry, renewal rejection while the reply is held, run-lease cancellation, then a late success with the original call ID and client lease token. After the late return, readBranchMessages must show no committed client success; a mismatched token cannot prove run_authority_lost. The shared plan rejects missing or reversed observations even if dispatch count and final absence match. The equivalent dispatch under valid run authority commits once, and missing dispatch entry fails the exercise within a bound rather than hanging."
+    flows: ["flow-tuvren-client-capability-lease-dispatch", "flow-preemption-idempotent-side-effect", "flow-authority-packet-driven-conformance"]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-DL#follow-up:4a269a0b5447"
+  - id: KRT-B003
+    title: "Settle expired turns without waiting for uncooperative runners or tools"
+    type: Feature
+    effort: 3
+    depends_on: [KRT-B001]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; both held-operation runtime regressions settle before release and reject late mutations while existing cancellation and lease-loss controls pass."
+    stop_conditions:
+      - "STOP if safe deadline settlement requires changing failed-iteration transaction semantics; hold that portion for OD-24 and Stage 3 kernel authority."
+      - "STOP if a race requires a new externally visible precedence rule not established by ADR-0043 or existing cancellation and lease behavior; hold that case for an owner ruling."
+      - "STOP if settlement requires a new public handle contract or guaranteed cancellation of external effects; hold that extension for an owner ruling."
+    description: "Make the ADR-0043 deadline in runtime-core.ts settle the handle in runtime-execution-handle.ts even when a runner or tool ignores abort. The doubles in runtime-core.execution-bounds.test.ts and framework-adapter-execution-bounds.ts both wake on abort, and runtime-core-iteration.ts already discards runner progress specifically on lease loss. Prevent late callbacks and results from runtime-core-runner-support.ts, tool-execution-single.ts and execution-timeouts.ts from publishing events, staging output or changing finalized history. External effects may continue; KRT-G002 owns MCP cancellation forwarding and the OD-24 owner retains hard-failure rewind. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-054, architecture/boundaries.yaml#BND-03. Source: audit 2026-12-26 finding A-07."
+    acceptance:
+      mode: contract_test
+      evidence: "In separate executeTurn cases hold a runner and a tool after entry despite abort, with no earlier independent timeout. Before releasing each, require a failed awaitResult with execution_bound_exceeded for maxWallClockMs, one matching fatal error followed by the final turn.end, a closed events stream and released run ownership. Record kernel branch.get and readBranchMessages, then release late callbacks and results and verify unchanged events, head, messages and terminal result with no late staging. In-budget work succeeds, cooperative work receives abort and ordinary cancellation retains intentional partial output. Races with completion, cancellation or lease loss must yield only one terminal outcome."
+    flows: ["flow-bounded-execution-runaway-turn", "flow-react-runner-turn-execution", "flow-preemption-idempotent-side-effect"]
+    certainty: assumed
+    status: planned
+  - id: KRT-B004
+    title: "Continue untouched sequential tool calls after approval without replaying results"
+    type: Feature
+    effort: 3
+    depends_on: [KRT-B001]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; sequential approval, repeated pause, edited and rejected decisions, cancellation and cold-recovery regressions pass with exact call identities and ordered results."
+    stop_conditions:
+      - "STOP if continuation requires a new durable lineage or public approval shape; hold that change for Stage 3 contract review."
+      - "STOP if a rejection-only case would impose a new framework-wide continuation policy; hold the disputed case for the host or runner owner."
+      - "STOP if recovery cannot distinguish already completed effects from unvisited calls using existing evidence; hold ambiguous replay for an owner ruling instead of re-executing it."
+    description: "Sequential admission in tool-execution-batch.ts correctly stops at the first gate, but runtime-core.tool-batching.test.ts ends before resume can silently drop the remaining calls. When a decision allows continuation, have tool-execution.ts and runtime-core-tool-resume.ts admit those calls in order under their own policy and approval checks. Preserve original call identities and durable progress through repeated pauses in runtime-core-tool-batch-finalization.ts without charging the requested batch twice. Existing expired-run recovery cannot repair ordinary resume; use the existing interrupted-batch lineage without adding host reattachment or changing host or runner control of rejection-only continuation. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-013, product/capabilities.yaml#CAP-016, architecture/boundaries.yaml#BND-08. Source: audit 2026-12-26 finding A-08."
+    acceptance:
+      mode: contract_test
+      evidence: "Start a sequential batch of gated A followed by B through executeTurn. Only A is inspected and presented before resolveApproval; once A is approved, B runs once or requests its own approval before model re-entry. Check events, invocation counts, readBranchMessages and the next runner input for one ordered result per resolved original call ID. Repeat with a completed prefix, edited input, a second pause and a replacement runtime recovering an expired run: the edit takes effect, completed work never repeats and a maxToolCalls limit equal to the original batch size suffices. Rejection never executes the rejected call and follows the selected continuation policy; cancelling the paused handle dispatches no remaining calls. Parallel admission remains unchanged."
+    flows: ["flow-tool-approval-pause-resume", "flow-crash-mid-checkpoint-recovery"]
+    certainty: assumed
+    status: planned
+  - id: KRT-B005
+    title: "Apply the initiating agent's server budget consistently across approvals and handoffs"
+    type: Feature
+    effort: 3
+    depends_on: [KRT-B004]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+        - "typescript/conformance-adapter"
+        - "spec/conformance/tools"
+        - "spec/core/authority-packet.json"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; the shared AX003 lifecycle assertions distinguish actual invocation and retry counts, typed results and audit events across both gates and handoff orders."
+    stop_conditions:
+      - "STOP if an approval, edit, retry or handoff combination needs a charging rule not specified by the current AX003 contract; hold only that combination for the owner before changing shared expectations."
+      - "STOP if implementing the documented behavior requires changing the public rate-limit shape or pinned conformance schema; hold that change for Stage 3."
+      - "STOP if the proof requires framework conformance migration, a validator choice or reassignment of client execution; hold that expansion for its owner, including OD-23 for validation."
+    description: "Honor AX003 in runtime-contract-shapes.ts across runtime-core-startup.ts, runtime-core-runner.ts, runtime-core-runner-support.ts and runtime-core-transition-support.ts: the initiating agent governs even when it has no limit or hands off before the first tool batch. In tool-execution-resolution.ts, tool-execution.ts and runtime-core-tool-resume.ts, charge an eligible logical call once before either policy or tool-declared approval, not again on approval or idempotent retry. Newly admitted work gets a fresh budget segment on resume, not a new turn deadline. Extend the ordinary-tool coverage in framework-adapter-tuvren-server-execution-class.ts and tuvren-server-execution-class.json and refresh generated authority and tracked compatibility evidence together. Framework migration stays deferred with the conformance owners and validator selection stays with the OD-23 owner. Source: audit 2026-12-26 finding A-32."
+    acceptance:
+      mode: contract_test
+      evidence: "Compare inert counting tools gated by policy and by tool declaration through executeTurn, resolveApproval and shared runtime.tuvren-server.lifecycle observations. With zero slots both yield tool_invocation_rate_limited and a rate_limited tool.audit event without dispatch. With one slot the gated call runs only after approval and a later parallel sibling is rate-limited before the pause. In a separate sequential batch the first unvisited call can use the fresh slot on resume, but the next cannot. With two slots in one window, an idempotent call succeeds after retry, a second logical call succeeds and a third is rate-limited without execution. Before and after first use, hand off between conflicting configurations: counts, results and audit events must follow the initiator, including no limit for an unconfigured initiator. Ordinary denials remain denials and client dispatch consumes no server slot."
+    flows: ["flow-invocation-time-binding-policy-attribution", "flow-tool-approval-pause-resume", "flow-runner-handoff-child-orchestration"]
+    certainty: assumed
+    status: planned
+  - id: KRT-B006
+    title: "Make fresh and resumed turn markers agree in memory and over SSE"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; the runtime adapter integration tests distinguish absent from present-undefined and verify the same captured pause hash on both projections."
+    stop_conditions:
+      - "STOP any change to the released TurnStartEvent signature, optional schema field or general guard acceptance and route it to Stage 3."
+      - "STOP any change to durable pause identity or approval handle semantics and refer it to the runtime owner rather than changing the expected hash."
+    description: "In runtime-core-startup.ts, omit resumedFrom on fresh starts and report the actual pause checkpoint on approval resume under the optional contract in runtime-event-contract-shapes.ts and spec/streaming/typespec/main.tsp. The live clone preserves an undefined property that JSON drops, while the REPL checks only its value. Extend the existing fresh split in stream-adapters.test.ts and add SSE to the resumed split without losing AG-UI observations. This is a producer correction, not a compiler or optional-field rollout; KRT-H001 owns resumed stream positions. Source: audit 2026-12-26 finding A-31."
+    acceptance:
+      mode: contract_test
+      evidence: "Split execution handle events into live, toSseFrames and AG-UI consumers. Object.hasOwn must report no resumedFrom on either the fresh live turn.start or its decoded SSE object; an own undefined value fails even though JSON drops it. Capture the durable pause checkpoint before resolveApproval. The replacement handle's live and decoded starts must both own resumedFrom equal to that checkpoint, not merely a well-formed hash. Preserve the turn ID and emit turn.start before approval.resolved. Retain the AG-UI approval, pause, resolution and completion observations."
+    flows: ["flow-react-runner-turn-execution", "flow-tool-approval-pause-resume", "flow-reference-host-proves-sdk"]
+    certainty: assumed
+    status: planned
+  - id: KRT-B007
+    title: "Terminate late first claims on completed orchestration self streams"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0 with late self-stream success, failure, single-consumer and approval-replacement cases completing without a pending iterator."
+    stop_conditions:
+      - "STOP if late termination requires replay, multiple consumers or reactivation of a superseded handle; hold that contract change for a Stage 3 patch."
+      - "STOP if termination requires generalized worker aggregation; hold that extension for the OD-02 owner."
+    description: "In orchestration-runtime.ts and orchestration-runtime-node.ts, let the first events() pull terminate on a completed current handle even when only allEvents() was consumed during execution. The subtree stream already handles late consumers, but a new self queue in runtime-core-shared.ts can wait forever after its watcher finishes. Preserve single consumption per generation without replay or restarting execution, and keep a pause distinct from terminal completion of the replacement. Generalized worker aggregation remains with the OD-02 owner. Source: audit 2026-12-26 finding A-10."
+    acceptance:
+      mode: contract_test
+      evidence: "Drain allEvents() on successful and failed orchestration handles, then require the first events() pull to terminate within a bounded observation without replay, additional runner invocations or a changed awaitResult(). A second claim fails with event_stream_already_consumed. After resolveApproval(), the superseded handle rejects events() with invalid_orchestration_handle and retains its paused status. The replacement delivers its own live events and terminates; in a separate run its first late pull after subtree closure also terminates."
+    flows: ["flow-runner-handoff-child-orchestration", "flow-tool-approval-pause-resume"]
+    certainty: assumed
+    status: planned
+  - id: KRT-B008
+    title: "Forward descendant events until the entire worker subtree finishes"
+    type: Feature
+    effort: 3
+    depends_on: [KRT-B007]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+        - "typescript/conformance-adapter"
+        - "spec/conformance/engine"
+        - "spec/core/authority-packet.json"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; the shared nested-attribution assertions verify late descendant delivery, attribution and termination from observed orchestration streams."
+    stop_conditions:
+      - "STOP any extension to generalized parallel aggregation, child persistence or new failure-combination semantics; obtain an OD-02 owner ruling."
+      - "STOP if settlement depends on a subscriber draining the stream or requires a new public completion contract; hold that change for the BND-16 owner."
+      - "STOP if the observations need a change to the pinned plan format or adapter protocol; hold that extension for Stage 3 review."
+    description: "Keep forwarding descendant events in orchestration-runtime-node.ts after a middle worker finishes, until its subtree drains. Neither a worker's own result nor a consumer's exit establishes subtree completion, and orchestration-runtime.ts aggregates child results separately. Replace the ancestor delays that mask the loss in orchestration-runtime.test.ts and framework-adapter-orchestration.ts with an explicit completion order, strengthen runtime-api-orchestration.json and refresh generated authority and tracked framework compatibility evidence. This covers existing recursive spawning only; the OD-02 owner retains generalized parallel aggregation. When this lands with its evidence, the closeout can settle architecture/boundaries.yaml#BND-16. Source: audit 2026-12-26 finding A-09."
+    acceptance:
+      mode: contract_test
+      evidence: "Through createOrchestrationRuntime and spawn, subscribe to both ancestors' allEvents() streams and hold the grandchild until the middle worker's own events() ends with completed status. Neither ancestor stream may close early. After release, both must receive the grandchild's text and turn.end exactly once with its agent, worker and thread identity, then close. The shared nested-attribution plan must detect a missing late event even if awaitResult() still reports the correct child results. Compare descendant-first completion and repeat with one consumer exiting early: its subscription closes, the remaining observer receives the late events and settlement needs no further reads from the departed consumer."
+    flows: ["flow-runner-handoff-child-orchestration"]
+    certainty: assumed
+    status: planned
+  - id: KRT-B009
+    title: "Avoid rereading active message bodies for turn finalization metadata"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-B003]
+    category: Perf
+    scope:
+      in:
+        - "typescript/runtime"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0 with phase-specific read-count checks and runtime context, hook, finalization and payload behavior checks passing."
+    stop_conditions:
+      - "STOP any optimization that changes hook ordering, exposes stale context or bypasses required missing or erased payload checks; refer the semantic conflict to the BND-05 owner."
+      - "STOP if fewer reads require a new kernel operation or changed persisted manifest semantics; hold the contract change for a Stage 3 patch."
+    description: "Avoid loading active message bodies for head and manifest reads in runtime-core-head-state.ts, runtime-core-finalization.ts and runtime-core-status.ts. The existing manifest still permits three scans of an unchanged active set at finalization; the count excludes older branch history. In runtime-core-loop.ts and runtime-core-context-ops.ts, distinguish manifest-only decisions from hooks, rewrites and runner execution that require current content. Measure operations rather than latency because product/constraints.yaml defers performance budgets. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-009. Source: audit 2026-12-26 finding C-04."
+    acceptance:
+      mode: invariant
+      evidence: "For increasing active sets of N messages, count kernel store.get operations by hash and executeTurn phase, separating message bodies from manifest and lineage reads. With no content hook, metadata-only finalization adds zero body reads instead of 3N; a manifest-only policy can decide before body loading. With an after-turn hook, only required content reads remain and status and handle updates add no rescans. Check changed heads, context rewrites and recovered history against durable branch reads: hook order and inputs, runner messages, persisted state and final handle status and manifest must reflect the correct head, never a stale snapshot. Required missing and erased bodies still fail with missing_message and kernel_payload_erased respectively."
+    flows: ["flow-context-engineering-steering", "flow-react-runner-turn-execution"]
+    certainty: assumed
+    status: planned

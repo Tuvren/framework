@@ -19,11 +19,12 @@ scope:
     - tools
     - reports/compatibility/project.json
     - docs/guides/add-a-driver.md
+    - "docs/guides/add-a-runner.md"
     - ".constitution/tech-spec/stack.yaml"
     - ".git-blame-ignore-revs"
     - ".changeset/toolchain-cb-biome-retirement.md"
   tech_spec_patchable: [".constitution/tech-spec/stack.yaml"]
-estimated_diff_lines: 2500
+estimated_diff_lines: 2850
 estimate_source: planned
 tickets:
   - id: KRT-CB001
@@ -145,3 +146,28 @@ tickets:
     deviations:
       - files: [".git-blame-ignore-revs"]
         justification: "This one-point ticket was implemented after BP and independently reviewed before the Stage 4 readiness correction; the repository already contains the stable mechanical commit identity, so scheduling duplicate work would contradict repository evidence."
+  - id: KRT-CB006
+    title: "Teach the admitted extension lint targets and both live telemetry helpers"
+    type: Chore
+    effort: 1
+    depends_on: [KRT-CB002]
+    category: Docs
+    scope:
+      in:
+        - "docs/guides/add-a-driver.md"
+        - "docs/guides/add-a-runner.md"
+        - "tools/generators/telemetry/README.md"
+        - "tools/scripts"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0; tooling acceptance confirms the contributor guides match the admitted lint routes and enabled outputs, and telemetry freshness passes."
+    stop_conditions:
+      - "STOP if a guide correction would require changing lint ownership, overriding the shipped preset or switching away from Nx; hold that change for the CB owner under OD-06 and OD-08."
+      - "STOP if the generator plan and telemetry packet disagree on enabled outputs; hold the disputed guidance and route the discrepancy to Stage 3 and KRT-CM002 rather than changing either source."
+    description: "Align docs/guides/add-a-driver.md and docs/guides/add-a-runner.md with the mixed lint target retained by KRT-CB002, identifying Nx as the active route until cutover. The examples in typescript/tools/mcp-client/project.json and typescript/runners/react/project.json already run type-aware Oxlint before the JSON check, but the audited ReAct target omitted the argument-forwarding setting that KRT-CB001 makes mandatory. Correct tools/generators/telemetry/README.md to show both TypeScript and Rust helpers as live outputs of tools/generators/telemetry/generator-plan.json and spec/telemetry/authority-packet.json. Leave the Biome transition and suppression records to KRT-CB001 and KRT-CB002, the later telemetry build transfer to KRT-CM002, and historical measurements and decisions unchanged. Source: audit 2026-12-26 finding H-06."
+    acceptance:
+      mode: contract_test
+      evidence: "Compare each guide's project name, path and lint instructions with the admitted MCP and ReAct targets: Nx runs type-aware Oxlint then the JSON check serially from the workspace root for the same project, with argument forwarding disabled and no Biome step. The generator README lists the registry, Markdown summary and both live helper paths exactly as declared by the enabled generator outputs and telemetry packet. Changing either example route or removing either enabled helper in a fixture fails the guide check with the stale path and citing document; restoring the inventory passes."
+    flows: ["flow-host-adds-external-mcp-server", "flow-react-runner-turn-execution", "flow-operational-telemetry-export"]
+    certainty: assumed
+    status: planned

@@ -1,0 +1,150 @@
+id: H
+name: "Prove stream resume and session conformance from observed traffic"
+kind: product
+capabilities: [CAP-016, CAP-019, CAP-020, CAP-022, CAP-036, CAP-037, CAP-038]
+depends_on: [G]
+priority: 8
+scope:
+  paths:
+    - "typescript/streaming"
+    - "typescript/host/repl"
+    - "typescript/conformance-adapter"
+    - "spec/streaming"
+    - "spec/conformance/streaming"
+    - "spec/conformance/engine"
+    - "spec/host/session"
+    - "tools/conformance/harness"
+    - "tools/conformance/meta-conformance"
+    - "reports/compatibility"
+  tech_spec_patchable: []
+estimated_diff_lines: 7500
+estimate_source: planned
+tickets:
+  - id: KRT-H001
+    title: "Demonstrate the cursor collision when approval replaces a turn handle"
+    type: Spike
+    effort: 3
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - ".constitution/spikes/SPK-KRT-H001.md"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0 for the existing approval and resume scenarios; SPK-KRT-H001 separately records the failing same-turn trace, bounded comparisons and recommendation, not a repaired cursor."
+    stop_conditions:
+      - "STOP before changing cursor semantics, the published experimental API, the pinned streaming-resume contract or session frames; hold implementation for the owner and Stage 3 to reconcile ADR-0061 with spec/streaming/resume/typespec/main.tsp."
+    description: "Trace one real approval from runtime-core-execution-session.ts and runtime-core-startup.ts through duplex-session-binding.ts and remote-client-session.ts, retaining both starts of the same turn. In typescript/streaming/core/src/lib/stream-resume.ts each start clears the checkpoint anchor and resets the sequence, but stream-resume.test.ts checks that reset on two different turns. Show how identical cursors can replay an old approval or skip events after eviction, independently of call idempotency. Produce only .constitution/spikes/SPK-KRT-H001.md; the owner and Stage 3 must reconcile ADR-0061 with the pinned resume contract before any repair, and this spike changes no code, spec artifact or contract. Source: audit 2026-12-26 finding A-11."
+    acceptance:
+      mode: invariant
+      evidence: "SPK-KRT-H001 records the two equal start tokens and their different required suffixes from a real approval through createDuplexSessionBinding and createRemoteClientSession. Enumerate two starts of one turn, an approval and zero or one checkpoint in a bounded queue before eviction, after partial eviction and after full eviction. At every captured position compare replayFrom with the independent arrival log: a retained position owes exactly the later retained frames in order, with identical events and cursors. Check that presenting the resumable SSE ID yields the same replay decision and suffix as WebSocket reconnect. Show the oracle rejects the known collision but accepts the distinct-turn reset; distinguish specified snapshot cases from ambiguous v1 tokens even after the first start leaves the queue. Compare unique position identity across handle generations, per-start reset alternatives and ambiguous-token fallback options, with compatibility consequences and a recommendation for the owner and Stage 3, not a ruling."
+    flows: ["flow-stream-resume-and-ws-transport", "flow-tool-approval-pause-resume", "flow-duplex-session-inbound-routing", "flow-remote-session-reattach-and-redelivery"]
+    spike: SPK-KRT-H001
+    certainty: assumed
+    status: planned
+  - id: KRT-H002
+    title: "Preserve binary file events across live and replayed WebSocket frames"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/streaming/ws"
+        - "typescript/host/repl/test"
+        - "spec/streaming/ws/bindings"
+        - "tools/conformance/harness/generated/authority"
+    verification:
+      command: "bun run nx run host-repl:test"
+      expected: "Exit 0; the host integration comparison exercises the existing session client and both transports, preserving byte content, string type, cursor identity and non-event framing."
+    stop_conditions:
+      - "STOP before changing emitted bytes if a private consumer relies on numeric keys or the transition exceeds ADR-0062 decision 3; hold the wire change for an owner compatibility ruling and Stage 3 clarification."
+      - "STOP if parity requires changing the portable event schema, session envelope, non-event codec or private publication boundary; hold those changes for the owner and Stage 3 under ADR-0062 and ADR-0068."
+    description: "Binary file.done events from runtime-core-events.ts become numeric-keyed objects on both send paths in typescript/streaming/ws/src/lib/ws-session-transport.ts, and session-client.ts forwards the payload unchanged. Neither the portable byte array in spec/streaming/typespec/main.tsp nor the JSON marker in spec/streaming/resume/typespec/main.tsp permits that object. Identify private consumers and clarify the existing marker and its compatibility consequences in spec/streaming/ws/bindings/typescript.md under ADR-0062 decision 3 before changing emitted bytes. Align only the event projection with stream-core.ts and stream-sse.ts, preserving KRT-D003's send-failure handling, the outer frame, non-event payloads, cursors and ADR-0068's private session boundary. Source: audit 2026-12-26 finding A-15."
+    acceptance:
+      mode: contract_test
+      evidence: "Send file.done with bytes [0, 255] and with an ordinary string through live WebSocket delivery, replay of those retained events and resumable SSE. At the socket and session-client onEvent boundary, decoding the documented Uint8Array marker yields exactly the original bytes and type as in SSE; the text remains a string. Event identity and opaque cursor match on live delivery and replay, with the same cursor in the SSE ID. Substituting a numeric-keyed object with those byte values fails the comparison. Client invocations and session rejections retain their original payloads and carry no cursor. The embedded binding appendix matches the source; refresh compatibility evidence only if tracked results change."
+    flows: ["flow-stream-resume-and-ws-transport", "flow-remote-session-reattach-and-redelivery"]
+    certainty: assumed
+    status: planned
+  - id: KRT-H003
+    title: "Require the complete observed suffix in WebSocket reconnect conformance"
+    type: Chore
+    effort: 2
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/conformance-adapter"
+        - "spec/conformance/streaming"
+        - "spec/streaming/ws"
+        - "tools/conformance/meta-conformance"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0; the actual framework reconnect plan passes on complete replay, its meta-conformance controls reject every corrupted replay for the intended assertion, and generated authority and compatibility evidence are current."
+    stop_conditions:
+      - "STOP if independent comparison requires a new pinned plan operator, observation schema or adapter protocol; hold that extension for a Stage 3 patch."
+      - "STOP if the check requires a framework catalog migration, runner-owned live subscriptions or enforcement; hold that work for the owner's deferred Stage 4 framework rollout."
+      - "STOP if a controlled single-start reconnect exposes a transport defect; retain the failing trace and hold the repair for a streaming owner ruling rather than weakening the check."
+    description: "Keep event-stream-ws.reconnect-replays-from-cursor in spec/conformance/streaming/plans/event-stream-ws.json but require independent socket captures from typescript/conformance-adapter/src/framework-adapter-event-stream-ws.ts. The adapter currently lets the second socket set the expected length, so an acknowledgement alone or a contiguous prefix can pass. The package test in ws-session-transport.test.ts already compares the full tail and host-session.json checks nonempty replay; the gap is in shared proof, not a demonstrated transport failure. Isolate a single start from approval and later live traffic, let the shared plan judge the suffix, and refresh packet references, embedded authority and framework evidence. The owner's deferred framework migration retains catalog changes, runner-owned subscriptions and enforcement. Source: audit 2026-12-26 finding D-04."
+    acceptance:
+      mode: contract_test
+      evidence: "Hold production steady after the first WebSocket records at least two events beyond the chosen cursor. In the report-only shared plan a resumed acknowledgement and exactly the suffix from that first capture pass, matching length, ordered frame identity and opaque cursors. With the first capture and acknowledgement fixed, drop the last frame, drop all frames, duplicate one or swap two; each variant fails the designated replay assertion, not setup or schema validation. Later live frames neither replace a missing replay frame nor count against a complete suffix."
+    flows: ["flow-stream-resume-and-ws-transport", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-H004
+    title: "Separate session frame schema checks from observed routing conformance"
+    type: Chore
+    effort: 3
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/conformance-adapter"
+        - "spec/conformance/engine"
+        - "spec/host/session"
+        - "tools/conformance/harness"
+        - "tools/conformance/meta-conformance"
+        - "reports/compatibility"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0; schema consistency and runner-graded session behavior pass separately, the suppressed-action control fails at the intended assertion, and current authority and compatibility evidence no longer count fixture agreement as implementation behavior."
+    stop_conditions:
+      - "STOP if behavioral coverage needs new catalog operations, runner-owned lifecycle handling or enforcement; hold that portion for the owner's deferred Stage 4 framework migration under ADR-0075."
+      - "STOP if separating schema and routing proof requires changing pinned plan, adapter-protocol, observation or session-frame contracts; hold those changes for a Stage 3 patch."
+      - "STOP if a scenario or evidence identity would disappear without a coverage mapping; hold removal and refer the unresolved obligation to the conformance owner for a ruling."
+    description: "Move the 16 direction-specific examples behind host-session.frame-schema-validation in spec/conformance/engine/plans/host-session.json to schema-only evidence under spec/host/session/authority-packet.json. The validator agreement and count in typescript/conformance-adapter/src/framework-adapter-session.ts prove fixture consistency without dispatching a frame. Credit only effects and typed rejections observed through duplex-session-binding.ts and judged by the shared plan, retaining the separate steering, approval, cancellation and stale-result scenarios. Keep certification-assessment.ts in report mode; the deferred framework migration owns new catalog operations, runner-managed lifecycles and enforcement, not EPIC-DJ. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-037, architecture/boundaries.yaml#BND-27, architecture/boundaries.yaml#BND-28. Source: audit 2026-12-26 finding D-05."
+    acceptance:
+      mode: contract_test
+      evidence: "The authority check compares all 16 examples with the schema for their direction, never dispatching outbound examples as inbound or treating validity as admission. Through the duplex binding's dispatchInbound, a running turn accepts keyed steering and readBranchMessages shows its committed message; outbound reports the correlated capability_result_stale rejection for a stale client result in the existing pending-call scenario. Suppress steering in a bounded double that still completes: the schema check passes and the shared plan fails specifically on the missing committed effect. Restoring routing passes; flipping only a fixture expectation fails the schema check without changing the routing result. Refreshed authority and compatibility evidence preserve or map the previous check IDs, exclude schema agreement from implementation credit and expose any remaining gap."
+    flows: ["flow-duplex-session-inbound-routing", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-H005
+    title: "Prove framework assertions detect incorrect approval, replay and routing outcomes"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-H003, KRT-H004]
+    category: Tech-Debt
+    scope:
+      in:
+        - "tools/conformance/meta-conformance"
+        - "tools/conformance/harness"
+        - "typescript/conformance-adapter"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0 with the registered meta-conformance and built-adapter acceptance coverage demonstrating the designated negative cases and clean repeats, without new framework certificate claims."
+    stop_conditions:
+      - "STOP if the pilot would add a framework certification profile, certificate claim or release condition; hold expansion for the owner's deferred rollout ruling."
+      - "STOP if replay expectations still depend on replay output or routing relies on schema agreement; hold only the affected extension for KRT-H003 or KRT-H004 and refer unresolved gaps to the conformance owner."
+      - "STOP if a control requires production switches, adapter-side grading or hard-coded product expectations in the generic runner; hold it for the owner and Stage 3 under ADR-0075 and ADR-0084."
+    description: "The 585 recorded non-kernel checks across 29 plans show positive results, while tools/conformance/meta-conformance/negative-control-config.ts targets kernel profiles and local rejection tests cover only their own cases. Start with the approval assertions in spec/conformance/engine/plans/runtime-api-callables-extended.json and a separate implementation-backed exercise through typescript/conformance-adapter/src/framework-adapter-trust-boundary.ts. Repeat against framework-adapter-event-stream-ws.ts and framework-adapter-session.ts using the independent observations and evidence refreshes owned by KRT-H003 and KRT-H004. Reuse the verification routes covered by KRT-A004 without changing positive plans or compact results for these diagnostics. The pilot remains report-only; the owner retains the deferred certification rollout and KRT-F005 owns the separate host probe. Source: audit 2026-12-26 finding D-18."
+    acceptance:
+      mode: contract_test
+      evidence: "The unchanged approval plan passes with a paused turn, an approval request and no tool execution. Keep the pause and request fixed: adding only the gated tool to executedToolNames fails trust-boundary.approval-non-bypassable.4.resultField; setting only gatedToolExecutedWithoutDecision to true fails trust-boundary.approval-non-bypassable.3.resultField. Separately show activation of an implementation-backed control through the real runtime, built adapter and shared runner: an observed gated execution without a decision must fail the designated approval assertion, not merely alter a fixture. Repeat the clean run, activated control, designated failure and clean repeat for truncated WebSocket replay and a suppressed binding action with valid schema evidence. Setup, adapter and protocol failures never count as detections; each restored run passes the unchanged plan."
+    flows: ["flow-authority-packet-driven-conformance", "flow-tool-approval-pause-resume", "flow-stream-resume-and-ws-transport", "flow-duplex-session-inbound-routing"]
+    certainty: assumed
+    status: planned

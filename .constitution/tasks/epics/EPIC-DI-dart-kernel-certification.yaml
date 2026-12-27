@@ -1,7 +1,7 @@
 id: DI
 name: Certify the Dart kernel on the kernel catalog
 kind: product
-capabilities: [CAP-035, CAP-036, CAP-037, CAP-038]
+capabilities: [CAP-002, CAP-005, CAP-035, CAP-036, CAP-037, CAP-038, CAP-039]
 depends_on: [DH]
 priority: 12
 scope:
@@ -16,7 +16,7 @@ scope:
     - "tools/conformance/certification/certified-projects.json"
     - "spec/kernel/legacy/authority-packet.json"
   tech_spec_patchable: []
-estimated_diff_lines: 7000
+estimated_diff_lines: 10000
 estimate_source: planned
 tickets:
   - id: KRT-DI001
@@ -45,7 +45,7 @@ tickets:
     title: Re-express the Dart fault seam and clocks and bind the memory-profile families
     type: Feature
     effort: 5
-    depends_on: [KRT-DI001]
+    depends_on: [KRT-DI001, KRT-DI005, KRT-DI006, KRT-DI007, KRT-DI008]
     scope:
       in:
         - dart/kernel
@@ -87,7 +87,7 @@ tickets:
     title: Certify the Dart kernel under kernel.memory
     type: Feature
     effort: 5
-    depends_on: [KRT-DI003]
+    depends_on: [KRT-DI003, KRT-DI009]
     scope:
       in:
         - dart/kernel
@@ -110,5 +110,120 @@ tickets:
       mode: contract_test
       evidence: "Assert the kernel.memory run is complete without the legacy packet, every profile-tagged control is killed against Dart with matching identity and unmutated reruns, the certificate lists remaining undetected claims, and each failure has a triage entry and, for implementation findings, an issue with a replay command. No handler is removed while selected by a retained legacy plan; the packet reference, transitional adapter entry and all composite handlers retire together. Both scope-isolation plan selections are deduplicated."
     flows: [flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+  - id: KRT-DI005
+    title: "Make Dart thread creation atomic when the initial branch is already owned"
+    type: Chore
+    category: Correctness
+    effort: 2
+    depends_on: [KRT-DI001]
+    scope:
+      in:
+        - "dart/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; the Dart kernel checks demonstrate clean rejection, successful retry and one complete winner under contention."
+    stop_conditions:
+      - "STOP before promoting a shared collision assertion or changing the pinned operation catalogue; hold both for the kernel owner's ruling through Stage 3 under ADR-0081."
+      - "STOP if atomic publication requires a different exported backend API, conflict precedence, root uniqueness or fault guarantee; hold that change for the Dart and kernel owners and Stage 3."
+      - "STOP if simultaneous creators cannot exercise one Dart store; hold the contention claim for the Dart owner rather than substituting sequential calls or Go results."
+    description: "In dart/kernel/lib/src/kernel_runtime.dart and dart/kernel/lib/src/memory_backend.dart, a branch collision leaves the existing branch intact but publishes a new thread and root reservation. Make the thread, unique root ownership and initial branch visible together, even to competing creators. Reuse the collision observation the kernel owner approves for Go, not Go's error code or evidence. This transitional port has no current kernel.memory certificate, and spec/conformance/kernel/operations.json lists only the injected fault for creation. The native repair and proof belong here; the kernel owner controls any shared assertion or portable error through Stage 3. Source: audit 2026-12-26 finding A-27."
+    acceptance:
+      mode: contract_test
+      evidence: "Use Dart createThread to reserve a branch for A and reject B on it. listThreads must show only A, getThread and getThreadByRootTurnNode must find no B or owner for its prospective root, and getBranch must show A's unchanged owner and head. Retry B on a free branch and verify a distinct root with the correct owner and head. With simultaneous creators competing for one free branch in the same store, exactly one complete thread wins and the loser leaves no reservation and can retry; rejection alone is insufficient."
+    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility", "flow-host-lists-threads-reads-state"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DI006
+    title: "Keep Dart tree manifests stable when callers mutate ordered inputs"
+    type: Chore
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DI001]
+    scope:
+      in:
+        - "dart/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; Dart kernel checks preserve the original and derived tree manifests after native input and read-back mutations."
+    stop_conditions:
+      - "STOP if isolating stored values requires changing identity, path validation or public collection semantics; hold that change for the kernel owner and Stage 3."
+      - "STOP if proof expands to SQLite or PostgreSQL; leave that separate native-reference question with OD-33 and retain the Dart memory checks."
+    description: "In dart/kernel/lib/src/, kernel_runtime.dart and backend.dart copy the outer map, but memory_backend.dart stores a tree whose path values from validate.dart still share caller-owned lists. Isolate nested collections as they enter storage so a saved identity always returns its original manifest, including for trees derived from a base. The defensive reads covered by dart/kernel/test/memory_backend_test.dart protect the opposite direction, and serialized adapter calls cannot preserve native aliases. Source: audit 2026-12-26 finding A-28."
+    acceptance:
+      mode: contract_test
+      evidence: "Save the key from Dart createTurnTree, replace an entry in the caller's map and mutate an element through the original ordered list. getTurnTree at that key must return the original identity and manifest. Repeat with changes based on the first tree and verify both saved histories. Mutating a retrieved tree must not alter the next read; a check that never mutates the nested input misses the retained alias."
+    flows: ["flow-host-lists-threads-reads-state", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DI007
+    title: "Expose an ordered Dart ancestor walk before enabling the catalogue binding"
+    type: Feature
+    category: Feature-Evolution
+    effort: 1
+    depends_on: [KRT-DI001]
+    scope:
+      in:
+        - "dart/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; the public Dart traversal passes the native three-node identity, order, termination and missing-tip checks."
+    stop_conditions:
+      - "STOP before publishing the Dart API if the KRT-DI001 finding, DS-based re-estimate or Dart owner's approval of the iterator shape and versioning is missing; hold publication for that owner and Stage 3 review of the pinned kernel protocol."
+      - "STOP if the walk needs a new portable error, changed observation schema or different traversal contract; hold the affected binding for the kernel owner and Stage 3."
+      - "STOP if another required public operation is missing; hold its binding and route it to KRT-DI001 triage rather than implementing it in the adapter."
+    description: "The point reads and unsorted children in dart/kernel/lib/src/backend.dart and the private membership walk in dart/kernel/lib/src/kernel_runtime.dart do not return ordered full ancestors. Inventory the required catalogue operations against public Dart methods, distinguishing private helpers and unresolved gaps. Prove the existing kernel.node.walkBack behavior in spec/conformance/kernel/operations.json through a public Dart traversal before enabling its binding. Leave the missing operation triaged in KRT-DI001 until then; KRT-DI002 must pass kernel.syscall.protocol.node_identity_walk by collecting the native result losslessly under ADR-0075. Source: audit 2026-12-26 finding I-04."
+    acceptance:
+      mode: contract_test
+      evidence: "Through the public Dart walk, the node_identity_walk example from kernel-protocol-core-syscall.json yields exactly the checkpoint tip, first completed node and thread root, in order. Verify all three complete node identities, each predecessor link and the root's null predecessor. A missing tip exercises the native failure path, not a successful empty history. The binding inventory must identify the public producer of this sequence; adapter traversal, sorting or repair cannot satisfy it."
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance", "flow-host-lists-threads-reads-state"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DI008
+    title: "Reject duplicate schema paths at native Dart registration"
+    type: Feature
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DI001]
+    scope:
+      in:
+        - "dart/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; Dart registration rejects repeated paths without storing a schema or reserving its identifier, and the corrected retry passes."
+    stop_conditions:
+      - "STOP if the canonical negative case cannot reach public Dart registration intact; hold that binding for KRT-DI001 triage and route any contract gap to Stage 3."
+      - "STOP if syscall selection would require changing the interim separation of kernel.edge-validation.composite; hold that change for the OD-19 owner ruling."
+      - "STOP if a selected composite would have to be removed or the rejection assertion weakened; hold retirement for KRT-DI004 and KRT-DJ001."
+    description: "Dart registration in dart/kernel/lib/src/kernel_runtime.dart accepts typed duplicate paths because dart/kernel/lib/src/memory_backend.dart checks only schema identifiers. Reject repeated paths at registration before publishing a schema. The transitional pass from dart/kernel-conformance-adapter/lib/src/operations_runtime.dart proves decoder rejection only, not native enforcement or a failed certificate. Keep parser coverage separate under the proposed OD-19 interim and leave the legacy handler to KRT-DI004. KRT-DI002 must forward the native rejection for the canonical kernel.schema.register case. Source: audit 2026-12-26 finding D-10."
+    acceptance:
+      mode: contract_test
+      evidence: "Call Dart registerSchema directly with a typed schema repeating the messages path from kernel-protocol-extended-syscall.json. Require duplicate_schema_path and no getSchema result, then register and read a corrected schema under the same ID. A second registration of the valid ID still fails for identifier conflict. A decoder-only rejection that bypasses registerSchema cannot count as syscall evidence."
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DI009
+    title: "Prove Dart checkpoint recovery without adapter reconciliation"
+    type: Feature
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DI001, KRT-DI002]
+    scope:
+      in:
+        - "dart/kernel"
+        - "dart/kernel-conformance-adapter"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; the Dart after_commit_before_ack trace confirms activation and directly observes complete committed progress and empty staging."
+    stop_conditions:
+      - "STOP if the adapter must reconcile or derive an expected head; hold Dart certification and route the finding through KRT-DI002 to the kernel owner."
+      - "STOP if the actual post-commit point cannot be armed or observed; hold that claim for the Dart owner under ADR-0076 rather than relabeling an earlier fault."
+      - "STOP if intermediate writes are separately durable; hold intermediate coverage for the observed-durability branches required by closed OD-21 and Stage 3 alignment."
+    description: "In dart/kernel/lib/src/kernel_runtime.dart the legacy fault can interrupt between the head write and run bookkeeping, while dart/kernel-conformance-adapter/lib/src/operations_liveness.dart reconciles before reading progress. Locate the actual commit boundary and observe public recovery directly as required by kernel-restart-recovery-syscall.json. Any necessary repair belongs to the supported Dart lifecycle, not the adapter. Preserve the earlier torn-write and explicit reconciliation exercise separately; its result proves neither permanent loss nor a current certificate failure. Source: audit 2026-12-26 finding D-11."
+    acceptance:
+      mode: contract_test
+      evidence: "After a baseline checkpoint, capture the pending step's staged results and require a token-matched after-commit-before-ack receipt. Read the Dart branch head independently, verify it advanced from the baseline to its direct successor and call recoveryState without adapter repair. The recovered node and subsequent head must equal that successor, the last completed step must be pending, the node and recovery must report the captured work as consumed, and reported and independently observed staging must both be empty. A missing receipt, stale baseline step or stale consumption fails even with the correct head. Verify the earlier reconcileRun scenario separately."
+    flows: ["flow-crash-mid-checkpoint-recovery", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: planned

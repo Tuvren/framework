@@ -1,0 +1,222 @@
+id: G
+name: "Keep tool calls attributable, cancellable and observable end to end"
+kind: product
+capabilities: [CAP-015, CAP-020, CAP-037, CAP-041, CAP-048, CAP-052, CAP-053, CAP-054, CAP-056, CAP-057, CAP-058, CAP-061, CAP-062]
+depends_on: [F]
+priority: 7
+scope:
+  paths:
+    - "typescript/runtime"
+    - "typescript/runners/react"
+    - "typescript/tools/mcp-client"
+    - "typescript/providers/testkit"
+    - "typescript/providers/conformance-adapter"
+    - "typescript/telemetry/otel"
+    - "typescript/conformance-adapter"
+    - "typescript/core"
+    - "typescript/sdk"
+    - "spec/core"
+    - "spec/streaming"
+    - "spec/conformance/tools"
+    - "spec/conformance/providers"
+    - "spec/conformance/telemetry"
+    - "spec/providers/authority-packet.json"
+    - "spec/tools/mcp/authority-packet.json"
+    - "tools/conformance/harness/generated"
+    - "reports/compatibility"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/telemetry.meta.yaml"
+    - ".constitution/tech-spec/data-models/telemetry-records.meta.yaml"
+    - ".constitution/tech-spec/contracts/core.meta.yaml"
+    - ".constitution/tech-spec/contracts/streaming.meta.yaml"
+    - ".constitution/tech-spec/data-models/event-stream.meta.yaml"
+estimated_diff_lines: 9000
+estimate_source: planned
+tickets:
+  - id: KRT-G001
+    title: "Reuse unchanged tool schemas across turns without leaking named registrations"
+    type: Chore
+    effort: 2
+    depends_on: []
+    category: Perf
+    scope:
+      in:
+        - "typescript/runtime"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0 with direct runtime repeated-turn, preparation-count, changed-definition isolation and existing registry snapshot checks passing."
+    stop_conditions:
+      - "STOP any replacement-validator or synchronous-helper change; leave that migration to OD-23 and its Stage 3 patch."
+      - "STOP reuse that requires weakening registration snapshots or changing public validation diagnostics; return the compatibility question to the runtime contract owner."
+    description: "Reuse unchanged direct tool schemas across turns in the same runtime without sharing validation rules across independent registrations. In tool-execution-validation.ts, reuse already works within a registry, but runtime-core-startup.ts and runtime-core-facade-utils.ts create fresh registries whose snapshots in tool-registry.ts can trigger repeated preparation and duplicate schema IDs. Bound preparation to the declaration's lifetime while preserving defensive snapshots, custom validation and public diagnostics. This repair covers the direct runtime defect only; the interpreting-validator migration and SDK helper behavior remain with KRT-DM004 through KRT-DM006 pending OD-23. Source: audit 2026-12-26 finding C-03."
+    acceptance:
+      mode: invariant
+      evidence: "For each unchanged named and unnamed object schema, a preparation counter alongside public createTuvrenRuntime turns must stay at one as fresh registries are created: both the first and second turns execute the tool and return the expected result without a duplicate-ID error. In the same process, independently register a different schema under the same non-fragment ID and alternate inputs unique to each definition. Only the matching registration executes; the other returns the existing agent-visible validation diagnostic. Mutating the caller's definition cannot change an active snapshot, and a custom validator's transformed value still reaches the tool."
+    flows: ["flow-react-runner-turn-execution", "flow-tool-approval-pause-resume"]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-DM#follow-up:08ee0706fada"
+  - id: KRT-G002
+    title: "Cancel individual MCP tool requests when their execution signal aborts"
+    type: Feature
+    effort: 2
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/tools/mcp-client"
+        - "typescript/providers/testkit"
+        - "typescript/runtime"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0 with real SDK request-correlation, sibling completion, client reuse and late-response history checks passing."
+    stop_conditions:
+      - "STOP if cancellation requires closing the shared connection or changing the public tool-source or error contract; hold that change for the BND-11 owner and a Stage 3 patch."
+      - "STOP changes to generic deadline settlement or provider-mediated cancellation; route late-write fencing to KRT-B003 and provider control to the provider authority owner."
+    description: "Honor the execution signal from tool-execution-single.ts when mcp-tool-source.ts and mcp-sdk-client.ts invoke a tool through the installed MCP SDK. End only the affected local wait and request cancellation of the matching remote call without closing the shared client. The SDK timeout is independent, and a server may ignore cancellation and complete a side effect. This covers Tuvren-invoked MCP only; KRT-B003 owns noncooperative waits and generic late-write protection, and the provider owns mediated calls. Source: audit 2026-12-26 finding A-20."
+    acceptance:
+      mode: contract_test
+      evidence: "Through createMcpToolSource and two independently bounded runtime turns, hold two SDK requests open on one connection and trigger only the first turn's bound. Before the server replies or the SDK times out, observe notifications/cancelled for only that request ID and settlement of the local invocation. The bounded turn's handle and stream report execution_bound_exceeded, not mcp_transport_failure. The sibling and a subsequent request on the same client succeed; a genuine disconnect still yields mcp_transport_failure. Release the cancelled request's late reply and verify that the terminal events, durable messages and head of that turn remain unchanged."
+    flows: ["flow-host-adds-external-mcp-server", "flow-bounded-execution-runaway-turn"]
+    certainty: assumed
+    status: planned
+  - id: KRT-G003
+    title: "Report invalid MCP output consistently across transports and listing pages"
+    type: Feature
+    effort: 2
+    depends_on: [KRT-G002]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/tools/mcp-client"
+        - "typescript/providers/testkit"
+        - "typescript/providers/conformance-adapter"
+        - "spec/conformance/tools"
+        - "spec/tools/mcp/authority-packet.json"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0; the pinned SDK transport and pagination cases pass, the shared MCP plan distinguishes reply failures, and regenerated authority and provider compatibility evidence are current."
+    stop_conditions:
+      - "STOP any validator change; hold the KRT-DM005 migration for the OD-23 owner ruling, the Stage 3 patch and the KRT-DM004 preparation contract."
+      - "STOP any error translation that cannot distinguish invalid successful output from a genuine protocol failure or server-reported error; escalate the ambiguous cases to the MCP authority owner."
+      - "STOP changes to the published transport names, error contract or credential isolation; hold them for the BND-11 owner and Stage 3 review."
+    description: "Classify invalid successful MCP replies consistently in mcp-sdk-client.ts and mcp-tool-source.ts across transports and listing pages. The pinned SDK replaces its validator cache on each page, so the last page can trigger SDK rejection while earlier tools may still reach local validation. Exercise the real SDK in providers-mcp-client.json because the injected client in typescript/providers/conformance-adapter/src/host.ts bypasses that distinction. KRT-DM005 retains the SDK default validator, MCP listing validation and AI SDK structured-output migration pending OD-23; this ticket changes no validator. When this lands with its evidence, the closeout can settle architecture/boundaries.yaml#BND-11. Source: audit 2026-12-26 finding A-19."
+    acceptance:
+      mode: contract_test
+      evidence: "Use public createMcpToolSource with SDK 1.32.2 over stdio and http-sse against a paginated protocol fixture. On each transport list the same output-constrained tool on the first page and then, in a separate listing, on the last page. In both positions, successful replies with missing or schema-invalid structured content produce an agent-visible result with isError true and code mcp_tool_output_invalid; valid content succeeds unchanged. A disconnect yields mcp_transport_failure, a server-reported tool error yields mcp_tool_error, and an unrelated protocol rejection sharing the SDK error category must not become an output error. The shared plan checks the observed result codes rather than an adapter verdict."
+    flows: ["flow-host-adds-external-mcp-server", "flow-react-runner-turn-execution"]
+    certainty: assumed
+    status: planned
+  - id: KRT-G004
+    title: "Preserve admitted capability IDs on provider invocation events"
+    type: Chore
+    effort: 2
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runners/react"
+        - "typescript/runtime"
+        - "typescript/providers/conformance-adapter"
+        - "spec/conformance/providers"
+        - "spec/providers/authority-packet.json"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; provider-native and provider-mediated plans confirm admitted identities, conflicting metadata and legacy fallback for generate and stream, with refreshed provider compatibility evidence."
+    stop_conditions:
+      - "STOP any extension of provider results, stream chunks or telemetry attributes; hold changes to spec/providers/typespec/main.tsp, runtime-provider-contract-guards.ts and the published vocabulary for Stage 3 approval."
+      - "STOP if a dynamic name cannot be correlated with an admitted declaration; hold that mapping for the provider owner and KRT-D005 rather than trusting provider metadata."
+      - "STOP any change to contextual binding selection or replacement order; hold it for the capability owner's I-02 ruling."
+    description: "Carry the capability identity admitted by react-runner-prompt.ts through react-runner.ts and react-runner-stream-support.ts to the canonical events in runtime-core-iteration.ts. The current provider-mediated-execution-class.json checks can pass for owner and class even when an alias replaces the admitted ID. Preserve the model-facing name, the name-only fallback and the existing class and owner attributes in runtime-core-telemetry.ts without extending provider results. This covers already correlated declarations; KRT-D005 owns dynamic bridge mapping and the capability owner must rule separately on contextual binding selection. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-056, architecture/boundaries.yaml#BND-12. Source: audit 2026-12-26 finding A-22."
+    acceptance:
+      mode: contract_test
+      evidence: "Through public ReAct generate and stream turns, admit two different surface names for one capability and compare the policy-observed ID with each tool.start and tool.result pair by call ID. For provider-native and provider-mediated MCP declarations, both events retain the admitted ID and original surface name even when provider metadata asserts a different ID. A name-only declaration falls back to its own name. The events retain provider observation limits, the telemetry sink reports the matching class and provider owner, and no local tool runs."
+    flows: ["flow-exposure-time-tool-surface-policy", "flow-invocation-time-binding-policy-attribution"]
+    certainty: assumed
+    status: planned
+  - id: KRT-G005
+    title: "Align closed telemetry and stream schemas with scoped and attributed tool turns"
+    type: Chore
+    effort: 3
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "spec/core"
+        - "spec/streaming"
+        - "typescript/core"
+        - "typescript/runtime"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0; captured records and strict rejection controls pass, generated schemas, verifier authority and affected compatibility matrix digests are current, and touched public packages have direct changeset coverage."
+    stop_conditions:
+      - "STOP publication if compatibility review of the closed core lineage or canonical stream shapes, including the event-stream projection, requires an unapproved producer obligation or exported API change; hold the affected shapes for owner approval and a Stage 3 patch."
+      - "STOP any repair that opens closed objects generally, drops emitted correlation data or promotes semantic conventions into the record-shape authority; route the authority discrepancy to Stage 3."
+      - "STOP any runtime validator replacement or change to synchronous tool validation; that work remains with the OD-23 owner."
+    description: "Align spec/core/typespec/main.tsp and spec/streaming/typespec/main.tsp with the required lineage scope in typescript/core/src/telemetry/index.ts and the optional tool attribution and structural tool.audit event in runtime-event-contract-shapes.ts. Existing examples in events-json-schema.test.ts cover other variants, so capture actual records from runtime-core-telemetry.ts, runtime-core-iteration.ts, tool-execution-staging.ts and tool-execution-helpers.ts. Classify compatibility for producers and consumers before publishing regenerated closed schemas, preserving the hand-authored capability schemas and separate SSE framing. Stage 3 owns the separate clarification of core record shapes versus telemetry vocabulary; no runtime behavior or validator change is in scope. When this lands with its evidence, the closeout can settle tech-spec/contracts/streaming.meta.yaml. Source: audit 2026-12-26 finding E-01."
+    acceptance:
+      mode: contract_test
+      evidence: "Capture one scoped turn with a local and a provider-owned tool through the public telemetry sink and canonical event stream. With references resolved, TelemetryLineage accepts the emitted scope, ToolStartEvent and ToolResultEvent accept both attributed pairs with their respective owners, and TuvrenStreamEvent accepts the structural local tool.audit event decoded from SSE. Provider-owned work produces no local audit event. Permitted unattributed events and existing examples still validate; removing scope or a required audit field, corrupting a required attribution member or adding an unrelated property to a closed record fails. Record the compatibility classification and freshness evidence for the regenerated projections and affected matrix digests."
+    flows: ["flow-operational-telemetry-export", "flow-invocation-time-binding-policy-attribution", "flow-stream-resume-and-ws-transport", "flow-react-runner-turn-execution"]
+    certainty: assumed
+    status: planned
+  - id: KRT-G006
+    title: "Correlate run and model spans with the operations they measure"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-G005]
+    category: Correctness
+    scope:
+      in:
+        - "typescript/runtime"
+        - "typescript/runners/react"
+        - "typescript/telemetry/otel"
+        - "typescript/conformance-adapter"
+        - "spec/conformance/telemetry"
+        - "spec/core/authority-packet.json"
+        - "tools/conformance/harness/generated/authority"
+        - "reports/compatibility"
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0; the shared telemetry plan matches independently observed runs and provider calls, separate OTel projection checks pass, and framework compatibility evidence is current."
+    stop_conditions:
+      - "STOP changes to observable span counts and timing until the telemetry owner confirms ADR-0042 migration behavior for existing dashboards and the zero-duration run-kind error span; continue independent observations."
+      - "STOP any new runner span kind, mandatory run ID outside a run or new public telemetry fields; route vocabulary and record changes through Stage 3."
+      - "STOP any change making telemetry delivery influence execution or exposing session content or credentials; return it to the BND-20 owner."
+    description: "Observe kernel runs in runtime-core-state-commit.ts, runtime-core-iteration.ts and runtime-core-status.ts independently of provider calls in react-runner-stream.ts. The presence and aggregate lineage checks in framework-operational-telemetry.json miss duplicated turn timing in runtime-core-telemetry.ts, and runtime-core.telemetry.test.ts expects a model span even for a provider-free runner timed by runtime-core-execution-controller.ts. Reconcile EPIC-AV evidence and dashboard migration with the telemetry owner before correcting run and model_call spans within ADR-0042. Keep run IDs optional outside runs and OTel projection checks separate from portable telemetry; this establishes no operability target. When this lands with its evidence, the closeout can settle product/capabilities.yaml#CAP-052, architecture/boundaries.yaml#BND-20. Source: audit 2026-12-26 finding D-01."
+    acceptance:
+      mode: contract_test
+      evidence: "Compare public telemetry sink records with independently captured kernel run boundaries and provider generate and stream invocations across multiple iterations, approval resume and failure. Each lifecycle span matches its actual run ID, interval and outcome rather than copying the turn, and the separate error observation does not count as another run. Model spans match actual provider calls and their outcomes, with zero for a provider-free runner. Include a returned failure resolution and a thrown exception so neither runner completion nor runner failure substitutes for a provider outcome. A throwing sink leaves the turn result unchanged; separately verify that the OTel export preserves the observed lineage."
+    flows: ["flow-operational-telemetry-export", "flow-react-runner-turn-execution"]
+    certainty: assumed
+    status: planned
+  - id: KRT-G007
+    title: "Document MCP tool snapshots and prove refresh and disposal ownership"
+    type: Chore
+    effort: 1
+    depends_on: []
+    category: Docs
+    scope:
+      in:
+        - "typescript/sdk"
+        - "typescript/tools/mcp-client"
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0; public SDK composition checks distinguish the source and both agent snapshots and confirm cleanup ownership as described in the MCP adopter example."
+    stop_conditions:
+      - "STOP if the repair would propagate tool changes to an already composed agent or introduce registry subscription behavior; hold that product choice for the owner and Stage 1 review."
+      - "STOP if the example requires shared connection ownership or a different disposal contract; hold that lifecycle change for the SDK owner and Stage 3 review under ADR-0039 and ADR-0057."
+    description: "Show adopters in typescript/tools/mcp-client/README.md how refresh in mcp-tool-source.ts replaces the advertised list while create-tuvren.ts keeps a composition-time snapshot for the default agent. Demonstrate subsequent composition with refreshed definitions and explain who closes supplied and standalone sources. Existing SDK checks for mixed tools and cleanup do not establish which tools a model sees after refresh. Stage 3 already corrected the contracts companion; automatic propagation remains a separate product-owner choice, not a change to SDK construction or disposal. Source: audit 2026-12-26 finding H-02."
+    acceptance:
+      mode: contract_test
+      evidence: "Compose a default agent through createTuvren with a source advertising list A and observe A in a provider request through public orchestration. Refresh to a disjoint list B and verify the refresh result and source both expose B. While the connection remains open, the original agent still advertises only A and a new agent composed with the refreshed definitions advertises only B. Disposing the new instance leaves the connection open; disposing the original instance closes its registered source exactly once. The adopter example shows the host closing a standalone source without double-closing a registered source or using a disposed connection."
+    flows: ["flow-host-adds-external-mcp-server", "flow-reference-host-proves-sdk"]
+    certainty: assumed
+    status: planned

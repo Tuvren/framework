@@ -1,7 +1,7 @@
 id: DJ
 name: Retire legacy kernel plans and composite operations
 kind: product
-capabilities: [CAP-037, CAP-038]
+capabilities: [CAP-036, CAP-037, CAP-038]
 depends_on: [DF, DG, DH, DI, DM]
 priority: 13
 scope:
@@ -23,17 +23,62 @@ scope:
     - ".constitution/reports/epic-al-portability-inventory.json"
     - ".constitution/reports/epic-al-portable-surface-conformance-gap-inventory.md"
     - "tools/scripts/conformance/generate-kernel-plans.ts"
+    - "tools/scripts/docs-authority-freeze-gate.ts"
+    - "tools/scripts/epic-af-conformance-gap-plan.ts"
+    - ".constitution/reports/epic-ad-normative-docs-claim-inventory.json"
+    - ".constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json"
+    - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md"
+    - ".constitution/reports/epic-ad-framework-deferred-surface-decisions.md"
+    - ".constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md"
+    - ".constitution/reports/epic-ad-typescript-freeze-gate-report.md"
+    - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md"
+    - ".constitution/reports/epic-af-conformance-gap-plan.json"
+    - ".constitution/reports/epic-af-conformance-gap-plan.md"
   tech_spec_patchable:
     - .constitution/tech-spec/contracts/kernel-legacy-packet.meta.yaml
     - .constitution/tech-spec/guidelines.md
-estimated_diff_lines: 6000
+estimated_diff_lines: 7500
 estimate_source: planned
 tickets:
+  - id: KRT-DJ002
+    title: "Require matching packet and implementation evidence for covered documentation claims"
+    type: Chore
+    effort: 3
+    depends_on: []
+    category: Correctness
+    scope:
+      in:
+        - "tools/scripts/docs-authority-freeze-gate.ts"
+        - "tools/scripts/epic-af-conformance-gap-plan.ts"
+        - ".constitution/reports/epic-ad-normative-docs-claim-inventory.json"
+        - ".constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json"
+        - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md"
+        - ".constitution/reports/epic-ad-framework-deferred-surface-decisions.md"
+        - ".constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md"
+        - ".constitution/reports/epic-ad-typescript-freeze-gate-report.md"
+        - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md"
+        - ".constitution/reports/epic-af-conformance-gap-plan.json"
+        - ".constitution/reports/epic-af-conformance-gap-plan.md"
+    verification:
+      command: "bun run docs:authority-freeze:check"
+      expected: "Exit 0; the docs authority freeze gate reports the verified classified claim count and all regenerated AD artifacts match."
+    stop_conditions:
+      - "STOP if a claim lacks a canonical check and matching result; withhold coverage and route the gap to the DJ owner for explicit disposition."
+      - "STOP KRT-DJ001 deletion if a legacy check lacks an evidenced replacement or approved retirement, or the AF gap plan still relies on a legacy check or fixture; return the unresolved reference to the DJ owner for review."
+      - "STOP any remapping that requires changing codec obligations, certification semantics, capability selection or packet versions; preserve OD-16 and seek an owner ruling under OD-19 for selection or OD-27 for versioning."
+    description: "Require tools/scripts/docs-authority-freeze-gate.ts to count a claim as covered only when its packet owns the cited plan and the cited implementation reports a passing result for the named check. The 91 affected rows cite existing legacy plans under the canonical kernel packet, but neither TypeScript nor Rust reports those plan IDs. Canonical alternatives exist, so these are incorrect links, not proof of 91 missing behaviors. Reconcile promoted checks and fixtures in tools/scripts/epic-af-conformance-gap-plan.ts and regenerate both report sets before KRT-DJ001 deletes the legacy assets. Use existing compatibility evidence without granting new certification or changing kernel obligations. Source: audit 2026-12-26 finding D-06."
+    acceptance:
+      mode: contract_test
+      evidence: "The freeze gate rejects both an existing wrong-packet plan and a packet-owned plan without the cited implementation's matching check result, naming the claim, expected packet, observed plan and affected check. A multi-port claim passes with separate valid links for each port. Recount the regenerated AD matrix against 278 audited claims and 241 covered, explain any reclassification and show zero wrong-packet covered links across protocol, liveness, restart, reclamation and isolation. Before deletion, show an equivalent canonical check with matching results or an owner-approved retirement with reasons for each of kernel.run-liveness.clock_skew_preemption, kernel.restart-recovery.close_reopen_checkpoint, kernel-restart-af.invalid-staged-result-reexecutes and kernel.crash-recovery.durable_fault_points; similar names or absent results alone do not suffice. The AF gap plan resolves every promoted check, fixture and required evidence without legacy assets. At DJ closeout, both report checks still pass after deletion."
+    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+    replaces: ["EPIC-DQ#follow-up:770d836ec17a", "EPIC-DQ#follow-up:bd6163add4a7"]
   - id: KRT-DJ001
     title: Delete legacy kernel plans, fixtures, and composites and enforce every kernel rule
     type: Chore
     effort: 5
-    depends_on: []
+    depends_on: [KRT-DJ002]
     scope:
       in:
         - spec/conformance/kernel

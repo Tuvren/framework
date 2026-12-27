@@ -53,11 +53,13 @@ tickets:
       command: bun run conformance
       expected: "Exit 0; the scoped acceptance assertions pass and unaffected lanes retain their baseline results."
     stop_conditions:
-      - "STOP if the change requires a rule override, an undeclared input, or a change to runtime authority occurs; do not improvise."
-    description: "ADR-0071 and ADR-0073; SPK-KRT-OD007. Run all three Python packages through rules_python 2.3.4 with bootstrap_impl=script and ruff through aspect_rules_lint. Use the mirrored Python 3.13 and ruff pins."
+      - "STOP interpreter-dependent work until the owner and Stage 3 resolve the Bazel versus development Python alignment and any conflicting ADR-0073 pin wording."
+      - "STOP rules_python adoption if either environment lacks full parity; route to the ADR-0073 aspect_rules_py fallback under the same proof requirements."
+      - "STOP if either path requires a rule override, an undeclared input or a change to native locks or runtime authority; hold that path for the owner and Stage 3."
+    description: "Port all three pyproject.toml workspace packages through provisional rules_python with script bootstrap and run Ruff from uv.lock through aspect_rules_lint. Use the MODULE.bazel interpreter mirror only after its alignment with devenv.nix and devenv.lock is approved. SPK-KRT-OD007 demonstrated 289 tests on one rules_python target; only the approved aspect_rules_py fallback demonstrated the historical 298 tests across all three packages. Corrected for audit 2026-12-26 finding F-02."
     acceptance:
       mode: contract_test
-      evidence: "Assert the 289-test spike baseline matches uv on the same commit, including adapters and wrappers, on ubuntu and scrubbed-PATH NixOS. Tests do not depend on an ambient virtualenv."
+      evidence: "On scrubbed-PATH NixOS devenv and Ubuntu CI, compare executed pytest identities in both directions between Bazel and native uv at the same commit for kernel, conformance adapter and certification wrapper. All three packages must pass without an ambient virtualenv; a single passing package or a substituted test with an unchanged total fails parity. Confirm the Ruff target uses the uv.lock version."
     flows: []
-    certainty: settled
+    certainty: assumed
     status: planned

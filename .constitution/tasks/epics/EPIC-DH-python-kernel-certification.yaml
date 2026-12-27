@@ -1,7 +1,7 @@
 id: DH
 name: Certify the Python kernel on the kernel catalog
 kind: product
-capabilities: [CAP-035, CAP-036, CAP-037, CAP-038]
+capabilities: [CAP-001, CAP-002, CAP-005, CAP-035, CAP-036, CAP-037, CAP-038]
 depends_on: [DG]
 priority: 11
 scope:
@@ -16,7 +16,7 @@ scope:
     - "tools/conformance/certification/certified-projects.json"
     - "spec/kernel/legacy/authority-packet.json"
   tech_spec_patchable: []
-estimated_diff_lines: 7000
+estimated_diff_lines: 9000
 estimate_source: planned
 tickets:
   - id: KRT-DH001
@@ -45,7 +45,7 @@ tickets:
     title: Re-express the Python fault seam and clocks and bind the memory-profile families
     type: Feature
     effort: 5
-    depends_on: [KRT-DH001]
+    depends_on: [KRT-DH001, KRT-DH005, KRT-DH006]
     scope:
       in:
         - python/kernel
@@ -87,7 +87,7 @@ tickets:
     title: Certify the Python kernel under kernel.memory
     type: Feature
     effort: 5
-    depends_on: [KRT-DH003]
+    depends_on: [KRT-DH003, KRT-DH007]
     scope:
       in:
         - python/kernel
@@ -110,5 +110,75 @@ tickets:
       mode: contract_test
       evidence: "Assert the kernel.memory run is complete without the legacy packet, every profile-tagged control is killed against Python with matching identity and unmutated reruns, the certificate lists remaining undetected claims, and each failure has a triage entry and, for implementation findings, an issue with a replay command. No handler is removed while selected by a retained legacy plan; the packet reference, transitional adapter entry and all composite handlers retire together. Both scope-isolation plan selections are deduplicated."
     flows: [flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+  - id: KRT-DH005
+    title: "Expose an ordered Python ancestor walk before enabling the catalogue binding"
+    type: Feature
+    category: Feature-Evolution
+    effort: 1
+    depends_on: [KRT-DH001]
+    scope:
+      in:
+        - "python/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; the public Python traversal passes the native three-node identity, order, termination and missing-tip checks."
+    stop_conditions:
+      - "STOP before publishing the Python API if the KRT-DH001 finding, DS-based re-estimate or Python owner's approval of the iterator shape and versioning is missing; hold publication for that owner and Stage 3 review of the pinned kernel protocol."
+      - "STOP if the walk needs a new portable error, changed observation schema or different traversal contract; hold the affected binding for the kernel owner and Stage 3."
+      - "STOP if another required public operation is missing; hold its binding and route it to KRT-DH001 triage rather than implementing it in the adapter."
+    description: "The node lookup and abandoned-segment hash set in python/kernel/src/tuvren_kernel/runtime.py do not return ordered full ancestors. Inventory the required catalogue operations against public Python methods, distinguishing private helpers and unresolved gaps. Prove the existing kernel.node.walkBack behavior in spec/conformance/kernel/operations.json through a public Python traversal before enabling its binding. Leave the missing operation triaged in KRT-DH001 until then; KRT-DH002 must pass kernel.syscall.protocol.node_identity_walk by collecting the native result losslessly under ADR-0075. Source: audit 2026-12-26 finding I-04."
+    acceptance:
+      mode: contract_test
+      evidence: "Through the public Python walk, the node_identity_walk example from kernel-protocol-core-syscall.json yields exactly the checkpoint tip, first completed node and thread root, in order. Verify all three complete node identities, each predecessor link and the root's null predecessor. A missing tip exercises the native failure path, not a successful empty history. The binding inventory must identify the public producer of this sequence; adapter traversal, sorting or repair cannot satisfy it."
+    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance", "flow-host-lists-threads-reads-state"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DH006
+    title: "Reject malformed Python step declarations before creating a run or lease"
+    type: Chore
+    category: Correctness
+    effort: 2
+    depends_on: [KRT-DH001]
+    scope:
+      in:
+        - "python/kernel"
+    verification:
+      command: "bun run check"
+      expected: "Exit 0; Python kernel checks prove native rejection before persistence and valid step read-back, not a static typing verdict."
+    stop_conditions:
+      - "STOP before adopting a Python checker or claiming executable static diagnostics; hold that work for Python owner approval and a Stage 3 stack and verification patch."
+      - "STOP if projecting the existing step record would change the published run.create API beyond that record, the pinned kernel protocol, portable errors, metadata semantics or checkpoint policy; hold that change for the kernel owner and Stage 3."
+      - "STOP if a legacy handler must mask a native mismatch; hold that adapter change for KRT-DH001 triage and leave retirement to KRT-DH004."
+    description: "Run creation in python/kernel/src/tuvren_kernel/runtime.py checks duplicate IDs but can accept a misspelled sideEffects field, which python/kernel/src/tuvren_kernel/backend.py faithfully stores and step entry returns. Reflect the existing step declaration from spec/kernel/cddl/kernel-records.cddl and spec/conformance/kernel/operations.json in the caller type and validate dynamic records before creating a run or lease. Preserve duplicate-ID checks, explicit false, permitted metadata and unconditional checkpointing. Prepare typed caller examples, but checker adoption and static diagnostics belong to the Python owner and Stage 3, not KRT-CG002's build and Ruff work. No live canonical Python certificate is claimed; leave the legacy adapter unchanged until KRT-DH004. Source: audit 2026-12-26 finding A-30."
+    acceptance:
+      mode: contract_test
+      evidence: "On separate otherwise valid branches, call RuntimeKernel.run.create with sideEffects absent, misspelled as sideEffect or non-boolean. Each rejection leaves get_run empty and list_runs_for_branch free of an active run or lease; a valid retry succeeds. Require a nonempty ID and both booleans, reject duplicate IDs, and verify explicit false and omitted, null and populated metadata survive get_run and begin_step distinctly. Compare the public step type against valid and misspelled caller fixtures: only the plural boolean satisfies the declaration. Record static diagnostic proof as outstanding, not inferred from runtime or Ruff success."
+    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    certainty: assumed
+    status: planned
+  - id: KRT-DH007
+    title: "Prove Python checkpoint recovery without adapter reconciliation"
+    type: Feature
+    category: Correctness
+    effort: 1
+    depends_on: [KRT-DH001, KRT-DH002]
+    scope:
+      in:
+        - "python/kernel"
+        - "python/kernel-conformance-adapter"
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0; the Python after_commit_before_ack trace confirms activation and directly observes complete committed progress and empty staging."
+    stop_conditions:
+      - "STOP if the adapter must reconcile or derive an expected head; hold Python certification and route the finding through KRT-DH002 to the kernel owner."
+      - "STOP if the actual post-commit point cannot be armed or observed; hold that claim for the Python owner under ADR-0076 rather than relabeling an earlier fault."
+      - "STOP if intermediate writes are separately durable; hold intermediate coverage for the observed-durability branches required by closed OD-21 and Stage 3 alignment."
+    description: "Locate the actual commit boundary in python/kernel/src/tuvren_kernel/fault_injection.py and runtime.py. The earlier injection in python/kernel/tests/test_run_liveness.py leaves a pending marker and a committed node missing from run history, while python/kernel-conformance-adapter/src/tuvren_kernel_adapter/operations_liveness.py reconciles before observing recovery. Observe recovery directly under kernel-restart-recovery-syscall.json and keep any necessary repair in the supported Python lifecycle. Preserve the earlier explicit reconciliation case and distinguish the two run lookup outcomes allowed by backend.py. This gap proves neither permanent loss nor a current certificate failure. Source: audit 2026-12-26 finding D-11."
+    acceptance:
+      mode: contract_test
+      evidence: "After a baseline checkpoint, capture the pending step's staged results and require a token-matched after-commit-before-ack receipt. Read the Python branch head independently, verify it advanced from the baseline to its direct successor and call run.recover without adapter repair. The recovered node and subsequent head must equal that successor, the last completed step must be pending, the node and recovery must report the captured work as consumed, and reported staging and list_staged must both be empty. A missing receipt, stale baseline step or stale consumption fails even with the correct head. Separately verify explicit run.reconcile on the earlier fault and distinguish get_run returning no run from a present run with no pending checkpoint."
+    flows: ["flow-crash-mid-checkpoint-recovery", "flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: planned
