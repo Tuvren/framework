@@ -544,8 +544,8 @@ export const isResultWithState = (
  *   `invalid_approval_request` error if the handler already called `next()`
  *   (approval must be requested before execution). Otherwise the approval
  *   request is normalized to include this call, validated via
- *   `assertApprovalRequest`, and returned as an approval outcome after the
- *   call is marked as never-starting for the wave barrier.
+ *   `assertApprovalRequest`, and returned without settling the start slot.
+ *   An outer handler can still catch the pause and retry or supply a result.
  * - `{ result, state }`: the substituted result is returned and `state` is
  *   collected; `tool.start` is emitted first if the handler short-circuited
  *   without calling `next()` (the framework still entered execution for this
@@ -579,7 +579,6 @@ export const normalizeAroundToolResult = async (
       );
     }
 
-    await settleToolStartIfNeeded(toolStartState, startBarrier);
     const approval = normalizeApprovalRequest(
       context.toolCall,
       context.input,

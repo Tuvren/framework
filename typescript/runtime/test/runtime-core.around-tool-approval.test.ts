@@ -452,6 +452,144 @@ describe("framework-runtime-core", () => {
     expect(resumedHandle.status().manifest?.toolResults.total).toBe(1);
   });
 
+  test.each([
+    ["sequential", "cache"],
+    ["sequential", "retry"],
+    ["sequential", "propagate"],
+    ["parallel", "cache"],
+    ["parallel", "retry"],
+    ["parallel", "propagate"],
+  ] as const)(
+    "orders tool events after a nested aroundTool pause: %s %s",
+    async (toolExecutionMode, response) => {
+      const parallel = toolExecutionMode === "parallel";
+      const paused = response === "propagate";
+      const call = { callId: "a", input: { query: "private" }, name: "search" };
+      const sibling = {
+        callId: "b",
+        input: { query: "other" },
+        name: "search",
+      };
+      const calls = assistantToolCalls([call, ...(parallel ? [sibling] : [])]);
+      const executed: string[] = [];
+      const harness = createFakeKernelHarness();
+      const runtime = createTuvrenRuntime({
+        defaultRunnerId: "fake",
+        kernel: harness.kernel,
+        runnerRegistry: createRunnerRegistry([
+          {
+            id: "fake",
+            execute({ messages }) {
+              return messages.length === 1
+                ? {
+                    messages: [calls],
+                    resolution: { type: "continue_iteration" },
+                    toolExecutionMode,
+                  }
+                : { resolution: { type: "end_turn", reason: "done" } };
+            },
+          },
+        ]),
+      });
+      const { branchId, threadId } = await runtime.createThread({});
+      const handle = runtime.executeTurn({
+        branchId,
+        threadId,
+        signal: textSignal("Search"),
+        config: {
+          name: "primary",
+          extensions: [
+            {
+              name: "outer",
+              async aroundTool(context, next) {
+                if (paused || context.callId !== call.callId) {
+                  return await next();
+                }
+                try {
+                  return await next();
+                } catch {
+                  if (response === "retry") {
+                    return await next({
+                      ...context,
+                      input: { query: "public" },
+                    });
+                  }
+                  return {
+                    callId: context.callId,
+                    name: context.tool.name,
+                    type: "tool_result",
+                    output: "cached",
+                  };
+                }
+              },
+            },
+            {
+              name: "inner",
+              aroundTool({ input }, next) {
+                if (readQueryInput(input) === "private") {
+                  return {
+                    verdict: "pause",
+                    approval: { completedResults: [], toolCalls: [] },
+                  };
+                }
+                return next();
+              },
+            },
+          ],
+          tools: [
+            {
+              name: "search",
+              description: "Search",
+              inputSchema: { type: "object" },
+              execute(input) {
+                const query = readQueryInput(input);
+                executed.push(query);
+                return query;
+              },
+            },
+          ],
+        },
+      });
+
+      const events = (await collectEvents(handle.events())).filter(
+        (event) => event.type === "tool.start" || event.type === "tool.result"
+      );
+      expect(handle.status().phase).toBe(paused ? "paused" : "completed");
+      if (paused) {
+        expect(handle.status().approval?.toolCalls).toMatchObject([call]);
+      }
+      expect(executed.toSorted()).toEqual([
+        ...(parallel ? ["other"] : []),
+        ...(response === "retry" ? ["public"] : []),
+      ]);
+      const query = response === "retry" ? "public" : "private";
+      const output = response === "retry" ? "public" : "cached";
+      const starts = [
+        ...(paused ? [] : [{ ...call, input: { query } }]),
+        ...(parallel ? [sibling] : []),
+      ];
+      expect(events.slice(0, starts.length)).toMatchObject(
+        starts.map((start) => ({ ...start, type: "tool.start" }))
+      );
+      const results = [
+        ...(paused ? [] : [{ callId: "a", output }]),
+        ...(parallel ? [{ callId: "b", output: "other" }] : []),
+      ];
+      expect(
+        events
+          .slice(starts.length)
+          .toSorted((a, b) => a.callId.localeCompare(b.callId))
+      ).toMatchObject(
+        results.map((result) => ({ ...result, type: "tool.result" }))
+      );
+      expect(
+        extractToolMessages(await harness.readBranchMessages(branchId)).flatMap(
+          ({ parts }) => parts
+        )
+      ).toMatchObject(results);
+    }
+  );
+
   test("rejects aroundTool pauses returned after next()", async () => {
     const harness = createFakeKernelHarness();
     let executeCalls = 0;
