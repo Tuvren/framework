@@ -222,6 +222,10 @@ const compareReachable = async (
       const module = path.join(root, "node_modules", "opaque");
       const sourceFile = path.join(root, "index.ts");
       await mkdir(module, { recursive: true });
+      await writeFile(
+        path.join(module, "package.json"),
+        '{"types":"./index.d.ts"}'
+      );
       await writeFile(path.join(module, "index.d.ts"), external);
       await writeFile(sourceFile, barrel);
       await writeFile(path.join(root, "hidden.ts"), contents);

@@ -37,6 +37,7 @@ import {
   isTypeAliasDeclaration,
   isTypeLiteralNode,
   isTypeParameterDeclaration,
+  isTypePredicateNode,
   isTypeQueryNode,
   isTypeReferenceNode,
   ScriptTarget,
@@ -382,6 +383,7 @@ const projectedMembers = async (
   }
   return await effectiveShape(
     projected,
+    source,
     checker,
     bindings,
     finite ? names : undefined
@@ -438,48 +440,65 @@ const referenceShape = async (
   return undefined;
 };
 
-const unresolvedProjection = (type: Type): boolean =>
-  type.isMappedType() ||
-  type.isConditionalType() ||
-  type.isIndexedAccessType() ||
-  type.isIndexType() ||
-  type.isSubstitutionType() ||
-  type.isStringMappingType();
-
 const effectiveShape = async (
   projection: Type,
+  source: Type,
   checker: Checker,
   bindings: ReadonlyMap<CompilerSymbol, string>,
   selected?: ReadonlySet<string>
-): Promise<DeclarationShape | undefined> => {
-  let unresolved = false;
+): Promise<DeclarationShape> => {
   const describe = async (
-    type: Type | undefined,
-    scope: ReadonlyMap<CompilerSymbol, string>,
+    type: Type,
     ancestors: readonly Type[]
   ): Promise<DeclarationShape> => {
-    if (!type) {
-      return shape("absent");
-    }
     if (ancestors.includes(type)) {
       return shape(`cycle:${ancestors.indexOf(type)}`);
     }
     const next = [...ancestors, type];
-    const child = async (value?: Type) => await describe(value, scope, next);
+    const child = async (value: Type) => await describe(value, next);
     const reference = await referenceShape(type, checker, child);
     if (reference) {
       return reference;
     }
-    if (unresolvedProjection(type)) {
-      unresolved = true;
-      return shape("unresolved");
-    }
     const symbol = await type.getSymbol();
     if (symbol && type.isTypeParameter()) {
-      return shape(scope.get(symbol) ?? symbol.name);
+      return shape(bindings.get(symbol) ?? "bound");
     }
     if (type.isObjectType()) {
-      return await members(type, scope, next);
+      const signatures = [
+        ...(await type.getCallSignatures()),
+        ...(await type.getConstructSignatures()),
+      ];
+      return shape(
+        "object",
+        await Promise.all([
+          members(type, next),
+          ...signatures.map(async (signature) => {
+            const receiver = await signature.getThisParameter();
+            const parameters = await signature.getParameters();
+            const args = receiver ? [receiver, ...parameters] : parameters;
+            const predicate =
+              await checker.getTypePredicateOfSignature(signature);
+            const types = await checker.getTypeOfSymbol(args);
+            const generics = await signature.getTypeParameters();
+            const bounds = await Promise.all(
+              generics.flatMap((parameter) => [
+                parameter.getConstraint(),
+                parameter.getDefault(),
+              ])
+            );
+            types.push(
+              ...bounds.filter((bound) => bound !== undefined),
+              await signature.getReturnType()
+            );
+            if (predicate?.type) {
+              types.push(predicate.type);
+            }
+            return shape("signature", await Promise.all(types.map(child)));
+          }),
+        ]),
+        symbol ? [symbol] : []
+      );
     }
     const text = await checker.typeToString(
       type,
@@ -491,12 +510,10 @@ const effectiveShape = async (
 
   const members = async (
     type: Type,
-    scope: ReadonlyMap<CompilerSymbol, string>,
     ancestors: readonly Type[],
     names?: ReadonlySet<string>
   ): Promise<DeclarationShape> => {
-    const child = async (value: Type) =>
-      await describe(value, scope, ancestors);
+    const child = async (value: Type) => await describe(value, ancestors);
     const all = await type.getProperties();
     const properties = all
       .filter((member) => !names || names.has(member.name))
@@ -504,12 +521,10 @@ const effectiveShape = async (
         compareNames(normalizeMemberName(a.name), normalizeMemberName(b.name))
       );
     const indexes = names ? [] : await type.getIndexInfos();
-    const signatures = names
-      ? []
-      : [
-          ...(await type.getCallSignatures()),
-          ...(await type.getConstructSignatures()),
-        ];
+    const originals =
+      type === projection && indexes.length > 0
+        ? await source.getIndexInfos()
+        : indexes;
     return shape(
       "object",
       await Promise.all([
@@ -518,79 +533,47 @@ const effectiveShape = async (
             normalizeMemberName(member.name),
             hasSymbolFlag(member, SymbolFlags.Optional),
             await checker.isReadonlySymbol(member),
-            hasSymbolFlag(member, SymbolFlags.Method),
           ];
-          return shape(JSON.stringify(flags), [
-            await child(await checker.getTypeOfSymbol(member)),
-          ]);
-        }),
-        ...indexes.map(async (info) =>
-          shape(
-            `index:${info.isReadonly}`,
-            await Promise.all([child(info.keyType), child(info.valueType)])
-          )
-        ),
-        ...signatures.map(async (signature) => {
-          const parameters = await signature.getTypeParameters();
-          const nested = new Map(scope);
-          for (const symbol of await Promise.all(
-            parameters.map(async (parameter) => await parameter.getSymbol())
-          )) {
-            if (symbol) {
-              nested.set(symbol, `#${nested.size}`);
-            }
-          }
-          const part = async (value?: Type) =>
-            await describe(value, nested, ancestors);
-          const receiver = await signature.getThisParameter();
-          const receiverType =
-            receiver && (await checker.getTypeOfSymbol(receiver));
-          const args = await signature.getParameters();
-          const result = await signature.getReturnType();
-          const predicate =
-            await checker.getTypePredicateOfSignature(signature);
-          const flags = [
-            signature.isConstruct,
-            signature.isAbstract,
-            signature.hasRestParameter,
-            predicate?.kind,
-            predicate?.parameterIndex,
-          ];
+          const declaration = await member.declarations[0]?.resolve();
+          const original =
+            declaration && (await checker.getSymbolOfDeclaration(declaration));
+          const declared =
+            original && (await checker.getNonMissingTypeOfSymbol(original));
+          const value = await checker.getNonMissingTypeOfSymbol(member);
           return shape(
             JSON.stringify(flags),
-            await Promise.all([
-              ...parameters.map(async (parameter) =>
-                shape("bound", [
-                  await part(await parameter.getConstraint()),
-                  await part(await parameter.getDefault()),
-                ])
-              ),
-              part(receiverType),
-              ...args.map(async (parameter) => {
-                const declaration = await parameter.valueDeclaration?.resolve();
-                const optional =
-                  declaration !== undefined &&
-                  isParameterDeclaration(declaration) &&
-                  declaration.questionToken !== undefined;
-                return shape(optional ? "optional" : "required", [
-                  await part(await checker.getTypeOfSymbol(parameter)),
-                ]);
-              }),
-              part(result),
-              part(predicate?.type),
-            ])
+            value === declared ? [] : [await child(value)],
+            declaration ? [member] : []
+          );
+        }),
+        ...indexes.map(async (info) => {
+          const index = originals.find(
+            ({ keyType }) => keyType === info.keyType
+          );
+          const declaration = await index?.declaration?.resolve();
+          return shape(
+            `index:${info.isReadonly}`,
+            await Promise.all([child(info.keyType), child(info.valueType)]),
+            declaration
+              ? [await checker.getSymbolOfDeclaration(declaration)]
+              : []
           );
         }),
       ])
     );
   };
-  const result = await members(projection, bindings, [], selected);
-  return unresolved ? undefined : result;
+  return await members(projection, [], selected);
 };
 
 const isBindingIdentifier = (node: Node): boolean =>
   node.kind === SyntaxKind.Identifier &&
-  (isTypeParameterDeclaration(node.parent) || isTypeReferenceNode(node.parent));
+  (isTypeParameterDeclaration(node.parent) ||
+    isTypeReferenceNode(node.parent) ||
+    isTypePredicateNode(node.parent) ||
+    isTypeQueryNode(node.parent) ||
+    (isParameterDeclaration(node.parent) &&
+      node.parent.name === node &&
+      node.getText() !== "this"));
 
 const describeDeclaration = async (
   declaration: Node,
@@ -650,7 +633,12 @@ const describeDeclaration = async (
   );
   for (const [index, { name }] of identifiers.entries()) {
     const symbol = symbols[index];
-    if (symbol && isTypeParameterDeclaration(name.parent)) {
+    if (
+      symbol &&
+      !bindings.has(symbol) &&
+      (hasSymbolFlag(symbol, SymbolFlags.TypeParameter) ||
+        isParameterDeclaration(name.parent))
+    ) {
       bindings.set(symbol, `#${bindings.size}`);
     }
   }
@@ -718,7 +706,7 @@ const createFingerprinter = (checker: Checker, root: string) => {
     if (handles.length === 0) {
       return [{ tokens: ["external", symbol.name], edges: [] }];
     }
-    const parts = await Promise.all(
+    return await Promise.all(
       handles.map(async (handle) => {
         const declaration = await handle.resolve();
         if (!declaration) {
@@ -727,11 +715,6 @@ const createFingerprinter = (checker: Checker, root: string) => {
         return await describeDeclaration(declaration, checker, exported, root);
       })
     );
-    return hasSymbolFlag(symbol, SymbolFlags.Function)
-      ? parts
-      : parts.toSorted((a, b) =>
-          compareNames(JSON.stringify(a.tokens), JSON.stringify(b.tokens))
-        );
   };
   return async (entry: CompilerSymbol): Promise<string> => {
     const first = await resolveAlias(entry, checker);
@@ -893,7 +876,15 @@ export const extractSurface = async (
     }
   );
   await using emitted = await api.createSnapshot({
-    createPrograms: [config],
+    createPrograms: [
+      {
+        ...config,
+        compilerOptions: {
+          ...config.compilerOptions,
+          exactOptionalPropertyTypes: true,
+        },
+      },
+    ],
     fileSystem: createFileSystemLayer(files),
   });
   const [declarations] = emitted.operation.createdPrograms;
