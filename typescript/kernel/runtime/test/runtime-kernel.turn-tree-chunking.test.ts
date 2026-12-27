@@ -19,9 +19,10 @@ import { describe, expect, test } from "bun:test";
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { hashKernelRecord } from "@tuvren/kernel-protocol";
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
-import type { createRuntimeKernel } from "@tuvren/kernel-runtime";
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import { mapSequential } from "../src/lib/runtime-kernel-async.ts";
+import { decodeHashArray } from "../src/lib/runtime-kernel-storage.ts";
 import { createThreadFixture } from "./runtime-kernel-test-helpers.ts";
 
 const THRESHOLD = 32;
@@ -122,6 +123,162 @@ const withCountingOrderedPathChunkPuts = (
 };
 
 describe("createRuntimeKernel chunk-aware TurnTree caller writes", () => {
+  test("checkpoints preserve supplied trees, interleaved path order and earlier chunks across batches", async () => {
+    const { backend, putCount } = withCountingOrderedPathChunkPuts(
+      createMemoryBackend()
+    );
+    const kernel = createRuntimeKernel({ backend, now: () => 1 });
+    const schemaId = await kernel.schema.register({
+      incorporationRules: [
+        { objectType: "message", targetPath: "messages" },
+        { objectType: "reply", targetPath: "replies" },
+        { objectType: "summary", targetPath: "summary" },
+      ],
+      paths: [
+        { collection: "ordered", path: "messages" },
+        { collection: "ordered", path: "replies" },
+        { collection: "ordered", path: "untouched" },
+        { collection: "single", path: "summary" },
+      ],
+      schemaId: "schema_checkpoint_chunks",
+    });
+    const { threadId, branchId, rootTurnNodeHash } = await kernel.thread.create(
+      "thread_chunks",
+      schemaId,
+      "branch_chunks"
+    );
+    const { turnId } = await kernel.turn.create(
+      "turn_chunks",
+      threadId,
+      branchId,
+      null,
+      rootTurnNodeHash
+    );
+    const { runId } = await kernel.run.create(
+      "run_chunks",
+      turnId,
+      branchId,
+      schemaId,
+      rootTurnNodeHash,
+      ["seed", "cross", "extend"].map((id) => ({
+        deterministic: false,
+        id,
+        sideEffects: true,
+      }))
+    );
+
+    const checkpoint = async (step: string, treeHash?: string) => {
+      await kernel.run.beginStep(runId, step);
+      const stage = async (key: string, objectType: string) => {
+        const taskId = `${step}_${key}`;
+        const { stagedResult } = await kernel.staging.stage(
+          runId,
+          new TextEncoder().encode(taskId),
+          taskId,
+          objectType,
+          "completed"
+        );
+        return stagedResult;
+      };
+      // All timestamps tie; stage in reverse task-key order.
+      const lastSummary = await stage("f", "summary");
+      const secondReply = await stage("e", "reply");
+      const secondMessage = await stage("d", "message");
+      const firstSummary = await stage("c", "summary");
+      const firstReply = await stage("b", "reply");
+      const firstMessage = await stage("a", "message");
+      const result = await kernel.run.completeStep(
+        runId,
+        step,
+        undefined,
+        undefined,
+        treeHash
+      );
+      expect(result.checkpointed).toBe(true);
+      if (result.turnNodeHash === undefined) {
+        throw new Error("missing checkpoint hash");
+      }
+      const node = await kernel.node.get(result.turnNodeHash);
+      if (node === null) {
+        throw new Error("missing checkpoint node");
+      }
+      expect(node.consumedStagedResults).toEqual([
+        firstMessage,
+        firstReply,
+        firstSummary,
+        secondMessage,
+        secondReply,
+        lastSummary,
+      ]);
+      expect(await kernel.staging.current(runId)).toEqual([]);
+      return {
+        hash: node.turnTreeHash,
+        manifest: await kernel.tree.manifest(node.turnTreeHash),
+        messages: [firstMessage.objectHash, secondMessage.objectHash],
+        replies: [firstReply.objectHash, secondReply.objectHash],
+        results: node.consumedStagedResults,
+        summary: lastSummary.objectHash,
+      };
+    };
+
+    const initial = {
+      messages: await seededHashes(THRESHOLD - 1, "messages"),
+      replies: await seededHashes(THRESHOLD, "replies"),
+      summary: await hashKernelRecord("original summary"),
+      untouched: await seededHashes(2, "untouched"),
+    };
+    const supplied = await kernel.tree.create(schemaId, initial);
+    const seed = await checkpoint("seed", supplied);
+    expect(seed.hash).toBe(supplied);
+    expect(seed.manifest).toEqual(initial);
+
+    const cross = await checkpoint("cross");
+    const crossed = {
+      messages: [...initial.messages, ...cross.messages],
+      replies: [...initial.replies, ...cross.replies],
+      summary: cross.summary,
+      untouched: initial.untouched,
+    };
+    expect(cross.manifest).toEqual(crossed);
+    expect(await kernel.tree.incorporate(supplied, cross.results)).toBe(
+      cross.hash
+    );
+
+    const before = putCount();
+    const extend = await checkpoint("extend");
+    expect(putCount() - before).toBe(2);
+    const extended = {
+      messages: [...crossed.messages, ...extend.messages],
+      replies: [...crossed.replies, ...extend.replies],
+      summary: extend.summary,
+      untouched: initial.untouched,
+    };
+    expect(extend.manifest).toEqual(extended);
+    expect(await kernel.tree.create(schemaId, extended)).toBe(extend.hash);
+    expect(seed.manifest).toEqual(initial);
+    expect(cross.manifest).toEqual(crossed);
+    expect(await kernel.tree.manifest(supplied)).toEqual(initial);
+    expect(await kernel.tree.manifest(cross.hash)).toEqual(crossed);
+
+    const checkChunks = async (hash: string, path: string, items: string[]) => {
+      const row = await backend.transact(
+        async (tx) => await tx.turnTreePaths.get(hash, path)
+      );
+      if (row?.orderedEncoding !== "chunked") {
+        throw new Error(`expected chunked ${path}`);
+      }
+      expect(row.orderedCount).toBe(items.length);
+      expect(decodeHashArray(row.orderedChunkListCbor)).toEqual([
+        await hashKernelRecord(items.slice(0, THRESHOLD)),
+        await hashKernelRecord(items.slice(THRESHOLD)),
+      ]);
+    };
+    await checkChunks(cross.hash, "messages", crossed.messages);
+    await checkChunks(cross.hash, "replies", crossed.replies);
+    await checkChunks(extend.hash, "messages", extended.messages);
+    await checkChunks(extend.hash, "replies", extended.replies);
+  });
+
   test("resolved manifest values match the pre-optimization full-flat-resubmission baseline", async () => {
     const fixture = await createThreadFixture();
     const rootTurnTreeHash = await rootTurnTreeHashOf(
@@ -334,6 +491,7 @@ describe("createRuntimeKernel chunk-aware TurnTree caller writes", () => {
         messages: expected,
       }
     );
+    expect(grownTreeHash).toBe(baselineTreeHash);
     const resolvedBaseline = await fixture.kernel.tree.resolve(
       baselineTreeHash,
       "messages"

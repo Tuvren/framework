@@ -83,7 +83,7 @@ tickets:
       evidence: "Interleave messages on multiple ordered paths and replacements on a single-value path across a chunk boundary. After run.completeStep, tree.manifest must show each original prefix followed by that path's submissions in order, the last single value and unchanged untouched paths. Retained array references and earlier manifests must stay unchanged across later batches; a supplied treeHash still selects the supplied tree. At fixed starting lengths, double the batch repeatedly and count entries copied during incorporation alone. Copies must grow at most linearly in touched starting prefixes plus submitted entries; the counter must reject the former mn + m(m−1)/2 copies for m appends to a prefix of length n."
     flows: ["flow-react-runner-turn-execution", "flow-crash-mid-checkpoint-recovery"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-C004
     title: "Determine whether SQL turn-parent commits survive full lineage validation"
     type: Spike

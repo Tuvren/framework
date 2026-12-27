@@ -53,7 +53,33 @@ const orderedMessages = (manifest: TurnTreeManifest): string[] => {
   if (!Array.isArray(messages)) {
     throw new TypeError("expected ordered messages");
   }
-  return [...messages];
+  return messages;
+};
+
+const countPrefixCopies = (prefix: string[]) => {
+  let copies = 0;
+  const track = (entries: string[]) =>
+    new Proxy(entries, {
+      get(target, key, receiver): unknown {
+        if (typeof key === "string" && /^\d+$/u.test(key)) {
+          copies += 1;
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  let messages = track(prefix);
+  return {
+    copies: () => copies,
+    manifest: {
+      "context.manifest": null,
+      get messages() {
+        return messages;
+      },
+      set messages(value: string[]) {
+        messages = track(value);
+      },
+    },
+  };
 };
 
 const HASH_A =
@@ -64,9 +90,10 @@ const HASH_C = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 
 describe("applyStagedResultsToManifest", () => {
   test("appends ordered-path staged results without disturbing prior entries", () => {
+    const original: string[] = [];
     const manifest: TurnTreeManifest = {
       "context.manifest": null,
-      messages: [],
+      messages: original,
     };
 
     applyStagedResultsToManifest(SCHEMA, manifest, [
@@ -79,32 +106,82 @@ describe("applyStagedResultsToManifest", () => {
       stagedResult("message", HASH_B, 2),
     ]);
     const afterSecond = orderedMessages(manifest);
-
-    // Strict-prefix-preserving extension: every previously staged entry
-    // survives, in order, at the head of the array.
-    expect(afterSecond.slice(0, afterFirst.length)).toEqual(afterFirst);
     expect(afterSecond).toEqual([HASH_A, HASH_B]);
 
     applyStagedResultsToManifest(SCHEMA, manifest, [
       stagedResult("message", HASH_C, 3),
     ]);
     const afterThird = orderedMessages(manifest);
-    expect(afterThird.slice(0, afterSecond.length)).toEqual(afterSecond);
     expect(afterThird).toEqual([HASH_A, HASH_B, HASH_C]);
+    expect(original).toEqual([]);
+    expect(afterFirst).toEqual([HASH_A]);
+    expect(afterSecond).toEqual([HASH_A, HASH_B]);
   });
 
-  test("applying multiple staged results in one call preserves submission order", () => {
+  for (const n of [32, 96]) {
+    test.each([8, 16, 32, 64, 128])(
+      `copies at most a linear number of entries for prefix ${n} and batch %i`,
+      (m) => {
+        const prefix = Array.from({ length: n }, () => HASH_A);
+        const batch = Array.from({ length: m }, (_, index) =>
+          stagedResult("message", HASH_B, index)
+        );
+        const control = countPrefixCopies(prefix);
+        for (const result of batch) {
+          control.manifest.messages = [
+            ...control.manifest.messages,
+            result.objectHash,
+          ];
+        }
+        expect(control.copies()).toBe(m * n + (m * (m - 1)) / 2);
+        expect(control.copies()).toBeGreaterThan(n + m);
+
+        const measured = countPrefixCopies(prefix);
+        applyStagedResultsToManifest(SCHEMA, measured.manifest, batch);
+        expect(measured.copies()).toBeLessThanOrEqual(n + m);
+        expect(measured.manifest.messages).toHaveLength(n + m);
+      }
+    );
+  }
+
+  test("preserves submission order and isolates paths sharing a caller's array", () => {
+    const schema: TurnTreeSchema = {
+      ...SCHEMA,
+      incorporationRules: [
+        ...SCHEMA.incorporationRules,
+        { objectType: "reply", targetPath: "replies" },
+      ],
+      paths: [
+        ...SCHEMA.paths,
+        { collection: "ordered", path: "replies" },
+        { collection: "ordered", path: "untouched" },
+      ],
+    };
+    const prefix = [HASH_A];
     const manifest: TurnTreeManifest = {
       "context.manifest": null,
-      messages: [HASH_A],
+      messages: prefix,
+      replies: prefix,
+      untouched: prefix,
     };
 
-    applyStagedResultsToManifest(SCHEMA, manifest, [
+    applyStagedResultsToManifest(schema, manifest, [
       stagedResult("message", HASH_B, 2),
-      stagedResult("message", HASH_C, 3),
+      stagedResult("reply", HASH_A, 3),
+      stagedResult("message", HASH_C, 4),
+    ]);
+    const { messages, replies } = manifest;
+    applyStagedResultsToManifest(schema, manifest, [
+      stagedResult("reply", HASH_B, 5),
+      stagedResult("message", HASH_A, 6),
     ]);
 
-    expect(manifest.messages).toEqual([HASH_A, HASH_B, HASH_C]);
+    expect(manifest.messages).toEqual([HASH_A, HASH_B, HASH_C, HASH_A]);
+    expect(manifest.replies).toEqual([HASH_A, HASH_A, HASH_B]);
+    expect(manifest.untouched).toBe(prefix);
+    expect(prefix).toEqual([HASH_A]);
+    expect(messages).toEqual([HASH_A, HASH_B, HASH_C]);
+    expect(replies).toEqual([HASH_A, HASH_A]);
   });
 
   test("never reorders or drops an existing ordered entry, regardless of staging batch size", () => {

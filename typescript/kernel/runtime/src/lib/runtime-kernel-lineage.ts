@@ -786,6 +786,7 @@ export const applyStagedResultsToManifest = (
     schema.paths.map((pathDefinition) => [pathDefinition.path, pathDefinition])
   );
 
+  const writablePaths = new Map<string, HashString[]>();
   for (const stagedResult of stagedResults) {
     const rule = rulesByObjectType.get(stagedResult.objectType);
 
@@ -799,11 +800,14 @@ export const applyStagedResultsToManifest = (
     const pathDefinition = pathsByName.get(rule.targetPath);
 
     if (pathDefinition?.collection === "ordered") {
-      const current = manifest[rule.targetPath];
-      manifest[rule.targetPath] = [
-        ...(Array.isArray(current) ? current : []),
-        stagedResult.objectHash,
-      ];
+      let entries = writablePaths.get(rule.targetPath);
+      if (entries === undefined) {
+        const current = manifest[rule.targetPath];
+        entries = Array.isArray(current) ? [...current] : [];
+        writablePaths.set(rule.targetPath, entries);
+        manifest[rule.targetPath] = entries;
+      }
+      entries.push(stagedResult.objectHash);
     } else {
       manifest[rule.targetPath] = stagedResult.objectHash;
     }
