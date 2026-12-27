@@ -16,17 +16,21 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createCheckPhases } from "./check.js";
 import { createCodegenPhases } from "./codegen.js";
+import { runCommand } from "./lib/command-runner.js";
 import {
   createGeneratedPrerequisitePhase,
   GENERATED_PREREQUISITE_PROJECT,
@@ -70,6 +74,191 @@ afterEach(() => {
   }
 });
 
+const SCRIPT = "tools/scripts/unimported.ts";
+const HARNESS = "tools/conformance/harness/consumer.ts";
+const IMPORTED = "typescript/core/src/index.ts";
+const TOOLS_CONFIG = "tools/tsconfig.json";
+const DIRECT_COMMAND = ["bun", "run", "typecheck:tools"];
+
+const createToolsFixture = (fault?: string): string => {
+  const root = createScratchDirectory();
+  for (const directory of [
+    "tools/scripts/lib",
+    "tools/conformance/harness",
+    "typescript/core/src",
+  ]) {
+    mkdirSync(path.join(root, directory), { recursive: true });
+  }
+  symlinkSync(
+    path.join(REPO_ROOT, "node_modules"),
+    path.join(root, "node_modules"),
+    "dir"
+  );
+  for (const file of [
+    "package.json",
+    "tsconfig.base.json",
+    TOOLS_CONFIG,
+    "tools/scripts/typecheck-project.ts",
+    "tools/scripts/lib/command-runner.ts",
+  ]) {
+    copyFileSync(path.join(REPO_ROOT, file), path.join(root, file));
+  }
+  writeFileSync(path.join(root, SCRIPT), "export const count: number = 1;\n");
+  writeFileSync(path.join(root, IMPORTED), "export const value = 1;\n");
+  writeFileSync(
+    path.join(root, HARNESS),
+    'import { value } from "@tuvren/core";\nexport const count: number = value;\n'
+  );
+  if (fault === TOOLS_CONFIG) {
+    rmSync(path.join(root, TOOLS_CONFIG));
+  } else if (fault !== undefined) {
+    writeFileSync(
+      path.join(root, fault),
+      'export const value: number = "broken";\n'
+    );
+  }
+  return root;
+};
+
+const toolsCommands = (phases: readonly VerificationPhase[]) =>
+  phases
+    .flatMap((phase) => phase.steps)
+    .filter((step) => step.command.includes("typecheck:tools"))
+    .map((step) => step.command);
+
+describe("source-only tools typecheck", () => {
+  for (const route of ["direct", "check", "verify"]) {
+    for (const fault of [SCRIPT, HARNESS, TOOLS_CONFIG, undefined]) {
+      test(`${route}: ${fault ?? "clean without declarations"}`, async () => {
+        const root = createToolsFixture(fault);
+        let commands: readonly (readonly string[])[] = [DIRECT_COMMAND];
+        if (route === "check") {
+          commands = toolsCommands(
+            await createCheckPhases({
+              base: "master",
+              changedFiles: [fault ?? "tsconfig.base.json"],
+              root,
+            })
+          );
+        } else if (route === "verify") {
+          commands = toolsCommands(createVerificationPhases());
+        }
+        expect(commands).toEqual([DIRECT_COMMAND]);
+        const [command] = commands;
+        const result = await runCommand(command, {
+          captureOutput: true,
+          cwd: root,
+        });
+        const output = result.stdout + result.stderr;
+        if (fault === undefined) {
+          expect(result.code, output).toBe(0);
+          expect(existsSync(path.join(root, "typescript/core/dist"))).toBe(
+            false
+          );
+          return;
+        }
+        expect(result.code, output).toBe(1);
+        expect(output).toContain(
+          fault === TOOLS_CONFIG
+            ? "error TS5058"
+            : `${fault}(1,14): error TS2322`
+        );
+        expect(output).toContain(fault);
+      });
+    }
+  }
+
+  test("check follows imported sources, not unrelated edits; verify is unconditional", async () => {
+    const root = createToolsFixture(IMPORTED);
+    const check = async (file: string) =>
+      toolsCommands(
+        await createCheckPhases({
+          base: "master",
+          changedFiles: [file],
+          root,
+        })
+      );
+    writeFileSync(path.join(root, "README.md"), "Documentation\n");
+    writeFileSync(path.join(root, "other.ts"), "export {};\n");
+    expect(await check("README.md")).toEqual([]);
+    expect(await check("other.ts")).toEqual([]);
+    expect(toolsCommands(createVerificationPhases())).toEqual([DIRECT_COMMAND]);
+    const commands = await check(IMPORTED);
+    expect(commands).toEqual([DIRECT_COMMAND]);
+    const result = await runCommand(commands[0], {
+      captureOutput: true,
+      cwd: root,
+    });
+    const output = result.stdout + result.stderr;
+    expect(result.code, output).toBe(1);
+    expect(output).toContain(`${IMPORTED}(1,14): error TS2322`);
+    rmSync(path.join(root, IMPORTED));
+    expect(await check(IMPORTED)).toEqual([DIRECT_COMMAND]);
+  });
+
+  test("check surfaces a missing inherited config", async () => {
+    const root = createToolsFixture();
+    rmSync(path.join(root, "tsconfig.base.json"));
+    const phases = await createCheckPhases({
+      base: "master",
+      changedFiles: ["tsconfig.base.json"],
+      root,
+    });
+    const commands = toolsCommands(phases);
+    expect(commands).toEqual([DIRECT_COMMAND]);
+    const result = await runCommand(commands[0], {
+      captureOutput: true,
+      cwd: root,
+    });
+    const output = result.stdout + result.stderr;
+    expect(result.code, output).toBe(1);
+    expect(output).toContain("error TS5083");
+    expect(output).toContain("tsconfig.base.json");
+  });
+
+  for (const fault of [SCRIPT, HARNESS]) {
+    test(`focused harness probe: ${fault}`, async () => {
+      const root = createToolsFixture(fault);
+      const harness = "conformance/harness";
+      const suite = `${harness}/test/kernel-integrity.test.ts`;
+      mkdirSync(path.join(root, "probe", harness, "test"), { recursive: true });
+      copyFileSync(
+        path.join(REPO_ROOT, "tools", suite),
+        path.join(root, "probe", suite)
+      );
+      symlinkSync(path.join(REPO_ROOT, "spec"), path.join(root, "spec"), "dir");
+      for (const dependency of [
+        "assertion-engine",
+        "kernel-integrity.ts",
+        "test/portable-core-closure.ts",
+      ]) {
+        symlinkSync(
+          path.join(REPO_ROOT, "tools", harness, dependency),
+          path.join(root, "probe", harness, dependency)
+        );
+      }
+      const result = await runCommand(
+        [
+          "bun",
+          "test",
+          `probe/${suite}`,
+          "-t",
+          "conformance harness sources typecheck",
+        ],
+        { captureOutput: true, cwd: root }
+      );
+      const output = result.stdout + result.stderr;
+      if (fault === SCRIPT) {
+        expect(result.code, output).toBe(0);
+        expect(output).toContain("1 pass");
+      } else {
+        expect(result.code, output).toBe(1);
+        expect(output).toContain(`${HARNESS}(1,14): error TS2322`);
+      }
+    });
+  }
+});
+
 describe("generated prerequisite phase", () => {
   test("uses the cache by default and bypasses it for a fresh lane", () => {
     expect(GENERATED_PREREQUISITE_PROJECT).toBe("kernel-interop-grpc");
@@ -110,14 +299,14 @@ describe("generated prerequisite phase", () => {
     ]);
   });
 
-  test("every executable lane factory prepends the shared cached prerequisite", () => {
+  test("every executable lane factory prepends the shared cached prerequisite", async () => {
     const expected = createGeneratedPrerequisitePhase({ fresh: false });
     const plans: readonly [string, readonly VerificationPhase[]][] = [
       [
         "check",
-        createCheckPhases({
+        await createCheckPhases({
           base: "generated-prerequisite-test",
-          includeRust: false,
+          changedFiles: [],
         }),
       ],
       ["codegen", createCodegenPhases()],
@@ -237,10 +426,11 @@ describe("generated prerequisite phase", () => {
       "generated",
       "kernel-interop"
     );
-    const phases = createCheckPhases({
+    const plan = await createCheckPhases({
       base: "generated-prerequisite-test",
-      includeRust: false,
-    }).slice(0, 2);
+      changedFiles: [],
+    });
+    const phases = plan.slice(0, 2);
     const executed: string[] = [];
     const results = await runVerificationPhases(phases, {
       executeStep: (step) => {
@@ -275,10 +465,11 @@ describe("generated prerequisite phase", () => {
   });
 
   test("the actual check plan does not validate after generation fails", async () => {
-    const phases = createCheckPhases({
+    const plan = await createCheckPhases({
       base: "generated-prerequisite-test",
-      includeRust: false,
-    }).slice(0, 2);
+      changedFiles: [],
+    });
+    const phases = plan.slice(0, 2);
     const executed: VerificationStep[] = [];
     const results = await runVerificationPhases(phases, {
       executeStep: (step) => {

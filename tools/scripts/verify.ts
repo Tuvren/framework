@@ -348,6 +348,11 @@ export const FORMAT_CHECK_STEP: VerificationStep = {
   id: "Oxfmt formatting check (read-only)",
 };
 
+export const TOOLS_TYPECHECK_STEP: VerificationStep = {
+  command: ["bun", "run", "typecheck:tools"],
+  id: "tools source typecheck",
+};
+
 // KRT-BP003/B004/B005/B007/B008 acceptance suites: the immutable baseline is
 // the seven original BP suites plus the two round-1 suites. Follow-up suites
 // are registered separately so additions cannot weaken the exact-nine baseline
@@ -521,6 +526,7 @@ const CORE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
     steps: [
       { command: ["bun", "run", "lint"], id: "workspace lint" },
       FORMAT_CHECK_STEP,
+      TOOLS_TYPECHECK_STEP,
       {
         command: ["cargo", "fmt", "--all", "--", "--check"],
         id: "Rust workspace formatting",

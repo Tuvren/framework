@@ -23,7 +23,11 @@
 // source-level edges), so a workspace-wide cargo gate runs only when Rust
 // sources actually changed.
 
+import { existsSync } from "node:fs";
+import path from "node:path";
 import process from "node:process";
+
+import { API } from "typescript/async";
 
 import { runCommand } from "./lib/command-runner.js";
 import { prependGeneratedPrerequisitePhase } from "./lib/generated-prerequisites.js";
@@ -31,12 +35,14 @@ import {
   FORMAT_CHECK_STEP,
   runVerificationMain,
   selectAuthorityGateSteps,
+  TOOLS_TYPECHECK_STEP,
 } from "./verify.js";
 import type { VerificationPhase, VerificationStep } from "./verify.js";
 
 const BASE_FLAG = "--base=";
 const DEFAULT_BASE = "master";
 const CARGO_MANIFEST_PATTERN = /(?:^|\/)Cargo\.(?:toml|lock)$/u;
+const SOURCE_PATTERN = /\.(?:[cm]?[jt]sx?|json)$/u;
 const WORKSPACE_LINT_STEP: VerificationStep = {
   command: ["bun", "run", "lint"],
   id: "workspace lint",
@@ -74,6 +80,49 @@ const INNER_LOOP_AUTHORITY_GATE_IDS: readonly string[] = [
   "vocabulary-check verification",
 ];
 
+const toolsChanged = async (
+  files: readonly string[],
+  root: string
+): Promise<boolean> => {
+  const config = path.join(root, "tools/tsconfig.json");
+  if (
+    !existsSync(config) ||
+    files.some(
+      (file) =>
+        file === "tools/tsconfig.json" ||
+        file === "tsconfig.base.json" ||
+        file === "bun.lock" ||
+        path.basename(file) === "package.json"
+    )
+  ) {
+    return true;
+  }
+
+  const candidates = files.filter((file) => SOURCE_PATTERN.test(file));
+  if (candidates.length === 0) {
+    return false;
+  }
+  // Deleted inputs no longer appear in the current compiler graph.
+  if (candidates.some((file) => !existsSync(path.join(root, file)))) {
+    return true;
+  }
+
+  await using api = new API();
+  const parsed = await api.parseConfigFile(config);
+  if (parsed.errors.length > 0) {
+    return true;
+  }
+  await using snapshot = await api.createSnapshot({
+    createPrograms: [
+      { compilerOptions: parsed.options, rootFiles: parsed.fileNames },
+    ],
+  });
+  const [program] = snapshot.operation.createdPrograms;
+  const sources = await program.getSourceFileNames();
+  const changed = new Set(candidates);
+  return sources.some((file) => changed.has(path.relative(root, file)));
+};
+
 // The authority validators are the same independent family verify's first
 // phase already runs concurrently, so they share one concurrent phase here
 // too (KRT-BM002). The affected lane gets its own phase (Nx parallelizes
@@ -81,18 +130,23 @@ const INNER_LOOP_AUTHORITY_GATE_IDS: readonly string[] = [
 // the target dir and interleaving two large Rust builds helps nothing.
 export interface CheckPhaseOptions {
   base: string;
-  includeRust: boolean;
+  changedFiles: readonly string[] | undefined;
+  root?: string;
 }
 
-export const createCheckPhases = (
+export const createCheckPhases = async (
   options: CheckPhaseOptions
-): VerificationPhase[] => {
+): Promise<VerificationPhase[]> => {
+  const { changedFiles, root = process.cwd() } = options;
+  const includeTools =
+    changedFiles === undefined || (await toolsChanged(changedFiles, root));
   const phases = prependGeneratedPrerequisitePhase(
     [
       {
         id: "inner-loop authority gate",
         steps: [
           WORKSPACE_LINT_STEP,
+          ...(includeTools ? [TOOLS_TYPECHECK_STEP] : []),
           ...selectAuthorityGateSteps(INNER_LOOP_AUTHORITY_GATE_IDS, "check"),
           // ADR-0070: the inner loop must not accept a tree the Oxfmt writer would
           // change, now that Biome's formatter is disabled. Read-only native check.
@@ -121,7 +175,7 @@ export const createCheckPhases = (
     { fresh: false }
   );
 
-  if (options.includeRust) {
+  if (changedFiles === undefined || changedFiles.some(isRustInput)) {
     phases.push({
       concurrency: 1,
       id: "Rust workspace gate (rust files changed)",
@@ -149,7 +203,12 @@ export const createCheckPhases = (
   return phases;
 };
 
-const gitLines = async (
+const isRustInput = (file: string): boolean =>
+  file.endsWith(".rs") ||
+  CARGO_MANIFEST_PATTERN.test(file) ||
+  file === "rust-toolchain.toml";
+
+const gitPaths = async (
   command: readonly string[]
 ): Promise<string[] | undefined> => {
   const result = await runCommand(command, {
@@ -161,51 +220,50 @@ const gitLines = async (
     return undefined;
   }
 
-  return result.stdout
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+  return result.stdout.split("\0").filter((file) => file.length > 0);
 };
 
-const rustChangedSince = async (ref: string): Promise<boolean> => {
+const changesSince = async (ref: string): Promise<string[] | undefined> => {
   // Diff the working tree against the base ref directly. This matches how
   // `nx affected --base=<ref>` selects projects by default — its default head is
   // the current file system, not a committed SHA — so the Rust gate and the
   // affected lane react to the same working-tree change set. If a long-diverged
   // branch ever makes the two disagree, this errs toward over-running the gate
   // (a `.rs` file already on the base still counts), which is the safe direction.
-  const tracked = await gitLines(["git", "diff", "--name-only", ref]);
-  const untracked = await gitLines([
+  const tracked = await gitPaths([
+    "git",
+    "diff",
+    "--no-renames",
+    "--name-only",
+    "-z",
+    ref,
+    "--",
+  ]);
+  const untracked = await gitPaths([
     "git",
     "ls-files",
+    "-z",
     "--others",
     "--exclude-standard",
   ]);
 
-  // If the base ref cannot be resolved (e.g. a shallow clone without `master`),
-  // fall back to running the Rust gate rather than silently skipping it.
-  if (tracked === undefined) {
+  if (tracked === undefined || untracked === undefined) {
     console.warn(
-      `check: could not diff against "${ref}"; running the Rust gate defensively.`
+      `check: could not enumerate changes against "${ref}"; running the tools and Rust gates defensively.`
     );
-    return true;
+    return undefined;
   }
 
-  return [...tracked, ...(untracked ?? [])].some(
-    (file) =>
-      file.endsWith(".rs") ||
-      CARGO_MANIFEST_PATTERN.test(file) ||
-      file === "rust-toolchain.toml"
-  );
+  return [...tracked, ...untracked];
 };
 
 const runCheckCli = async (args: readonly string[]): Promise<void> => {
   const baseArg = args.find((arg) => arg.startsWith(BASE_FLAG));
   const base =
     baseArg === undefined ? DEFAULT_BASE : baseArg.slice(BASE_FLAG.length);
-  const phases = createCheckPhases({
+  const phases = await createCheckPhases({
     base,
-    includeRust: await rustChangedSince(base),
+    changedFiles: await changesSince(base),
   });
   await runVerificationMain(phases);
 };

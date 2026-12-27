@@ -97,7 +97,7 @@ tickets:
       evidence: "An isolated error in an otherwise unimported tooling script fails the direct check, inner loop and full verification with the source path and diagnostic, while the focused harness probe stays green. A separate harness error fails both the unfiltered check and focused probe. Removing the tools configuration fails explicitly; restoring clean inputs passes without declaration outputs. Inner-loop selection covers included sources, imported dependencies and inherited configuration but skips an unrelated document edit; the full plan still runs the check for that edit."
     flows: ["flow-authority-packet-driven-conformance"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DL#follow-up:23c7a932876c"
   - id: KRT-A004

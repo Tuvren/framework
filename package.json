@@ -18,6 +18,7 @@
     "format": "bunx --bun oxfmt --write .",
     "nx": "bun ./tools/run-nx.mjs",
     "typecheck": "bun run nx run-many -t typecheck --parallel=4",
+    "typecheck:tools": "bun tools/scripts/typecheck-project.ts tools tsconfig.json",
     "conformance": "bun tools/scripts/conformance.ts",
     "compatibility:evidence": "bun run nx run compatibility-reporting:evidence-refresh --skipNxCache",
     "compatibility:check": "bun run nx run compatibility-reporting:check",
