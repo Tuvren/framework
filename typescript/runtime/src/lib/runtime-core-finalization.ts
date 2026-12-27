@@ -32,9 +32,10 @@ import type { PauseContext } from "./runtime-execution-types.js";
 import { createToolRegistry } from "./tool-registry.js";
 
 /**
- * Error wrapper signalling that turn finalization itself failed.
+ * Error wrapper signalling that turn finalization failed or is unsafe
+ * because another turn took ownership of the branch.
  *
- * Thrown by {@link completeExecution} when `finalizeTurnStatus` rejects, so
+ * Thrown when ownership is lost or `finalizeTurnStatus` rejects, so
  * that {@link handleExecutionFailure} can distinguish "the execution failed"
  * from "the execution's outcome could not be persisted" and project both the
  * original root cause (when the resolution was already a hard failure) and
@@ -282,15 +283,9 @@ export const handleExecutionFailure = async (
       finalizationFailure === undefined &&
       (await host.kernelTurnExists(handle.turnId))
     ) {
-      // A failed content read must still block checkpointing an unreadable head.
-      if (
-        "code" in runtimeError &&
-        (runtimeError.code === "missing_message" ||
-          runtimeError.code === "kernel_payload_erased" ||
-          runtimeError.code === "invalid_tuvren_message")
-      ) {
-        await host.loadHeadState(handle.request.branchId);
-      }
+      // Exceptional cleanup must not checkpoint an unreadable head, even
+      // when a store or codec threw an untyped error.
+      await host.loadHeadState(handle.request.branchId);
       await host.finalizeTurnStatus(
         handle,
         failureResolution,

@@ -37,6 +37,7 @@ import type {
   ResolvedExecutionBounds,
   TurnDeadline,
 } from "./runtime-core-bounds.js";
+import { FinalizationFailureError } from "./runtime-core-finalization.js";
 import type {
   ExecutedIterationResult,
   IterationPhaseResult,
@@ -76,9 +77,9 @@ export interface HeadState extends HeadMetadata {
   messages: TuvrenMessage[];
 }
 
-interface DeferredHeadState {
+interface DeferredHeadState extends HeadMetadata {
   hydrate: () => Promise<HeadState>;
-  manifest: ContextManifest;
+  isTurnHead: (turnId: string) => Promise<boolean>;
 }
 
 /**
@@ -344,8 +345,32 @@ const prepareIterationState = async (
   iterationCount: number
 ): Promise<IterationPreparationResult> => {
   const extensions = loopState.activeConfig.extensions ?? [];
-  const loadHead = async (needsMessages: boolean) => {
+  const hasBeforeIteration = extensions.some(
+    (extension) => extension.beforeIteration !== undefined
+  );
+  const loadHead = async (
+    needsMessages: boolean,
+    previous?: HeadState | DeferredHeadState
+  ) => {
     const head = await host.loadHeadState(handle.request.branchId);
+    if (previous !== undefined) {
+      if (head.branchHeadHash === previous.branchHeadHash) {
+        return previous;
+      }
+      // Recovered checkpoints can predate the turn.lineage record.
+      const ownsHead =
+        head.turnLineage === undefined && "isTurnHead" in head
+          ? await head.isTurnHead(handle.turnId)
+          : head.turnLineage?.activeTurnId === handle.turnId;
+      if (!ownsHead) {
+        // Neither execution nor failure finalization owns the new branch head.
+        throw new FinalizationFailureError(
+          new TuvrenRuntimeError("run start turn node must match branch head", {
+            code: "kernel_runtime_run_branch_head_mismatch",
+          })
+        );
+      }
+    }
     if (!needsMessages && loopState.interruptedIterationPlan === undefined) {
       return head;
     }
@@ -355,8 +380,7 @@ const prepareIterationState = async (
     );
   };
   let headState = await loadHead(
-    loopState.activeConfig.contextPolicy === undefined ||
-      extensions.some((extension) => extension.beforeIteration !== undefined)
+    loopState.activeConfig.contextPolicy === undefined || hasBeforeIteration
   );
   handle.updateStatus({
     manifest: headState.manifest,
@@ -377,6 +401,13 @@ const prepareIterationState = async (
     runId: host.createId(),
     turnId: handle.turnId,
   });
+  if (hasBeforeIteration) {
+    const current = await loadHead(false, headState);
+    if (current !== headState) {
+      headState = current;
+      handle.updateStatus({ manifest: headState.manifest });
+    }
+  }
   loopState.carriedStateUpdates.push(...beforeIteration.updates);
 
   if (beforeIteration.resolution !== undefined) {
@@ -416,7 +447,7 @@ const prepareIterationState = async (
     );
     loopState.carriedStateUpdates = [];
     markRecoveredHistoryCommitted(loopState);
-    headState = await loadHead(false);
+    headState = await loadHead(false, headState);
   }
 
   const policyPlan = loopState.activeConfig.contextPolicy?.evaluate(
@@ -435,7 +466,7 @@ const prepareIterationState = async (
     );
     loopState.carriedStateUpdates = [];
     markRecoveredHistoryCommitted(loopState);
-    headState = await loadHead(true);
+    headState = await loadHead(true, headState);
   }
 
   return {

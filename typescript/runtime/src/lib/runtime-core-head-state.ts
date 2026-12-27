@@ -230,9 +230,11 @@ export const loadIterationHead = async (
 ) => {
   const head = await loadHeadMetadata(kernel, branchId);
   return {
+    ...head,
     hydrate: async () =>
       await hydrateHeadState(kernel, payloadCodecBinding, head),
-    manifest: head.manifest,
+    isTurnHead: async (turnId: string) =>
+      (await kernel.turn.get(turnId))?.headTurnNodeHash === head.branchHeadHash,
   };
 };
 
