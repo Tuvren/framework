@@ -120,27 +120,30 @@ const isAuthorityPacketManifest = (
   Array.isArray(value.authoritativeSources) &&
   Array.isArray(value.forbiddenAuthoritySources);
 
-const loadAuthorityPackets = async (
-  specPaths: readonly string[]
-): Promise<AuthorityPacketManifest[]> => {
-  const manifestPaths = specPaths.filter((path) =>
-    path.endsWith("authority-packet.json")
-  );
-  if (manifestPaths.length === 0) {
-    throw new Error(
-      `authority guardrails found zero packets under ${SPEC_ROOT} — refusing to report a vacuous pass`
-    );
-  }
+const loadAuthorityPackets = (
+  documents: ReadonlyMap<string, unknown>,
+  failures: GuardrailFailure[]
+): AuthorityPacketManifest[] => {
   const manifests: AuthorityPacketManifest[] = [];
-
-  await forEachSequential(manifestPaths, async (manifestPath) => {
-    const value: unknown = JSON.parse(await readFile(manifestPath, "utf-8"));
-
+  for (const [label, value] of documents) {
+    if (!label.endsWith("/authority-packet.json")) {
+      continue;
+    }
     if (isAuthorityPacketManifest(value)) {
       manifests.push(value);
+    } else {
+      failures.push({
+        check: "authority-packet",
+        message: `${label} is not an authority packet`,
+      });
     }
-  });
-
+  }
+  if (manifests.length === 0) {
+    failures.push({
+      check: "authority-packet",
+      message: `authority guardrails found zero packets under ${SPEC_ROOT} — refusing to report a vacuous pass`,
+    });
+  }
   return manifests;
 };
 
@@ -239,7 +242,15 @@ const findSourceFiles = async (directory: string): Promise<string[]> => {
     return [];
   }
 
-  const paths = await findFiles(directory);
+  let paths: string[];
+  if (isTypescriptCertification(directory)) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    paths = entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => resolve(directory, entry.name));
+  } else {
+    paths = await findFiles(directory);
+  }
   return paths.filter(
     (path) => SOURCE_FILE.test(path) && !path.endsWith(".d.ts")
   );
@@ -262,6 +273,10 @@ const isCertificationDirName = (name: string): boolean =>
   name.startsWith("certification-") ||
   name.endsWith("-certification");
 
+const isTypescriptCertification = (directory: string): boolean =>
+  directory.startsWith(`${TYPESCRIPT_ROOT}/`) &&
+  isCertificationDirName(nodePath.basename(directory));
+
 // Same two naming styles apply to conformance-adapter hosts: a bare
 // `conformance-adapter` directory nested under `<lang>/` or `<lang>/<area>/`
 // (typescript/kernel/conformance-adapter), or a hyphen-prefixed flat variant
@@ -274,10 +289,12 @@ const isConformanceAdapterDirName = (name: string): boolean =>
 // language-convention scan roots, or null when the directory matches no
 // known package layout (letting the caller keep recursing).
 const packageSourceRootsFor = (entryPath: string): string[] | null => {
-  if (existsSync(resolve(entryPath, "src"))) {
-    // TypeScript, Rust, and Python adapters/certification wrappers keep
-    // their sources under a `src/` subdirectory.
-    return [resolve(entryPath, "src")];
+  const src = resolve(entryPath, "src");
+  if (isTypescriptCertification(entryPath)) {
+    return existsSync(src) ? [entryPath, src] : [entryPath];
+  }
+  if (existsSync(src)) {
+    return [src];
   }
 
   if (existsSync(resolve(entryPath, "go.mod"))) {
@@ -437,26 +454,32 @@ const checkTypescriptOwnedFrameworkFixtures = async (): Promise<
 };
 
 const checkPlansAndRunnerSources = async (
-  manifests: readonly AuthorityPacketManifest[]
+  manifests: readonly AuthorityPacketManifest[],
+  documents: ReadonlyMap<string, unknown>
 ): Promise<GuardrailFailure[]> => {
   const failures: GuardrailFailure[] = [];
   const planCheckIds = new Set<string>();
   const planOperationNames = new Set<string>();
   const planAssertionLiterals = new Set<string>();
 
-  await forEachSequential(manifests, async (manifest) => {
-    await forEachSequential(manifest.conformancePlans ?? [], async (plan) => {
-      const planValue: unknown = JSON.parse(
-        await readFile(resolve(REPO_ROOT, plan.path), "utf-8")
-      );
+  for (const manifest of manifests) {
+    for (const plan of manifest.conformancePlans ?? []) {
+      const planValue = documents.get(plan.path);
+      if (planValue === undefined) {
+        failures.push({
+          check: "conformance-plan",
+          message: `${plan.path} is missing or invalid`,
+        });
+        continue;
+      }
       failures.push(
         ...collectPlanEvidenceOracleShapeFailures(planValue, plan.path)
       );
       collectCheckIdsFromPlanValue(planValue, planCheckIds);
       collectOperationNamesFromPlanValue(planValue, planOperationNames);
       collectAssertionLiteralsFromPlanValue(planValue, planAssertionLiterals);
-    });
-  });
+    }
+  }
 
   const conformanceSourceRoots = await findConformanceSourceRoots();
 
@@ -569,16 +592,25 @@ const runFixtureSelfTests = async (): Promise<GuardrailFailure[]> => {
   );
   const runnerFailures = checkRunnerSourceText(
     runnerFixture,
-    "fixture runner",
+    "fixture/certification/source.ts",
     new Set(),
     new Set(["runtime.fixture-operation"]),
-    new Set(["turn.start"])
+    new Set()
   );
 
-  if (runnerFailures.length === 0) {
+  if (
+    !runnerFailures.some(
+      ({ check, message }) =>
+        check === "runner-oracle" &&
+        message.includes(
+          "embeds promoted operation runtime.fixture-operation outside generic routing"
+        )
+    )
+  ) {
     failures.push({
       check: "guardrail-fixture",
-      message: "runner-oracle fixture did not trigger the runner guardrail",
+      message:
+        "runner-oracle fixture did not reject promoted operation runtime.fixture-operation",
     });
   }
 
@@ -884,8 +916,9 @@ const main = async (args: readonly string[]): Promise<void> => {
     );
   }
   const specPaths = await findFiles(SPEC_ROOT, IMPLEMENTATION_DIRECTORIES);
-  const manifests = await loadAuthorityPackets(specPaths);
   const failures: GuardrailFailure[] = [];
+  const documents = await checkSpecPlacement(specPaths, failures);
+  const manifests = loadAuthorityPackets(documents, failures);
   if (args.length === 0) {
     const { checkFreshnessDrift } = await import("./freshness.js");
     failures.push(
@@ -894,13 +927,13 @@ const main = async (args: readonly string[]): Promise<void> => {
     );
   }
   failures.push(
-    ...checkSpecPlacement(specPaths),
     ...(await checkTestPlacement(
-      existsSync(ROOT_TESTS_ROOT) ? await findFiles(ROOT_TESTS_ROOT) : []
+      existsSync(ROOT_TESTS_ROOT) ? await findFiles(ROOT_TESTS_ROOT) : [],
+      documents
     )),
     ...(await checkForbiddenAuthorityEvidence(manifests)),
     ...(await checkTypescriptOwnedFrameworkFixtures()),
-    ...(await checkPlansAndRunnerSources(manifests)),
+    ...(await checkPlansAndRunnerSources(manifests, documents)),
     ...(await checkForbiddenVocabulary(manifests)),
     ...(await runFixtureSelfTests())
   );

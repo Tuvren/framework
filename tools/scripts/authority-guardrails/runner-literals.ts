@@ -31,6 +31,15 @@ const FORBIDDEN_RUNNER_OR_ADAPTER_TOKENS: readonly string[] = [
   "requiredEvidence",
 ];
 
+const FLAT_CERTIFICATION =
+  /^typescript\/(?:[^/]+\/)?certification(?:-[^/]+)?\/[^/]+\.tsx?$/u;
+const CERTIFICATION_REPORT_FIELDS = new Set([
+  "assertionResults",
+  "checkId",
+  "failedChecks",
+  "passedChecks",
+]);
+
 const GENERIC_RUNNER_LITERAL_ALLOWLIST = new Set([
   "completed",
   "end_turn",
@@ -146,8 +155,13 @@ const collectForbiddenRunnerOrAdapterTokenFailures = (
   source: string,
   sourceLabel: string
 ): GuardrailFailure[] =>
-  FORBIDDEN_RUNNER_OR_ADAPTER_TOKENS.filter((token) =>
-    source.includes(token)
+  FORBIDDEN_RUNNER_OR_ADAPTER_TOKENS.filter(
+    (token) =>
+      source.includes(token) &&
+      !(
+        FLAT_CERTIFICATION.test(sourceLabel) &&
+        CERTIFICATION_REPORT_FIELDS.has(token)
+      )
   ).map((token) => ({
     check: "runner-or-adapter-authority",
     message: `${sourceLabel} embeds ${token}; runner and adapter roots must not own check-scoped grading, required-evidence, or compatibility evidence semantics`,
@@ -191,21 +205,74 @@ const collectRunnerAssertionLiteralFailures = (
   return failures;
 };
 
-const isAllowedOperationRoutingLine = (
-  line: string,
-  quotedOperation: string,
-  twoLinesBefore: string,
-  previousLine: string,
-  nextLine: string
-): boolean =>
-  line.includes(`case ${quotedOperation}:`) ||
-  line.includes(`${quotedOperation} =>`) ||
-  line.includes(`${quotedOperation}:`) ||
-  line.includes(`readOperationScenario(input, ${quotedOperation})`) ||
-  (line.includes(quotedOperation) &&
-    (previousLine.includes("readOperationScenario(") ||
-      twoLinesBefore.includes("readOperationScenario(")) &&
-    nextLine.includes(")"));
+const PYTHON_LITERAL =
+  /#.*|(?<prefix>[bruf]{0,2})(?<quote>'''|"""|'|")(?<body>(?:[^\\]|\\[\s\S])*?)\k<quote>/giu;
+const DART_LITERAL =
+  /\/\/.*|\/\*[\s\S]*?\*\/|(?<prefix>r?)(?<quote>'''|"""|'|")(?<body>(?:[^\\]|\\[\s\S])*?)\k<quote>/gu;
+const RUST_LITERAL =
+  /\/\/.*|\/\*[\s\S]*?\*\/|(?<prefix>[bc]?(?:r(?<hashes>#*))?)"(?<body>(?:[^\\]|\\[\s\S])*?)"\k<hashes>/gu;
+const GO_LITERAL =
+  /\/\/.*|\/\*[\s\S]*?\*\/|(?<quote>"|`)(?<body>(?:[^\\]|\\[\s\S])*?)\k<quote>/gu;
+const TYPESCRIPT_LITERAL =
+  /\/\/.*|\/\*[\s\S]*?\*\/|(?<quote>['"`])(?<body>(?:[^\\]|\\[\s\S])*?)\k<quote>/gu;
+const literalPattern = (label: string): RegExp => {
+  if (label.endsWith(".py")) {
+    return PYTHON_LITERAL;
+  }
+  if (label.endsWith(".dart")) {
+    return DART_LITERAL;
+  }
+  if (label.endsWith(".rs")) {
+    return RUST_LITERAL;
+  }
+  if (label.endsWith(".go")) {
+    return GO_LITERAL;
+  }
+  return TYPESCRIPT_LITERAL;
+};
+const ESCAPE =
+  /\\(?:x[\da-fA-F]{2}|u\{[\da-fA-F_]+\}|u[\da-fA-F]{4}|U[\da-fA-F]{8}|[0-7]{1,3}|\r?\n\s*|.)/gu;
+const OCTAL_ESCAPE = /^\\[0-7]/u;
+const DIGIT_SEPARATOR = /[{}_]/gu;
+const RAW_PREFIX = /r/iu;
+const ROUTING_SUFFIX = /^\s*(?::|=>)/u;
+const SCENARIO_CALL = /readOperationScenario\(\s*input,\s*$/u;
+const SCENARIO_END = /^\s*,?\s*\)/u;
+
+const operationText = (
+  body: string,
+  prefix: string,
+  quote: string,
+  label: string
+): string => {
+  if (RAW_PREFIX.test(prefix) || (label.endsWith(".go") && quote === "`")) {
+    return body;
+  }
+  return body.replaceAll(ESCAPE, (escape) => {
+    if (escape.includes("\n")) {
+      return "";
+    }
+    if (escape.length === 2) {
+      return escape.slice(1);
+    }
+    const code = OCTAL_ESCAPE.test(escape)
+      ? Number.parseInt(escape.slice(1), 8)
+      : Number.parseInt(escape.slice(2).replaceAll(DIGIT_SEPARATOR, ""), 16);
+    return code <= 0x10_ff_ff ? String.fromCodePoint(code) : escape;
+  });
+};
+
+const isOperationRouting = (
+  source: string,
+  start: number,
+  end: number
+): boolean => {
+  const after = source.slice(end);
+  return (
+    ROUTING_SUFFIX.test(after) ||
+    (SCENARIO_END.test(after) && SCENARIO_CALL.test(source.slice(0, start)))
+  );
+};
 
 const collectRunnerOperationLiteralFailures = (
   source: string,
@@ -213,31 +280,23 @@ const collectRunnerOperationLiteralFailures = (
   planOperationNames: ReadonlySet<string>
 ): GuardrailFailure[] => {
   const failures: GuardrailFailure[] = [];
-  const lines = source.split("\n");
-
-  for (const operationName of planOperationNames) {
-    const quotedOperation = JSON.stringify(operationName);
-    if (!source.includes(quotedOperation)) {
+  for (const match of source.matchAll(literalPattern(sourceLabel))) {
+    if (match.groups?.body === undefined) {
       continue;
     }
-
-    for (const [index, line] of lines.entries()) {
-      if (
-        line.includes(quotedOperation) &&
-        !isAllowedOperationRoutingLine(
-          line,
-          quotedOperation,
-          lines[index - 2] ?? "",
-          lines[index - 1] ?? "",
-          lines[index + 1] ?? ""
-        )
-      ) {
-        failures.push({
-          check: "runner-oracle",
-          message: `${sourceLabel}:${index + 1} embeds promoted operation ${operationName} outside generic routing/scenario validation; select the operation from the adapter's binding inventory (e.g. CODEC_BINDINGS) instead`,
-        });
-      }
+    const { body, prefix = "", quote } = match.groups;
+    const operationName = operationText(body, prefix, quote, sourceLabel);
+    if (
+      !planOperationNames.has(operationName) ||
+      isOperationRouting(source, match.index, match.index + match[0].length)
+    ) {
+      continue;
     }
+    const line = source.slice(0, match.index).split("\n").length;
+    failures.push({
+      check: "runner-oracle",
+      message: `${sourceLabel}:${line} embeds promoted operation ${operationName} outside generic routing/scenario validation; select the operation from the adapter's binding inventory (e.g. CODEC_BINDINGS) instead`,
+    });
   }
 
   return failures;
@@ -253,7 +312,8 @@ export const checkRunnerSourceText = (
   const failures: GuardrailFailure[] = [
     ...collectForbiddenRunnerOrAdapterTokenFailures(source, sourceLabel),
     ...collectRunnerCheckIdFailures(source, sourceLabel, planCheckIds),
-    ...(sourceLabel.includes("/certification/")
+    ...(sourceLabel.includes("/certification/") &&
+    !FLAT_CERTIFICATION.test(sourceLabel)
       ? collectRunnerAssertionLiteralFailures(
           source,
           sourceLabel,
@@ -278,13 +338,6 @@ export const checkRunnerSourceText = (
     failures.push({
       check: "runner-oracle",
       message: `${sourceLabel} embeds AG-UI semantic event enum constants; runner source must read expected event names from plans`,
-    });
-  }
-
-  if (source.includes("AUTHORITY_ORACLE_FIXTURE")) {
-    failures.push({
-      check: "runner-oracle",
-      message: `${sourceLabel} contains a runner-oracle fixture marker`,
     });
   }
 

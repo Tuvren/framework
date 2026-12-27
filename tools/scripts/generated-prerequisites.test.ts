@@ -16,6 +16,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  appendFileSync,
   copyFileSync,
   cpSync,
   existsSync,
@@ -402,6 +403,39 @@ const GENERATED_SCHEMA =
   "spec/core/artifacts/json-schema/AssistantMessage.json";
 const VALIDATOR = "tools/conformance/harness/generated/validators/index.ts";
 
+const CERTIFICATION_RUNNER = "typescript/kernel/certification/runner.ts";
+const PYTHON_ADAPTER =
+  "python/kernel-conformance-adapter/src/tuvren_kernel_adapter/__main__.py";
+const GO_ADAPTER = "go/kernel-conformance-adapter/dispatch.go";
+const DART_ADAPTER = "dart/kernel-conformance-adapter/lib/adapter.dart";
+const WIRE_FIXTURE =
+  "spec/conformance/streaming/fixtures/event-stream-ws-scenarios.json";
+const EVENT_FIXTURE = "spec/conformance/streaming/fixtures/stream-events.json";
+const RUNNER_FIXTURE =
+  "tools/scripts/authority-guardrails/__fixtures__/runner-oracle/source.ts";
+const OPERATION = "kernel.codec.hashOpaque";
+const LITERAL_PROBES = [
+  [
+    PYTHON_ADAPTER,
+    `dispatch('${OPERATION}')`,
+    `dispatch(r'''${OPERATION}''')`,
+    `dispatch(f"""${OPERATION}""")`,
+  ],
+  [GO_ADAPTER, `dispatch(\`${OPERATION}\`)`, `dispatch("${OPERATION}")`],
+  [DART_ADAPTER, `dispatch('${OPERATION}')`, `dispatch(r"""${OPERATION}""")`],
+  [
+    SYSCALLS,
+    `dispatch(r##"${OPERATION}"##);`,
+    `dispatch("kernel.codec.hash\\u{4F}paque");`,
+  ],
+  [
+    CERTIFICATION_RUNNER,
+    `dispatch("${OPERATION}");`,
+    `dispatch(\`${OPERATION}\`);`,
+    `dispatch('kernel.codec.hash\\x4fpaque');`,
+  ],
+] as const;
+
 const createGuardrailFixture = (): string => {
   const root = createScratchDirectory();
   for (const directory of [
@@ -421,6 +455,23 @@ const createGuardrailFixture = (): string => {
     "tests/fixtures/.gitkeep",
     "tests/scenarios/.gitkeep",
     "spec/conformance/kernel/fixtures/BUILD.bazel",
+    "spec/conformance/schemas/fixture-set.schema.json",
+    "spec/telemetry/semconv/manifest.yaml",
+    "spec/telemetry/semconv/tuvren-runtime.yaml",
+    "dart/kernel/analysis_options.yaml",
+    "rust-toolchain.toml",
+    "spec/providers/typespec/tspconfig.yaml",
+    "spec/kernel/cddl/kernel-records.cddl",
+    "spec/kernel/bindings/typescript.md",
+    "spec/interop/proto/tuvren/kernel/interop/v1/kernel_types.proto",
+    WIRE_FIXTURE,
+    EVENT_FIXTURE,
+    "go/kernel-conformance-adapter/go.mod",
+    "dart/kernel-conformance-adapter/pubspec.yaml",
+    GO_ADAPTER,
+    PYTHON_ADAPTER,
+    DART_ADAPTER,
+    CERTIFICATION_RUNNER,
     ...[
       "core",
       "host",
@@ -440,7 +491,38 @@ const createGuardrailFixture = (): string => {
       recursive: true,
     });
   }
-  mkdirSync(path.join(root, "spec/interop/proto"));
+  appendFileSync(
+    path.join(root, PYTHON_ADAPTER),
+    `\nroutes = {'${OPERATION}': handler}\n`
+  );
+  appendFileSync(
+    path.join(root, GO_ADAPTER),
+    `\nswitch op { case \`${OPERATION}\`: handler() }\n`
+  );
+  appendFileSync(
+    path.join(root, DART_ADAPTER),
+    `\nfinal routes = {r'${OPERATION}': handler};\n`
+  );
+  appendFileSync(
+    path.join(root, CERTIFICATION_RUNNER),
+    `\nreadOperationScenario(input, '${OPERATION}');\nreadOperationScenario(\n  input,\n  \`${OPERATION}\`,\n);\n`
+  );
+  for (const file of [
+    "python/setup.cfg",
+    "typescript/client.js.map",
+    "rust/client.pb.cc",
+  ]) {
+    writeFileSync(path.join(root, file), "");
+  }
+  mkdirSync(path.join(root, "tests/workspace"));
+  writeFileSync(
+    path.join(root, "tests/workspace/config.json"),
+    '{"operation":"lint"}'
+  );
+  writeFileSync(
+    path.join(root, "tests/workspace/test.config.yaml"),
+    "retries: 2"
+  );
   writeFileSync(
     path.join(root, "spec/interop/proto/BUILD.bazel"),
     "proto_library(name = 'kernel')\n"
@@ -454,7 +536,6 @@ const createGuardrailFixture = (): string => {
     path.join(root, "regenerate.ts"),
     `await Bun.write("generator-ran", "yes"); await Bun.write("${GENERATED_SCHEMA}", "{}");`
   );
-  mkdirSync(path.join(root, "spec/kernel"));
   writeFileSync(
     path.join(root, "spec/kernel/authority-packet.json"),
     JSON.stringify({
@@ -474,6 +555,30 @@ const createGuardrailFixture = (): string => {
 };
 
 describe("read-only authority guardrails", () => {
+  test.each(["const _AUTHORITY_ORACLE_FIXTURE = [];", "emitEvidence();"])(
+    "runner self-test demands the promoted-operation diagnostic, not %s",
+    async (text) => {
+      const root = createGuardrailFixture();
+      const run = async () =>
+        await runCommand(["bun", GUARDRAIL, "--read-only"], {
+          cwd: root,
+          captureOutput: true,
+        });
+      writeFileSync(path.join(root, RUNNER_FIXTURE), text);
+      const result = await run();
+      expect(result.code, result.stderr).toBe(1);
+      expect(result.stderr).toContain(
+        "guardrail-fixture: runner-oracle fixture did not reject promoted operation runtime.fixture-operation"
+      );
+      copyFileSync(
+        path.join(REPO_ROOT, RUNNER_FIXTURE),
+        path.join(root, RUNNER_FIXTURE)
+      );
+      const restored = await run();
+      expect(restored.code, restored.stderr).toBe(0);
+      expect(existsSync(path.join(root, "generator-ran"))).toBe(false);
+    }
+  );
   for (const lane of ["check", "verify:kernel", "verify:kernel:fresh"]) {
     test(`${lane} checks placement and rejects 5d07a7b dispatch literals without regeneration`, async () => {
       const phases =
@@ -520,6 +625,25 @@ describe("read-only authority guardrails", () => {
       expect(bytes()).toEqual(before);
       writeFileSync(adapter, current);
 
+      const lines = new Map<string, number>();
+      for (const [file, ...probes] of LITERAL_PROBES) {
+        const target = path.join(root, file);
+        lines.set(file, readFileSync(target, "utf-8").split("\n").length + 1);
+        appendFileSync(target, `\n${probes.join("\n")}\n`);
+      }
+      const promoted = await run();
+      expect(promoted.code, promoted.stderr).toBe(1);
+      for (const [file, ...probes] of LITERAL_PROBES) {
+        const firstLine = lines.get(file) ?? 0;
+        for (const index of probes.keys()) {
+          expect(promoted.stderr).toContain(
+            `runner-oracle: ${file}:${firstLine + index} embeds promoted operation ${OPERATION}`
+          );
+        }
+        copyFileSync(path.join(REPO_ROOT, file), path.join(root, file));
+      }
+      expect(promoted.stderr).not.toContain("runner-or-adapter-authority");
+
       const manifests = [
         "Cargo.toml",
         "package.json",
@@ -527,21 +651,62 @@ describe("read-only authority guardrails", () => {
         "go.mod",
         "pyproject.toml",
         "pubspec.yaml",
+        "setup.cfg",
+        "bindings/service.pb.go",
+        "bindings/client.js.map",
+        "bindings/client.pb.cc",
+        "other.json",
+        "unrecognized.output",
       ];
       for (const file of [
         ...manifests.map((name) => `spec/kernel/${name}`),
         "spec/conformance/kernel/src/main.ts",
-        "spec/kernel/bindings/service.pb.go",
         "spec/kernel/BUILD.bazel",
       ]) {
         const target = path.join(root, file);
         mkdirSync(path.dirname(target), { recursive: true });
-        writeFileSync(target, "");
+        writeFileSync(target, "{}");
       }
+      for (const file of [
+        "dart/kernel/analysis_options.yaml",
+        "rust-toolchain.toml",
+      ]) {
+        copyFileSync(
+          path.join(REPO_ROOT, file),
+          path.join(root, "spec/kernel", path.basename(file))
+        );
+        manifests.push(path.basename(file));
+      }
+      copyFileSync(
+        path.join(root, "dart/kernel/analysis_options.yaml"),
+        path.join(root, "spec/telemetry/semconv/analysis_options.yaml")
+      );
+      mkdirSync(path.join(root, "tests/shared"));
+      copyFileSync(
+        path.join(root, WIRE_FIXTURE),
+        path.join(root, "tests/shared/wire.json")
+      );
+      copyFileSync(
+        path.join(root, WIRE_FIXTURE),
+        path.join(root, "tests/shared/config.yaml")
+      );
+      copyFileSync(
+        path.join(root, EVENT_FIXTURE),
+        path.join(root, "tests/shared/config.json")
+      );
+      writeFileSync(path.join(root, "tests/config.json"), "{");
       const scenario =
         '{"completed-turn":{"operation":"runtime.execute-turn"}}';
-      writeFileSync(path.join(root, "tests/scenarios/turn.json"), scenario);
-      writeFileSync(path.join(root, "tests/shared.json"), scenario);
+      const scenarioPaths = [
+        "scenarios/turn.json",
+        "scenarios/turn.jsonl",
+        "shared.json",
+        "shared/turn.ndjson",
+        "shared/tape.bin",
+      ];
+      for (const file of scenarioPaths) {
+        writeFileSync(path.join(root, "tests", file), scenario);
+      }
       const rejected = await run();
       expect(rejected.code, rejected.stderr).toBe(1);
       expect(rejected.stderr).not.toContain("runner-oracle:");
@@ -550,23 +715,28 @@ describe("read-only authority guardrails", () => {
           `spec-placement: spec/kernel/${name}`
         );
       }
+      expect(rejected.stderr).toContain(
+        "spec-placement: spec/telemetry/semconv/analysis_options.yaml"
+      );
       expect(rejected.stderr).toContain("rust/<area>/");
       expect(rejected.stderr).toContain(
         "spec-placement: spec/conformance/kernel/src"
       );
       expect(rejected.stderr).toContain("typescript/<area>/");
       expect(rejected.stderr).toContain(
-        "spec-placement: spec/kernel/bindings/service.pb.go"
-      );
-      expect(rejected.stderr).toContain(
         "spec-placement: spec/kernel/BUILD.bazel is not an ADR-0073 exception"
       );
-      expect(rejected.stderr).toContain(
-        "root-semantic-fixture: tests/scenarios/turn.json"
-      );
-      expect(rejected.stderr).toContain(
-        "root-semantic-fixture: tests/shared.json"
-      );
+      expect(rejected.stderr).toContain("malformed-json: tests/config.json:");
+      for (const file of [
+        ...scenarioPaths,
+        "shared/wire.json",
+        "shared/config.json",
+        "shared/config.yaml",
+      ]) {
+        expect(rejected.stderr).toContain(
+          `root-semantic-fixture: tests/${file}`
+        );
+      }
       expect(rejected.stderr).toContain("spec/conformance/<port>/scenarios/");
       expect(existsSync(path.join(root, "generator-ran"))).toBe(false);
       expect(bytes()).toEqual(before);

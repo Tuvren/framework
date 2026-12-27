@@ -1,1 +1,1 @@
-const _AUTHORITY_ORACLE_FIXTURE = ["turn.start", "turn.end"];
+export const operation = "runtime.fixture-operation";
