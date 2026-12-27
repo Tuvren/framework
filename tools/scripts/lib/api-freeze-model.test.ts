@@ -605,6 +605,51 @@ const pairs: readonly Pair[] = [
   ],
 ];
 
+const call = (source: string, consumer = "Pub(1)") =>
+  [source, consumer, 2345] as const;
+const construct = (source: string, code = 1362, consumer = "new Pub()") =>
+  [source, consumer, code] as const;
+const imported = (source: string) => construct(source, 1361);
+const instance = "declare const p: Pub; p.run(1)";
+const edges = Object.entries({
+  identifier: call('import {run} from "./leaf.js"; export const Pub = run'),
+  qualified: call('import * as L from "./leaf.js"; export const Pub = L.run'),
+  importMember: call('export let Pub: typeof import("./leaf.js").run'),
+  query: call(
+    'export interface Pub {load(): Promise<typeof import("./bridge.js")>}',
+    "declare const p: Pub; p.load().then(m => m.run(1))"
+  ),
+  lazy: call(
+    'export const Pub = () => import("./bridge.js")',
+    "Pub().then(m => m.run(1))"
+  ),
+  namespace: call('export * as Pub from "./bridge.js"', "Pub.run(1)"),
+  star: call('export * from "./bridge.js"'),
+  assignment: call('import {run} from "./leaf.js"; export = run'),
+  assignmentType: imported('import TYPE{Box} from "./leaf.js"; export = Box'),
+  merged: call(
+    'export interface Pub {} export interface Pub {run: typeof import("./leaf.js").run}',
+    instance
+  ),
+  augmented: call(
+    'import "./patch.js"; export {Base as Pub} from "./leaf.js"',
+    instance
+  ),
+  clause: construct('export TYPE{Box as Pub} from "./leaf.js"'),
+  specifier: construct('export {TYPEBox as Pub} from "./leaf.js"'),
+  typeStar: construct('export TYPE* from "./box.js"'),
+  typeNS: construct(
+    'export TYPE* as Pub from "./box.js"',
+    1362,
+    "new Pub.Pub()"
+  ),
+  chain: construct('export {Alias as Pub} from "./middle.js"'),
+  throughStar: construct('export {Pub} from "./typeStar.js"'),
+  stars: construct('export * from "./typeStar.js"'),
+  importClause: imported('import TYPE{Pub} from "./box.js"; export {Pub}'),
+  importSpec: imported('import {TYPEPub} from "./box.js"; export {Pub}'),
+});
+
 test("reachable digests distinguish compiler-rejected consumers and preserve compiler-identical types", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "freeze-MixedCase-"));
   try {
@@ -613,32 +658,67 @@ test("reachable digests distinguish compiler-rejected consumers and preserve com
     const failures = new Map<string, number>();
     for (const side of ["before", "after"]) {
       const dir = path.join(root, side);
-      const dep = path.join(dir, "node_modules/opaque");
-      mkdirSync(dep, { recursive: true });
-      writeFileSync(path.join(dep, "package.json"), '{"types":"./index.d.ts"}');
+      mkdirSync(path.join(dir, "node_modules/opaque"), { recursive: true });
+      const put = (file: string, body: string): string => {
+        const location = path.join(dir, file);
+        writeFileSync(location, body);
+        return location;
+      };
+      put("node_modules/opaque/package.json", '{"types":"./index.d.ts"}');
       const aliases =
         side === "before"
           ? 'type M = {[K in "a"]: number}; export type U = 1 | 2'
           : 'type M = {[P in "a"]: number}; export type U = 2 | 1';
-      writeFileSync(
-        path.join(dep, "index.d.ts"),
+      put(
+        "node_modules/opaque/index.d.ts",
         `export type Alias<T> = {t:T}; export ${aliases}`
       );
+      const arg = side === "before" ? "number" : "string";
+      const modifier = side === "before" ? "" : "type ";
+      put("package.json", '{"type":"module"}');
+      put(
+        "leaf.ts",
+        `export declare function run(x: ${arg}): void; export class Box {} export interface Base {}`
+      );
+      put(
+        "patch.ts",
+        `import "./leaf.js"; declare module "./leaf.js" {interface Base {run(x: ${arg}): void}}`
+      );
+      put(
+        "bridge.ts",
+        'export {run, run as Pub} from "./leaf.js"; export declare const self: typeof import("./bridge.js")'
+      );
+      put("box.ts", "export class Pub {}");
+      put("middle.ts", `export ${modifier}{Pub as Alias} from "./box.js"`);
+      for (const [name, [source, consumer, code]] of edges) {
+        const assignment = name.startsWith("assignment");
+        const sourceFile = put(
+          `${name}.${assignment ? "cts" : "ts"}`,
+          source.replace("TYPE", modifier)
+        );
+        targets.push({ sourceFile, specifier: `${side}/${name}` });
+        const binding = assignment
+          ? `import Pub = require("./${name}.cjs")`
+          : `import {Pub} from "./${name}.js"`;
+        const probe = put(`${name}.consumer.ts`, `${binding}; ${consumer}`);
+        rootFiles.push(probe);
+        if (side === "after") {
+          failures.set(probe, code);
+        }
+      }
       for (const [name, source, from, to, exposed, consumer, code] of pairs) {
-        const sourceFile = path.join(dir, `${name}.ts`);
         const body = side === "before" ? source : source.replace(from, to);
-        writeFileSync(
-          sourceFile,
+        const sourceFile = put(
+          `${name}.ts`,
           `${body}\nexport interface Pub { value: ${exposed} }`
         );
         targets.push({ sourceFile, specifier: `${side}/${name}` });
-        const probe = path.join(dir, `${name}.consumer.ts`);
         const type = `import("./${name}.js").Pub["value"]`;
         const identity = `type A = ${type}; type B = import("../before/${name}.js").Pub["value"];
           type Test<X> = <T>() => T extends X ? 1 : 2;
           const identical: [Test<A>,Test<B>] extends [Test<B>,Test<A>] ? true : false = true;`;
-        writeFileSync(
-          probe,
+        const probe = put(
+          `${name}.consumer.ts`,
           `export {}; ${consumer === undefined ? identity : `declare let v: ${type}; ${consumer}`}`
         );
         rootFiles.push(probe);
@@ -681,6 +761,23 @@ test("reachable digests distinguish compiler-rejected consumers and preserve com
           live[`after/${name}`].Pub.reachable
       )
       .map(([name]) => name);
+    for (const [name, edge] of edges) {
+      const key = name.startsWith("assignment") ? "export=" : "Pub";
+      const before = live[`before/${name}`];
+      const after = live[`after/${name}`];
+      if (edge[2] === 2345) {
+        expect(before[key].reachable, name).not.toBe(after[key].reachable);
+      } else {
+        expect([before[key].kind, after[key].kind], name).toEqual([
+          "value",
+          "type",
+        ]);
+      }
+      const diff = classifySurfaceDiff({ api: before }, { api: after }, []);
+      const finding = diff.blocked.find((item) => item.exportName === key);
+      expect(finding?.class, name).toBe("stable-signature-changed");
+      changed.push(name);
+    }
     expect(changed.toSorted()).toEqual([...rejected].toSorted());
   } finally {
     await rm(root, { recursive: true, force: true });

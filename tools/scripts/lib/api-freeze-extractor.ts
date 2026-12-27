@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { createHash } from "node:crypto";
 import path from "node:path";
 
 import {
@@ -23,11 +22,17 @@ import {
   isAccessorDeclaration,
   isClassDeclaration,
   isComputedPropertyName,
+  isExportDeclaration,
   isExpressionWithTypeArguments,
+  isImportClause,
+  isImportDeclaration,
+  isImportEqualsDeclaration,
+  isImportSpecifier,
   isImportTypeNode,
   isIndexedAccessTypeNode,
   isInterfaceDeclaration,
   isJSDoc,
+  isLiteralTypeNode,
   isMethodDeclaration,
   isModuleBlock,
   isModuleDeclaration,
@@ -68,16 +73,24 @@ import type {
 import { createFileSystemLayer } from "typescript/fs";
 import { toRootedDirectoryPath } from "typescript/path";
 
+import {
+  compareNames,
+  createReachableDigest,
+  mergeReferences,
+  normalizeDeclarations,
+  normalizeMemberName,
+  normalizeSignature,
+  shape,
+  sortRecord,
+} from "./api-freeze-model.js";
 import type {
   ApiSurface,
+  DeclarationShape as Shape,
   EntrypointSurface,
   ExportRecord,
 } from "./api-freeze-model.js";
 
-const WHITESPACE_RUN_PATTERN = /\s+/gu;
-const SIGNATURE_LAYOUT_BREAK_PATTERN = /\r?\n[\t ]*/gu;
-const SIGNATURE_TERMINATOR_PATTERN = /;$/u;
-const WELL_KNOWN_SYMBOL_ID_PATTERN = /^(?<name>__@[^@]+)@\d+$/u;
+const EXTERNAL_MODULE_PATH = /^".*\/node_modules\//u;
 
 export interface EntrypointTarget {
   sourceFile: string;
@@ -119,6 +132,9 @@ const symbolCarriesExperimentalTag = async (
 const localFile = (file: string, root: string): boolean =>
   file.startsWith(root) &&
   !file.slice(root.length).split("/").includes("node_modules");
+
+const externalName = ({ name }: CompilerSymbol): string =>
+  name.replace(EXTERNAL_MODULE_PATH, '"');
 
 const isNamedMember = (node: Node) =>
   isPropertyDeclaration(node) ||
@@ -189,9 +205,6 @@ const classBrands = async (
   return [...brands].toSorted();
 };
 
-const normalizeMemberName = (name: string): string =>
-  name.replace(WELL_KNOWN_SYMBOL_ID_PATTERN, "$<name>");
-
 const describeSignature = async (
   signature: Signature,
   location: Node,
@@ -207,11 +220,7 @@ const describeSignature = async (
   if (declaration === undefined) {
     throw new Error("The compiler could not print a public call signature");
   }
-  const printed = await printer.printNode(declaration);
-  const text = printed.trim().replace(SIGNATURE_TERMINATOR_PATTERN, "");
-  return text.includes("`")
-    ? text
-    : text.replaceAll(SIGNATURE_LAYOUT_BREAK_PATTERN, " ");
+  return normalizeSignature(await printer.printNode(declaration));
 };
 
 const structuralTypeText = async (
@@ -278,19 +287,15 @@ const referenceName = (node: Node): Node | undefined => {
     return node.exprName;
   }
   if (isImportTypeNode(node)) {
-    return node.qualifier;
+    return (
+      node.qualifier ??
+      (isLiteralTypeNode(node.argument) ? node.argument.literal : undefined)
+    );
   }
   if (isExpressionWithTypeArguments(node) || isComputedPropertyName(node)) {
     return node.expression;
   }
   return undefined;
-};
-
-const compareNames = (a: string, b: string): number => {
-  if (a === b) {
-    return 0;
-  }
-  return a < b ? -1 : 1;
 };
 
 const declarationChildren = (node: Node): readonly Node[] => {
@@ -313,23 +318,7 @@ const declarationChildren = (node: Node): readonly Node[] => {
   return node.getChildren();
 };
 
-interface DeclarationShape {
-  tokens: string[];
-  edges: CompilerSymbol[];
-}
-
-const shape = (
-  label: string,
-  parts: DeclarationShape[] = [],
-  edges: CompilerSymbol[] = []
-): DeclarationShape => ({
-  tokens: [
-    label,
-    String(parts.length),
-    ...parts.flatMap((part) => part.tokens),
-  ],
-  edges: [...edges, ...parts.flatMap((part) => part.edges)],
-});
+type DeclarationShape = Shape<CompilerSymbol>;
 
 const isProjection = (symbol: CompilerSymbol): boolean =>
   (symbol.name === "Pick" || symbol.name === "Omit") &&
@@ -737,126 +726,158 @@ const describeDeclaration = async (
       }
     )
   );
-  const edges: CompilerSymbol[] = [];
-  let next = 0;
-  for (const [index, part] of parts.entries()) {
-    if (!part || index < next) {
-      continue;
-    }
-    if (part.tokens.length > 0) {
-      next = references[index].end;
-      tokens.push(JSON.stringify([index, ...part.tokens]));
-    }
-    edges.push(...part.edges);
-  }
-  return { tokens, edges };
+  return mergeReferences(tokens, references, parts);
 };
+
+const moduleValues = async (checker: Checker, owner: CompilerSymbol) => {
+  // The module value type filters named alias chains, but flattens type-only stars.
+  const visited = new Set<CompilerSymbol>();
+  const visible = new Set<CompilerSymbol>();
+  const visit = async (current: CompilerSymbol): Promise<void> => {
+    if (visited.has(current)) {
+      return;
+    }
+    visited.add(current);
+    const exports = await current.getExports();
+    for (const item of exports.values()) {
+      visible.add(item);
+    }
+    const stars = [...exports.values()].find((item) =>
+      hasSymbolFlag(item, SymbolFlags.ExportStar)
+    );
+    const nodes = await Promise.all(
+      (stars?.declarations ?? []).map(async (handle) => await handle.resolve())
+    );
+    const paths = nodes.flatMap((node) =>
+      node &&
+      isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      node.moduleSpecifier
+        ? [node.moduleSpecifier]
+        : []
+    );
+    const sources = await checker.getSymbolAtLocation(paths);
+    await Promise.all(
+      sources.filter((source) => source !== undefined).map(visit)
+    );
+  };
+  await visit(owner);
+  const type = await checker.getTypeOfSymbol(owner);
+  const properties = await type.getProperties();
+  return new Set(properties.filter((symbol) => visible.has(symbol)));
+};
+
+const assignmentIsValue = async (
+  checker: Checker,
+  symbol: CompilerSymbol
+): Promise<boolean> => {
+  if (!hasSymbolFlag(symbol, SymbolFlags.Alias)) {
+    return hasSymbolFlag(symbol, SymbolFlags.Value);
+  }
+  const binding = await checker.getImmediateAliasedSymbol(symbol);
+  let node: Node | undefined = await binding?.declarations[0]?.resolve();
+  const namespace = node?.kind === SyntaxKind.NamespaceImport;
+  const imported =
+    node && isImportSpecifier(node)
+      ? (node.propertyName ?? node.name).text
+      : "default";
+  while (node && !isSourceFile(node) && !isImportDeclaration(node)) {
+    if (
+      ((isImportSpecifier(node) || isImportEqualsDeclaration(node)) &&
+        node.isTypeOnly) ||
+      (isImportClause(node) && node.phaseModifier === SyntaxKind.TypeKeyword)
+    ) {
+      return false;
+    }
+    node = node.parent;
+  }
+  if (!namespace && node && isImportDeclaration(node)) {
+    const source = await checker.getSymbolAtLocation(node.moduleSpecifier);
+    if (source) {
+      const values = await moduleValues(checker, source);
+      return [...values].some((item) => item.name === imported);
+    }
+  }
+  return hasSymbolFlag(await resolveAlias(symbol, checker), SymbolFlags.Value);
+};
+
+const moduleExports = async (checker: Checker, owner: CompilerSymbol) => {
+  const own = await owner.getExports();
+  const assignment = [...own.values()].find((item) => item.name === "export=");
+  if (assignment) {
+    const isValue = await assignmentIsValue(checker, assignment);
+    return [{ symbol: assignment, isValue }];
+  }
+  const values = await moduleValues(checker, owner);
+  const exports = await checker.getExportsOfModule(owner);
+  return exports.map((symbol) => ({ symbol, isValue: values.has(symbol) }));
+};
+
+const localDeclarations = async (symbol: CompilerSymbol, root: string) =>
+  await Promise.all(
+    symbol.declarations
+      .filter((handle) => localFile(handle.path, root))
+      .map(async (handle) => {
+        const declaration = await handle.resolve();
+        if (!declaration) {
+          throw new Error(`Missing declaration for ${symbol.name}`);
+        }
+        return declaration;
+      })
+  );
 
 const createFingerprinter = (
   checker: Checker,
   root: string,
   program: Program
 ) => {
-  const cache = new Map<CompilerSymbol, Promise<DeclarationShape[]>>();
-  const describe = async (
-    symbol: CompilerSymbol,
-    exported: boolean
-  ): Promise<DeclarationShape[]> => {
-    const handles = symbol.declarations.filter((handle) =>
-      localFile(handle.path, root)
-    );
-    if (handles.length === 0) {
-      return [{ tokens: ["external", symbol.name], edges: [] }];
-    }
-    return await Promise.all(
-      handles.map(async (handle) => {
-        const declaration = await handle.resolve();
-        if (!declaration) {
-          throw new Error(`Missing declaration for ${symbol.name}`);
-        }
-        return await describeDeclaration(
-          declaration,
-          checker,
-          exported,
-          root,
-          program
-        );
-      })
-    );
-  };
-  return async (entry: CompilerSymbol): Promise<string> => {
-    const first = await resolveAlias(entry, checker);
-    const queue = [first];
-    const ordinals = new Map([[first, 0]]);
-    const intern = (symbol: CompilerSymbol): number => {
-      const existing = ordinals.get(symbol);
-      if (existing !== undefined) {
-        return existing;
+  const digest = createReachableDigest<CompilerSymbol>(
+    async (symbol, exported) => {
+      const target = await resolveAlias(symbol, checker);
+      const declarations = await localDeclarations(target, root);
+      if (!declarations.length) {
+        return [{ tokens: ["external", externalName(target)], edges: [] }];
       }
-      const id = ordinals.size;
-      ordinals.set(symbol, id);
-      queue.push(symbol);
-      return id;
-    };
-    const hash = createHash("sha256");
-    const visitLevel = async (): Promise<void> => {
-      const level = await Promise.all(
-        queue.splice(0).map(async (symbol) => {
-          if (symbol === first) {
-            return await describe(symbol, true);
-          }
-          const pending = cache.get(symbol) ?? describe(symbol, false);
-          cache.set(symbol, pending);
-          return await pending;
-        })
+      if (declarations.some(isSourceFile)) {
+        const members = await moduleExports(checker, target);
+        return members
+          .filter(({ isValue }) => exported || symbol !== target || isValue)
+          .toSorted((a, b) => compareNames(a.symbol.name, b.symbol.name))
+          .map(({ symbol: member, isValue }) => ({
+            tokens: [member.name, isValue ? "value" : "type"],
+            edges: [member],
+          }));
+      }
+      return await Promise.all(
+        declarations.map(
+          async (node) =>
+            await describeDeclaration(node, checker, exported, root, program)
+        )
       );
-      for (const parts of level) {
-        hash.update(
-          JSON.stringify(
-            parts.map(({ tokens, edges }) => [tokens, edges.map(intern)])
-          )
-        );
-      }
-      if (queue.length > 0) {
-        await visitLevel();
-      }
-    };
-    await visitLevel();
-    return hash.digest("hex");
-  };
+    }
+  );
+  return async (entry: CompilerSymbol) =>
+    await digest(await resolveAlias(entry, checker));
 };
 
 const describeExport = async (
   exportSymbol: CompilerSymbol,
+  isValue: boolean,
   checker: Checker,
   printer: Printer,
   root: string,
   reachable: string
 ): Promise<ExportRecord> => {
   const resolved = await resolveAlias(exportSymbol, checker);
-  const local = resolved.declarations.filter((handle) =>
-    localFile(handle.path, root)
-  );
+  const declarations = await localDeclarations(resolved, root);
   const experimental =
     (await symbolCarriesExperimentalTag(exportSymbol)) ||
-    (local.length > 0 && (await symbolCarriesExperimentalTag(resolved)));
-  const declarations = await Promise.all(
-    local.map(async (handle) => {
-      const declaration = await handle.resolve();
-      if (declaration === undefined) {
-        throw new Error(
-          `Public export declaration could not be loaded: ${resolved.name}`
-        );
-      }
-      return declaration;
-    })
-  );
-  const isValue = hasSymbolFlag(resolved, SymbolFlags.Value);
+    (declarations.length > 0 && (await symbolCarriesExperimentalTag(resolved)));
   const [location] = declarations;
   let signature: string;
   if (declarations.length === 0) {
-    signature = resolved.name;
-  } else if (isValue) {
+    signature = externalName(resolved);
+  } else if (hasSymbolFlag(resolved, SymbolFlags.Value)) {
     const type = await checker.getTypeOfSymbolAtLocation(resolved, location);
     const parts = [
       await structuralTypeText(type, location, checker, printer, root),
@@ -873,10 +894,7 @@ const describeExport = async (
         async (declaration) => await printer.printNode(declaration)
       )
     );
-    signature = printed
-      .map((text) => text.replaceAll(WHITESPACE_RUN_PATTERN, " ").trim())
-      .toSorted()
-      .join(" | ");
+    signature = normalizeDeclarations(printed);
   }
   return {
     kind: isValue ? "value" : "type",
@@ -886,15 +904,7 @@ const describeExport = async (
   };
 };
 
-const sortRecord = <T>(record: Record<string, T>): Record<string, T> =>
-  Object.fromEntries(
-    Object.entries(record).toSorted(([a], [b]) => compareNames(a, b))
-  );
-
-const moduleExports = async (
-  program: Program,
-  file: string
-): Promise<readonly CompilerSymbol[]> => {
+const entrypointExports = async (program: Program, file: string) => {
   const { checker } = program.getProject();
   const symbol = await checker.getSymbolOfSourceFile(file);
   if (!symbol) {
@@ -902,7 +912,7 @@ const moduleExports = async (
       `[api-freeze-gate] entrypoint has no module symbol: ${file}`
     );
   }
-  return await checker.getExportsOfModule(symbol);
+  return await moduleExports(checker, symbol);
 };
 
 export const extractSurface = async (
@@ -943,35 +953,28 @@ export const extractSurface = async (
       return [sourceFileName, text] as const;
     }
   );
+  const compilerOptions = {
+    ...config.compilerOptions,
+    exactOptionalPropertyTypes: true,
+  };
   await using emitted = await api.createSnapshot({
-    createPrograms: [
-      {
-        ...config,
-        compilerOptions: {
-          ...config.compilerOptions,
-          exactOptionalPropertyTypes: true,
-        },
-      },
-    ],
+    createPrograms: [{ ...config, compilerOptions }],
     fileSystem: createFileSystemLayer(files),
   });
   const [declarations] = emitted.operation.createdPrograms;
-  const fingerprint = createFingerprinter(
-    declarations.getProject().checker,
-    root,
-    program
-  );
+  const { checker } = declarations.getProject();
+  const fingerprint = createFingerprinter(checker, root, program);
   const surface: ApiSurface = {};
   await Promise.all(
     targets.map(async ({ sourceFile, specifier }) => {
-      const exports = await moduleExports(program, sourceFile);
-      const emittedExports = await moduleExports(declarations, sourceFile);
+      const exports = await entrypointExports(program, sourceFile);
+      const emittedExports = await entrypointExports(declarations, sourceFile);
       const symbols = new Map(
-        emittedExports.map((symbol) => [symbol.name, symbol])
+        emittedExports.map(({ symbol }) => [symbol.name, symbol])
       );
       const entrySurface: EntrypointSurface = {};
       await Promise.all(
-        exports.map(async (symbol) => {
+        exports.map(async ({ symbol, isValue }) => {
           const declaration = symbols.get(symbol.name);
           if (!declaration) {
             throw new Error(
@@ -980,6 +983,7 @@ export const extractSurface = async (
           }
           entrySurface[symbol.name] = await describeExport(
             symbol,
+            isValue,
             program.getProject().checker,
             api.printer,
             root,

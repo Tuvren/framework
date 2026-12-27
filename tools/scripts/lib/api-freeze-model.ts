@@ -21,6 +21,128 @@
 // (tools/scripts/api-freeze-gate.ts) extracts the live surface, feeds it here,
 // and acts on the returned findings.
 
+import { createHash } from "node:crypto";
+
+const WHITESPACE_RUN_PATTERN = /\s+/gu;
+const SIGNATURE_LAYOUT_BREAK_PATTERN = /\r?\n[\t ]*/gu;
+const SIGNATURE_TERMINATOR_PATTERN = /;$/u;
+const WELL_KNOWN_SYMBOL_ID_PATTERN = /^(?<name>__@[^@]+)@\d+$/u;
+
+export const normalizeMemberName = (name: string): string =>
+  name.replace(WELL_KNOWN_SYMBOL_ID_PATTERN, "$<name>");
+
+export const normalizeSignature = (printed: string): string => {
+  const text = printed.trim().replace(SIGNATURE_TERMINATOR_PATTERN, "");
+  return text.includes("`")
+    ? text
+    : text.replaceAll(SIGNATURE_LAYOUT_BREAK_PATTERN, " ");
+};
+
+export const normalizeDeclarations = (printed: string[]): string =>
+  printed
+    .map((text) => text.replaceAll(WHITESPACE_RUN_PATTERN, " ").trim())
+    .toSorted()
+    .join(" | ");
+
+export const compareNames = (a: string, b: string): number => {
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+};
+
+export const sortRecord = <T>(record: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(
+    Object.entries(record).toSorted(([a], [b]) => compareNames(a, b))
+  );
+
+export interface DeclarationShape<T> {
+  tokens: string[];
+  edges: T[];
+}
+
+export const shape = <T>(
+  label: string,
+  parts: DeclarationShape<T>[] = [],
+  edges: T[] = []
+): DeclarationShape<T> => ({
+  tokens: [
+    label,
+    String(parts.length),
+    ...parts.flatMap((part) => part.tokens),
+  ],
+  edges: [...edges, ...parts.flatMap((part) => part.edges)],
+});
+
+export const mergeReferences = <T>(
+  tokens: string[],
+  references: readonly { end: number }[],
+  parts: readonly (DeclarationShape<T> | undefined)[]
+): DeclarationShape<T> => {
+  const edges: T[] = [];
+  let next = 0;
+  for (const [index, part] of parts.entries()) {
+    if (!part || index < next) {
+      continue;
+    }
+    if (part.tokens.length > 0) {
+      next = references[index].end;
+      tokens.push(JSON.stringify([index, ...part.tokens]));
+    }
+    edges.push(...part.edges);
+  }
+  return { tokens, edges };
+};
+
+export const createReachableDigest = <T>(
+  describe: (node: T, exported: boolean) => Promise<DeclarationShape<T>[]>
+) => {
+  const cache = new Map<T, Promise<DeclarationShape<T>[]>>();
+  return async (first: T): Promise<string> =>
+    await reachableDigest(first, async (node) => {
+      if (node === first) {
+        return await describe(node, true);
+      }
+      const pending = cache.get(node) ?? describe(node, false);
+      cache.set(node, pending);
+      return await pending;
+    });
+};
+
+const reachableDigest = async <T>(
+  first: T,
+  describe: (node: T) => Promise<DeclarationShape<T>[]>
+): Promise<string> => {
+  const queue = [first];
+  const ordinals = new Map([[first, 0]]);
+  const intern = (node: T): number => {
+    const existing = ordinals.get(node);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const id = ordinals.size;
+    ordinals.set(node, id);
+    queue.push(node);
+    return id;
+  };
+  const hash = createHash("sha256");
+  const visitLevel = async (): Promise<void> => {
+    const level = await Promise.all(queue.splice(0).map(describe));
+    for (const parts of level) {
+      hash.update(
+        JSON.stringify(
+          parts.map(({ tokens, edges }) => [tokens, edges.map(intern)])
+        )
+      );
+    }
+    if (queue.length > 0) {
+      await visitLevel();
+    }
+  };
+  await visitLevel();
+  return hash.digest("hex");
+};
+
 /** Stability classification derived solely from the TSDoc `@experimental` tag (ADR-0056). */
 export type ExportStability = "experimental" | "stable";
 

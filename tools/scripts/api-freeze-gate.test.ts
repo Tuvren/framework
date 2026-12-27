@@ -389,6 +389,36 @@ describe("API freeze reachability through unchanged barrels", () => {
     ).toEqual([["Local", "stable-signature-changed"]]);
   });
 
+  test("module queries follow public values but not type-only siblings or external definitions", async () => {
+    const barrel = `
+      export type Local = typeof import("./hidden.js");
+      export type Foreign = typeof import("opaque");
+    `;
+    const source = `
+      export type Unused = string;
+      export declare function run(n: number): void;
+      export declare const self: typeof import("./hidden.js");
+    `;
+    const dependency = "export declare function run(n: number): void;";
+    const quiet = await compareReachable(
+      source.replace("Unused = string", "Unused = boolean"),
+      source,
+      barrel,
+      dependency,
+      dependency.replace("number", "string")
+    );
+    expect(quiet.hasDrift).toBe(false);
+    const removed = await compareReachable(
+      `${source.replace("export declare function", "declare function")}export type {run};`,
+      source,
+      barrel,
+      dependency
+    );
+    expect(removed.blocked.map(({ exportName }) => exportName)).toEqual([
+      "Local",
+    ]);
+  });
+
   test("ignores declaration order, private member types, comments and bodies", async () => {
     const before =
       "interface X { left: string; right: number }\ninterface Y { x: X }";
