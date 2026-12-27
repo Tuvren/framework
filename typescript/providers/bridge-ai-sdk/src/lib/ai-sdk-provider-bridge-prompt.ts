@@ -20,9 +20,7 @@ import type {
   LanguageModelV3Prompt,
   LanguageModelV3ProviderTool,
   LanguageModelV3StreamPart,
-  LanguageModelV3ToolCallPart,
   LanguageModelV3ToolResult,
-  LanguageModelV3ToolResultPart,
 } from "@ai-sdk/provider";
 import type {
   ProviderMediatedToolConfig,
@@ -275,13 +273,20 @@ const mapToolResultOutput = (
 };
 
 /**
- * Maps a `tool_result` part to an AI SDK `tool-result` content entry, mapping
- * its output via {@link mapToolResultOutput} and threading replay
- * `providerOptions`.
+ * Only client calls have a matching tool call in history. Replay a provider's
+ * observation as self-contained text, without its transport metadata.
  */
 const mapToolResultPart = (
   part: Extract<TuvrenPromptPart, { type: "tool_result" }>
 ) => {
+  if (part.providerMetadata?.owner === "provider") {
+    const status = part.isError === true ? "failed" : "succeeded";
+    const output = mapToolResultOutput(part).value;
+    return {
+      text: `Provider tool ${JSON.stringify(part.name)} (${status}): ${JSON.stringify(output)}`,
+      type: "text" as const,
+    };
+  }
   const providerOptions = mapPromptProviderOptions(part.providerMetadata);
 
   return {
@@ -449,69 +454,6 @@ const mapAssistantParts = (
   return propagatedParts.map((part) => mapAssistantPart(activeProvider, part));
 };
 
-const mapProviderObservation = (
-  part: Extract<TuvrenPromptPart, { type: "tool_result" }>,
-  toolCallId: string
-):
-  | [LanguageModelV3ToolResultPart]
-  | [LanguageModelV3ToolCallPart, LanguageModelV3ToolResultPart] => {
-  const result = { ...mapToolResultPart(part), toolCallId };
-  const mcp = readMcpResultIdentity(part.output);
-  if (
-    part.providerMetadata?.executionClass !== "provider-mediated" ||
-    mcp?.name !== part.name ||
-    mcp.serverLabel !== part.name ||
-    typeof mcp.arguments !== "string"
-  ) {
-    return [result];
-  }
-  const toolName = `mcp.${part.name}`;
-  let input: unknown;
-  try {
-    input = JSON.parse(mcp.arguments);
-  } catch {
-    return [{ ...result, toolName }];
-  }
-  return [
-    { input, providerExecuted: true, toolCallId, toolName, type: "tool-call" },
-    { ...result, toolName },
-  ];
-};
-
-const mapToolMessage = (
-  message: Extract<TuvrenMessage, { role: "tool" }>,
-  requiresOriginalCall: ReadonlySet<string>
-): LanguageModelV3Prompt => {
-  const messages: LanguageModelV3Prompt = [];
-  for (const part of message.parts) {
-    const previous = messages.at(-1);
-    const metadata = part.providerMetadata;
-    if (metadata?.owner !== "provider") {
-      const result = mapToolResultPart(part);
-      if (previous?.role === "tool") {
-        previous.content.push(result);
-      } else {
-        messages.push({ content: [result], role: "tool" });
-      }
-      continue;
-    }
-    const { providerCallId } = metadata;
-    if (typeof providerCallId !== "string" || !providerCallId) {
-      continue;
-    }
-    const content = mapProviderObservation(part, providerCallId);
-    if (requiresOriginalCall.has(content[0].toolName)) {
-      continue;
-    }
-    if (previous?.role === "assistant") {
-      previous.content.push(...content);
-    } else {
-      messages.push({ content, role: "assistant" });
-    }
-  }
-  return messages;
-};
-
 /**
  * Maps a non-tool Tuvren message to its AI SDK equivalent by role.
  *
@@ -561,26 +503,35 @@ const mapPromptMessage = (
  */
 export const mapPromptMessages = (
   activeProvider: string,
-  prompt: TuvrenPrompt,
-  store: boolean
+  messages: TuvrenPrompt["messages"]
 ): LanguageModelV3Prompt => {
-  // Responses serializes these as standalone outputs, but the original calls aren't staged.
-  const requiresOriginalCall = new Set<string>();
-  if (activeProvider === "openai.responses") {
-    for (const tool of prompt.providerNativeTools ?? []) {
-      if (
-        tool.id === "openai.shell" ||
-        (!store && tool.id === "openai.tool_search")
-      ) {
-        requiresOriginalCall.add(tool.name);
+  const prompt: LanguageModelV3Prompt = [];
+  for (const message of messages) {
+    if (message.role !== "tool") {
+      prompt.push(mapPromptMessage(activeProvider, message));
+      continue;
+    }
+
+    const parts = message.parts.map(mapToolResultPart);
+    const observations = parts.filter((part) => part.type === "text");
+    if (observations.length > 0) {
+      const previous = prompt.at(-1);
+      const assistant = previous?.role === "assistant" ? previous.content : [];
+      const firstCall = assistant.findIndex(
+        (part) => part.type === "tool-call"
+      );
+      if (firstCall === -1) {
+        prompt.push({ content: observations, role: "assistant" });
+      } else {
+        assistant.splice(firstCall, 0, ...observations);
       }
     }
+    const results = parts.filter((part) => part.type === "tool-result");
+    if (results.length > 0) {
+      prompt.push({ content: results, role: "tool" });
+    }
   }
-  return prompt.messages.flatMap((message) =>
-    message.role === "tool"
-      ? mapToolMessage(message, requiresOriginalCall)
-      : mapPromptMessage(activeProvider, message)
-  );
+  return prompt;
 };
 
 /**

@@ -108,10 +108,10 @@ const offlineResponses = (output: readonly unknown[] = items) => {
   return { model: openai("gpt-4o"), openai, requests };
 };
 
-const resultFor = (item: (typeof items)[number]) => ({
+const resultFor = (item: (typeof items)[number] | typeof failed) => ({
   arguments: item.arguments,
   name: item.name,
-  output: item.output,
+  ...("error" in item ? { error: item.error } : { output: item.output }),
   serverLabel: item.server_label,
   type: "call",
 });
@@ -409,26 +409,15 @@ for (const mode of ["generate", "stream"] as const) {
     ]);
   });
 
-  for (const [scenario, output, store, replay, tools] of [
-    [
-      "success",
-      items,
-      true,
-      items.map(({ id }) => ({ id, type: "item_reference" })),
-    ],
-    ["failure", [failed], true, [{ id: failed.id, type: "item_reference" }]],
-    ["success without storage", items, false, []],
-    [
-      "native alias",
-      nativeItems,
-      true,
-      [
-        { id: search.id, type: "item_reference" },
-        { id: "ts_2", type: "item_reference" },
-      ],
-      nativeTools,
-    ],
-    ["native alias without storage", nativeItems, false, [search], nativeTools],
+  for (const [scenario, output, firstStore, nextStore, tools] of [
+    ["success", items, true, true],
+    ["failure", [failed], true, true],
+    ["success without storage", items, false, false],
+    ["storage off then on", items, false, true],
+    ["host sanitization", items, true, true],
+    ["native alias", nativeItems, true, true, nativeTools],
+    ["native alias without storage", nativeItems, false, false, nativeTools],
+    ["removing native declarations", nativeItems, true, true, nativeTools],
   ] as const) {
     test(`Responses MCP ${mode} reconstructs the next request after ${scenario}`, async () => {
       await using instance = await createTuvren({
@@ -437,8 +426,12 @@ for (const mode of ["generate", "stream"] as const) {
       });
       const { runtime } = instance;
       const { branchId, threadId } = await runtime.createThread({});
-      const turn = async (text: string, response: readonly unknown[]) => {
-        const { model, requests } = offlineResponses(response);
+      const turn = async (text: "First" | "Next") => {
+        const first = text === "First";
+        const store = first ? firstStore : nextStore;
+        const { model, requests } = offlineResponses(
+          first ? output : [{ ...(tools ? search : items[0]), id: "next_id" }]
+        );
         const handle = runtime.executeTurn({
           branchId,
           config: {
@@ -448,7 +441,14 @@ for (const mode of ["generate", "stream"] as const) {
             }),
             name: "primary",
             providerMediatedTools: [declaration],
-            providerNativeTools: tools,
+            providerNativeTools:
+              !first && scenario === "removing native declarations"
+                ? tools.slice(0, 1)
+                : tools,
+            sanitizeToolResult:
+              scenario === "host sanitization"
+                ? (result) => ({ ...result, output: "replaced" })
+                : undefined,
           },
           signal: { parts: [{ text, type: "text" }] },
           threadId,
@@ -457,7 +457,9 @@ for (const mode of ["generate", "stream"] as const) {
         expect(events.find((event) => event.type === "turn.end")?.status).toBe(
           "completed"
         );
-        if (tools !== undefined && text === "First") {
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toHaveProperty("store", store);
+        if (tools !== undefined && first) {
           expect(
             events.filter((event) => event.type === "tool.result")
           ).toMatchObject(
@@ -472,13 +474,55 @@ for (const mode of ["generate", "stream"] as const) {
         }
         return requests[0];
       };
-      await turn("First", output);
-      const next = await turn("Next", [{ ...output[0], id: "next_id" }]);
+      await turn("First");
+      const { messages } = await runtime.readBranchMessages({ branchId });
+      const stored = messages.flatMap((message) =>
+        "role" in message && message.role === "tool" ? message.parts : []
+      );
+      const outputs = stored.map((part) => part.output);
+      if (tools) {
+        expect(outputs).toEqual([
+          { action: search.action },
+          { output: [] },
+          { tools: [] },
+        ]);
+      } else if (scenario === "host sanitization") {
+        expect(outputs).toEqual(["replaced", "replaced"]);
+      } else {
+        expect(outputs).toEqual(
+          scenario === "failure" ? [resultFor(failed)] : items.map(resultFor)
+        );
+      }
+      const next = await turn("Next");
+      if (scenario === "removing native declarations") {
+        expect(next).toHaveProperty("tools", [
+          expect.objectContaining({ type: "web_search" }),
+          expect.objectContaining({ type: "mcp" }),
+        ]);
+      }
       expect(next).toHaveProperty("input", [
         { content: [{ text: "First", type: "input_text" }], role: "user" },
-        ...replay,
+        ...stored.map((part, index) => ({
+          content: [
+            {
+              text: `Provider tool "${tools?.[index]?.name ?? declaration.name}" (${scenario === "failure" ? "failed" : "succeeded"}): ${JSON.stringify(part.output)}`,
+              type: "output_text",
+            },
+          ],
+          role: "assistant",
+        })),
         { content: [{ text: "Next", type: "input_text" }], role: "user" },
       ]);
+      for (const type of [
+        "item_reference",
+        "function_call",
+        "function_call_output",
+      ]) {
+        expect(next).not.toHaveProperty(
+          "input",
+          expect.arrayContaining([expect.objectContaining({ type })])
+        );
+      }
     });
   }
 
