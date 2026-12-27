@@ -29,11 +29,15 @@ import {
   isInterfaceDeclaration,
   isJSDoc,
   isMethodDeclaration,
+  isModuleBlock,
+  isModuleDeclaration,
   isParameterDeclaration,
   isPrivateIdentifier,
   isPrivateKeyword,
   isPropertyDeclaration,
+  isProtectedKeyword,
   isSourceFile,
+  isStaticKeyword,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
   isTypeParameterDeclaration,
@@ -43,7 +47,7 @@ import {
   ScriptTarget,
   SyntaxKind,
 } from "typescript/ast";
-import type { Node } from "typescript/ast";
+import type { ClassDeclaration, Node } from "typescript/ast";
 import {
   API,
   EmitOnly,
@@ -116,20 +120,73 @@ const localFile = (file: string, root: string): boolean =>
   file.startsWith(root) &&
   !file.slice(root.length).split("/").includes("node_modules");
 
-const isPrivateMember = (node: Node): boolean => {
-  if (!(
-    isPropertyDeclaration(node) ||
-    isMethodDeclaration(node) ||
-    isAccessorDeclaration(node) ||
-    isParameterDeclaration(node)
-  )) {
-    return false;
+const isNamedMember = (node: Node) =>
+  isPropertyDeclaration(node) ||
+  isMethodDeclaration(node) ||
+  isAccessorDeclaration(node);
+
+const isPrivateMember = (node: Node): boolean =>
+  (isNamedMember(node) || isParameterDeclaration(node)) &&
+  (isPrivateIdentifier(node.name) ||
+    node.modifiers?.some(isPrivateKeyword) === true);
+
+const classPath = (node: Node): string => {
+  if (isSourceFile(node)) {
+    return "";
   }
-  const name = getNameOfDeclaration(node);
-  return (
-    (name !== undefined && isPrivateIdentifier(name)) ||
-    node.modifiers?.some(isPrivateKeyword) === true
-  );
+  const name =
+    isModuleDeclaration(node) || isClassDeclaration(node)
+      ? node.name?.getText()
+      : "";
+  return `${classPath(node.parent)}/${name}`;
+};
+
+const classBrands = async (
+  declaration: Node,
+  program: Program
+): Promise<string[]> => {
+  if (!isClassDeclaration(declaration)) {
+    return [];
+  }
+  const brands = new Set<string>();
+  const collect = (owner: ClassDeclaration): void => {
+    for (const member of owner.members.filter(isNamedMember)) {
+      const side =
+        member.modifiers?.some(isStaticKeyword) === true
+          ? "static"
+          : "instance";
+      if (isPrivateIdentifier(member.name)) {
+        brands.add(`${side}:#private`);
+      } else if (owner === declaration) {
+        const access = member.modifiers?.find(
+          (token) => isPrivateKeyword(token) || isProtectedKeyword(token)
+        );
+        if (access) {
+          brands.add(
+            `${side}:${access.getText()}:${member.name.getText()}:${member.postfixToken?.getText() ?? ""}`
+          );
+        }
+      }
+    }
+  };
+  collect(declaration);
+  // Declaration emit collapses both sides' #names into a single instance #private.
+  if (brands.has("instance:#private")) {
+    const key = classPath(declaration);
+    const visit = (node: Node): void => {
+      if (isClassDeclaration(node) && classPath(node) === key) {
+        brands.delete("instance:#private");
+        collect(node);
+      } else if (isModuleDeclaration(node) || isModuleBlock(node)) {
+        node.forEachChild(visit);
+      }
+    };
+    const source = await program.getSourceFile(
+      declaration.getSourceFile().fileName
+    );
+    source?.forEachChild(visit);
+  }
+  return [...brands].toSorted();
 };
 
 const normalizeMemberName = (name: string): string =>
@@ -579,9 +636,10 @@ const describeDeclaration = async (
   declaration: Node,
   checker: Checker,
   exported: boolean,
-  root: string
+  root: string,
+  program: Program
 ): Promise<DeclarationShape> => {
-  const tokens: string[] = [];
+  const tokens = await classBrands(declaration, program);
   const references: {
     node: Node;
     name: Node;
@@ -694,7 +752,11 @@ const describeDeclaration = async (
   return { tokens, edges };
 };
 
-const createFingerprinter = (checker: Checker, root: string) => {
+const createFingerprinter = (
+  checker: Checker,
+  root: string,
+  program: Program
+) => {
   const cache = new Map<CompilerSymbol, Promise<DeclarationShape[]>>();
   const describe = async (
     symbol: CompilerSymbol,
@@ -712,7 +774,13 @@ const createFingerprinter = (checker: Checker, root: string) => {
         if (!declaration) {
           throw new Error(`Missing declaration for ${symbol.name}`);
         }
-        return await describeDeclaration(declaration, checker, exported, root);
+        return await describeDeclaration(
+          declaration,
+          checker,
+          exported,
+          root,
+          program
+        );
       })
     );
   };
@@ -890,7 +958,8 @@ export const extractSurface = async (
   const [declarations] = emitted.operation.createdPrograms;
   const fingerprint = createFingerprinter(
     declarations.getProject().checker,
-    root
+    root,
+    program
   );
   const surface: ApiSurface = {};
   await Promise.all(

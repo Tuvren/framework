@@ -44,6 +44,8 @@ const indexed = `interface Detail { x: number } interface H { id: string; ${inde
 const tuple = "type H<T> = [T, ...T[]]";
 const hidden = "interface H { x: number; y: string }";
 const opaque = 'import type { Alias } from "opaque";';
+const emptyClass = "class H {}";
+const branded = "class H { private hidden = 1 }";
 
 type Pair = readonly [
   name: string,
@@ -431,6 +433,78 @@ const pairs: readonly Pair[] = [
     "Internal = number",
     "Internal = string",
     "H",
+  ],
+  [
+    "privateInstance",
+    emptyClass,
+    "{}",
+    "{ private check() {} }",
+    "H",
+    "v = {}",
+    2741,
+  ],
+  [
+    "privateStatic",
+    emptyClass,
+    "{}",
+    "{ private static hidden = 1 }",
+    "typeof H",
+    "v = class {}",
+    2741,
+  ],
+  [
+    "protectedInstance",
+    emptyClass,
+    "{}",
+    "{ protected hidden = 1 }",
+    "H",
+    "v = {}",
+    2741,
+  ],
+  [
+    "protectedStatic",
+    emptyClass,
+    "{}",
+    "{ protected static hidden = 1 }",
+    "typeof H",
+    "v = class {}",
+    2741,
+  ],
+  [
+    "privateName",
+    branded,
+    "hidden",
+    "other",
+    "typeof H",
+    "class Sub extends v { other = 1 }",
+    2415,
+  ],
+  [
+    "privateKind",
+    branded,
+    "private hidden",
+    "#hidden",
+    "H",
+    'type Field = typeof v["hidden"]',
+    2339,
+  ],
+  ["privateType", branded, "1", '"one"', "typeof H", "class Sub extends v {}"],
+  [
+    "hashSide",
+    "class H { static #hidden = 1 }",
+    "static ",
+    "",
+    "H",
+    "v = {}",
+    2741,
+  ],
+  [
+    "hashName",
+    "class H { #hidden = 1 }",
+    "#hidden",
+    "#other",
+    "typeof H",
+    "class Sub extends v { #other = 1 }",
   ],
   ["layout", hidden, "x:", "/** moved */ x :\n", "H"],
   [
