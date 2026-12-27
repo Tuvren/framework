@@ -3,7 +3,7 @@
 ## Effort budget
 
 - **Budget:** 3 story points. Stop when the question is answered or the budget is spent, whichever comes first.
-- **Spent:** Within the 3-point budget. Completed the requested matrix and stopped at the decision. No existing-scope scan, repair, clock changes, collation survey, concurrency tests or workspace-wide checks.
+- **Spent:** About 1 story point of the 3 budgeted (estimate). Completed the requested matrix and stopped at the decision. No existing-scope scan, repair, clock changes, collation survey, concurrency tests or workspace-wide checks.
 
 ## Question
 
@@ -151,7 +151,7 @@ For `↓`, A=`e` outranks B=`d` at P. The runtime rejects C naming B but accepts
 
 - **ADRs to write or update:** Kernel owner to determine the authority changes for predecessor eligibility and ties; no ADR decision here.
 - **Tickets unblocked:** None. KRT-C005 must wait until eligibility, tie handling and the required correction are resolved.
-- **Existing histories:** Exposed SQLite files and PostgreSQL scopes include those retaining a second head at a parentless turn's start, or a same-branch head at an earlier turn's start that outranks its recorded parent on recheck. These are state-dependent risks, not a claim that every shared head is invalid. An operator can see normal reads after restart yet receive the F1/F2 reason from `fsck()` and an exception instead of a reclamation summary for the scope. No prevalence estimate or diagnosis of live data was attempted.
+- **Existing histories:** SQLite files and PostgreSQL scopes are exposed to F1 if they retain a second head at a parentless turn's start. F2 requires a competing head at an earlier turn's start that outranks its recorded parent on recheck. The earlier turn, its recorded parent and the competing head must all be on the same branch. These are state-dependent risks, not a claim that every shared head is invalid. An operator can see normal reads after restart yet receive the F1/F2 reason from `fsck()` and an exception instead of a reclamation summary for the scope. No prevalence estimate or diagnosis of live data was attempted.
 - **Work still held:** Hold any semantic change, affected-scope scan or data repair for the kernel owner. The separate archive-head versus rewind-without-archive check ordering is not settled by these traces. Replacement ownership does not close the EPIC-DL obligation.
 - **Register entry closed:** None. OD-20 remains outside this spike.
 - **Tickets to add or split:** Route a separate correctness ticket covering commit, full validation and maintenance across all three stores, including both witnesses and tie controls. Require an owner-led assessment of affected persisted histories before considering any repair.

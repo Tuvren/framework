@@ -133,4 +133,30 @@ tickets:
       evidence: "For successively doubled valid histories in one scope, compare RuntimeKernel.store.get hits and misses for one large thread and many small threads. The same bytes or null must return while the candidate counter excludes a full scan per turn on both shapes and detects the original T² visits for T turns. Replay invalid and stale parents under the unchanged lineage rules and abort a backend transaction after a draft write. Rejections must match the baseline, reads must expose only committed state, and a subsequent valid write and maintenance.reclaim must see no stale or invalid draft."
     flows: ["flow-host-lists-threads-reads-state", "flow-react-runner-turn-execution"]
     certainty: assumed
-    status: planned
+    status: deferred
+    deferred_to: "Kernel owner ruling OD-34 on predecessor eligibility and ties, then a Stage 3 change and a separate correctness ticket that makes SQL commit and full validation agree (SPK-KRT-C004)"
+decisions:
+  - id: OD-34
+    question: "Which turns can be the immediate predecessor of a turn when it is validated again: only turns that preceded it, or any other turn whose head equals its start, and what orders turns created at the same time?"
+    blocks: ["KRT-C005", "docs/KrakenKernelSpecification.md"]
+    options:
+      - name: "Only turns that preceded it"
+        pros:
+          - "Creating a later turn can't invalidate an earlier one, so commit and full validation can agree."
+          - "Histories that SQLite and PostgreSQL already committed in the two-turn case stay readable, pass fsck and can be reclaimed."
+        cons:
+          - "Needs a defined order for turns created at the same time; the stored records hold only a creation time and an identifier."
+          - "Changes full validation on all three TypeScript backends, and memory would accept a case it rejects today."
+      - name: "Any other turn whose head equals its start"
+        pros:
+          - "Matches what memory and full validation do today."
+        cons:
+          - "SQL commits must recheck every turn that starts at a new head, and a turn can be rejected because of its own child."
+          - "SQLite and PostgreSQL histories that were already committed fail fsck and block reclamation until someone repairs them."
+    recommendation: "Only turns that preceded it"
+    closure: ruling
+    ruler: "Kernel owner"
+    waiting_on: "The kernel owner's review of SPK-KRT-C004, including which existing SQLite and PostgreSQL histories are affected"
+    status: proposed
+    asked: { date: 2026-12-27, in: "EPIC-C" }
+    proposed_by: "EPIC-C at 04693158"
