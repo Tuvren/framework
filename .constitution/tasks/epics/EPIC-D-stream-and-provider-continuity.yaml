@@ -249,3 +249,92 @@ decisions:
       date: "2026-12-27"
       in: "EPIC-D"
     proposed_by: "EPIC-D c1ca7d0"
+closeout:
+  tickets_completed:
+    - KRT-D001
+    - KRT-D002
+    - KRT-D003
+    - KRT-D004
+    - KRT-D005
+    - KRT-D006
+    - KRT-D007
+  tickets_deferred: []
+  points_completed: 11
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: fixed
+      text: "Epic D delivers streams and provider turns to hosts faithfully. Teed streams keep three staggered readers moving, and projections that are returned unread release their input once. A failed WebSocket send detaches the connection and leaves the session reattachable. Transcript replay matches regenerated identities one to one and reports the real runtime version. Mediated MCP tools work through the installed OpenAI Responses model with exact attribution and only the declared tool allowed. Streamed reasoning signatures survive durable history on their own blocks. A stream may omit a structured document only after a completed client call."
+  candidate_terms: []
+  routed_upstream:
+    - stage: tech-spec
+      item: "Rule on OD-40: how the AI SDK bridge represents a durable result of a provider-owned call in the next request. The bridge uses self-contained assistant text as the interim, and no contract describes that format."
+    - stage: tech-spec
+      item: "Rule on OD-41: continuity for unredacted reasoning without text, and for a reasoning block that resumes after another block has started. The published shape cannot express either."
+  follow_ups:
+    - "The wave integration gate owes the full release gate (bun run verify) and the workspace test command (bun run nx run-many -t test) on the stacked head that contains this epic."
+    - "CAP-030 stays assumed: the ReAct runner still recognizes anthropic.redactedData in its narrow fallback for streams without the bridge's continuity record."
+    - "CAP-031 and CAP-069 stay assumed: reasoning without text has no durable continuity until OD-41 is ruled, and streamed reconstruction was not exercised with the cache on and off."
+    - "BND-07 stays assumed: streamed continuity and mediated calls through the installed provider are proven, but the representation of provider-owned results waits for OD-40."
+    - "BND-01 stays assumed: KRT-D003 proves link-loss isolation, handle replacement, inbound routing and redelivery; the resume-contract ruling and the same-turn replay across approval remain with their owners."
+    - "Transcript replay does not compare the output of a .backend command when the provider mode is nondeterministic, so a changed path or schema in that output goes unnoticed. The behavior is older than this epic."
+    - "Fixture transcripts with approvals or tools still fail replay on generated callId, runId and resumedFrom values, and orchestration events recorded after their command's output make replay reject the transcript. Both are older than this epic."
+    - "For a Google function without arguments, the installed adapter streams empty input and completes with an empty object, so the bridge accepts the call in generate and rejects it in stream. The behavior is older than this epic."
+    - "A mediated MCP declaration names both the server label and its single allowed tool, so a server whose label differs from the tool name cannot be declared. Explicit capability identity belongs to EPIC-G."
+  obligation_resolutions:
+    - source: "EPIC-BL#follow-up:1ecf1cf060ce"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: "typescript/host/repl/test/repl-replay-cli.test.ts"
+        version: "f33c3bbf1430e36510c907085fcd8dc19e8c45e5"
+        date: "2026-12-27"
+        note: "The built CLI records the version from the runtime package manifest, and a historical 0.0.0 header replays with a warning that names both versions."
+  code_decisions:
+    - summary: "The bridge's finish metadata carries one reasoningDeltaBindings record (format tuvren.reasoning.v1) that lists, per canonical reasoning block, the delta count and the allowlisted destinations. The ReAct runner applies it only when it matches the observed stream."
+      kind: convention
+      paths:
+        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-reasoning.ts"
+        - "typescript/runners/react/src/lib/react-runner-reasoning.ts"
+      commit: "c1ca7d0"
+    - summary: "The ReAct runner closes a reasoning part before it starts a text part, because the runtime reconciles assistant parts in order."
+      kind: convention
+      paths:
+        - "typescript/runners/react/src/lib/react-runner-stream-support.ts"
+      commit: "172a4cf"
+    - summary: "A durable result whose metadata names a provider owner is replayed as assistant text in one fixed format, ahead of client calls in the same turn (interim for OD-40)."
+      kind: convention
+      paths:
+        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts"
+      commit: "6e66aad"
+    - summary: "The bridge limits a mediated MCP server to the declared tool, keeps a host's read-only filter, and refuses provider tool names or server labels that are not unique, before it calls the model."
+      kind: pattern
+      paths:
+        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts"
+      commit: "ced7f80"
+    - summary: "A tool call that is marked provider-executed only when complete, after its client start was streamed, fails the turn with unsupported_ai_sdk_stream_part. No installed adapter produces that shape."
+      kind: pattern
+      paths:
+        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-stream.ts"
+      commit: "8ae57cd"
+    - summary: "Stream projections forward to their native generator and switch to a small closing generator only when they are returned or thrown into before the first read. The helper is private to each streaming package, because sharing it needs a new export or dependency."
+      kind: pattern
+      paths:
+        - "typescript/streaming/core/src/lib/stream-resume.ts"
+        - "typescript/streaming/sse/src/lib/stream-sse.ts"
+        - "typescript/streaming/agui/src/lib/stream-agui.ts"
+      commit: "4e10376"
+    - summary: "The reference host's build stamps the runtime version from the @tuvren/runtime package manifest into the CLI bundle."
+      kind: pattern
+      paths:
+        - "typescript/host/repl/tsup.config.ts"
+        - "typescript/host/repl/src/lib/repl-runtime-version.ts"
+      commit: "8f5268b"
+  settled:
+    - record: "product/capabilities.yaml#CAP-051"
+      evidence:
+        kind: repository
+        ref: "typescript/host/repl/test/repl-replay-cli.test.ts"
+        version: "f33c3bbf1430e36510c907085fcd8dc19e8c45e5"
+        date: "2026-12-27"
+        note: "An ordinary status transcript recorded by the built CLI replays on a fresh runtime despite regenerated ids, and real changes to deterministic results fail at their ordinal."
