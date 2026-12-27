@@ -248,6 +248,7 @@ describe("framework-runtime-core", () => {
 
   test("preserves carried afterIteration state updates when a paused approval is canceled", async () => {
     const harness = createFakeKernelHarness();
+    let cleanups = 0;
     const runner = {
       execute(context) {
         const toolMessages = context.messages.filter(
@@ -306,6 +307,9 @@ describe("framework-runtime-core", () => {
                 },
               };
             },
+            afterTurn() {
+              cleanups += 1;
+            },
             name: "approval-state",
           },
         ],
@@ -336,20 +340,15 @@ describe("framework-runtime-core", () => {
     });
 
     await collectEvents(pausedHandle.events());
+    expect(cleanups).toBe(0);
     pausedHandle.cancel();
-
-    await waitForAsync(async () => {
-      const runtimeStatus = await harness.readBranchRuntimeStatus(
-        thread.branchId
-      );
-
-      return (
-        runtimeStatus !== null &&
-        typeof runtimeStatus === "object" &&
-        "state" in runtimeStatus &&
-        runtimeStatus.state === "completed"
-      );
+    expect(await pausedHandle.awaitResult()).toMatchObject({
+      status: "completed",
     });
+    expect(cleanups).toBe(1);
+    expect(
+      await harness.readBranchRuntimeStatus(thread.branchId)
+    ).toMatchObject({ state: "completed" });
 
     const manifest = await readBranchContextManifest(
       harness.kernel,

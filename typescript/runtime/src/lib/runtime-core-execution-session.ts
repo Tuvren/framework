@@ -363,7 +363,7 @@ const completeRuntimeExecutionPrelude = async (
         resumedStart.pendingStateObservability.manifest
       );
     }
-    loopState.throwIfExecutionStopped = dependencies.armWallClockBound(handle);
+    loopState.throwIfInvalidated = dependencies.armWallClockBound(handle);
     return await dependencies.finishResumedExecutionStart(
       handle,
       schemaId,
@@ -441,7 +441,7 @@ export const startRuntimeExecutionSession = async (
   handle: RuntimeExecutionHandle
 ): Promise<void> => {
   try {
-    const freshAdmissionGuard =
+    const freshTurnGuard =
       handle.resumedFrom === undefined && !handle.abortSignal.aborted
         ? dependencies.armWallClockBound(handle)
         : undefined;
@@ -454,7 +454,7 @@ export const startRuntimeExecutionSession = async (
       handle
     );
 
-    context.loopState.throwIfExecutionStopped = freshAdmissionGuard;
+    context.loopState.throwIfInvalidated = freshTurnGuard;
     if (await completeRuntimeExecutionPrelude(dependencies, handle, context)) {
       return;
     }

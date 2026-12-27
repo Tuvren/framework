@@ -107,15 +107,13 @@ export interface RuntimeCoreStatusHost {
 /**
  * Fail the handle's active tracked run, if one is still registered.
  *
- * Takes (and clears) the active run ID from the handle; does nothing when no
- * run is active. Used to close out an in-flight kernel run when execution
- * terminates abnormally.
+ * Only successful tracked completion clears ownership of the active run.
  */
 export const failActiveRunIfNeeded = async (
   host: RuntimeCoreStatusHost,
   handle: RuntimeExecutionHandle
 ): Promise<void> => {
-  const activeRunId = handle.takeActiveRunId();
+  const activeRunId = handle.getActiveRunId();
 
   if (activeRunId === undefined) {
     return;

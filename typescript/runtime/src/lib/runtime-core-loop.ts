@@ -100,8 +100,8 @@ export interface LoopState {
   interruptedIterationPlan?: InterruptedIterationRecoveryPlan;
   /** Cached rate limiter for the active agent's server execution class. (AX003) */
   serverExecutionRateLimiter?: ServerRateLimiter;
-  /** Reject work after cancellation, authority loss or the turn deadline. */
-  throwIfExecutionStopped?: () => void;
+  /** Reject progress on lease loss or turn expiry, not user cancellation. */
+  throwIfInvalidated?: () => void;
 }
 
 /**
@@ -348,10 +348,9 @@ const prepareIterationState = async (
     manifest: headState.manifest,
     messages: recoveredIterationMessages(headState, loopState),
     runId: host.createId(),
-    throwIfExecutionStopped: loopState.throwIfExecutionStopped,
+    throwIfInvalidated: loopState.throwIfInvalidated,
     turnId: handle.turnId,
   });
-  loopState.throwIfExecutionStopped?.();
   loopState.carriedStateUpdates.push(...beforeIteration.updates);
 
   if (beforeIteration.resolution !== undefined) {
@@ -393,7 +392,7 @@ const prepareIterationState = async (
     markRecoveredHistoryCommitted(loopState);
     headState = await host.loadHeadState(handle.request.branchId);
     headState = includeRecoveredIterationHistory(headState, loopState);
-    loopState.throwIfExecutionStopped?.();
+    loopState.throwIfInvalidated?.();
   }
 
   const policyPlan = loopState.activeConfig.contextPolicy?.evaluate(
@@ -586,15 +585,19 @@ export const runExecutionLoop = async (
 
   const runNextIteration = async (): Promise<LoopOutcome | "continue"> => {
     const currentIterationCount = handle.status().iterationCount;
-    const bounded =
-      createCancelledLoopOutcome(handle) ??
-      checkIterationBounds(currentIterationCount);
+    const bounded = checkIterationBounds(currentIterationCount);
     if (bounded !== undefined) {
       return bounded;
     }
 
     const nextIteration = currentIterationCount + 1;
     loopState.enteredIterationLoop = true;
+
+    const abortedOutcome = createCancelledLoopOutcome(handle);
+
+    if (abortedOutcome !== undefined) {
+      return abortedOutcome;
+    }
 
     beginIteration(host, handle, loopState, nextIteration, now);
     await host.incorporateQueuedSteeringIfNeeded(handle, schemaId, loopState);
@@ -607,7 +610,6 @@ export const runExecutionLoop = async (
       nextIteration
     );
 
-    loopState.throwIfExecutionStopped?.();
     if (preparation.resolution !== undefined) {
       publishIterationEnd(host, handle, loopState, nextIteration, now);
       return {

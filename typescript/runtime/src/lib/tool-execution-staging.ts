@@ -389,14 +389,14 @@ export const stageAndEmitResult = async (
   updates: ExtensionStateUpdate[] = []
 ): Promise<StagedToolResult> => {
   await startBarrier.waitUntilReady();
-  environment.throwIfExecutionStopped?.();
+  environment.throwIfInvalidated?.();
   const sanitized = applySanitizeToolResult(
     environment,
     result,
     executionClass
   );
   const hash = await environment.stageResult(sanitized, orderIndex, updates);
-  environment.throwIfExecutionStopped?.();
+  environment.throwIfInvalidated?.();
   emitToolResultEvent(environment, sanitized);
   return { hash, result: sanitized };
 };

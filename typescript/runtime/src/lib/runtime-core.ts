@@ -105,6 +105,7 @@ import {
   DEFAULT_MAX_PARALLEL_TOOL_CALLS as sourceDefaultMaxParallelToolCalls,
   resolveRuntimeCoreOptions,
 } from "./runtime-core-options.js";
+import { isRunLeaseLostError } from "./runtime-core-recovery.js";
 import { hasRunLivenessKernel } from "./runtime-core-response.js";
 import {
   advanceRuntimeCoreTurnAndBranchHead,
@@ -707,7 +708,7 @@ class RuntimeCore implements TuvrenRuntime {
     return state;
   }
 
-  /** Arm cooperative abort and return the synchronous guard for work admission. */
+  /** Ordinary cancellation stops admission, but does not invalidate completed work. */
   private armWallClockBound(handle: RuntimeExecutionHandle): () => void {
     const state = this.getBoundsTurnState(handle);
     const limit = this.options.bounds.maxWallClockMs;
@@ -733,10 +734,18 @@ class RuntimeCore implements TuvrenRuntime {
     };
     schedule(Math.max(0, remaining()));
     return () => {
-      if (!handle.abortSignal.aborted && remaining() <= 0) {
+      const { abortSignal } = handle;
+      const expired = remaining() <= 0;
+      if (expired && !abortSignal.aborted) {
         expire();
       }
-      handle.abortSignal.throwIfAborted();
+      if (
+        expired ||
+        isBoundExceededError(abortSignal.reason) ||
+        isRunLeaseLostError(abortSignal.reason)
+      ) {
+        abortSignal.throwIfAborted();
+      }
     };
   }
 

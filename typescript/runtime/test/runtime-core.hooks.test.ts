@@ -168,7 +168,14 @@ describe("framework-runtime-core", () => {
     ).toBe(true);
   });
 
-  test.each(["runner", "approval", "aroundTool", "paused afterIteration"])(
+  test.each([
+    "beforeIteration",
+    "runner entry",
+    "runner",
+    "approval",
+    "aroundTool",
+    "paused afterIteration",
+  ])(
     "fresh dispatch stops on expiry in %s and leaves the branch reusable",
     async (scenario) => {
       let clock = 0;
@@ -181,7 +188,7 @@ describe("framework-runtime-core", () => {
       };
       const runner = {
         execute: fromSynchronousVariadicAwaited(() => {
-          if (calls.length > 0) {
+          if (calls.includes("cleanup")) {
             return {
               resolution: { reason: "done", type: "end_turn" as const },
             };
@@ -197,10 +204,29 @@ describe("framework-runtime-core", () => {
         }),
         id: "probe",
       } satisfies RuntimeRunner;
+      const { kernel } = createFakeKernelHarness();
+      const { beginStep, complete } = kernel.run;
+      let failedCloses = 0;
+      kernel.run.beginStep = async (...args) => {
+        const result = await beginStep(...args);
+        if (args[1] === "iterate" && !calls.includes("cleanup")) {
+          visit("runner entry");
+        }
+        return result;
+      };
+      kernel.run.complete = async (...args) => {
+        if (scenario === "runner entry" && args[1] === "failed") {
+          failedCloses += 1;
+          if (failedCloses === 1) {
+            throw new Error("transient pre-runner close failure");
+          }
+        }
+        return await complete(...args);
+      };
       const runtime = createTuvrenRuntime({
         bounds: { maxWallClockMs: 1000 },
         defaultRunnerId: runner.id,
-        kernel: createFakeKernelHarness().kernel,
+        kernel,
         now: () => clock,
         runnerRegistry: createRunnerRegistry([runner]),
       });
@@ -211,10 +237,16 @@ describe("framework-runtime-core", () => {
         config: {
           extensions: [
             {
+              beforeIteration() {
+                visit("beforeIteration");
+              },
               afterIteration({ resolution }) {
                 if (resolution.type === "pause") {
                   visit("paused afterIteration");
                 }
+              },
+              afterTurn() {
+                visit("cleanup");
               },
               async aroundTool(_context, next) {
                 visit("aroundTool");
@@ -242,7 +274,10 @@ describe("framework-runtime-core", () => {
         },
       });
       const events = await collectEvents(handle.events());
-      expect(calls.at(-1)).toBe(scenario);
+      expect(calls.slice(-2)).toEqual([scenario, "cleanup"]);
+      if (scenario === "runner entry") {
+        expect(failedCloses).toBe(2);
+      }
       expect(events.some((event) => event.type === "tool.start")).toBe(false);
       expect(handle.status().phase).toBe("failed");
       expect(await handle.awaitResult()).toMatchObject({
@@ -259,6 +294,168 @@ describe("framework-runtime-core", () => {
       expect(await next.awaitResult()).toMatchObject({ status: "completed" });
     }
   );
+
+  test.each([
+    "cancel after next",
+    "expire after next",
+    "cancel during tool with transient close failure",
+    "expire during tool with transient close failure",
+    "cancel before retry",
+  ])("sequential tool cancellation and expiry: %s", async (scenario) => {
+    const harness = createFakeKernelHarness();
+    const cancelled = scenario.startsWith("cancel");
+    const transient = scenario.endsWith("close failure");
+    const completed = scenario === "cancel after next";
+    const failedCloses: string[] = [];
+    const { complete } = harness.kernel.run;
+    harness.kernel.run.complete = async (runId, status, eventHash) => {
+      if (status === "failed") {
+        failedCloses.push(runId);
+        if (transient && failedCloses.length === 1) {
+          throw new Error("transient close failure");
+        }
+      }
+      return await complete(runId, status, eventHash);
+    };
+    let clock = 0;
+    let invocations = 0;
+    let cleanups = 0;
+    const runner = {
+      execute: fromSynchronousVariadicAwaited(() =>
+        invocations === 0
+          ? {
+              messages: [
+                assistantToolCalls([
+                  { callId: "first", input: {}, name: "probe" },
+                  { callId: "second", input: {}, name: "probe" },
+                ]),
+              ],
+              resolution: { type: "continue_iteration" as const },
+              toolExecutionMode: "sequential" as const,
+            }
+          : { resolution: { reason: "done", type: "end_turn" as const } }
+      ),
+      id: "probe",
+    } satisfies RuntimeRunner;
+    const runtime = createTuvrenRuntime({
+      bounds: { maxWallClockMs: 1000 },
+      defaultRunnerId: runner.id,
+      kernel: harness.kernel,
+      now: () => clock,
+      runnerRegistry: createRunnerRegistry([runner]),
+    });
+    const { branchId, threadId } = await runtime.createThread({});
+    const request = { branchId, signal: textSignal("probe"), threadId };
+    const stop = () => {
+      if (cancelled) {
+        handle.cancel();
+      } else {
+        clock = 1001;
+      }
+    };
+    const handle = runtime.executeTurn({
+      ...request,
+      config: {
+        extensions: [
+          {
+            afterTurn() {
+              cleanups += 1;
+            },
+            aroundTool: scenario.endsWith("after next")
+              ? async (_context, next) => {
+                  const result = await next();
+                  stop();
+                  return result;
+                }
+              : undefined,
+            name: "observer",
+          },
+        ],
+        name: "primary",
+        tools: [
+          {
+            description: "probe",
+            execute() {
+              invocations += 1;
+              if (transient || scenario === "cancel before retry") {
+                stop();
+                throw new Error("interrupted");
+              }
+              return "done";
+            },
+            idempotent: true,
+            inputSchema: { type: "object" },
+            name: "probe",
+          },
+        ],
+      },
+    });
+    const events = await collectEvents(handle.events());
+    expect(invocations).toBe(1);
+    expect(events.filter((event) => event.type === "tool.start")).toHaveLength(
+      1
+    );
+    expect(
+      events.filter(
+        (event) => event.type === "error" || event.type === "turn.end"
+      )
+    ).toMatchObject([
+      {
+        error: {
+          code: cancelled
+            ? "runtime_execution_cancelled"
+            : "execution_bound_exceeded",
+        },
+        fatal: true,
+        type: "error",
+      },
+      { status: "failed", type: "turn.end" },
+    ]);
+    expect(handle.status().phase).toBe("failed");
+    if (transient) {
+      expect(failedCloses).toHaveLength(2);
+      expect(failedCloses[1]).toBe(failedCloses[0]);
+    }
+    if (cancelled) {
+      await expect(handle.awaitResult()).rejects.toMatchObject({
+        code: "execution_cancelled",
+      });
+    } else {
+      expect(await handle.awaitResult()).toMatchObject({
+        status: "failed",
+        error: { code: "execution_bound_exceeded" },
+      });
+    }
+    if (scenario.endsWith("after next")) {
+      const { messages } = await runtime.readBranchMessages({ branchId });
+      const results = messages.filter(
+        (message) => "role" in message && message.role === "tool"
+      );
+      expect(
+        events.filter((event) => event.type === "tool.result")
+      ).toHaveLength(completed ? 1 : 0);
+      expect(results).toMatchObject(
+        completed
+          ? [
+              {
+                parts: [
+                  { callId: "first", output: "done", type: "tool_result" },
+                ],
+              },
+            ]
+          : []
+      );
+    }
+    expect(cleanups).toBe(1);
+    expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
+      state: "failed",
+    });
+    const next = runtime.executeTurn({
+      ...request,
+      config: { name: "primary" },
+    });
+    expect(await next.awaitResult()).toMatchObject({ status: "completed" });
+  });
 
   test("persists beforeTurn state updates on terminal short-circuits", async () => {
     const harness = createFakeKernelHarness();
@@ -486,6 +683,58 @@ describe("framework-runtime-core", () => {
         (event) => event.type === "custom" && event.name === "late-event"
       )
     ).toBe(false);
+  });
+
+  test("cancellation during afterTurn preserves terminal resolution and remaining cleanup", async () => {
+    const harness = createFakeKernelHarness();
+    const calls: string[] = [];
+    const runner = {
+      execute: fromSynchronousVariadicAwaited(() => ({
+        messages: [assistantText("done")],
+        resolution: { reason: "done", type: "end_turn" as const },
+      })),
+      id: "terminal",
+    } satisfies RuntimeRunner;
+    const runtime = createTuvrenRuntime({
+      defaultRunnerId: runner.id,
+      kernel: harness.kernel,
+      runnerRegistry: createRunnerRegistry([runner]),
+    });
+    const { branchId, threadId } = await runtime.createThread({});
+    const handle = runtime.executeTurn({
+      branchId,
+      config: {
+        extensions: [
+          {
+            name: "outer",
+            afterTurn() {
+              calls.push("outer");
+            },
+          },
+          {
+            name: "inner",
+            afterTurn() {
+              calls.push("inner");
+              handle.cancel();
+            },
+          },
+        ],
+        name: "primary",
+      },
+      signal: textSignal("cleanup"),
+      threadId,
+    });
+    const events = await collectEvents(handle.events());
+    expect(calls).toEqual(["inner", "outer"]);
+    expect(
+      events.filter(
+        (event) => event.type === "error" || event.type === "turn.end"
+      )
+    ).toMatchObject([{ status: "completed", type: "turn.end" }]);
+    expect(await handle.awaitResult()).toMatchObject({ status: "completed" });
+    expect(await harness.readBranchRuntimeStatus(branchId)).toMatchObject({
+      state: "completed",
+    });
   });
 
   test("surfaces afterTurn cleanup failures as non-fatal error events", async () => {

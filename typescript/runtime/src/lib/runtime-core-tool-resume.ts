@@ -38,6 +38,7 @@ import {
   createRejectedApprovalResponse,
   formatToolResultTaskId,
 } from "./runtime-core-response.js";
+import { failToolBatch } from "./runtime-core-runner.js";
 import { normalizeError } from "./runtime-core-shared.js";
 import { finalizeToolBatchProjection } from "./runtime-core-tool-batch-finalization.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
@@ -276,7 +277,7 @@ const createToolBatchEnvironment = (
       return await stage;
     },
     threadId: handle.request.threadId,
-    throwIfExecutionStopped: loopState.throwIfExecutionStopped,
+    throwIfInvalidated: loopState.throwIfInvalidated,
     toolRegistry: loopState.activeToolRegistry,
     turnId: handle.turnId,
   };
@@ -357,19 +358,17 @@ export const resumePausedToolExecution = async (
       pausedIteration.toolExecutionMode
     );
   } catch (error: unknown) {
-    loopState.throwIfExecutionStopped?.();
-    await host.failTrackedRunWithoutBranchAdvance(
-      handle,
-      runId,
-      headState.branchHeadHash
-    );
-    return {
-      resolution: {
-        error: normalizeError(error),
-        fatality: "hard",
-        type: "fail",
+    return await failToolBatch(
+      host,
+      {
+        handle,
+        headState,
+        iterationCount: pausedIteration.iterationCount,
+        loopState,
+        runId,
       },
-    };
+      error
+    );
   }
   const resumedMessages = toolBatch.results.map((result) => ({
     parts: [result],
@@ -472,7 +471,7 @@ export const resumePausedToolExecution = async (
     resolution,
     response: pausedIteration.response,
     runId,
-    throwIfExecutionStopped: loopState.throwIfExecutionStopped,
+    throwIfInvalidated: loopState.throwIfInvalidated,
     toolResults: finalizedProjection.toolResults,
     turnId: handle.turnId,
   });

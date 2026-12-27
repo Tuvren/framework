@@ -273,7 +273,16 @@ export const handleExecutionFailure = async (
     type: "fail",
   };
 
-  await failActiveRunIfNeeded(handle);
+  try {
+    await failActiveRunIfNeeded(handle);
+  } catch (closeError: unknown) {
+    host.publishProjectedError(
+      handle,
+      normalizeError(closeError),
+      false,
+      loopState
+    );
+  }
 
   if (finalizationFailure !== undefined) {
     projectFinalizationFailure(host, handle, loopState, finalizationFailure);
@@ -356,7 +365,7 @@ export const completeExecution = async (
   loopState: LoopState,
   enteredIterationLoop: boolean
 ): Promise<void> => {
-  if (enteredIterationLoop && !handle.abortSignal.aborted) {
+  if (enteredIterationLoop) {
     const headState = await host.loadHeadState(handle.request.branchId);
     const afterTurn = await runAfterTurnHooks({
       emit: (event) => {
@@ -367,10 +376,12 @@ export const completeExecution = async (
       manifest: headState.manifest,
       messages: headState.messages,
       runId: host.createId(),
-      throwIfExecutionStopped: loopState.throwIfExecutionStopped,
+      throwIfInvalidated:
+        resolution.type === "fail" && isBoundExceededError(resolution.error)
+          ? undefined
+          : loopState.throwIfInvalidated,
       turnId: handle.turnId,
     });
-    loopState.throwIfExecutionStopped?.();
 
     if (afterTurn.resolution?.type === "fail") {
       host.publishProjectedError(
@@ -380,8 +391,6 @@ export const completeExecution = async (
         loopState
       );
     }
-  } else if (resolution.type !== "fail") {
-    loopState.throwIfExecutionStopped?.();
   }
 
   try {

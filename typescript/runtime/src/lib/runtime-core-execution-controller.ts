@@ -27,6 +27,7 @@ import type { RunnerExecutionContext } from "@tuvren/core/runner";
 import type { ApprovalResponse } from "@tuvren/core/tools";
 
 import type { PayloadCodecBinding } from "./payload-codec-seam.js";
+import { isBoundExceededError } from "./runtime-core-bounds.js";
 import type { ResolvedExecutionBounds } from "./runtime-core-bounds.js";
 import {
   executeRuntimeIterationPhaseFacade,
@@ -84,6 +85,7 @@ import type { LoopOutcome } from "./runtime-core-recovery.js";
 import {
   completeRuntimeCoreRecoveredTerminalExecution,
   createRuntimeCoreTrackedRun,
+  failRuntimeCoreActiveRunIfNeeded,
   failRuntimeCoreTrackedRunWithoutBranchAdvance,
   reconcileRuntimeCoreCheckpointedPauseResolution,
   recoverRuntimeCoreExpiredExecutionBranchIfNeeded,
@@ -382,8 +384,27 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
               ),
             request
           ),
-        runExecutionLoop: async (...args) =>
-          await this.runExecutionLoop(...args),
+        runExecutionLoop: async (activeHandle, schemaId, loopState) => {
+          try {
+            return await this.runExecutionLoop(
+              activeHandle,
+              schemaId,
+              loopState
+            );
+          } catch (error: unknown) {
+            if (
+              error !== activeHandle.abortSignal.reason ||
+              !isBoundExceededError(error)
+            ) {
+              throw error;
+            }
+            await failRuntimeCoreActiveRunIfNeeded(
+              this.hosts.status,
+              activeHandle
+            );
+            return { resolution: { error, fatality: "hard", type: "fail" } };
+          }
+        },
         stopRunLeaseLoop: (activeHandle) => {
           stopRuntimeCoreRunLeaseLoop(this.hosts.liveness, activeHandle);
         },
@@ -535,7 +556,7 @@ class DefaultRuntimeCoreExecutionController implements RuntimeCoreExecutionContr
           ),
         executeRunner: async (...args) => {
           const startMs = this.now();
-          loopState.throwIfExecutionStopped?.();
+          loopState.throwIfInvalidated?.();
 
           try {
             const result = await executeRuntimeCoreRunnerCall(...args);

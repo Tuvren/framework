@@ -434,6 +434,7 @@ describe("framework execution bounds (KRT-BD006)", () => {
     // timer fire while the runner is awaiting its cooperative cancellation
     // signal (standing in for in-flight model/tool work).
     let lateCompletion = false;
+    let cleanups = 0;
     const hangingRunner = {
       async execute(context) {
         await waitForAbort(context.signal);
@@ -457,12 +458,23 @@ describe("framework execution bounds (KRT-BD006)", () => {
     const thread = await runtime.createThread({});
     const handle = runtime.executeTurn({
       branchId: thread.branchId,
-      config: { name: AGENT },
+      config: {
+        extensions: [
+          {
+            name: "observer",
+            afterTurn() {
+              cleanups += 1;
+            },
+          },
+        ],
+        name: AGENT,
+      },
       signal: textSignal("run"),
       threadId: thread.threadId,
     });
     const result = await handle.awaitResult();
 
+    expect(cleanups).toBe(1);
     const details = expectBoundsFailure(result, "maxWallClockMs");
     expect(details.limit).toBe(25);
     // The in-flight work did complete late, but its terminal resolution was
@@ -600,13 +612,14 @@ describe("framework execution bounds (KRT-BD006)", () => {
     "cancelled and expired in aroundTool",
     "cancel after bound abort",
     "expired throwing tool",
+    "expired throwing tool with transient close failure",
     "expired retryable tool",
     "expired afterIteration",
     "in-budget terminal afterIteration",
     "just inside budget",
   ])("approval resume uses the original deadline: %s", async (scenario) => {
     const throwing =
-      scenario === "expired throwing tool" ||
+      scenario.startsWith("expired throwing tool") ||
       scenario === "expired retryable tool";
     const cancelled = scenario.startsWith("cancelled");
     const terminalHook = scenario.endsWith("afterIteration");
@@ -658,7 +671,15 @@ describe("framework execution bounds (KRT-BD006)", () => {
     let pausedRunId: string | undefined;
     const { complete } = harness.kernel.run;
     const startsAtClose: number[] = [];
+    const transient = scenario.endsWith("transient close failure");
+    const resumedCloses: string[] = [];
     harness.kernel.run.complete = async (runId, status, eventHash) => {
+      if (transient && status === "failed" && runId !== pausedRunId) {
+        resumedCloses.push(runId);
+        if (resumedCloses.length === 1) {
+          throw new Error("transient resumed close failure");
+        }
+      }
       const completion = await complete(runId, status, eventHash);
       if (status === "paused") {
         pausedRunId = runId;
@@ -747,6 +768,10 @@ describe("framework execution bounds (KRT-BD006)", () => {
     expect(startsAtClose).toEqual([]);
     const events = await collectEvents(resumedHandle.events());
     expect(startsAtClose).toEqual([1]);
+    if (transient) {
+      expect(resumedCloses).toHaveLength(2);
+      expect(resumedCloses[0]).toBe(resumedCloses[1]);
+    }
     expect(
       capture.events.filter((event) => event.kind === "turn.start")
     ).toHaveLength(2);

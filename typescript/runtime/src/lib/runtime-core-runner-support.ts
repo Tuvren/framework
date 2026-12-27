@@ -233,7 +233,7 @@ export const createToolBatchEnvironment = (
       }
     },
     threadId: handle.request.threadId,
-    throwIfExecutionStopped: loopState.throwIfExecutionStopped,
+    throwIfInvalidated: loopState.throwIfInvalidated,
     toolRegistry: loopState.activeToolRegistry,
     turnId: handle.turnId,
   };

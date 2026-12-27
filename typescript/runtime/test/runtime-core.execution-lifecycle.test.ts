@@ -347,9 +347,9 @@ describe("framework-runtime-core", () => {
     expect(handle.status().phase).toBe("failed");
   });
 
-  test("stages a partial assistant message when the next runner is cancelled after iteration.end", async () => {
+  test("stages a partial assistant message when cancellation follows iteration.end", async () => {
     const harness = createFakeKernelHarness();
-    const secondRunnerStarted = Promise.withResolvers<null>();
+    const checkpoints: string[] = [];
     let executeCount = 0;
     const runner = {
       async execute(context) {
@@ -362,7 +362,6 @@ describe("framework-runtime-core", () => {
           };
         }
 
-        secondRunnerStarted.resolve(null);
         await waitForAbort(context.signal);
         return {
           messages: [assistantText("interrupted")],
@@ -384,7 +383,20 @@ describe("framework-runtime-core", () => {
     const thread = await runtime.createThread({});
     const handle = runtime.executeTurn({
       branchId: thread.branchId,
-      config: { name: "primary" },
+      config: {
+        extensions: [
+          {
+            afterIteration({ iterationCount, resolution }) {
+              checkpoints.push(`${iterationCount}:${resolution.type}`);
+            },
+            afterTurn() {
+              checkpoints.push("cleanup");
+            },
+            name: "cancellation-observer",
+          },
+        ],
+        name: "primary",
+      },
       signal: textSignal("Cancel after the first iteration"),
       threadId: thread.threadId,
     });
@@ -393,7 +405,6 @@ describe("framework-runtime-core", () => {
 
     for await (const event of handle.events()) {
       if (event.type === "iteration.end" && !cancelledAfterIterationEnd) {
-        await secondRunnerStarted.promise;
         cancelledAfterIterationEnd = true;
         handle.cancel();
       }
@@ -411,5 +422,9 @@ describe("framework-runtime-core", () => {
     expect(cancelledAfterIterationEnd).toBe(true);
     expect(cancellationError).toMatchObject({ code: "execution_cancelled" });
     expect(messages).toContainEqual(assistantText("interrupted"));
+    expect(
+      await harness.readBranchRuntimeStatus(thread.branchId)
+    ).toMatchObject({ partial: true, state: "failed" });
+    expect(checkpoints).toEqual(["1:continue_iteration", "2:fail", "cleanup"]);
   });
 });
