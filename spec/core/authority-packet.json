@@ -137,7 +137,7 @@
     },
     {
       "planId": "tuvren.framework.runtime-api.orchestration",
-      "planVersion": "0.3.0",
+      "planVersion": "1.0.0",
       "path": "spec/conformance/engine/plans/runtime-api-orchestration.json"
     },
     {

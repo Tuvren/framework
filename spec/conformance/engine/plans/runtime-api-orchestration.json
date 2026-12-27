@@ -412,8 +412,54 @@
     {
       "assertions": [
         {
-          "equals": true,
-          "field": "$.orchestration.nested.rootReceivesGrandchild",
+          "equals": "completed",
+          "field": "$.orchestration.nested.childPhase",
+          "kind": "resultField"
+        },
+        {
+          "equals": "released",
+          "field": "$.orchestration.nested.root.closedAt",
+          "kind": "resultField"
+        },
+        {
+          "equals": ["text.done", "turn.end"],
+          "kind": "eventSequence"
+        },
+        {
+          "equalsPath": "$.events",
+          "field": "$.orchestration.nested.root.events",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.scenario.grandchildText",
+          "field": "$.orchestration.nested.root.events.0.text",
+          "kind": "resultField"
+        },
+        {
+          "equals": "completed",
+          "field": "$.orchestration.nested.root.events.1.status",
+          "kind": "resultField"
+        },
+        {
+          "equals": "worker-2",
+          "field": "$.orchestration.nested.root.events.0.source.agent",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.result.orchestration.nested.threadId",
+          "field": "$.orchestration.nested.root.events.0.source.threadId",
+          "kind": "resultField",
+          "matches": "^.+$"
+        },
+        {
+          "equalsPath": "$.result.orchestration.nested.workerIds.0",
+          "field": "$.orchestration.nested.root.events.0.source.workerId",
+          "kind": "resultField",
+          "matches": "^.+$"
+        },
+        {
+          "equalsPath": "$.result.orchestration.nested.root.events.0.source",
+          "field": "$.orchestration.nested.root.events.1.source",
           "kind": "resultField"
         }
       ],
@@ -423,13 +469,63 @@
       },
       "operation": "runtime.orchestration.nested-attribution",
       "scenario": "runtime-api-scenarios",
-      "evidence": ["result.orchestration.nested.rootReceivesGrandchild"]
+      "evidence": [
+        "result.orchestration.nested.childPhase",
+        "result.orchestration.nested.root.closedAt",
+        "result.orchestration.nested.root.events"
+      ]
     },
     {
       "assertions": [
         {
-          "equals": true,
-          "field": "$.orchestration.nested.childReceivesGrandchild",
+          "equals": "completed",
+          "field": "$.orchestration.nested.childPhase",
+          "kind": "resultField"
+        },
+        {
+          "equals": "released",
+          "field": "$.orchestration.nested.child.closedAt",
+          "kind": "resultField"
+        },
+        {
+          "equals": ["text.done", "turn.end"],
+          "kind": "eventSequence"
+        },
+        {
+          "equalsPath": "$.events",
+          "field": "$.orchestration.nested.child.events",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.scenario.grandchildText",
+          "field": "$.orchestration.nested.child.events.0.text",
+          "kind": "resultField"
+        },
+        {
+          "equals": "completed",
+          "field": "$.orchestration.nested.child.events.1.status",
+          "kind": "resultField"
+        },
+        {
+          "equals": "worker-2",
+          "field": "$.orchestration.nested.child.events.0.source.agent",
+          "kind": "resultField"
+        },
+        {
+          "equalsPath": "$.result.orchestration.nested.threadId",
+          "field": "$.orchestration.nested.child.events.0.source.threadId",
+          "kind": "resultField",
+          "matches": "^.+$"
+        },
+        {
+          "equalsPath": "$.result.orchestration.nested.workerIds.0",
+          "field": "$.orchestration.nested.child.events.0.source.workerId",
+          "kind": "resultField",
+          "matches": "^.+$"
+        },
+        {
+          "equalsPath": "$.result.orchestration.nested.child.events.0.source",
+          "field": "$.orchestration.nested.child.events.1.source",
           "kind": "resultField"
         }
       ],
@@ -439,7 +535,11 @@
       },
       "operation": "runtime.orchestration.nested-attribution",
       "scenario": "runtime-api-scenarios",
-      "evidence": ["result.orchestration.nested.childReceivesGrandchild"]
+      "evidence": [
+        "result.orchestration.nested.childPhase",
+        "result.orchestration.nested.child.closedAt",
+        "result.orchestration.nested.child.events"
+      ]
     },
     {
       "assertions": [
@@ -570,7 +670,7 @@
   ],
   "packetId": "tuvren.shared.core",
   "planId": "tuvren.framework.runtime-api.orchestration",
-  "planVersion": "0.3.0",
+  "planVersion": "1.0.0",
   "scenarios": {
     "runtime-api-scenarios": "../scenarios/runtime-api-scenarios.json"
   }

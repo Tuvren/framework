@@ -124,7 +124,7 @@ export class OrchestrationNode {
   private activeSubtreeStreams = 0;
   private readonly childForwarders = new Map<
     OrchestrationNode,
-    AsyncIterator<TuvrenStreamEvent>
+    { iterator: AsyncIterator<TuvrenStreamEvent>; done: Promise<void> }
   >();
   private readonly children = new Set<OrchestrationNode>();
   private currentBinding?: ExecutionBinding;
@@ -146,6 +146,7 @@ export class OrchestrationNode {
   private subtreeEventsClaimed = false;
   private subtreeEventsQueue?: AsyncEventQueue<TuvrenStreamEvent>;
   private subtreeSettled = false;
+  private readonly subtreeCompletion = createDeferred<boolean>();
   private readonly workerId?: string;
   private readonly localAgent: string;
   private readonly localHandleStatus: ExecutionStatus;
@@ -619,6 +620,7 @@ export class OrchestrationNode {
 
     this.subtreeSettled = true;
     this.closeSubtreeEventStreams();
+    this.subtreeCompletion.resolve(true);
   }
 
   private async closeSubtreeConsumer(): Promise<void> {
@@ -717,10 +719,14 @@ export class OrchestrationNode {
   private async observeChildSettlement(
     child: OrchestrationNode
   ): Promise<void> {
-    await child.waitUntilSettled();
-    await this.stopChildForwarding(child);
-    this.children.delete(child);
-    this.maybeCloseSubtree();
+    await child.subtreeCompletion.promise;
+    try {
+      // Closed queues can still hold events for the internal forwarder.
+      await this.childForwarders.get(child)?.done;
+    } finally {
+      this.children.delete(child);
+      this.maybeCloseSubtree();
+    }
   }
 
   private startChildForwarding(child: OrchestrationNode): void {
@@ -729,8 +735,9 @@ export class OrchestrationNode {
     }
 
     const iterator = child.subscribeInternalSubtreeEvents();
-    this.childForwarders.set(child, iterator);
-    detachPromise(this.forwardChildEvents(child, iterator));
+    const done = this.forwardChildEvents(child, iterator);
+    this.childForwarders.set(child, { done, iterator });
+    detachPromise(done);
   }
 
   private async forwardChildEvents(
@@ -740,7 +747,7 @@ export class OrchestrationNode {
     try {
       await this.forwardNextChildEvent(iterator);
     } finally {
-      if (this.childForwarders.get(child) === iterator) {
+      if (this.childForwarders.get(child)?.iterator === iterator) {
         this.childForwarders.delete(child);
       }
     }
@@ -833,31 +840,17 @@ export class OrchestrationNode {
   }
 
   private async stopAllChildForwarders(): Promise<void> {
-    const iterators = [...this.childForwarders.values()];
+    const forwarders = [...this.childForwarders.values()];
     this.childForwarders.clear();
     const stopTasks: Promise<IteratorResult<TuvrenStreamEvent>>[] = [];
 
-    for (const iterator of iterators) {
+    for (const { iterator } of forwarders) {
       if (iterator.return !== undefined) {
         stopTasks.push(iterator.return());
       }
     }
 
     await Promise.allSettled(stopTasks);
-  }
-
-  private async stopChildForwarding(child: OrchestrationNode): Promise<void> {
-    const iterator = this.childForwarders.get(child);
-
-    if (iterator === undefined) {
-      return;
-    }
-
-    this.childForwarders.delete(child);
-
-    if (iterator.return !== undefined) {
-      await iterator.return();
-    }
   }
 
   /**
@@ -976,9 +969,5 @@ export class OrchestrationNode {
 
     detachPromise(forwardNext(nextEvent));
     return await completion.promise;
-  }
-
-  private async waitUntilSettled(): Promise<void> {
-    await this.resultState.promise;
   }
 }

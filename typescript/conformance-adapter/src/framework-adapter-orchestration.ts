@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-import { setTimeout as sleep } from "node:timers/promises";
+import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 
 import { TuvrenRuntimeError } from "@tuvren/core";
+import type { TuvrenStreamEvent } from "@tuvren/core/events";
 import type {
   AgentConfig,
   OrchestrationHandle,
@@ -984,41 +985,30 @@ export const createFrameworkAdapterOrchestration = (
       "grandchildText",
       "runtime.orchestration.nested-attribution.grandchildText"
     );
-    const harness = createConformanceKernelHarness();
+    const { observedEventTypes } = scenario;
+    if (!Array.isArray(observedEventTypes)) {
+      throw new TypeError("nested-attribution requires observedEventTypes");
+    }
+    const entered = Promise.withResolvers<string>();
+    const release = Promise.withResolvers<null>();
     const framework = createTuvrenRuntimeCore({
       createId: createConformanceIdFactory(),
       defaultRunnerId: RUNNER_ID,
-      kernel: harness.kernel,
+      kernel: createConformanceKernelHarness().kernel,
       runnerRegistry: createRunnerRegistry([
         createStaticRunner(async (context) => {
-          if (context.config.name === "worker") {
-            await sleep(20);
-            return {
-              messages: [assistantText("Child complete.")],
-              resolution: {
-                reason: "done",
-                type: "end_turn",
-              },
-            };
+          const { name } = context.config;
+          if (name === "worker-2") {
+            entered.resolve(context.threadId);
+            await release.promise;
           }
-
-          if (context.config.name === "worker-2") {
-            return {
-              messages: [assistantText(grandchildText)],
-              resolution: {
-                reason: "done",
-                type: "end_turn",
-              },
-            };
-          }
-
-          await sleep(20);
           return {
-            messages: [assistantText("Root complete.")],
-            resolution: {
-              reason: "done",
-              type: "end_turn",
-            },
+            messages: [
+              assistantText(
+                name === "worker-2" ? grandchildText : `${name} complete.`
+              ),
+            ],
+            resolution: { reason: "done", type: "end_turn" },
           };
         }),
       ]),
@@ -1038,40 +1028,66 @@ export const createFrameworkAdapterOrchestration = (
       signal: textSignal("root"),
       threadId: thread.threadId,
     });
-    const rootEventsPromise = collectValues(handle.allEvents());
-
-    await sleep(0);
-
+    let stage = "held";
+    const observe = async (stream: AsyncIterable<TuvrenStreamEvent>) => {
+      const events: TuvrenStreamEvent[] = [];
+      for await (const event of stream) {
+        if (stage === "released" && observedEventTypes.includes(event.type)) {
+          events.push(event);
+        }
+      }
+      return { closedAt: stage, events };
+    };
+    const rootStream = observe(handle.allEvents());
+    const rootSelf = collectValues(handle.events());
     const childHandle = handle.spawn({
       agent: "worker",
       signal: textSignal("child"),
     });
-    const childEventsPromise = collectValues(childHandle.allEvents());
-
-    await sleep(0);
-
-    const grandchildHandle = await spawnWhenRunning(childHandle, {
+    const childStream = observe(childHandle.allEvents());
+    const childSelf = collectValues(childHandle.events());
+    const grandchildHandle = childHandle.spawn({
       agent: "worker-2",
       signal: textSignal("grandchild"),
     });
-    const grandchildResult = await grandchildHandle.awaitResult();
-    const [rootEvents, childEvents] = await Promise.all([
-      rootEventsPromise,
-      childEventsPromise,
+    const grandchildStream = observe(grandchildHandle.events());
+    const [threadId] = await Promise.all([
+      entered.promise,
+      childSelf,
+      rootSelf,
     ]);
-    const rootGrandchildEvent = findTextEvent(rootEvents, grandchildText);
-    const childGrandchildEvent = findTextEvent(childEvents, grandchildText);
-
+    const childPhase = childHandle.status().phase;
+    await setImmediate();
+    stage = "released";
+    release.resolve(null);
+    const [root, child, grandchild, childResult, grandchildResult] =
+      await Promise.all([
+        rootStream,
+        childStream,
+        grandchildStream,
+        childHandle.awaitResult(),
+        grandchildHandle.awaitResult(),
+      ]);
     const nested = {
-      childGrandchildSource: childGrandchildEvent?.source,
-      childReceivesGrandchild: childGrandchildEvent !== undefined,
+      child,
+      childGrandchildSource: findTextEvent(child.events, grandchildText)
+        ?.source,
+      childPhase,
+      childResults: childResult.childResults,
       grandchildResult,
-      rootGrandchildSource: rootGrandchildEvent?.source,
-      rootReceivesGrandchild: rootGrandchildEvent !== undefined,
+      root,
+      rootGrandchildSource: findTextEvent(root.events, grandchildText)?.source,
+      threadId,
+      workerIds: Object.keys(childResult.childResults),
     };
 
     return {
-      evidence: { orchestration: { nested } },
+      events: grandchild.events,
+      evidence: {
+        orchestration: {
+          nested: { rootGrandchildSource: nested.rootGrandchildSource },
+        },
+      },
       result: { orchestration: { nested } },
     };
   };

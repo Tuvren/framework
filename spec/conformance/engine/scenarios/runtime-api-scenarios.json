@@ -544,6 +544,7 @@
   },
   "orchestration-nested-attribution": {
     "operation": "runtime.orchestration.nested-attribution",
+    "observedEventTypes": ["text.done", "turn.end"],
     "grandchildText": "Grandchild complete."
   },
   "handle-terminal-value-complete": {

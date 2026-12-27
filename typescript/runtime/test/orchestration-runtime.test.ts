@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { setImmediate } from "node:timers/promises";
 
 import type { AgentConfig, TuvrenRuntime } from "@tuvren/core/execution";
 
@@ -23,6 +24,10 @@ import {
   createTuvrenRuntime,
 } from "../src/index.ts";
 import { createFakeKernelHarness } from "./fake-kernel.ts";
+import {
+  observeSubtree,
+  startNestedTurn,
+} from "./orchestration-runtime-nested-helpers.ts";
 import {
   createRunnerRegistry,
   createStaticRunner,
@@ -43,101 +48,94 @@ import {
 } from "./runtime-core-test-helpers.ts";
 
 describe("orchestration-runtime", () => {
-  test("supports recursive child spawning", async () => {
-    const harness = createFakeKernelHarness();
-    const framework = createTuvrenRuntime({
-      defaultRunnerId: "fake",
-      kernel: harness.kernel,
-      runnerRegistry: createRunnerRegistry([
-        createStaticRunner(async (context) => {
-          if (context.config.name === "worker") {
-            await delay(20);
-            return {
-              messages: [assistantText("Child complete.")],
-              resolution: {
-                reason: "done",
-                type: "end_turn",
-              },
-            };
-          }
+  test.each([
+    "middle first",
+    "descendant first",
+    "root leaves",
+    "child leaves",
+  ])(
+    "forwards recursive events through subtree completion: %s",
+    async (schedule) => {
+      const tree = await startNestedTurn();
+      const root = observeSubtree(tree.root.allEvents());
+      const child = observeSubtree(tree.child.allEvents());
+      const threadId = await tree.threadId;
+      await tree.rootSelf;
+      expect(tree.root.status().phase).toBe("completed");
 
-          if (context.config.name === "worker-2") {
-            return {
-              messages: [assistantText("Grandchild complete.")],
-              resolution: {
-                reason: "done",
-                type: "end_turn",
-              },
-            };
-          }
+      if (schedule === "descendant first") {
+        tree.releaseGrandchild();
+        await tree.grandchild.awaitResult();
+        expect(tree.child.status().phase).toBe("running");
+      } else {
+        tree.releaseChild();
+        await tree.childSelf;
+        expect(tree.child.status().phase).toBe("completed");
+        expect(tree.grandchild.status().phase).toBe("running");
+      }
+      await setImmediate();
+      expect(root.closed).toBe(false);
+      expect(child.closed).toBe(false);
 
-          await delay(20);
-          return {
-            messages: [assistantText("Root complete.")],
-            resolution: {
-              reason: "done",
-              type: "end_turn",
-            },
-          };
-        }),
-      ]),
-    });
-    const orchestration = createOrchestrationRuntime({
-      agents: {
-        primary: { name: "primary" },
-        worker: { name: "worker" },
-        "worker-2": { name: "worker-2" },
-      },
-      framework,
-    });
-    const thread = await framework.createThread({});
-    const handle = orchestration.executeTurn({
-      agent: "primary",
-      branchId: thread.branchId,
-      signal: textSignal("Start root"),
-      threadId: thread.threadId,
-    });
-    const allEventsPromise = collectEvents(handle.allEvents());
-
-    await delay(0);
-    const childHandle = handle.spawn({
-      agent: "worker",
-      signal: textSignal("child"),
-    });
-    const childEventsPromise = collectEvents(childHandle.allEvents());
-    await delay(0);
-    const grandchildHandle = childHandle.spawn({
-      agent: "worker-2",
-      signal: textSignal("grandchild"),
-    });
-    const grandchildResult = await grandchildHandle.awaitResult();
-    const [allEvents, childEvents] = await Promise.all([
-      allEventsPromise,
-      childEventsPromise,
-    ]);
-
-    expect(grandchildResult.status).toBe("completed");
-    if (grandchildResult.status !== "completed") {
-      throw new Error("unreachable");
+      const departures = new Map([
+        ["root leaves", root],
+        ["child leaves", child],
+      ]);
+      const departed = departures.get(schedule);
+      if (departed !== undefined) {
+        expect(await departed.leave()).toMatchObject({ done: true });
+        await departed.done;
+        expect(departed.closed).toBe(true);
+      }
+      tree.releaseChild();
+      tree.releaseGrandchild();
+      const result = await tree.grandchild.awaitResult();
+      expect(result).toMatchObject({
+        finalAssistantMessage: assistantText("worker-2 complete."),
+        status: "completed",
+      });
+      const { childResults } = await tree.child.awaitResult();
+      const [workerId] = Object.keys(childResults);
+      expect(workerId).toBeTruthy();
+      expect(Object.values(childResults)).toMatchObject([
+        { status: "completed" },
+      ]);
+      await Promise.all([tree.childSelf, root.done, child.done]);
+      expect(root.workerIds.size).toBe(2);
+      const source = { agent: "worker-2", threadId, workerId };
+      for (const observer of [root, child]) {
+        const events = observer.grandchildEvents(threadId);
+        if (observer === departed) {
+          expect(events).toEqual([]);
+          continue;
+        }
+        expect(events).toHaveLength(2);
+        expect(events).toMatchObject([
+          { source, text: "worker-2 complete.", type: "text.done" },
+          { source, status: "completed", type: "turn.end" },
+        ]);
+      }
     }
-    expect(grandchildResult.finalAssistantMessage).toEqual({
-      parts: [{ text: "Grandchild complete.", type: "text" }],
-      providerMetadata: undefined,
-      role: "assistant",
-    });
-    expect(
-      new Set(
-        allEvents
-          .map((event) => event.source?.workerId)
-          .filter((workerId): workerId is string => workerId !== undefined)
-      ).size
-    ).toBeGreaterThanOrEqual(2);
-    expect(
-      childEvents.some(
-        (event) =>
-          event.type === "text.done" && event.text === "Grandchild complete."
-      )
-    ).toBe(true);
+  );
+
+  test("settles recursive results without draining either ancestor stream", async () => {
+    const tree = await startNestedTurn();
+    const root = tree.root.allEvents()[Symbol.asyncIterator]();
+    const child = tree.child.allEvents()[Symbol.asyncIterator]();
+    await Promise.all([root.next(), child.next(), tree.threadId]);
+    tree.releaseChild();
+    await tree.childSelf;
+    tree.releaseGrandchild();
+    const results = await Promise.all([
+      tree.root.awaitResult(),
+      tree.child.awaitResult(),
+    ]);
+    for (const result of results) {
+      expect(Object.values(result.childResults)).toMatchObject([
+        { status: "completed" },
+      ]);
+    }
+    await Promise.all([root.return?.(), child.return?.()]);
   });
 
   test("resolves awaitResult with status=failed when child execution fails", async () => {
@@ -189,9 +187,13 @@ describe("orchestration-runtime", () => {
       throw new Error("unreachable");
     }
     expect(childResult.error.message).toBe("worker exploded");
-    expect(await settleWithin(childEvents, 1000)).toContainEqual(
-      expect.objectContaining({ type: "turn.end", status: "failed" })
-    );
+    const failedEvents = await settleWithin(childEvents, 1000);
+    expect(
+      Array.isArray(failedEvents) &&
+        failedEvents.some(
+          (event) => event.type === "turn.end" && event.status === "failed"
+        )
+    ).toBe(true);
     expect(
       await settleWithin(collectEvents(childHandle.events()), 100)
     ).toEqual([]);
@@ -201,9 +203,13 @@ describe("orchestration-runtime", () => {
     expect(await settleWithin(childHandle.awaitResult(), 100)).toEqual(
       childResult
     );
-    expect(await settleWithin(subtree, 1000)).toContainEqual(
-      expect.objectContaining({ type: "turn.end", status: "completed" })
-    );
+    const subtreeEvents = await settleWithin(subtree, 1000);
+    expect(
+      Array.isArray(subtreeEvents) &&
+        subtreeEvents.some(
+          (event) => event.type === "turn.end" && event.status === "completed"
+        )
+    ).toBe(true);
   });
 
   test("inherits the caller runnerId and explicit tools when spawning a child", async () => {
