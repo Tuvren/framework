@@ -145,7 +145,7 @@ tickets:
       evidence: "Compare inert counting tools gated by policy and by tool declaration through executeTurn, resolveApproval and shared runtime.tuvren-server.lifecycle observations. With zero slots both yield tool_invocation_rate_limited and a rate_limited tool.audit event without dispatch. With one slot the gated call runs only after approval and a later parallel sibling is rate-limited before the pause. In a separate sequential batch the first unvisited call can use the fresh slot on resume, but the next cannot. With two slots in one window, an idempotent call succeeds after retry, a second logical call succeeds and a third is rate-limited without execution. Before and after first use, hand off between conflicting configurations: counts, results and audit events must follow the initiator, including no limit for an unconfigured initiator. Ordinary denials remain denials and client dispatch consumes no server slot."
     flows: ["flow-invocation-time-binding-policy-attribution", "flow-tool-approval-pause-resume", "flow-runner-handoff-child-orchestration"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-B006
     title: "Make fresh and resumed turn markers agree in memory and over SSE"
     type: Chore
