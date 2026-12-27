@@ -41,7 +41,7 @@ tickets:
       evidence: "Advance the injected clock past the executeTurn deadline while paused. After resolveApproval, require zero invocations, no result for the call in readBranchMessages, a failed awaitResult with execution_bound_exceeded for maxWallClockMs and the matching fatal error before turn.end in events. Verify the paused run closes before resumed startup and a new turn completes on that branch. Just inside the original budget the same approval executes once and commits its result. Advance the clock inside a fresh beforeTurn hook: expiry prevents runner entry and yields the same failure even for a terminal resolution, whereas an in-budget terminal hook completes normally without runner entry. Confirm the host-visible failure and branch reuse through createTuvren as well as the runtime clock exercise."
     flows: ["flow-bounded-execution-runaway-turn", "flow-tool-approval-pause-resume"]
     certainty: assumed
-    status: in_progress
+    status: done
   - id: KRT-B002
     title: "Prove client dispatch precedes lease loss and late success cannot commit"
     type: Chore
@@ -69,7 +69,7 @@ tickets:
       evidence: "Stall setup beyond the former renewal threshold in both the package exercise and runtime.client-result-as-proposal. Observe one endpoint dispatch entry, renewal rejection while the reply is held, run-lease cancellation, then a late success with the original call ID and client lease token. After the late return, readBranchMessages must show no committed client success; a mismatched token cannot prove run_authority_lost. The shared plan rejects missing or reversed observations even if dispatch count and final absence match. The equivalent dispatch under valid run authority commits once, and missing dispatch entry fails the exercise within a bound rather than hanging."
     flows: ["flow-tuvren-client-capability-lease-dispatch", "flow-preemption-idempotent-side-effect", "flow-authority-packet-driven-conformance"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DL#follow-up:4a269a0b5447"
   - id: KRT-B003
@@ -167,7 +167,7 @@ tickets:
       evidence: "Split execution handle events into live, toSseFrames and AG-UI consumers. Object.hasOwn must report no resumedFrom on either the fresh live turn.start or its decoded SSE object; an own undefined value fails even though JSON drops it. Capture the durable pause checkpoint before resolveApproval. The replacement handle's live and decoded starts must both own resumedFrom equal to that checkpoint, not merely a well-formed hash. Preserve the turn ID and emit turn.start before approval.resolved. Retain the AG-UI approval, pause, resolution and completion observations."
     flows: ["flow-react-runner-turn-execution", "flow-tool-approval-pause-resume", "flow-reference-host-proves-sdk"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-B007
     title: "Terminate late first claims on completed orchestration self streams"
     type: Chore
@@ -217,7 +217,7 @@ tickets:
       evidence: "Through createOrchestrationRuntime and spawn, subscribe to both ancestors' allEvents() streams and hold the grandchild until the middle worker's own events() ends with completed status. Neither ancestor stream may close early. After release, both must receive the grandchild's text and turn.end exactly once with its agent, worker and thread identity, then close. The shared nested-attribution plan must detect a missing late event even if awaitResult() still reports the correct child results. Compare descendant-first completion and repeat with one consumer exiting early: its subscription closes, the remaining observer receives the late events and settlement needs no further reads from the departed consumer."
     flows: ["flow-runner-handoff-child-orchestration"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-B009
     title: "Avoid rereading active message bodies for turn finalization metadata"
     type: Chore
