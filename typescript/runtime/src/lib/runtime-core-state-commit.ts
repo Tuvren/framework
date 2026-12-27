@@ -20,6 +20,7 @@ import type { TuvrenMessage } from "@tuvren/core/messages";
 
 import { updateContextManifest } from "./context-manifest.js";
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
+import { resolvePendingInputMetadata } from "./runtime-core-expired-recovery.js";
 import { loadTurnContent } from "./runtime-core-finalization.js";
 import type { InterruptedToolBatchDescriptor } from "./runtime-core-interrupted-metadata.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
@@ -144,12 +145,20 @@ export const incorporateInput = async (
   schemaId: string,
   loopState: LoopState
 ): Promise<void> => {
-  const runId = host.createId();
-  const pending = loopState.pendingInputMetadata;
+  const recovery = loopState.pendingInputMetadata;
   const headState =
-    pending !== undefined && loopState.loadIterationHead !== undefined
+    recovery !== undefined && loopState.loadIterationHead !== undefined
       ? await loopState.loadIterationHead(handle)
       : await loadTurnContent(host, handle, loopState);
+  const pending =
+    recovery === undefined
+      ? undefined
+      : await resolvePendingInputMetadata(headState, handle.turnId, recovery);
+  if (recovery !== undefined && pending === undefined) {
+    loopState.pendingInputMetadata = undefined;
+    return;
+  }
+  const runId = host.createId();
   const needsManifest = pending?.needsManifest ?? true;
   const userMessage: TuvrenMessage = pending?.message ?? {
     ...(handle.request.signal.admissionKey === undefined

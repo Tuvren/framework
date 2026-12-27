@@ -17,8 +17,15 @@
 import { expect, test } from "bun:test";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
+import { assertKernelRecord } from "@tuvren/core";
+import type { KernelRecord } from "@tuvren/core";
 import type { AgentConfig, ContextManifest } from "@tuvren/core/execution";
 import type { TuvrenMessage } from "@tuvren/core/messages";
+import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
+import type {
+  RuntimeKernel,
+  RuntimeKernelRunLiveness,
+} from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import {
@@ -32,9 +39,64 @@ import {
   collectEvents,
   extractTurnId,
   fromSynchronousVariadicAwaited,
+  readBranchCheckpointEventTypes,
   textSignal,
   toKrakenMessages,
 } from "./runtime-core-test-helpers.ts";
+
+const completeInputAfterPreemption = async (
+  kernel: RuntimeKernel & RuntimeKernelRunLiveness,
+  time: number,
+  readMessages: () => Promise<TuvrenMessage[]>
+) => {
+  const [run] = await kernel.runLiveness.listExpired(time);
+  if (run === undefined) {
+    throw new Error("missing expired input run");
+  }
+  const { branchId, turnId, schemaId, stepSequence } = run;
+  const { preemptExpired } = kernel.runLiveness;
+  kernel.runLiveness.preemptExpired = async (...args) => {
+    const takeover = await preemptExpired(...args);
+    const manifest = createContextManifest(await readMessages(), {
+      audit: { seeded: true },
+    });
+    assertKernelRecord(manifest, "completed input manifest");
+    const runId = "complete_input";
+    await kernel.run.create(
+      runId,
+      turnId,
+      branchId,
+      schemaId,
+      takeover.lastTurnNodeHash,
+      stepSequence
+    );
+    await kernel.run.beginStep(runId, "incorporate_input");
+    const stage = async (type: string, record: KernelRecord) =>
+      await kernel.staging.stage(
+        runId,
+        encodeDeterministicKernelRecord(record),
+        type,
+        type,
+        "completed"
+      );
+    await stage("context_manifest", manifest);
+    await stage("turn_lineage", { activeTurnId: turnId });
+    await stage("runtime_status", { activeAgent: "primary", state: "running" });
+    const { turnNodeHash } = await kernel.run.completeStep(
+      runId,
+      "incorporate_input",
+      await kernel.store.put(
+        encodeDeterministicKernelRecord({ turnId, type: "input_received" })
+      )
+    );
+    await kernel.run.complete(runId, "completed");
+    if (turnNodeHash === undefined) {
+      throw new Error("missing completed input checkpoint");
+    }
+    await kernel.turn.updateHead(turnId, turnNodeHash);
+    return takeover;
+  };
+};
 
 const runInput = async (
   nonempty: boolean,
@@ -111,12 +173,13 @@ const runInput = async (
   const release = Promise.withResolvers<null>();
   let interrupted: Promise<string> | undefined;
   if (stageAt !== undefined) {
+    const boundary = stageAt === "repeated" ? "context_manifest" : stageAt;
     const { stage } = kernel.staging;
     kernel.staging.stage = async (...args) => {
       const result = await stage(...args);
       const stageName = args[3] === "message" ? args[2] : args[3];
       if (
-        stageName === (stageAt === "repeated" ? "context_manifest" : stageAt)
+        stageName === (boundary === "completed" ? "input_message" : boundary)
       ) {
         kernel.staging.stage = stage;
         staged.resolve(null);
@@ -132,6 +195,8 @@ const runInput = async (
     if (stageAt === "repeated") {
       await interruptInputTakeover(kernel, time);
       time += 2;
+    } else if (stageAt === "completed") {
+      await completeInputAfterPreemption(kernel, time, readMessages);
     }
   }
   const owner = makeRuntime("replacement");
@@ -156,6 +221,13 @@ const runInput = async (
   const stored = await owner.getTurnState(branch);
   const status = handle.status();
   const inputTrace = [...trace];
+  if (stageAt === "completed") {
+    const checkpoints = await readBranchCheckpointEventTypes(kernel, branchId);
+    expect({
+      inputs: checkpoints.filter((type) => type === "input_received").length,
+      count: stored.manifest?.messageCount,
+    }).toEqual({ inputs: nonempty ? 2 : 1, count: durable.length });
+  }
   if (terminal) {
     const following = owner.executeTurn({
       ...branch,
@@ -181,6 +253,11 @@ const runInput = async (
 };
 
 for (const nonempty of [false, true]) {
+  test(`skips input repair after a newer same-turn checkpoint completes it (nonempty=${nonempty})`, async () => {
+    const control = await runInput(nonempty, false);
+    expect(await runInput(nonempty, false, "completed")).toEqual(control);
+  });
+
   for (const terminal of [false, true]) {
     test.each([
       "input_message",

@@ -27,7 +27,11 @@ import type {
 
 import type { PayloadCodecBinding } from "./payload-codec-seam.js";
 import { readMessage } from "./runtime-core-head-state.js";
-import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import type {
+  HeadState,
+  LoopState,
+  RuntimeCoreLoopHost,
+} from "./runtime-core-loop.js";
 import {
   createInterruptedIterationUnreadableError,
   deriveInterruptedIterationRecoveryPlan,
@@ -47,7 +51,7 @@ import { isRecord } from "./runtime-core-shared.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
 export interface PositionedRecovery extends ExpiredExecutionRecovery {
-  pendingInputMetadata?: LoopState["pendingInputMetadata"];
+  pendingInputMetadata?: PendingInputMetadata;
   recoveredHeadHash?: HashString;
 }
 
@@ -55,6 +59,11 @@ interface RecoveredInput {
   hash: HashString;
   message: TuvrenMessage;
 }
+
+type PendingInputMetadata = NonNullable<LoopState["pendingInputMetadata"]> & {
+  checkpointHash?: HashString;
+  hash?: HashString;
+};
 
 /**
  * Options enabling expired-run recovery for a runtime instance.
@@ -192,12 +201,12 @@ const readRecoveredTurnInitialInputMessage = async (
   return initialInputMessage;
 };
 
-const recoverInputStep = (
+const recoverInputStep = async (
   signal: InputSignal,
   head: HeadState,
   turnId: string,
   initialInput?: RecoveredInput
-): PositionedRecovery => {
+): Promise<PositionedRecovery> => {
   const state = classifyRecoveredTurnSignalState(
     signal,
     head.messages,
@@ -208,7 +217,7 @@ const recoverInputStep = (
   }
   const pending =
     state === "match"
-      ? pendingInputMetadata(head, turnId, initialInput)
+      ? await resolvePendingInputMetadata(head, turnId, initialInput)
       : undefined;
   return {
     ...(pending === undefined ? {} : { pendingInputMetadata: pending }),
@@ -221,13 +230,24 @@ const recoverInputStep = (
   };
 };
 
-const pendingInputMetadata = (
-  head: HeadState,
+export const resolvePendingInputMetadata = async (
+  current: Awaited<ReturnType<RuntimeCoreLoopHost["loadHeadState"]>>,
   turnId: string,
-  initialInput?: RecoveredInput
-): LoopState["pendingInputMetadata"] => {
+  input?: RecoveredInput | PendingInputMetadata
+): Promise<PendingInputMetadata | undefined> => {
+  if (current.turnLineage?.activeTurnId === turnId) {
+    return undefined;
+  }
+  if (
+    input !== undefined &&
+    "checkpointHash" in input &&
+    input.checkpointHash === current.branchHeadHash
+  ) {
+    return input;
+  }
+  const head = "hydrate" in current ? await current.hydrate() : current;
   const inputHash =
-    initialInput?.hash ??
+    input?.hash ??
     head.turnNode.consumedStagedResults.find(
       (result) =>
         result.objectType === "message" && result.taskId === "input_message"
@@ -238,12 +258,16 @@ const pendingInputMetadata = (
     inputHash === undefined ||
     inputHash !== head.messageHashes.at(-1) ||
     message?.role !== "user" ||
-    head.turnLineage?.activeTurnId === turnId ||
     (missing !== 0 && missing !== 1)
   ) {
     return undefined;
   }
-  return { message, needsManifest: missing === 1 };
+  return {
+    checkpointHash: head.branchHeadHash,
+    hash: inputHash,
+    message,
+    needsManifest: missing === 1,
+  };
 };
 
 /**
@@ -463,7 +487,7 @@ export const recoverExpiredExecutionBranchIfNeeded = async (
         );
 
   if (recoveredMode === "reuse_turn") {
-    return recoverInputStep(
+    return await recoverInputStep(
       signal,
       recoveredHeadState,
       expiredRun.turnId,
