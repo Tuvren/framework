@@ -33,6 +33,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Schema } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 
+import telemetryRegistry from "../../spec/telemetry/artifacts/otel-attributes.json" with { type: "json" };
 import {
   CERTIFICATION_MANIFEST_PATH,
   parseCertificationManifest,
@@ -55,6 +56,7 @@ import { runCommand, type RunCommandResult } from "./lib/command-runner.js";
 import {
   checkStoredVerdicts,
   type ExpectedCheck,
+  isPublishableHarnessCheck,
 } from "./lib/compatibility-evidence.js";
 import {
   assertConformanceEvidence,
@@ -966,6 +968,7 @@ export const readLiveConformanceTopology = async (
   }
 
   return {
+    adapterId: manifest.adapterId,
     applicableCheckIds: [...checks.keys()],
     capabilities,
     checks,
@@ -1850,18 +1853,63 @@ const readConformanceEvidence = (
   }
 };
 
+const REPLAY_CHECK_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,255}$/u;
+
+const compactHarnessCapture = (
+  evidence: ConformanceEvidence,
+  command: readonly string[],
+  live: LiveConformanceRunner
+): ConformanceEvidence | undefined => {
+  if (
+    evidence.adapterId !== live.adapterId ||
+    evidence.boundary !== live.suite.boundary ||
+    evidence.suiteId !== live.suite.suiteId ||
+    evidence.suiteVersion !== live.suite.suiteVersion ||
+    !hasSameStringSet(evidence.capabilities ?? [], live.capabilities) ||
+    !hasSameStringSet(
+      evidence.nonApplicableCheckIds ?? [],
+      live.nonApplicableCheckIds
+    ) ||
+    !hasSameStringSet(
+      evidence.checkResults.map((check) => check.checkId),
+      live.applicableCheckIds
+    )
+  ) {
+    return undefined;
+  }
+  const replayFor = (checkId: string) =>
+    REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
+      ? [...command, "--check", checkId].join(" ")
+      : command.join(" ");
+  let checkResults: ConformanceCheckResult[];
+  try {
+    checkResults = evidence.checkResults.map((check) =>
+      toCheckedInCheckResult(check, replayFor)
+    );
+  } catch {
+    return undefined;
+  }
+  return checkResults.every((check) =>
+    isPublishableHarnessCheck(check, live.checks.get(check.checkId))
+  )
+    ? { ...evidence, checkResults }
+    : undefined;
+};
+
 const captureConformanceEvidence = async (
   runner: ConformanceRunner,
   command: readonly string[],
   result: RunCommandResult,
-  suiteManifest: ConformanceSuiteManifest | undefined
+  suiteManifest: ConformanceSuiteManifest | undefined,
+  live: LiveConformanceRunner
 ): Promise<ConformanceEvidence> => {
   const { stdout, stderr } = result;
-  const evidence =
+  const parsed =
     readConformanceEvidence(stdout) ??
     readConformanceEvidence(stderr) ??
     readConformanceEvidence(`${stdout}\n${stderr}`) ??
     readConformanceEvidence(`${stderr}\n${stdout}`);
+  const evidence = parsed && compactHarnessCapture(parsed, command, live);
   if (
     evidence !== undefined &&
     evidence.summary.totalChecks > 0 &&
@@ -1941,8 +1989,6 @@ const sanitizeEvidenceCommand = (command: readonly string[]): string[] =>
       : part
   );
 
-const REPLAY_CHECK_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,255}$/u;
-
 const runConformanceTarget = async (
   evidenceWriteDirectory: string,
   runner: ConformanceRunner,
@@ -1980,6 +2026,7 @@ const runConformanceTarget = async (
       "--skipNxCache",
     ]),
   ];
+  const live = await readLiveConformanceRunner(runner);
   const commandResult = await runCommand(command, {
     captureOutput: true,
     cwd: REPO_ROOT,
@@ -1997,7 +2044,8 @@ const runConformanceTarget = async (
     runner,
     command,
     commandResult,
-    suiteManifest
+    suiteManifest,
+    live
   );
   const { status } = evidencePayload;
   const reportStatus = classifyConformanceReportStatus(
@@ -2006,17 +2054,11 @@ const runConformanceTarget = async (
     status,
     expectedCapabilities
   );
-  const replayFor = (checkId: string) =>
-    REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
-      ? [...command, "--check", checkId].join(" ")
-      : command.join(" ");
   const evidence: CompatibilityConformanceEvidence = {
     adapterId: evidencePayload.adapterId,
     boundary: evidencePayload.boundary,
     capabilities: evidencePayload.capabilities,
-    checkResults: evidencePayload.checkResults.map((check) =>
-      toCheckedInCheckResult(check, replayFor)
-    ),
+    checkResults: evidencePayload.checkResults,
     command: sanitizeEvidenceCommand(command),
     exitCode: commandResult.code,
     implementationId: runner.implementationId,
@@ -2296,112 +2338,45 @@ const readInteropScenarioReport = (
   return undefined;
 };
 
-const readInteropTelemetryScenarioReport = (
-  report: unknown,
-  expectedScenarioSet: Set<string>,
-  seenScenarios: Set<string>,
-  currentSchemaUrl: string | undefined
-):
-  | {
-      observedKeys: string[];
-      scenario: InteropTelemetrySummary["scenarios"][number];
-      schemaUrl: string;
-    }
-  | undefined => {
-  if (
-    !isRecord(report) ||
-    typeof report.scenario !== "string" ||
-    !expectedScenarioSet.has(report.scenario) ||
-    seenScenarios.has(report.scenario)
-  ) {
-    return undefined;
-  }
-
-  const { telemetry } = report;
-
-  if (
-    !isRecord(telemetry) ||
-    typeof telemetry.schemaUrl !== "string" ||
-    !Array.isArray(telemetry.observedKeys) ||
-    !isRecord(telemetry.attributes)
-  ) {
-    return undefined;
-  }
-
-  if (
-    currentSchemaUrl !== undefined &&
-    currentSchemaUrl !== telemetry.schemaUrl
-  ) {
-    // Mixed schema URLs would make the checked-in evidence internally
-    // inconsistent, so reject the whole summary instead of weakening it.
-    return undefined;
-  }
-
-  const observedKeys = telemetry.observedKeys.filter(
-    (value): value is string => typeof value === "string"
-  );
-  const scenario = {
-    // Interop telemetry values include run ids, branch ids, and checkpoint
-    // hashes that are intentionally different on every smoke execution. The
-    // checked-in compatibility evidence keeps only the stable key coverage and
-    // schema identity so reruns stay reviewable instead of churning on known
-    // per-run entropy.
-    observedKeys,
-    scenario: report.scenario,
-  };
-
-  seenScenarios.add(report.scenario);
-  return {
-    observedKeys,
-    scenario,
-    schemaUrl: telemetry.schemaUrl,
-  };
-};
+const telemetryKeys = new Set(
+  telemetryRegistry.attributes.map(({ key }) => key)
+);
 
 const readInteropTelemetrySummary = (
-  parsed: InteropScenarioReport
+  parsed: InteropScenarioReport,
+  manifest: ConformanceSuiteManifest
 ): InteropTelemetrySummary | undefined => {
-  const expectedScenarios = parsed.scenarios;
-
-  const expectedScenarioSet = new Set(expectedScenarios);
-  const seenScenarios = new Set<string>();
-  const scenarios: InteropTelemetrySummary["scenarios"] = [];
-  const observedKeys = new Set<string>();
-  let schemaUrl: string | undefined;
-
-  for (const report of parsed.reports) {
-    const scenarioReport = readInteropTelemetryScenarioReport(
-      report,
-      expectedScenarioSet,
-      seenScenarios,
-      schemaUrl
-    );
-
-    if (scenarioReport === undefined) {
-      return undefined;
-    }
-
-    ({ schemaUrl } = scenarioReport);
-
-    for (const key of scenarioReport.observedKeys) {
-      observedKeys.add(key);
-    }
-
-    scenarios.push(scenarioReport.scenario);
-  }
-
-  if (
-    schemaUrl === undefined ||
-    scenarios.length !== expectedScenarios.length ||
-    seenScenarios.size !== expectedScenarios.length
-  ) {
+  const expected = manifest.scenarios?.map(({ id }) => id) ?? [];
+  if (!(
+    hasSameStringSet(parsed.scenarios, expected) &&
+    hasSameStringSet(
+      parsed.reports.map(({ scenario }) => scenario),
+      expected
+    )
+  )) {
     return undefined;
   }
-
+  const scenarios: InteropTelemetrySummary["scenarios"] = [];
+  const observedKeys = new Set<string>();
+  for (const { scenario, telemetry } of parsed.reports) {
+    const keys = telemetry.observedKeys;
+    if (
+      telemetry.schemaUrl !== telemetryRegistry.schemaUrl ||
+      keys.length > telemetryKeys.size ||
+      new Set(keys).size !== keys.length ||
+      !keys.every((key) => telemetryKeys.has(key))
+    ) {
+      return undefined;
+    }
+    for (const key of keys) {
+      observedKeys.add(key);
+    }
+    scenarios.push({ observedKeys: keys, scenario });
+  }
   return {
     observedKeys: [...observedKeys].toSorted(),
     scenarios,
-    schemaUrl,
+    schemaUrl: telemetryRegistry.schemaUrl,
   };
 };
 
@@ -2472,7 +2447,7 @@ const readInteropEvidence = (
   if (report === undefined) {
     return undefined;
   }
-  const telemetry = readInteropTelemetrySummary(report);
+  const telemetry = readInteropTelemetrySummary(report, suiteManifest);
   const checkResults = createInteropCheckResults(suiteManifest, pairId, report);
   if (
     telemetry === undefined ||
@@ -2858,6 +2833,7 @@ interface RunnerResults {
 }
 
 interface LiveConformanceRunner {
+  adapterId: string;
   checks: ReadonlyMap<string, ExpectedCheck>;
   applicableCheckIds: readonly string[];
   capabilities: readonly string[];
