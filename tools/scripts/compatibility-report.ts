@@ -47,7 +47,7 @@ import {
   readAdapterManifest as readValidatedAdapterManifest,
   readPlans,
 } from "../conformance/harness/run-plans.js";
-import { runCommand } from "./lib/command-runner.js";
+import { runCommand, type RunCommandResult } from "./lib/command-runner.js";
 import {
   checkStoredVerdicts,
   type ExpectedCheck,
@@ -57,7 +57,6 @@ import {
   createAssertionResult,
   createCheckResult,
   createConformanceEvidenceSummary,
-  deriveConformanceRunStatus,
   toCheckedInCheckResult,
 } from "./lib/conformance-contract.js";
 import type {
@@ -67,6 +66,7 @@ import type {
   ConformanceSuiteManifest,
 } from "./lib/conformance-contract.js";
 import { readConformanceSuiteManifest } from "./lib/conformance-suite-manifest.js";
+import { createVerificationLogs } from "./lib/verification-logs.js";
 
 interface CompatibilityMatrix {
   certificates: CompatibilityCertificate[];
@@ -140,8 +140,6 @@ interface CompatibilityConformanceEvidence {
   reportLabel: string;
   reportStatus: CompatibilityReportStatus;
   status: CompatibilityResultStatus;
-  stderr?: string;
-  stdout?: string;
   suiteId: string;
   suiteVersion: string;
   summary: CompatibilityCheckSummary;
@@ -1670,27 +1668,56 @@ const computeExpectedCapabilitiesFromTopology = async (
   return capabilities;
 };
 
-const createFallbackCheckResults = (
-  suiteManifest: ConformanceSuiteManifest,
-  applicabilityKey: "implementations" | "interopPairs",
-  applicabilityId: string,
-  message: string
-): ConformanceCheckResult[] =>
-  suiteManifest.checks
-    .filter(
-      (check) => check[applicabilityKey]?.includes(applicabilityId) === true
-    )
-    .map((check) =>
-      createCheckResult(
-        check.checkId,
-        check.assertions.map((assertionId) =>
-          createAssertionResult(assertionId, false, message)
-        ),
-        {
-          expectedEvidence: check.expectedEvidence,
-        }
-      )
+const recordCaptureFailure = async (
+  runner: ConformanceRunner | InteropRunner,
+  command: readonly string[],
+  result: RunCommandResult,
+  suiteManifest: ConformanceSuiteManifest | undefined
+): Promise<CompatibilitySuite & { checkResults: ConformanceCheckResult[] }> => {
+  const failure = {
+    classification: "verification" as const,
+    replay: command.join(" "),
+  };
+  const message = `runner exited ${result.code} without usable compatibility evidence`;
+  const diagnostic = `${runner.project}: ${failure.classification} failure: ${message}; replay: ${failure.replay}`;
+  const logs = await createVerificationLogs(
+    path.resolve(REPO_ROOT, process.env.VERIFY_LOG_DIR ?? ".cache/verification")
+  );
+  try {
+    const file = await logs.create(
+      `${diagnostic}\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`
     );
+    console.error(`${diagnostic}; log: ${file}`);
+  } finally {
+    await logs.finish(false);
+  }
+
+  if (suiteManifest === undefined) {
+    throw new Error(
+      `${runner.project}: cannot report a capture failure without a suite manifest`
+    );
+  }
+  const checks = suiteManifest.checks.filter((check) =>
+    "pairId" in runner
+      ? check.interopPairs?.includes(runner.pairId)
+      : check.implementations?.includes(runner.implementationId)
+  );
+  if (checks.length === 0) {
+    throw new Error(
+      `${runner.project}: cannot report a capture failure without applicable suite checks`
+    );
+  }
+  const checkResults = checks.map((check) => ({
+    ...createCheckResult(
+      check.checkId,
+      check.assertions.map((id) => createAssertionResult(id, false, message)),
+      { expectedEvidence: check.expectedEvidence }
+    ),
+    failure,
+  }));
+  const { boundary, suiteId, suiteVersion } = suiteManifest;
+  return { boundary, checkResults, suiteId, suiteVersion };
+};
 
 const extractTrailingJsonObject = (stdout: string): string => {
   const prefixedJsonLines = stdout
@@ -1771,40 +1798,43 @@ const readConformanceEvidence = (
   }
 };
 
-const createFallbackEvidence = (
-  suiteManifest: ConformanceSuiteManifest,
-  implementationId: string,
-  language: string,
-  checkResults: readonly ConformanceCheckResult[]
-): ConformanceEvidence => {
-  const summary = createConformanceEvidenceSummary(checkResults);
-
-  return {
-    boundary: suiteManifest.boundary,
-    checkResults: [...checkResults],
-    implementationId,
-    language,
-    status: deriveConformanceRunStatus({
-      applicableChecks: checkResults.length,
-      failedChecks: summary.failedChecks,
-      unsupportedChecks: summary.unsupportedChecks,
-      nonApplicableChecks: 0,
-    }),
-    suiteId: suiteManifest.suiteId,
-    suiteVersion: suiteManifest.suiteVersion,
-    summary,
-  };
-};
-
-const computeCompatibilityResultStatus = (
-  commandExitCode: number,
-  evidence: ConformanceEvidence
-): CompatibilityResultStatus => {
-  if (commandExitCode !== 0) {
-    return "fail";
+const captureConformanceEvidence = async (
+  runner: ConformanceRunner,
+  command: readonly string[],
+  result: RunCommandResult,
+  suiteManifest: ConformanceSuiteManifest | undefined
+): Promise<ConformanceEvidence> => {
+  const { stdout, stderr } = result;
+  const evidence =
+    readConformanceEvidence(stdout) ??
+    readConformanceEvidence(stderr) ??
+    readConformanceEvidence(`${stdout}\n${stderr}`) ??
+    readConformanceEvidence(`${stderr}\n${stdout}`);
+  if (
+    evidence !== undefined &&
+    evidence.summary.totalChecks > 0 &&
+    (result.code === 0 || evidence.status === "fail")
+  ) {
+    return evidence;
   }
 
-  return evidence.status;
+  const fallback = await recordCaptureFailure(
+    runner,
+    command,
+    result,
+    suiteManifest
+  );
+  return {
+    ...fallback,
+    implementationId: runner.implementationId,
+    language: runner.language,
+    status: "fail",
+    summary: {
+      ...createConformanceEvidenceSummary(fallback.checkResults),
+      applicableChecks: fallback.checkResults.length,
+      nonApplicableChecks: 0,
+    },
+  };
 };
 
 export const classifyConformanceReportStatus = (
@@ -1907,41 +1937,13 @@ const runConformanceTarget = async (
     REPO_ROOT,
     path.resolve(EVIDENCE_DIRECTORY, evidenceFileName)
   );
-  const fallbackCheckResults =
-    suiteManifest === undefined
-      ? []
-      : createFallbackCheckResults(
-          suiteManifest,
-          "implementations",
-          runner.implementationId,
-          "runner exited without structured conformance evidence"
-        );
-  const parsedEvidence =
-    readConformanceEvidence(commandResult.stdout) ??
-    readConformanceEvidence(commandResult.stderr) ??
-    readConformanceEvidence(
-      `${commandResult.stdout}\n${commandResult.stderr}`.trim()
-    ) ??
-    readConformanceEvidence(
-      `${commandResult.stderr}\n${commandResult.stdout}`.trim()
-    );
-  const evidencePayload =
-    parsedEvidence ??
-    createFallbackEvidence(
-      suiteManifest ?? {
-        boundary: "unknown",
-        checks: [],
-        suiteId: runner.project,
-        suiteVersion: "0.0.0",
-      },
-      runner.implementationId,
-      runner.language,
-      fallbackCheckResults
-    );
-  const status: CompatibilityResultStatus = computeCompatibilityResultStatus(
-    commandResult.code,
-    evidencePayload
+  const evidencePayload = await captureConformanceEvidence(
+    runner,
+    command,
+    commandResult,
+    suiteManifest
   );
+  const { status } = evidencePayload;
   const reportStatus = classifyConformanceReportStatus(
     runner,
     evidencePayload,
@@ -1965,11 +1967,6 @@ const runConformanceTarget = async (
     suiteVersion: evidencePayload.suiteVersion,
     summary: evidencePayload.summary,
   };
-
-  if (status === "fail" && parsedEvidence === undefined) {
-    evidence.stderr = commandResult.stderr;
-    evidence.stdout = commandResult.stdout;
-  }
 
   await writeFile(evidenceFilePath, formatEvidenceJson(evidence));
 
@@ -2150,8 +2147,13 @@ const extractJsonObjectCandidates = (stdout: string): string[] => {
   return candidates;
 };
 
-const readExpectedInteropScenarios = (value: unknown[]): string[] =>
-  value.filter((entry): entry is string => typeof entry === "string");
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const isInteropChecks = (value: unknown): value is Record<string, boolean> =>
+  isRecord(value) &&
+  !Array.isArray(value) &&
+  Object.values(value).every((item) => typeof item === "boolean");
 
 const readInteropScenarioEntry = (
   value: unknown
@@ -2159,29 +2161,21 @@ const readInteropScenarioEntry = (
   if (
     !isRecord(value) ||
     typeof value.scenario !== "string" ||
-    !isRecord(value.checks) ||
+    !isInteropChecks(value.checks) ||
     !isRecord(value.telemetry) ||
-    !Array.isArray(value.telemetry.observedKeys) ||
+    !isStringArray(value.telemetry.observedKeys) ||
     !isInteropTelemetryAttributes(value.telemetry.attributes) ||
     typeof value.telemetry.schemaUrl !== "string"
   ) {
     return undefined;
   }
 
-  const checks = Object.fromEntries(
-    Object.entries(value.checks).filter(
-      (entry): entry is [string, boolean] => typeof entry[1] === "boolean"
-    )
-  );
-
   return {
-    checks,
+    checks: value.checks,
     scenario: value.scenario,
     telemetry: {
       attributes: value.telemetry.attributes,
-      observedKeys: value.telemetry.observedKeys.filter(
-        (entry): entry is string => typeof entry === "string"
-      ),
+      observedKeys: value.telemetry.observedKeys,
       scenario: value.scenario,
       schemaUrl: value.telemetry.schemaUrl,
     },
@@ -2202,14 +2196,10 @@ const parseInteropScenarioReportCandidate = (
   if (!(
     isRecord(parsed) &&
     Array.isArray(parsed.reports) &&
-    Array.isArray(parsed.scenarios)
+    isStringArray(parsed.scenarios) &&
+    parsed.scenarios.length > 0 &&
+    parsed.scenarios.length === parsed.reports.length
   )) {
-    return undefined;
-  }
-
-  const scenarios = readExpectedInteropScenarios(parsed.scenarios);
-
-  if (scenarios.length === 0) {
     return undefined;
   }
 
@@ -2220,13 +2210,13 @@ const parseInteropScenarioReportCandidate = (
         report !== undefined
     );
 
-  if (reports.length !== scenarios.length) {
+  if (reports.length !== parsed.scenarios.length) {
     return undefined;
   }
 
   return {
     reports,
-    scenarios,
+    scenarios: parsed.scenarios,
   };
 };
 
@@ -2307,22 +2297,9 @@ const readInteropTelemetryScenarioReport = (
 };
 
 const readInteropTelemetrySummary = (
-  stdout: string
+  parsed: InteropScenarioReport
 ): InteropTelemetrySummary | undefined => {
-  // Nx target wrappers may prepend human-readable logs before the final JSON
-  // matrix payload, so the evidence parser intentionally reads the trailing
-  // object instead of assuming stdout is pure JSON from byte zero.
-  const parsed = readInteropScenarioReport(stdout);
-
-  if (parsed === undefined) {
-    return undefined;
-  }
-
-  const expectedScenarios = readExpectedInteropScenarios(parsed.scenarios);
-
-  if (expectedScenarios.length === 0) {
-    return undefined;
-  }
+  const expectedScenarios = parsed.scenarios;
 
   const expectedScenarioSet = new Set(expectedScenarios);
   const seenScenarios = new Set<string>();
@@ -2370,65 +2347,75 @@ const createInteropCheckResults = (
   suiteManifest: ConformanceSuiteManifest,
   pairId: string,
   report: InteropScenarioReport
-): ConformanceCheckResult[] => {
+): ConformanceCheckResult[] | undefined => {
   const reportByScenario = new Map(
     report.reports.map((entry) => [entry.scenario, entry] as const)
   );
 
-  return suiteManifest.checks
-    .filter((check) => check.interopPairs?.includes(pairId) === true)
-    .map((check) => {
-      // One named interop check may intentionally aggregate more than one
-      // scenario report. We keep that fan-in explicit here so the checked-in
-      // evidence matches the boundary-owned check catalog rather than the
-      // playground script's current scenario granularity.
-      const expectedScenarioIds = check.scenarioIds ?? [];
-      const scenarioReports = expectedScenarioIds
-        .map((scenarioId) => reportByScenario.get(scenarioId))
-        .filter(
-          (
-            scenarioReport
-          ): scenarioReport is InteropScenarioReport["reports"][number] =>
-            scenarioReport !== undefined
-        );
-      const missingScenarioIds = expectedScenarioIds.filter(
-        (scenarioId) => !reportByScenario.has(scenarioId)
+  const results: ConformanceCheckResult[] = [];
+  for (const check of suiteManifest.checks) {
+    if (!check.interopPairs?.includes(pairId)) {
+      continue;
+    }
+    const scenarios: InteropScenarioReport["reports"] = [];
+    for (const id of check.scenarioIds ?? []) {
+      const scenario = reportByScenario.get(id);
+      if (
+        !scenario ||
+        check.assertions.some((key) => !Object.hasOwn(scenario.checks, key))
+      ) {
+        return undefined;
+      }
+      scenarios.push(scenario);
+    }
+    if (scenarios.length === 0) {
+      return undefined;
+    }
+    const assertions = check.assertions.map((id) => {
+      const passed = scenarios.every(({ checks }) => checks[id]);
+      return createAssertionResult(
+        id,
+        passed,
+        passed
+          ? undefined
+          : "interop scenario report did not mark this assertion as passing"
       );
-      const assertionResults = check.assertions.map((assertionId) => {
-        const passed =
-          missingScenarioIds.length === 0 &&
-          scenarioReports.every(
-            (scenarioReport) => scenarioReport.checks[assertionId]
-          );
-        let message: string | undefined;
-
-        if (missingScenarioIds.length > 0) {
-          message = `interop scenario report is missing required scenarios: ${missingScenarioIds.join(", ")}`;
-        } else if (
-          // Missing manifest-declared scenarios must fail the whole check.
-          // Otherwise `every()` on an empty subset would let a vanished
-          // smoke lane produce a false green compatibility artifact.
-          !scenarioReports.some(
-            (scenarioReport) => scenarioReport.checks[assertionId]
-          )
-        ) {
-          message =
-            "interop scenario report did not mark this assertion as passing";
-        }
-
-        return createAssertionResult(assertionId, passed, message);
-      });
-
-      return createCheckResult(check.checkId, assertionResults, {
-        missingScenarioIds,
-        scenario: check.scenarioIds ?? [],
-        telemetry: scenarioReports.map((scenarioReport) => ({
-          observedKeys: scenarioReport.telemetry.observedKeys,
-          scenario: scenarioReport.scenario,
-          schemaUrl: scenarioReport.telemetry.schemaUrl,
-        })),
-      });
     });
+    results.push(
+      createCheckResult(check.checkId, assertions, {
+        missingScenarioIds: [],
+        scenario: check.scenarioIds,
+        telemetry: scenarios.map(({ scenario, telemetry }) => ({
+          observedKeys: telemetry.observedKeys,
+          scenario,
+          schemaUrl: telemetry.schemaUrl,
+        })),
+      })
+    );
+  }
+  return results.length > 0 ? results : undefined;
+};
+
+const readInteropEvidence = (
+  result: RunCommandResult,
+  suiteManifest: ConformanceSuiteManifest,
+  pairId: string
+):
+  | {
+      checkResults: ConformanceCheckResult[];
+      telemetry: InteropTelemetrySummary;
+    }
+  | undefined => {
+  if (result.code !== 0) {
+    return undefined;
+  }
+  const report = readInteropScenarioReport(result.stdout);
+  if (report === undefined) {
+    return undefined;
+  }
+  const telemetry = readInteropTelemetrySummary(report);
+  const checkResults = createInteropCheckResults(suiteManifest, pairId, report);
+  return telemetry && checkResults ? { checkResults, telemetry } : undefined;
 };
 
 const runInteropTarget = async (
@@ -2463,34 +2450,20 @@ const runInteropTarget = async (
     REPO_ROOT,
     path.resolve(EVIDENCE_DIRECTORY, evidenceFileName)
   );
-  const fallbackCheckResults = createFallbackCheckResults(
+  const measured = readInteropEvidence(
+    commandResult,
     suiteManifest,
-    "interopPairs",
-    runner.pairId,
-    "interop runner exited without a parseable scenario report"
+    runner.pairId
   );
-  let status: "fail" | "pass" = commandResult.code === 0 ? "pass" : "fail";
-  let reportStatus: CompatibilityReportStatus =
-    status === "pass" ? "full_pass" : "unexpected_fail";
-  const evidence: {
-    boundary: string;
-    checkResults: ConformanceCheckResult[];
-    command: string[];
-    exitCode: number;
-    pairId: string;
-    project: string;
-    reportLabel: string;
-    reportStatus: CompatibilityReportStatus;
-    status: "fail" | "pass";
-    summary: CompatibilityCheckSummary;
-    stderr?: string;
-    stdout?: string;
-    telemetry?: InteropTelemetrySummary;
-    suiteId: string;
-    suiteVersion: string;
-  } = {
+  const { checkResults } =
+    measured ??
+    (await recordCaptureFailure(runner, command, commandResult, suiteManifest));
+  const summary = createConformanceEvidenceSummary(checkResults);
+  const status = summary.failedChecks > 0 ? "fail" : "pass";
+  const reportStatus = status === "pass" ? "full_pass" : "unexpected_fail";
+  const evidence = {
     boundary: suiteManifest.boundary,
-    checkResults: fallbackCheckResults,
+    checkResults,
     command,
     exitCode: commandResult.code,
     pairId: runner.pairId,
@@ -2500,47 +2473,9 @@ const runInteropTarget = async (
     status,
     suiteId: suiteManifest.suiteId,
     suiteVersion: suiteManifest.suiteVersion,
-    summary: createConformanceEvidenceSummary(fallbackCheckResults),
+    summary,
+    telemetry: measured?.telemetry,
   };
-
-  if (status === "fail") {
-    evidence.stderr = commandResult.stderr;
-    evidence.stdout = commandResult.stdout;
-  } else {
-    const telemetry = readInteropTelemetrySummary(commandResult.stdout);
-    const report = readInteropScenarioReport(commandResult.stdout);
-
-    if (telemetry === undefined || report === undefined) {
-      // Epic V treats telemetry as part of the measured interop evidence, so a
-      // smoke target that exits 0 but stops emitting the report payload must
-      // fail here instead of silently downgrading the checked-in artifact.
-      evidence.stderr =
-        "interop smoke completed without a parseable scenario report";
-      evidence.stdout = commandResult.stdout;
-      status = "fail";
-      reportStatus = "unexpected_fail";
-      evidence.status = status;
-    } else {
-      evidence.checkResults = createInteropCheckResults(
-        suiteManifest,
-        runner.pairId,
-        report
-      );
-      evidence.summary = createConformanceEvidenceSummary(
-        evidence.checkResults
-      );
-      evidence.telemetry = telemetry;
-      if (evidence.summary.failedChecks > 0) {
-        status = "fail";
-        reportStatus = "unexpected_fail";
-        evidence.status = status;
-      } else {
-        reportStatus = "full_pass";
-      }
-    }
-  }
-
-  evidence.reportStatus = reportStatus;
 
   await writeFile(evidenceFilePath, formatEvidenceJson(evidence));
 

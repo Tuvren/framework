@@ -61,7 +61,7 @@ tickets:
       evidence: "In a disposable compatibility refresh, give both harness and interop runners distinct harmless stdout and stderr markers on a nonzero exit and on malformed output with exit zero. Both streams remain available in ignored logs even after a permitted failing-evidence refresh completes; no generated repository artifact contains either marker. Each malformed capture fails rather than passing or becoming unsupported, including a harness target without a suite manifest, which must not invent check identities. Valid structured success stays green and a permitted structured failure stays publishable but fails the normal gate."
     flows: ["flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-E003
     title: "Preserve the complete compatibility generation when refresh fails"
     type: Chore

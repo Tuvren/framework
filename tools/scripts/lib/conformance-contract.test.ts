@@ -21,6 +21,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   rm,
   symlink,
   writeFile,
@@ -33,10 +34,11 @@ import { createMemoryAuthoritySource } from "../../conformance/harness/core/auth
 import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
 import {
   classifyConformanceReportStatus,
+  CONFORMANCE_RUNNERS,
   readLiveConformanceTopology,
 } from "../compatibility-report.ts";
 import { PINNED_CERTIFICATION_EVIDENCE } from "../conformance/certification-schema-examples.ts";
-import { runCommand } from "./command-runner.ts";
+import { runCommand, type RunCommandResult } from "./command-runner.ts";
 import { checkStoredVerdicts } from "./compatibility-evidence.ts";
 import type {
   ConformanceAssertionResult,
@@ -52,6 +54,7 @@ import {
   readConformanceEvidenceValidation,
   toCheckedInCheckResult,
 } from "./conformance-contract.ts";
+import { readConformanceSuiteManifest } from "./conformance-suite-manifest.ts";
 
 const SCHEMA_VIOLATION = /certification-evidence\.schema\.json/u;
 const CERTIFICATE_COMPLETE_VIOLATION = /certificate\/complete/u;
@@ -169,12 +172,295 @@ interface StoredCheckCopy {
   status: string;
 }
 
+const cli = "tools/scripts/compatibility-report.ts";
+const reports = "reports/compatibility";
+const matrixFile = "compatibility-matrix.json";
+const retainedLog = /; log: (.+)/u;
+const harnessTarget = "certification-harness.framework-rust-certification.json";
+const interopManifest =
+  "spec/conformance/interop/rust-kernel/scenarios/suite-manifest.json";
+
+const prepareRefresh = async (directory: string) => {
+  const at = (name: string) => path.join(directory, name);
+  const certification = "tools/conformance/certification";
+  for (const name of ["tools/scripts/lib", certification, reports]) {
+    await mkdir(at(name), { recursive: true });
+  }
+  await copyFile(path.join(root, cli), at(cli));
+  for (const name of [
+    "tools/scripts/lib/compatibility-evidence.ts",
+    "tools/scripts/lib/conformance-contract.ts",
+    "tools/scripts/lib/conformance-suite-manifest.ts",
+    "tools/scripts/lib/verification-logs.ts",
+    "tools/conformance/harness",
+    `${certification}/certification-manifest.ts`,
+    `${certification}/certified-projects.json`,
+    `${certification}/profile.ts`,
+    `${reports}/compatibility-matrix.schema.json`,
+    "spec",
+  ]) {
+    await symlink(path.join(root, name), at(name));
+  }
+  for (const { adapterManifestPath } of CONFORMANCE_RUNNERS) {
+    await mkdir(path.dirname(at(adapterManifestPath)), { recursive: true });
+    await copyFile(
+      path.join(root, adapterManifestPath),
+      at(adapterManifestPath)
+    );
+  }
+  await writeFile(
+    at(`${certification}/compatibility-certificates.ts`),
+    `
+    export const collectCompatibilityCertificates = async () => [];
+    export const assertCompatibilityCertificates = () => { throw new Error("unexpected --check"); };
+  `
+  );
+  await writeFile(
+    at("tools/scripts/lib/command-runner.ts"),
+    `
+    import { runCommand as run } from ${JSON.stringify(path.join(root, "tools/scripts/lib/command-runner.ts"))};
+    export const runCommand = (args, options) => {
+      const target = args[1] === "tools/scripts/repl-host-interop-smoke.ts" ? "interop"
+        : args[1] === "tools/conformance/harness/run.ts" ? "harness" : undefined;
+      if (!target) return {code: 0, stdout: "", stderr: ""};
+      const selected = target === "interop" || args.includes("rust/conformance-adapter/adapter.json");
+      return run([process.execPath, "controlled.ts", target, String(selected)], options);
+    };
+  `
+  );
+  await writeFile(
+    at("controlled.ts"),
+    `
+    const [target, selected] = process.argv.slice(2);
+    const control = JSON.parse(process.env.CONTROL);
+    if (selected === "true" && control.target === target) {
+      process.stdout.write(control.stdout);
+      process.stderr.write(control.stderr);
+      process.exitCode = control.code;
+    } else {
+      process.stdout.write(await Bun.file(target + ".json").text());
+    }
+  `
+  );
+  await writeFile(at("harness.json"), JSON.stringify(runnerEvidence()));
+  const manifest = await readConformanceSuiteManifest(
+    path.join(root, interopManifest)
+  );
+  const scenarios = manifest.scenarios?.map(({ id }) => id) ?? [];
+  const scenarioReports = scenarios.map((scenario) => ({
+    scenario,
+    checks: Object.fromEntries(
+      manifest.checks
+        .filter((check) => check.scenarioIds?.includes(scenario))
+        .flatMap((check) => check.assertions.map((id) => [id, true]))
+    ),
+    telemetry: { attributes: {}, observedKeys: [], schemaUrl: "urn:test" },
+  }));
+  await writeFile(
+    at("interop.json"),
+    JSON.stringify({ scenarios, reports: scenarioReports })
+  );
+};
+
+const refresh = (
+  directory: string,
+  allow = false,
+  control?: RunCommandResult & { target: string }
+) =>
+  runCommand(
+    [process.execPath, cli, ...(allow ? ["--allow-failing-evidence"] : [])],
+    {
+      cwd: directory,
+      captureOutput: true,
+      env: {
+        CONTROL: JSON.stringify(control ?? {}),
+        VERIFY_LOG_DIR: undefined,
+      },
+    }
+  );
+
+const readArtifacts = async (directory: string) => {
+  const base = path.join(directory, reports);
+  const files = await readdir(base, { recursive: true, withFileTypes: true });
+  const artifacts = new Map<string, string>();
+  for (const entry of files) {
+    if (entry.isFile()) {
+      const file = path.join(entry.parentPath, entry.name);
+      artifacts.set(path.relative(base, file), await readFile(file, "utf8"));
+    }
+  }
+  expect(artifacts.size).toBe(CONFORMANCE_RUNNERS.length + 2);
+  expect(artifacts.has(matrixFile)).toBe(true);
+  return artifacts;
+};
+
+const malformedCapture = (target: string, marker: string) => {
+  if (target === "harness") {
+    return JSON.stringify({
+      ...runnerEvidence(),
+      suiteId: marker,
+      checkResults: [],
+      status: "not_applicable",
+      summary: {
+        applicableChecks: 0,
+        failedChecks: 0,
+        passedChecks: 0,
+        nonApplicableChecks: 0,
+        totalChecks: 0,
+      },
+    });
+  }
+  return JSON.stringify({
+    scenarios: ["streaming"],
+    reports: [
+      {
+        scenario: "streaming",
+        checks: {},
+        telemetry: { attributes: {}, schemaUrl: marker, observedKeys: [] },
+      },
+    ],
+  });
+};
+
+for (const target of ["harness", "interop"]) {
+  for (const code of [7, 0]) {
+    test(`compatibility refresh isolates ${target} capture failure (exit ${code})`, async () => {
+      await scratch(async (directory) => {
+        await prepareRefresh(directory);
+        const green = await refresh(directory);
+        expect(green.code, green.stderr).toBe(0);
+        const baseline = await readArtifacts(directory);
+        for (const name of [harnessTarget, interopFile]) {
+          expect(
+            JSON.parse(baseline.get(`evidence/${name}`) ?? "")
+          ).toMatchObject({ status: "pass", exitCode: 0 });
+        }
+        const stdout = `MARK-${target}-${code}-STDOUT`;
+        const stderr = `MARK-${target}-${code}-STDERR`;
+        const control = {
+          target,
+          code,
+          stderr,
+          stdout: code === 0 ? malformedCapture(target, stdout) : stdout,
+        };
+        for (const allow of [false, true]) {
+          const result = await refresh(directory, allow, control);
+          expect(result.code, result.stderr).toBe(
+            allow && target === "interop" ? 0 : 1
+          );
+          expect(result.stderr).toContain(
+            `verification failure: runner exited ${code}`
+          );
+          expect(result.stderr).not.toContain(stdout);
+          expect(result.stderr).not.toContain(stderr);
+          const log = result.stderr.match(retainedLog)?.[1] ?? "";
+          expect(
+            log.startsWith(path.join(directory, ".cache/verification/run-"))
+          ).toBe(true);
+          const retained = await readFile(log, "utf8");
+          expect(retained).toContain(control.stdout);
+          expect(retained).toContain(stderr);
+          const artifacts = await readArtifacts(directory);
+          for (const [name, text] of artifacts) {
+            expect(text, name).not.toContain(stdout);
+            expect(text, name).not.toContain(stderr);
+          }
+          if (target === "harness") {
+            expect(result.stderr).toContain(
+              "cannot report a capture failure without a suite manifest"
+            );
+            expect(artifacts).toEqual(baseline);
+            continue;
+          }
+          if (!allow) {
+            expect(result.stderr).toContain(
+              "one or more conformance targets failed"
+            );
+          }
+          const evidence: { checkResults: ConformanceCheckResult[] } =
+            JSON.parse(artifacts.get(`evidence/${interopFile}`) ?? "");
+          expect(evidence).toMatchObject({
+            exitCode: code,
+            status: "fail",
+            reportStatus: "unexpected_fail",
+          });
+          expect(evidence.checkResults.length).toBeGreaterThan(0);
+          for (const check of evidence.checkResults) {
+            expect(check.status).toBe("fail");
+            expect(check.failure).toEqual({
+              classification: "verification",
+              replay: "bun tools/scripts/repl-host-interop-smoke.ts",
+            });
+          }
+          expect(JSON.parse(artifacts.get(matrixFile) ?? "")).toMatchObject({
+            interop: [
+              {
+                status: "fail",
+                reportStatus: "unexpected_fail",
+                checkSummary: { failedChecks: evidence.checkResults.length },
+              },
+            ],
+          });
+        }
+      });
+    });
+  }
+}
+
+test("compatibility refresh publishes compact structured failures only as red results", async () => {
+  await scratch(async (directory) => {
+    await prepareRefresh(directory);
+    const failure = {
+      classification: "implementation",
+      replay: "bun sample.ts",
+    };
+    const evidence = {
+      ...runnerEvidence(),
+      checkResults: [
+        {
+          ...createCheckResult("sample.check", [
+            createAssertionResult("sample.check.1.resultField", false),
+          ]),
+          failure: { ...failure, stderrTail: "local only" },
+        },
+      ],
+      status: "fail",
+      summary: {
+        ...runnerEvidence().summary,
+        failedChecks: 1,
+        passedChecks: 0,
+      },
+    };
+    for (const allow of [false, true]) {
+      const result = await refresh(directory, allow, {
+        target: "harness",
+        code: 1,
+        stdout: JSON.stringify(evidence),
+        stderr: "",
+      });
+      expect(result.code, result.stderr).toBe(allow ? 0 : 1);
+      if (!allow) {
+        expect(result.stderr).toContain(
+          "one or more conformance targets failed"
+        );
+      }
+      const artifacts = await readArtifacts(directory);
+      const stored = artifacts.get(`evidence/${harnessTarget}`) ?? "";
+      expect(stored).not.toContain("local only");
+      expect(JSON.parse(stored)).toMatchObject({
+        status: "fail",
+        reportStatus: "unexpected_fail",
+        checkResults: [{ failure }],
+      });
+    }
+  });
+});
+
 const checkCopy = async (
   mutate?: (directory: string) => Promise<void>,
   expected: string[] = []
 ) => {
   await scratch(async (directory) => {
-    const cli = "tools/scripts/compatibility-report.ts";
     await mkdir(path.join(directory, "tools/scripts"), { recursive: true });
     await copyFile(path.join(root, cli), path.join(directory, cli));
     for (const name of [
@@ -189,7 +475,6 @@ const checkCopy = async (
     ]) {
       await symlink(path.join(root, name), path.join(directory, name), "dir");
     }
-    const reports = "reports/compatibility";
     await cp(path.join(root, reports), path.join(directory, reports), {
       recursive: true,
     });
