@@ -20,9 +20,10 @@ sequenceDiagram
   Runner->>Reg: Request eligible tool surfaces for the active segment (provider, model)
   Src-->>Reg: Contribute capabilities + tool surfaces (built-in, MCP-advertised)
   Prov-->>Reg: Declare provider-native and provider-mediated capabilities
-  Reg->>Pol: Candidate tool surfaces for exposure-time evaluation
+  Reg->>Pol: Check each configured tool and its fixed route for exposure
   Pol-->>Reg: Exposure decisions (provider/model compat, permissions, residency, endpoint availability)
   Reg-->>Runner: Exposed tool surfaces (capability kept distinct from surface)
   Note over Runner,Pol: Withheld surfaces are never rendered to the model; the model sees only policy-approved surfaces
 ```
 
+Withhold a route that fails exposure policy. If it becomes unavailable later, refuse invocation without silently selecting another route.

@@ -91,7 +91,7 @@
 ### Capability Registry
 
 - **Logical Type:** Capability composition boundary
-- **Responsibility:** Hold the capabilities a runtime instance may use and the model-facing tool surfaces that present them, drawn from one or more Tool Source Containers and from provider-native and provider-mediated declarations. Decide which tool surfaces are eligible to be exposed for a given agent segment before policy is applied. Keep the model-facing Tool Surface distinct from the underlying Capability so one capability can back multiple surfaces and one surface can resolve to different capabilities across providers.
+- **Responsibility:** Hold the capabilities a runtime instance may use and the model-facing tool surfaces that present them, drawn from one or more Tool Source Containers and from provider-native and provider-mediated declarations. Decide which tool surfaces are eligible to be exposed for a given agent segment before policy is applied. Each configured Tool Surface presents one Capability. Several surfaces can present the same Capability. Preserve that identity across provider rendering and policy checks.
 - **Inputs:** Capability and tool-surface contributions from Tool Source Containers, provider-native tool declarations, provider-mediated tool configurations, agent-segment configuration.
 - **Outputs:** The candidate set of capabilities and tool surfaces for an agent segment.
 - **Depends on:** Tool Source Container (one or more), Provider Gateway (provider-native/mediated declarations), Shared Primitive Container.
@@ -99,7 +99,7 @@
 ### Binding & Endpoint Resolver
 
 - **Logical Type:** Capability routing boundary
-- **Responsibility:** Resolve each capability to a binding — one execution class (provider-native, provider-mediated developer-provided, Tuvren-server, or Tuvren-client) and one concrete Endpoint (provider runtime, a Tuvren host/server/worker/sandbox, a client endpoint, or a local/remote MCP server) — based on provider, model, policy, endpoint availability, and product configuration. Allow one logical capability to have multiple possible bindings and select or admit the binding for the active context. Classify MCP bindings by who invokes or runs the server.
+- **Responsibility** Resolve the configured route for the admitted Capability to a single execution class and Endpoint. An absent or denied Binding cannot switch the tool to another Capability or execution owner. Classify an MCP binding by who invokes or runs the server.
 - **Inputs:** Candidate capabilities and tool surfaces, active provider and model, endpoint availability, product configuration, policy outcomes.
 - **Outputs:** A resolved binding per capability (execution class + endpoint), or a typed unavailable-binding outcome.
 - **Depends on:** Capability Registry, Capability Policy Engine, Provider Gateway, Tool Execution Gateway, Client Endpoint Boundary, MCP Client Container.

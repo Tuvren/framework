@@ -19,6 +19,11 @@ participant Kernel as Kernel Boundary
 participant Telemetry as Telemetry & Observability Boundary
 participant Host as Host Integration Boundary
 
+Framework->>Kernel: Persist the original Turn deadline before admitting work
+opt Recovery or approval resume
+  Kernel-->>Framework: Original deadline, active window and admitted calls
+  Framework->>Framework: Check remaining authority and time before dispatch
+end
 loop each iteration
   Framework->>Framework: check iteration / tool-call / resource budget against configured bounds
   Framework->>Runner: run iteration (within bounds)
@@ -27,9 +32,10 @@ loop each iteration
   Runner-->>Framework: loop decision (continue requested)
 end
 Framework->>Framework: configured execution bound reached
-Framework->>Kernel: checkpoint a safe terminal outcome (bounded-execution result)
-Kernel-->>Framework: durable terminal TurnNode
+Framework->>Kernel: Stop new admissions and request a safe terminal outcome
+Kernel-->>Framework: Confirm the durable result or leave completion unconfirmed
 Framework->>Telemetry: emit bounded-execution telemetry
-Framework-->>Host: terminal result = bounded-execution stop (host-visible + agent-visible), not a crash or infinite loop
+Framework-->>Host: Return the confirmed outcome or an explicit uncertainty within the finalization bound
 ```
 
+A handoff or takeover retains the initiating agent’s fixed-window limit and spent slots. A genuine approval resume starts a new segment. Count each admitted server call once, including a middleware-added sibling. An edit or retry of that call consumes no extra slot. Neither segment changes nor an expired rate window reset the Turn deadline or total call limit. Bound finalization and hooks separately. If persistence is uncertain, reconcile the durable status before allowing further execution.

@@ -33,13 +33,15 @@ Framework->>Kernel: stage paused runtime status + manifest, complete paused Run
 Kernel->>State: checkpoint partial batch into new TurnNode
 Framework->>Events: emit approval.requested then paused turn.end
 Host->>Framework: resolveApproval(decisions)
-Framework->>Kernel: close paused Run to unblock Branch
+Framework->>Kernel: Record each decision and any edited input under the original call identity
+Kernel->>State: Persist accepted decisions before dispatch and close the paused Run
 Framework->>Kernel: create replacement Run from pause TurnNode
-Framework->>Runner: apply approval decisions and resume only unfinished approved or edited tool calls
-Runner->>Tooling: continue execution
+Framework->>Runner: Resume the original sequential order with decisions and prior results intact
+Runner->>Tooling: Skip completed calls, honor rejection, and wait at the next unresolved gate
 Tooling->>Kernel: stage resumed tool results
 Kernel->>State: commit resumed results and new history point
 Framework->>Events: emit approval.resolved and resumed execution events
-Framework-->>Host: continue same Turn without redoing completed side effects; rejection-only continuation policy remains host/runner owned
+Framework-->>Host: Continue the same Turn with the original deadline
 ```
 
+Recovery must preserve a decision on C while B is unresolved, even when A and C were decided together. A later gate sees edited input. If the decision write cannot be confirmed, recover the durable outcome before dispatch. The host and runner still own rejection-only continuation policy.

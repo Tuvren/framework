@@ -20,7 +20,7 @@ sequenceDiagram
   participant Prov as Provider Gateway (provider-native/mediated)
   participant Events as Event Stream / Telemetry
   Model-->>Runner: Model-visible tool call against an exposed surface
-  Runner->>Resolver: Resolve capability to execution class + endpoint
+  Runner->>Resolver: Resolve the admitted tool to its configured capability, class and endpoint
   Resolver->>Pol: Invocation-time policy (approval, credential boundary, idempotency, risk)
   Pol-->>Resolver: Admit or deny
   alt Tuvren-server binding
@@ -33,3 +33,4 @@ sequenceDiagram
   Note over Resolver,Events: Every model-visible call resolves to a policy-checked capability invocation against a known execution class
 ```
 
+A denied or unavailable route ends in a typed outcome. Preserve the admitted identity even when the provider uses an alias. For provider-controlled execution the host can gate the declaration and observe reported results only.
