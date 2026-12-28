@@ -557,6 +557,19 @@ const preparePublication = async (
     import path from "node:path";
     const fault = process.env.PUBLICATION;
     const matrix = path.resolve("${reports}/${matrixFile}");
+    const pause = async () => {
+      console.log("paused");
+      await Bun.stdin.text();
+    };
+    let listed = false;
+    export const readdir = async (directory, options) => {
+      const entries = await fs.readdir(directory, options);
+      if (fault === "split read" && directory === path.dirname(matrix) && !listed) {
+        listed = true;
+        await pause();
+      }
+      return entries;
+    };
     export const writeFile = async (file, bytes) => {
       if (fault === "write" && path.basename(file) === "${matrixFile}") {
         await fs.writeFile(file, bytes.slice(0, 8));
@@ -568,17 +581,21 @@ const preparePublication = async (
       await fs.rm(file, options);
       if (fault === "staged matrix removed" && path.basename(file) === "${matrixFile}") process.exit(86);
       if (path.basename(file) === "${pending}") {
-        if (fault === "missing matrix") await fs.rm(matrix);
+        if (fault === "missing matrix" || fault === "rollback missing matrix") await fs.rm(matrix);
         if (fault === "extra matrix") await fs.writeFile(matrix, "{}");
       }
     };
     export const rename = async (from, to) => {
       if (to === matrix && path.basename(from) === "${matrixFile}") {
         if (fault === "interrupt") process.exit(86);
-        if (["promote", "rollback", "staged matrix removed"].includes(fault)) throw new Error("matrix promotion failed");
+        if (["promote", "rollback", "rollback missing matrix", "staged matrix removed"].includes(fault)) throw new Error("matrix promotion failed");
       }
       if (fault === "rollback" && path.basename(from) === "previous-evidence") throw new Error("restore failed");
       await fs.rename(from, to);
+      if (fault === "split write") {
+        if (path.basename(to) === "${pending}") await pause();
+        if (path.basename(to) === "previous-matrix") process.exit(86);
+      }
       if (fault === "committed" && to === matrix) process.exit(87);
       if (fault === path.basename(to)) process.exit(86);
     };
@@ -656,7 +673,9 @@ for (const fault of ["interrupt", "rollback"]) {
         generationBytes(backup, "previous-matrix", "previous-evidence");
       expect(await previous()).toEqual(before);
       if (fault === "rollback") {
-        expect(result.stderr).toContain("compatibility rollback incomplete");
+        expect(result.stderr).toContain(
+          `compatibility rollback incomplete; recovery pending at ${backup}`
+        );
         const blocked = await publication(directory, fault, "--check");
         expect(blocked.code).toBe(1);
         expect(blocked.stderr).toContain("--recover");
@@ -848,6 +867,21 @@ for (const [cut, start, fault] of [
   });
 }
 
+test("publication boundary: rollback reports a missing matrix after pending removal", async () => {
+  await scratch(async (directory) => {
+    const base = await preparePublication(directory);
+    const result = await publication(directory, "rollback missing matrix");
+    expect(result.code, result.stderr).toBe(1);
+    const names = await readdir(base);
+    expect(names).not.toContain(pending);
+    expect(names).not.toContain(matrixFile);
+    expect(result.stderr).toContain(
+      `compatibility recovery expected {"${matrixFile}":"file","evidence":"directory"}; found {"evidence":"directory"}; inspect manually`
+    );
+    expect(result.stderr).not.toContain("recovery pending at");
+  });
+});
+
 for (const appears of [true, false]) {
   test(`publication boundary: --recover when pending ${appears ? "appears" : "disappears"} while waiting for the lock`, async () => {
     await scratch(async (directory) => {
@@ -977,6 +1011,31 @@ for (const name of [matrixFile, "evidence"]) {
   }
 }
 
+for (const [location, target] of [
+  ["abandoned stage", `${reports}/evidence.tmp-original`],
+  ["build output", "typescript/kernel/conformance-adapter/dist"],
+]) {
+  test(`publication boundary: --recover and refresh preserve symlinked evidence in ${location}`, async () => {
+    await scratch(async (directory) => {
+      const base = await validPublication(directory);
+      const entry = path.join(base, "evidence");
+      const original = path.join(directory, target);
+      await rename(entry, original);
+      await symlink(original, entry, "dir");
+      const before = await inventory(directory);
+      for (const flag of ["--recover", ""]) {
+        const result = await publication(directory, "sample", flag);
+        expect(result.code, result.stderr).toBe(1);
+        expect(result.stderr).toContain("evidence is a symlink");
+        expect(await readdir(path.dirname(original))).toContain(
+          path.basename(original)
+        );
+        expect(await inventory(directory)).toEqual(before);
+      }
+    });
+  });
+}
+
 for (const layout of [
   "staged matrix",
   "staged evidence with matrix backup",
@@ -1027,6 +1086,52 @@ for (const layout of [
     });
   }
 }
+
+test("publication boundary: --check advises retry when withdrawal splits the two listings", async () => {
+  await scratch(async (directory) => {
+    const base = await validPublication(directory);
+    const start = (fault: string, ...args: string[]) =>
+      spawn([process.execPath, cli, ...args], {
+        cwd: directory,
+        env: { ...process.env, PUBLICATION: fault },
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+    const paused = async (child: ReturnType<typeof start>) => {
+      const notification = await child.stdout.getReader().read();
+      expect(new TextDecoder().decode(notification.value)).toContain("paused");
+    };
+    const publisher = start("split write");
+    try {
+      await paused(publisher);
+      const checker = start("split read", "--check");
+      try {
+        await paused(checker);
+        publisher.stdin.end();
+        expect(await publisher.exited).toBe(86);
+        expect(await readdir(path.join(base, pending))).toContain(
+          "previous-matrix"
+        );
+        const before = await inventory(directory);
+        checker.stdin.end();
+        const stderr = await new Response(checker.stderr).text();
+        expect(await checker.exited, stderr).toBe(1);
+        expect(stderr).toContain("publication or recovery is in progress");
+        expect(stderr).toContain("retry the check");
+        expect(stderr).not.toContain("inspect manually");
+        expect(await inventory(directory)).toEqual(before);
+        const stable = await publication(directory, "check", "--check");
+        expect(stable.code).toBe(1);
+        expect(stable.stderr).toContain(recoveryCommand);
+      } finally {
+        checker.kill();
+      }
+    } finally {
+      publisher.kill();
+    }
+  });
+});
 
 test("publication boundary: five simultaneous readers need no lock", async () => {
   await scratch(async (directory) => {
@@ -1196,6 +1301,46 @@ for (const repeat of [false, true]) {
       }
       expect(after).toEqual(before);
       expect(await inventory(base)).toEqual(secondInput);
+    });
+  });
+}
+
+for (const name of [matrixFile, "evidence"]) {
+  test(`publication boundary: cached codegen rejects same-byte symlinked ${name}`, async () => {
+    await scratch(async (directory) => {
+      const { base, run } = await cacheableCheck(directory);
+      const project = JSON.parse(
+        await readFile(path.join(base, "project.json"), "utf8")
+      );
+      const { runtime } = project.targets.codegen.inputs.find(
+        (input: string | object) =>
+          typeof input === "object" && "runtime" in input
+      );
+      const runtimeKey = async () => {
+        const result = await runCommand(["sh", "-c", runtime], {
+          cwd: directory,
+          captureOutput: true,
+        });
+        expect(result.code, result.stderr).toBe(0);
+        return result.stdout;
+      };
+      const clean = await run();
+      expect(clean.code, clean.stdout + clean.stderr).toBe(0);
+      const hit = await run();
+      expect(hit.code, hit.stdout + hit.stderr).toBe(0);
+      expect(hit.stdout + hit.stderr).toContain("1/1 hit");
+      const originalKey = await runtimeKey();
+      const entry = path.join(base, name);
+      const target = path.join(directory, `original-${name}`);
+      await rename(entry, target);
+      await symlink(target, entry, name === matrixFile ? "file" : "dir");
+      const direct = await publication(directory, "check", "--check");
+      expect(direct.code, direct.stderr).toBe(1);
+      expect(direct.stderr).toContain(`${name} is a symlink`);
+      const blocked = await run();
+      expect(blocked.code, blocked.stdout + blocked.stderr).toBe(1);
+      expect(blocked.stdout + blocked.stderr).toContain(`${name} is a symlink`);
+      expect(await runtimeKey()).not.toBe(originalKey);
     });
   });
 }

@@ -2790,19 +2790,41 @@ const presentGeneration = (entries: Record<string, string>) => {
   return Object.keys(finalEntries(entries));
 };
 
-const readPromotion = async (listing?: Record<string, string>) => {
-  const entries = listing ?? (await publicationEntries(REPORT_DIRECTORY));
+const promotionSnapshot = async (entries: Record<string, string>) => {
   const kind = entries[path.basename(PENDING)];
   if (!kind) {
     return;
   }
   const pending =
     kind === "directory" ? await publicationEntries(PENDING) : kind;
-  const found = { final: finalEntries(entries), pending };
+  return { final: finalEntries(entries), pending };
+};
+
+const readPromotion = async (readerEntries?: Record<string, string>) => {
+  const found = await promotionSnapshot(
+    readerEntries ?? (await publicationEntries(REPORT_DIRECTORY))
+  );
+  if (!found) {
+    return;
+  }
   const promotion = recoverableLayouts().find(({ layout }) =>
     isDeepStrictEqual(layout, found)
   );
   if (!promotion) {
+    if (readerEntries) {
+      const current = await promotionSnapshot(
+        await publicationEntries(REPORT_DIRECTORY)
+      ).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") {
+          throw error;
+        }
+      });
+      if (!isDeepStrictEqual(found, current)) {
+        throw new Error(
+          "compatibility publication or recovery is in progress; retry the check"
+        );
+      }
+    }
     throw new Error(
       `${PENDING}: not a layout left by an interrupted publication; inspect manually; found ${JSON.stringify(found)}`
     );
@@ -2891,18 +2913,19 @@ const abandonedStage = (name: string): boolean => {
 };
 
 const recover = async (): Promise<boolean> => {
-  const entries = await readdir(REPORT_DIRECTORY, { withFileTypes: true });
-  const stages = entries.filter(
-    (entry) => entry.isDirectory() && entry.name.startsWith("evidence.tmp-")
+  const entries = await publicationEntries(REPORT_DIRECTORY);
+  const hasPending = Object.hasOwn(entries, path.basename(PENDING));
+  if (!hasPending) {
+    presentGeneration(entries);
+  }
+  const stages = Object.keys(entries).filter(
+    (name) => entries[name] === "directory" && name.startsWith("evidence.tmp-")
   );
-  if (
-    stages.length === 0 &&
-    !entries.some((entry) => entry.name === path.basename(PENDING))
-  ) {
+  if (!hasPending && stages.length === 0) {
     return false;
   }
   return withPublicationLock(async () => {
-    for (const { name } of stages) {
+    for (const name of stages) {
       if (abandonedStage(name)) {
         await rm(path.join(REPORT_DIRECTORY, name), {
           force: true,
@@ -2926,6 +2949,10 @@ const publishGeneration = async (stage: string): Promise<void> => {
     try {
       await recoverPromotion();
     } catch (rollbackError) {
+      const entries = await publicationEntries(REPORT_DIRECTORY);
+      if (!Object.hasOwn(entries, path.basename(PENDING))) {
+        throw rollbackError;
+      }
       throw new Error(
         `compatibility rollback incomplete; recovery pending at ${PENDING}`,
         {
