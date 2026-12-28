@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import {
   mkdir,
   readdir,
@@ -1668,6 +1668,71 @@ const computeExpectedCapabilitiesFromTopology = async (
   return capabilities;
 };
 
+const physicalDirectory = (directory: string): string => {
+  let ancestor = directory;
+  while (!existsSync(ancestor) && ancestor !== path.dirname(ancestor)) {
+    ancestor = path.dirname(ancestor);
+  }
+  return path.resolve(
+    realpathSync(ancestor),
+    path.relative(ancestor, directory)
+  );
+};
+
+const compatibilityLogDirectory = async (): Promise<string> => {
+  const fallback = path.resolve(REPO_ROOT, ".cache/verification");
+  const configured = process.env.VERIFY_LOG_DIR;
+  const publication = physicalDirectory(
+    path.dirname(COMPATIBILITY_MATRIX_PATH)
+  );
+  const safeDestination = async (
+    directory: string
+  ): Promise<string | undefined> => {
+    const destination = physicalDirectory(directory);
+    if (
+      destination === REPO_ROOT ||
+      destination === publication ||
+      destination.startsWith(`${publication}${path.sep}`)
+    ) {
+      return undefined;
+    }
+    if (
+      destination === fallback ||
+      !destination.startsWith(`${REPO_ROOT}${path.sep}`)
+    ) {
+      return destination;
+    }
+    const ignored = await runCommand(
+      ["git", "check-ignore", "--quiet", "--", `${destination}${path.sep}`],
+      { cwd: REPO_ROOT, captureOutput: true }
+    );
+    return ignored.code === 0 ? destination : undefined;
+  };
+  const destination = configured?.trim()
+    ? await safeDestination(path.resolve(REPO_ROOT, configured))
+    : undefined;
+  const logDirectory = destination ?? (await safeDestination(fallback));
+  if (!logDirectory) {
+    throw new Error("No isolated compatibility log directory available");
+  }
+  return logDirectory;
+};
+
+const retainRunnerOutput = async (
+  diagnostic: string,
+  result: RunCommandResult
+): Promise<void> => {
+  const logs = await createVerificationLogs();
+  try {
+    const file = await logs.create(
+      `${diagnostic}\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`
+    );
+    console.error(`${diagnostic}; log: ${file}`);
+  } finally {
+    await logs.finish(false);
+  }
+};
+
 const recordCaptureFailure = async (
   runner: ConformanceRunner | InteropRunner,
   command: readonly string[],
@@ -1680,17 +1745,7 @@ const recordCaptureFailure = async (
   };
   const message = `runner exited ${result.code} without usable compatibility evidence`;
   const diagnostic = `${runner.project}: ${failure.classification} failure: ${message}; replay: ${failure.replay}`;
-  const logs = await createVerificationLogs(
-    path.resolve(REPO_ROOT, process.env.VERIFY_LOG_DIR ?? ".cache/verification")
-  );
-  try {
-    const file = await logs.create(
-      `${diagnostic}\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`
-    );
-    console.error(`${diagnostic}; log: ${file}`);
-  } finally {
-    await logs.finish(false);
-  }
+  await retainRunnerOutput(diagnostic, result);
 
   if (suiteManifest === undefined) {
     throw new Error(
@@ -1815,6 +1870,12 @@ const captureConformanceEvidence = async (
     evidence.summary.totalChecks > 0 &&
     (result.code === 0 || evidence.status === "fail")
   ) {
+    if (evidence.status === "fail") {
+      await retainRunnerOutput(
+        `${runner.project}: conformance checks failed`,
+        result
+      );
+    }
     return evidence;
   }
 
@@ -1883,6 +1944,8 @@ const sanitizeEvidenceCommand = (command: readonly string[]): string[] =>
       : part
   );
 
+const REPLAY_CHECK_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,255}$/u;
+
 const runConformanceTarget = async (
   runner: ConformanceRunner,
   suiteManifest: ConformanceSuiteManifest | undefined,
@@ -1950,11 +2013,17 @@ const runConformanceTarget = async (
     status,
     expectedCapabilities
   );
+  const replayFor = (checkId: string) =>
+    REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
+      ? [...command, "--check", checkId].join(" ")
+      : command.join(" ");
   const evidence: CompatibilityConformanceEvidence = {
     adapterId: evidencePayload.adapterId,
     boundary: evidencePayload.boundary,
     capabilities: evidencePayload.capabilities,
-    checkResults: evidencePayload.checkResults.map(toCheckedInCheckResult),
+    checkResults: evidencePayload.checkResults.map((check) =>
+      toCheckedInCheckResult(check, replayFor)
+    ),
     command: sanitizeEvidenceCommand(command),
     exitCode: commandResult.code,
     implementationId: runner.implementationId,
@@ -2406,16 +2475,21 @@ const readInteropEvidence = (
       telemetry: InteropTelemetrySummary;
     }
   | undefined => {
-  if (result.code !== 0) {
-    return undefined;
-  }
   const report = readInteropScenarioReport(result.stdout);
   if (report === undefined) {
     return undefined;
   }
   const telemetry = readInteropTelemetrySummary(report);
   const checkResults = createInteropCheckResults(suiteManifest, pairId, report);
-  return telemetry && checkResults ? { checkResults, telemetry } : undefined;
+  if (
+    telemetry === undefined ||
+    checkResults === undefined ||
+    (result.code !== 0 &&
+      !checkResults.some((check) => check.status === "fail"))
+  ) {
+    return undefined;
+  }
+  return { checkResults, telemetry };
 };
 
 const runInteropTarget = async (
@@ -2461,6 +2535,12 @@ const runInteropTarget = async (
   const summary = createConformanceEvidenceSummary(checkResults);
   const status = summary.failedChecks > 0 ? "fail" : "pass";
   const reportStatus = status === "pass" ? "full_pass" : "unexpected_fail";
+  if (measured && status === "fail") {
+    await retainRunnerOutput(
+      `${runner.project}: interop checks failed`,
+      commandResult
+    );
+  }
   const evidence = {
     boundary: suiteManifest.boundary,
     checkResults,
@@ -2648,6 +2728,9 @@ const main = async (): Promise<void> => {
     await checkCompatibilityEvidence();
     return;
   }
+
+  // The harness also retains run artifacts before the report swaps evidence.
+  process.env.VERIFY_LOG_DIR = await compatibilityLogDirectory();
 
   // Compatibility evidence must prove the SQLite lane can rebuild from a clean
   // checkout instead of inheriting prior local dist residue.

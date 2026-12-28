@@ -733,36 +733,24 @@ export const createCheckResult = (
   };
 };
 
-const stableProcessEvidence = (value: unknown): unknown => {
-  if (!isRecord(value)) {
-    return value;
-  }
-  const { pid: _pid, stderrTail: _stderrTail, ...stable } = value;
-  if (!Array.isArray(stable.epochs)) {
-    return stable;
-  }
-  return {
-    ...stable,
-    epochs: stable.epochs.map((epoch: unknown) => {
-      if (!isRecord(epoch)) {
-        return epoch;
-      }
-      const { pid: _epochPid, ...stableEpoch } = epoch;
-      return stableEpoch;
-    }),
-  };
-};
+const MAX_DETAIL_CHARS = 256;
+const MAX_REPLAY_CHARS = 1024;
+const RUN_ONLY_FIELDS = new Set([
+  "adapterError",
+  "cleanupError",
+  "pid",
+  "stderr",
+  "stderrTail",
+  "stdout",
+  "stdoutTail",
+  "traceObservations",
+  "verificationError",
+]);
 
-/**
- * Checked-in evidence keeps only the classification and replay of a failure;
- * raw arguments, observations, operands, frames, and stderr stay in the run
- * log directory so adapter output never reaches the repository.
- */
-export const toCheckedInCheckResult = (
-  checkResult: ConformanceCheckResult
-): ConformanceCheckResult => {
-  const details = checkResult.details;
-  const fault = details?.fault;
+const stableDetails = (
+  details: Record<string, unknown>
+): Record<string, unknown> => {
+  const fault = details.fault;
   const aliases = new Map<string, string>();
   if (isRecord(fault) && Array.isArray(fault.armed)) {
     for (const entry of fault.armed) {
@@ -777,52 +765,62 @@ export const toCheckedInCheckResult = (
   }
   const normalize = (value: unknown): unknown => {
     if (typeof value === "string") {
-      return aliases.get(value) ?? value;
+      const text = aliases.get(value) ?? value;
+      return text.length <= MAX_DETAIL_CHARS ? text : "[omitted]";
     }
     if (Array.isArray(value)) {
       return value.map(normalize);
     }
     if (isRecord(value)) {
-      return Object.fromEntries(
-        Object.entries(value).map(([key, child]) => [key, normalize(child)])
-      );
+      return normalizeRecord(value);
     }
     return value;
   };
-  let normalizedDetails =
-    details === undefined || aliases.size === 0
-      ? details
-      : Object.fromEntries(
-          Object.entries(details).map(([key, value]) => [key, normalize(value)])
-        );
-  if (
-    isRecord(normalizedDetails?.process) &&
-    Array.isArray(normalizedDetails.process.epochs)
-  ) {
-    normalizedDetails = {
-      ...normalizedDetails,
-      process: stableProcessEvidence(normalizedDetails.process),
-    };
-  }
-  if (Array.isArray(normalizedDetails?.processes)) {
-    normalizedDetails = {
-      ...normalizedDetails,
-      processes: normalizedDetails.processes.map(stableProcessEvidence),
-    };
-  }
-  const failure = checkResult.failure;
-  return {
-    ...checkResult,
-    ...(normalizedDetails === undefined ? {} : { details: normalizedDetails }),
-    ...(failure === undefined
+  const normalizeRecord = (record: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(record)
+        .filter(
+          ([key]) => key.length <= MAX_DETAIL_CHARS && !RUN_ONLY_FIELDS.has(key)
+        )
+        .map(([key, child]) => [key, normalize(child)])
+    );
+  return normalizeRecord(details);
+};
+
+/**
+ * Checked-in evidence keeps only the classification and a driver-built replay
+ * of a failure. Exception text can copy stderr into assertions and details;
+ * those diagnostics, raw arguments, observations, operands and frames stay in the run.
+ */
+export const toCheckedInCheckResult = (
+  checkResult: ConformanceCheckResult,
+  replayFor: (checkId: string) => string
+): ConformanceCheckResult => {
+  const { assertionResults, checkId, details, failure, status } = checkResult;
+  const compact: ConformanceCheckResult = {
+    assertionResults: assertionResults.map((assertion) => {
+      const { message, ...verdict } = assertion;
+      return status === "pass" &&
+        assertion.when === "not_applied" &&
+        message !== undefined &&
+        message.length <= MAX_DETAIL_CHARS
+        ? assertion
+        : verdict;
+    }),
+    checkId,
+    ...(details === undefined || status === "fail"
       ? {}
-      : {
-          failure: {
-            classification: failure.classification,
-            replay: failure.replay,
-          },
-        }),
+      : { details: stableDetails(details) }),
+    status,
   };
+  if (failure !== undefined) {
+    const replay = replayFor(checkId);
+    if (!replay || replay.length > MAX_REPLAY_CHARS) {
+      throw new Error("Checked-in failure requires a bounded replay command");
+    }
+    compact.failure = { classification: failure.classification, replay };
+  }
+  return compact;
 };
 
 const FAILURE_CLASSIFICATIONS: ReadonlySet<unknown> = new Set([
@@ -873,6 +871,8 @@ export const findCheckedInFailureViolations = (
 
     if (typeof failure.replay !== "string" || failure.replay.length === 0) {
       violations.push(`${label}.replay must be a non-empty string`);
+    } else if (failure.replay.length > MAX_REPLAY_CHARS) {
+      violations.push(`${label}.replay exceeds ${MAX_REPLAY_CHARS} characters`);
     }
 
     if (checkResult.status !== "fail") {
