@@ -26,6 +26,7 @@ import {
   profileSemanticAssertions,
 } from "../meta-conformance/claim-coverage.ts";
 import { finishCertificate } from "./bundle.ts";
+import { controlReportCommand } from "./control-command.ts";
 import {
   controlOutcomes,
   controlRunId,
@@ -1096,25 +1097,7 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
   const directory = await mkdtemp(path.join(tmpdir(), "de006-bundle-"));
   try {
     const reportPath = path.join(directory, "controls.json");
-    const controls = await run([
-      "tools/conformance/meta-conformance/negative-controls.ts",
-      "--port",
-      "kernel",
-      "--profile",
-      "kernel.memory",
-      "--profile",
-      "kernel.backend-spi",
-      "--profile",
-      "kernel.backend-spi.transaction-clock",
-      "--profile",
-      "kernel.backend-spi.scope-removal",
-      "--profile",
-      "kernel.backend-spi.reclamation",
-      "--profile",
-      "kernel.backend-spi.thread-enumeration",
-      "--report-out",
-      reportPath,
-    ]);
+    const controls = await run(controlReportCommand("bundle", reportPath));
     expect(controls.code, controls.stderr + controls.stdout).toBe(0);
     const report: unknown = JSON.parse(await readFile(reportPath, "utf8"));
     const controlManifest: unknown = JSON.parse(

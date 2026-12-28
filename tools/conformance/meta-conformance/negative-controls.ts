@@ -16,6 +16,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -51,6 +52,7 @@ import {
   computeImplementationDigest,
   computeVerifierDigests,
   digestAdapterManifest,
+  digestRustControlSources,
 } from "../certification/provenance.ts";
 import type { CertificationAuthorityInput } from "../certification/schema-validation.ts";
 import { loadCertificationAuthorityInput } from "../certification/schema-validation.ts";
@@ -87,6 +89,10 @@ import {
   profileSemanticAssertions,
 } from "./claim-coverage.ts";
 import { runControlBatches } from "./control-batches.ts";
+import {
+  CONTROL_INVOCATION,
+  exchangeControlReports,
+} from "./control-invocation.ts";
 import { NEGATIVE_CONTROL_PORTS } from "./negative-control-config.ts";
 import type { NegativeControlPortConfig } from "./negative-control-config.ts";
 
@@ -310,7 +316,7 @@ const runProcess = async (
 ): Promise<{ code: number | null; stderr: string; timedOut: boolean }> => {
   const child = spawn("bun", args, {
     cwd: REPO_ROOT,
-    env,
+    env: { ...env, [CONTROL_INVOCATION]: undefined },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let stderr = "";
@@ -990,7 +996,11 @@ const snapshotControls = async (
   if (packet === undefined) {
     throw new Error("no control packet selected");
   }
+  if (configs.some((config) => config.packet !== packet)) {
+    throw new Error("control profile spans multiple authority packets");
+  }
   const verifierDigests = await computeVerifierDigests([packet]);
+  let rustSources: string | undefined;
   const adapterPaths = configs.flatMap((config) =>
     [config.controlAdapter, ...(config.branchAdapters ?? [])].map(
       (adapter) => ({ adapter, packet: config.packet })
@@ -1000,6 +1010,9 @@ const snapshotControls = async (
     adapterPaths,
     async ({ adapter, packet: adapterPacket }) => {
       const manifest = await readValidatedAdapterManifest(adapter);
+      if (manifest.language === "rust") {
+        rustSources ??= await digestRustControlSources();
+      }
       if (
         manifest.authorityPackets.length !== 1 ||
         manifest.authorityPackets[0] !== adapterPacket
@@ -1017,7 +1030,7 @@ const snapshotControls = async (
     adapter: display(config.controlAdapter),
     digest: await digestAdapterManifest(config.mutantAdapter),
   }));
-  return { verifierDigests, adapters, mutantManifests };
+  return { verifierDigests, adapters, mutantManifests, rustSources };
 };
 
 const assertRegisterGate = async (
@@ -1139,9 +1152,8 @@ export const checkFleetGate = async (
   return failures;
 };
 
-const main = async (): Promise<void> => {
-  const options = parseCli(process.argv.slice(2));
-  const input = await certificationInput(options.authority);
+export const selectControlConfigs = (args: readonly string[]) => {
+  const options = parseCli(args);
   const unknown = options.ports.filter(
     (port) => !NEGATIVE_CONTROL_PORTS.some((config) => config.port === port)
   );
@@ -1173,20 +1185,105 @@ const main = async (): Promise<void> => {
       configs: configs.filter((config) => config.profile === profile),
     })
   );
+  return { options, configs, groups, recordProvenance };
+};
+
+const readSharedProfile = (
+  text: string,
+  group: ReturnType<typeof selectControlConfigs>["groups"][number],
+  reused: Map<NegativeControlPortConfig, NegativeControlReport>
+): void => {
+  const saved: NegativeControlReport[] = JSON.parse(text);
+  if (!Array.isArray(saved) || saved.length !== group.configs.length) {
+    throw new Error(`${group.profile}: incomplete shared control reports`);
+  }
+  for (const [position, config] of group.configs.entries()) {
+    const report = saved[position];
+    if (
+      report.profile !== config.profile ||
+      report.port !== config.port ||
+      report.packet !== display(config.packet) ||
+      report.control.adapter !== display(config.controlAdapter) ||
+      report.mutantAdapter !== display(config.mutantAdapter)
+    ) {
+      throw new Error(
+        `${group.profile}: shared control configuration mismatch`
+      );
+    }
+    reused.set(config, report);
+  }
+};
+
+export const runControlSelection = async (
+  selection: ReturnType<typeof selectControlConfigs>,
+  execute: (
+    config: NegativeControlPortConfig
+  ) => Promise<NegativeControlReport>,
+  snapshot = snapshotControls
+) => {
+  const { options, configs, groups, recordProvenance } = selection;
   const snapshots = recordProvenance
-    ? await inSequence(
-        groups,
-        async (group) => await snapshotControls(group.configs)
-      )
+    ? await inSequence(groups, async (group) => await snapshot(group.configs))
     : [];
+  const address = recordProvenance
+    ? process.env[CONTROL_INVOCATION]
+    : undefined;
+  const reused = new Map<NegativeControlPortConfig, NegativeControlReport>();
+  const pending = new Map<string, string>();
+  if (address !== undefined) {
+    for (const [index, inputs] of snapshots.entries()) {
+      const group = groups[index];
+      const key = createHash("sha256")
+        .update(
+          JSON.stringify({
+            group,
+            inputs,
+            concurrency: options.concurrency ?? 4,
+            timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+            postgres: Object.keys(process.env)
+              .filter((name) => name.startsWith("PG"))
+              .toSorted()
+              .map((name) => [name, process.env[name]]),
+          })
+        )
+        .digest("hex");
+      const text = await exchangeControlReports(address, key);
+      if (text === undefined) {
+        pending.set(group.profile, key);
+        continue;
+      }
+      readSharedProfile(text, group, reused);
+    }
+  }
   const reports = await runControlBatches(configs, async (config) => {
-    const report = await runNegativeControls(config, {
-      ...options,
-      authority: input,
-    });
+    const report = reused.get(config) ?? (await execute(config));
     process.stdout.write(formatNegativeControlSummary(report));
     return report;
   });
+  const publications = [...pending].map(([profile, key]) => ({
+    key,
+    text: JSON.stringify(
+      reports.filter((report) => report.profile === profile)
+    ),
+  }));
+  const publish = async (): Promise<void> => {
+    if (address !== undefined) {
+      for (const { key, text } of publications) {
+        await exchangeControlReports(address, key, text);
+      }
+    }
+  };
+  return { reports, snapshots, publish };
+};
+
+const main = async (): Promise<void> => {
+  const selection = selectControlConfigs(process.argv.slice(2));
+  const { options, groups } = selection;
+  const input = await certificationInput(options.authority);
+  const { reports, snapshots, publish } = await runControlSelection(
+    selection,
+    (config) => runNegativeControls(config, { ...options, authority: input })
+  );
   const gateFailures: string[] = [];
   const controlRuns = await inSequence(groups, async (group) => {
     const groupReports = reports.filter(
@@ -1298,6 +1395,7 @@ const main = async (): Promise<void> => {
   if (gateFailures.length > 0) {
     throw new Error(gateFailures.join("; "));
   }
+  await publish();
 };
 
 if (import.meta.main) {

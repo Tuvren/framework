@@ -10,6 +10,7 @@ import { PINNED_CERTIFICATION_EVIDENCE } from "../../scripts/conformance/certifi
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
 import { readAdapterManifest } from "../harness/run-plans.ts";
 import { finishCertificate } from "./bundle.ts";
+import { controlReportCommand } from "./control-command.ts";
 import {
   assertCertificateUndetectedClaims,
   assertUndetectedClaimsMatch,
@@ -443,33 +444,7 @@ test("durable certificates share a run and link to matching profile control gate
   const directory = await mkdtemp(path.join(tmpdir(), "df005-certificates-"));
   try {
     const reportPath = path.join(directory, "controls.json");
-    const controls = await run([
-      "tools/conformance/meta-conformance/negative-controls.ts",
-      "--port",
-      "kernel",
-      "--profile",
-      "kernel.persistent-reopen",
-      "--profile",
-      "kernel.process-crash",
-      "--profile",
-      "kernel.shared-backend",
-      "--profile",
-      "kernel.memory",
-      "--profile",
-      "kernel.backend-spi",
-      "--profile",
-      "kernel.backend-spi.transaction-clock",
-      "--profile",
-      "kernel.backend-spi.scope-removal",
-      "--profile",
-      "kernel.backend-spi.reclamation",
-      "--profile",
-      "kernel.backend-spi.thread-enumeration",
-      "--profile",
-      "kernel.backend-spi.persistent-reopen",
-      "--report-out",
-      reportPath,
-    ]);
+    const controls = await run(controlReportCommand("durable", reportPath));
     expect(controls.code, controls.stderr + controls.stdout).toBe(0);
     const report = object(JSON.parse(await readFile(reportPath, "utf8")));
     const controlRuns = report.controlRuns;
