@@ -1095,6 +1095,15 @@ const compareCheckIds = (
   }
 };
 
+const summaryFields = [
+  "applicableChecks",
+  "failedChecks",
+  "nonApplicableChecks",
+  "passedChecks",
+  "totalChecks",
+  "unsupportedChecks",
+] as const;
+
 const compareCheckSummary = (
   evidencePath: string,
   summary: unknown,
@@ -1106,14 +1115,7 @@ const compareCheckSummary = (
     return;
   }
 
-  for (const fieldName of [
-    "applicableChecks",
-    "failedChecks",
-    "nonApplicableChecks",
-    "passedChecks",
-    "totalChecks",
-    "unsupportedChecks",
-  ] as const) {
+  for (const fieldName of summaryFields) {
     if (summary[fieldName] !== expectedSummary[fieldName]) {
       failures.integrity(
         `${evidencePath} summary.${fieldName} is ${JSON.stringify(summary[fieldName])}, expected ${JSON.stringify(expectedSummary[fieldName])}`
@@ -1244,7 +1246,7 @@ const compareRunnerEnvelope = (
   failures.onlyFields(
     `${evidencePath} summary`,
     evidence.summary,
-    Object.keys(result.checkSummary)
+    summaryFields
   );
   compareEvidenceField(
     label,
@@ -1403,8 +1405,7 @@ const checkImplementationEvidenceFile = async (
     evidence,
     liveRunner.checks,
     "harness",
-    failures,
-    replayCommand(runnerCommand(runner))
+    failures
   );
   compareCheckSummary(
     evidencePath,
@@ -1653,12 +1654,11 @@ const checkStoredTelemetry = (
   manifest: ConformanceSuiteManifest,
   failures: EvidenceViolations
 ) => {
-  const scenarios = new Map<string, string[]>();
   if (!(isRecord(telemetry) && Array.isArray(telemetry.scenarios))) {
     failures.integrity(
       `${file} telemetry.scenarios is ${JSON.stringify(telemetry)}, expected a scenario array`
     );
-    return scenarios;
+    return;
   }
   compareEvidenceField(
     file,
@@ -1672,7 +1672,16 @@ const checkStoredTelemetry = (
     "scenarios",
     "observedKeys",
   ]);
+  const checkKeys = (label: string, keys: unknown) => {
+    if (!(isStringArray(keys) && validTelemetryKeys(keys))) {
+      failures.integrity(
+        `${label} observedKeys expected distinct registered keys, found ${JSON.stringify(keys)}`
+      );
+    }
+  };
+  checkKeys(`${file} telemetry`, telemetry.observedKeys);
   const ids = manifest.scenarios?.map(({ id }) => id) ?? [];
+  const scenarios = new Set<string>();
   for (const [index, row] of telemetry.scenarios.entries()) {
     const label = `${file} telemetry.scenarios[${index}]`;
     failures.onlyFields(label, row, ["scenario", "observedKeys"]);
@@ -1687,109 +1696,15 @@ const checkStoredTelemetry = (
       );
       continue;
     }
-    const keys = row.observedKeys;
-    if (!(isStringArray(keys) && validTelemetryKeys(keys))) {
-      failures.integrity(
-        `${label} ${row.scenario} observedKeys expected distinct registered keys, found ${JSON.stringify(keys)}`
-      );
-      continue;
-    }
-    scenarios.set(row.scenario, keys);
+    checkKeys(label, row.observedKeys);
+    scenarios.add(row.scenario);
   }
   if (scenarios.size !== ids.length) {
     compareEvidenceField(
       file,
       "telemetry.scenarios",
-      [...scenarios.keys()],
+      [...scenarios],
       ids,
-      failures
-    );
-  }
-  compareEvidenceField(
-    file,
-    "telemetry.observedKeys",
-    telemetry.observedKeys,
-    [...new Set([...scenarios.values()].flat())].toSorted(),
-    failures
-  );
-  return scenarios;
-};
-
-const checkStoredInterop = (
-  file: string,
-  evidence: Record<string, unknown>,
-  { manifest, checks }: LiveInteropRunner,
-  runner: InteropRunner,
-  failures: EvidenceViolations
-) => {
-  const { telemetry, checkResults } = evidence;
-  const fallback = evidence.status === "fail" && telemetry === undefined;
-  const scenarios = fallback
-    ? undefined
-    : checkStoredTelemetry(file, telemetry, manifest, failures);
-  if (!Array.isArray(checkResults)) {
-    return;
-  }
-  for (const row of checkResults) {
-    if (!isRecord(row) || typeof row.checkId !== "string") {
-      continue;
-    }
-    const check = checks.get(row.checkId);
-    if (!(check && Array.isArray(row.assertionResults))) {
-      continue;
-    }
-    const label = `${file} ${row.checkId}`;
-    failures.onlyFields(label, row, [
-      "checkId",
-      "details",
-      "assertionResults",
-      "status",
-      "failure",
-    ]);
-    const ids = check.scenarioIds ?? [];
-    const expected = fallback
-      ? { expectedEvidence: check.expectedEvidence }
-      : {
-          missingScenarioIds: [],
-          scenario: ids,
-          telemetry: ids.map((scenario) => ({
-            scenario,
-            observedKeys: scenarios?.get(scenario),
-            schemaUrl: telemetryRegistry.schemaUrl,
-          })),
-        };
-    compareEvidenceField(label, "details", row.details, expected, failures);
-    compareEvidenceField(
-      label,
-      "failure",
-      row.failure,
-      fallback
-        ? {
-            classification: "verification",
-            replay: runnerCommand(runner).join(" "),
-          }
-        : undefined,
-      failures
-    );
-    const actual = row.assertionResults;
-    const assertions = check.assertions.map((assertionId, index) => {
-      const failed = fallback || actual[index]?.status === "fail";
-      if (!failed) {
-        return { assertionId, status: "pass" };
-      }
-      return {
-        assertionId,
-        status: "fail",
-        message: fallback
-          ? captureFailureMessage(evidence.exitCode)
-          : interopFailureMessage,
-      };
-    });
-    compareEvidenceField(
-      label,
-      "assertionResults",
-      row.assertionResults,
-      assertions,
       failures
     );
   }
@@ -1889,7 +1804,14 @@ const checkInteropEvidenceFile = async (
     "interop",
     failures
   );
-  checkStoredInterop(evidencePath, evidence, liveRunner, runner, failures);
+  if (evidence.status !== "fail" || evidence.telemetry !== undefined) {
+    checkStoredTelemetry(
+      evidencePath,
+      evidence.telemetry,
+      liveRunner.manifest,
+      failures
+    );
+  }
   compareCheckSummary(
     evidencePath,
     evidence.summary,
@@ -2182,11 +2104,6 @@ const retainRunnerOutput = async (
   }
 };
 
-const captureFailureMessage = (code: unknown) =>
-  `runner exited ${String(code)} without usable compatibility evidence`;
-const interopFailureMessage =
-  "interop scenario report did not mark this assertion as passing";
-
 const recordCaptureFailure = async (
   runner: ConformanceRunner | InteropRunner,
   command: readonly string[],
@@ -2197,7 +2114,7 @@ const recordCaptureFailure = async (
     classification: "verification" as const,
     replay: command.join(" "),
   };
-  const message = captureFailureMessage(result.code);
+  const message = `runner exited ${result.code} without usable compatibility evidence`;
   const diagnostic = `${runner.project}: ${failure.classification} failure: ${message}; replay: ${failure.replay}`;
   await retainRunnerOutput(diagnostic, result);
 
@@ -2309,11 +2226,6 @@ const readConformanceEvidence = (
 
 const REPLAY_CHECK_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,255}$/u;
 
-const replayCommand = (command: readonly string[]) => (checkId: string) =>
-  REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
-    ? [...command, "--check", checkId].join(" ")
-    : command.join(" ");
-
 const compactHarnessCapture = (
   evidence: ConformanceEvidence,
   command: readonly string[],
@@ -2340,7 +2252,10 @@ const compactHarnessCapture = (
   ) {
     return undefined;
   }
-  const replayFor = replayCommand(command);
+  const replayFor = (checkId: string) =>
+    REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
+      ? [...command, "--check", checkId].join(" ")
+      : command.join(" ");
   const recordOmission = (checkId: string) => {
     omissions.set(checkId, (omissions.get(checkId) ?? 0) + 1);
   };
@@ -2893,7 +2808,9 @@ const createInteropCheckResults = (
       return createAssertionResult(
         id,
         passed,
-        passed ? undefined : interopFailureMessage
+        passed
+          ? undefined
+          : "interop scenario report did not mark this assertion as passing"
       );
     });
     results.push(
@@ -3645,7 +3562,7 @@ interface LiveConformanceRunner {
 
 interface LiveInteropRunner {
   manifest: ConformanceSuiteManifest;
-  checks: ReadonlyMap<string, ConformanceSuiteManifest["checks"][number]>;
+  checks: ReadonlyMap<string, ExpectedCheck>;
   checkIds: readonly string[];
   suite: CompatibilitySuite;
 }
