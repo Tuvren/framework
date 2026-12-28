@@ -380,7 +380,8 @@ const prepareReportCli = async (directory: string) => {
 
 const prepareRefresh = async (
   directory: string,
-  fixture: "sample" | "corpus" = "sample"
+  fixture: "sample" | "corpus" = "sample",
+  controlledAdapter = "rust/conformance-adapter/adapter.json"
 ) => {
   const at = (name: string) => path.join(directory, name);
   await prepareReportCli(directory);
@@ -435,7 +436,7 @@ const prepareRefresh = async (
         const red = target === "interop" && fault === "red";
         return {code: red ? 1 : 0, stdout: red ? input.replace('"completed":true', '"completed":false') : input, stderr: fault === "corpus" ? "MARK-CORPUS-STDERR" : ""};
       }
-      const selected = target === "interop" || args.includes("rust/conformance-adapter/adapter.json");
+      const selected = target === "interop" || args.includes(${JSON.stringify(controlledAdapter)});
       return run([process.execPath, "controlled.ts", target, String(selected)], options);
     };
   `
@@ -1528,8 +1529,7 @@ for (const mode of ["clean", "red", "committed"]) {
   });
 }
 
-const prepareCorpus = async (directory: string) => {
-  const base = await preparePublication(directory, "corpus");
+const writeCorpusCaptures = async (directory: string, base: string) => {
   const before = await generationBytes(base);
   for (const {
     adapterManifestPath,
@@ -1543,7 +1543,7 @@ const prepareCorpus = async (directory: string) => {
       JSON.stringify({ ...evidence, language })
     );
   }
-  return { base, before };
+  return before;
 };
 
 const malformedCapture = (target: string, marker: string) => {
@@ -1974,6 +1974,25 @@ const declareGoState = async (directory: string, state: GoState) => {
   await writeFile(file, JSON.stringify(fleet));
 };
 
+const attributeSelectedChecks = async (
+  adapterPath: string,
+  rows: StoredCheckCopy[]
+) => {
+  const { checks } = await readLiveConformanceTopology(adapterPath);
+  for (const row of rows) {
+    const selected = checks.get(row.checkId);
+    if (!selected) {
+      throw new Error(`${adapterPath} did not select ${row.checkId}`);
+    }
+    if (selected !== "profile" && "compiledCheck" in selected) {
+      row.details = {
+        ...row.details,
+        ...planAttribution(selected.adapterId, selected.plan),
+      };
+    }
+  }
+};
+
 const selectGoFaultCheck = async (directory: string) => {
   const packet = await bunFile(
     path.join(root, "spec/kernel/authority-packet.json")
@@ -1987,20 +2006,22 @@ const selectGoFaultCheck = async (directory: string) => {
     ({ checkId }: { checkId: string }) => checkId === conditional
   );
   expect(checks).toHaveLength(1);
+  const planPath = path.join(directory, "fault-plan.json");
+  const packetPath = path.join(directory, "fault-packet.json");
   await writeFile(
-    path.join(directory, "fault-plan.json"),
+    planPath,
     JSON.stringify({ ...plan, fixtures: undefined, checks })
   );
   await writeFile(
-    path.join(directory, "fault-packet.json"),
+    packetPath,
     JSON.stringify({
       ...packet,
-      conformancePlans: [{ ...core, path: "fault-plan.json" }],
+      conformancePlans: [{ ...core, path: planPath }],
     })
   );
   const adapter = {
     ...(await readAdapterManifest(goAdapter)),
-    authorityPackets: ["fault-packet.json"],
+    authorityPackets: [packetPath],
     capabilities: [
       ...plan.applicability.capabilities,
       ...checks[0].capabilities,
@@ -2013,9 +2034,9 @@ const selectGoFaultCheck = async (directory: string) => {
   const passing = source.checkResults.find(
     (row: StoredCheckCopy) => row.checkId === conditional
   );
+  await attributeSelectedChecks(path.join(directory, goAdapter), [passing]);
   return async (status: GoState) => {
     const check = structuredClone(passing);
-    check.details.adapterId = adapter.adapterId;
     if (status === "unsupported") {
       unsupportedCapture(check);
     }
@@ -2120,9 +2141,33 @@ for (const flag of ["", "--allow-failing-evidence"]) {
     });
   }
 
-  test(`kernel inventory: refuses a mismatched runner before promotion (${mode})`, async () => {
-    await scratch(async (directory) => {
-      const { base } = await prepareCorpus(directory);
+  describe(`kernel inventory: refuses a mismatched runner before promotion (${mode})`, () => {
+    let directory: string;
+    let base: string;
+    beforeAll(async () => {
+      directory = await scratchDirectory();
+      base = await preparePublication(directory, "corpus");
+      for (const { adapterManifestPath, project } of CONFORMANCE_RUNNERS) {
+        const file = path.join(
+          base,
+          "evidence",
+          `certification-harness.${project}.json`
+        );
+        const evidence = await bunFile(file).json();
+        await attributeSelectedChecks(
+          path.join(directory, adapterManifestPath),
+          evidence.checkResults
+        );
+        await writeFile(file, JSON.stringify(evidence));
+      }
+      await writeCorpusCaptures(directory, base);
+      const initial = await publication(directory, "check", "--check");
+      expect(initial.code, initial.stderr).toBe(0);
+    });
+    afterAll(async () => {
+      await rm(directory, { recursive: true, force: true });
+    });
+    test("preserves the generation and retains runner output on identity mismatch", async () => {
       const before = await inventory(base);
       const adapter = await readAdapterManifest(goAdapter);
       adapter.implementationId = "other-kernel";
@@ -2388,7 +2433,8 @@ const captureCases: Record<string, CaptureCase> = {
 };
 
 const refreshCorpus = async (directory: string, scenario: CaptureCase) => {
-  const { base, before: original } = await prepareCorpus(directory);
+  const base = await preparePublication(directory, "corpus");
+  const original = await writeCorpusCaptures(directory, base);
   const before = await inventory(base);
   const project = `kernel-${scenario.adapter ?? "typescript"}-certification`;
   const runner = CONFORMANCE_RUNNERS.find((lane) => lane.project === project);
@@ -2778,7 +2824,7 @@ for (const destination of [
 describe("selected plan attribution through the compatibility CLI", () => {
   let directory: string;
   let stored: string;
-  const relative = `${reports}/evidence/${harnessTarget}`;
+  const relative = `${reports}/evidence/${harnessFile}`;
   const identity = (checkId: string) => ({
     packetId: "tuvren.kernel.protocol",
     planId: `probe.${checkId}`,
@@ -2789,12 +2835,9 @@ describe("selected plan attribution through the compatibility CLI", () => {
 
   beforeAll(async () => {
     directory = await scratchDirectory();
-    await prepareRefresh(directory);
+    await prepareRefresh(directory, "sample", kernelAdapter);
     const adapter = await readAdapterManifest(kernelAdapter);
-    const adapterPath = path.join(
-      directory,
-      "rust/conformance-adapter/adapter.json"
-    );
+    const adapterPath = path.join(directory, kernelAdapter);
     const packet = path.join(directory, "probe-packet.json");
     await writeFile(
       adapterPath,
@@ -2898,7 +2941,7 @@ describe("selected plan attribution through the compatibility CLI", () => {
     });
     expect(result.code, result.stderr).toBe(0);
     stored =
-      (await readArtifacts(directory)).get(`evidence/${harnessTarget}`) ?? "";
+      (await readArtifacts(directory)).get(`evidence/${harnessFile}`) ?? "";
     const expected = (checkId: string) => ({
       ...identity(checkId),
       adapterId: adapter.adapterId,
