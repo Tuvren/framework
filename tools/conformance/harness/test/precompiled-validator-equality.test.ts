@@ -15,11 +15,17 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import type { AnySchema, ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 
+import type { CatalogOperation } from "../core/certification-rules.js";
+import {
+  createControlInputValidationWithCompiler,
+  unwrapLiterals,
+} from "../core/control-input.js";
 import type { GeneratedValidator } from "../generated/validators/index.js";
 import {
   adapterManifestValidator,
@@ -138,6 +144,133 @@ const standaloneFor = (entry: ValidatorInventoryEntry): GeneratedValidator => {
   }
   return found[1];
 };
+
+function* inputNodes(
+  schema: unknown,
+  path: string
+): Generator<[string, boolean | Record<string, unknown>]> {
+  if (typeof schema === "boolean") {
+    yield [path, schema];
+  }
+  if (!isRecord(schema)) {
+    return;
+  }
+  yield [path, schema];
+  if (isRecord(schema.properties)) {
+    for (const [name, child] of Object.entries(schema.properties)) {
+      yield* inputNodes(child, `${path}/${name}`);
+    }
+  }
+  yield* inputNodes(schema.items, `${path}/items`);
+  for (const key of ["prefixItems", "allOf", "anyOf", "oneOf"]) {
+    const children = schema[key];
+    if (Array.isArray(children)) {
+      for (const [index, child] of children.entries()) {
+        yield* inputNodes(child, `${path}/${key}/${index}`);
+      }
+    }
+  }
+}
+
+const projectionWithAjv = (encoding: Record<string, unknown>) => {
+  const ajv = new Ajv2020({ strict: false });
+  ajv.addSchema(encoding);
+  return createControlInputValidationWithCompiler(encoding, {
+    compile: (schema) => ajv.compile(schema as AnySchema),
+    errorsText: () => "invalid",
+  });
+};
+
+test("projection retains composition siblings and enforces oneOf on known values", () => {
+  const validation = projectionWithAjv({});
+  const operation: CatalogOperation = {
+    kind: "syscall",
+    observation: {},
+    operationId: "composition",
+    input: {
+      required: ["pending", "known"],
+      anyOf: [{ type: "object" }],
+      properties: {
+        known: { oneOf: [{ type: "integer" }, { const: 1 }], minimum: 0 },
+      },
+    },
+  };
+  const pending = { $ref: "input.pending" };
+  const problem = (value: unknown) =>
+    validation.operationInputProblem(operation, value, true);
+  assert.equal(problem({ pending, known: 0 }), undefined);
+  assert.notEqual(problem({ pending }), undefined);
+  assert.notEqual(problem({ pending, known: -1 }), undefined);
+  assert.notEqual(problem({ pending, known: 1 }), undefined);
+});
+
+test("syscall projection agrees with complete catalog validation for every known input node", async () => {
+  const inventory = await collectValidatorInventory();
+  const samples = new Map<string, unknown>();
+  for (const entry of inventory.entries) {
+    if (
+      !["catalog-input", "projected-input", "encoding-record"].includes(
+        entry.family
+      )
+    ) {
+      continue;
+    }
+    for (const { value } of entry.cases) {
+      const references = new Set<unknown>();
+      unwrapLiterals(value, references);
+      if (references.size === 0) {
+        samples.set(JSON.stringify(value), value);
+      }
+    }
+  }
+  const ajv = new Ajv2020({ strict: false });
+  ajv.addSchema(inventory.encodingSchema);
+  const validation = projectionWithAjv(inventory.encodingSchema);
+  const catalog = JSON.parse(
+    readFileSync("spec/conformance/kernel/operations.json", "utf8")
+  ) as { operations: CatalogOperation[] };
+  const mismatches: string[] = [];
+  let accepted = 0;
+  let rejected = 0;
+  for (const operation of catalog.operations) {
+    if (operation.kind !== "syscall" || operation.deprecated) {
+      continue;
+    }
+    for (const [path, schema] of inputNodes(
+      operation.input,
+      operation.operationId
+    )) {
+      const complete = ajv.compile(schema);
+      // A pending sibling forces assessment through projection, not its reference-free fast path.
+      const wrapped = {
+        ...operation,
+        input: { properties: { known: schema, pending: true } },
+      };
+      for (const [label, value] of samples) {
+        const expected = complete(value);
+        const actual =
+          validation.operationInputProblem(
+            wrapped,
+            { known: { $literal: value }, pending: { $ref: "input.pending" } },
+            true
+          ) === undefined;
+        if (expected) {
+          accepted += 1;
+        } else {
+          rejected += 1;
+        }
+        if (actual !== expected) {
+          mismatches.push(
+            `${path}: ${label} complete=${expected} projected=${actual}`
+          );
+        }
+      }
+    }
+  }
+  assert.ok(accepted > 0 && rejected > 0);
+  console.log({ samples: samples.size, accepted, rejected });
+  assert.deepEqual(mismatches, []);
+});
 
 test("precompiled validators exactly match runtime Ajv verdicts and normalized diagnostics", async () => {
   const inventory = await collectValidatorInventory(process.cwd());

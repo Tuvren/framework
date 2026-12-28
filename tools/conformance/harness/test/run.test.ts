@@ -1798,13 +1798,17 @@ describe("kernel syscall argument projection", () => {
         planVersion: "0.1.0",
         certificationRules: "enforcing",
         applicability: {
-          capabilities: [health ? "kernel.backend-spi" : "kernel.syscall"],
+          capabilities: [
+            operation.startsWith("kernel.backend.")
+              ? "kernel.backend-spi"
+              : "kernel.syscall",
+          ],
         },
         checks: [
           {
             checkId: "projection.probe.call",
             operation,
-            input: { hex: "01" },
+            input: { hex: "01", tx: "tx" },
             steps:
               step === undefined
                 ? undefined
@@ -1914,6 +1918,31 @@ describe("kernel syscall argument projection", () => {
     expect(dispatched).toEqual([{}]);
     expect(result?.status).toBe("pass");
   });
+
+  test.each([
+    [-1, "must be >= 0"],
+    [0.5, "must be integer"],
+  ] as const)(
+    "assesses threads.list limit %s beside an unresolved handle",
+    async (limit, error) => {
+      const { violations, dispatched } = await probe(
+        "kernel.backend.threads.list",
+        {
+          arguments: {
+            transactionHandle: { $ref: "input.tx" },
+            options: { limit },
+          },
+        }
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          rule: "control-input",
+          message: expect.stringContaining(`data/options/limit ${error}`),
+        })
+      );
+      expect(dispatched).toEqual([]);
+    }
+  );
 
   test("defers nested byte references but not undeclared parameters", async () => {
     const valid = await probe(put, { arguments: nested });
