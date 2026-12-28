@@ -259,6 +259,15 @@ The worktree started at `0389256`. The subsequent CI-only changes at `2bca924` d
 | First published Turn | `bun tools/scripts/publish-registry.ts --verify-consumer` ran with 0.2.0 and 0.5.0 separately. Each fresh registry install completed a first Turn with two durable messages. Neither test compiles the backend testkit entrypoints or verifies publication provenance. |
 | Release records | GitHub records the [0.2.0 rehearsal](https://github.com/Tuvren/framework/actions/runs/36618149458), [publish](https://github.com/Tuvren/framework/actions/runs/36622549665) and [tagged release](https://github.com/Tuvren/framework/releases/tag/v0.2.0), and the [0.5.0 rehearsal](https://github.com/Tuvren/framework/actions/runs/47483555910), [publish](https://github.com/Tuvren/framework/actions/runs/47483868590) and [tagged release](https://github.com/Tuvren/framework/releases/tag/v0.5.0). They do not establish the historical timing of local commands or all publisher settings. |
 
+## Integrated verification after EPIC-D
+
+The [CI repair](https://github.com/Tuvren/framework/pull/249) brought the release gate back through both jobs. This also supplies the two integration checks owed by EPIC-D. Both checked the same Git tree, `c8af2ba4f8fdc0d151a8c906d9ce8a209b39f545`, which includes EPIC-A through EPIC-E. The merged commit [280e327](https://github.com/Tuvren/framework/commit/280e327ec303fb5d5431668b9ea0dff9e6ecb160) has that tree.
+
+- The [GitHub verification job](https://github.com/Tuvren/framework/actions/runs/52340855179/job/161883532837) checked out the PR merge commit `03d8191770265283276c5822420d7d9f3d6f7f4a`. All 40 steps of `bun run verify` passed. The [Bazel job](https://github.com/Tuvren/framework/actions/runs/52340855179/job/161883533435) passed independently.
+- At the PR head `2bca924ffa5988fa26213680f7605917c6be6e03`, the local command `bun run nx run-many -t test --parallel=1` passed for 45 projects and 29 prerequisite tasks. Nx reused 72 of 74 task results. This was the ordinary cached workspace check.
+
+This closes the integration obligation. KRT-Q004 still needs to compare control reuse across all three consumers and an independent execution.
+
 ## Evolution handoff
 
 1. Product defines the supported stabilization scope, fixed tool identity, public host lifecycle, durable recovery and erasure boundaries.

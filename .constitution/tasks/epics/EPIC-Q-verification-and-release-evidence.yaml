@@ -93,7 +93,7 @@ tickets:
     description: "Close the three-consumer evidence gap under OD-49 on a single revision. Check the direct adapter build against bundled harness changes and eliminate simultaneous Cargo operations sharing a target directory. Distinguish real timeouts from resource contention before adjusting any test."
     acceptance:
       mode: invariant
-      evidence: "Retain the full release gate and the serialized workspace test results on one integrated revision containing EPIC-D. Compare a full invocation and an independent control run with the same selected inputs. Observe executions for each of the two bundle tests and conformance. For eligible groups, compare complete reports, activation, assertions and identity. A changed host check forces execution without changing a passing verdict. A harness edit invalidates the direct build and independent Cargo projects use one shared directory serially."
+      evidence: "Compare a full invocation and an independent control run with the same selected inputs. Observe executions for each of the two bundle tests and conformance. For eligible groups, compare complete reports, activation, assertions and identity. A changed host check forces execution without changing a passing verdict. A harness edit invalidates the direct build and independent Cargo projects use one shared directory serially."
     flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: planned
@@ -102,7 +102,6 @@ tickets:
       - "EPIC-A#follow-up:0177cf8e35bf"
       - "EPIC-A#follow-up:5e100f6c7647"
       - "EPIC-B#follow-up:7927c914217d"
-      - "EPIC-D#follow-up:b84d0c08d8f4"
   - id: KRT-Q005
     title: "Prove a checked path for reconciliation before enforcing branch rules"
     type: Chore
