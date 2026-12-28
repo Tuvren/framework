@@ -954,22 +954,33 @@ export const readLiveConformanceTopology = async (
       manifest,
       manifest.authorityPackets
     );
-    const diagnostics = [
-      ...findProfileSelectionFailures(profiles, plans, selection).map(
-        ({ profileId, requiredCheckId }) =>
-          `profile.${profileId}.required.${requiredCheckId}`
-      ),
-      ...profiles.flatMap((profile) =>
-        profile.requiredCapabilities
-          .filter((capability) => !capabilities.includes(capability))
-          .map(
-            (capability) =>
-              `profile.${profile.profileId}.capability.${capability}`
-          )
-      ),
-    ];
-    for (const checkId of diagnostics) {
+    const addDiagnostic = (profileId: string, finding: string) => {
+      const checkId = `profile.${profileId}.${finding}`;
+      const existing = checks.get(checkId);
+      if (existing !== undefined) {
+        const origin =
+          existing !== "profile" && "compiledCheck" in existing
+            ? `plan ${existing.plan.plan.planId}`
+            : "another profile diagnostic";
+        throw new Error(
+          `${adapterManifestPath} selects duplicate check ${checkId}: profile ${profileId} diagnostic conflicts with ${origin}`
+        );
+      }
       checks.set(checkId, "profile");
+    };
+    for (const { profileId, requiredCheckId } of findProfileSelectionFailures(
+      profiles,
+      plans,
+      selection
+    )) {
+      addDiagnostic(profileId, `required.${requiredCheckId}`);
+    }
+    for (const { profileId, requiredCapabilities } of profiles) {
+      for (const capability of requiredCapabilities) {
+        if (!capabilities.includes(capability)) {
+          addDiagnostic(profileId, `capability.${capability}`);
+        }
+      }
     }
   }
 

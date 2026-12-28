@@ -204,6 +204,58 @@ test("topology excludes handle checks for protocol 0.1 while retaining compatibl
   });
 });
 
+test.each([
+  "required.kernel.syscall.concurrent_writer.a_first",
+  "capability.kernel.codec",
+])(
+  "topology rejects a scheduled check colliding with profile.kernel.memory.%s",
+  async (finding) => {
+    await scratch(async (directory) => {
+      const checkId = `profile.kernel.memory.${finding}`;
+      const adapter = await readAdapterManifest(kernelAdapter);
+      if (finding.startsWith("required.")) {
+        adapter.protocol.version = "0.1.0";
+      } else {
+        adapter.capabilities = adapter.capabilities.filter(
+          (capability) => capability !== "kernel.codec"
+        );
+      }
+      const source =
+        "spec/conformance/kernel/plans/kernel-protocol-core-syscall.json";
+      const plan: { checks: { checkId: string }[] } = JSON.parse(
+        await readFile(source, "utf8")
+      );
+      const check = plan.checks.find(
+        (entry) =>
+          entry.checkId === "kernel.syscall.protocol.deterministic_hashing"
+      );
+      if (!check) {
+        throw new Error(`missing deterministic hashing check in ${source}`);
+      }
+      check.checkId = checkId;
+      const copy = path.join(directory, "plans", path.basename(source));
+      await mkdir(path.dirname(copy));
+      await symlink(
+        path.join(root, "spec/conformance/kernel/fixtures"),
+        path.join(directory, "fixtures")
+      );
+      await writeFile(copy, JSON.stringify(plan));
+      const packet = await readFile(adapter.authorityPackets[0], "utf8");
+      const packetPath = path.join(directory, "authority-packet.json");
+      await writeFile(
+        packetPath,
+        packet.replaceAll(source, path.relative(root, copy))
+      );
+      adapter.authorityPackets = [packetPath];
+      const adapterPath = path.join(directory, "adapter.json");
+      await writeFile(adapterPath, JSON.stringify(adapter));
+      await expect(readLiveConformanceTopology(adapterPath)).rejects.toThrow(
+        `duplicate check ${checkId}: profile kernel.memory diagnostic conflicts with plan tuvren.kernel.protocol.core.syscall`
+      );
+    });
+  }
+);
+
 const harnessFile =
   "certification-harness.kernel-typescript-certification.json";
 const interopFile =
@@ -1764,6 +1816,38 @@ const attribution = ({
   planId,
   planVersion,
 }: Record<string, unknown>) => ({ adapterId, packetId, planId, planVersion });
+
+test("historical Go row and plan match the reviewed revision", async () => {
+  const checkId = "kernel-protocol-af.branch-set-head-rejects-lateral-lineage";
+  expect(historicalGo).toMatchObject({
+    revision: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d",
+    evidencePath:
+      "reports/compatibility/evidence/certification-harness.kernel-go-certification.json",
+    planPath: "spec/conformance/kernel/plans/kernel-protocol-extended.json",
+    suiteId: "tuvren.kernel.protocol",
+    suiteVersion: "0.1.0",
+    adapterId: "go-kernel",
+    checkResults: [{ checkId }],
+    plan: {
+      checks: [{ checkId }],
+      packetId: "tuvren.kernel.legacy",
+      planId: "tuvren.kernel.protocol.extended",
+      planVersion: "0.3.0",
+    },
+  });
+  const fixture = await readFile(
+    path.join(import.meta.dirname, "fixtures/go-legacy-attribution.json"),
+    "utf8"
+  );
+  // Raw checkResults and plan bytes vs. git show: verbatim row, reindented plan slice without the check's trailing comma.
+  const slice = fixture.slice(
+    fixture.indexOf('  "checkResults":'),
+    fixture.lastIndexOf("\n}")
+  );
+  expect(createHash("sha256").update(slice).digest("hex")).toBe(
+    "67defd43b1ec280a0921c36167e56ef5b0e3f370da0175ecac34792791dfd7dc"
+  );
+});
 
 test(`Go selection at ${historicalGo.revision} resolves against the selected plan, not its suite`, async () => {
   await scratch(async (directory) => {
