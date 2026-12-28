@@ -1417,26 +1417,49 @@ export const runControlSelection = async (
     return report;
   });
   const publications = [...pending].map(([profile, key]) => ({
+    profile,
     key,
     text: JSON.stringify(
       reports.filter((report) => report.profile === profile)
     ),
   }));
+  const shareable = new Set<string>();
+  const checkInputs = async (
+    group: (typeof groups)[number],
+    failures: string[]
+  ) => {
+    const initial = snapshots[groups.indexOf(group)];
+    if (initial === undefined) {
+      return undefined;
+    }
+    const { runtime, ...before } = initial;
+    const { runtime: finalRuntime, ...after } = await snapshot(group.configs);
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      failures.push(
+        `${group.profile}: verifier or implementation inputs changed during the control run`
+      );
+    } else if (runtime !== undefined && runtime === finalRuntime) {
+      shareable.add(group.profile);
+    }
+    return { before, after };
+  };
   const publish = async (): Promise<void> => {
     if (address !== undefined) {
-      for (const { key, text } of publications) {
-        await exchangeControlReports(address, key, text);
+      for (const { profile, key, text } of publications) {
+        if (shareable.has(profile)) {
+          await exchangeControlReports(address, key, text);
+        }
       }
     }
   };
-  return { reports, snapshots, publish };
+  return { reports, checkInputs, publish };
 };
 
 const main = async (): Promise<void> => {
   const selection = selectControlConfigs(process.argv.slice(2));
   const { options, groups } = selection;
   const input = await certificationInput(options.authority);
-  const { reports, snapshots, publish } = await runControlSelection(
+  const { reports, checkInputs, publish } = await runControlSelection(
     selection,
     (config) => runNegativeControls(config, { ...options, authority: input })
   );
@@ -1449,20 +1472,12 @@ const main = async (): Promise<void> => {
       (options.mutants?.length ?? 0) === 0
         ? await checkFleetGate(group.configs, groupReports, input)
         : [];
-    const before = snapshots[groups.indexOf(group)];
-    const after =
-      before === undefined ? undefined : await snapshotControls(group.configs);
-    const stable =
-      before !== undefined && JSON.stringify(before) === JSON.stringify(after);
-    if (before !== undefined && !stable) {
-      failures.push(
-        `${group.profile}: verifier or implementation inputs changed during the control run`
-      );
-    }
+    const inputs = await checkInputs(group, failures);
     gateFailures.push(...failures);
-    if (before === undefined) {
+    if (inputs === undefined) {
       return [];
     }
+    const { before, after } = inputs;
     let registerValid = true;
     try {
       const first = group.configs[0];
@@ -1504,7 +1519,6 @@ const main = async (): Promise<void> => {
         ownValid = false;
       }
       const ownStable =
-        after !== undefined &&
         JSON.stringify(before.verifierDigests) ===
           JSON.stringify(after.verifierDigests) &&
         JSON.stringify(adapter) ===
