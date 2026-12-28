@@ -29,7 +29,10 @@
         "{workspaceRoot}/oxfmt.config.ts",
         "{workspaceRoot}/.gitignore",
         "{workspaceRoot}/tsconfig.json",
-        "{workspaceRoot}/tsconfig.base.json"
+        "{workspaceRoot}/tsconfig.base.json",
+        {
+          "runtime": "bun -e \"import { readdirSync } from 'node:fs'; console.log(readdirSync('reports/compatibility').includes('evidence.bak-pending'))\""
+        }
       ],
       "options": {
         "cwd": ".",
