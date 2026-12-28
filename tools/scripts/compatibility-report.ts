@@ -42,19 +42,22 @@ import {
   findProfileSelectionFailures,
   readClaimedProfiles,
 } from "../conformance/certification/profile.js";
-import { selectCheck } from "../conformance/harness/check-selection.js";
+import { selectChecks } from "../conformance/harness/core/check-selection.js";
 import {
   readAdapterManifest as readValidatedAdapterManifest,
   readPlans,
 } from "../conformance/harness/run-plans.js";
 import { runCommand } from "./lib/command-runner.js";
 import {
+  checkStoredVerdicts,
+  type ExpectedCheck,
+} from "./lib/compatibility-evidence.js";
+import {
   assertConformanceEvidence,
   createAssertionResult,
   createCheckResult,
   createConformanceEvidenceSummary,
   deriveConformanceRunStatus,
-  findCheckedInFailureViolations,
   toCheckedInCheckResult,
 } from "./lib/conformance-contract.js";
 import type {
@@ -925,144 +928,58 @@ const checkLiveSuiteTopology = async (
   }
 };
 
-export const readLivePlanChecks = (
-  planJson: string,
-  capabilities: ReadonlySet<string>,
-  protocolVersion: string
-): { allCheckIds: string[]; applicableCheckIds: string[] } => {
-  const plan: unknown = JSON.parse(planJson);
-  if (!isRecord(plan)) {
-    throw new Error("conformance plan must contain a JSON object");
-  }
-
-  const applicability = isRecord(plan.applicability)
-    ? plan.applicability
-    : undefined;
-  const checks = Array.isArray(plan.checks) ? plan.checks.filter(isRecord) : [];
-  const allCheckIds = checks
-    .map((check) => check.checkId)
-    .filter((checkId): checkId is string => typeof checkId === "string");
-
-  const applicableCheckIds: string[] = [];
-  const required = readStringArray(applicability?.capabilities);
-  const requested = new Set<string>();
-
-  for (const check of checks) {
-    if (typeof check.checkId !== "string") {
-      continue;
-    }
-
-    const steps = Array.isArray(check.steps)
-      ? check.steps.filter(isRecord).map((step) => ({
-          action: typeof step.action === "string" ? step.action : undefined,
-        }))
-      : undefined;
-    const selection = selectCheck({
-      adapter: capabilities,
-      checkId: check.checkId,
-      protocolVersion,
-      requested,
-      required: [...required, ...readStringArray(check.capabilities)],
-      steps,
-    });
-    if (selection.selected) {
-      applicableCheckIds.push(check.checkId);
-    }
-  }
-
-  return {
-    allCheckIds,
-    applicableCheckIds,
-  };
-};
-
 export const readLiveConformanceTopology = async (
   adapterManifestPath: string
 ): Promise<LiveConformanceRunner> => {
-  const manifest = await readAdapterManifest(adapterManifestPath);
-  const suite = readAdapterSuite(manifest, adapterManifestPath);
-  const capabilities = new Set(readStringArray(manifest.capabilities));
-  if (
-    !isRecord(manifest.protocol) ||
-    typeof manifest.protocol.version !== "string"
-  ) {
-    throw new Error(`${adapterManifestPath} must declare a protocol version`);
-  }
-  const protocolVersion = manifest.protocol.version;
-  const packetPaths = readStringArray(manifest.authorityPackets);
-  const applicableCheckIds: string[] = [];
-  const allCheckIds: string[] = [];
-  const seenPlanPaths = new Set<string>();
-
-  await forEachSequential(packetPaths, async (packetPath) => {
-    const packetManifest: unknown = JSON.parse(
-      await readFile(path.resolve(REPO_ROOT, packetPath), "utf-8")
-    );
-
-    if (!isRecord(packetManifest)) {
-      throw new Error(`${packetPath} must contain a JSON object`);
-    }
-
-    const conformancePlans = Array.isArray(packetManifest.conformancePlans)
-      ? packetManifest.conformancePlans.filter(isRecord)
-      : [];
-
-    await forEachSequential(conformancePlans, async (plan) => {
-      if (typeof plan.path !== "string") {
-        return;
-      }
-
-      const planPath = path.resolve(REPO_ROOT, plan.path);
-
-      if (seenPlanPaths.has(planPath)) {
-        return;
-      }
-
-      seenPlanPaths.add(planPath);
-
-      const planJson = await readFile(planPath, "utf-8");
-      const planChecks = readLivePlanChecks(
-        planJson,
-        capabilities,
-        protocolVersion
-      );
-      applicableCheckIds.push(...planChecks.applicableCheckIds);
-      allCheckIds.push(...planChecks.allCheckIds);
-    });
+  const manifest = await readValidatedAdapterManifest(adapterManifestPath);
+  const { boundary, suiteId, suiteVersion, capabilities } = manifest;
+  const plans = await readPlans(manifest, { packets: [], plans: [] });
+  const { applicable, selection } = selectChecks(plans, manifest, {
+    capabilities: [],
+    checks: [],
   });
-
-  const applicableCheckIdSet = new Set(applicableCheckIds);
-  if (readStringArray(manifest.profiles).length > 0) {
-    const validated = await readValidatedAdapterManifest(adapterManifestPath);
-    const profiles = await readClaimedProfiles(validated, packetPaths);
-    const plans = await readPlans(validated, { packets: [], plans: [] });
-    const selection = allCheckIds.map((checkId) => ({
-      checkId,
-      selected: applicableCheckIdSet.has(checkId),
-    }));
-    applicableCheckIds.push(
+  const checks = new Map<string, ExpectedCheck>();
+  for (const scheduled of applicable) {
+    const { checkId } = scheduled.compiledCheck.check;
+    if (checks.has(checkId)) {
+      throw new Error(
+        `${adapterManifestPath} selects duplicate check ${checkId}`
+      );
+    }
+    checks.set(checkId, scheduled);
+  }
+  if (manifest.profiles?.length) {
+    const profiles = await readClaimedProfiles(
+      manifest,
+      manifest.authorityPackets
+    );
+    const diagnostics = [
       ...findProfileSelectionFailures(profiles, plans, selection).map(
         ({ profileId, requiredCheckId }) =>
           `profile.${profileId}.required.${requiredCheckId}`
       ),
       ...profiles.flatMap((profile) =>
         profile.requiredCapabilities
-          .filter((capability) => !capabilities.has(capability))
+          .filter((capability) => !capabilities.includes(capability))
           .map(
             (capability) =>
               `profile.${profile.profileId}.capability.${capability}`
           )
-      )
-    );
+      ),
+    ];
+    for (const checkId of diagnostics) {
+      checks.set(checkId, "profile");
+    }
   }
 
   return {
-    applicableCheckIds,
-    capabilities: [...capabilities],
-    nonApplicableCheckIds: allCheckIds.filter(
-      (checkId) => !applicableCheckIdSet.has(checkId)
-    ),
-    suite,
+    applicableCheckIds: [...checks.keys()],
+    capabilities,
+    checks,
+    nonApplicableCheckIds: selection
+      .filter(({ selected }) => !selected)
+      .map(({ checkId }) => checkId),
+    suite: { boundary, suiteId, suiteVersion },
   };
 };
 
@@ -1184,7 +1101,7 @@ const compareNonApplicableCheckIds = (
 
   if (!hasSameStringSet(actualCheckIds, expectedCheckIds)) {
     failures.push(
-      `${evidencePath} nonApplicableCheckIds do not match live conformance plan topology`
+      `${evidencePath} nonApplicableCheckIds do not match live suite topology`
     );
   }
 };
@@ -1277,10 +1194,12 @@ const checkImplementationEvidenceFile = async (
     result.checkIds,
     failures
   );
-  failures.push(
-    ...findCheckedInFailureViolations(evidence.checkResults).map(
-      (violation) => `${evidencePath} ${violation}`
-    )
+  checkStoredVerdicts(
+    evidencePath,
+    evidence,
+    liveRunner.checks,
+    "harness",
+    failures
   );
   compareCheckSummary(
     evidencePath,
@@ -1322,6 +1241,7 @@ const checkImplementationEvidence = async (
     }))
   );
 
+  checkConformanceRunnerInventory(implementations, liveEntries, failures);
   await forEachSequential(implementations, async (implementation) => {
     await forEachSequential(implementation.results, async (result) => {
       const liveEntry = liveEntries.find(
@@ -1372,10 +1292,14 @@ const createCompatibilityRunnerKey = (
   suiteVersion: string
 ): string => `${implementationId}:${suiteId}@${suiteVersion}`;
 
-const checkConformanceRunnerInventory = async (
+const checkConformanceRunnerInventory = (
   implementations: readonly CompatibilityImplementation[],
+  liveEntries: readonly {
+    runner: ConformanceRunner;
+    liveRunner: LiveConformanceRunner;
+  }[],
   failures: string[]
-): Promise<void> => {
+): void => {
   const matrixRunnerKeys = new Set(
     implementations.flatMap((implementation) =>
       implementation.results.map((result) =>
@@ -1388,8 +1312,7 @@ const checkConformanceRunnerInventory = async (
     )
   );
 
-  await forEachSequential(CONFORMANCE_RUNNERS, async (runner) => {
-    const liveRunner = await readLiveConformanceRunner(runner);
+  for (const { runner, liveRunner } of liveEntries) {
     const runnerKey = createCompatibilityRunnerKey(
       runner.implementationId,
       liveRunner.suite.suiteId,
@@ -1401,7 +1324,7 @@ const checkConformanceRunnerInventory = async (
         `compatibility matrix is missing live implementation ${runner.implementationId} for ${liveRunner.suite.suiteId}@${liveRunner.suite.suiteVersion}`
       );
     }
-  });
+  }
 };
 
 const checkInteropRunnerInventory = (
@@ -1423,11 +1346,15 @@ const readLiveInteropRunner = async (
   runner: InteropRunner
 ): Promise<LiveInteropRunner> => {
   const suiteManifest = await readSuiteManifest(runner.manifestPath);
+  const checks = new Map(
+    suiteManifest.checks
+      .filter((check) => check.interopPairs?.includes(runner.pairId) === true)
+      .map((check) => [check.checkId, check] as const)
+  );
 
   return {
-    checkIds: suiteManifest.checks
-      .filter((check) => check.interopPairs?.includes(runner.pairId) === true)
-      .map((check) => check.checkId),
+    checkIds: [...checks.keys()],
+    checks,
     suite: {
       boundary: suiteManifest.boundary,
       suiteId: suiteManifest.suiteId,
@@ -1544,23 +1471,23 @@ const checkInteropEvidenceFile = async (
     result.checkIds,
     failures
   );
+  checkStoredVerdicts(
+    evidencePath,
+    evidence,
+    liveRunner.checks,
+    "interop",
+    failures
+  );
   compareCheckSummary(
     evidencePath,
     evidence.summary,
     result.checkSummary,
     failures
   );
-  compareStringSet(
+  compareNonApplicableCheckIds(
     evidencePath,
-    "checkResults",
-    Array.isArray(evidence.checkResults)
-      ? evidence.checkResults
-          .map((checkResult) =>
-            isRecord(checkResult) ? checkResult.checkId : undefined
-          )
-          .filter((checkId): checkId is string => typeof checkId === "string")
-      : [],
-    liveRunner.checkIds,
+    evidence.nonApplicableCheckIds,
+    [],
     failures
   );
 };
@@ -1582,7 +1509,6 @@ const checkCompatibilityEvidence = async (): Promise<void> => {
     matrixEvidencePaths,
     failures
   );
-  await checkConformanceRunnerInventory(matrix.implementations, failures);
   checkInteropRunnerInventory(matrix.interop, failures);
 
   const liveInteropEntries = await readLiveInteropRunners();
@@ -2873,6 +2799,7 @@ interface RunnerResults {
 }
 
 interface LiveConformanceRunner {
+  checks: ReadonlyMap<string, ExpectedCheck>;
   applicableCheckIds: readonly string[];
   capabilities: readonly string[];
   nonApplicableCheckIds: readonly string[];
@@ -2880,6 +2807,7 @@ interface LiveConformanceRunner {
 }
 
 interface LiveInteropRunner {
+  checks: ReadonlyMap<string, ExpectedCheck>;
   checkIds: readonly string[];
   suite: CompatibilitySuite;
 }

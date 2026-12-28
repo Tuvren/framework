@@ -15,16 +15,33 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFile } from "node:fs/promises";
+import {
+  copyFile,
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import path from "node:path";
 
 import Ajv2020 from "ajv/dist/2020.js";
 
 import { createMemoryAuthoritySource } from "../../conformance/harness/core/authority-source.ts";
+import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
 import {
   classifyConformanceReportStatus,
-  readLivePlanChecks,
+  readLiveConformanceTopology,
 } from "../compatibility-report.ts";
 import { PINNED_CERTIFICATION_EVIDENCE } from "../conformance/certification-schema-examples.ts";
+import { runCommand } from "./command-runner.ts";
+import { checkStoredVerdicts } from "./compatibility-evidence.ts";
+import type {
+  ConformanceAssertionResult,
+  ConformanceCheckResult,
+} from "./conformance-contract.ts";
 import {
   assertConformanceEvidence,
   createAssertionResult,
@@ -88,23 +105,295 @@ test("in-memory certification evidence schema validation matches the Node driver
   ).toBe(outcome(() => assertConformanceEvidence(invalid, "invalid")));
 });
 
-test("topology excludes handle checks for protocol 0.1 while retaining compatible checks", () => {
-  const plan = JSON.stringify({
-    applicability: { capabilities: ["kernel.barrier"] },
-    checks: [
-      { checkId: "plain", steps: [{ operation: "kernel.store.get" }] },
-      { checkId: "handles", steps: [{ action: "start" }] },
-      { checkId: "missing", capabilities: ["kernel.unavailable"] },
-    ],
+const root = path.resolve(import.meta.dirname, "../../..");
+const kernelAdapter = "typescript/kernel/conformance-adapter/adapter.json";
+const scratch = async (run: (directory: string) => Promise<void>) => {
+  const cache = path.join(root, ".cache");
+  await mkdir(cache, { recursive: true });
+  const directory = await mkdtemp(path.join(cache, "compatibility-check-"));
+  try {
+    await run(directory);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+};
+
+test("topology excludes handle checks for protocol 0.1 while retaining compatible checks", async () => {
+  await scratch(async (directory) => {
+    const adapter = await readAdapterManifest(kernelAdapter);
+    const adapterPath = path.join(directory, "adapter.json");
+    adapter.protocol.version = "0.1.0";
+    await writeFile(adapterPath, JSON.stringify(adapter));
+    const previous = await readLiveConformanceTopology(adapterPath);
+    const current = await readLiveConformanceTopology(kernelAdapter);
+    const handle = "kernel.syscall.concurrent_writer.a_first";
+    expect(previous.nonApplicableCheckIds).toContain(handle);
+    expect(previous.applicableCheckIds).toContain(
+      "kernel.syscall.protocol.deterministic_hashing"
+    );
+    expect(current.applicableCheckIds).toContain(handle);
+    const diagnostic = `profile.kernel.memory.required.${handle}`;
+    expect(previous.checks.get(diagnostic)).toBe("profile");
+    const failures: string[] = [];
+    checkStoredVerdicts(
+      "copy",
+      {
+        ...runnerEvidence(),
+        checkResults: [
+          createCheckResult(diagnostic, [
+            createAssertionResult(`${diagnostic}.applicability`, true),
+          ]),
+        ],
+      },
+      new Map([[diagnostic, "profile"]]),
+      "harness",
+      failures
+    );
+    expect(failures).toEqual([
+      `copy ${diagnostic} profile selection diagnostic ${diagnostic}.applicability must fail`,
+    ]);
   });
-  const capabilities = new Set(["kernel.barrier"]);
-  expect(readLivePlanChecks(plan, capabilities, "0.1.0")).toEqual({
-    allCheckIds: ["plain", "handles", "missing"],
-    applicableCheckIds: ["plain"],
+});
+
+const harnessFile =
+  "certification-harness.kernel-typescript-certification.json";
+const interopFile =
+  "tuvren.framework.kernel-interop-smoke.typescript-framework__rust-kernel.json";
+const codecCheck = "kernel.codec.all-ones-bytes.opaque";
+const streamingCheck = "framework.interop.streaming_observability";
+
+interface StoredCheckCopy {
+  assertionResults: ConformanceAssertionResult[];
+  checkId: string;
+  details: Record<string, unknown>;
+  status: string;
+}
+
+const checkCopy = async (
+  mutate?: (directory: string) => Promise<void>,
+  expected: string[] = []
+) => {
+  await scratch(async (directory) => {
+    const cli = "tools/scripts/compatibility-report.ts";
+    await mkdir(path.join(directory, "tools/scripts"), { recursive: true });
+    await copyFile(path.join(root, cli), path.join(directory, cli));
+    for (const name of [
+      "tools/scripts/lib",
+      "tools/conformance",
+      "spec",
+      "typescript",
+      "rust",
+      "go",
+      "python",
+      "dart",
+    ]) {
+      await symlink(path.join(root, name), path.join(directory, name), "dir");
+    }
+    const reports = "reports/compatibility";
+    await cp(path.join(root, reports), path.join(directory, reports), {
+      recursive: true,
+    });
+    await mutate?.(directory);
+    const result = await runCommand(["bun", cli, "--check"], {
+      cwd: directory,
+      captureOutput: true,
+    });
+    if (mutate === undefined) {
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stdout).toContain("compatibility evidence check passed");
+    } else {
+      expect(result.code).not.toBe(0);
+      expect(result.stderr).toContain("compatibility evidence check failed");
+      expect(
+        result.stderr
+          .split("\n")
+          .some((line) => expected.every((part) => line.includes(part))),
+        result.stderr
+      ).toBe(true);
+    }
   });
+};
+
+const rejectCopy = (
+  file: string,
+  checkId: string,
+  reason: string,
+  change: (check: StoredCheckCopy, first: ConformanceAssertionResult) => void
+) => {
+  test(`stored ${checkId}: ${reason}`, async () => {
+    const relative = `reports/compatibility/evidence/${file}`;
+    await checkCopy(
+      async (directory) => {
+        const target = path.join(directory, relative);
+        const copy: { checkResults: StoredCheckCopy[] } = JSON.parse(
+          await readFile(target, "utf8")
+        );
+        const check = copy.checkResults.find(
+          (item) => item.checkId === checkId
+        );
+        const first = check?.assertionResults[0];
+        if (!(check && first)) {
+          throw new Error(`missing ${checkId} assertions in ${relative}`);
+        }
+        change(check, first);
+        await writeFile(target, JSON.stringify(copy));
+      },
+      [relative, checkId, reason]
+    );
+  });
+};
+
+test("stored compatibility CLI accepts the unmodified corpus including non-applied and unsupported rows", () =>
+  checkCopy());
+
+for (const [file, checkId, assertionId] of [
+  [harnessFile, codecCheck, `${codecCheck}.1.resultField`],
+  [interopFile, streamingCheck, "completed"],
+] as const) {
+  rejectCopy(file, checkId, "status must be fail", (_, first) => {
+    first.status = "fail";
+  });
+  rejectCopy(file, checkId, "status must be pass", (check) => {
+    check.status = "fail";
+  });
+  rejectCopy(file, checkId, `missing assertion ${assertionId}`, (check) => {
+    check.assertionResults = check.assertionResults.filter(
+      (item) => item.assertionId !== assertionId
+    );
+  });
+  rejectCopy(file, checkId, "is unconditional", (_, first) => {
+    first.when = "not_applied";
+  });
+  test(`stored ${file} rejects a summary forged in both the matrix and the evidence`, async () => {
+    const relative = `reports/compatibility/evidence/${file}`;
+    await checkCopy(
+      async (directory) => {
+        const target = path.join(directory, relative);
+        const matrixPath = path.join(
+          directory,
+          "reports/compatibility/compatibility-matrix.json"
+        );
+        const copy: {
+          summary: { passedChecks: number; unsupportedChecks?: number };
+        } = JSON.parse(await readFile(target, "utf8"));
+        copy.summary.passedChecks -= 1;
+        copy.summary.unsupportedChecks = 1;
+        const matrix: unknown = JSON.parse(await readFile(matrixPath, "utf8"));
+        await writeFile(target, JSON.stringify(copy));
+        await writeFile(
+          matrixPath,
+          JSON.stringify(matrix, (_, value: unknown) =>
+            typeof value === "object" &&
+            value !== null &&
+            "evidencePath" in value &&
+            value.evidencePath === relative
+              ? { ...value, checkSummary: copy.summary }
+              : value
+          )
+        );
+      },
+      [relative, "summary.passedChecks must equal"]
+    );
+  });
+}
+
+for (const id of [
+  "hash.1.resultField",
+  "requiredEvidence.result.trace.hash.result",
+]) {
+  rejectCopy(
+    harnessFile,
+    codecCheck,
+    `missing assertion ${codecCheck}.${id}`,
+    (check) => {
+      check.assertionResults = check.assertionResults.filter(
+        (item) => item.assertionId !== `${codecCheck}.${id}`
+      );
+    }
+  );
+}
+
+for (const field of ["scenario", "telemetry"]) {
+  rejectCopy(
+    interopFile,
+    streamingCheck,
+    `missing required interop evidence details.${field}`,
+    (check) => {
+      Reflect.deleteProperty(check.details, field);
+    }
+  );
+}
+
+const faultCheck = "kernel.syscall.controls.before_commit";
+rejectCopy(harnessFile, faultCheck, "requires a when marker", (_, first) => {
+  Reflect.deleteProperty(first, "when");
+});
+
+test("unsupported faults retain prior step verdicts; setup and earlier assertion failures remain red", async () => {
+  const topology = await readLiveConformanceTopology(kernelAdapter);
+  const selected = topology.checks.get(faultCheck);
+  if (!selected) {
+    throw new Error(`missing ${faultCheck}`);
+  }
+  const check = (result: ConformanceCheckResult) => {
+    const failures: string[] = [];
+    checkStoredVerdicts(
+      "copy",
+      {
+        checkResults: [result],
+        status: result.status,
+        summary: {
+          ...createConformanceEvidenceSummary([result]),
+          applicableChecks: 1,
+          nonApplicableChecks: 0,
+        },
+      },
+      new Map([[faultCheck, selected]]),
+      "harness",
+      failures
+    );
+    return failures;
+  };
+  const support: ConformanceAssertionResult = {
+    assertionId: `${faultCheck}.faultSupport`,
+    status: "unsupported",
+  };
+  const details = { unsupported: { code: "kernel_fault_point_unsupported" } };
+  const prefix: ConformanceAssertionResult[] = [
+    {
+      assertionId: `${faultCheck}.consumed.1.resultField`,
+      status: "pass",
+      when: "not_applied",
+    },
+    {
+      assertionId: `${faultCheck}.consumed.2.resultField`,
+      status: "pass",
+      when: "applied",
+    },
+  ];
   expect(
-    readLivePlanChecks(plan, capabilities, "0.2.0").applicableCheckIds
-  ).toEqual(["plain", "handles"]);
+    check(createCheckResult(faultCheck, [...prefix, support], details))
+  ).toEqual([]);
+  expect(check(createCheckResult(faultCheck, [support], details))).toEqual([
+    `copy ${faultCheck} does not match a catalogued unsupported fault point`,
+  ]);
+  const failed = createAssertionResult(
+    `${faultCheck}.consumed.2.resultField`,
+    false
+  );
+  expect(
+    check(
+      createCheckResult(
+        faultCheck,
+        [...prefix.slice(0, 1), failed, support],
+        details
+      )
+    )
+  ).toEqual([`copy ${faultCheck} failed: ${failed.assertionId}`]);
+  const setup = createAssertionResult(`${faultCheck}.setup`, false);
+  expect(check(createCheckResult(faultCheck, [setup]))).toEqual([
+    `copy ${faultCheck} failed: ${setup.assertionId}`,
+  ]);
 });
 
 describe("conformance evidence contract", () => {

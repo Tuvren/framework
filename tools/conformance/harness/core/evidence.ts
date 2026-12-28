@@ -515,7 +515,7 @@ const readCheckResult = (
   };
 };
 
-const readCheckResults = (
+export const readConformanceCheckResults = (
   value: unknown,
   label: string
 ): readonly ConformanceCheckResult[] => {
@@ -523,9 +523,13 @@ const readCheckResults = (
     throw new TypeError(`${label} must be an array`);
   }
 
-  const checkResults = value.map((checkResult, index) =>
-    readCheckResult(checkResult, `${label}[${index}]`)
-  );
+  const checkResults = value.map((checkResult: unknown, index) => {
+    const id =
+      isRecord(checkResult) && typeof checkResult.checkId === "string"
+        ? ` (${checkResult.checkId})`
+        : "";
+    return readCheckResult(checkResult, `${label}[${index}]${id}`);
+  });
   assertUniqueIds(
     checkResults.map((checkResult) => checkResult.checkId),
     label
@@ -588,29 +592,11 @@ const assertSafeInteger = (
   }
 };
 
-export const assertConformanceEvidence: (
-  value: unknown,
-  label: string,
-  validation: ConformanceEvidenceValidation
-) => asserts value is ConformanceEvidence = (
-  value: unknown,
-  label: string,
-  validation: ConformanceEvidenceValidation
-): asserts value is ConformanceEvidence => {
-  if (!isRecord(value)) {
-    throw new Error(`${label} must be an object`);
-  }
-
-  assertNonEmptyString(value.boundary, `${label}.boundary`);
-  assertNonEmptyString(value.implementationId, `${label}.implementationId`);
-  assertNonEmptyString(value.language, `${label}.language`);
-  assertNonEmptyString(value.suiteId, `${label}.suiteId`);
-  assertNonEmptyString(value.suiteVersion, `${label}.suiteVersion`);
-
-  const checkResults = readCheckResults(
-    value.checkResults,
-    `${label}.checkResults`
-  );
+export const assertConformanceSummary = (
+  value: Record<string, unknown>,
+  checkResults: readonly ConformanceCheckResult[],
+  label: string
+): void => {
   const nonApplicableCheckIds =
     readOptionalStringArray(
       value.nonApplicableCheckIds,
@@ -681,7 +667,32 @@ export const assertConformanceEvidence: (
       `${label}.status must be ${expectedStatus} for the provided check results`
     );
   }
+};
 
+export const assertConformanceEvidence: (
+  value: unknown,
+  label: string,
+  validation: ConformanceEvidenceValidation
+) => asserts value is ConformanceEvidence = (
+  value: unknown,
+  label: string,
+  validation: ConformanceEvidenceValidation
+): asserts value is ConformanceEvidence => {
+  if (!isRecord(value)) {
+    throw new Error(`${label} must be an object`);
+  }
+
+  assertNonEmptyString(value.boundary, `${label}.boundary`);
+  assertNonEmptyString(value.implementationId, `${label}.implementationId`);
+  assertNonEmptyString(value.language, `${label}.language`);
+  assertNonEmptyString(value.suiteId, `${label}.suiteId`);
+  assertNonEmptyString(value.suiteVersion, `${label}.suiteVersion`);
+
+  const checkResults = readConformanceCheckResults(
+    value.checkResults,
+    `${label}.checkResults`
+  );
+  assertConformanceSummary(value, checkResults, label);
   validation.assertSchema(value, label);
   if (Array.isArray(value.undetectedClaims)) {
     assertUniqueIds(

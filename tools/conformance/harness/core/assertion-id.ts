@@ -23,3 +23,8 @@ export const assertionId = (
   stepId?: string
 ): string =>
   `${checkId}${stepId === undefined ? "" : `.${stepId}`}.${index + 1}.${kind}`;
+
+export const requiredEvidenceAssertionId = (
+  checkId: string,
+  path: string
+): string => `${checkId}.requiredEvidence.${path}`;
