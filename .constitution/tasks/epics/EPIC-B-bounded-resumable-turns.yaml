@@ -376,6 +376,7 @@ closeout:
     - "A crash while the calls of one grouped decision are being carried out loses the decisions that have no stored result yet, so a replacement runtime admits those calls afresh: a rejected call can run and an edit is lost. Same on master; closing it needs the durable decision record of OD-47."
     - "When a second gate pauses a call the host has already edited and the runtime is lost before that call runs, the replacement asks for approval again with the original input; the host must repeat its edit. Keeping it needs the durable decision record of OD-47."
     - "In a parallel batch, middleware that repeats a sibling's result before that result is stored fails the turn with invalid_stream_event. Same on master."
+    - "Middleware can add a call the model never requested to an approval request. If a context rewrite during a takeover removes the stored result of such a call, the replacement asks for the call again, and it runs again if the host approves it again. On master the rest of such a batch was dropped or failed."
     - "During a takeover, a context rewrite that puts an extra copy of a stored result before its assistant message leaves that extra copy in history. Same on master."
     - "When a replacement runtime recovers a batch without an approval and storing a later result fails, a result it had just stored is lost. Same on master."
     - "A call that another call's middleware puts into its approval request is not charged against the server rate limit. Same on master; AX003 does not cover grouped requests."
