@@ -20,17 +20,11 @@ const installNix = {
   source: "DeterminateSystems/nix-installer-action",
   tag: "v23",
 } as const;
-const cacheNix = {
-  sha: "7df957e333c1e5da7721f60227dbba6d06080569",
-  source: "nix-community/cache-nix-action",
-  tag: "v7.0.2",
-} as const;
 const setup = "./.github/actions/setup-toolchain";
 
 export const reviewedActions = {
   ".github/actions/setup-toolchain/action.yml": {
     "runs.steps.0": installNix,
-    "runs.steps.1": cacheNix,
   },
   ".github/workflows/ci.yml": {
     "jobs.bazel.steps.0": checkout,

@@ -4,31 +4,17 @@
 # Dependabot updates cover workflows, not this directory. Keep bootstrap
 # pins aligned with release.yml and tools/scripts/lib/reviewed-actions.ts.
 #
-# The Nix store cache sits between the Nix install and the devenv install so
-# both the devenv CLI closure and the project's devenv shell closure restore
-# from cache. The primary key hashes only exact Nix inputs (devenv.lock,
-# devenv.nix, devenv.yaml, and this file, which carries the nixpkgs pin for
-# the devenv CLI). The prefix fallback restore is safe for a Nix store —
-# store paths are content-addressed and evaluation always re-resolves from
-# the locked inputs, so a stale restored store can only pre-seed valid paths,
-# never substitute wrong dependency state for the pinned one.
+# Let Nix obtain store paths from its binary caches. Restoring the entire
+# store also merges its SQLite database, which fails with newer ValidPaths
+# schemas (https://github.com/nix-community/cache-nix-action/issues/372).
 name: Setup toolchain
-description: Install Nix and devenv with Nix store caching (shared by all CI jobs)
+description: Install Nix and the pinned devenv CLI for both CI jobs
 
 runs:
   using: composite
   steps:
     - name: Install Nix
       uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-
-    - name: Cache the Nix store
-      uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
-      with:
-        primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.lock', 'devenv.nix', 'devenv.yaml', '.github/actions/setup-toolchain/action.yml') }}
-        restore-prefixes-first-match: nix-${{ runner.os }}-
-        # Trim dead paths before saving so the cache stays bounded; live
-        # profile/gc-roots (the devenv CLI and shell closures) are kept.
-        gc-max-store-size-linux: 6G
 
     - name: Install devenv
       # Pinned to the exact nixpkgs revision providing devenv 2.4.0.
