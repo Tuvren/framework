@@ -134,7 +134,7 @@ tickets:
       evidence: "The README agrees with discovery, selected authority and measured results for every kernel implementation. The audit baseline shows 68 passes and 241 non-applicable checks per legacy-only port, 146 Rust passes without a certificate and 25 TypeScript kernel certificates. Withhold one qualifying profile in a disposable copy while keeping its raw lane green: only its certificate disappears from the public summary, its raw count stays unchanged and another backend's controls cannot restore it. Restoring matching evidence restores the claim. Changing only the README to overstate certification invalidates the freshness check."
     flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-E006
     title: "Reject malformed ordinary syscall arguments before adapter dispatch"
     type: Chore

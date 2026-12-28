@@ -14,13 +14,31 @@
  * limitations under the License.
  */
 
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { markdown } from "bun";
 
+import {
+  CERTIFICATION_MANIFEST_PATH,
+  type CertificationManifest,
+} from "../conformance/certification/certification-manifest.js";
+import { readAdapterManifest } from "../conformance/harness/run-plans.js";
 import { createCheckPhases, WORKSPACE_LINT_STEP } from "./check.js";
+import type { CompatibilityMatrix } from "./compatibility-report.js";
+import { runCommand } from "./lib/command-runner.js";
 import { FORMAT_CHECK_STEP } from "./verify.js";
 import type { VerificationPhase, VerificationStep } from "./verify.js";
 
@@ -233,3 +251,185 @@ for (const file of ["README.md", "AGENTS.md"]) {
     expect(guidanceProblems(file, valid, plan)).toEqual([]);
   });
 }
+
+const SQLITE_ROW = /^\| \[typescript-kernel-sqlite\].+$/mu;
+const RUST_ROW = /^\| \[rust-kernel\].+$/mu;
+
+test("both compatibility freshness targets hash the README", () => {
+  const project: { targets: Record<string, { inputs: string[] }> } = JSON.parse(
+    readFileSync(
+      new URL("../../reports/compatibility/project.json", import.meta.url),
+      "utf8"
+    )
+  );
+  for (const target of ["check", "codegen"]) {
+    expect(project.targets[target]?.inputs).toContain(
+      "{workspaceRoot}/README.md"
+    );
+  }
+});
+
+describe("README kernel support", () => {
+  const root = path.resolve(import.meta.dirname, "../..");
+  const cli = "tools/scripts/compatibility-report.ts";
+  const matrixPath = "reports/compatibility/compatibility-matrix.json";
+  const readme = readFileSync(path.join(root, "README.md"), "utf8");
+  const discovery = readFileSync(
+    path.join(root, CERTIFICATION_MANIFEST_PATH),
+    "utf8"
+  );
+  const matrix = readFileSync(path.join(root, matrixPath), "utf8");
+  const profile = "kernel.process-crash";
+  const withoutClaim = readme.replace(SQLITE_ROW, (line) =>
+    line.replace(`, \`${profile}\``, "")
+  );
+  let directory: string;
+  const at = (file: string) => path.join(directory, file);
+  let reducedMatrix: string;
+  let reducedDiscovery: string;
+
+  beforeAll(async () => {
+    const cache = path.join(root, ".cache");
+    await mkdir(cache, { recursive: true });
+    directory = await mkdtemp(path.join(cache, "kernel-support-"));
+    execFileSync("git", ["init", "--quiet"], { cwd: directory });
+    for (const file of [
+      cli,
+      "tools/scripts/lib",
+      "tools/conformance",
+      "tools/schemas",
+      "spec",
+      "reports/compatibility",
+    ]) {
+      await cp(path.join(root, file), at(file), { recursive: true });
+    }
+    for (const language of ["typescript", "rust", "go", "python", "dart"]) {
+      await symlink(path.join(root, language), at(language), "dir");
+    }
+
+    const fleet: CertificationManifest = JSON.parse(discovery);
+    const certified = fleet.certified.filter(
+      (entry) =>
+        !(
+          entry.project === "kernel-typescript-sqlite-certification" &&
+          entry.profile === profile
+        )
+    );
+    expect(certified.length).toBe(fleet.certified.length - 1);
+    reducedDiscovery = JSON.stringify({ ...fleet, certified });
+    await writeFile(at(CERTIFICATION_MANIFEST_PATH), reducedDiscovery);
+    const copy: CompatibilityMatrix = JSON.parse(matrix);
+    copy.certificates = copy.certificates.filter(
+      (row) =>
+        !(
+          row.implementationId === "typescript-kernel-sqlite" &&
+          row.profile === profile
+        )
+    );
+    expect(
+      copy.certificates.some(
+        (row) =>
+          row.implementationId === "typescript-kernel-postgres" &&
+          row.profile === profile
+      )
+    ).toBe(true);
+    expect(withoutClaim).not.toBe(readme);
+
+    // Discovery is itself a verifier-authority input for every remaining certificate.
+    const provenance: typeof import("../conformance/certification/provenance.js") =
+      await import(at("tools/conformance/certification/provenance.ts"));
+    for (const entry of fleet.inventory) {
+      const adapter = await readAdapterManifest(at(entry.adapter));
+      const rows = copy.certificates.filter(
+        (row) => row.implementationId === adapter.implementationId
+      );
+      if (rows.length > 0) {
+        const { verifierAuthority } =
+          await provenance.computeSourceVerifierDigests(
+            adapter.authorityPackets
+          );
+        for (const row of rows) {
+          row.digests.verifierAuthority = verifierAuthority;
+        }
+      }
+    }
+    reducedMatrix = JSON.stringify(copy);
+  });
+
+  afterAll(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const check = async (
+    summary: string,
+    inventory = discovery,
+    ledger = matrix
+  ) => {
+    await writeFile(at(CERTIFICATION_MANIFEST_PATH), inventory);
+    await writeFile(at(matrixPath), ledger);
+    await writeFile(at("README.md"), summary);
+    return await runCommand(["bun", cli, "--check"], {
+      cwd: directory,
+      captureOutput: true,
+    });
+  };
+
+  test("a README-only certificate overstatement fails freshness", async () => {
+    const changed = readme.replace(RUST_ROW, (line) =>
+      line.replace("None", "`kernel.memory`")
+    );
+    const result = await check(changed);
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain("README.md kernel support is stale");
+  });
+
+  test("PostgreSQL's certificate cannot preserve a withheld SQLite claim", async () => {
+    const result = await check(readme, reducedDiscovery, reducedMatrix);
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain("README.md kernel support is stale");
+    expect(result.stderr).toContain(
+      withoutClaim
+        .slice(
+          withoutClaim.indexOf("### Kernel support"),
+          withoutClaim.indexOf("## Guides")
+        )
+        .trimEnd()
+    );
+  });
+
+  test("withholding only SQLite process-crash leaves the raw lane and other claims unchanged", async () => {
+    const result = await check(withoutClaim, reducedDiscovery, reducedMatrix);
+    expect(result.code, result.stderr).toBe(0);
+    expect(await readFile(at("README.md"), "utf8")).toBe(withoutClaim);
+  });
+
+  test("borrowing the PostgreSQL certificate cannot restore SQLite process-crash", async () => {
+    const copy: CompatibilityMatrix = JSON.parse(matrix);
+    const certificates = copy.certificates.filter(
+      (row) => row.profile === profile
+    );
+    const sqlite = certificates.find(
+      (row) => row.implementationId === "typescript-kernel-sqlite"
+    );
+    const postgres = certificates.find(
+      (row) => row.implementationId === "typescript-kernel-postgres"
+    );
+    if (!(sqlite && postgres)) {
+      throw new Error(
+        `expected SQLite and PostgreSQL certificates for ${profile}`
+      );
+    }
+    sqlite.digests = postgres.digests;
+    const result = await check(readme, discovery, JSON.stringify(copy));
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain(
+      `stale certificate digest adapterManifest for ${sqlite.implementationId} ${profile}`
+    );
+  });
+
+  test("restoring matching discovery and evidence restores the claim", async () => {
+    const result = await check(readme);
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain("compatibility evidence check passed");
+  });
+});
