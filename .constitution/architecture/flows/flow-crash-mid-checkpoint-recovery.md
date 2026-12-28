@@ -1,10 +1,10 @@
 ---
 job: JOB-01
-capabilities: [CAP-005, CAP-006]
+capabilities: [CAP-002, CAP-005, CAP-006]
 boundaries: [BND-03, BND-17, BND-18]
 view: sequence
 certainty: assumed
-assumption: "Migrated from markdown; not yet exercised by an integration test."
+assumption: "Existing checkpoint tests cover interruption around commit. The compound hard-failure transition and durable predecessor order still require shared recovery evidence."
 ---
 ### 4.11 Crash Mid-Checkpoint and Clean Recovery (Fault-Injection-Verified)
 
@@ -33,3 +33,10 @@ Framework-->>Verify: recovered head is consistent; no partial or corrupt lineage
 Note over Verify,NewProc: conformance asserts resume-or-fail-clean across every supported backend capability
 ```
 
+### Hard failure and lineage
+
+A checkpoint advances both the Branch and Turn positions atomically. On a hard iteration failure, the kernel checks ownership and the expected positions, fails the Run and restores both positions to the last stable state in one transaction. Retain the original cause and call identifiers. Partial failed work must never become a readable live or archived Branch. A deliberate rewind of committed work retains ordinary archival behavior.
+
+After a lost acknowledgement, consult durable state before retrying. A stale worker cannot overwrite a successor’s progress. Ordinary interruption of a checkpoint still follows its own rollback or recovery rule.
+
+Predecessors must have been created earlier. Use the same durable order for admission, reopen, full integrity checks and reclamation, even when timestamps tie. Shared stores supply transaction time for all kernel-stamped writes. Embedded stores use the injected clock. Reject a timestamp regression without manufacturing a later timestamp.

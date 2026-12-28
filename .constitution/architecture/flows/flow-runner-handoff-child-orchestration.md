@@ -26,7 +26,8 @@ Context->>Kernel: create new TurnTree with rewritten message set and rebuilt man
 Kernel-->>Framework: committed handoff checkpoint
 Framework->>Orch: spawn child execution handle when delegation is requested
 Orch->>Events: emit descendant-attributed orchestration events
-Orch-->>Framework: child execution handle, inherited execution surface, and aggregated subtree events
+Orch-->>Framework: child execution handle, individual result and attributed subtree events
 Framework-->>Runner: continue with updated control ownership or child coordination primitives, preserving handoff and nested attribution semantics
 ```
 
+A handoff transfers control. A delegated worker returns its individual result. The host combines results and decides how a child failure affects sibling work. Observing all descendant events does not make aggregation a durable Step.

@@ -10,7 +10,7 @@ assumption: "Migrated from markdown; not yet exercised by an integration test."
 
 - **Maps to PRD capability:** CAP-P0-068 (side-effect-once under preemption), supported by the Backend-Authoritative Lease Clock Model and the Side-Effect-Once Under Preemption Model
 
-This flow shows the one failure a single-process runtime never had to consider: in a shared-backend, multi-worker deployment, a paused worker is preempted while a non-idempotent external call is in flight. Durable writes are already protected by run-status and fencing checks; this flow shows how the backend-authoritative lease clock plus the idempotency envelope prevent the *external side effect* from happening twice.
+The store rejects writes from a worker that lost its lease. The receiving system deduplicates any repeated external delivery using the original logical call identity.
 
 ```mermaid
 sequenceDiagram
@@ -29,11 +29,14 @@ B->>State: create replacement run from recovered durable head
 A-->>A: resumes; in-flight call to Ext returns
 A->>State: attempt to commit result under old fencing token
 State--xA: rejected — stale fencing token (durable write fenced)
-Note over A: framework does NOT retry the in-flight non-idempotent call; handle aborts
-B->>Ext: re-dispatch same logical call with same idempotency identity
-Note over B,Ext: identity is (turnId, callId) — the Turn survives the preemption and B's replacement Run, so keying on runId or the fencing token would have handed Ext a NEW key here and defeated the dedup
-Note over B,Ext: B presents A's key only if B re-presents A's callId, i.e. resumes the staged calls per 4.9 rather than re-invoking the model. That re-presentation is spec-required but not yet realized in the TypeScript runtime (ADR-0065 open obligation 1), so this step is exact for lease-loss-without-crash and aspirational for the cold-crash variant.
-Ext-->>B: deduplicated by idempotency identity — effect occurred once
+Note over A: A cannot retry the call after losing authority
+B->>State: Recover the original batch, accepted decisions, remaining budget and deadline
+B->>Ext: Dispatch only an authorized unresolved call with its original logical identity
+Note over B,Ext: The Turn and call keep their identity when ownership changes
+Note over B,Ext: A recorded rejection blocks dispatch. Edits survive recovery and completed results stay closed.
+Ext-->>B: Return the existing result when the receiver recognizes the key
 B->>State: commit result under valid fencing token
 Note over A,State: any late client-reported result from A is a proposal; under a stale token it can never mutate committed history
 ```
+
+An external receiver that ignores the identity can repeat an effect. A lost reply with an uncertain commit requires reconciliation. An expired deadline, stale owner or missing decision cannot authorize dispatch.

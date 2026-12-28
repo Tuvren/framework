@@ -1,4 +1,13 @@
 entries:
+  - version: v0.17.0
+    date: 2026-12-28
+    by: stage
+    upstream:
+      product: v0.14.0
+    changed:
+      - "Apply the December 28 interview to Branch and Turn ordering, Scope retirement, worker results, fixed tool routes, client lifecycle and resumable reads."
+      - "Separate authority to dispatch from the ability to observe a result. Keep approval decisions, deadlines and admission accounting across changes of owner."
+      - "Give the Provider Gateway responsibility for self-contained reconstruction and explicit incompatibility on a later request."
   - version: v0.16.1
     date: 2026-12-27
     by: stage

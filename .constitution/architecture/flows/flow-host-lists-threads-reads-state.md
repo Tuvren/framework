@@ -20,17 +20,17 @@ participant State as Durable State Boundary
 Host->>Framework: listThreads(cursor?, filter?)
 Framework->>Kernel: thread.list(options)
 Kernel->>State: enumerate threads within advertised capability
-State-->>Kernel: thread identifiers and metadata
-Kernel-->>Framework: enumerated threads + next cursor
-Framework-->>Host: thread page + cursor
+State-->>Kernel: Thread identifiers in creation-time order with one deterministic tie order for listing and seeking
+Kernel-->>Framework: enumerated threads and the kernel’s opaque continuation
+Framework-->>Host: thread page and a filter-bound cursor preserving that continuation
 Host->>Framework: listBranches(threadId)
 Framework->>Kernel: branch.list(threadId)
 Kernel-->>Framework: branch identifiers and head TurnNode hashes
 Framework-->>Host: branches
 Host->>Framework: getTurnHistory(threadId, branchId, beforeCursor?, limit?)
-Framework->>Kernel: walk back from head via node.walkBack with limit
-Kernel-->>Framework: turn nodes + previous-link cursor
-Framework-->>Host: async-iterator of turn snapshots + next cursor
+Framework->>Kernel: Validate the requested Branch and locate the resume anchor on its current lineage
+Kernel-->>Framework: Walk backward from the head or from the predecessor of the validated anchor
+Framework-->>Host: Yield snapshots lazily and expose an SDK-issued opaque continuation
 Host->>Framework: getTurnState(threadId, branchId, turnNodeHash)
 Framework->>Kernel: node.get + tree.resolve + store.get for required paths
 Kernel-->>Framework: state at TurnNode composed from kernel primitives
@@ -41,3 +41,6 @@ Kernel-->>Framework: ordered durable messages
 Framework-->>Host: TuvrenMessage[] for the branch
 ```
 
+A Thread listing binds its cursor to the original filter. Use the exact UTF-8 bytes of the Thread ID to break timestamp ties in both sorting and seeking. Reject incompatible cursors or changed filters.
+
+A history cursor belongs to its Thread and Branch across reopening. Reject malformed continuations and anchors removed by a rewind. Never silently start over or treat a different lineage as a continuation.

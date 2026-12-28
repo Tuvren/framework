@@ -234,7 +234,7 @@ boundaries:
     name: Capability Registry
     kind: container
     type: Capability composition boundary
-    responsibility: "Hold the capabilities a runtime instance may use and the model-facing tool surfaces that present them, drawn from one or more Tool Source Containers and from provider-native and provider-mediated declarations. Decide which tool surfaces are eligible to be exposed for a given agent segment before policy is applied. Keep the model-facing Tool Surface distinct from the underlying Capability so one capability can back multiple surfaces and one surface can resolve to different capabilities across providers."
+    responsibility: "Hold the capabilities a runtime instance may use and the model-facing tool surfaces that present them, drawn from one or more Tool Source Containers and from provider-native and provider-mediated declarations. Decide which tool surfaces are eligible to be exposed for a given agent segment before policy is applied. Each configured Tool Surface presents one Capability. Several surfaces can present the same Capability. Preserve that identity across provider rendering and policy checks."
     inputs:
       - Capability and tool-surface contributions from Tool Source Containers
       - provider-native tool declarations
@@ -250,7 +250,7 @@ boundaries:
     name: "Binding & Endpoint Resolver"
     kind: container
     type: Capability routing boundary
-    responsibility: "Resolve each capability to a binding — one execution class (provider-native, provider-mediated developer-provided, Tuvren-server, or Tuvren-client) and one concrete Endpoint (provider runtime, a Tuvren host/server/worker/sandbox, a client endpoint, or a local/remote MCP server) — based on provider, model, policy, endpoint availability, and product configuration. Allow one logical capability to have multiple possible bindings and select or admit the binding for the active context. Classify MCP bindings by who invokes or runs the server."
+    responsibility: "Resolve the configured route for the admitted Capability to a single execution class and Endpoint. An absent or denied Binding cannot switch the tool to another Capability or execution owner. Classify an MCP binding by who invokes or runs the server."
     inputs:
       - Candidate capabilities and tool surfaces
       - active provider and model
@@ -262,7 +262,7 @@ boundaries:
       - or a typed unavailable-binding outcome
     depends_on: [BND-12, BND-14, BND-07, BND-08, BND-15, BND-11]
     certainty: assumed
-    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
+    assumption: "I-02 fixes one route per configured tool. Confirm the admitted identity, policy inputs and absence of fallback through every execution class."
   - id: BND-14
     legacy_id: Capability Policy Engine
     name: Capability Policy Engine
