@@ -32,7 +32,10 @@ import { readLiveConformanceTopology } from "../../../scripts/compatibility-repo
 import { assertConformanceEvidence } from "../../../scripts/lib/conformance-contract.ts";
 import type { ConformanceFailure } from "../../../scripts/lib/conformance-contract.ts";
 import type { ConformancePlanStep } from "../../plan-compiler/index.ts";
+import { selectChecks } from "../core/check-selection.ts";
+import type { AdapterFrame } from "../core/json-rpc-session.ts";
 import { readAdapterManifest, readPlans } from "../run-plans.ts";
+import { runScheduledChecks } from "../run.ts";
 import {
   createProjectionProbeAdapterScript,
   errorStateAdapterScript,
@@ -42,6 +45,7 @@ import {
 
 const REPO_ROOT = nodePath.resolve(import.meta.dirname, "../../../..");
 const FAILURE_ARTIFACT_NOTICE = "conformance failure artifacts retained at ";
+const HASH_PATTERN = /^[0-9a-f]{64}$/u;
 let verifyLogRoot = "";
 
 beforeAll(async () => {
@@ -1766,6 +1770,138 @@ describe("certification harness failure artifacts", () => {
     const evidence: unknown = JSON.parse(result.stdout);
     assertConformanceEvidence(evidence, "passing evidence");
     expect(evidence.checkResults[0]).not.toHaveProperty("failure");
+  });
+});
+
+describe("kernel syscall argument projection", () => {
+  const runCheck = async (checkId: string, plans: string[] = []) => {
+    const manifest = await readAdapterManifest(
+      "typescript/kernel/conformance-adapter/adapter-sqlite.json"
+    );
+    const compiled = await readPlans(manifest, { packets: [], plans });
+    const { applicable } = selectChecks(compiled, manifest, {
+      capabilities: [],
+      checks: [checkId],
+    });
+    const [result] = await runScheduledChecks(
+      manifest,
+      applicable,
+      1,
+      (id) => id,
+      true
+    );
+    if (result === undefined) {
+      throw new Error(`missing result for ${checkId}`);
+    }
+    return result.checkResult;
+  };
+
+  test.each(["implicit", "explicit"])(
+    "dispatches valid puts but not a hash resolved as a blob (%s instance)",
+    async (selection) => {
+      const instance = selection === "explicit" ? "primary" : undefined;
+      const directory = await mkdtemp(nodePath.join(tmpdir(), "tuvren-put-"));
+      tempDirs.push(directory);
+      const plan = nodePath.join(directory, "put.json");
+      const operation = "kernel.store.put";
+      const checkId = "projection.put";
+      const plain = { blob: { $bytes: "01" } };
+      const typed = { blob: { $bytes: "02" }, mediaType: "text/plain" };
+      await writeFile(
+        plan,
+        JSON.stringify({
+          packetId: "tuvren.kernel.protocol",
+          planId: "store.projection",
+          planVersion: "0.1.0",
+          applicability: { capabilities: ["kernel.syscall"] },
+          checks: [
+            {
+              checkId,
+              operation,
+              steps: [
+                ...["backend", "worker"].map((domain) => ({
+                  stepId: domain,
+                  action: "setClock",
+                  operation: "kernel.clock.set",
+                  arguments: { domain, nowMs: 0 },
+                })),
+                {
+                  stepId: "plain",
+                  operation,
+                  arguments: plain,
+                  capture: [{ name: "hash", path: "result" }],
+                },
+                {
+                  stepId: "typed",
+                  operation,
+                  action: "dispatch",
+                  arguments: typed,
+                },
+                {
+                  stepId: "malformed",
+                  instance,
+                  operation,
+                  arguments: { blob: { $ref: "capture.hash" } },
+                },
+              ],
+              assertions: [
+                {
+                  kind: "resultField",
+                  field: "$.trace.typed.result",
+                  notEqualsPath: "$.result.trace.plain.result",
+                },
+              ],
+            },
+          ],
+        })
+      );
+      const result = await runCheck(checkId, [plan]);
+      expect(result.failure?.classification).toBe("verification");
+      expect(result.failure?.arguments).toContainEqual({
+        stepId: "malformed",
+        operation,
+        input: { blob: expect.stringMatching(HASH_PATTERN) },
+      });
+      expect(result.details?.verificationError).toContain(
+        "step malformed kernel.store.put arguments: data/blob must be object"
+      );
+      expect(result.details).not.toHaveProperty("adapterError");
+      const frames = result.failure?.frameLog as readonly AdapterFrame[];
+      const requests = frames
+        .filter(({ direction }) => direction === "send")
+        .map(
+          ({ frame }) =>
+            JSON.parse(frame) as {
+              method: string;
+              params: { operation: string; input: unknown };
+            }
+        );
+      expect(
+        requests
+          .filter(
+            ({ method, params }) =>
+              method === "dispatch" && params.operation === operation
+          )
+          .map(({ params }) => params.input)
+      ).toEqual([plain, typed]);
+    }
+  );
+
+  test("dispatches the duplicate schema path fixture and observes its native error", async () => {
+    const result = await runCheck(
+      "kernel.syscall.kernel-protocol-af.schema-register-rejects-duplicate-path"
+    );
+    expect(result.status).toBe("pass");
+    expect(result.details?.traceObservations).toContainEqual(
+      expect.objectContaining({
+        operation: "kernel.schema.register",
+        stepId: "reject",
+        outcome: {
+          kind: "error",
+          error: expect.objectContaining({ code: "duplicate_schema_path" }),
+        },
+      })
+    );
   });
 });
 

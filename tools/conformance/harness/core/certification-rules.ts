@@ -19,7 +19,10 @@ import type {
   ControlInputValidation,
   ControlInputValidationFactory,
 } from "./control-input.js";
-import { compileTimeControlStepInput } from "./control-input.js";
+import {
+  compileTimeControlStepInput,
+  usesOperationInput,
+} from "./control-input.js";
 import { checkBarrierSchedule } from "./plan-barrier-rules.js";
 import { collectPlanEvidenceOracleShapeFailures } from "./plan-oracle-shape.js";
 import type {
@@ -738,6 +741,7 @@ interface RuleContext {
   checkId: string;
   readonly controlInput: ControlInputValidation;
   fixture: unknown;
+  planId: string;
   readonly schemaRegistry: ReadonlyMap<string, unknown>;
   stepId?: string;
   violations: CertificationViolation[];
@@ -1369,14 +1373,18 @@ const checkStep = (
     }
   }
 
-  if (step.action === "start" && step.arguments !== undefined) {
+  if (step.arguments !== undefined && usesOperationInput(step, operation)) {
     const problem = context.controlInput.operationInputProblem(
       operation,
       step.arguments,
       true
     );
     if (problem !== undefined) {
-      report(context, "control-input", `${subject(context)} ${problem}`);
+      report(
+        context,
+        "control-input",
+        `plan ${context.planId} ${subject(context)} ${problem}`
+      );
     }
   }
 
@@ -1451,6 +1459,7 @@ const checkCheck = (
     controlInput: dependencies.controlInput,
     fixture:
       check.fixture === undefined ? undefined : fixtures?.get(check.fixture),
+    planId: plan.planId,
     schemaRegistry: dependencies.schemaRegistry,
     violations,
   };

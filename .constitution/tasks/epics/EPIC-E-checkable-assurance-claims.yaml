@@ -158,7 +158,7 @@ tickets:
       evidence: "The plan compiler rejects a misspelled mediaType beside a valid blob on ordinary and started kernel.store.put steps, naming the plan, step, operation and parameter. The harness also rejects an argument that becomes structurally invalid only after reference resolution, with no dispatch of the malformed call. Valid calls with and without mediaType reach the adapter, and a structurally valid negative-domain fixture reaches native registration and returns its catalogued error, not a harness or adapter rejection. The canonical corpus keeps its outcomes, control and handle behavior and fresh portable validators; reconcile any compatibility delta before acceptance."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DB#follow-up:e4b099d53879"
   - id: KRT-E007

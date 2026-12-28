@@ -56,7 +56,10 @@ import {
 } from "./check-cleanup.js";
 import { collectOutcomes } from "./collect-steps.js";
 import type { CollectedAwait } from "./collect-steps.js";
-import { controlConsumesInstance } from "./control-input.js";
+import {
+  controlConsumesInstance,
+  usesOperationInput,
+} from "./control-input.js";
 import { createCheckResult } from "./evidence.js";
 import type {
   ConformanceCheckResult,
@@ -338,7 +341,7 @@ export const createStepExecution = (
     rejectLegacySelectors: typeof rejectLegacySelectors;
     rememberClock: typeof rememberClock;
     runLifecycleStep: typeof runLifecycleStep;
-    validateStartedInput: typeof validateStartedInput;
+    validateOperationInput: typeof validateOperationInput;
     withCheckCleanup: typeof withCheckCleanup;
   }
 
@@ -987,17 +990,17 @@ export const createStepExecution = (
     }
   }
 
-  const validateStartedInput = (
+  const validateOperationInput = (
     step: ConformancePlanStep,
     operation: CatalogOperation | undefined,
     input: unknown
   ): void => {
-    if (step.action !== "start") {
+    if (!usesOperationInput(step, operation)) {
       return;
     }
     const problem = operationInputProblem(operation, input);
     if (problem !== undefined) {
-      throw new ArgumentResolutionError(problem);
+      throw new ArgumentResolutionError(`step ${step.stepId} ${problem}`);
     }
   };
 
@@ -1553,7 +1556,7 @@ export const createStepExecution = (
           rememberClock,
           runLifecycleStep: async (request) =>
             await runLifecycleStep({ ...request, serverClock }),
-          validateStartedInput,
+          validateOperationInput,
           withCheckCleanup,
         },
         initialClient,
@@ -1699,7 +1702,7 @@ export const createStepExecution = (
         await visit(index + 1);
         return;
       }
-      validateStartedInput(step, catalogOperation, input);
+      validateOperationInput(step, catalogOperation, input);
       if (step.action === "start" || step.action === "cancel") {
         client.setLosslessObservations(catalogOperation !== undefined);
         recordFaultAttempts(
@@ -2532,7 +2535,7 @@ export const createStepExecution = (
       rejectLegacySelectors,
       rememberClock,
       runLifecycleStep,
-      validateStartedInput,
+      validateOperationInput,
       withCheckCleanup,
     } = dependencies;
     const { check } = compiledCheck;
@@ -2884,7 +2887,7 @@ export const createStepExecution = (
       if (await runCollect()) {
         return;
       }
-      validateStartedInput(step, catalogOperation, input);
+      validateOperationInput(step, catalogOperation, input);
       const runHandle = async (): Promise<boolean> => {
         if (step.action === "start" || step.action === "cancel") {
           traceProcess.client.setLosslessObservations(

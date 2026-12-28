@@ -959,6 +959,24 @@ export async function collectValidatorInventory(
     );
   }
 
+  const fixtureCatalogPath =
+    "tools/conformance/plan-compiler/__fixtures__/certification/operations.json";
+  const fixtureCatalog = await readJson(root, fixtureCatalogPath);
+  if (!(isRecord(fixtureCatalog) && Array.isArray(fixtureCatalog.operations))) {
+    throw new Error(`invalid compiler fixture catalog ${fixtureCatalogPath}`);
+  }
+  for (const operation of fixtureCatalog.operations.filter(isRecord)) {
+    if (operation.kind === "syscall") {
+      builder.add(
+        "catalog-input",
+        `${fixtureCatalogPath}:${String(operation.operationId)}`,
+        operation.input,
+        probeCases(),
+        { compile: "encoding" }
+      );
+    }
+  }
+
   const schemaValid = new Map<
     string,
     { label: string; schema: unknown; schemaPath: string }

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-/** Portable control-input validation semantics: schema projection and literal unwrapping. */
+/** Portable operation input validation: schema projection and literal unwrapping. */
 
 import type { CatalogOperation } from "./certification-rules.js";
 import { barrierControlArguments } from "./plan-barrier-rules.js";
@@ -58,6 +58,16 @@ export interface ControlInputSchemaCompiler {
   errorsText(errors: readonly unknown[] | null | undefined): string;
 }
 
+export const usesOperationInput = (
+  step: ConformancePlanStep,
+  operation: CatalogOperation | undefined
+): boolean =>
+  step.action === "start" ||
+  ((step.action === undefined || step.action === "dispatch") &&
+    step.arguments !== undefined &&
+    operation?.kind === "syscall" &&
+    operation.deprecated !== true);
+
 /** Create control-input validation from explicit schema input and an injected compiler. */
 export const createControlInputValidationWithCompiler = (
   encoding: unknown,
@@ -87,9 +97,19 @@ export const createControlInputValidationWithCompiler = (
       validate = compiler.compile(schema);
       validators.set(key, validate);
     }
-    return validate(value)
-      ? undefined
-      : `${operation.operationId} arguments: ${compiler.errorsText(validate.errors)}`;
+    if (validate(value)) {
+      return undefined;
+    }
+    const additional = (validate.errors ?? []).flatMap((error) =>
+      isRecord(error) &&
+      error.keyword === "additionalProperties" &&
+      isRecord(error.params) &&
+      typeof error.params.additionalProperty === "string"
+        ? [JSON.stringify(error.params.additionalProperty)]
+        : []
+    );
+    const parameters = additional.length ? ` (${additional.join(", ")})` : "";
+    return `${operation.operationId} arguments: ${compiler.errorsText(validate.errors)}${parameters}`;
   };
 
   return {
