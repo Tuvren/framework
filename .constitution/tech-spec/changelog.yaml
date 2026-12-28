@@ -1,4 +1,13 @@
 entries:
+  - version: v0.51.4
+    date: 2026-12-28
+    by: reconcile
+    changed:
+      - "The guidelines register bun run typecheck:tools and bun run verify --compact, and align suite routing, freeze digest, guardrail mode, root tests and inner-loop descriptions with the code."
+      - ".constitution/tech-spec/guidelines.md: Registers bun run typecheck:tools, describes when check and verify run it, and replaces the Nx-only account of the test-lane coverage gate in section 5.10 rule 12. (d60df8a119f66ca2816ad3091cdec3288fa6b3e2, EPIC-A)"
+      - ".constitution/tech-spec/guidelines.md: Registers bun run verify --compact and describes the per-export reachable digest, its cache input, representation-only refreshes and the current ledger count. (a93830d9b02d2980b7e1031f0bd805b891725bbf, EPIC-A)"
+      - ".constitution/tech-spec/guidelines.md: Qualifies what the freeze digest covers, separates read-only guardrails from the default freshness mode, states the root tests rule and places the Rust format check before affected targets. (2def5780d0a230d996a0e17e3e889f525a6a292d, EPIC-A)"
+      - ".constitution/tech-spec/guidelines.md: Limits the freeze digest guarantees to the forms the extractor recognizes and names the nominal markers for private and protected members. (ecc3a8750c664abbfd30604d88fdb13ffacee8fd, EPIC-A)"
   - version: v0.51.3
     date: 2026-12-27
     by: stage

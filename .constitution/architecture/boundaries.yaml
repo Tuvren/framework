@@ -11,7 +11,7 @@ boundaries:
       - steering signals
       - cancellation requests
       - runtime events
-      - durable-read queries (list threads, list branches, get state at TurnNode, walk turn history, read branch messages)
+      - "durable-read queries (list threads, list branches, get state at TurnNode, walk turn history, read branch messages)"
       - inbound session frames from remote session peers
       - carriage attach and detach transitions
     outputs:
@@ -22,13 +22,11 @@ boundaries:
       - host-visible execution status
       - durable-read responses
       - captured transcript artifacts
-      - session frames (wrapped canonical events, client-invocation dispatches, session rejections)
-    depends_on:
-      - BND-03
-      - BND-19
+      - "session frames (wrapped canonical events, client-invocation dispatches, session rejections)"
+    depends_on: [BND-03, BND-19]
     trust_boundary: true
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-02
     legacy_id: Curated Host-Facing SDK Surface
     name: Curated Host-Facing SDK Surface
@@ -40,7 +38,7 @@ boundaries:
       - leaf integration container choices
       - primitive imports from subpaths
     outputs:
-      - A wired-up Framework Shared Services instance the host can drive through the Host Integration Boundary; curated primitive exports consumable by hosts
+      - "A wired-up Framework Shared Services instance the host can drive through the Host Integration Boundary; curated primitive exports consumable by hosts"
       - extensions and downstream packages
     depends_on:
       - Shared Primitive Container
@@ -54,7 +52,7 @@ boundaries:
       - BND-09
       - BND-11
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-03
     legacy_id: Framework Shared Services
     name: Framework Shared Services
@@ -78,21 +76,15 @@ boundaries:
       - steering incorporation
       - host-visible execution handles with terminal-value resolution
       - host-facing durable-read responses
-    depends_on:
-      - BND-04
-      - BND-05
-      - BND-06
-      - BND-16
-      - BND-17
-      - BND-19
+    depends_on: [BND-04, BND-05, BND-06, BND-16, BND-17, BND-19]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-04
     legacy_id: Runner Runtime
     name: Runner Runtime
     kind: container
     type: Execution strategy boundary
-    responsibility: Implement one concrete execution model over shared framework primitives. The initial baseline is the ReAct Runner, which renders prompts, interprets provider responses, evaluates loop decisions, and determines when to continue, pause, hand off, fail, or end a turn.
+    responsibility: "Implement one concrete execution model over shared framework primitives. The initial baseline is the ReAct Runner, which renders prompts, interprets provider responses, evaluates loop decisions, and determines when to continue, pause, hand off, fail, or end a turn."
     inputs:
       - Active context
       - runner configuration
@@ -105,19 +97,15 @@ boundaries:
       - tool batches
       - runtime resolutions
       - runner-specific state transitions and context-engineering or orchestration intents
-    depends_on:
-      - BND-07
-      - BND-08
-      - BND-06
-      - BND-05
+    depends_on: [BND-07, BND-08, BND-06, BND-05]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-05
     legacy_id: Context Assembly and Engineering
     name: Context Assembly and Engineering
     kind: container
     type: Domain service layer
-    responsibility: Build the active working context from durable history, maintain the context manifest, and execute explicit context reshaping actions such as reduction, compaction, substitution, or handoff context rewrites.
+    responsibility: "Build the active working context from durable history, maintain the context manifest, and execute explicit context reshaping actions such as reduction, compaction, substitution, or handoff context rewrites."
     inputs:
       - TurnTree state
       - message lineage
@@ -129,16 +117,15 @@ boundaries:
       - Active message sets
       - rebuilt manifests
       - replacement message collections and context-engineering actions for checkpointing
-    depends_on:
-      - BND-17
+    depends_on: [BND-17]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-06
     legacy_id: Extension Runtime
     name: Extension Runtime
     kind: container
     type: Policy composition boundary
-    responsibility: Host lifecycle hooks, around-model wrappers, around-tool wrappers, system prompt contributions, extension-owned state updates, and declared shared exports within bounded contracts.
+    responsibility: "Host lifecycle hooks, around-model wrappers, around-tool wrappers, system prompt contributions, extension-owned state updates, and declared shared exports within bounded contracts."
     inputs:
       - Execution context
       - manifests
@@ -153,12 +140,9 @@ boundaries:
       - custom events
       - prompt contributions
       - pause requests and wrapped execution behavior
-    depends_on:
-      - BND-03
-      - BND-04
-      - BND-19
+    depends_on: [BND-03, BND-04, BND-19]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-07
     legacy_id: Provider Gateway
     name: Provider Gateway
@@ -174,11 +158,10 @@ boundaries:
       - Canonical model responses
       - normalized stream chunks
       - continuity artifacts and provider failure signals
-    depends_on:
-      - External Model Providers
+    depends_on: [External Model Providers]
     trust_boundary: true
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-08
     legacy_id: Tool Execution Gateway
     name: Tool Execution Gateway
@@ -195,14 +178,10 @@ boundaries:
       - Canonical tool results
       - approval requests
       - partial batch completion state and tool-related events
-    depends_on:
-      - External Tools and Systems
-      - BND-10
-      - BND-06
-      - BND-17
+    depends_on: [External Tools and Systems, BND-10, BND-06, BND-17]
     trust_boundary: true
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-09
     legacy_id: Schema Authoring Helper
     name: Schema Authoring Helper
@@ -210,15 +189,13 @@ boundaries:
     type: Host-facing authoring boundary
     responsibility: "Expose a schema-agnostic tool-authoring entrypoint that accepts multiple schema authoring styles (Zod v3 and v4, Standard Schema-compliant schemas, wrapped JSON Schema, and lazy wrappers around any of those) while preserving strict TypeScript inference for the execute callback's input parameter. Normalize all accepted authoring shapes into a single boundary-stable representation that satisfies the existing CustomSchema contract (a tool definition the Tool Execution Gateway can resolve). The normalization surface is centralized: one detection routine routes each schema kind to its adapter, and one schema-conversion pipeline produces the JSON Schema artifact used for provider-wire rendering. Bare JSON Schema and the existing CustomSchema interop shape remain legal at the boundary contract; this container only adds ergonomics on top."
     inputs:
-      - Host-developer tool authoring calls carrying any accepted schema shape; the input/output type parameters the host intends to flow through inference
+      - "Host-developer tool authoring calls carrying any accepted schema shape; the input/output type parameters the host intends to flow through inference"
     outputs:
       - Tool definitions matching the boundary CustomSchema contract
-      - with the original authoring schema's TypeScript input type preserved on the execute callback signature
-    depends_on:
-      - Shared Primitive Container
-      - the host's chosen schema toolkit
+      - "with the original authoring schema's TypeScript input type preserved on the execute callback signature"
+    depends_on: [Shared Primitive Container, "the host's chosen schema toolkit"]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-10
     legacy_id: Tool Source Container
     name: Tool Source Container
@@ -226,14 +203,12 @@ boundaries:
     type: Tool-discovery integration boundary
     responsibility: "Provide one source of tool definitions to the Tool Execution Gateway. Multiple Tool Source Containers may exist concurrently for one active agent segment (for example: a built-in static registry, an extension-contributed registry, and one or more MCP Client Containers). Each source is responsible for translating its native tool advertisement format into Tuvren tool definitions matching the boundary CustomSchema contract before they reach the Tool Execution Gateway. Within the capability-orchestration model a tool source contributes capabilities and their model-facing tool surfaces to the Capability Registry; the Binding & Endpoint Resolver then decides which execution class and endpoint serves each one."
     inputs:
-      - Source-specific tool advertisements (static definitions, MCP server tool lists, extension contributions)
+      - "Source-specific tool advertisements (static definitions, MCP server tool lists, extension contributions)"
     outputs:
       - Tuvren tool definitions registered with the Tool Execution Gateway
-    depends_on:
-      - Shared Primitive Container
-      - source-specific upstream systems
+    depends_on: [Shared Primitive Container, source-specific upstream systems]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-11
     legacy_id: MCP Client Container
     name: MCP Client Container
@@ -241,11 +216,11 @@ boundaries:
     type: External tool-ecosystem integration boundary
     responsibility: "Implement the Model Context Protocol client side over both stdio and HTTP/SSE transports as one unified client interface. Establish and maintain the MCP session lifecycle (initialization handshake, tool list discovery, tool invocation, tool result reception, transport-level error handling, session shutdown). Translate MCP tool advertisements into Tuvren tool definitions (an MCP-flavored Tool Source Container). Treat the external MCP server as an untrusted boundary: validate tool inputs against the advertised schema before sending across the transport and validate tool outputs against the advertised result shape before surfacing them as agent-visible results. The MCP server-side projection (exposing Tuvren itself as an MCP server) is explicitly out of scope; only the client side is in this container. External MCP server credentials (transport auth, headers, tokens) are held only at this edge and are excluded from durable lineage, operational telemetry, and transcripts. Within the capability-orchestration model MCP is a binding mechanism, not an execution class: an MCP server may be invoked by the provider (provider-mediated, configured through the Provider Gateway), by Tuvren server-side (Tuvren-server, this container), or by a client endpoint (Tuvren-client, run through the Client Endpoint Boundary). Execution class is determined by who invokes or runs the server, not by the protocol."
     inputs:
-      - External MCP server endpoint specifications (transport choice, command or URL)
+      - "External MCP server endpoint specifications (transport choice, command or URL)"
       - MCP protocol messages from the server
       - tool invocations from the Tool Execution Gateway
     outputs:
-      - Tuvren tool definitions for each MCP-advertised tool; canonical tool results from MCP tool invocations; MCP session lifecycle events translated into runtime events
+      - "Tuvren tool definitions for each MCP-advertised tool; canonical tool results from MCP tool invocations; MCP session lifecycle events translated into runtime events"
     depends_on:
       - External MCP Servers
       - BND-10
@@ -253,13 +228,13 @@ boundaries:
       - BND-06
     trust_boundary: true
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-12
     legacy_id: Capability Registry
     name: Capability Registry
     kind: container
     type: Capability composition boundary
-    responsibility: Hold the capabilities a runtime instance may use and the model-facing tool surfaces that present them, drawn from one or more Tool Source Containers and from provider-native and provider-mediated declarations. Decide which tool surfaces are eligible to be exposed for a given agent segment before policy is applied. Keep the model-facing Tool Surface distinct from the underlying Capability so one capability can back multiple surfaces and one surface can resolve to different capabilities across providers.
+    responsibility: "Hold the capabilities a runtime instance may use and the model-facing tool surfaces that present them, drawn from one or more Tool Source Containers and from provider-native and provider-mediated declarations. Decide which tool surfaces are eligible to be exposed for a given agent segment before policy is applied. Keep the model-facing Tool Surface distinct from the underlying Capability so one capability can back multiple surfaces and one surface can resolve to different capabilities across providers."
     inputs:
       - Capability and tool-surface contributions from Tool Source Containers
       - provider-native tool declarations
@@ -267,18 +242,15 @@ boundaries:
       - agent-segment configuration
     outputs:
       - The candidate set of capabilities and tool surfaces for an agent segment
-    depends_on:
-      - BND-10
-      - BND-07
-      - Shared Primitive Container
+    depends_on: [BND-10, BND-07, Shared Primitive Container]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-13
-    legacy_id: Binding & Endpoint Resolver
-    name: Binding & Endpoint Resolver
+    legacy_id: "Binding & Endpoint Resolver"
+    name: "Binding & Endpoint Resolver"
     kind: container
     type: Capability routing boundary
-    responsibility: Resolve each capability to a binding — one execution class (provider-native, provider-mediated developer-provided, Tuvren-server, or Tuvren-client) and one concrete Endpoint (provider runtime, a Tuvren host/server/worker/sandbox, a client endpoint, or a local/remote MCP server) — based on provider, model, policy, endpoint availability, and product configuration. Allow one logical capability to have multiple possible bindings and select or admit the binding for the active context. Classify MCP bindings by who invokes or runs the server.
+    responsibility: "Resolve each capability to a binding — one execution class (provider-native, provider-mediated developer-provided, Tuvren-server, or Tuvren-client) and one concrete Endpoint (provider runtime, a Tuvren host/server/worker/sandbox, a client endpoint, or a local/remote MCP server) — based on provider, model, policy, endpoint availability, and product configuration. Allow one logical capability to have multiple possible bindings and select or admit the binding for the active context. Classify MCP bindings by who invokes or runs the server."
     inputs:
       - Candidate capabilities and tool surfaces
       - active provider and model
@@ -288,15 +260,9 @@ boundaries:
     outputs:
       - A resolved binding per capability (execution class + endpoint)
       - or a typed unavailable-binding outcome
-    depends_on:
-      - BND-12
-      - BND-14
-      - BND-07
-      - BND-08
-      - BND-15
-      - BND-11
+    depends_on: [BND-12, BND-14, BND-07, BND-08, BND-15, BND-11]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-14
     legacy_id: Capability Policy Engine
     name: Capability Policy Engine
@@ -304,20 +270,16 @@ boundaries:
     type: Policy decision boundary
     responsibility: "Evaluate policy at two distinct decision points: exposure-time (whether a tool surface may be exposed to the model for the active provider, model, permissions, data-residency, and endpoint-availability constraints) and invocation-time (whether a resolved capability may actually run, covering approval requirements, credential boundaries, user-presence, idempotency/retry, and risk classification). Policy outcomes gate the Capability Registry's exposed set and the Binding & Endpoint Resolver's admitted invocations."
     inputs:
-      - Candidate tool surfaces and resolved bindings; provider
+      - "Candidate tool surfaces and resolved bindings; provider"
       - model
       - permission
-      - residency and presence context; approval state
+      - "residency and presence context; approval state"
     outputs:
       - Exposure decisions over tool surfaces
       - invocation decisions over bindings and typed policy-denied outcomes
-    depends_on:
-      - BND-12
-      - BND-13
-      - BND-06
-      - BND-03
+    depends_on: [BND-12, BND-13, BND-06, BND-03]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-15
     legacy_id: Client Endpoint Boundary
     name: Client Endpoint Boundary
@@ -338,13 +300,13 @@ boundaries:
       - Shared Primitive Container
     trust_boundary: true
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-16
     legacy_id: Orchestration Runtime
     name: Orchestration Runtime
     kind: container
     type: Coordination service
-    responsibility: Provide the documented handle/tree-based orchestration primitives for child execution, descendant event aggregation, parent-child execution coordination, handoff continuity, execution inheritance, and nested attribution without creating ambiguous control ownership.
+    responsibility: "Provide the documented handle/tree-based orchestration primitives for child execution, descendant event aggregation, parent-child execution coordination, handoff continuity, execution inheritance, and nested attribution without creating ambiguous control ownership."
     inputs:
       - Child launch requests
       - child completion signals
@@ -352,13 +314,13 @@ boundaries:
     outputs:
       - New execution handles for children
       - descendant-attributed event streams and child completion access
-    depends_on:
-      - BND-03
-      - BND-05
-      - BND-19
-      - BND-01
-    certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    depends_on: [BND-03, BND-05, BND-19, BND-01]
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: typescript/runtime/test/orchestration-runtime.test.ts
+      date: 2026-12-27
+      note: "Late descendant events reach both ancestors after the middle worker completes; orchestration-runtime.child-lifecycle.test.ts and orchestration-runtime.approval.test.ts prove late self-stream termination across handle generations. Generalized aggregation (OD-02) is not claimed."
   - id: BND-17
     legacy_id: Kernel Boundary
     name: Kernel Boundary
@@ -373,7 +335,7 @@ boundaries:
       - thread lifecycle
       - branch movement
       - turn head updates
-      - structural enumeration (branches in a thread; threads in the runtime instance, subject to backend capability)
+      - "structural enumeration (branches in a thread; threads in the runtime instance, subject to backend capability)"
     outputs:
       - Durable identities
       - recovered state
@@ -381,10 +343,9 @@ boundaries:
       - validated lineage relationships
       - committed history points
       - enumerated branch and thread identifiers
-    depends_on:
-      - BND-18
+    depends_on: [BND-18]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-18
     legacy_id: Durable State Boundary
     name: Durable State Boundary
@@ -405,7 +366,7 @@ boundaries:
       - enumerated thread identifiers when capability is advertised
     depends_on: []
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-19
     legacy_id: Event Stream Adapter Layer
     name: Event Stream Adapter Layer
@@ -416,17 +377,13 @@ boundaries:
       - Canonical runtime events
       - custom events
       - worker-forwarded events and runner-attributed event metadata
-    outputs:
-      - Protocol-ready event streams for host consumers
-    depends_on:
-      - BND-03
-      - BND-06
-      - BND-16
+    outputs: [Protocol-ready event streams for host consumers]
+    depends_on: [BND-03, BND-06, BND-16]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-20
-    legacy_id: Telemetry & Observability Boundary
-    name: Telemetry & Observability Boundary
+    legacy_id: "Telemetry & Observability Boundary"
+    name: "Telemetry & Observability Boundary"
     kind: container
     type: Outbound operational-telemetry adaptation boundary
     responsibility: "Observe canonical runtime activity and produce correlated operational telemetry — structured records of turns, runs, model interactions, tool calls, checkpoints, approvals, steering, recovery events, and errors — keyed to runtime lineage concepts (thread, branch, turn, run, TurnNode) so an operator can reconstruct what a turn did after the fact. This surface is distinct from the Event Stream Adapter Layer: the event stream serves a host UI consuming one live turn, while operational telemetry serves monitoring, postmortems, performance investigation, and incident response, and may correlate across turns and runs. The canonical telemetry vocabulary is boundary-owned portable authority; a vendor-neutral export edge projects that vocabulary into standard observability tooling without coupling the runtime to any one vendor or wire format. The boundary must never emit secrets (see the Secret Isolation Model in §5). This boundary realizes the **telemetry funnel**: it is never load-bearing for session correctness, continuity, or recovery, and it delivers records to a host-selected **telemetry destination** — which may be a destination separate from the content funnel's store, the same unified store, or a different storage substrate entirely. The destination choice is supplied at construction through funnel routing (see §5 Data Funnel Separation Model); the boundary owns the separation mechanism, the host owns the destination policy. Delivery to the destination is failure-isolated: an unreachable or failing telemetry destination degrades telemetry (dropped or bounded-buffered records, surfaced as an operational signal), never the session."
@@ -434,16 +391,12 @@ boundaries:
       - Canonical runtime activity signals from Framework Shared Services
       - Runner Runtime
       - Tool Execution Gateway and Orchestration Runtime
-      - including checkpoint and recovery telemetry derived by framework/runtime observation of kernel outcomes rather than by direct kernel-owned emission; telemetry configuration (sampling, redaction, export target selection); construction-time funnel-routing configuration (telemetry destination selection)
+      - "including checkpoint and recovery telemetry derived by framework/runtime observation of kernel outcomes rather than by direct kernel-owned emission; telemetry configuration (sampling, redaction, export target selection); construction-time funnel-routing configuration (telemetry destination selection)"
     outputs:
-      - Correlated operational telemetry records in the canonical telemetry vocabulary; vendor-neutral telemetry exports for external observability tooling; telemetry records delivered to the host-selected telemetry destination
-    depends_on:
-      - BND-03
-      - BND-04
-      - BND-08
-      - BND-16
+      - "Correlated operational telemetry records in the canonical telemetry vocabulary; vendor-neutral telemetry exports for external observability tooling; telemetry records delivered to the host-selected telemetry destination"
+    depends_on: [BND-03, BND-04, BND-08, BND-16]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-21
     legacy_id: Reference Host
     name: Reference Host
@@ -458,16 +411,15 @@ boundaries:
       - Operator-visible session interactions (interactive) or structured records (headless)
       - captured transcript artifacts
       - exit codes and structured failure reports for headless runs
-    depends_on:
-      - BND-02
+    depends_on: [BND-02]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-22
     legacy_id: Contract Authority Assets
     name: Contract Authority Assets
     kind: container
     type: Boundary-owned specification surface
-    responsibility: Capture machine-readable shape contracts owned by a boundary, including public payload shapes, protocol grammars, and reviewed generated artifacts derived from authored sources.
+    responsibility: "Capture machine-readable shape contracts owned by a boundary, including public payload shapes, protocol grammars, and reviewed generated artifacts derived from authored sources."
     inputs:
       - Human-approved semantic changes from the docs and constitution
       - boundary-owned schema sources and implementation feedback when promoting a shape to normative status
@@ -476,38 +428,35 @@ boundaries:
       - code generation and later implementation lines
     depends_on: []
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-23
     legacy_id: Behavioral Conformance Assets
     name: Behavioral Conformance Assets
     kind: container
     type: Boundary-owned behavior corpus
-    responsibility: Capture versioned fixtures, schemas, and scenario definitions that express observable behavior independently of any single implementation.
+    responsibility: "Capture versioned fixtures, schemas, and scenario definitions that express observable behavior independently of any single implementation."
     inputs:
       - Human-approved behavioral expectations
       - boundary-owned fixture definitions and implementation evidence when promoting a behavior to normative status
     outputs:
       - Shared conformance suites consumed by language-specific runners and compatibility reporting
-    depends_on:
-      - BND-22
+    depends_on: [BND-22]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-24
     legacy_id: Interop Transport Boundary
     name: Interop Transport Boundary
     kind: container
     type: Cross-process boundary contract
-    responsibility: Define the narrow transport surface used when kernel or other runtime boundaries cross process and language seams. Includes the gRPC projection of the kernel syscall surface; the new `thread.list` kernel primitive extends this projection with one additional RPC.
+    responsibility: "Define the narrow transport surface used when kernel or other runtime boundaries cross process and language seams. Includes the gRPC projection of the kernel syscall surface; the new `thread.list` kernel primitive extends this projection with one additional RPC."
     inputs:
       - Canonical boundary operations
       - stable event and error envelopes and host/runtime control requirements
     outputs:
       - Versioned transport exchanges and implementation-facing transport contracts
-    depends_on:
-      - BND-17
-      - BND-22
+    depends_on: [BND-17, BND-22]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-25
     legacy_id: Compatibility Reporting Boundary
     name: Compatibility Reporting Boundary
@@ -517,61 +466,52 @@ boundaries:
     inputs:
       - Language-specific runner results
       - interop smoke results and suite metadata
-    outputs:
-      - Compatibility matrices and health reports for maintainers and CI
-    depends_on:
-      - BND-23
-      - BND-24
+    outputs: [Compatibility matrices and health reports for maintainers and CI]
+    depends_on: [BND-23, BND-24]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-26
     legacy_id: Authority Packet Surface
     name: Authority Packet Surface
     kind: container
     type: Boundary-owned authority manifest
-    responsibility: For each cross-implementation semantic surface, declare exactly which Contract Authority Assets, Behavioral Conformance Assets, Interop Transport Boundary entries, generated artifacts, conformance plans, and language-binding projections together carry that semantic; declare the forbidden authority sources for the same surface; and declare freshness and compatibility checks the surface must satisfy. The packet is a meta-container whose authority is the act of declaration; it does not host new semantics by itself. The new kernel `thread.list` syscall, the new Framework Shared Services Durable-Read Surface, and the unified `awaitResult` execution-handle terminal-value surface require corresponding entries in their relevant authority packets.
+    responsibility: "For each cross-implementation semantic surface, declare exactly which Contract Authority Assets, Behavioral Conformance Assets, Interop Transport Boundary entries, generated artifacts, conformance plans, and language-binding projections together carry that semantic; declare the forbidden authority sources for the same surface; and declare freshness and compatibility checks the surface must satisfy. The packet is a meta-container whose authority is the act of declaration; it does not host new semantics by itself. The new kernel `thread.list` syscall, the new Framework Shared Services Durable-Read Surface, and the unified `awaitResult` execution-handle terminal-value surface require corresponding entries in their relevant authority packets."
     inputs:
       - Approved promotions of contract sources
       - conformance plans
       - transport projections
-      - telemetry vocabulary and binding projections; review decisions about what may and may not act as authority for the surface
+      - "telemetry vocabulary and binding projections; review decisions about what may and may not act as authority for the surface"
     outputs:
       - A single boundary-owned manifest per surface that names authoritative sources
       - generated artifacts
       - allowed binding appendices
       - forbidden authority sources and required executable verification paths
-    depends_on:
-      - BND-22
-      - BND-23
-      - BND-24
-      - BND-27
+    depends_on: [BND-22, BND-23, BND-24, BND-27]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-27
     legacy_id: Conformance Plan Authority
     name: Conformance Plan Authority
     kind: container
     type: Boundary-owned executable behavior surface
-    responsibility: Express named semantic checks, fixtures, scenarios, assertions, evidence requirements, and runner applicability as data-owned artifacts that any generic runner can consume. Carry behavior assertions that exceed shape grammar (event ordering, terminality, lifecycle transitions, recovery state, approval pause/resume continuity, structured-output validation, durable-read result shapes, thread enumeration semantics, terminal-value resolution on every handle) without delegating that authority to runner code.
+    responsibility: "Express named semantic checks, fixtures, scenarios, assertions, evidence requirements, and runner applicability as data-owned artifacts that any generic runner can consume. Carry behavior assertions that exceed shape grammar (event ordering, terminality, lifecycle transitions, recovery state, approval pause/resume continuity, structured-output validation, durable-read result shapes, thread enumeration semantics, terminal-value resolution on every handle) without delegating that authority to runner code."
     inputs:
       - Approved behavior promotions from human authority
       - fixture and scenario sources
       - schema references and evidence-shape definitions
     outputs:
       - Versioned conformance plans referenced by Authority Packet manifests and consumed by Generic Conformance Runner over Implementation Adapter Boundary instances
-    depends_on:
-      - BND-22
-      - BND-23
+    depends_on: [BND-22, BND-23]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-28
     legacy_id: Implementation Adapter Boundary
     name: Implementation Adapter Boundary
     kind: container
     type: Language-specific executable seam
-    responsibility: Expose a particular implementation to a Generic Conformance Runner through a neutral surface for operation dispatch, ordered event consumption, cancellation and deadline control, error envelopes, and where applicable durable-state inspection. Each implementation language provides at least one adapter per authority packet it claims to support.
+    responsibility: "Expose a particular implementation to a Generic Conformance Runner through a neutral surface for operation dispatch, ordered event consumption, cancellation and deadline control, error envelopes, and where applicable durable-state inspection. Each implementation language provides at least one adapter per authority packet it claims to support."
     inputs:
-      - Generic runner invocations driven by a conformance plan; implementation under test; language-binding projections from the relevant authority packet
+      - "Generic runner invocations driven by a conformance plan; implementation under test; language-binding projections from the relevant authority packet"
     outputs:
       - Operation results
       - ordered event streams
@@ -581,13 +521,13 @@ boundaries:
       - The implementation under test
       - the relevant Authority Packet Surface and the language-binding projections it declares
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
   - id: BND-29
     legacy_id: Generic Conformance Runner
     name: Generic Conformance Runner
     kind: container
     type: Implementation-agnostic verification process
-    responsibility: Load a conformance plan, drive an Implementation Adapter Boundary, validate operation results and event streams against schemas and assertions named in the plan, and emit evidence for the Compatibility Reporting Boundary. The runner owns generic mechanics (adapter startup, dispatch, schema validation, generic assertion operators, ordered-channel consumption, cancellation injection, timeout control, evidence emission) and never hard-codes product semantics, expected event sequences, expected check IDs, or expected error codes outside what the plan supplies.
+    responsibility: "Load a conformance plan, drive an Implementation Adapter Boundary, validate operation results and event streams against schemas and assertions named in the plan, and emit evidence for the Compatibility Reporting Boundary. The runner owns generic mechanics (adapter startup, dispatch, schema validation, generic assertion operators, ordered-channel consumption, cancellation injection, timeout control, evidence emission) and never hard-codes product semantics, expected event sequences, expected check IDs, or expected error codes outside what the plan supplies."
     inputs:
       - A conformance plan version
       - an Implementation Adapter Boundary instance
@@ -595,17 +535,14 @@ boundaries:
     outputs:
       - Per-check pass/fail results
       - captured evidence artifacts and structured run summaries forwarded to the Compatibility Reporting Boundary
-    depends_on:
-      - BND-27
-      - BND-28
-      - BND-23
+    depends_on: [BND-27, BND-28, BND-23]
     certainty: assumed
-    assumption: Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check.
+    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
 edges:
   - from: BND-01
     to: BND-03
     protocol: request-response
-    note: synchronous execution commands, control signals, and durable-read queries
+    note: "synchronous execution commands, control signals, and durable-read queries"
   - from: BND-03
     to: BND-04
     protocol: in-process
@@ -613,7 +550,7 @@ edges:
   - from: BND-03
     to: BND-17
     protocol: request-response
-    note: synchronous runtime syscalls (read and write), checkpoint orchestration, and structural enumeration
+    note: "synchronous runtime syscalls (read and write), checkpoint orchestration, and structural enumeration"
   - from: BND-03
     to: BND-05
     protocol: in-process
@@ -653,11 +590,11 @@ edges:
   - from: BND-11
     to: External MCP Servers
     protocol: ipc
-    note: protocol-bound tool advertisement, invocation, and result exchange over stdio or HTTP/SSE
+    note: "protocol-bound tool advertisement, invocation, and result exchange over stdio or HTTP/SSE"
   - from: External MCP Servers
     to: BND-11
     protocol: ipc
-    note: protocol-bound tool advertisement, invocation, and result exchange over stdio or HTTP/SSE
+    note: "protocol-bound tool advertisement, invocation, and result exchange over stdio or HTTP/SSE"
   - from: BND-11
     to: BND-10
     protocol: in-process
@@ -677,11 +614,11 @@ edges:
   - from: BND-10
     to: BND-12
     protocol: in-process
-    note: contribute capabilities and tool surfaces (built-in, MCP-advertised, provider-native, provider-mediated)
+    note: "contribute capabilities and tool surfaces (built-in, MCP-advertised, provider-native, provider-mediated)"
   - from: BND-07
     to: BND-12
     protocol: in-process
-    note: contribute capabilities and tool surfaces (built-in, MCP-advertised, provider-native, provider-mediated)
+    note: "contribute capabilities and tool surfaces (built-in, MCP-advertised, provider-native, provider-mediated)"
   - from: BND-13
     to: BND-07
     protocol: in-process
@@ -717,11 +654,11 @@ edges:
   - from: BND-15
     to: External Client Endpoints
     protocol: request-response
-    note: lease, dispatch an invocation envelope, and receive a client-reported result under partial observability
+    note: "lease, dispatch an invocation envelope, and receive a client-reported result under partial observability"
   - from: External Client Endpoints
     to: BND-15
     protocol: request-response
-    note: lease, dispatch an invocation envelope, and receive a client-reported result under partial observability
+    note: "lease, dispatch an invocation envelope, and receive a client-reported result under partial observability"
   - from: BND-02
     to: BND-03
     protocol: in-process
@@ -757,15 +694,15 @@ edges:
   - from: BND-21
     to: BND-02
     protocol: in-process
-    note: consumes the host-facing SDK exclusively, in both interactive and headless modes
+    note: "consumes the host-facing SDK exclusively, in both interactive and headless modes"
   - from: BND-16
     to: BND-03
     protocol: in-process
-    note: in-process worker launch, handoff, and resume coordination
+    note: "in-process worker launch, handoff, and resume coordination"
   - from: BND-03
     to: BND-16
     protocol: in-process
-    note: in-process worker launch, handoff, and resume coordination
+    note: "in-process worker launch, handoff, and resume coordination"
   - from: BND-17
     to: BND-18
     protocol: shared-storage
@@ -845,32 +782,32 @@ edges:
   - from: BND-26
     to: BND-22
     protocol: file-handoff
-    note: declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface
+    note: "declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface"
   - from: BND-26
     to: BND-23
     protocol: file-handoff
-    note: declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface
+    note: "declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface"
   - from: BND-26
     to: BND-24
     protocol: file-handoff
-    note: declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface
+    note: "declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface"
   - from: BND-26
     to: BND-27
     protocol: file-handoff
-    note: declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface
+    note: "declare which sources, plans, and projections together carry one cross-implementation semantic and which sources are forbidden authority for that surface"
   - from: BND-27
     to: BND-29
     protocol: file-handoff
-    note: deliver versioned, data-owned conformance plans that drive verification mechanics
+    note: "deliver versioned, data-owned conformance plans that drive verification mechanics"
   - from: BND-29
     to: BND-28
     protocol: request-response
-    note: dispatch neutral operations, consume ordered event channels, inject cancellation and deadlines, and collect error envelopes and evidence for one implementation under test
+    note: "dispatch neutral operations, consume ordered event channels, inject cancellation and deadlines, and collect error envelopes and evidence for one implementation under test"
   - from: BND-28
     to: BND-29
     protocol: request-response
-    note: dispatch neutral operations, consume ordered event channels, inject cancellation and deadlines, and collect error envelopes and evidence for one implementation under test
+    note: "dispatch neutral operations, consume ordered event channels, inject cancellation and deadlines, and collect error envelopes and evidence for one implementation under test"
   - from: BND-29
     to: BND-25
     protocol: file-handoff
-    note: emit per-check evidence keyed by authority packet, conformance plan version, and adapter identity
+    note: "emit per-check evidence keyed by authority packet, conformance plan version, and adapter identity"

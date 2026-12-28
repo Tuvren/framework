@@ -1,41 +1,40 @@
 id: A
-name: "Make everyday verification fail on the changes it claims to check"
+name: Make everyday verification fail on the changes it claims to check
 kind: tooling
 capabilities: [CAP-035, CAP-036, CAP-037, CAP-038, CAP-049, CAP-070]
 depends_on: [I]
 priority: 1
 scope:
   paths:
-    - "tools/scripts"
-    - "tools/biome-coverage"
-    - "nx.json"
-    - "package.json"
+    - tools/scripts
+    - tools/biome-coverage
+    - nx.json
+    - package.json
     - ".github/workflows"
     - ".github/actions"
-    - "typescript/core/project.json"
-    - "typescript/certification"
-    - "typescript/certification-batteries-included"
-    - "typescript/providers/certification"
-    - "rust/certification"
-    - "rust/kernel-certification"
-    - "AGENTS.md"
-    - "CLAUDE.md"
-    - "README.md"
-  tech_spec_patchable:
-    - ".constitution/tech-spec/guidelines.md"
+    - typescript/core/project.json
+    - typescript/certification
+    - typescript/certification-batteries-included
+    - typescript/providers/certification
+    - rust/certification
+    - rust/kernel-certification
+    - AGENTS.md
+    - CLAUDE.md
+    - README.md
+  tech_spec_patchable: [".constitution/tech-spec/guidelines.md"]
 estimated_diff_lines: 9500
 estimate_source: planned
 tickets:
   - id: KRT-A001
-    title: "Build the current kernel adapter before direct durability checks"
+    title: Build the current kernel adapter before direct durability checks
     type: Chore
     effort: 1
     depends_on: []
     category: DX
     scope:
       in:
-        - "tools/scripts/verify-kernel.ts"
-        - "tools/scripts/generated-prerequisites.test.ts"
+        - tools/scripts/verify-kernel.ts
+        - tools/scripts/generated-prerequisites.test.ts
     verification:
       command: "bun run verify:kernel"
       expected: "Exit 0 from the clean kernel lane with the adapter available before the direct suites, passing durable assertions and unchanged public certification results; the independent fresh-mode control also passes."
@@ -47,21 +46,22 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "From independent clean output trees with caller-provisioned services, cached and fresh kernel runs both launch the manifest-selected dist/host.mjs and pass the SQLite barrier and SQLite/PostgreSQL crash assertions. Compare the launched file's digest with the producer output before and after a host-only source change that affects the executable: both digests must change together. A failed build prevents launch even with a stale host present. The fresh trace bypasses the producer cache and both runs show first-party certification entering through the public testkit."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
   - id: KRT-A002
-    title: "Keep parallel cancellation checks valid under serial diagnostics"
+    title: Keep parallel cancellation checks valid under serial diagnostics
     type: Chore
     effort: 1
     depends_on: []
     category: DX
     scope:
-      in:
-        - "tools/scripts/verification-lifecycle.test.ts"
+      in: [tools/scripts/verification-lifecycle.test.ts]
     verification:
-      command: "bun run verify"
-      expected: "Exit 0 with the lifecycle suite passing under both parent settings and the controlled cancellation child retaining its expected nonzero signal status."
+      command: bun run verify
+      expected: Exit 0 with the lifecycle suite passing under both parent settings and the controlled cancellation child retaining its expected nonzero signal status.
     stop_conditions:
       - "STOP if the fixture requires changing global environment inheritance, serial fail-fast behavior or process-group ownership; hold the runner change for an owner ruling."
       - "STOP if descendant termination cannot be established with the existing lifecycle contract; hold the portability claim for Stage 3 clarification."
@@ -69,24 +69,21 @@ tickets:
     acceptance:
       mode: gherkin
       evidence: "Given either a default parent or one requesting serial diagnostics, when the parallel fixture receives SIGTERM with two steps running and one queued, then the child exits 143 and reports all three results in plan order with code 143. The queued command never starts, no live descendant remains and cancellation logs are retained. Given an ordinary child inheriting serial mode, when the first step fails or is cancelled, then only that step reports a result and no later command starts."
-    flows: ["flow-multi-implementation-conformance-compatibility"]
+    flows: [flow-multi-implementation-conformance-compatibility]
     certainty: settled
     status: done
-    replaces:
-      - "EPIC-DT#follow-up:66e3519e0b69"
+    replaces: ["EPIC-DT#follow-up:66e3519e0b69"]
   - id: KRT-A003
-    title: "Fail standard verification on tooling-only TypeScript errors"
+    title: Fail standard verification on tooling-only TypeScript errors
     type: Chore
     effort: 2
     depends_on: []
     category: DX
     scope:
-      in:
-        - "tools/scripts"
-        - "package.json"
+      in: [tools/scripts, package.json]
     verification:
-      command: "bun run verify"
-      expected: "Exit 0 with an unconditional diagnostic-free tools source check and passing routing controls that reject both isolated error fixtures and the missing configuration."
+      command: bun run verify
+      expected: Exit 0 with an unconditional diagnostic-free tools source check and passing routing controls that reject both isolated error fixtures and the missing configuration.
     stop_conditions:
       - "STOP if the tools check requires generated dependency declarations or a new compiler policy; hold that expansion for Stage 3."
       - "STOP if the unfiltered baseline is no longer clean and remediation reaches unrelated product packages; hold those repairs for their owners rather than filtering diagnostics."
@@ -95,23 +92,20 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "An isolated error in an otherwise unimported tooling script fails the direct check, inner loop and full verification with the source path and diagnostic, while the focused harness probe stays green. A separate harness error fails both the unfiltered check and focused probe. Removing the tools configuration fails explicitly; restoring clean inputs passes without declaration outputs. Inner-loop selection covers included sources, imported dependencies and inherited configuration but skips an unrelated document edit; the full plan still runs the check for that edit."
-    flows: ["flow-authority-packet-driven-conformance"]
+    flows: [flow-authority-packet-driven-conformance]
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DL#follow-up:23c7a932876c"
+    replaces: ["EPIC-DL#follow-up:23c7a932876c"]
   - id: KRT-A004
-    title: "Require a real verification route for every tooling suite"
+    title: Require a real verification route for every tooling suite
     type: Chore
     effort: 3
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "tools/scripts"
-        - ".github/workflows/ci.yml"
+      in: [tools/scripts, ".github/workflows/ci.yml"]
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 with the bidirectional coverage gate and all six newly routed suites passing on the valid inventory; mixed-route, unregistered-suite, stale-path and CI-ordering controls detect the intended omissions."
     stop_conditions:
       - "STOP if routing reveals a real verdict difference; hold certification for EPIC-E without changing plans, generated authority or tracked evidence, and leave Rust control expectations to EPIC-DS."
@@ -121,26 +115,28 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "The workspace coverage gate rejects a mixed target with only its secondary Bun route removed despite the Cargo exemption, an unregistered tracked suite and a stale registration, naming the path and responsible command or missing route. It credits control-link through claim-coverage, the kernel testkit route, independent CI checks and narrowly justified exclusions without double counting. Verification traces show all six suites executing after their actual prerequisites, including the Rust adapter build before rust-memory. Separately exercise the CI workflow order with an exact pull-request base SHA: an uncovered public-package edit fails before any service starts, a covered edit proceeds, and the independent Changesets suite still runs in both cases."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
   - id: KRT-A005
-    title: "Invalidate cached conformance when selected authority inputs change"
+    title: Invalidate cached conformance when selected authority inputs change
     type: Chore
     effort: 2
     depends_on: []
     category: DX
     scope:
       in:
-        - "tools/scripts"
-        - "typescript/providers/certification"
-        - "typescript/certification"
-        - "typescript/certification-batteries-included"
-        - "rust/certification"
-        - "rust/kernel-certification"
-        - "nx.json"
+        - tools/scripts
+        - typescript/providers/certification
+        - typescript/certification
+        - typescript/certification-batteries-included
+        - rust/certification
+        - rust/kernel-certification
+        - nx.json
     verification:
-      command: "bun run conformance"
+      command: bun run conformance
       expected: "Exit 0 on restored inputs with discovery and conformance successful; resolved-input and warm-cache controls demonstrate selective reruns and agreement with fresh results."
     stop_conditions:
       - "STOP if input closure requires changing packet selection, schema authority or certification applicability; hold those changes for Stage 3 and the authority owner."
@@ -150,25 +146,26 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "For every cached certification target, the Nx resolved-input report covers common harness reads and all packets selected by its manifest; warm and fresh runs agree on selected plans and verdicts for identical inputs. In separate disposable trees, a certification schema change without validator regeneration invalidates the Go pass and exposes the mismatch, a log-helper edit forces a rerun, and an unrelated document edit retains the hit. Changing only the selected plan paths in spec/tools/mcp/authority-packet.json forces providers to rerun and name the new selection in harness evidence. Restoring each input restores the original result."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-CZ#follow-up:2d5b858807d3"
+    replaces: ["EPIC-CZ#follow-up:2d5b858807d3"]
   - id: KRT-A006
-    title: "Catch Rust adapter formatting errors in the affected inner loop"
+    title: Catch Rust adapter formatting errors in the affected inner loop
     type: Chore
     effort: 1
     depends_on: [KRT-A005]
     category: DX
     scope:
       in:
-        - "tools/scripts"
-        - "rust/certification"
-        - "rust/kernel-certification"
-        - "nx.json"
+        - tools/scripts
+        - rust/certification
+        - rust/kernel-certification
+        - nx.json
     verification:
-      command: "bun run check"
+      command: bun run check
       expected: "Exit 0 after restoring the fixtures, with each adapter-only negative control caught by formatting and the non-Rust control skipping the Rust phase."
     stop_conditions:
       - "STOP if catching an adapter-only edit requires changing the formatter, weakening lint coverage or creating a new project identity; hold that change for Stage 3."
@@ -177,22 +174,20 @@ tickets:
     acceptance:
       mode: gherkin
       evidence: "Given warm caches for both wrappers, when a formatting-only error like the one corrected in b5975d0 is introduced separately in rust/conformance-adapter and rust/kernel-conformance-adapter, then the inner loop fails and names the offending file even if affected selection skips the wrapper. When the corresponding wrapper lint is invoked separately, then it reruns and fails instead of replaying a pass. Reverting each edit restores both passes. Given an unrelated non-Rust edit, when the base resolves, then the Rust phase stays absent; when it cannot be resolved, then the defensive Rust check remains selected."
-    flows: ["flow-multi-implementation-conformance-compatibility"]
+    flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DQ#follow-up:6a49e101b2dc"
+    replaces: ["EPIC-DQ#follow-up:6a49e101b2dc"]
   - id: KRT-A007
-    title: "Run read-only runner and placement checks in the fast and kernel lanes"
+    title: Run read-only runner and placement checks in the fast and kernel lanes
     type: Chore
     effort: 2
     depends_on: []
     category: DX
     scope:
-      in:
-        - "tools/scripts"
+      in: [tools/scripts]
     verification:
-      command: "bun run check"
+      command: bun run check
       expected: "Exit 0 on the valid repository with the read-only guardrail selected; negative controls fail at their intended rule in both lane plans and full freshness remains isolated."
     stop_conditions:
       - "STOP if a placement rule rejects an approved neutral artifact, project descriptor or ADR-0073 exception; hold the disputed classification for Stage 3."
@@ -202,23 +197,20 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "In disposable fixtures, both fast and kernel guardrails reject the literal from 5d07a7b:rust/kernel-conformance-adapter/src/host_syscalls.rs:1009-1019 with its location and binding-inventory guidance, but accept the corrected binding-derived form. They reject an implementation manifest under spec/kernel, a misplaced source tree and a reusable JSON scenario under root tests with a permitted destination for each. Ordinary cross-cutting tests, both placeholders, the eight existing spec project descriptors, neutral generated assets and ADR-0073 BUILD exceptions pass. The guardrail invokes no regeneration and leaves generated files byte-identical; isolated full freshness still detects stale artifacts."
-    flows: ["flow-authority-packet-driven-conformance"]
+    flows: [flow-authority-packet-driven-conformance]
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DQ#follow-up:f470dcff2d30"
+    replaces: ["EPIC-DQ#follow-up:f470dcff2d30"]
   - id: KRT-A008
-    title: "Offer compact verification output without losing failure evidence"
+    title: Offer compact verification output without losing failure evidence
     type: Chore
     effort: 2
     depends_on: [KRT-A002]
     category: DX
     scope:
-      in:
-        - "tools/scripts"
-        - "AGENTS.md"
+      in: [tools/scripts, AGENTS.md]
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 with lifecycle and presentation comparisons passing, expected controlled failures and signal statuses preserved, and no difference in scheduled verification work."
     stop_conditions:
       - "STOP if compact presentation requires changing execution ordering, cancellation ownership, worktree-purity checks or release requirements; hold those changes for the verification owner."
@@ -227,22 +219,19 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "For each serial and parallel lifecycle fixture, compare the verification process output, statuses and log directory across default and compact views: ordered results, work started, exit and signal codes, queued-work cancellation and descendant cleanup must agree. With a verbose passing step and a failing sibling, compact output omits bulk passing text but shows the original diagnostic, step statuses, durations and valid log locations; default replay remains complete in plan order. A first SIGTERM still permits replay, while hang-up or repeated cancellation abandons replay without hanging on a stalled or vanished consumer. Success removes the run; failures and interruptions retain complete logs for every started step, including successful siblings, for the existing CI upload. Record bytes delivered and latency to the first useful diagnostic for matched runs without assuming a saving."
-    flows: ["flow-multi-implementation-conformance-compatibility"]
+    flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: done
   - id: KRT-A009
-    title: "Use one readiness-aware PostgreSQL startup instruction for verification"
+    title: Use one readiness-aware PostgreSQL startup instruction for verification
     type: Chore
     effort: 1
     depends_on: []
     category: Docs
     scope:
-      in:
-        - "tools/scripts"
-        - "AGENTS.md"
-        - "README.md"
+      in: [tools/scripts, AGENTS.md, README.md]
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 with caller-provisioned services and controlled startup behavior checks passing; no runner starts a daemon and the reviewed instructions match the wrapper behavior."
     stop_conditions:
       - "STOP if the exercised local CLI no longer reports an already-running daemon in a recognizable form; hold new matching or pinning policy for the environment owner."
@@ -251,19 +240,19 @@ tickets:
     acceptance:
       mode: gherkin
       evidence: "Given controlled daemon and readiness commands with no real daemon, when the documented helper starts a clean session or sees an already-running daemon, then it waits through delayed readiness and reports success only on confirmation while pg_isready is available. Persistent unavailability fails visibly; missing pg_isready exits successfully with a skipped-wait warning and no readiness claim. An unrelated startup failure remains nonzero with recovery guidance. When verification runs independently, then the startup fixture records no calls. Both guides match these outcomes, distinguish the observed local CLI from CI's check and list only the evidenced archive platforms."
-    flows: ["flow-multi-implementation-conformance-compatibility", "flow-reference-host-headless-transcript"]
+    flows:
+      - flow-multi-implementation-conformance-compatibility
+      - flow-reference-host-headless-transcript
     certainty: assumed
     status: done
   - id: KRT-A010
-    title: "Reject direct host engine imports regardless of literal spelling"
+    title: Reject direct host engine imports regardless of literal spelling
     type: Chore
     effort: 2
     depends_on: [KRT-A004]
     category: Correctness
     scope:
-      in:
-        - "tools/scripts"
-        - "tools/biome-coverage/bv.json"
+      in: [tools/scripts, tools/biome-coverage/bv.json]
     verification:
       command: "bun run host-boundary:check"
       expected: "Exit 0 with a nonempty clean host scan; each prohibited fixture fails with the offending location, import and supported alternative while the permitted fixtures pass."
@@ -275,21 +264,19 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "The host-boundary checker rejects a RuntimeCoreOptions type query against @tuvren/runtime and a relative type import resolving to typescript/runtime/src/index.ts, naming the same owner, offending file, line, specifier and approved SDK route. Direct and subpath imports of runtime, kernel-protocol and kernel-runtime still fail across static, dynamic and assignment forms. A similarly named local file, a local declaration, comments, demo text, core, SDK root, the same type through SDK advanced and kernel-grpc-client all pass. The real host scan is nonempty and clean, and the registered fixtures preserve each decision by project identity rather than project count."
-    flows: ["flow-reference-host-proves-sdk"]
+    flows: [flow-reference-host-proves-sdk]
     certainty: assumed
     status: done
   - id: KRT-A011
-    title: "Check actual public exports for wildcard and internal naming violations"
+    title: Check actual public exports for wildcard and internal naming violations
     type: Chore
     effort: 1
     depends_on: [KRT-A004]
     category: Correctness
     scope:
-      in:
-        - "tools/scripts"
-        - "tools/biome-coverage/bv.json"
+      in: [tools/scripts, tools/biome-coverage/bv.json]
     verification:
-      command: "bun run lint"
+      command: bun run lint
       expected: "Exit 0 with the public-entrypoint guard reporting a clean scan; a prohibited fixture fails the lint route specifically at the naming guard, and permitted aliases and non-export text do not fail it."
     stop_conditions:
       - "STOP if enforcing the rule would require changing the shipped lint preset or adding local overrides; hold that change for the ADR-0070 owner."
@@ -299,19 +286,17 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "The permanent checker and current lint route reject ordinary, type-only, comment-separated and namespace wildcard exports, but accept wildcard text in a comment or string and an explicitly renamed type. A direct Kraken-named declaration and a forbidden later name in a multiple-declarator export fail; a clean alias of the same internal name passes. Each violation identifies the package, entrypoint, line, form or name and an explicit-export alternative. Missing or unsupported declared entrypoints fail discovery, while the real inventory passes. The registered corpus and expected outcomes remain available to the replacement route independently of the temporary runner's suite."
-    flows: ["flow-reference-host-proves-sdk"]
+    flows: [flow-reference-host-proves-sdk]
     certainty: assumed
     status: done
   - id: KRT-A012
-    title: "Detect reachable type changes in frozen public SDK signatures"
+    title: Detect reachable type changes in frozen public SDK signatures
     type: Chore
     effort: 3
     depends_on: [KRT-A004]
     category: Correctness
     scope:
-      in:
-        - "tools/scripts"
-        - "typescript/core/project.json"
+      in: [tools/scripts, typescript/core/project.json]
     verification:
       command: "bun run api-freeze:check"
       expected: "Exit 0 with the frozen surface unchanged against the reviewed snapshot; isolated reachable-type mutations fail with the affected entrypoint, export and stable-signature classification."
@@ -323,22 +308,20 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "With unchanged public barrels, the freeze gate blocks a NonEmptyArray tuple-only change through InputSignal.parts and separately blocks a forwarded defaultMaxParallelToolCalls change through CreateTuvrenOptions.runtimeOptions, naming the affected entrypoint, export and stable-signature class. Changing only the excluded defaultRunnerId, an unrelated private type or whitespace yields no public difference. Recursive references terminate with repeatable comparisons. An extractor-only edit invalidates the cached target; fresh and cached checks agree against the reviewed baseline without changing the approval ledger, release classes or experimental floor. The package configuration edit has direct core changeset coverage."
-    flows: ["flow-reference-host-proves-sdk"]
+    flows: [flow-reference-host-proves-sdk]
     certainty: assumed
     status: done
   - id: KRT-A013
-    title: "Make CI and release action revisions reproducible and reviewable"
+    title: Make CI and release action revisions reproducible and reviewable
     type: Chore
     effort: 1
     depends_on: []
     category: Dependency-Upgrade
     scope:
-      in:
-        - ".github/workflows"
-        - ".github/actions/setup-toolchain"
+      in: [".github/workflows", ".github/actions/setup-toolchain"]
     verification:
       command: ".github/workflows/ci.yml"
-      expected: "CI retains its reviewed action revisions and full-history semantic checkout. Separate comparison of the release and composite definitions passes the reviewed inventory and rejects unreviewed changes without dispatching release."
+      expected: CI retains its reviewed action revisions and full-history semantic checkout. Separate comparison of the release and composite definitions passes the reviewed inventory and rejects unreviewed changes without dispatching release.
     stop_conditions:
       - "STOP adoption of a revision-control mechanism that cannot demonstrate complete external-action coverage or a reviewable update path; route the unsupported choice to Stage 3 and the CI maintainers."
       - "STOP changes to the trusted workflow filename, trigger, default dry run, permissions, release authority or required branch checks; obtain an ADR-0069 owner ruling."
@@ -347,67 +330,80 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Compare both workflow definitions and the nested composite with an independently reviewed revision inventory covering the nine baseline external uses of five actions. Both local setup calls pass; substituting another immutable but unreviewed revision in either workflow or only inside the composite fails at that use. CI's semantic checkout retains full history for Buf, Nix and devenv revisions agree and cache policies stay distinct. Separate inspection of the release definition confirms manual-only dispatch, dry run by default, unchanged trusted permissions and serialized publication without dispatch, tagging or publishing."
-    flows: ["flow-reference-host-proves-sdk"]
+    flows: [flow-reference-host-proves-sdk]
     certainty: assumed
     status: done
   - id: KRT-A014
-    title: "Document workspace lint and read-only formatting and catch check-lane drift"
+    title: Document workspace lint and read-only formatting and catch check-lane drift
     type: Chore
     effort: 1
     depends_on: [KRT-A009, KRT-A008]
     category: Docs
     scope:
-      in:
-        - "tools/scripts"
-        - "README.md"
-        - "AGENTS.md"
+      in: [tools/scripts, README.md, AGENTS.md]
     verification:
-      command: "bun run verify"
-      expected: "Exit 0 with the registered guidance check confirming that README.md and AGENTS.md match the workspace lint and read-only format steps in the check plan."
+      command: bun run verify
+      expected: Exit 0 with the registered guidance check confirming that README.md and AGENTS.md match the workspace lint and read-only format steps in the check plan.
     stop_conditions:
       - "STOP if the actual lane no longer includes workspace lint or read-only formatting unconditionally; hold the disputed wording for a verification-owner ruling rather than changing the lane."
     description: "Correct the check descriptions in README.md and AGENTS.md to include the workspace lint and read-only format steps already present in tools/scripts/check.ts. Distinguish these unconditional checks from affected-project lint and keep CLAUDE.md as the existing symlink. Detect drift against the actual check plan without changing lane behavior, which remains with the verification owner. Source: audit 2026-12-26 finding H-04."
     acceptance:
       mode: contract_test
       evidence: "The registered guidance check accepts both guides when they describe workspace lint and read-only formatting as unconditional steps in the inner-loop plan. In disposable fixtures, omitting either step from either guide, describing formatting as a write or changing the corresponding step in the plan alone fails with the affected document and mismatched step. Restoring agreement clears the diagnostic without duplicating AGENTS.md through the CLAUDE.md symlink."
-    flows: ["flow-authority-packet-driven-conformance", "flow-reference-host-proves-sdk", "flow-crash-mid-checkpoint-recovery"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-reference-host-proves-sdk
+      - flow-crash-mid-checkpoint-recovery
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DQ#follow-up:7baffbab19d8"
+    replaces: ["EPIC-DQ#follow-up:7baffbab19d8"]
 closeout:
-  tickets_completed: ["KRT-A001", "KRT-A002", "KRT-A003", "KRT-A004", "KRT-A005", "KRT-A006", "KRT-A007", "KRT-A008", "KRT-A009", "KRT-A010", "KRT-A011", "KRT-A012", "KRT-A013", "KRT-A014"]
+  tickets_completed:
+    - KRT-A001
+    - KRT-A002
+    - KRT-A003
+    - KRT-A004
+    - KRT-A005
+    - KRT-A006
+    - KRT-A007
+    - KRT-A008
+    - KRT-A009
+    - KRT-A010
+    - KRT-A011
+    - KRT-A012
+    - KRT-A013
+    - KRT-A014
   tickets_deferred: []
   points_completed: 23
   spec_patches:
     - path: ".constitution/tech-spec/guidelines.md"
       summary: "Registers bun run typecheck:tools, describes when check and verify run it, and replaces the Nx-only account of the test-lane coverage gate in section 5.10 rule 12."
-      commit: "d60df8a"
+      commit: d60df8a119f66ca2816ad3091cdec3288fa6b3e2
     - path: ".constitution/tech-spec/guidelines.md"
       summary: "Registers bun run verify --compact and describes the per-export reachable digest, its cache input, representation-only refreshes and the current ledger count."
-      commit: "a93830d"
+      commit: a93830d9b02d2980b7e1031f0bd805b891725bbf
     - path: ".constitution/tech-spec/guidelines.md"
       summary: "Qualifies what the freeze digest covers, separates read-only guardrails from the default freshness mode, states the root tests rule and places the Rust format check before affected targets."
-      commit: "2def578"
+      commit: 2def5780d0a230d996a0e17e3e889f525a6a292d
     - path: ".constitution/tech-spec/guidelines.md"
-      summary: "Limits the freeze digest guarantees to the forms the extractor recognizes and names the nominal markers for private and protected members."
-      commit: "ecc3a87"
+      summary: Limits the freeze digest guarantees to the forms the extractor recognizes and names the nominal markers for private and protected members.
+      commit: ecc3a8750c664abbfd30604d88fdb13ffacee8fd
   changelog_entries:
-    - directory: "tasks"
-      type: "fixed"
+    - directory: tasks
+      type: fixed
       text: "Epic A makes the everyday lanes fail on the changes they claim to check. The kernel lane builds the adapter its durability suites launch, every tracked tooling suite has one checked default route, cached certification is keyed on the authority and configuration it reads, and adapter-only Rust formatting and unfiltered tooling type errors fail the inner loop."
-    - directory: "tasks"
-      type: "changed"
+    - directory: tasks
+      type: changed
       text: "The host import, public naming, authority placement and API freeze gates judge syntax, resolved ownership and reachable declarations instead of text patterns. The freeze snapshot gained one digest per export without a ledger entry or a target change. The changeset is a patch for @tuvren/core."
-    - directory: "tasks"
-      type: "added"
+    - directory: tasks
+      type: added
       text: "bun run verify --compact prints ordered step results with bounded failure excerpts for the same gate, and CI and release actions are pinned to reviewed commits. Both guides describe one PostgreSQL startup route and every unconditional check step."
-    - directory: "tech-spec"
-      type: "changed"
+    - directory: tech-spec
+      type: changed
       text: "The guidelines register bun run typecheck:tools and bun run verify --compact, and align suite routing, freeze digest, guardrail mode, root tests and inner-loop descriptions with the code."
   candidate_terms: []
   routed_upstream:
-    - stage: "tech-spec"
+    - stage: tech-spec
       item: "The implemented API freeze target set (core root, its subpaths and the SDK root) still differs from the scope ADR-0059 describes. This epic kept the targets unchanged; Stage 3 needs the owner's ruling on the freeze scope."
   follow_ups:
     - "The build target in typescript/kernel/conformance-adapter/project.json does not list the harness sources that the adapter bundles, so a cached build can be stale. The verification lanes rebuild the adapter without the cache, but a direct cached build stays exposed until its owner adds the conformanceEngine input."
@@ -416,36 +412,118 @@ closeout:
     - "CAP-070 stays assumed. The reachability evidence for audit finding D-08 is in the compiler-backed corpus in tools/scripts/lib/api-freeze-model.test.ts; settling the capability still needs the freeze-scope ruling and the installed-consumer compilation, runtime and provenance proof of KRT-F007."
     - "EPIC-BL#follow-up:8d233e880600 on external declarations in the frozen surface remains open. The digest names external types and does not freeze their definitions."
   code_decisions:
-    - summary: "Repository tooling has one unfiltered source-only typecheck command that check selects by compiler-resolved inputs and verify always runs."
-      kind: "pattern"
-      paths: ["package.json", "tools/scripts/check.ts", "tools/scripts/verify.ts"]
-      commit: "bbc5cb9"
+    - summary: Repository tooling has one unfiltered source-only typecheck command that check selects by compiler-resolved inputs and verify always runs.
+      kind: pattern
+      paths: [package.json, tools/scripts/check.ts, tools/scripts/verify.ts]
+      commit: bbc5cb956d968e37a0b218d9e7650fe7563a1445
     - summary: "A tooling suite earns route credit only from a closed set of command forms, judged on the configuration Nx resolves."
-      kind: "convention"
-      paths: ["tools/scripts/validate-workspace-test-coverage.ts", "tools/scripts/lib/changeset-workflow.ts"]
-      commit: "607409b"
+      kind: convention
+      paths:
+        - tools/scripts/validate-workspace-test-coverage.ts
+        - tools/scripts/lib/changeset-workflow.ts
+      commit: 607409b78b3bba95730807dddf6ca29bd9693ea8
     - summary: "Framework certification wrappers share the frameworkConformanceAuthority named input, and conformanceEngine lists the configuration files that resolve harness imports."
-      kind: "convention"
-      paths: ["nx.json", "typescript/certification/project.json", "typescript/certification-batteries-included/project.json", "rust/certification/project.json"]
-      commit: "5da8234"
+      kind: convention
+      paths:
+        - nx.json
+        - typescript/certification/project.json
+        - typescript/certification-batteries-included/project.json
+        - rust/certification/project.json
+      commit: 5da823400333a7d97cab179d4ead4689b80b9ea4
     - summary: "Cargo targets of the Rust certification wrappers set parallelism: false so that Nx never overlaps them on the shared target directory."
-      kind: "convention"
-      paths: ["rust/certification/project.json", "rust/kernel-certification/project.json"]
-      commit: "34279df"
+      kind: convention
+      paths:
+        - rust/certification/project.json
+        - rust/kernel-certification/project.json
+      commit: 34279df854ad4b4f21a06d5e52f504253e3b80b5
     - summary: "Authority guardrails have a read-only mode for fast lanes, and placement is an allowlist of neutral artifact families under spec/ and of code and configuration under root tests/."
-      kind: "pattern"
-      paths: ["tools/scripts/authority-guardrails/read-only-step.ts", "tools/scripts/authority-guardrails/placement.ts"]
-      commit: "1363a0e"
+      kind: pattern
+      paths:
+        - tools/scripts/authority-guardrails/read-only-step.ts
+        - tools/scripts/authority-guardrails/placement.ts
+      commit: 1363a0e5f3043ba70616a741f1f4e4e3165ca83f
     - summary: "The API snapshot stores a reachable SHA-256 digest per export that combines selected declaration text with the effect of a projection, checked against compiler verdicts."
-      kind: "contract_shape"
-      paths: ["tools/scripts/lib/api-freeze-extractor.ts", "tools/scripts/lib/api-freeze-model.ts", "tools/scripts/__snapshots__/api-surface/api-surface-snapshot.json"]
-      commit: "495b62a"
-    - summary: "External workflow actions are pinned to full commit SHAs and compared with a reviewed inventory kept outside the workflow files."
-      kind: "convention"
-      paths: ["tools/scripts/lib/reviewed-actions.ts", "tools/scripts/lib/workflow-actions.test.ts"]
-      commit: "da37b2b"
+      kind: contract_shape
+      paths:
+        - tools/scripts/lib/api-freeze-extractor.ts
+        - tools/scripts/lib/api-freeze-model.ts
+        - tools/scripts/__snapshots__/api-surface/api-surface-snapshot.json
+      commit: 495b62a346faad3ea673a5265960de0d41f76fe3
+    - summary: External workflow actions are pinned to full commit SHAs and compared with a reviewed inventory kept outside the workflow files.
+      kind: convention
+      paths:
+        - tools/scripts/lib/reviewed-actions.ts
+        - tools/scripts/lib/workflow-actions.test.ts
+      commit: da37b2bf5b46c7305b1c7cb5119cdd5cc33538ae
     - summary: "The full gate has an opt-in compact view that shares the phase runner, log session and output writer with the default view."
-      kind: "pattern"
-      paths: ["tools/scripts/verify.ts", "tools/scripts/lib/verification-logs.ts"]
-      commit: "504cc6b"
+      kind: pattern
+      paths: [tools/scripts/verify.ts, tools/scripts/lib/verification-logs.ts]
+      commit: 504cc6b958167a215b8b94b7c841dd82cad3c1b7
   settled: []
+  actuals:
+    diff_lines: 16302
+    files_touched: 53
+    milestones: 37
+    review_rounds: 1
+    per_ticket:
+      - id: KRT-A001
+        diff_lines: 73
+        review_rounds: 0
+      - id: KRT-A002
+        diff_lines: 497
+        review_rounds: 0
+      - id: KRT-A003
+        diff_lines: 326
+        review_rounds: 0
+      - id: KRT-A004
+        diff_lines: 1584
+        review_rounds: 0
+      - id: KRT-A005
+        diff_lines: 72
+        review_rounds: 0
+      - id: KRT-A006
+        diff_lines: 210
+        review_rounds: 0
+      - id: KRT-A007
+        diff_lines: 3259
+        review_rounds: 0
+      - id: KRT-A008
+        diff_lines: 1133
+        review_rounds: 0
+      - id: KRT-A009
+        diff_lines: 243
+        review_rounds: 0
+      - id: KRT-A010
+        diff_lines: 144
+        review_rounds: 0
+      - id: KRT-A011
+        diff_lines: 393
+        review_rounds: 0
+      - id: KRT-A012
+        diff_lines: 5665
+        review_rounds: 0
+      - id: KRT-A013
+        diff_lines: 269
+        review_rounds: 1
+      - id: KRT-A014
+        diff_lines: 430
+        review_rounds: 0
+    shared_commits:
+      - commit: c44f263e55500d927d7daf22b7a29acff023bc91
+        tickets: [KRT-A001, KRT-A007]
+        diff_lines: 313
+        review: false
+      - commit: 3d1368995ce3a58ff60e03975c50d268e79fbdd3
+        tickets: [KRT-A007, KRT-A014]
+        diff_lines: 89
+        review: false
+      - commit: 8dea2ebd5b13ca6f8ed2c3c6c8c091b0eabb0bd5
+        tickets: [KRT-A010, KRT-A011]
+        diff_lines: 527
+        review: false
+      - commit: bc469273cc65e2a3a88683b404a4d395c7f6f182
+        tickets: [KRT-A010, KRT-A011]
+        diff_lines: 1075
+        review: false
+    merged_commit: 8f0a9b2
+    measured_at: 2026-12-28

@@ -1,30 +1,42 @@
 id: D
-name: "Deliver streams and provider continuity faithfully to hosts"
+name: Deliver streams and provider continuity faithfully to hosts
 kind: product
-capabilities: [CAP-012, CAP-019, CAP-020, CAP-030, CAP-031, CAP-050, CAP-051, CAP-055, CAP-057, CAP-061, CAP-062, CAP-063, CAP-069]
+capabilities:
+  - CAP-012
+  - CAP-019
+  - CAP-020
+  - CAP-030
+  - CAP-031
+  - CAP-050
+  - CAP-051
+  - CAP-055
+  - CAP-057
+  - CAP-061
+  - CAP-062
+  - CAP-063
+  - CAP-069
 depends_on: [I]
 priority: 4
 scope:
   paths:
-    - "typescript/streaming"
-    - "typescript/providers/bridge-ai-sdk"
-    - "typescript/runners/react"
-    - "typescript/host/repl"
+    - typescript/streaming
+    - typescript/providers/bridge-ai-sdk
+    - typescript/runners/react
+    - typescript/host/repl
   tech_spec_patchable: []
 estimated_diff_lines: 4500
 estimate_source: planned
 tickets:
   - id: KRT-D001
-    title: "Keep three staggered stream readers moving when capacity returns"
+    title: Keep three staggered stream readers moving when capacity returns
     type: Chore
     effort: 1
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "typescript/streaming/core"
+      in: [typescript/streaming/core]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; stream-core tests complete every staggered schedule without a rescue read, overproduction, missing delivery or leaked source."
     stop_conditions:
       - "STOP if progress requires more buffering, dropped events or relaxed claims; hold the tee change for Stage 3 contract review."
@@ -34,22 +46,22 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "A barrier-controlled trace checker permutes all three claimed reader roles on teeTuvrenStreamEvents and records source pulls, deliveries and releases. With A waiting for event two, let B consume event one, allow the producer to recheck capacity while C is still full, then let C consume or cancel. No second pull occurs while C is full; A receives event two before any further B or C read or close, without relying on elapsed time. Every open reader receives each event once in order. In separate traces a failing next pull reaches every open reader as an error, returning the last reader releases a nonexhausted source exactly once, and late and duplicate claims remain rejected."
-    flows: ["flow-reference-host-proves-sdk", "flow-stream-resume-and-ws-transport"]
+    flows: [flow-reference-host-proves-sdk, flow-stream-resume-and-ws-transport]
     certainty: assumed
     status: done
   - id: KRT-D002
-    title: "Release claimed stream branches when an adapter returns before its first pull"
+    title: Release claimed stream branches when an adapter returns before its first pull
     type: Chore
     effort: 2
     depends_on: [KRT-D001]
     category: Correctness
     scope:
       in:
-        - "typescript/streaming/core"
-        - "typescript/streaming/sse"
-        - "typescript/streaming/agui"
+        - typescript/streaming/core
+        - typescript/streaming/sse
+        - typescript/streaming/agui
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; all projection and sequencer cases release abandoned claims exactly once and retain synchronous subscription and ordinary output behavior."
     stop_conditions:
       - "STOP if cleanup requires lazy subscription, weaker claim errors, a new published iterator API or a new package dependency; hold that change for Stage 3 review."
@@ -58,20 +70,19 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Claim both tee branches before the first pull, adapting one with toSseFrames, toAgUiEvents, createSequencedTuvrenStreamEvents or the sequencer followed by toResumableSseFrames. Return the adapter unread without starting the source, read two events from its sibling without touching the adapter again, then return the sibling while more data remains. The adapter releases its input once and the source closes exactly once, only after the sibling leaves. Repeat after consumption starts and with repeated returns, checking that source errors still surface. As a control, leave the adapter unstarted but open while its sibling pulls: it retains the first event for projection and backpressures the next pull rather than subscribing late."
-    flows: ["flow-reference-host-proves-sdk", "flow-stream-resume-and-ws-transport"]
+    flows: [flow-reference-host-proves-sdk, flow-stream-resume-and-ws-transport]
     certainty: assumed
     status: done
   - id: KRT-D003
-    title: "Keep remote sessions reattachable after WebSocket send failures"
+    title: Keep remote sessions reattachable after WebSocket send failures
     type: Chore
     effort: 1
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "typescript/streaming/ws"
+      in: [typescript/streaming/ws]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; the transport failure matrix passes, the replacement connection remains usable and the existing fatal remote-session failure controls still pass."
     stop_conditions:
       - "STOP if recovery requires changing grace, redelivery or fatal binding semantics; hold the lifecycle change for the ADR-0063 owner."
@@ -81,18 +92,19 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Drive createWsSessionTransport with the throwing sink from ws-session-transport.test.ts, heartbeat enabled and positive disconnect grace. Seed a session with one turn start, a known cursor, retained events and an unanswered invocation. Independently throw on acknowledgement, first live frame, first replay frame, invocation redelivery and pong. Each failed socket closes and detaches once with no remaining heartbeat timers. Reattach to the same session within grace: the replacement receives acknowledgement, the exact retained suffix after the last good cursor, the unanswered invocation with its original correlation identity and subsequent live frames in order. A stale close cannot detach the replacement, while a broken underlying binding still ends the session."
-    flows: ["flow-remote-session-reattach-and-redelivery", "flow-stream-resume-and-ws-transport"]
+    flows:
+      - flow-remote-session-reattach-and-redelivery
+      - flow-stream-resume-and-ws-transport
     certainty: assumed
     status: done
   - id: KRT-D004
-    title: "Preserve active identities and report the runtime version in transcript replay"
+    title: Preserve active identities and report the runtime version in transcript replay
     type: Chore
     effort: 1
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "typescript/host/repl"
+      in: [typescript/host/repl]
     verification:
       command: "bun run nx run host-repl:test"
       expected: "Exit 0; built CLI recording and replay pass the creation, status, fork, version and historical compatibility cases, and the deliberately corrupted transcripts are rejected."
@@ -104,23 +116,22 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Through the built headless reference CLI, isolate both recording and replay from local credentials and provider fallbacks. With the fixture provider, record .thread new, .status, a second .thread new and .status, then .branch fork and .status. Fresh replay asserts deterministic equality across regenerated IDs, distinguishes the threads and changes only the branch on fork. Substituting an earlier active thread or branch fails at the affected ordinal, as does altering a nested user field named threadId in a deterministic payload. The recorded runtimeVersion matches runtime build metadata and replays without a version warning; a historical @tuvren/runtime@0.0.0 header warns with both versions but still passes. Real-provider responses retain their nondeterministic treatment."
-    flows: ["flow-reference-host-headless-transcript", "flow-reference-host-proves-sdk"]
+    flows:
+      - flow-reference-host-headless-transcript
+      - flow-reference-host-proves-sdk
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-BL#follow-up:1ecf1cf060ce"
+    replaces: ["EPIC-BL#follow-up:1ecf1cf060ce"]
   - id: KRT-D005
-    title: "Make mediated MCP calls work through the pinned Responses provider"
+    title: Make mediated MCP calls work through the pinned Responses provider
     type: Chore
     effort: 3
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "typescript/providers/bridge-ai-sdk"
-        - "typescript/host/repl"
+      in: [typescript/providers/bridge-ai-sdk, typescript/host/repl]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; the real offline provider exercises both modes, all attribution and rejection controls pass, and existing provider-native and client-call behavior remains intact."
     stop_conditions:
       - "STOP if ProviderMediatedToolConfig cannot identify the server and returned call unambiguously or a new public result field is needed; hold that attribution for a Stage 3 providers ruling."
@@ -131,21 +142,21 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Pass the installed createOpenAI default Responses model to createAiSdkProviderBridge with an offline injected fetch and one MCP declaration containing only name, mediation type and a non-secret endpoint. In generate and stream, check that the outbound request includes a server label and the declared URL. Supply a Responses MCP reply for that label so the installed SDK emits a dynamic mcp.<name> call and result. Bridge results and public turn events identify the declared tool, original call ID, provider ownership and provider-mediated execution, with no local execution or tool.audit event. An unsupported model is rejected even with an OpenAI bridge ID. Separately reject a mismatched server label and an undeclared result. Declared synthetic results remain supported and orphan provider calls produce neither a result observation nor a client call."
-    flows: ["flow-invocation-time-binding-policy-attribution", "flow-react-runner-turn-execution"]
+    flows:
+      - flow-invocation-time-binding-policy-attribution
+      - flow-react-runner-turn-execution
     certainty: assumed
     status: done
   - id: KRT-D006
-    title: "Preserve streamed reasoning signatures through durable history and replay"
+    title: Preserve streamed reasoning signatures through durable history and replay
     type: Chore
     effort: 2
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "typescript/providers/bridge-ai-sdk"
-        - "typescript/runners/react"
+      in: [typescript/providers/bridge-ai-sdk, typescript/runners/react]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; streamed multi-block persistence and subsequent request replay retain the original continuity values, while the independent screening and generate controls pass."
     stop_conditions:
       - "STOP if preserving continuity requires weakening ADR-0044 diagnostic screening or copying arbitrary diagnostic content into durable reasoning; hold the repair for a ruling from the security and provider boundary owners."
@@ -155,20 +166,19 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Drive a public streamed ReAct turn through createAiSdkProviderBridge with two distinguishable signed reasoning blocks, one carrying the existing synthetic long opaque marker. Compare each canonical delta with its persisted assistant part and the following provider request rebuilt from durable messages alone: signatures remain exact and on the correct blocks even when diagnostic copies are screened. Verify an empty redacted block remains redacted without displacing either signature. Bridge diagnostics mask the long marker and synthetic credential, and neither the credential nor unrelated diagnostic data becomes continuity. The long-value generate control still round-trips."
-    flows: ["flow-react-runner-turn-execution", "flow-two-funnel-routing"]
+    flows: [flow-react-runner-turn-execution, flow-two-funnel-routing]
     certainty: assumed
     status: done
   - id: KRT-D007
-    title: "Require a completed client call before deferring structured output"
+    title: Require a completed client call before deferring structured output
     type: Chore
     effort: 1
     depends_on: [KRT-D006]
     category: Correctness
     scope:
-      in:
-        - "typescript/providers/bridge-ai-sdk"
+      in: [typescript/providers/bridge-ai-sdk]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; direct bridge generate and stream agree on the provider-only rejection and retain valid client-call deferral and structured completion."
     stop_conditions:
       - "STOP if the direct trace does not establish the suspected exemption; hold the behavioral edit and send the trace to the bridge owner for a ruling."
@@ -178,77 +188,11 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Record the pre-repair outcomes through createAiSdkProviderBridge with structured output requested and no document. Give generate and stream equivalent declared provider-only calls and results, including the incremental provider-owned input start, input and completion in the stream, and finish both with unified tool-calls. After repair, generate and the fully consumed stream both fail with structured_output_validation, with no client call emitted. In both modes a genuine completed client call still permits deferral to a later iteration and a valid structured document succeeds."
-    flows: ["flow-react-runner-turn-execution", "flow-invocation-time-binding-policy-attribution"]
+    flows:
+      - flow-react-runner-turn-execution
+      - flow-invocation-time-binding-policy-attribution
     certainty: assumed
     status: done
-decisions:
-  - id: OD-40
-    question: "How does the AI SDK bridge represent a durable result of a provider-owned tool call in the next provider request?"
-    blocks:
-      - "tech-spec/contracts/providers.meta.yaml"
-    options:
-      - name: "Self-contained assistant text"
-        pros:
-          - "Works for every installed adapter, storage setting and tool declaration, and is built from durable history alone, as ADR-0053 requires."
-          - "The model sees the value the host stored, including a sanitized replacement."
-        cons:
-          - "The model reads the observation as text and not as a typed tool result."
-          - "The text format is a bridge convention that no contract describes yet."
-      - name: "Provider-executed SDK parts"
-        pros:
-          - "Keeps the typed call and result where the same provider still holds the item."
-        cons:
-          - "The installed OpenAI adapter sends references to provider-held items, which ADR-0053 does not allow as a requirement."
-          - "Other adapters misread the parts after a provider switch, and a changed tool declaration alters how old results are sent."
-      - name: "Omit the observation"
-        pros:
-          - "Needs no representation and always gives a valid request."
-        cons:
-          - "The model loses the result and may repeat a provider call that has side effects."
-    recommendation: "Self-contained assistant text"
-    closure: ruling
-    ruler: "Repository owner"
-    interim:
-      assumption: "The bridge replays a result whose metadata names a provider owner as assistant text with the tool name, success or failure, and the stored output."
-      applied_by:
-        - "KRT-D005"
-        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts"
-        - "typescript/host/repl/test/repl-responses-mcp.test.ts"
-    status: proposed
-    asked:
-      date: "2026-12-27"
-      in: "EPIC-D"
-    proposed_by: "EPIC-D 6e66aad"
-  - id: OD-41
-    question: "How does durable history keep continuity for reasoning that the published shape cannot express: a block without text that is not redacted, and a block that resumes after another block has started?"
-    blocks:
-      - "product/capabilities.yaml#CAP-031"
-      - "product/capabilities.yaml#CAP-069"
-    options:
-      - name: "Extend the reasoning contract"
-        pros:
-          - "Encrypted reasoning that arrives without a summary survives into the next request."
-          - "A block identity on canonical deltas keeps a resumed block whole."
-        cons:
-          - "Changes the published provider chunk and durable message shapes in every language line."
-      - name: "Keep the published shape"
-        pros:
-          - "No contract change; ordinary, redacted and overlapping blocks keep their values."
-        cons:
-          - "Continuity for reasoning without text is lost, and a resumed block is stored as separate parts."
-    recommendation: "Extend the reasoning contract"
-    closure: ruling
-    ruler: "Repository owner"
-    interim:
-      assumption: "The published shape stays. The bridge does not store continuity for unredacted reasoning without text and stores a resumed block as separate parts."
-      applied_by:
-        - "KRT-D006"
-        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-reasoning.ts"
-    status: proposed
-    asked:
-      date: "2026-12-27"
-      in: "EPIC-D"
-    proposed_by: "EPIC-D c1ca7d0"
 closeout:
   tickets_completed:
     - KRT-D001
@@ -272,7 +216,7 @@ closeout:
     - stage: tech-spec
       item: "Rule on OD-41: continuity for unredacted reasoning without text, and for a reasoning block that resumes after another block has started. The published shape cannot express either."
   follow_ups:
-    - "The wave integration gate owes the full release gate (bun run verify) and the workspace test command (bun run nx run-many -t test) on the stacked head that contains this epic."
+    - The wave integration gate owes the full release gate (bun run verify) and the workspace test command (bun run nx run-many -t test) on the stacked head that contains this epic.
     - "CAP-030 stays assumed: the ReAct runner still recognizes anthropic.redactedData in its narrow fallback for streams without the bridge's continuity record."
     - "CAP-031 and CAP-069 stay assumed: reasoning without text has no durable continuity until OD-41 is ruled, and streamed reconstruction was not exercised with the cache on and off."
     - "BND-07 stays assumed: streamed continuity and mediated calls through the installed provider are proven, but the representation of provider-owned results waits for OD-40."
@@ -287,55 +231,92 @@ closeout:
       outcome: delivered
       evidence:
         kind: repository
-        ref: "typescript/host/repl/test/repl-replay-cli.test.ts"
-        version: "f33c3bbf1430e36510c907085fcd8dc19e8c45e5"
-        date: "2026-12-27"
+        ref: typescript/host/repl/test/repl-replay-cli.test.ts
+        version: ce6306b1283c9eec54d6f4bc7094554655ba761d
+        date: 2026-12-27
         note: "The built CLI records the version from the runtime package manifest, and a historical 0.0.0 header replays with a warning that names both versions."
   code_decisions:
     - summary: "The bridge's finish metadata carries one reasoningDeltaBindings record (format tuvren.reasoning.v1) that lists, per canonical reasoning block, the delta count and the allowlisted destinations. The ReAct runner applies it only when it matches the observed stream."
       kind: convention
       paths:
-        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-reasoning.ts"
-        - "typescript/runners/react/src/lib/react-runner-reasoning.ts"
-      commit: "c1ca7d0"
+        - typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-reasoning.ts
+        - typescript/runners/react/src/lib/react-runner-reasoning.ts
+      commit: "0bea0571673337ec790690f05988c7ed0278f6d0"
     - summary: "The ReAct runner closes a reasoning part before it starts a text part, because the runtime reconciles assistant parts in order."
       kind: convention
-      paths:
-        - "typescript/runners/react/src/lib/react-runner-stream-support.ts"
-      commit: "172a4cf"
+      paths: [typescript/runners/react/src/lib/react-runner-stream-support.ts]
+      commit: ac70b335f4124b31e3336cac5231e73e896583d0
     - summary: "A durable result whose metadata names a provider owner is replayed as assistant text in one fixed format, ahead of client calls in the same turn (interim for OD-40)."
       kind: convention
       paths:
-        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts"
-      commit: "6e66aad"
+        - typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts
+      commit: 1cfe535ac0fc02f8e1c0d09f37a9542e4bbdc09e
     - summary: "The bridge limits a mediated MCP server to the declared tool, keeps a host's read-only filter, and refuses provider tool names or server labels that are not unique, before it calls the model."
       kind: pattern
       paths:
-        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts"
-      commit: "ced7f80"
+        - typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts
+      commit: ebc0ecd60d43a649e47e367d6749c403feb84a8a
     - summary: "A tool call that is marked provider-executed only when complete, after its client start was streamed, fails the turn with unsupported_ai_sdk_stream_part. No installed adapter produces that shape."
       kind: pattern
       paths:
-        - "typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-stream.ts"
-      commit: "8ae57cd"
+        - typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-stream.ts
+      commit: 24a65c26bcf2c89ce97651340c1703adcf69daee
     - summary: "Stream projections forward to their native generator and switch to a small closing generator only when they are returned or thrown into before the first read. The helper is private to each streaming package, because sharing it needs a new export or dependency."
       kind: pattern
       paths:
-        - "typescript/streaming/core/src/lib/stream-resume.ts"
-        - "typescript/streaming/sse/src/lib/stream-sse.ts"
-        - "typescript/streaming/agui/src/lib/stream-agui.ts"
-      commit: "4e10376"
+        - typescript/streaming/core/src/lib/stream-resume.ts
+        - typescript/streaming/sse/src/lib/stream-sse.ts
+        - typescript/streaming/agui/src/lib/stream-agui.ts
+      commit: ece9fa1d73fea6ba6c46be5a0c1bbf6cdbda5f8d
     - summary: "The reference host's build stamps the runtime version from the @tuvren/runtime package manifest into the CLI bundle."
       kind: pattern
       paths:
-        - "typescript/host/repl/tsup.config.ts"
-        - "typescript/host/repl/src/lib/repl-runtime-version.ts"
-      commit: "8f5268b"
+        - typescript/host/repl/tsup.config.ts
+        - typescript/host/repl/src/lib/repl-runtime-version.ts
+      commit: 244da0a2844ff668b2ce5475c829c26370a7e349
   settled:
     - record: "product/capabilities.yaml#CAP-051"
       evidence:
         kind: repository
-        ref: "typescript/host/repl/test/repl-replay-cli.test.ts"
-        version: "f33c3bbf1430e36510c907085fcd8dc19e8c45e5"
-        date: "2026-12-27"
+        ref: typescript/host/repl/test/repl-replay-cli.test.ts
+        version: ce6306b1283c9eec54d6f4bc7094554655ba761d
+        date: 2026-12-27
         note: "An ordinary status transcript recorded by the built CLI replays on a fresh runtime despite regenerated ids, and real changes to deterministic results fail at their ordinal."
+  actuals:
+    diff_lines: 10610
+    files_touched: 43
+    milestones: 27
+    review_rounds: 0
+    per_ticket:
+      - id: KRT-D001
+        diff_lines: 154
+        review_rounds: 0
+      - id: KRT-D002
+        diff_lines: 1144
+        review_rounds: 0
+      - id: KRT-D003
+        diff_lines: 282
+        review_rounds: 0
+      - id: KRT-D004
+        diff_lines: 1484
+        review_rounds: 0
+      - id: KRT-D005
+        diff_lines: 1939
+        review_rounds: 0
+      - id: KRT-D006
+        diff_lines: 3109
+        review_rounds: 0
+      - id: KRT-D007
+        diff_lines: 1810
+        review_rounds: 0
+    shared_commits:
+      - commit: 1f8e55594613eb44255f4a329c42b1315700f184
+        tickets: [KRT-D005, KRT-D007]
+        diff_lines: 151
+        review: false
+      - commit: 11c9a7fd465ded1692a03a5cfe0f51010998b3a5
+        tickets: [KRT-D005, KRT-D007]
+        diff_lines: 537
+        review: false
+    merged_commit: 8f0a9b2
+    measured_at: 2026-12-28

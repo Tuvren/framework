@@ -1126,3 +1126,187 @@ decisions:
       date: 2026-12-04
       in: EPIC-DL
     proposed_by: EPIC-DL @ e4de51c
+  - id: OD-45
+    question: "Must turn finalization validate active message bodies that no consumer reads, so that a body erased or lost after the last iteration still fails the turn?"
+    blocks: [KRT-B009]
+    options:
+      - name: Validate where a consumer reads
+        pros:
+          - "Matches the KRT-B009 acceptance, which asks for zero body reads in metadata-only finalization, and ADR-0051 decision 2, which surfaces erasure when content is read."
+          - "Erasing a subject while a turn is finishing no longer fails a turn whose work is already complete; the next turn that needs the body still fails with the typed code."
+        cons:
+          - "A turn can finish as completed although one of its bodies is already missing or erased; before, the handle failed and the durable status stayed running."
+          - Storage loss after the last iteration is noticed only when something reads the body.
+      - name: Validate every active body at finalization
+        pros:
+          - "Keeps the earlier outcome: loss or erasure before the final status fails the turn."
+        cons:
+          - "Needs at least one full read of the active set for each turn, which contradicts the KRT-B009 acceptance."
+          - "Cannot see a loss that happens after the read, so it narrows the window without closing it."
+      - name: Add an existence check to the kernel
+        pros: [Detects missing bodies without loading or decrypting them.]
+        cons:
+          - "Needs a new kernel operation in every implementation, which KRT-B009 excludes, and does not detect a destroyed key."
+    recommendation: Validate where a consumer reads
+    closure: ruling
+    ruler: "Owner of BND-05 (Context Assembly and Engineering), after the EPIC-B merge"
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-B
+    proposed_by: EPIC-B @ 8f0a9b2
+    interim:
+      assumption: "A body is required where a consumer reads it. Finalization without an afterTurn hook neither reads nor validates active bodies; resume, runner input, context rewrites, afterTurn hooks and new input over earlier history still fail with missing_message or kernel_payload_erased."
+      applied_by:
+        - typescript/runtime/src/lib/runtime-core-finalization.ts
+        - typescript/runtime/src/lib/runtime-core-status.ts
+        - typescript/runtime/test/runtime-core.head-reads.test.ts
+        - KRT-B009
+  - id: OD-46
+    question: "Does a runtime that takes over an expired run inherit the turn's original wall-clock deadline, or does it start a new one?"
+    blocks: [CAP-054, KRT-B001]
+    options:
+      - name: Start a new deadline per runtime
+        pros:
+          - "Matches the present recovery, which builds its bounds from the replacement runtime's own configuration and clock."
+          - A turn that lost its owner through no fault of its own can still finish.
+        cons:
+          - "A turn that is taken over repeatedly has no end-to-end limit, although ADR-0043 describes one deadline over the whole turn."
+          - A call can be approved again and run after the original deadline has passed.
+      - name: Inherit the original deadline
+        pros:
+          - Gives ADR-0043 one deadline across runtimes and lets CAP-054 be settled without an exception.
+        cons:
+          - "Needs a durable, clock-safe record of the deadline or of the start of the turn; today the deadline lives only in the runtime's memory."
+          - An outage longer than the limit makes every interrupted turn fail at takeover.
+      - name: Bound takeovers instead of time
+        pros: [Limits repeated recovery without a durable deadline.]
+        cons: [Adds a new bound that ADR-0043 does not define.]
+    recommendation: Inherit the original deadline
+    closure: ruling
+    ruler: "Owner of ADR-0043, after the EPIC-B merge"
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-B
+    proposed_by: EPIC-B @ 8f0a9b2
+    interim:
+      assumption: "Recovery keeps its present behavior: a replacement runtime starts a new deadline. The original deadline holds for startup and for approval resume within one runtime, as KRT-B001 asks. The recommendation is not applied, because it needs a durable record this epic may not add."
+      applied_by:
+        - typescript/runtime/src/lib/runtime-core-execution-session.ts
+        - KRT-B001
+  - id: OD-47
+    question: "When one approval request covers several calls of a sequential batch, do the decided calls run at once, or do they wait for the undecided calls between them?"
+    blocks: [KRT-B004]
+    options:
+      - name: Carry out the decided calls first
+        pros:
+          - "Matches master, and a decision never outlives the segment in which the host gave it."
+          - "The result of every decided call that ran or was rejected is durable before the next pause, so a takeover at that pause cannot run it again. A call that a second gate pauses has no result yet, and its edit is lost if another runtime takes over."
+        cons:
+          - "With calls A, B and C and one request for A and C, C runs before B, although the batch is sequential."
+      - name: "Keep the assistant's order throughout"
+        pros: [Follows section 8.6 of the framework specification literally.]
+        cons:
+          - "A decision for C must survive a second pause at B. Held in memory it is lost on takeover, and the replacement runs a rejected call; it needs a durable record of the decision."
+    recommendation: "Keep the assistant's order throughout"
+    closure: ruling
+    ruler: "Owner of the framework specification, sections 8.6 and 8.7, after the EPIC-B merge"
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-B
+    proposed_by: EPIC-B @ 8f0a9b2
+    interim:
+      assumption: "Decided calls are carried out first, in the order of the request, as on master. The calls nobody decided then continue in the assistant's order. The recommendation is not applied, because it needs a durable record that KRT-B004 may not add."
+      applied_by: [typescript/runtime/src/lib/tool-execution.ts, KRT-B004]
+  - id: OD-34
+    question: "Which turns can be the immediate predecessor of a turn when it is validated again: only turns that preceded it, or any other turn whose head equals its start, and what orders turns created at the same time?"
+    blocks: [KRT-C005, docs/KrakenKernelSpecification.md]
+    options:
+      - name: Only turns that preceded it
+        pros:
+          - "If the order preserves which turn came first, creating a later turn can't invalidate an earlier one, so commit and full validation can agree."
+          - "Under such an order, two-turn histories with distinct creation times that SQLite and PostgreSQL already committed would pass fsck and could be reclaimed."
+        cons:
+          - "Needs a defined order for turns created at the same time; the stored records hold only a creation time and an identifier, so whether already committed histories with tied times stay valid is unresolved."
+          - "Changes full validation on all three TypeScript backends, and memory would accept a case it rejects today."
+      - name: Any other turn whose head equals its start
+        pros: [Matches what memory and full validation do today.]
+        cons:
+          - "SQL commits must recheck every turn that starts at a new head, and a turn can be rejected because of its own child."
+          - Affected histories that SQLite and PostgreSQL already committed fail fsck and block reclamation for as long as the conflicting turn heads remain.
+    recommendation: Only turns that preceded it
+    closure: ruling
+    ruler: Kernel owner
+    waiting_on: "The kernel owner's review of SPK-KRT-C004, including which existing SQLite and PostgreSQL histories are affected"
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-C
+    proposed_by: EPIC-C @ 8f0a9b2
+  - id: OD-40
+    question: "How does the AI SDK bridge represent a durable result of a provider-owned tool call in the next provider request?"
+    blocks: [tech-spec/contracts/providers.meta.yaml]
+    options:
+      - name: Self-contained assistant text
+        pros:
+          - "Works for every installed adapter, storage setting and tool declaration, and is built from durable history alone, as ADR-0053 requires."
+          - "The model sees the value the host stored, including a sanitized replacement."
+        cons:
+          - The model reads the observation as text and not as a typed tool result.
+          - The text format is a bridge convention that no contract describes yet.
+      - name: Provider-executed SDK parts
+        pros:
+          - Keeps the typed call and result where the same provider still holds the item.
+        cons:
+          - "The installed OpenAI adapter sends references to provider-held items, which ADR-0053 does not allow as a requirement."
+          - "Other adapters misread the parts after a provider switch, and a changed tool declaration alters how old results are sent."
+      - name: Omit the observation
+        pros: [Needs no representation and always gives a valid request.]
+        cons:
+          - The model loses the result and may repeat a provider call that has side effects.
+    recommendation: Self-contained assistant text
+    closure: ruling
+    ruler: Repository owner
+    interim:
+      assumption: "The bridge replays a result whose metadata names a provider owner as assistant text with the tool name, success or failure, and the stored output."
+      applied_by:
+        - KRT-D005
+        - typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts
+        - typescript/host/repl/test/repl-responses-mcp.test.ts
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-D
+    proposed_by: EPIC-D @ 8f0a9b2
+  - id: OD-41
+    question: "How does durable history keep continuity for reasoning that the published shape cannot express: a block without text that is not redacted, and a block that resumes after another block has started?"
+    blocks:
+      - "product/capabilities.yaml#CAP-031"
+      - "product/capabilities.yaml#CAP-069"
+    options:
+      - name: Extend the reasoning contract
+        pros:
+          - Encrypted reasoning that arrives without a summary survives into the next request.
+          - A block identity on canonical deltas keeps a resumed block whole.
+        cons:
+          - Changes the published provider chunk and durable message shapes in every language line.
+      - name: Keep the published shape
+        pros:
+          - "No contract change; ordinary, redacted and overlapping blocks keep their values."
+        cons:
+          - "Continuity for reasoning without text is lost, and a resumed block is stored as separate parts."
+    recommendation: Extend the reasoning contract
+    closure: ruling
+    ruler: Repository owner
+    interim:
+      assumption: The published shape stays. The bridge does not store continuity for unredacted reasoning without text and stores a resumed block as separate parts.
+      applied_by:
+        - KRT-D006
+        - typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-reasoning.ts
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-D
+    proposed_by: EPIC-D @ 8f0a9b2

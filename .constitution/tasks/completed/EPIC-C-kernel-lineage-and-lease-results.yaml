@@ -1,30 +1,36 @@
 id: C
-name: "Preserve kernel lineage and return the public lease state"
+name: Preserve kernel lineage and return the public lease state
 kind: product
-capabilities: [CAP-001, CAP-002, CAP-003, CAP-005, CAP-006, CAP-007, CAP-008, CAP-066]
+capabilities:
+  - CAP-001
+  - CAP-002
+  - CAP-003
+  - CAP-005
+  - CAP-006
+  - CAP-007
+  - CAP-008
+  - CAP-066
 depends_on: [I]
 priority: 3
 scope:
-  paths:
-    - "typescript/kernel/runtime"
-    - "typescript/kernel/backends"
+  paths: [typescript/kernel/runtime, typescript/kernel/backends]
   tech_spec_patchable: []
 estimated_diff_lines: 4000
 estimate_source: planned
 tickets:
   - id: KRT-C001
-    title: "Fail abandoned leased runs atomically when rewinding a branch"
+    title: Fail abandoned leased runs atomically when rewinding a branch
     type: Feature
     effort: 2
     depends_on: []
     category: Correctness
     scope:
       in:
-        - "typescript/kernel/runtime"
-        - "typescript/kernel/backends/sqlite/test"
-        - "typescript/kernel/backends/postgres/test"
+        - typescript/kernel/runtime
+        - typescript/kernel/backends/sqlite/test
+        - typescript/kernel/backends/postgres/test
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; kernel-runtime and both durable backend package tests exercise the leased and unleased paths, including successful SQLite and PostgreSQL reopen reads."
     stop_conditions:
       - "STOP if the fix requires weaker stored-run checks, different archive reachability or a second transaction; hold the repair for the kernel owner and Stage 3."
@@ -35,20 +41,22 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "On memory, SQLite and PostgreSQL use runLiveness.createLeasedRun, checkpoint on the segment to abandon, leave a step active and stage another result. Confirm ownership and staging before the move. Backward branch.setHead succeeds instead of returning invalid_run_liveness_status. Branch reads show the linked archive at the old head and the original branch at the target; staging.current is empty and the backend transaction's runs.get shows failed status without executionOwnerId, fencingToken, leaseExpiresAtMs or pending signals. Repeat those reads after reopening both durable stores. The unleased rewind still succeeds and a run outside the abandoned segment is unchanged."
-    flows: ["flow-crash-mid-checkpoint-recovery", "flow-preemption-idempotent-side-effect", "flow-react-runner-turn-execution"]
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-preemption-idempotent-side-effect
+      - flow-react-runner-turn-execution
     certainty: assumed
     status: done
   - id: KRT-C002
-    title: "Return only the public lease fields from step completion"
+    title: Return only the public lease fields from step completion
     type: Chore
     effort: 1
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "typescript/kernel/runtime"
+      in: [typescript/kernel/runtime]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; the kernel-runtime liveness tests establish the exact public shape, stored ownership, token rotation, stale-token rejection and unleased omission."
     stop_conditions:
       - "STOP if the two-field result requires changing the public type, catalogue, stored ownership or checkpoint behavior; hold the change for the kernel owner and Stage 3."
@@ -57,22 +65,22 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Before adapter normalization, the lease returned by RuntimeKernel.run.completeStep has exactly two own keys: fencingToken and leaseExpiresAtMs. The catalogue lease schema accepts that value and rejects the same value with executionOwnerId added. The token rotates, the expiry is unchanged and the stored running record retains its owner and matches both returned fields. For that owner runLiveness.renewLease rejects the old token and accepts the returned one. Unleased completion omits lease entirely."
-    flows: ["flow-preemption-idempotent-side-effect", "flow-crash-mid-checkpoint-recovery"]
+    flows:
+      - flow-preemption-idempotent-side-effect
+      - flow-crash-mid-checkpoint-recovery
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DL#follow-up:2f443f55c69f"
+    replaces: ["EPIC-DL#follow-up:2f443f55c69f"]
   - id: KRT-C003
-    title: "Avoid repeated ordered-path prefix copies during checkpoint incorporation"
+    title: Avoid repeated ordered-path prefix copies during checkpoint incorporation
     type: Chore
     effort: 2
     depends_on: []
     category: Perf
     scope:
-      in:
-        - "typescript/kernel/runtime"
+      in: [typescript/kernel/runtime]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; runtime manifest and chunk-aware tests preserve exact checkpoint contents and snapshots, and the deterministic copy-count exercise excludes repeated prefix copying."
     stop_conditions:
       - "STOP if the optimization changes persisted tree identity, incorporation order or chunk representation; hold that change for kernel authority and Stage 3 review."
@@ -81,20 +89,21 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "Interleave messages on multiple ordered paths and replacements on a single-value path across a chunk boundary. After run.completeStep, tree.manifest must show each original prefix followed by that path's submissions in order, the last single value and unchanged untouched paths. Retained array references and earlier manifests must stay unchanged across later batches; a supplied treeHash still selects the supplied tree. At fixed starting lengths, double the batch repeatedly and count entries copied during incorporation alone. Copies must grow at most linearly in touched starting prefixes plus submitted entries; the counter must reject the former mn + m(m−1)/2 copies for m appends to a prefix of length n."
-    flows: ["flow-react-runner-turn-execution", "flow-crash-mid-checkpoint-recovery"]
+    flows:
+      - flow-react-runner-turn-execution
+      - flow-crash-mid-checkpoint-recovery
     certainty: assumed
     status: done
   - id: KRT-C004
-    title: "Determine whether SQL turn-parent commits survive full lineage validation"
+    title: Determine whether SQL turn-parent commits survive full lineage validation
     type: Spike
     effort: 3
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - ".constitution/spikes/SPK-KRT-C004.md"
+      in: [".constitution/spikes/SPK-KRT-C004.md"]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0 for the unchanged package checks; SPK-KRT-C004 records the separate memory, SQLite and PostgreSQL observations and a recommendation. Reproducing disagreement is a research result, not proof of repair."
     stop_conditions:
       - "STOP if predecessor eligibility or tie handling is unclear or needs correction; hold KRT-C005 optimization and any semantic repair for the kernel owner and Stage 3."
@@ -104,24 +113,21 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "SPK-KRT-C004 identifies the smallest disagreement between SQL commit and full lineage checks or demonstrates agreement across the bounded cases. Compare turn.create and turn.get in separate transactions for parentless A at root R then B naming A at R before either advances, and for the archived three-turn case, with increasing and equal OD-20 interim clocks on memory, SQLite and PostgreSQL. Record state and errors after each create, durable reopen, fsck and isolated maintenance.reclaim where supported. Distinguish unchanged state after atomic rejection, valid round trip and commit followed by failed validation, using an advancing lineage, a valid fork and a stale parent as controls. Identify affected existing histories and recommend whether KRT-C005 can preserve the rule or must wait for owner clarification and correction."
-    flows: ["flow-react-runner-turn-execution", "flow-tenant-offboarding-erasure"]
+    flows: [flow-react-runner-turn-execution, flow-tenant-offboarding-erasure]
     spike: SPK-KRT-C004
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DL#follow-up:c3137867cb27"
+    replaces: ["EPIC-DL#follow-up:c3137867cb27"]
   - id: KRT-C005
-    title: "Eliminate repeated turn-pair searches from memory point reads"
+    title: Eliminate repeated turn-pair searches from memory point reads
     type: Chore
     effort: 3
     depends_on: [KRT-C004]
     category: Perf
     scope:
-      in:
-        - "typescript/kernel/backends/memory"
-        - "typescript/kernel/runtime/test"
+      in: [typescript/kernel/backends/memory, typescript/kernel/runtime/test]
     verification:
-      command: "bun run nx run-many -t test"
+      command: bun run nx run-many -t test
       expected: "Exit 0; memory-backend and kernel-runtime tests demonstrate reduced predecessor visits on both history shapes and unchanged read, rejection, rollback and maintenance behavior."
     stop_conditions:
       - "STOP and hold this ticket if SPK-KRT-C004 shows the predecessor rule itself must change; route it to the kernel owner and Stage 3. Hold optimization until eligibility, tie handling and any required correction are resolved."
@@ -131,35 +137,12 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "For successively doubled valid histories in one scope, compare RuntimeKernel.store.get hits and misses for one large thread and many small threads. The same bytes or null must return while the candidate counter excludes a full scan per turn on both shapes and detects the original T² visits for T turns. Replay invalid and stale parents under the unchanged lineage rules and abort a backend transaction after a draft write. Rejections must match the baseline, reads must expose only committed state, and a subsequent valid write and maintenance.reclaim must see no stale or invalid draft."
-    flows: ["flow-host-lists-threads-reads-state", "flow-react-runner-turn-execution"]
+    flows:
+      - flow-host-lists-threads-reads-state
+      - flow-react-runner-turn-execution
     certainty: assumed
     status: deferred
     deferred_to: "Kernel owner ruling OD-34 on predecessor eligibility and ties, then a Stage 3 change and a separate correctness ticket that makes SQL commit and full validation agree (SPK-KRT-C004)"
-decisions:
-  - id: OD-34
-    question: "Which turns can be the immediate predecessor of a turn when it is validated again: only turns that preceded it, or any other turn whose head equals its start, and what orders turns created at the same time?"
-    blocks: ["KRT-C005", "docs/KrakenKernelSpecification.md"]
-    options:
-      - name: "Only turns that preceded it"
-        pros:
-          - "If the order preserves which turn came first, creating a later turn can't invalidate an earlier one, so commit and full validation can agree."
-          - "Under such an order, two-turn histories with distinct creation times that SQLite and PostgreSQL already committed would pass fsck and could be reclaimed."
-        cons:
-          - "Needs a defined order for turns created at the same time; the stored records hold only a creation time and an identifier, so whether already committed histories with tied times stay valid is unresolved."
-          - "Changes full validation on all three TypeScript backends, and memory would accept a case it rejects today."
-      - name: "Any other turn whose head equals its start"
-        pros:
-          - "Matches what memory and full validation do today."
-        cons:
-          - "SQL commits must recheck every turn that starts at a new head, and a turn can be rejected because of its own child."
-          - "Affected histories that SQLite and PostgreSQL already committed fail fsck and block reclamation for as long as the conflicting turn heads remain."
-    recommendation: "Only turns that preceded it"
-    closure: ruling
-    ruler: "Kernel owner"
-    waiting_on: "The kernel owner's review of SPK-KRT-C004, including which existing SQLite and PostgreSQL histories are affected"
-    status: proposed
-    asked: { date: 2026-12-27, in: "EPIC-C" }
-    proposed_by: "EPIC-C at 04693158"
 closeout:
   tickets_completed: [KRT-C001, KRT-C002, KRT-C003, KRT-C004]
   tickets_deferred:
@@ -174,7 +157,7 @@ closeout:
       text: "Epic C makes a backward branch move fail abandoned leased runs in the same transaction on memory, SQLite and PostgreSQL, and makes run.completeStep return only the public lease fields. Checkpoint incorporation copies each touched ordered path once instead of once per staged result."
     - directory: tasks
       type: added
-      text: "SPK-KRT-C004 records a two-turn history that SQLite and PostgreSQL commit but reject in full validation. KRT-C005 is deferred until the kernel owner rules on OD-34."
+      text: SPK-KRT-C004 records a two-turn history that SQLite and PostgreSQL commit but reject in full validation. KRT-C005 is deferred until the kernel owner rules on OD-34.
   candidate_terms: []
   routed_upstream:
     - stage: tech-spec
@@ -189,20 +172,52 @@ closeout:
       outcome: delivered
       evidence:
         kind: repository
-        ref: "typescript/kernel/runtime/test/runtime-kernel-run-liveness.test.ts"
-        version: "2651a3e61c42dd511a8538ddef9951f132460576"
+        ref: typescript/kernel/runtime/test/runtime-kernel-run-liveness.test.ts
+        version: 2651a3e61c42dd511a8538ddef9951f132460576
         date: 2026-12-27
         note: "Checks the raw step lease against the catalogue schema: exactly fencingToken and leaseExpiresAtMs."
   code_decisions:
     - summary: "The SQLite and PostgreSQL package tests import one shared rewind test helper from typescript/kernel/runtime/test, so all three backends run the same assertions."
       kind: convention
       paths:
-        - "typescript/kernel/runtime/test/runtime-kernel-rewind.ts"
-        - "typescript/kernel/backends/sqlite/test/backend-sqlite.reclamation.test.ts"
-        - "typescript/kernel/backends/postgres/test/backend-postgres.reclamation.test.ts"
-      commit: "2651a3e"
+        - typescript/kernel/runtime/test/runtime-kernel-rewind.ts
+        - typescript/kernel/backends/sqlite/test/backend-sqlite.reclamation.test.ts
+        - typescript/kernel/backends/postgres/test/backend-postgres.reclamation.test.ts
+      commit: 2651a3e61c42dd511a8538ddef9951f132460576
     - summary: "The kernel-runtime test target adds one Nx input with the \"...\" spread, which keeps the inherited inputs. It is the first use of that syntax in the repository."
       kind: pattern
-      paths: ["typescript/kernel/runtime/project.json"]
-      commit: "dd9be70"
+      paths: [typescript/kernel/runtime/project.json]
+      commit: dd9be701ada2774881d6b0f656e8e573a019417a
   settled: []
+  actuals:
+    diff_lines: 879
+    files_touched: 15
+    milestones: 7
+    review_rounds: 0
+    per_ticket:
+      - id: KRT-C001
+        diff_lines: 0
+        review_rounds: 0
+      - id: KRT-C002
+        diff_lines: 4
+        review_rounds: 0
+      - id: KRT-C003
+        diff_lines: 281
+        review_rounds: 0
+      - id: KRT-C004
+        diff_lines: 135
+        review_rounds: 0
+      - id: KRT-C005
+        diff_lines: 0
+        review_rounds: 0
+    shared_commits:
+      - commit: 2651a3e61c42dd511a8538ddef9951f132460576
+        tickets: [KRT-C001, KRT-C002]
+        diff_lines: 427
+        review: false
+      - commit: 40f5ea3b498bb71e68a166313aa7c0511c8831af
+        tickets: [KRT-C004, KRT-C005]
+        diff_lines: 32
+        review: false
+    merged_commit: 8f0a9b2
+    measured_at: 2026-12-28

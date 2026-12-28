@@ -1,0 +1,176 @@
+date: 2026-12-28
+commit: 8f0a9b2
+epics: [A, B, C, D]
+commit_mappings:
+  - record: ".constitution/tasks/epics/EPIC-B-bounded-resumable-turns.yaml closeout.code_decisions[0].commit"
+    from: 17ed47270137abb209cdda5c78f21ff75251b99e
+    to: c7179c5adcb080c928989379618194f6087a7d14
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-B-bounded-resumable-turns.yaml closeout.code_decisions[1].commit"
+    from: 9d27a3d83c7e577a9350514ea24a514cc2c52576
+    to: b2860a17d2010bd7b1f6cb03a5e5b8272a261bc7
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-B-bounded-resumable-turns.yaml closeout.code_decisions[2].commit"
+    from: aa57c379bb8c9982da8b8a5c3c227052f608b33c
+    to: 76becc006b8823e7733b7778ce79b67af6488cf4
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-B-bounded-resumable-turns.yaml closeout.code_decisions[3].commit"
+    from: 4e83e6f22433bbab9bb0888117a43df8b2637be8
+    to: 56266c34acb97661f063a71e3bc4663478361a71
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-B-bounded-resumable-turns.yaml closeout.code_decisions[4].commit"
+    from: 7f2615bc65790a4020df89c111ab720ff47409f9
+    to: 5617f294e0f5a5e74a48aaf2a10bc260ba21a1f0
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-B-bounded-resumable-turns.yaml closeout.code_decisions[5].commit"
+    from: 91c3ed0233e86acc0a240f232073272c829f2a73
+    to: 9d1709b9a47b9b9baf97eaca3671f32898ef92e7
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-B-bounded-resumable-turns.yaml closeout.code_decisions[6].commit"
+    from: 2b0eb4f990638052a2b1502b769ec5e05b1aa741
+    to: 560d69e95a7e0c6646662cf207016f887a4e4cca
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.settled[0].evidence.version"
+    from: f33c3bbf1430e36510c907085fcd8dc19e8c45e5
+    to: ce6306b1283c9eec54d6f4bc7094554655ba761d
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.obligation_resolutions[0].evidence.version"
+    from: f33c3bbf1430e36510c907085fcd8dc19e8c45e5
+    to: ce6306b1283c9eec54d6f4bc7094554655ba761d
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.code_decisions[0].commit"
+    from: c1ca7d0492996ef6bdb49ae3dbf6d1ec037fc540
+    to: "0bea0571673337ec790690f05988c7ed0278f6d0"
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.code_decisions[1].commit"
+    from: 172a4cf56e6b7fce907aa3e86d086c50ef2accbc
+    to: ac70b335f4124b31e3336cac5231e73e896583d0
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.code_decisions[2].commit"
+    from: 6e66aadcd500087a79626be981942a3535b2e742
+    to: 1cfe535ac0fc02f8e1c0d09f37a9542e4bbdc09e
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.code_decisions[3].commit"
+    from: ced7f80581471cb72633e88715829f8e88bd12a1
+    to: ebc0ecd60d43a649e47e367d6749c403feb84a8a
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.code_decisions[4].commit"
+    from: 8ae57cdea94c430ce596adc829bb7a7143570c78
+    to: 24a65c26bcf2c89ce97651340c1703adcf69daee
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.code_decisions[5].commit"
+    from: 4e10376071d4b284cc7ce90cc1760e1d6c4e16b1
+    to: ece9fa1d73fea6ba6c46be5a0c1bbf6cdbda5f8d
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-D-stream-and-provider-continuity.yaml closeout.code_decisions[6].commit"
+    from: 8f5268bb50a3ddf1ca7a2112ed099aae0bd50863
+    to: 244da0a2844ff668b2ce5475c829c26370a7e349
+    method: patch-id
+routed:
+  - stage: tech-spec
+    item: "The implemented API freeze target set (core root, its subpaths and the SDK root) still differs from the scope ADR-0059 describes. This epic kept the targets unchanged; Stage 3 needs the owner's ruling on the freeze scope."
+    from: A
+  - stage: tech-spec
+    item: "code decision (pattern): Repository tooling has one unfiltered source-only typecheck command that check selects by compiler-resolved inputs and verify always runs. [package.json, tools/scripts/check.ts, tools/scripts/verify.ts] at bbc5cb956d968e37a0b218d9e7650fe7563a1445"
+    from: A
+  - stage: tech-spec
+    item: "code decision (convention): A tooling suite earns route credit only from a closed set of command forms, judged on the configuration Nx resolves. [tools/scripts/validate-workspace-test-coverage.ts, tools/scripts/lib/changeset-workflow.ts] at 607409b78b3bba95730807dddf6ca29bd9693ea8"
+    from: A
+  - stage: tech-spec
+    item: "code decision (convention): Framework certification wrappers share the frameworkConformanceAuthority named input, and conformanceEngine lists the configuration files that resolve harness imports. [nx.json, typescript/certification/project.json, typescript/certification-batteries-included/project.json, rust/certification/project.json] at 5da823400333a7d97cab179d4ead4689b80b9ea4"
+    from: A
+  - stage: tech-spec
+    item: "code decision (convention): Cargo targets of the Rust certification wrappers set parallelism: false so that Nx never overlaps them on the shared target directory. [rust/certification/project.json, rust/kernel-certification/project.json] at 34279df854ad4b4f21a06d5e52f504253e3b80b5"
+    from: A
+  - stage: tech-spec
+    item: "code decision (pattern): Authority guardrails have a read-only mode for fast lanes, and placement is an allowlist of neutral artifact families under spec/ and of code and configuration under root tests/. [tools/scripts/authority-guardrails/read-only-step.ts, tools/scripts/authority-guardrails/placement.ts] at 1363a0e5f3043ba70616a741f1f4e4e3165ca83f"
+    from: A
+  - stage: tech-spec
+    item: "code decision (contract_shape): The API snapshot stores a reachable SHA-256 digest per export that combines selected declaration text with the effect of a projection, checked against compiler verdicts. [tools/scripts/lib/api-freeze-extractor.ts, tools/scripts/lib/api-freeze-model.ts, tools/scripts/__snapshots__/api-surface/api-surface-snapshot.json] at 495b62a346faad3ea673a5265960de0d41f76fe3"
+    from: A
+  - stage: tech-spec
+    item: "code decision (convention): External workflow actions are pinned to full commit SHAs and compared with a reviewed inventory kept outside the workflow files. [tools/scripts/lib/reviewed-actions.ts, tools/scripts/lib/workflow-actions.test.ts] at da37b2bf5b46c7305b1c7cb5119cdd5cc33538ae"
+    from: A
+  - stage: tech-spec
+    item: "code decision (pattern): The full gate has an opt-in compact view that shares the phase runner, log session and output writer with the default view. [tools/scripts/verify.ts, tools/scripts/lib/verification-logs.ts] at 504cc6b958167a215b8b94b7c841dd82cad3c1b7"
+    from: A
+  - stage: tech-spec
+    item: "OD-45 (proposed, interim applied): finalization without a consumer neither reads nor validates active message bodies, so a body lost or erased after the last iteration fails the next turn that needs it instead of the finishing one. ADR-0051 decision 2 and the BND-05 records should state which reading holds."
+    from: B
+  - stage: tech-spec
+    item: "ADR-0043 names the turn deadline but not the cut at expiry. The runtime now keeps results admitted before the deadline in call order and text already published, and drops everything later (17ed472, 1c91a6d). A turn that is already expired is not held open by its cleanup, but an outcome reached in time ends the deadline before afterTurn runs. Record that cut."
+    from: B
+  - stage: tech-spec
+    item: "OD-46 (proposed, present behavior kept): a runtime that takes over an expired run starts a new wall-clock deadline, while ADR-0043 describes one deadline over the whole turn."
+    from: B
+  - stage: tech-spec
+    item: "OD-47 (proposed, present behavior kept): one approval request for several calls of a sequential batch is carried out before the undecided calls between them, while section 8.6 asks for one call at a time in order."
+    from: B
+  - stage: tech-spec
+    item: "AX003 does not say how an edited call, or a batch recovered by a replacement runtime, is charged. EPIC-B left both as they were: edits are not charged again, and a replacement runtime starts its own segment budget."
+    from: B
+  - stage: tech-spec
+    item: "code decision (pattern): Turn expiry is the deadline timer's own abort, sampled from the configured clock at a few checkpoints; framework awaits race that expiry only, never ordinary cancellation or lease loss. The timer is disarmed once an outcome is selected. [typescript/runtime/src/lib/runtime-core-bounds.ts, typescript/runtime/src/lib/execution-timeouts.ts, typescript/runtime/src/lib/runtime-core.ts] at c7179c5adcb080c928989379618194f6087a7d14"
+    from: B
+  - stage: tech-spec
+    item: "code decision (pattern): A tool middleware's next(), event callbacks and result handling share one lifetime check covering its own handler and every enclosing one; a call's start slot is settled once, by its start or when the whole chain ended without one. [typescript/runtime/src/lib/tool-execution-single.ts, typescript/runtime/src/lib/tool-execution-helpers.ts] at b2860a17d2010bd7b1f6cb03a5e5b8272a261bc7"
+    from: B
+  - stage: tech-spec
+    item: "code decision (pattern): Resume separates previously admitted calls from newly visited ones; recovery counts results of the interrupted run by call id and head results only after the latest occurrence of the batch. [typescript/runtime/src/lib/runtime-core-tool-resume.ts, typescript/runtime/src/lib/tool-execution.ts, typescript/runtime/src/lib/runtime-core-recovery-plan.ts] at 76becc006b8823e7733b7778ce79b67af6488cf4"
+    from: B
+  - stage: tech-spec
+    item: "code decision (convention): A turn's position is the node it started or recovered from plus the nodes its own checkpoints returned; heads are accepted by that position, by the durable head recorded for the same turn, or as a validated override of its own pause; the runtime no longer calls branch.setHead after a checkpoint because kernels advance the branch atomically. [typescript/runtime/src/lib/runtime-core-head-state.ts, typescript/runtime/src/lib/runtime-core-execution-controller.ts] at 56266c34acb97661f063a71e3bc4663478361a71"
+    from: B
+  - stage: tech-spec
+    item: "code decision (pattern): The server rate limiter is created at segment start from the initiating agent and passed on; resumes carry its configuration, never spent capacity. [typescript/runtime/src/lib/runtime-core-startup.ts, typescript/runtime/src/lib/tool-execution-resolution.ts] at 5617f294e0f5a5e74a48aaf2a10bc260ba21a1f0"
+    from: B
+  - stage: tech-spec
+    item: "code decision (pattern): Orchestration self-stream claim, queue and end state belong to one binding generation; children are removed after subtree settlement and internal forwarding, independent of public subscribers. [typescript/runtime/src/lib/orchestration-runtime-node.ts] at 9d1709b9a47b9b9baf97eaca3671f32898ef92e7"
+    from: B
+  - stage: tech-spec
+    item: "code decision (pattern): One map of closed calls decides for a tool batch which calls may still run or receive a result from middleware: a call is closed by a stored result or by the host's decision. A recovered batch accepts middleware results only for the calls of its assistant message, and a context rewrite that would break up the open batch is not applied. [typescript/runtime/src/lib/tool-execution.ts, typescript/runtime/src/lib/tool-execution-batch.ts, typescript/runtime/src/lib/runtime-core-context-ops.ts] at 560d69e95a7e0c6646662cf207016f887a4e4cca"
+    from: B
+  - stage: tech-spec
+    item: "After OD-34 is ruled, record which turns are eligible predecessors and how turns with equal creation times are ordered, in docs/KrakenKernelSpecification.md §5.3 and Appendix B and in the kernel authority packet and plans."
+    from: C
+  - stage: tasks
+    item: "Plan a correctness ticket that makes turn-parent checks agree at commit, in full validation and in maintenance on memory, SQLite and PostgreSQL, covering both SPK-KRT-C004 witnesses and the tied-clock controls. KRT-C005 depends on it."
+    from: C
+  - stage: tech-spec
+    item: "code decision (convention): The SQLite and PostgreSQL package tests import one shared rewind test helper from typescript/kernel/runtime/test, so all three backends run the same assertions. [typescript/kernel/runtime/test/runtime-kernel-rewind.ts, typescript/kernel/backends/sqlite/test/backend-sqlite.reclamation.test.ts, typescript/kernel/backends/postgres/test/backend-postgres.reclamation.test.ts] at 2651a3e61c42dd511a8538ddef9951f132460576"
+    from: C
+  - stage: tech-spec
+    item: "code decision (pattern): The kernel-runtime test target adds one Nx input with the \"...\" spread, which keeps the inherited inputs. It is the first use of that syntax in the repository. [typescript/kernel/runtime/project.json] at dd9be701ada2774881d6b0f656e8e573a019417a"
+    from: C
+  - stage: tech-spec
+    item: "Rule on OD-40: how the AI SDK bridge represents a durable result of a provider-owned call in the next request. The bridge uses self-contained assistant text as the interim, and no contract describes that format."
+    from: D
+  - stage: tech-spec
+    item: "Rule on OD-41: continuity for unredacted reasoning without text, and for a reasoning block that resumes after another block has started. The published shape cannot express either."
+    from: D
+  - stage: tech-spec
+    item: "code decision (convention): The bridge's finish metadata carries one reasoningDeltaBindings record (format tuvren.reasoning.v1) that lists, per canonical reasoning block, the delta count and the allowlisted destinations. The ReAct runner applies it only when it matches the observed stream. [typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-reasoning.ts, typescript/runners/react/src/lib/react-runner-reasoning.ts] at 0bea0571673337ec790690f05988c7ed0278f6d0"
+    from: D
+  - stage: tech-spec
+    item: "code decision (convention): The ReAct runner closes a reasoning part before it starts a text part, because the runtime reconciles assistant parts in order. [typescript/runners/react/src/lib/react-runner-stream-support.ts] at ac70b335f4124b31e3336cac5231e73e896583d0"
+    from: D
+  - stage: tech-spec
+    item: "code decision (convention): A durable result whose metadata names a provider owner is replayed as assistant text in one fixed format, ahead of client calls in the same turn (interim for OD-40). [typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts] at 1cfe535ac0fc02f8e1c0d09f37a9542e4bbdc09e"
+    from: D
+  - stage: tech-spec
+    item: "code decision (pattern): The bridge limits a mediated MCP server to the declared tool, keeps a host's read-only filter, and refuses provider tool names or server labels that are not unique, before it calls the model. [typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-prompt.ts] at ebc0ecd60d43a649e47e367d6749c403feb84a8a"
+    from: D
+  - stage: tech-spec
+    item: "code decision (pattern): A tool call that is marked provider-executed only when complete, after its client start was streamed, fails the turn with unsupported_ai_sdk_stream_part. No installed adapter produces that shape. [typescript/providers/bridge-ai-sdk/src/lib/ai-sdk-provider-bridge-stream.ts] at 24a65c26bcf2c89ce97651340c1703adcf69daee"
+    from: D
+  - stage: tech-spec
+    item: "code decision (pattern): Stream projections forward to their native generator and switch to a small closing generator only when they are returned or thrown into before the first read. The helper is private to each streaming package, because sharing it needs a new export or dependency. [typescript/streaming/core/src/lib/stream-resume.ts, typescript/streaming/sse/src/lib/stream-sse.ts, typescript/streaming/agui/src/lib/stream-agui.ts] at ece9fa1d73fea6ba6c46be5a0c1bbf6cdbda5f8d"
+    from: D
+  - stage: tech-spec
+    item: "code decision (pattern): The reference host's build stamps the runtime version from the @tuvren/runtime package manifest into the CLI bundle. [typescript/host/repl/tsup.config.ts, typescript/host/repl/src/lib/repl-runtime-version.ts] at 244da0a2844ff668b2ce5475c829c26370a7e349"
+    from: D
+proposed_decisions: [OD-45, OD-46, OD-47, OD-34, OD-40, OD-41]
+candidate_terms: []
+stale_owners:
+  - ".constitution/tasks/epics/EPIC-G-attributable-tool-calls.yaml: KRT-D005"
+  - ".constitution/spikes/SPK-KRT-C004.md: KRT-C004"
