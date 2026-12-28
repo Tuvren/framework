@@ -569,13 +569,13 @@ closeout:
         - tools/scripts/lib/compatibility-evidence.ts
         - tools/scripts/compatibility-report.ts
       commit: ea691c7c60db29b80c97609ad158d95d2dd8418c
-    - summary: "The repository projection of a failed check keeps identities, statuses, a classification and a replay command rebuilt from the lane's trusted command, with text bounded to 256 characters and replay to 1,024, and drops process output; process-local fields are stripped at every depth; raw streams stay in ignored verification logs, and an unsafe VERIFY_LOG_DIR falls back to .cache/verification."
+    - summary: "The repository projection of a failed harness check, and of an interop capture that ended without usable output, keeps identities, statuses, a classification and a replay command rebuilt from the lane's trusted command, with text bounded to 256 characters and replay to 1,024, and drops process output; a measured interop scenario failure is stored as its failed assertion without a failure block. Process-local fields are stripped at every depth. A captured adapter error code is compared with the operation catalog only where it is published and a catalog exists. Raw streams stay in ignored verification logs that the refresh keeps active until it ends, and an unsafe VERIFY_LOG_DIR falls back to .cache/verification."
       kind: contract_shape
       paths:
         - tools/scripts/compatibility-report.ts
         - tools/conformance/harness/core/evidence.ts
         - tools/scripts/lib/verification-logs.ts
-      commit: 1fbfa4ee6371c17427a116b21569bf0af4ade2cd
+      commit: 2ceeb0ba5abdbc750d01f63300227d508e31e697
     - summary: "A refresh stages a generation, runs the stored check on it and promotes it only when every violation is a recorded outcome: a failing verdict or a kernel status that differs from the certification inventory. Anything else refuses before publication. The README comparison runs after promotion."
       kind: pattern
       paths:
@@ -594,19 +594,19 @@ closeout:
         - tools/scripts/repl-host-interop-smoke.ts
         - tools/scripts/compatibility-report.ts
       commit: 301df9b1b530ae0eee61828391bb4f6cb374b24f
-    - summary: "The compatibility matrix and evidence directory are published as one generation through staging and a marker protocol, under an exclusive bun:sqlite lock at .cache/compatibility-report.lock. --check is read-only and refuses a pending publication. A normal refresh first recovers an interrupted promotion; --recover performs recovery without regenerating evidence. Recovery accepts only layouts derived from the publication moves. Publisher, reader and recovery agree on the required entry types, and the Nx cache fingerprint of the codegen target includes the entry kinds of the matrix, the evidence directory and a pending publication."
+    - summary: "The compatibility matrix and evidence directory are published as one generation through staging and a marker protocol, under an exclusive bun:sqlite lock at .cache/compatibility-report.lock. --check is read-only and refuses a pending publication. A normal refresh first recovers an interrupted promotion; --recover performs recovery without regenerating evidence. Recovery accepts only layouts derived from the publication moves. Publisher, reader and recovery agree on the required entry types, and the Nx cache fingerprint of the codegen target includes the entry kinds of the matrix and a pending publication and the names and kinds of the evidence directory's entries."
       kind: pattern
       paths:
         - tools/scripts/compatibility-report.ts
         - reports/compatibility/project.json
-      commit: 283aa3d1c8dc13b5e9c8648e884c000994b6ff90
-    - summary: "The README kernel support table is a projection of the certification inventory, adapter selections and the matrix, checked wherever its marked block appears; certification profile names are confined to that block; README.md is an input of the compatibility check and codegen targets. The check renders Markdown with Bun.markdown.render, which Bun documents as unstable."
+      commit: 2ceeb0ba5abdbc750d01f63300227d508e31e697
+    - summary: "The README kernel support table is a projection of the certification inventory, adapter selections and the matrix, checked wherever its marked block appears. The name of every profile the selected kernel authority declares is confined to that block, whether or not a pair holds it today. README.md is an input of the compatibility check and codegen targets. The check renders Markdown with Bun.markdown.render, which Bun documents as unstable."
       kind: convention
       paths:
         - tools/scripts/lib/kernel-support.ts
         - README.md
         - reports/compatibility/project.json
-      commit: 7d19640902f7322d56862fb0d3d53f08f65d6220
+      commit: 2ceeb0ba5abdbc750d01f63300227d508e31e697
     - summary: "Nondeprecated canonical syscalls need an explicit argument projection. An action that does not belong to the operation is rejected, projection validators are derived from the catalog's schema nodes, and the structural check runs at plan assessment and again after reference resolution, before dispatch."
       kind: convention
       paths:
@@ -631,7 +631,7 @@ closeout:
         - typescript/kernel/testkit/src/lib/kernel-mutants-protocol.ts
         - tools/conformance/meta-conformance/negative-control-config.ts
       commit: 8c257711082e7adeb1573456129eb88ce333196a
-    - summary: "Control reports are shared inside one verification invocation through a local exchange that steps marked shareControlReports receive in TUVREN_VERIFICATION_CONTROLS; one constructor builds the control command for all three consumers. The reuse key is the declared digests, the child environment, an inventory of every search-path entry and the content of the known launchers, and reuse is declined when a runtime-injection variable is set."
+    - summary: "Control reports are shared inside one verification invocation through a local exchange that steps marked shareControlReports receive in TUVREN_VERIFICATION_CONTROLS; one constructor builds the control command for all three consumers. The reuse key is the declared digests, the child environment, an inventory of every search-path entry and the content of the known launchers, and reuse is declined when a runtime-injection variable is set. A group is published only after an acknowledged miss, passing gates across the selection, unchanged certificate-bound inputs and identical host tripwires before and after it ran; a changed tripwire prevents publication and never fails the gate. A run without an exchange takes no tripwire."
       kind: pattern
       paths:
         - tools/conformance/meta-conformance/control-invocation.ts
@@ -639,7 +639,7 @@ closeout:
         - tools/conformance/certification/control-command.ts
         - tools/conformance/certification/control-step.ts
         - tools/scripts/verify.ts
-      commit: 52aca9a7c74d67a3fc09b126ac18f0d67423e993
+      commit: dd92c657dec91dbaab86d9a8096c2a4b2635b3cc
   settled:
     - record: "architecture/boundaries.yaml#BND-25"
       evidence:
