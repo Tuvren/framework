@@ -318,7 +318,7 @@ const createToolBatchEnvironment = (
 
 const readPausedBatch = (
   head: HeadState,
-  { pausedIteration }: PauseContext
+  { approval, pausedIteration }: PauseContext
 ) => {
   const batch = head.turnLineage?.interruptedToolBatch;
   const hash = batch?.assistantMessageHash;
@@ -332,16 +332,17 @@ const readPausedBatch = (
     });
   }
   if (pausedIteration.toolExecutionMode !== "sequential") {
-    return { batch, remaining: undefined };
+    return { batch, unvisited: [] };
   }
-  const completed = new Set(
-    pausedIteration.toolResults.map((result) => result.callId)
-  );
-  const remaining = assistant.parts.filter(
+  const visited = new Set([
+    ...approval.toolCalls.map((call) => call.callId),
+    ...pausedIteration.toolResults.map((result) => result.callId),
+  ]);
+  const unvisited = assistant.parts.filter(
     (part): part is ToolCallPart =>
-      part.type === "tool_call" && !completed.has(part.callId)
+      part.type === "tool_call" && !visited.has(part.callId)
   );
-  return { batch, remaining };
+  return { batch, unvisited };
 };
 
 interface ResumedBatch extends ToolBatchOutcome {
@@ -420,11 +421,10 @@ export const resumePausedToolExecution = async (
 
   loopState.enteredIterationLoop = true;
   const headState = await host.loadHeadState(handle.request.branchId);
-  const { batch: interruptedToolBatch, remaining } = readPausedBatch(
+  const { batch: interruptedToolBatch, unvisited } = readPausedBatch(
     headState,
     resumeContext.pauseContext
   );
-  const pendingDecisions = new Map(pausedIteration.pendingDecisions);
   const runId = host.createId();
 
   await host.createTrackedRun(
@@ -467,8 +467,7 @@ export const resumePausedToolExecution = async (
         admitted
       ),
       pausedIteration.toolExecutionMode,
-      remaining,
-      pendingDecisions
+      unvisited
     );
   } catch (error: unknown) {
     toolBatch = admittedBeforeFailure(error, admitted, handle.abortSignal);
@@ -616,7 +615,6 @@ export const resumePausedToolExecution = async (
         pauseReason: resolution.reason,
         pausedIteration: {
           iterationCount: pausedIteration.iterationCount,
-          pendingDecisions,
           response: pausedIteration.response,
           toolExecutionMode: pausedIteration.toolExecutionMode,
           toolResults: finalizedProjection.toolResults,

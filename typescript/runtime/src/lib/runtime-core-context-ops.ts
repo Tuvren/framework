@@ -164,6 +164,36 @@ const completeRunStep = async (
   return stepResult;
 };
 
+const preserveOpenBatch = (
+  hashes: HashString[],
+  recovery: LoopState["interruptedIterationPlan"]
+): HashString[] => {
+  if (
+    recovery?.disposition !== "resume_tool_batch" ||
+    recovery.assistantMessageHash === undefined
+  ) {
+    return hashes;
+  }
+  const batch = new Set([
+    recovery.assistantMessageHash,
+    ...recovery.completedToolResultHashes,
+  ]);
+  const retained = new Map<HashString, number>();
+  for (const [index, hash] of hashes.entries()) {
+    if (batch.has(hash)) {
+      retained.set(hash, index);
+    }
+  }
+  if (retained.size === batch.size) {
+    return hashes;
+  }
+  // Earlier turns can have identical content; move only the latest occurrence.
+  return [
+    ...hashes.filter((hash, index) => retained.get(hash) !== index),
+    ...batch,
+  ];
+};
+
 /**
  * Apply a context-engineering plan to the branch head as a tracked kernel
  * run.
@@ -215,7 +245,10 @@ export const applyContextEngineeringPlan = async (
   };
   const nextMessageHashes = plan.execute(context);
   await helperBundle.flush();
-  const resolvedMessageHashes = helperBundle.resolveHashes(nextMessageHashes);
+  const resolvedMessageHashes = preserveOpenBatch(
+    helperBundle.resolveHashes(nextMessageHashes),
+    loopState.interruptedIterationPlan
+  );
   const nextMessages = host.materializeContextMessages(
     resolvedMessageHashes,
     helperBundle.helpers

@@ -726,7 +726,10 @@ describe("framework-runtime-core", () => {
       [3, 2],
       [3, 3],
     ]);
-    expect(policyInputs).toEqual([[3, 3]]);
+    expect(policyInputs).toEqual([
+      [3, 2],
+      [3, 3],
+    ]);
     expect(
       originalAssistant.parts
         .filter((part) => part.type === "tool_call")

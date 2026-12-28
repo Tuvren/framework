@@ -32,7 +32,6 @@ import type {
   ApprovalDecision,
   ApprovalRequest,
   ApprovalResponse,
-  PendingToolCall,
   ToolRegistry,
   TuvrenToolDefinition,
 } from "@tuvren/core/tools";
@@ -398,11 +397,6 @@ export const executeToolBatch = async (
       resolveUnvisitedToolCall(toolCalls[index], environment)
   );
 
-export interface PendingDecision {
-  call: PendingToolCall;
-  decision: ApprovalDecision;
-}
-
 /**
  * Resumes a batch that paused for approval, applying the host's decisions to
  * the still-pending calls (framework spec §4.8 "Approval Resume").
@@ -426,47 +420,41 @@ export interface PendingDecision {
  * @param response - Host decisions keyed by `callId`.
  * @param environment - Per-iteration services and policy seams.
  * @param mode - Execution mode recorded for the paused batch.
- * @param remainingCalls - Unfinished sequential calls in assistant order.
- * @param pending - Decisions not yet reached, carried across intervening gates.
+ * @param unvisitedCalls - Sequential siblings after the gate. These have not
+ *   passed admission yet and cannot inherit a decision for a pending call.
  */
 export const resumeToolBatch = async (
   request: ApprovalRequest,
   response: ApprovalResponse,
   environment: ToolBatchEnvironment,
   mode: ToolExecutionMode,
-  remainingCalls?: ToolCallPart[],
-  pending = new Map<string, PendingDecision>()
+  unvisitedCalls: ToolCallPart[] = []
 ): Promise<ToolBatchOutcome> => {
   const aborted = () => Boolean(environment.signal?.aborted);
-  const responseMap = new Map(
-    response.decisions.map((decision) => [decision.callId, decision])
-  );
-  for (const call of request.toolCalls) {
-    const decision = responseMap.get(call.callId);
-    if (decision !== undefined) {
-      pending.set(call.callId, { call, decision });
-    }
+  const responseMap = new Map<string, ApprovalDecision>();
+  for (const decision of response.decisions) {
+    responseMap.set(decision.callId, decision);
   }
-  const calls = remainingCalls ?? request.toolCalls;
   return await runToolBatch(
-    calls.length,
+    request.toolCalls.length + unvisitedCalls.length,
     environment,
     mode,
     async (index): Promise<Awaited<ReturnType<ToolBatchStepResolver>>> => {
-      if (remainingCalls !== undefined && aborted()) {
-        return undefined;
+      if (index >= request.toolCalls.length) {
+        if (aborted()) {
+          return undefined;
+        }
+        const call = unvisitedCalls[index - request.toolCalls.length];
+        const resolved = await resolveUnvisitedToolCall(call, environment);
+        return aborted() ? undefined : resolved;
       }
-      const call = calls[index];
-      const prior = pending.get(call.callId);
-      if (prior !== undefined) {
-        pending.delete(call.callId);
-        return resolveResumeDecision(prior.call, prior.decision, environment);
-      }
-      if (!("type" in call)) {
-        return undefined;
-      }
-      const resolved = await resolveUnvisitedToolCall(call, environment);
-      return aborted() ? undefined : resolved;
+
+      const pendingToolCall = request.toolCalls[index];
+      const decision = responseMap.get(pendingToolCall.callId);
+
+      return decision === undefined
+        ? undefined
+        : resolveResumeDecision(pendingToolCall, decision, environment);
     }
   );
 };
