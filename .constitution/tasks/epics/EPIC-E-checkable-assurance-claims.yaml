@@ -259,7 +259,7 @@ tickets:
       - "EPIC-DT#follow-up:128a4bcd3bc4"
 decisions:
   - id: OD-48
-    question: "When a harness runner started by the compatibility refresh ends without usable structured output (a nonzero exit with unparseable output, or exit zero with malformed output), no check was executed and the target has no suite manifest. How is that runner-level failure recorded in tracked compatibility evidence without inventing check identities?"
+    question: "When a runner started by the compatibility refresh ends without usable structured output (a nonzero exit with unparseable output, exit zero with malformed output, or a nonzero exit beside output that reports a pass), which checks ran is unknown. A harness target has no suite manifest at all; an interop target has one, but a manifest says what was planned, not what ran. How is such a runner-level failure recorded in tracked compatibility evidence without inventing executed checks?"
     blocks: ["KRT-E002"]
     options:
       - name: "Stop the refresh before publication"
@@ -277,12 +277,12 @@ decisions:
         pros:
           - "Needs no schema change."
         cons:
-          - "Records checks as executed failures although none ran, against the truthful raw states of ADR-0031 and the ticket's rule that no check identity is invented."
+          - "Records checks as executed failures although it is unknown whether any ran, against the truthful raw states of ADR-0031 and the ticket's rule that no check identity is invented."
     recommendation: "Stop the refresh before publication"
     closure: ruling
     ruler: "Repository owner, as owner of the compatibility ledger contract (ADR-0081)"
     interim:
-      assumption: "A harness capture without usable structured output stops the compatibility refresh before publication, in the normal and in the permitted failing-evidence mode, with both raw streams retained in ignored verification logs. An interop capture, whose suite manifest establishes the check identities, is published as failed checks with a verification classification and a replay command."
+      assumption: "The interim keeps what each kind of capture failure could do before and removes only raw output and partial publication. A harness capture without usable structured output, or with a nonzero exit beside output that reports a pass, stops the compatibility refresh before publication in the normal and in the permitted failing-evidence mode, with both raw streams retained in ignored verification logs; before, that case replaced the evidence directory and then failed on the matrix. An interop capture without usable output is still published as the checks of its suite manifest, each failed with a verification classification and a replay command, because stopping there would narrow what the permitted refresh could record before; the matrix alone does not tell those failures from implementation failures, and that is part of this question."
       applied_by:
         - "KRT-E002"
         - "tools/scripts/compatibility-report.ts"
