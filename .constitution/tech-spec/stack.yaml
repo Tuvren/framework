@@ -51,7 +51,7 @@ bill_of_materials:
     role: library
     version: "8.20.0"
     ecosystem: bun
-    justification: "JSON Schema validation in the conformance verifier, the testkits, and contract tooling, precompiled to standalone validators where the published backend testkit needs them (ADR-0082). ADR-0083 calls for replacing Ajv because every compile generates code. The runtime, ReAct runner, MCP client, and AI SDK bridge still use Ajv 8.20.0 pending the owner's ruling on OD-23."
+    justification: "Verifier, contract tooling and precompiled testkit validators use Ajv. Production consumers still use 8.20.0 until the OD-23 integration lands. Keep the verifier independent of the production validator."
     radar: adopt
     certainty: settled
     evidence:
@@ -59,14 +59,14 @@ bill_of_materials:
       ref: bun.lock
       date: 2026-12-02
       version: "8.20.0"
-  - name: "@cfworker/json-schema"
+  - name: z-schema
     role: library
-    version: "4.1.1"
+    version: "12.10.0"
     ecosystem: bun
-    justification: "The unmodified 4.1.1 trial failed SPK-KRT-DM001: it accepted invalid input under a draft 2020-12 $dynamicRef, accepted malformed schema declarations, and deferred unresolved-reference errors until validation. The package is not installed. EPIC-DM deferred adoption pending the owner's ruling on OD-23 (proposed). A hardened wrapper around 4.1.1 and @hyperjump/json-schema 1.18.0 with asynchronous preparation remain proposals; current validation stays in place."
+    justification: "OD-23 selects a synchronous interpreter in a separate shared implementation package. Keep core dependency-free. See ADR-0083 and SPK-KRT-OD023 for the comparison and the registration checks still required."
     radar: trial
-    certainty: open
-    decision: OD-23
+    certainty: assumed
+    assumption: "Selected for EPIC-M. KRT-M001 and KRT-M002 must prove duplicate and fragment rejection, offline resolution and workerd compatibility before production adoption. The disposable spike lockfile is separate from bun.lock."
   - name: workerd
     role: tooling
     version: "1.20261203.1"
@@ -634,4 +634,4 @@ compatibility_policy:
     - go.work
     - devenv.lock
     - MODULE.bazel.lock
-  upgrade_boundaries: "Public package APIs follow semantic versioning. A change to kernel record encoding, the hash algorithm, or durable identity rules is semver-major and needs an ADR. Semantic surface versions for the kernel protocol, framework contracts, event vocabulary, error vocabulary, conformance suites, and interop transport are tracked independently of npm package or crate versions. Adding a new implementation language, a new official backend, or a new interop transport needs an ADR before its pins enter this file; a routine patch or minor bump inside an already-approved dependency does not."
+  upgrade_boundaries: "ADR-0087 reserves Tuvren 1.0 for explicit owner approval after demonstrated stability. Record intentional 0.y.z breaks on the next minor. Keep package, kernel, framework, event, error, catalog, conformance and transport versions independent. Changes to durable identity, encoding or hashing require an ADR, as do a new language, official backend or transport. Routine updates within a chosen dependency follow its qualification policy."

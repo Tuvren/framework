@@ -1,4 +1,15 @@
 entries:
+  - version: v0.52.0
+    date: 2026-12-28
+    by: stage
+    upstream:
+      product: v0.14.0
+      architecture: v0.17.0
+    added:
+      - "ADR-0085 through ADR-0087 record the December owner decisions on recovery, public SDK boundaries, provider continuity, version policy and certification."
+    changed:
+      - "Clarify the current scope of ADR-0046, ADR-0077 and ADR-0082 through ADR-0084. Align the model and contract companions, cursor and host sidecars, stack and guidelines. Select z-schema 12.10.0 for a shared implementation package pending qualification, with independent evidence in SPK-KRT-OD023."
+      - "Retire the TypeScript 6 fallback proposal. Keep the current pins until coordinated Bun 1.5 qualification. The owner reserved 1.0 and deferred enforcement of checks on master pending a checked reconciliation route."
   - version: v0.51.4
     date: 2026-12-28
     by: reconcile

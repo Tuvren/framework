@@ -6,5 +6,5 @@ boundaries:
   - BND-03
 companion: "README.md"
 certainty: "assumed"
-assumption: "Cursor payload shapes are implemented in typescript/runtime/src/lib/durable-reads.ts. The host TypeSpec declares the operations and not the cursor payloads. Companion section 3.8 states the invariants."
-settles_when: "A package test that decodes a durable-read cursor is cited as repository evidence by a closeout."
+assumption: "The current runtime rebuilds a thread token from row fields and does not issue a history cursor. ADR-0086 requires preservation of the kernel continuation and a public lineage-bound history cursor."
+settles_when: "A host obtains the cursor through the installed SDK, resumes across reopen without repetition or gaps, and observes rejection after invalidation. Test Rust-backed listing separately with an opaque server continuation."

@@ -11,5 +11,5 @@ boundaries:
   - BND-03
 companion: "README.md"
 certainty: "assumed"
-assumption: "spec/host/typespec/main.tsp is the host-facing runtime operation contract: execute-turn, approval, context-transform, and durable-read. It is the contract every host binds against, not the reference-host CLI."
-settles_when: "A conformance plan or package test that exercises this artifact is cited as repository evidence by a closeout."
+assumption: "The host operation contract still needs public history continuation, client lifecycle access and a way to surface uncertain finalization under ADR-0085 and ADR-0086."
+settles_when: "An installed SDK consumer exercises cursor issue, resume and rewind rejection, endpoint detach without private imports, and confirmed versus uncertain terminal results."

@@ -317,12 +317,16 @@ export interface RuntimeBackend {
 
 ### 3.8 Durable-Read Cursor Shapes
 
+[ADR-0086](../adrs/ADR-0086-sdk-access-and-provider-continuity.md) requires the host to preserve the actual kernel continuation. A remote continuation can carry information absent from the last row. The v1 sketches below cannot reconstruct a discarded token. For the pre-1.0 correction, reject a remote token that cannot be faithfully resumed. A malformed token must never silently restart the listing. Bind the original filter and preserve compatible local continuations. List Threads by ascending creation timestamp, comparing ties by the exact UTF-8 bytes of each identifier. Use the same strict order to seek. Reject a cursor if its previous order cannot be preserved, so the caller chooses whether to restart.
+
+Turn history needs an SDK-issued continuation with the iterator. Validate the Thread, Branch and current reachability of the anchor before walking its predecessor. Continue across reopen and head advance, and reject a rewind that invalidates the anchor. This is separate from thread pagination and from the stream replay cursor in §3.15.
+
 - **Purpose:** Per ADR-0036, the `TuvrenRuntime` durable-read surface uses cursor-based pagination. Cursors are opaque to host developers, but their internal shape must be specified for runtime implementers and for conformance.
 - **Storage Shape:** Cursors are URL-safe base64-encoded JSON strings carrying a stable structure per cursor kind. Hosts treat them as opaque tokens and pass them back unchanged. The runtime decodes, validates, and uses the structured payload to resume enumeration.
 - **Constraints / Invariants:**
   - Cursors are stable across process restarts when the underlying durable state has not changed.
   - Cursors do not embed authentication or tenancy data; tenancy is implicit in the runtime instance the host is operating.
-  - A cursor returned by version N of the runtime must remain decodable by version N+1 (cursor format additions are minor; removals are major).
+  - Respect the stability policy of the owning interface. Intentional format breaks require versioning and explicit rejection of incompatible cursors. No migration of unused pre-1.0 histories is required.
   - Decoding a malformed or unrecognized cursor produces `TuvrenValidationError` with code `invalid_durable_read_cursor`.
   - Cursors must not embed sensitive state; their decoded contents must be safe to log.
 - **Cursor Shapes:**
@@ -514,7 +518,7 @@ export interface TelemetryEvent {
   - Unset bound fields take the documented safe defaults; the guard is always active and there is no "disable all bounds" mode.
   - Each configured bound must be a finite positive integer; `Infinity`, `NaN`, zero, and negative values are invalid configuration.
   - `maxIterations` and `maxToolCalls` are evaluated by the framework at iteration and tool-batch boundaries, never delegated to the runner. When `AgentConfig.maxIterations` is present, the effective iteration limit is `min(AgentConfig.maxIterations, bounds.maxIterations)`.
-  - `maxWallClockMs` is enforced as an end-to-end deadline over the whole turn by propagating an abort signal through `TuvrenPrompt.signal` and `ToolExecutionContext.signal`; official bridges and owned tools must honor that signal for full containment, while late completions from non-cooperative integrations are discarded.
+  - [ADR-0085](../adrs/ADR-0085-durable-turn-order-and-recovery.md) requires one durable execution deadline. Handing off, pausing or replacing a worker cannot replenish it. A separate bound governs hooks and finalization. Preserve uncertain completion until durable reconciliation.
   - `maxConcurrentToolCalls` is enforced by throttling parallel tool execution to the configured cap.
   - Reaching a hard-stop bound produces a `failed` result with code `execution_bound_exceeded`; it is not a crash and not a silent stop.
 - **Shapes:**
@@ -573,8 +577,8 @@ export declare function createFaultInjectingBackend(
 - **Storage Shape:** Not persisted as kernel records. Capability invocations are observed on the canonical event stream (§4.5) and operational telemetry (§3.10) with an execution-class attribution; durable lineage records the invocation result the way it already records tool results, with no secret material and no provider/client-owned execution internals.
 - **Constraints / Invariants:**
   - Every model-visible tool call resolves to exactly one Capability invocation against exactly one Execution Class (the conceptual invariant); there is no unclassified tool call.
-  - Tool Surface is distinct from Capability: one Capability may back multiple Surfaces; one Surface may resolve to different Capabilities across providers/contexts.
-  - A Binding names exactly one Execution Class and one Endpoint; a Capability may carry multiple candidate Bindings, and the resolver selects/admits one per context.
+  - A configured Tool Surface presents exactly one Capability. Multiple names may refer to the same Capability.
+  - One effective Binding names one Execution Class and Endpoint per configured Capability. Explicit registration can replace a Binding. A denied or unavailable route cannot select a different execution owner. [ADR-0086](../adrs/ADR-0086-sdk-access-and-provider-continuity.md) records the owner’s ruling.
   - `ExecutionClass` is a closed set: `provider-native | provider-mediated | tuvren-server | tuvren-client`. MCP is never an execution class; it is an Endpoint/binding mechanism classified by who invokes or runs the server (`endpoint.kind === "mcp-server"`).
   - Observation limits are per class and the runtime must not claim control it lacks: only `tuvren-server` has full lifecycle control; `provider-native`/`provider-mediated` are observed from provider-exposed events/results; `tuvren-client` is observed through the dispatch/result envelope plus client-reported details.
   - A `TuvrenToolDefinition` with `execute` (ADR-0038) is exactly a Capability with a `tuvren-server` Binding to the in-process Endpoint (back-compat; no host change).

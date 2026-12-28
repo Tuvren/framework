@@ -8,5 +8,5 @@ boundaries:
   - BND-17
 companion: "README.md"
 certainty: "assumed"
-assumption: "The kernel syscall surface is declared by spec/kernel/authority-packet.json, whose authoritative source is the CDDL record grammar. No single host-facing library file is that contract."
-settles_when: "A conformance plan or package test that exercises this artifact is cited as repository evidence by a closeout."
+assumption: "The kernel authority packet selects the catalog and the record grammar. The failure operation, durable creation order and atomic outcomes in ADR-0085 still need boundary-owned authority and implementation evidence."
+settles_when: "Shared plans observe admission, recovery and maintenance using the same predecessor rule and both restored heads after confirmed failure or retry. Verify transport and native behavior separately."

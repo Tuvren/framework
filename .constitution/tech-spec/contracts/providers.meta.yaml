@@ -6,5 +6,5 @@ boundaries:
   - BND-07
 companion: "README.md"
 certainty: "assumed"
-assumption: "The provider bridge contract is the TypeSpec at spec/providers/typespec/main.tsp. The authority packet names that file as its authoritative source."
-settles_when: "A conformance plan or package test that exercises this artifact is cited as repository evidence by a closeout."
+assumption: "The provider contract needs block identity, ordered continuity without visible text and supported reconstruction of completed provider-owned results under ADR-0086."
+settles_when: "Generated and streamed requests reconstructed from reopened history match the relevant provider protocol with storage and caching on and off. Incompatible payloads fail explicitly."
