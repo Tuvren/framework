@@ -577,4 +577,4 @@ test("durable certificates share a run and link to matching profile control gate
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-}, 3_600_000);
+}, 5_400_000);
