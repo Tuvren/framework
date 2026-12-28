@@ -20,6 +20,10 @@ import path from "node:path";
 import process from "node:process";
 
 import {
+  CONTROL_INVOCATION,
+  startControlInvocation,
+} from "../conformance/meta-conformance/control-invocation.js";
+import {
   abortExitCode,
   CANCELLATION_SIGNALS,
   cancellationExitCode,
@@ -79,6 +83,7 @@ export const CODEGEN_PROJECTS = `core-spec,host-spec,streaming-spec,runners-spec
 export interface VerificationStep {
   command: readonly string[];
   id: string;
+  shareControlReports?: true;
 }
 
 export interface VerificationResult {
@@ -725,6 +730,7 @@ const CORE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
       {
         command: ["bun", "test", ...BUILT_ADAPTER_ACCEPTANCE_TESTS],
         id: "built-adapter tooling acceptance suites",
+        shareControlReports: true,
       },
       {
         command: [
@@ -742,6 +748,7 @@ const CORE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
       {
         command: ["bun", "run", "conformance"],
         id: "boundary-owned conformance suites",
+        shareControlReports: true,
       },
     ],
   },
@@ -806,6 +813,7 @@ interface PlannedStep {
 }
 
 interface StepRunOptions extends VerificationRunOptions {
+  controls?: ReturnType<typeof startControlInvocation>;
   logs?: VerificationLogs;
   replay: AbortController;
   signal: AbortSignal;
@@ -950,7 +958,7 @@ const launchStep = async (
   // Start even on a stalled pipe, but settle both before releasing the worker.
   const [notice, command] = await Promise.allSettled([
     present(announcement, options),
-    runLoggedCommand(step, logFile, options.signal),
+    runLoggedCommand(step, logFile, options),
   ]);
   if (notice.status === "rejected") {
     throw notice.reason;
@@ -974,12 +982,20 @@ const launchStep = async (
 const runLoggedCommand = async (
   step: VerificationStep,
   logFile: string,
-  signal: AbortSignal
+  options: StepRunOptions
 ): Promise<number> => {
   try {
+    if (step.shareControlReports) {
+      options.controls ??= startControlInvocation();
+    }
     const { code, stderr } = await runCommand(step.command, {
+      env: {
+        [CONTROL_INVOCATION]: step.shareControlReports
+          ? options.controls?.address
+          : undefined,
+      },
       outputFile: logFile,
-      signal,
+      signal: options.signal,
     });
     if (stderr.length > 0) {
       await appendFile(logFile, `\n${stderr}\n`);
@@ -1236,6 +1252,7 @@ export const runVerificationPhases = async (
     return results;
   } finally {
     try {
+      await runOptions.controls?.close();
       const { logs } = runOptions;
       if (logs !== undefined) {
         await logs.finish(success);

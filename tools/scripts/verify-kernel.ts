@@ -231,6 +231,7 @@ export const createKernelVerificationPhases = (options: {
               "tools/conformance/harness/test/kernel-portable-entries.test.ts",
             ],
             id: "kernel certificate and negative-control contracts",
+            shareControlReports: true,
           },
         ],
       },

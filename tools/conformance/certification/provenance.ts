@@ -252,6 +252,14 @@ export const typescriptImplementationInputs = async (
   return files;
 };
 
+export const digestRustControlSources = async (): Promise<string> =>
+  await digestWorkspaceInputs([
+    ...(await filesUnder(path.join(ROOT, "rust"))),
+    path.join(ROOT, "Cargo.toml"),
+    path.join(ROOT, "Cargo.lock"),
+    path.join(ROOT, "rust-toolchain.toml"),
+  ]);
+
 export const computeImplementationDigest = async (
   manifest: AdapterManifest
 ): Promise<string> => {
