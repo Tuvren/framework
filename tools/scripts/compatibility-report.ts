@@ -1571,7 +1571,7 @@ const checkCompatibilityEvidence = async (): Promise<void> => {
   }
 
   const { assertKernelSupport } = await import("./lib/kernel-support.js");
-  await assertKernelSupport(matrix);
+  await assertKernelSupport(matrix, CONFORMANCE_RUNNERS);
 };
 
 const resetHermeticBuildBoundary = async (): Promise<void> => {

@@ -2,18 +2,18 @@
 
 Tuvren is an embeddable, durable agent framework over a kernel. [The product vision](.constitution/product/vision.md) and [architecture strategy](.constitution/architecture/strategy.md) define that posture. [ReAct](spec/runners/react/authority-packet.json) is one runner.
 
-It applies the model of content-addressed storage, parent-linked history, and movable references — the way Git tracks source history — to continuous runtime checkpointing, so an agent's execution state survives crashes, restarts, and branching without a separate durability layer bolted on top.
+Tuvren checkpoints an agent's execution using content-addressed storage, parent-linked history, and movable references — the way Git tracks source history. With a durable backend, checkpoints survive process crashes and restarts. The in-memory backend keeps them only for the life of the process.
 
 "Kraken" is the engine-internal name for the substrate underneath — durable turn/thread/branch state, deterministic hashing, backend capabilities — and never appears in consumer-facing APIs; host-developer APIs are always `Tuvren*`.
 
 ## Why
 
-Most agent frameworks treat durability as an afterthought: state lives in process memory, and "resumability" means replaying a transcript against a fresh model call. Tuvren instead makes every step of execution a durable, content-addressed write:
+Most agent frameworks treat durability as an afterthought: state lives in process memory, and "resumability" means replaying a transcript against a fresh model call. Tuvren records execution steps as content-addressed writes:
 
-- **Every turn is checkpointed, not just logged.** A crash mid-turn resumes from the last durable write, not from the start of the conversation.
+- **Every turn is checkpointed, not just logged.** With a durable backend, an agent can resume after a mid-turn process crash from the last committed checkpoint, not from the start of the conversation.
 - **Threads branch like Git branches.** Forking a conversation to explore an alternate path is a first-class kernel operation, not an application-level workaround.
 - **The kernel knows nothing about agents.** It provides mechanism — immutable content storage, structured snapshots, a history DAG, write-ahead tracking — without policy. It doesn't know what a "model call" or a "tool" is. That separation is what lets the framework layer evolve (new runners, new providers) without touching the durability guarantee underneath it.
-- **Cross-language semantics are defined once.** Language-neutral contracts and plans define kernel behavior, not another implementation's source. [Kernel support](#kernel-support) shows which checks each implementation passes and which profiles it holds.
+- **Cross-language semantics are defined once.** Language-neutral contracts and plans define kernel behavior, not another implementation's source. [Kernel support](#kernel-support) shows how many checks each implementation passes and which profile certificates it holds.
 
 Read `docs/KrakenKernelSpecification.md` for the full kernel semantics and `docs/KrakenFrameworkSpecification.md` for the framework/runner layer built on top of it.
 
@@ -39,7 +39,7 @@ TypeScript is the full framework implementation. Rust, Go, Python, and Dart are 
 
 - **Providers** — `bridge-ai-sdk` adapts any Vercel AI SDK model (OpenAI, Anthropic, Gemini, and the rest of the AI SDK's provider ecosystem) to the `TuvrenProvider` contract.
 - **Runner** — `runners/react`, the reason-act agent loop.
-- **Backends** — durable session persistence on `memory` (tests/dev), `sqlite` (single-node), and `postgres`.
+- **Backends** — `memory` keeps sessions local to the process for tests and development. `sqlite` (single-node) and `postgres` provide durable session storage.
 - **Streaming** — a shared stream-adapter core, projected onto Server-Sent Events (`streaming/sse`) and the AG-UI protocol (`streaming/agui`) for HTTP hosts.
 - **Tools** — `tools/mcp-client` connects Model Context Protocol servers as Tuvren tool sources.
 - **Telemetry** — an OpenTelemetry sink (`telemetry/otel`) bridging Tuvren events and spans onto OTel.
@@ -48,7 +48,7 @@ TypeScript is the full framework implementation. Rust, Go, Python, and Dart are 
 ## Repo map
 
 - `spec/` — language-neutral authority: authority packets, CDDL/TypeSpec contracts, generated artifacts, and conformance plans/fixtures per port (`kernel`, `core`, `providers`, `tools`, `runners`, `streaming`, `host`, `telemetry`, `interop`, `extensions`).
-- `typescript/` — the TypeScript reference implementation: kernel, runtime, providers, runners, streaming, tools/drivers, telemetry, and the host REPL, plus each boundary's conformance adapters and certification wrappers.
+- `typescript/` — the TypeScript reference implementation: kernel, runtime, providers, runners, streaming, tools/drivers, telemetry, and the host REPL, plus conformance adapters and certification wrappers. The framework wrappers cover multiple boundaries.
 - `rust/` — the Rust kernel-port line: the kernel (`rust/kernel`), its gRPC service (`rust/kernel-grpc-service`), and both the kernel-specific and generic framework conformance adapter/certification pairs (`rust/kernel-conformance-adapter` + `rust/kernel-certification`, `rust/conformance-adapter` + `rust/certification`).
 - `go/` and `python/` — the Go and Python kernel-port lines, following the same flat-per-unit shape as Rust: `<lang>/kernel`, `<lang>/kernel-conformance-adapter`, `<lang>/kernel-certification`, registered in the root `go.work` and `pyproject.toml`/`uv.lock` respectively.
 - `dart/` — the Dart kernel-port line, following the same flat-per-unit shape: `dart/kernel`, `dart/kernel-conformance-adapter`, `dart/kernel-certification`, registered as members of the root `pubspec.yaml` pub workspace and pinned by the committed `pubspec.lock`.
@@ -113,6 +113,8 @@ Discovery checks Nx projects tagged `layer:certification` against the [runner in
 
 Adapters select the [canonical](spec/kernel/authority-packet.json) packet and, during migration, may also select the [legacy](spec/kernel/legacy/authority-packet.json) packet. Legacy checks do not certify a profile. See the [compatibility matrix](reports/compatibility/compatibility-matrix.json) for check IDs, evidence paths and undetected claims. N/A means not applicable.
 
+<!-- BEGIN generated kernel support -->
+
 | Implementation | Selected packets | Raw result | Profile certificates |
 |---|---|---|---|
 | [dart-kernel](dart/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 241 N/A | None |
@@ -122,6 +124,8 @@ Adapters select the [canonical](spec/kernel/authority-packet.json) packet and, d
 | [typescript-kernel-memory](typescript/kernel/conformance-adapter/adapter.json) | canonical | 217 passed, 20 N/A | `kernel.backend-spi`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory` |
 | [typescript-kernel-postgres](typescript/kernel/conformance-adapter/adapter-postgres.json) | canonical | 237 passed, 0 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash`, `kernel.shared-backend` |
 | [typescript-kernel-sqlite](typescript/kernel/conformance-adapter/adapter-sqlite.json) | canonical | 235 passed, 2 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash` |
+
+<!-- END generated kernel support -->
 
 ## Guides
 
