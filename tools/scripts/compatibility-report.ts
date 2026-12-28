@@ -78,6 +78,7 @@ import {
   checkKernelInventory,
   compareKernelSupport,
   type KernelInventory,
+  readKernelAuthority,
   renderKernelSupport,
 } from "./lib/kernel-support.js";
 import {
@@ -793,13 +794,16 @@ const readJsonSchema = (value: unknown): Schema => {
   throw new Error("compatibility matrix schema must be an object or boolean");
 };
 
-const assertCompatibilityMatrixSchema = async (
-  value: unknown
-): Promise<CompatibilityMatrix> => {
+const readMatrixValidator = async () => {
   const schemaText = await readFile(COMPATIBILITY_SCHEMA_PATH, "utf-8");
   const parsedSchema = readJsonSchema(JSON.parse(schemaText));
-  const validate = ajv.compile<CompatibilityMatrix>(parsedSchema);
+  return ajv.compile<CompatibilityMatrix>(parsedSchema);
+};
 
+const assertCompatibilityMatrixSchema = (
+  value: unknown,
+  validate: Awaited<ReturnType<typeof readMatrixValidator>>
+): CompatibilityMatrix => {
   // The checked-in schema is the machine contract for compatibility evidence,
   // so codegen validates against it directly instead of relying only on the
   // narrower TypeScript assertions above.
@@ -886,11 +890,11 @@ const readLiveCompatibilitySuites = async (): Promise<CompatibilitySuite[]> => {
   return [...suitesByKey.values()];
 };
 
-const checkLiveSuiteTopology = async (
+const checkLiveSuiteTopology = (
   matrixSuites: readonly CompatibilitySuite[],
+  liveSuites: readonly CompatibilitySuite[],
   failures: EvidenceViolations
-): Promise<void> => {
-  const liveSuites = await readLiveCompatibilitySuites();
+): void => {
   const liveSuiteKeys = new Set(
     liveSuites.map((suite) =>
       createSuiteKey(suite.boundary, suite.suiteId, suite.suiteVersion)
@@ -902,6 +906,11 @@ const checkLiveSuiteTopology = async (
     )
   );
 
+  if (matrixSuiteKeys.size !== matrixSuites.length) {
+    failures.integrity(
+      `${MATRIX_FILE} suites expected ${matrixSuiteKeys.size} distinct entries, found ${matrixSuites.length}`
+    );
+  }
   for (const liveSuite of liveSuites) {
     if (
       !matrixSuiteKeys.has(
@@ -1013,10 +1022,10 @@ const compareEvidenceField = (
   evidencePath: string,
   fieldName: string,
   actual: unknown,
-  expected: string,
+  expected: unknown,
   failures: EvidenceViolations
 ): void => {
-  if (actual !== expected) {
+  if (!isDeepStrictEqual(actual, expected)) {
     failures.integrity(
       `${evidencePath} ${fieldName} is ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`
     );
@@ -1158,8 +1167,12 @@ const checkRunFailure = (
   }
 };
 
+type GenerationSource =
+  | string
+  | { matrix: unknown; evidence: ReadonlyMap<string, unknown> };
+
 const readStoredEvidence = async (
-  directory: string,
+  directory: GenerationSource,
   evidencePath: string,
   failures: EvidenceViolations
 ) => {
@@ -1167,9 +1180,10 @@ const readStoredEvidence = async (
     REPORT_DIRECTORY,
     path.resolve(REPO_ROOT, evidencePath)
   );
-  const evidence: unknown = JSON.parse(
-    await readFile(path.resolve(directory, relative), "utf-8")
-  );
+  const evidence: unknown =
+    typeof directory === "string"
+      ? JSON.parse(await readFile(path.resolve(directory, relative), "utf-8"))
+      : directory.evidence.get(evidencePath);
   if (!isRecord(evidence)) {
     failures.integrity(`${evidencePath} must contain a JSON object`);
     return undefined;
@@ -1178,19 +1192,157 @@ const readStoredEvidence = async (
   return evidence;
 };
 
+const runnerCommand = (runner: ConformanceRunner | InteropRunner) =>
+  runner.command ?? [
+    "bun",
+    "run",
+    "nx",
+    "run",
+    "pairId" in runner ? runner.project : `${runner.project}:conformance`,
+    "--skipNxCache",
+  ];
+
+const harnessPath = (runner: ConformanceRunner) =>
+  path.relative(
+    REPO_ROOT,
+    path.join(
+      EVIDENCE_DIRECTORY,
+      `certification-harness.${runner.project}.json`
+    )
+  );
+
+const compareRunnerEnvelope = (
+  result: CompatibilityImplementationResult | CompatibilityInteropResult,
+  evidence: Record<string, unknown>,
+  runner: ConformanceRunner | InteropRunner,
+  reportStatus: CompatibilityReportStatus,
+  failures: EvidenceViolations
+) => {
+  const { evidencePath } = result;
+  const label = `${MATRIX_FILE} ${runner.project}`;
+  failures.onlyFields(evidencePath, evidence, [
+    "boundary",
+    "checkResults",
+    "command",
+    "exitCode",
+    "project",
+    "reportLabel",
+    "reportStatus",
+    "status",
+    "suiteId",
+    "suiteVersion",
+    "summary",
+    ...("pairId" in runner
+      ? ["pairId", "telemetry"]
+      : [
+          "adapterId",
+          "implementationId",
+          "capabilities",
+          "nonApplicableCheckIds",
+        ]),
+  ]);
+  failures.onlyFields(
+    `${evidencePath} summary`,
+    evidence.summary,
+    Object.keys(result.checkSummary)
+  );
+  compareEvidenceField(
+    label,
+    "reportLabel",
+    result.reportLabel,
+    runner.reportLabel,
+    failures
+  );
+  compareEvidenceField(
+    label,
+    "reportStatus",
+    result.reportStatus,
+    reportStatus,
+    failures
+  );
+  compareEvidenceField(
+    evidencePath,
+    "project",
+    evidence.project,
+    runner.project,
+    failures
+  );
+  compareEvidenceField(
+    evidencePath,
+    "reportLabel",
+    evidence.reportLabel,
+    runner.reportLabel,
+    failures
+  );
+  const command = runnerCommand(runner);
+  compareEvidenceField(
+    evidencePath,
+    "command",
+    evidence.command,
+    "pairId" in runner ? command : sanitizeEvidenceCommand(command),
+    failures
+  );
+  if (!Number.isSafeInteger(evidence.exitCode)) {
+    failures.integrity(
+      `${evidencePath} exitCode is ${String(evidence.exitCode)}, expected an integer`
+    );
+  }
+};
+
 const checkImplementationEvidenceFile = async (
-  directory: string,
+  directory: GenerationSource,
   implementation: CompatibilityImplementation,
   result: CompatibilityImplementationResult,
-  liveRunner: LiveConformanceRunner,
+  {
+    runner,
+    liveRunner,
+    expectedCapabilities,
+  }: Awaited<ReturnType<typeof readLiveConformanceRunners>>[number],
   failures: EvidenceViolations
 ): Promise<void> => {
   const { evidencePath } = result;
+  const label = `${MATRIX_FILE} ${implementation.implementationId}`;
+  compareEvidenceField(
+    label,
+    "language",
+    implementation.language,
+    runner.language,
+    failures
+  );
+  compareEvidenceField(
+    label,
+    "version",
+    implementation.version,
+    TRANSITION_IMPLEMENTATION_VERSION,
+    failures
+  );
+  if (evidencePath !== harnessPath(runner)) {
+    compareEvidenceField(
+      label,
+      "evidencePath",
+      evidencePath,
+      harnessPath(runner),
+      failures
+    );
+    return;
+  }
   const evidence = await readStoredEvidence(directory, evidencePath, failures);
   if (!evidence) {
     return;
   }
 
+  compareRunnerEnvelope(
+    result,
+    evidence,
+    runner,
+    classifyConformanceReportStatus(
+      runner,
+      { capabilities: liveRunner.capabilities, summary: result.checkSummary },
+      result.status,
+      expectedCapabilities
+    ),
+    failures
+  );
   compareEvidenceField(
     evidencePath,
     "implementationId",
@@ -1251,7 +1403,8 @@ const checkImplementationEvidenceFile = async (
     evidence,
     liveRunner.checks,
     "harness",
-    failures
+    failures,
+    replayCommand(runnerCommand(runner))
   );
   compareCheckSummary(
     evidencePath,
@@ -1259,6 +1412,22 @@ const checkImplementationEvidenceFile = async (
     result.checkSummary,
     failures
   );
+  for (const field of ["nonApplicableCheckIds", "capabilities"]) {
+    if (!isStringArray(evidence[field])) {
+      failures.integrity(
+        `${evidencePath} ${field} is ${JSON.stringify(evidence[field])}, expected a string array`
+      );
+    }
+  }
+  if (!result.declaredCapabilities) {
+    compareEvidenceField(
+      label,
+      "declaredCapabilities",
+      result.declaredCapabilities,
+      liveRunner.capabilities,
+      failures
+    );
+  }
   compareNonApplicableCheckIds(
     evidencePath,
     evidence.nonApplicableCheckIds,
@@ -1281,29 +1450,38 @@ const checkImplementationEvidenceFile = async (
   );
 };
 
-const checkImplementationEvidence = async (
-  directory: string,
-  implementations: readonly CompatibilityImplementation[],
-  matrixEvidencePaths: Set<string>,
-  failures: EvidenceViolations
-): Promise<void> => {
-  const liveEntries = await Promise.all(
+const readLiveConformanceRunners = () =>
+  Promise.all(
     CONFORMANCE_RUNNERS.map(async (runner) => ({
       liveRunner: await readLiveConformanceRunner(runner),
+      expectedCapabilities: await computeExpectedCapabilitiesFromTopology(
+        runner.adapterManifestPath
+      ),
       runner,
     }))
   );
 
+const checkImplementationEvidence = async (
+  directory: GenerationSource,
+  implementations: readonly CompatibilityImplementation[],
+  liveEntries: Awaited<ReturnType<typeof readLiveConformanceRunners>>,
+  matrixEvidencePaths: Set<string>,
+  failures: EvidenceViolations
+): Promise<void> => {
   checkConformanceRunnerInventory(implementations, liveEntries, failures);
   await forEachSequential(implementations, async (implementation) => {
     await forEachSequential(implementation.results, async (result) => {
-      const liveEntry = liveEntries.find(
+      const candidates = liveEntries.filter(
         (entry) =>
           entry.runner.implementationId === implementation.implementationId &&
           entry.liveRunner.suite.suiteId === result.suiteId &&
           entry.liveRunner.suite.suiteVersion === result.suiteVersion
       );
 
+      const liveEntry =
+        candidates.find(
+          ({ runner }) => harnessPath(runner) === result.evidencePath
+        ) ?? candidates[0];
       if (liveEntry === undefined) {
         failures.integrity(
           `compatibility matrix implementation ${implementation.implementationId} ${result.suiteId}@${result.suiteVersion} is not present in live runner topology`
@@ -1311,6 +1489,11 @@ const checkImplementationEvidence = async (
         return;
       }
 
+      if (matrixEvidencePaths.has(result.evidencePath)) {
+        failures.integrity(
+          `${MATRIX_FILE} ${implementation.implementationId} evidencePath expected a unique file, found duplicate ${result.evidencePath}`
+        );
+      }
       matrixEvidencePaths.add(result.evidencePath);
       compareLiveConformanceResult(
         implementation.implementationId,
@@ -1328,7 +1511,7 @@ const checkImplementationEvidence = async (
         directory,
         implementation,
         result,
-        liveEntry.liveRunner,
+        liveEntry,
         failures
       );
     });
@@ -1349,6 +1532,15 @@ const checkConformanceRunnerInventory = (
   }[],
   failures: EvidenceViolations
 ): void => {
+  const implementationsSeen = new Set<string>();
+  for (const { implementationId, results } of implementations) {
+    if (implementationsSeen.has(implementationId) || results.length === 0) {
+      failures.integrity(
+        `${MATRIX_FILE} implementationId ${implementationId} expected a unique implementation with results, found ${results.length ? "duplicate" : "empty results"}`
+      );
+    }
+    implementationsSeen.add(implementationId);
+  }
   const matrixRunnerKeys = new Set(
     implementations.flatMap((implementation) =>
       implementation.results.map((result) =>
@@ -1381,6 +1573,11 @@ const checkInteropRunnerInventory = (
   failures: EvidenceViolations
 ): void => {
   const matrixPairIds = new Set(interopResults.map((result) => result.pairId));
+  if (matrixPairIds.size !== interopResults.length) {
+    failures.integrity(
+      `${MATRIX_FILE} interop expected ${matrixPairIds.size} distinct pairIds, found ${interopResults.length}`
+    );
+  }
 
   for (const runner of INTEROP_RUNNERS) {
     if (!matrixPairIds.has(runner.pairId)) {
@@ -1404,6 +1601,7 @@ const readLiveInteropRunner = async (
   return {
     checkIds: [...checks.keys()],
     checks,
+    manifest: suiteManifest,
     suite: {
       boundary: suiteManifest.boundary,
       suiteId: suiteManifest.suiteId,
@@ -1449,18 +1647,193 @@ const compareLiveInteropResult = (
   }
 };
 
+const checkStoredTelemetry = (
+  file: string,
+  telemetry: unknown,
+  manifest: ConformanceSuiteManifest,
+  failures: EvidenceViolations
+) => {
+  const scenarios = new Map<string, string[]>();
+  if (!(isRecord(telemetry) && Array.isArray(telemetry.scenarios))) {
+    failures.integrity(
+      `${file} telemetry.scenarios is ${JSON.stringify(telemetry)}, expected a scenario array`
+    );
+    return scenarios;
+  }
+  compareEvidenceField(
+    file,
+    "telemetry.schemaUrl",
+    telemetry.schemaUrl,
+    telemetryRegistry.schemaUrl,
+    failures
+  );
+  failures.onlyFields(`${file} telemetry`, telemetry, [
+    "schemaUrl",
+    "scenarios",
+    "observedKeys",
+  ]);
+  const ids = manifest.scenarios?.map(({ id }) => id) ?? [];
+  for (const [index, row] of telemetry.scenarios.entries()) {
+    const label = `${file} telemetry.scenarios[${index}]`;
+    failures.onlyFields(label, row, ["scenario", "observedKeys"]);
+    if (
+      !isRecord(row) ||
+      typeof row.scenario !== "string" ||
+      !ids.includes(row.scenario) ||
+      scenarios.has(row.scenario)
+    ) {
+      failures.integrity(
+        `${label}.scenario expected a distinct member of ${JSON.stringify(ids)}, found ${JSON.stringify(row?.scenario)}`
+      );
+      continue;
+    }
+    const keys = row.observedKeys;
+    if (!(isStringArray(keys) && validTelemetryKeys(keys))) {
+      failures.integrity(
+        `${label} ${row.scenario} observedKeys expected distinct registered keys, found ${JSON.stringify(keys)}`
+      );
+      continue;
+    }
+    scenarios.set(row.scenario, keys);
+  }
+  if (scenarios.size !== ids.length) {
+    compareEvidenceField(
+      file,
+      "telemetry.scenarios",
+      [...scenarios.keys()],
+      ids,
+      failures
+    );
+  }
+  compareEvidenceField(
+    file,
+    "telemetry.observedKeys",
+    telemetry.observedKeys,
+    [...new Set([...scenarios.values()].flat())].toSorted(),
+    failures
+  );
+  return scenarios;
+};
+
+const checkStoredInterop = (
+  file: string,
+  evidence: Record<string, unknown>,
+  { manifest, checks }: LiveInteropRunner,
+  runner: InteropRunner,
+  failures: EvidenceViolations
+) => {
+  const { telemetry, checkResults } = evidence;
+  const fallback = evidence.status === "fail" && telemetry === undefined;
+  const scenarios = fallback
+    ? undefined
+    : checkStoredTelemetry(file, telemetry, manifest, failures);
+  if (!Array.isArray(checkResults)) {
+    return;
+  }
+  for (const row of checkResults) {
+    if (!isRecord(row) || typeof row.checkId !== "string") {
+      continue;
+    }
+    const check = checks.get(row.checkId);
+    if (!(check && Array.isArray(row.assertionResults))) {
+      continue;
+    }
+    const label = `${file} ${row.checkId}`;
+    failures.onlyFields(label, row, [
+      "checkId",
+      "details",
+      "assertionResults",
+      "status",
+      "failure",
+    ]);
+    const ids = check.scenarioIds ?? [];
+    const expected = fallback
+      ? { expectedEvidence: check.expectedEvidence }
+      : {
+          missingScenarioIds: [],
+          scenario: ids,
+          telemetry: ids.map((scenario) => ({
+            scenario,
+            observedKeys: scenarios?.get(scenario),
+            schemaUrl: telemetryRegistry.schemaUrl,
+          })),
+        };
+    compareEvidenceField(label, "details", row.details, expected, failures);
+    compareEvidenceField(
+      label,
+      "failure",
+      row.failure,
+      fallback
+        ? {
+            classification: "verification",
+            replay: runnerCommand(runner).join(" "),
+          }
+        : undefined,
+      failures
+    );
+    const actual = row.assertionResults;
+    const assertions = check.assertions.map((assertionId, index) => {
+      const failed = fallback || actual[index]?.status === "fail";
+      if (!failed) {
+        return { assertionId, status: "pass" };
+      }
+      return {
+        assertionId,
+        status: "fail",
+        message: fallback
+          ? captureFailureMessage(evidence.exitCode)
+          : interopFailureMessage,
+      };
+    });
+    compareEvidenceField(
+      label,
+      "assertionResults",
+      row.assertionResults,
+      assertions,
+      failures
+    );
+  }
+};
+
 const checkInteropEvidenceFile = async (
-  directory: string,
+  directory: GenerationSource,
   result: CompatibilityInteropResult,
-  liveRunner: LiveInteropRunner,
+  {
+    liveRunner,
+    runner,
+  }: { liveRunner: LiveInteropRunner; runner: InteropRunner },
   failures: EvidenceViolations
 ): Promise<void> => {
   const { evidencePath } = result;
+  const expectedPath = path.relative(
+    REPO_ROOT,
+    path.join(
+      EVIDENCE_DIRECTORY,
+      `${liveRunner.suite.suiteId}.${runner.pairId}.json`
+    )
+  );
+  if (evidencePath !== expectedPath) {
+    compareEvidenceField(
+      `${MATRIX_FILE} ${runner.pairId}`,
+      "evidencePath",
+      evidencePath,
+      expectedPath,
+      failures
+    );
+    return;
+  }
   const evidence = await readStoredEvidence(directory, evidencePath, failures);
   if (!evidence) {
     return;
   }
 
+  compareRunnerEnvelope(
+    result,
+    evidence,
+    runner,
+    result.status === "pass" ? "full_pass" : "unexpected_fail",
+    failures
+  );
   compareEvidenceField(
     evidencePath,
     "pairId",
@@ -1516,6 +1889,7 @@ const checkInteropEvidenceFile = async (
     "interop",
     failures
   );
+  checkStoredInterop(evidencePath, evidence, liveRunner, runner, failures);
   compareCheckSummary(
     evidencePath,
     evidence.summary,
@@ -1535,29 +1909,57 @@ interface CheckedGeneration {
   violations: EvidenceViolations;
 }
 
-const checkCompatibilityEvidence = async (
-  directory: string
+const once = <T>(read: () => Promise<T>) => {
+  let snapshot: Promise<T> | undefined;
+  return () => (snapshot ??= read());
+};
+
+export const generationAuthority = () => ({
+  validator: once(readMatrixValidator),
+  suites: once(readLiveCompatibilitySuites),
+  runners: once(readLiveConformanceRunners),
+  interop: once(readLiveInteropRunners),
+  kernel: once(readKernelAuthority),
+});
+
+export const checkCompatibilityEvidence = async (
+  directory: GenerationSource,
+  authority = generationAuthority()
 ): Promise<CheckedGeneration> => {
-  const parsedMatrix: unknown = JSON.parse(
-    await readFile(path.join(directory, MATRIX_FILE), "utf-8")
+  const parsedMatrix: unknown =
+    typeof directory === "string"
+      ? JSON.parse(await readFile(path.join(directory, MATRIX_FILE), "utf-8"))
+      : directory.matrix;
+  const matrix = assertCompatibilityMatrixSchema(
+    parsedMatrix,
+    await authority.validator()
   );
-  const matrix = await assertCompatibilityMatrixSchema(parsedMatrix);
   assertCompatibilityMatrix(matrix);
   await assertCompatibilityCertificates(matrix.certificates);
 
   const matrixEvidencePaths = new Set<string>();
   const failures = new EvidenceViolations();
 
-  await checkLiveSuiteTopology(matrix.suites, failures);
+  for (const [key, value] of Object.entries(COMPATIBILITY_METADATA)) {
+    compareEvidenceField(
+      MATRIX_FILE,
+      key,
+      Reflect.get(matrix, key),
+      value,
+      failures
+    );
+  }
+  checkLiveSuiteTopology(matrix.suites, await authority.suites(), failures);
   await checkImplementationEvidence(
     directory,
     matrix.implementations,
+    await authority.runners(),
     matrixEvidencePaths,
     failures
   );
   checkInteropRunnerInventory(matrix.interop, failures);
 
-  const liveInteropEntries = await readLiveInteropRunners();
+  const liveInteropEntries = await authority.interop();
 
   await forEachSequential(matrix.interop, async (result) => {
     const liveEntry = liveInteropEntries.find(
@@ -1575,15 +1977,13 @@ const checkCompatibilityEvidence = async (
     compareLiveInteropResult(liveEntry.liveRunner, result, failures);
 
     checkRunFailure(`${result.pairId} ${result.suiteId}`, result, failures);
-    await checkInteropEvidenceFile(
-      directory,
-      result,
-      liveEntry.liveRunner,
-      failures
-    );
+    await checkInteropEvidenceFile(directory, result, liveEntry, failures);
   });
 
-  const evidenceEntries = await readdir(path.join(directory, "evidence"));
+  const evidenceEntries =
+    typeof directory === "string"
+      ? await readdir(path.join(directory, "evidence"))
+      : [...directory.evidence.keys()].map((file) => path.basename(file));
 
   for (const entry of evidenceEntries) {
     if (!entry.endsWith(".json")) {
@@ -1605,7 +2005,8 @@ const checkCompatibilityEvidence = async (
   const kernel = await checkKernelInventory(
     matrix,
     CONFORMANCE_RUNNERS,
-    failures
+    failures,
+    authority.kernel()
   );
   return { kernel, violations: failures };
 };
@@ -1781,6 +2182,11 @@ const retainRunnerOutput = async (
   }
 };
 
+const captureFailureMessage = (code: unknown) =>
+  `runner exited ${String(code)} without usable compatibility evidence`;
+const interopFailureMessage =
+  "interop scenario report did not mark this assertion as passing";
+
 const recordCaptureFailure = async (
   runner: ConformanceRunner | InteropRunner,
   command: readonly string[],
@@ -1791,7 +2197,7 @@ const recordCaptureFailure = async (
     classification: "verification" as const,
     replay: command.join(" "),
   };
-  const message = `runner exited ${result.code} without usable compatibility evidence`;
+  const message = captureFailureMessage(result.code);
   const diagnostic = `${runner.project}: ${failure.classification} failure: ${message}; replay: ${failure.replay}`;
   await retainRunnerOutput(diagnostic, result);
 
@@ -1903,6 +2309,11 @@ const readConformanceEvidence = (
 
 const REPLAY_CHECK_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,255}$/u;
 
+const replayCommand = (command: readonly string[]) => (checkId: string) =>
+  REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
+    ? [...command, "--check", checkId].join(" ")
+    : command.join(" ");
+
 const compactHarnessCapture = (
   evidence: ConformanceEvidence,
   command: readonly string[],
@@ -1929,10 +2340,7 @@ const compactHarnessCapture = (
   ) {
     return undefined;
   }
-  const replayFor = (checkId: string) =>
-    REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
-      ? [...command, "--check", checkId].join(" ")
-      : command.join(" ");
+  const replayFor = replayCommand(command);
   const recordOmission = (checkId: string) => {
     omissions.set(checkId, (omissions.get(checkId) ?? 0) + 1);
   };
@@ -1960,6 +2368,19 @@ const captureConformanceEvidence = async (
     readConformanceEvidence(stderr) ??
     readConformanceEvidence(`${stdout}\n${stderr}`) ??
     readConformanceEvidence(`${stderr}\n${stdout}`);
+  if (parsed) {
+    for (const field of ["implementationId", "language", "project"] as const) {
+      if (field === "project" && !(field in parsed)) {
+        continue;
+      }
+      const actual = Reflect.get(parsed, field);
+      if (actual !== runner[field]) {
+        const message = `${harnessPath(runner)} captured ${field} is ${JSON.stringify(actual)}, expected ${JSON.stringify(runner[field])}`;
+        await retainRunnerOutput(message, result);
+        throw new Error(message);
+      }
+    }
+  }
   const omissions = new Map<string, number>();
   const evidence =
     parsed && compactHarnessCapture(parsed, command, live, omissions);
@@ -2008,7 +2429,7 @@ const captureConformanceEvidence = async (
 
 export const classifyConformanceReportStatus = (
   runner: ConformanceRunner,
-  evidence: ConformanceEvidence,
+  evidence: Pick<ConformanceEvidence, "capabilities" | "summary">,
   rawStatus: CompatibilityResultStatus,
   expectedCapabilities: ReadonlySet<string>
 ): CompatibilityReportStatus => {
@@ -2080,16 +2501,7 @@ const runConformanceTarget = async (
     }
   );
 
-  const command = [
-    ...(runner.command ?? [
-      "bun",
-      "run",
-      "nx",
-      "run",
-      `${runner.project}:conformance`,
-      "--skipNxCache",
-    ]),
-  ];
+  const command = [...runnerCommand(runner)];
   const live = await readLiveConformanceRunner(runner);
   const commandResult = await runCommand(command, {
     captureOutput: true,
@@ -2407,6 +2819,11 @@ const telemetryKeys = new Set(
   telemetryRegistry.attributes.map(({ key }) => key)
 );
 
+const validTelemetryKeys = (keys: string[]) =>
+  keys.length <= telemetryKeys.size &&
+  new Set(keys).size === keys.length &&
+  keys.every((key) => telemetryKeys.has(key));
+
 const readInteropTelemetrySummary = (
   parsed: InteropScenarioReport,
   manifest: ConformanceSuiteManifest
@@ -2427,9 +2844,7 @@ const readInteropTelemetrySummary = (
     const keys = telemetry.observedKeys;
     if (
       telemetry.schemaUrl !== telemetryRegistry.schemaUrl ||
-      keys.length > telemetryKeys.size ||
-      new Set(keys).size !== keys.length ||
-      !keys.every((key) => telemetryKeys.has(key))
+      !validTelemetryKeys(keys)
     ) {
       return undefined;
     }
@@ -2478,9 +2893,7 @@ const createInteropCheckResults = (
       return createAssertionResult(
         id,
         passed,
-        passed
-          ? undefined
-          : "interop scenario report did not mark this assertion as passing"
+        passed ? undefined : interopFailureMessage
       );
     });
     results.push(
@@ -2536,14 +2949,7 @@ const runInteropTarget = async (
   // Interop evidence must measure the authoritative smoke implementation
   // directly. Using a mutable Nx wrapper here would let unrelated task-graph
   // fan-out change the compatibility result without any Rust-kernel regression.
-  const command = runner.command ?? [
-    "bun",
-    "run",
-    "nx",
-    "run",
-    runner.project,
-    "--skipNxCache",
-  ];
+  const command = runnerCommand(runner);
   const commandResult = await runCommand(command, {
     captureOutput: true,
     cwd: REPO_ROOT,
@@ -3238,7 +3644,8 @@ interface LiveConformanceRunner {
 }
 
 interface LiveInteropRunner {
-  checks: ReadonlyMap<string, ExpectedCheck>;
+  manifest: ConformanceSuiteManifest;
+  checks: ReadonlyMap<string, ConformanceSuiteManifest["checks"][number]>;
   checkIds: readonly string[];
   suite: CompatibilitySuite;
 }

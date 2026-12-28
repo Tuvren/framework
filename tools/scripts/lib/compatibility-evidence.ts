@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { isDeepStrictEqual } from "node:util";
+
 import { notAppliedMessage } from "../../conformance/harness/core/assertion-evaluation.js";
 import {
   assertionId,
@@ -33,6 +35,7 @@ import {
   planAttribution,
   readConformanceCheckResults,
   type SuiteCheck,
+  toCheckedInCheckResult,
 } from "../../conformance/harness/core/evidence.js";
 import type {
   ConformancePlanCheck,
@@ -134,7 +137,20 @@ export const hasKnownHarnessIdentities = (
   if (!("compiledCheck" in expected)) {
     return false;
   }
-  const { check, requiredEvidence } = expected.compiledCheck;
+  const { ids, messages } = assertionIdentities(expected);
+  return (
+    result.assertionResults.every(
+      ({ assertionId: id, message, when }) =>
+        ids.has(id) &&
+        (when === undefined || messages.has(id)) &&
+        (when !== "not_applied" || message === messages.get(id))
+    ) && hasKnownDetailIdentities(result, expected)
+  );
+};
+
+const assertionIdentities = ({
+  compiledCheck: { check, requiredEvidence },
+}: ScheduledCheck) => {
   const ids = new Set([
     ...claimAssertions(check).map((entry) => entry.assertionId),
     ...requiredEvidence.map((path) =>
@@ -156,14 +172,7 @@ export const hasKnownHarnessIdentities = (
       }
     }
   }
-  return (
-    result.assertionResults.every(
-      ({ assertionId: id, message, when }) =>
-        ids.has(id) &&
-        (when === undefined || messages.has(id)) &&
-        (when !== "not_applied" || message === messages.get(id))
-    ) && hasKnownDetailIdentities(result, expected)
-  );
+  return { ids, messages };
 };
 
 interface ExpectedAssertion {
@@ -281,10 +290,8 @@ const compareWhenMarkers = (
   if (conditional.length < 2) {
     return undefined;
   }
-  const applied = new Set(
-    conditional
-      .filter(({ when }) => when === "applied")
-      .map((entry) => entry.assertionId)
+  const markers = new Map(
+    conditional.map(({ when, assertionId: id }) => [id, when])
   );
   const booleanCaptures = new Set<string>();
   for (const section of [...(check.steps ?? []), check]) {
@@ -305,7 +312,9 @@ const compareWhenMarkers = (
           return [];
         }
         const id = assertionId(check.checkId, index, kind, stepId);
-        return [{ id, when, applied: applied.has(id) }];
+        return markers.has(id)
+          ? [{ id, when, applied: markers.get(id) === "applied" }]
+          : [];
       }
     );
     const issue = compareBranches(branches, booleanCaptures, observation);
@@ -442,6 +451,18 @@ export class EvidenceViolations {
     this.entries.push({ kind: "integrity", message });
   }
 
+  onlyFields(label: string, value: unknown, fields: readonly string[]) {
+    if (isRecord(value)) {
+      for (const key of Object.keys(value)) {
+        if (!fields.includes(key)) {
+          this.integrity(
+            `${label} ${key} is ${JSON.stringify(value[key])}, expected absent`
+          );
+        }
+      }
+    }
+  }
+
   recordedFailure(message: string): void {
     this.entries.push({ kind: "recordedOutcome", reason: "failure", message });
   }
@@ -458,6 +479,322 @@ export class EvidenceViolations {
     return this.entries.map(({ message }) => message);
   }
 }
+
+type Compare = (field: string, actual: unknown, expected: unknown) => void;
+
+const checkTrace = (
+  { details = {} }: ConformanceCheckResult,
+  selected: ScheduledCheck,
+  compare: Compare
+) => {
+  const {
+    compiledCheck: { check },
+    plan,
+  } = selected;
+  const steps = check.steps ?? [];
+  const trace = steps
+    .filter(({ action }) => action !== "start" && action !== "cancel")
+    .map(({ stepId }) => stepId);
+  if (
+    details.traceStepIds !== undefined ||
+    (trace.length && !Object.hasOwn(details, "[omitted]"))
+  ) {
+    compare("details.traceStepIds", details.traceStepIds, trace);
+  }
+  if (isRecord(details.adapterErrors)) {
+    for (const [id, error] of Object.entries(details.adapterErrors)) {
+      const step = steps.find(({ stepId }) => stepId === id);
+      const codes =
+        step && plan.catalog?.operations.get(step.operation)?.errors;
+      const code = isRecord(error) ? error.code : undefined;
+      if (typeof code !== "string" || !codes?.includes(code)) {
+        compare(`details.adapterErrors.${id}.code`, code, codes ?? []);
+      }
+      const assertion = step?.assertions?.find(
+        (entry) =>
+          entry.kind === "stateField" &&
+          entry.field === "$.adapterError.code" &&
+          !entry.when &&
+          typeof entry.equals === "string"
+      );
+      if (assertion) {
+        compare(`details.adapterErrors.${id}.code`, code, assertion.equals);
+      }
+    }
+  }
+  checkFaults(details, selected, compare);
+  checkProcesses(details, check, compare);
+};
+
+const checkFaults = (
+  details: Record<string, unknown>,
+  { compiledCheck: { check }, plan }: ScheduledCheck,
+  compare: Compare
+) => {
+  const steps = check.steps ?? [];
+  if (!(details.fault || steps.some((step) => step.action === "armFault"))) {
+    return;
+  }
+  const epochs = new Map([["primary", 1]]);
+  const armed: {
+    token: string;
+    epoch: number;
+    process: string;
+    outcomeCode?: string;
+    point: unknown;
+    selector: unknown;
+    occurrence: unknown;
+    mode: unknown;
+  }[] = [];
+  const receipts: {
+    token: string;
+    phase: unknown;
+    processEpoch: number;
+    process: string;
+  }[] = [];
+  for (const step of steps) {
+    const process = step.process ?? "primary";
+    const epoch = epochs.get(process) ?? 1;
+    if (step.action === "respawn") {
+      epochs.set(process, epoch + 1);
+    }
+    if (step.action !== "armFault") {
+      continue;
+    }
+    const { point, selector, occurrence, mode } = step.arguments ?? {};
+    const token: string = `fault-token-${armed.length + 1}`;
+    const outcomeCode = plan.catalog?.operations.get(step.operation)
+      ?.faultOutcome?.code;
+    armed.push({
+      epoch,
+      process,
+      outcomeCode,
+      token,
+      point,
+      selector,
+      occurrence,
+      mode,
+    });
+    if (mode === "block") {
+      receipts.push({ token, phase: point, processEpoch: epoch, process });
+    }
+    if (mode === "throw") {
+      compareFaultError(
+        details.adapterErrors,
+        outcomeCode,
+        point,
+        token,
+        compare
+      );
+    }
+  }
+  if (armed.length || details.fault !== undefined) {
+    const fault = isRecord(details.fault) ? details.fault : {};
+    compare("details.fault.armed", fault.armed, armed);
+    compare("details.fault.receipts", fault.receipts, receipts);
+    compare(
+      "details.fault.activations",
+      fault.activations,
+      armed.map(({ token }) => token)
+    );
+  }
+};
+
+const compareFaultError = (
+  errors: unknown,
+  code: unknown,
+  point: unknown,
+  token: string,
+  compare: Compare
+) => {
+  const observed = Object.values(isRecord(errors) ? errors : {})
+    .filter(isRecord)
+    .filter((error) => error.code === code)
+    .map((error) => error.details);
+  if (
+    !observed.some(
+      (data) => isRecord(data) && data.point === point && data.token === token
+    )
+  ) {
+    compare("details.adapterErrors fault point/token", observed, {
+      point,
+      token,
+    });
+  }
+};
+
+const checkProcesses = (
+  details: Record<string, unknown>,
+  check: ConformancePlanCheck,
+  compare: Compare
+) => {
+  if (!Array.isArray(details.processes)) {
+    return;
+  }
+  const exits = (check.steps ?? [])
+    .flatMap((step) => step.assertions ?? [])
+    .filter((assertion) => assertion.kind === "processExit");
+  for (const [index, entry] of details.processes.entries()) {
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const label = `details.processes[${index}]`;
+    if (index === 0) {
+      compare(`${label}.name`, entry.name, "primary");
+    }
+    if (!Array.isArray(entry.epochs)) {
+      continue;
+    }
+    if (entry.name === "primary") {
+      compare(
+        "details.process.epochs",
+        readPath(details, "$.process.epochs"),
+        entry.epochs
+      );
+    }
+    for (const [i, record] of entry.epochs.entries()) {
+      compare(`${label}.epochs[${i}].epoch`, record.epoch, i + 1);
+      compare(
+        `${label}.epochs[${i}].signal`,
+        record.signal,
+        record.exit?.signal
+      );
+      const exit = exits.find(
+        (assertion) =>
+          assertion.epoch === i + 1 &&
+          (assertion.process ?? "primary") === entry.name
+      );
+      if (exit) {
+        compare(`${label}.epochs[${i}].exit`, record.exit, {
+          code: exit.code,
+          signal: exit.signal,
+        });
+      }
+    }
+    compare(`${label}.exit`, entry.exit, entry.epochs.at(-1)?.exit);
+  }
+};
+
+const omissionKey = /^\[omitted(?::[1-9][0-9]*)?\]$/u;
+
+const checkCompactHarnessRow = (
+  label: string,
+  row: ConformanceCheckResult,
+  expected: ExpectedCheck,
+  replay: (id: string) => string,
+  failures: EvidenceViolations
+) => {
+  const compare: Compare = (field, actual, wanted) => {
+    if (!isDeepStrictEqual(actual, wanted)) {
+      failures.integrity(
+        `${label} ${field} is ${JSON.stringify(actual)}, expected ${JSON.stringify(wanted)}`
+      );
+    }
+  };
+  failures.onlyFields(label, row, [
+    "checkId",
+    "details",
+    "assertionResults",
+    "status",
+    "failure",
+  ]);
+  for (const assertion of row.assertionResults) {
+    failures.onlyFields(`${label} ${assertion.assertionId}`, assertion, [
+      "assertionId",
+      "message",
+      "when",
+      "status",
+    ]);
+  }
+  const compact = toCheckedInCheckResult(row, replay);
+  compare(
+    "failure.replay",
+    row.failure?.replay,
+    row.status === "fail" ? replay(row.checkId) : undefined
+  );
+  // A reserved overflow marker costs no diagnostic nodes. Reprojecting it as
+  // input at zero remaining budget can choose a different collision suffix.
+  const unsupported = row.details?.unsupported;
+  if (
+    isRecord(unsupported) &&
+    Object.keys(unsupported).length === 2 &&
+    Object.entries(unsupported).some(
+      ([key, value]) => value === true && omissionKey.test(key)
+    )
+  ) {
+    compare("details", row.details, { ...compact.details, unsupported });
+  } else {
+    compare("details", row.details, compact.details);
+  }
+  compare("assertionResults", row.assertionResults, compact.assertionResults);
+  if (expected === "profile") {
+    compare("assertionResults", row.assertionResults, [
+      {
+        assertionId: profileApplicabilityAssertionId(row.checkId),
+        status: "fail",
+      },
+    ]);
+    return;
+  }
+  if (!("compiledCheck" in expected)) {
+    return;
+  }
+  if (row.status === "pass") {
+    checkTrace(row, expected, compare);
+  }
+  if (
+    row.status === "fail" ||
+    row.assertionResults.some(({ when }) => when !== undefined)
+  ) {
+    checkStoredMarkers(row, expected, compare, label, failures);
+  }
+};
+
+const checkStoredMarkers = (
+  row: ConformanceCheckResult,
+  expected: ScheduledCheck,
+  compare: Compare,
+  label: string,
+  failures: EvidenceViolations
+) => {
+  const { ids, messages } = assertionIdentities(expected);
+  const support = diagnosticAssertionIds(row.checkId).faultSupport;
+  for (const assertion of row.assertionResults) {
+    const { assertionId: id, when, status } = assertion;
+    if (status === "unsupported") {
+      compare(`${id}.assertionId`, id, support);
+    }
+    if (messages.has(id) && when === undefined) {
+      failures.integrity(
+        `${label} ${id}.when is missing, expected applied or not_applied`
+      );
+    }
+    if (row.status !== "fail" && when === "not_applied") {
+      compare(`${id}.message`, assertion.message, messages.get(id));
+    }
+    if (when === "applied" && assertion.message === messages.get(id)) {
+      compare(`${id}.message`, assertion.message, undefined);
+    }
+    if (!ids.has(id)) {
+      failures.integrity(
+        `${label} assertionId is ${id}, expected one of ${JSON.stringify([...ids])}`
+      );
+    }
+    if (!messages.has(id)) {
+      compare(`${id}.when`, when, undefined);
+    }
+  }
+  if (row.status === "fail") {
+    const issue = compareWhenMarkers(
+      row,
+      expected.compiledCheck.check,
+      expected.plan
+    );
+    if (issue) {
+      failures.integrity(`${label} ${issue}`);
+    }
+  }
+};
 
 const checkVerdict = (
   label: string,
@@ -491,14 +828,12 @@ const checkVerdict = (
   }
 };
 
-export const checkStoredVerdicts = (
+const checkRunStatus = (
   path: string,
   evidence: Record<string, unknown>,
-  checks: ReadonlyMap<string, ExpectedCheck>,
-  format: "harness" | "interop",
   failures: EvidenceViolations
-): void => {
-  const { status, reportStatus, nonApplicableCheckIds, summary } = evidence;
+) => {
+  const { status, reportStatus } = evidence;
   if (evidence.exitCode !== undefined && evidence.exitCode !== 0) {
     const message = `${path} records nonzero exitCode ${String(evidence.exitCode)}`;
     if (status === "fail") {
@@ -519,23 +854,43 @@ export const checkStoredVerdicts = (
       `${path} reportStatus ${String(reportStatus)} contradicts status ${String(status)}`
     );
   }
+};
+
+export const checkStoredVerdicts = (
+  path: string,
+  evidence: Record<string, unknown>,
+  checks: ReadonlyMap<string, ExpectedCheck>,
+  format: "harness" | "interop",
+  failures: EvidenceViolations,
+  replay?: (checkId: string) => string
+): void => {
+  const { status, nonApplicableCheckIds, summary } = evidence;
+  checkRunStatus(path, evidence, failures);
   for (const issue of findCheckedInFailureViolations(evidence.checkResults)) {
     failures.integrity(`${path} ${issue}`);
   }
+  const rawRows = Array.isArray(evidence.checkResults)
+    ? evidence.checkResults
+    : [];
   try {
     const results = readConformanceCheckResults(
       evidence.checkResults,
       `${path} checkResults`
     );
     const missing = new Set(checks.keys());
-    for (const result of results) {
+    for (const [index, result] of results.entries()) {
       missing.delete(result.checkId);
-      checkVerdict(
-        `${path} ${result.checkId}`,
-        result,
-        checks.get(result.checkId),
-        failures
-      );
+      const selected = checks.get(result.checkId);
+      checkVerdict(`${path} ${result.checkId}`, result, selected, failures);
+      if (replay && selected) {
+        checkCompactHarnessRow(
+          `${path} ${result.checkId}`,
+          rawRows[index],
+          selected,
+          replay,
+          failures
+        );
+      }
     }
     for (const checkId of missing) {
       failures.integrity(`${path} missing selected check ${checkId}`);

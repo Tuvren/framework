@@ -46,18 +46,38 @@ const end = "<!-- END generated kernel support -->";
 const header =
   "| Implementation | Selected packets | Raw result | Profile certificates |";
 
-const legacyOnly = async (
-  adapter: AdapterManifest,
-  checkIds: readonly string[]
-) => {
-  if (!adapter.authorityPackets.includes(legacy) || checkIds.length === 0) {
-    return false;
+export const readKernelAuthority = async () => {
+  const fleet = await readCertificationManifest(CERTIFICATION_MANIFEST_PATH);
+  const inventory: {
+    entry: (typeof fleet.inventory)[number];
+    adapter: AdapterManifest;
+    legacyOnly: (ids: readonly string[]) => Promise<boolean>;
+  }[] = [];
+  for (const entry of fleet.inventory) {
+    const adapter = await readAdapterManifest(entry.adapter);
+    if (adapter.boundary !== "kernel") {
+      continue;
+    }
+    let legacyIds: Set<string> | undefined;
+    const legacyOnly = async (checkIds: readonly string[]) => {
+      if (!adapter.authorityPackets.includes(legacy) || checkIds.length === 0) {
+        return false;
+      }
+      if (!legacyIds) {
+        const plans = await readPlans(adapter, {
+          packets: [legacy],
+          plans: [],
+        });
+        legacyIds = new Set(
+          plans.flatMap((plan) => plan.checks.map(({ check }) => check.checkId))
+        );
+      }
+      const ids = legacyIds;
+      return checkIds.every((id) => ids.has(id));
+    };
+    inventory.push({ entry, adapter, legacyOnly });
   }
-  const plans = await readPlans(adapter, { packets: [legacy], plans: [] });
-  const ids = new Set(
-    plans.flatMap((plan) => plan.checks.map(({ check }) => check.checkId))
-  );
-  return checkIds.every((id) => ids.has(id));
+  return { inventory, certified: fleet.certified };
 };
 
 type KernelResult =
@@ -90,15 +110,12 @@ const rawResult = (result: KernelResult, onlyLegacy: boolean) => {
 export const checkKernelInventory = async (
   matrix: CompatibilityMatrix,
   runners: ReportRunners,
-  violations: EvidenceViolations
+  violations: EvidenceViolations,
+  authority = readKernelAuthority()
 ) => {
-  const fleet = await readCertificationManifest(CERTIFICATION_MANIFEST_PATH);
+  const fleet = await authority;
   const lanes: KernelLane[] = [];
-  for (const entry of fleet.inventory) {
-    const adapter = await readAdapterManifest(entry.adapter);
-    if (adapter.boundary !== "kernel") {
-      continue;
-    }
+  for (const { entry, adapter, legacyOnly } of fleet.inventory) {
     const matches = runners.filter(
       (runner) =>
         runner.project === entry.project &&
@@ -140,7 +157,7 @@ export const checkKernelInventory = async (
       result,
       onlyLegacy:
         result.checkSummary.passedChecks > 0 &&
-        (await legacyOnly(adapter, result.checkIds)),
+        (await legacyOnly(result.checkIds)),
     });
   }
   return {
