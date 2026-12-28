@@ -35,7 +35,7 @@ import {
 import path from "node:path";
 
 import Ajv2020 from "ajv/dist/2020.js";
-import { spawn } from "bun";
+import { file as bunFile, spawn } from "bun";
 
 import telemetryRegistry from "../../../spec/telemetry/artifacts/otel-attributes.json" with { type: "json" };
 import {
@@ -319,20 +319,17 @@ const writeSupportReadme = async (
       }
     }
   }
-  // Expose the private renderer in a sibling copy, leaving the CLI's module intact.
-  const generator = path.join(directory, "tools/scripts/lib/render-support.ts");
-  const source = await readFile(path.join(directory, supportModule), "utf8");
-  await writeFile(generator, `${source}\nexport { renderKernelSupport };\n`);
-  const renderer: {
-    renderKernelSupport: (
-      matrix: CompatibilityMatrix,
-      runners: typeof CONFORMANCE_RUNNERS
-    ) => Promise<{ expected: string }>;
-  } = await import(generator);
-  const { expected } = await renderer.renderKernelSupport(
-    matrix,
-    CONFORMANCE_RUNNERS
+  const support: typeof import("./kernel-support.js") = await import(
+    path.join(directory, supportModule)
   );
+  const violations = new EvidenceViolations();
+  const kernel = await support.checkKernelInventory(
+    matrix,
+    CONFORMANCE_RUNNERS,
+    violations
+  );
+  expect(violations.messages).toEqual([]);
+  const { expected } = support.renderKernelSupport(kernel);
   const readme = path.join(directory, "README.md");
   expect(await readFile(readme)).toEqual(
     await readFile(path.join(root, "README.md"))
@@ -1962,6 +1959,202 @@ const unsupportedCapture = (check: StoredCheckCopy) => {
   };
 };
 
+const goProject = "kernel-go-certification";
+const goAdapter = "go/kernel-conformance-adapter/adapter.json";
+type GoState = "pass" | "unsupported";
+
+const declareGoState = async (directory: string, state: GoState) => {
+  const file = path.join(directory, CERTIFICATION_MANIFEST_PATH);
+  const fleet = await readCertificationManifest(file);
+  const entry = fleet.inventory.find(({ project }) => project === goProject);
+  if (!entry) {
+    throw new Error(`missing ${goProject}`);
+  }
+  entry.state = state;
+  await writeFile(file, JSON.stringify(fleet));
+};
+
+const selectGoFaultCheck = async (directory: string) => {
+  const packet = await bunFile(
+    path.join(root, "spec/kernel/authority-packet.json")
+  ).json();
+  const core = packet.conformancePlans.find(
+    ({ planId }: { planId: string }) =>
+      planId === "tuvren.kernel.protocol.core.syscall"
+  );
+  const plan = await bunFile(path.join(root, core.path)).json();
+  const checks = plan.checks.filter(
+    ({ checkId }: { checkId: string }) => checkId === conditional
+  );
+  expect(checks).toHaveLength(1);
+  await writeFile(
+    path.join(directory, "fault-plan.json"),
+    JSON.stringify({ ...plan, fixtures: undefined, checks })
+  );
+  await writeFile(
+    path.join(directory, "fault-packet.json"),
+    JSON.stringify({
+      ...packet,
+      conformancePlans: [{ ...core, path: "fault-plan.json" }],
+    })
+  );
+  const adapter = {
+    ...(await readAdapterManifest(goAdapter)),
+    authorityPackets: ["fault-packet.json"],
+    capabilities: [
+      ...plan.applicability.capabilities,
+      ...checks[0].capabilities,
+    ],
+  };
+  await writeFile(path.join(directory, goAdapter), JSON.stringify(adapter));
+  const source = await bunFile(
+    path.join(root, reports, "evidence", harnessFile)
+  ).json();
+  const passing = source.checkResults.find(
+    (row: StoredCheckCopy) => row.checkId === conditional
+  );
+  return async (status: GoState) => {
+    const check = structuredClone(passing);
+    check.details.adapterId = adapter.adapterId;
+    if (status === "unsupported") {
+      unsupportedCapture(check);
+    }
+    await writeFile(
+      path.join(directory, `${goAdapter}.report`),
+      JSON.stringify({
+        adapterId: adapter.adapterId,
+        boundary: adapter.boundary,
+        capabilities: adapter.capabilities,
+        implementationId: adapter.implementationId,
+        language: adapter.language,
+        suiteId: adapter.suiteId,
+        suiteVersion: adapter.suiteVersion,
+        checkResults: [check],
+        nonApplicableCheckIds: [],
+        status,
+        summary: {
+          ...createConformanceEvidenceSummary([check]),
+          applicableChecks: 1,
+          nonApplicableChecks: 0,
+        },
+      })
+    );
+  };
+};
+
+const installSupportBlock = async (directory: string, diagnostic: string) => {
+  const replacement = diagnostic.match(supportBlock)?.[0] ?? "";
+  expect(replacement, diagnostic).toContain("[go-kernel]");
+  const readme = path.join(directory, "README.md");
+  const original = await readFile(readme, "utf8");
+  await writeFile(readme, original.replace(supportBlock, replacement));
+  const repaired = await publication(directory, "check", "--check");
+  expect(repaired.code, repaired.stderr).toBe(0);
+};
+
+for (const flag of ["", "--allow-failing-evidence"]) {
+  const mode = flag || "normal";
+  for (const declared of ["pass", "unsupported"] as const) {
+    const measured = declared === "pass" ? "unsupported" : "pass";
+    describe(`kernel inventory: ${declared} to ${measured} (${mode})`, () => {
+      let directory: string;
+      beforeAll(async () => {
+        directory = await scratchDirectory();
+        await preparePublication(directory);
+        const sample = await bunFile(
+          path.join(directory, "harness.json")
+        ).json();
+        for (const {
+          adapterManifestPath,
+          implementationId,
+          language,
+        } of CONFORMANCE_RUNNERS) {
+          await writeFile(
+            path.join(directory, `${adapterManifestPath}.report`),
+            JSON.stringify({ ...sample, implementationId, language })
+          );
+        }
+        const capture = await selectGoFaultCheck(directory);
+        await declareGoState(directory, declared);
+        await capture(declared);
+        const initial = await publication(directory, "corpus", flag);
+        expect(initial.code, initial.stderr).toBe(0);
+        await installSupportBlock(directory, initial.stderr);
+        await capture(measured);
+      });
+      afterAll(async () => {
+        await rm(directory, { recursive: true, force: true });
+      });
+      test("publishes the measured status and identifies the declared state until repaired", async () => {
+        const result = await publication(directory, "corpus", flag);
+        expect(result.code, result.stderr).toBe(0);
+        const matrix: CompatibilityMatrix = await bunFile(
+          path.join(directory, reports, matrixFile)
+        ).json();
+        expect(
+          matrix.implementations.find(
+            (row) => row.implementationId === "go-kernel"
+          )?.results
+        ).toMatchObject([{ checkIds: [conditional], status: measured }]);
+        const diagnostic = `${goProject}: expected ${declared} for go-kernel tuvren.kernel.protocol@0.1.0, found ${measured}`;
+        expect(result.stderr).toContain("Compatibility generation published.");
+        expect(result.stderr).toContain(diagnostic);
+        expect(result.stderr).not.toContain("Could not compare the README.md");
+        expect(result.stderr).toContain(
+          "--check will fail until the implementation or the certification inventory changes"
+        );
+        const rejected = await publication(directory, "check", "--check");
+        expect(rejected.code).toBe(1);
+        expect(rejected.stderr).toContain(
+          `compatibility evidence check failed:\n- ${diagnostic}`
+        );
+        expect(rejected.stderr).not.toContain(
+          "README.md kernel support is stale"
+        );
+        await declareGoState(directory, measured);
+        const stale = await publication(directory, "check", "--check");
+        expect(stale.code).toBe(1);
+        expect(stale.stderr).toContain("README.md kernel support is stale");
+        await installSupportBlock(directory, stale.stderr);
+      });
+    });
+  }
+
+  test(`kernel inventory: refuses a mismatched runner before promotion (${mode})`, async () => {
+    await scratch(async (directory) => {
+      const { base } = await prepareCorpus(directory);
+      const before = await inventory(base);
+      const adapter = await readAdapterManifest(goAdapter);
+      adapter.implementationId = "other-kernel";
+      await writeFile(path.join(directory, goAdapter), JSON.stringify(adapter));
+      const result = await publication(directory, "corpus", flag);
+      expect(result.code, result.stderr).toBe(1);
+      const diagnostic = `${goProject}: ${goAdapter} declares other-kernel (go), but the report runner declares go-kernel (go)`;
+      expect(result.stderr).toContain(
+        `compatibility evidence check failed:\n- ${diagnostic}`
+      );
+      expect(await inventory(base)).toEqual(before);
+      const logs = result.stderr.match(retainedGeneration)?.[1] ?? "";
+      const retained = await Promise.all(
+        (await readdir(logs))
+          .filter((file) => file.endsWith(".log"))
+          .map((file) => readFile(path.join(logs, file), "utf8"))
+      );
+      expect(retained).toHaveLength(CONFORMANCE_RUNNERS.length + 1);
+      const stdout = await readFile(
+        path.join(directory, `${goAdapter}.report`),
+        "utf8"
+      );
+      expect(retained).toContain(
+        `${goProject}\n--- stdout ---\n${stdout}\n--- stderr ---\nMARK-CORPUS-STDERR`
+      );
+      const rejected = await publication(directory, "check", "--check");
+      expect(rejected.code).toBe(1);
+      expect(rejected.stderr).toContain(diagnostic);
+    });
+  });
+}
+
 const missingWhen: CaptureCase = {
   checkId: conditional,
   integrity: `${conditional}.consumed.1.resultField requires a when marker`,
@@ -2270,7 +2463,7 @@ for (const [name, scenario] of Object.entries(captureCases)) {
     afterAll(async () => {
       await rm(directory, { recursive: true, force: true });
     });
-    test("publishes nothing or passes the generation check except for recorded failures", async () => {
+    test("publishes nothing or passes the generation check except for recorded outcomes", async () => {
       const {
         base,
         before,

@@ -75,6 +75,12 @@ import type {
 } from "./lib/conformance-contract.js";
 import { readConformanceSuiteManifest } from "./lib/conformance-suite-manifest.js";
 import {
+  checkKernelInventory,
+  compareKernelSupport,
+  type KernelInventory,
+  renderKernelSupport,
+} from "./lib/kernel-support.js";
+import {
   createVerificationLogs,
   type VerificationLogs,
 } from "./lib/verification-logs.js";
@@ -1525,7 +1531,7 @@ const checkInteropEvidenceFile = async (
 };
 
 interface CheckedGeneration {
-  matrix: CompatibilityMatrix;
+  kernel: KernelInventory;
   violations: EvidenceViolations;
 }
 
@@ -1596,7 +1602,12 @@ const checkCompatibilityEvidence = async (
     }
   }
 
-  return { matrix, violations: failures };
+  const kernel = await checkKernelInventory(
+    matrix,
+    CONFORMANCE_RUNNERS,
+    failures
+  );
+  return { kernel, violations: failures };
 };
 
 const evidenceCheckError = (failures: EvidenceViolations): Error =>
@@ -3078,18 +3089,35 @@ const prepareGeneration = async (
   return hasFailure;
 };
 
-const reportPublishedSupport = async (matrix: CompatibilityMatrix) => {
-  try {
-    const { compareKernelSupport } = await import("./lib/kernel-support.js");
-    const issue = await compareKernelSupport(matrix, CONFORMANCE_RUNNERS);
-    if (issue?.tableMismatch) {
+const reportPublishedSupport = async ({
+  kernel,
+  violations,
+}: CheckedGeneration) => {
+  if (violations.entries.length) {
+    const mismatches = violations.entries.filter(
+      (entry) =>
+        entry.kind === "recordedOutcome" && entry.reason === "inventoryMismatch"
+    );
+    if (mismatches.length) {
       console.error(
-        `Compatibility generation published. The README.md kernel support block no longer matches it. Replace the marked block with the table below. --check will fail until then.\n${issue.diagnostic}`
+        `Compatibility generation published. --check will fail until the implementation or the certification inventory changes.\n${mismatches.map(({ message }) => `- ${message}`).join("\n")}`
       );
     }
+    return;
+  }
+  const support = renderKernelSupport(kernel);
+  let issue: Awaited<ReturnType<typeof compareKernelSupport>>;
+  try {
+    issue = await compareKernelSupport(support);
   } catch (error) {
     console.error(
       `Compatibility generation published. Could not compare the README.md kernel support block. Run --check for details: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return;
+  }
+  if (issue?.tableMismatch) {
+    console.error(
+      `Compatibility generation published. The README.md kernel support block no longer matches it. Replace the marked block with the table below. --check will fail until then.\n${issue.diagnostic}`
     );
   }
 };
@@ -3108,7 +3136,7 @@ const refresh = async (): Promise<void> => {
       retain = true;
       generation = await checkCompatibilityEvidence(stage);
       const { violations } = generation;
-      if (!violations.entries.every(({ kind }) => kind === "recordedFailure")) {
+      if (!violations.entries.every(({ kind }) => kind === "recordedOutcome")) {
         throw evidenceCheckError(violations);
       }
       retain = false;
@@ -3124,11 +3152,9 @@ const refresh = async (): Promise<void> => {
   } finally {
     await rm(stage, { force: true, recursive: true });
   }
+  await reportPublishedSupport(generation);
   if (hasFailure && !process.argv.includes(ALLOW_FAILING_EVIDENCE_FLAG)) {
     throw new Error("one or more conformance targets failed");
-  }
-  if (generation.violations.entries.length === 0) {
-    await reportPublishedSupport(generation.matrix);
   }
 };
 
@@ -3163,13 +3189,15 @@ const main = async (): Promise<void> => {
     }
     const before = await publishedGeneration();
     await assertConformanceRunnerParity();
-    const { matrix, violations } =
+    const { kernel, violations } =
       await checkCompatibilityEvidence(REPORT_DIRECTORY);
     if (violations.entries.length) {
       throw evidenceCheckError(violations);
     }
-    const { assertKernelSupport } = await import("./lib/kernel-support.js");
-    await assertKernelSupport(matrix, CONFORMANCE_RUNNERS);
+    const issue = await compareKernelSupport(renderKernelSupport(kernel));
+    if (issue) {
+      throw new Error(issue.diagnostic);
+    }
     if (!isDeepStrictEqual(before, await publishedGeneration())) {
       throw new Error(
         "compatibility generation changed during --check; retry the check"
