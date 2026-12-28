@@ -91,7 +91,7 @@ class CapabilityPolicy
 class CapabilityObservation
 ToolSurface "1" --> "1" Capability : presents
 ToolSource --> "*" Capability : contributes
-Capability "1" --> "*" Binding : has possible
+Capability "1" --> "0..1" Binding : has one active route per configuration
 Binding "1" --> "1" ExecutionClass : owned by
 Binding "1" --> "1" Endpoint : targets
 Binding "1" --> "1" CapabilityObservation : bounded by

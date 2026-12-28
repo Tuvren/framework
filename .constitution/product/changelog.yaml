@@ -1,4 +1,12 @@
 entries:
+  - version: v0.14.0
+    date: 2026-12-28
+    by: stage
+    changed:
+      - "Apply the December 28 owner interview to 1.0 scope. Keep Branch histories separate, leave worker aggregation to hosts and guarantee erasure at Scope granularity."
+      - "Require a single route per configured tool, a public client lifecycle, resumable history and coverage for all documented stable SDK entrypoints."
+      - "Require creation order, atomic failure recovery, durable ordered approval decisions and one Turn deadline with separately bounded finalization. External effects rely on receiver deduplication."
+      - "Preserve opaque provider continuity and replay completed observations from local history under the destination protocol."
   - version: v0.13.2
     date: 2026-12-27
     by: stage
