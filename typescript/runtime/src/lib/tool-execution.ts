@@ -63,6 +63,8 @@ import {
 export interface ToolBatchEnvironment {
   /** Name of the active agent whose iteration requested this tool batch. */
   activeAgent: string;
+  /** Results already staged for this batch, including previous segments. */
+  completedCallIds?: Set<string>;
   /** Kernel branch that owns the batch's durable writes. */
   branchId: string;
   /**

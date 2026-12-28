@@ -382,18 +382,23 @@ const executeRequestedToolBatch = async (
     requestedToolCalls: ToolCallPart[];
     runId: string;
     toolExecutionMode: ToolExecutionMode;
+    toolResults: ToolResultPart[];
   }
 ): Promise<ToolBatchOutcome | { outcome: LoopOutcome }> => {
   try {
+    const environment = host.createToolBatchEnvironment(
+      input.handle,
+      input.loopState,
+      input.headState.manifest,
+      input.iterationCount,
+      input.runId
+    );
+    environment.completedCallIds = new Set(
+      input.toolResults.map(({ callId }) => callId)
+    );
     return await executeToolBatch(
       input.requestedToolCalls,
-      host.createToolBatchEnvironment(
-        input.handle,
-        input.loopState,
-        input.headState.manifest,
-        input.iterationCount,
-        input.runId
-      ),
+      environment,
       input.toolExecutionMode
     );
   } catch (error: unknown) {

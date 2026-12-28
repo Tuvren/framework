@@ -513,6 +513,7 @@ const resolveIterationOutcome = async (
         pauseReason: result.resolution.reason,
         pausedIteration: {
           iterationCount,
+          recovered: result.recovered,
           response: result.runnerResponse,
           toolExecutionMode: result.toolExecutionMode,
           toolResults: result.toolResults,

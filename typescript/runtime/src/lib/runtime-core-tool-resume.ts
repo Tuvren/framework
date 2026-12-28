@@ -246,6 +246,9 @@ const createToolBatchEnvironment = (
     activeAgent: loopState.activeConfig.name,
     branchId: handle.request.branchId,
     capabilityPolicyEngine: policyEngine ?? undefined,
+    completedCallIds: new Set(
+      pauseContext.pausedIteration.toolResults.map(({ callId }) => callId)
+    ),
     deadline: loopState.deadline,
     extensions: loopState.activeConfig.extensions ?? [],
     iterationCount: pauseContext.pausedIteration.iterationCount,
@@ -495,7 +498,8 @@ export const resumePausedToolExecution = async (
     interruptedToolBatch.assistantMessageHash,
     toolBatch.resultHashes,
     resumedMessages,
-    [...pausedIteration.toolResults, ...toolBatch.results]
+    [...pausedIteration.toolResults, ...toolBatch.results],
+    pausedIteration.recovered === true
   );
   const finalizedHeadState = finalizedProjection.headState;
   const manifest = updateContextManifest(
@@ -614,9 +618,7 @@ export const resumePausedToolExecution = async (
         clientEndpointBoundary: loopState.clientEndpointBoundary,
         pauseReason: resolution.reason,
         pausedIteration: {
-          iterationCount: pausedIteration.iterationCount,
-          response: pausedIteration.response,
-          toolExecutionMode: pausedIteration.toolExecutionMode,
+          ...pausedIteration,
           toolResults: finalizedProjection.toolResults,
         },
         pausedRunId: runId,

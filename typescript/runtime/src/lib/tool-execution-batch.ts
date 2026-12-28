@@ -105,16 +105,22 @@ const runSequentialToolBatch = async (
     (): StagedToolResult[] => []
   );
   const pending = new Map<string, PendingToolCall>();
+  const cancelledAtGate = () =>
+    pending.size > 0 && environment.signal?.aborted === true;
   const updates: ExtensionStateUpdate[] = [];
   const runCallAtIndex = async (index: number): Promise<void> => {
     if (
       index >= totalCalls ||
       (pending.size > 0 && index >= decidedCount) ||
+      cancelledAtGate() ||
       environment.deadline?.sample()
     ) {
       return;
     }
     const resolved = await resolveStep(index);
+    if (cancelledAtGate()) {
+      return;
+    }
 
     if (resolved === undefined) {
       await runCallAtIndex(index + 1);

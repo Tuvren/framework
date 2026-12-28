@@ -74,7 +74,8 @@ export const collectBatchResults = (
   messagesByHash: Map<HashString, TuvrenMessage>,
   assistantIndex: number,
   originalCalls: ToolCallPart[],
-  stagedHashes: HashString[] = []
+  stagedHashes: HashString[] = [],
+  recovered = true
 ): BatchResultMatches => {
   const callIds = new Set(originalCalls.map((call) => call.callId));
   const matches: BatchResultMatches = {
@@ -85,6 +86,9 @@ export const collectBatchResults = (
 
   const indexes = latestBatchIndexes(hashes, stagedHashes);
   for (let index = assistantIndex + 1; index < hashes.length; index += 1) {
+    if (!recovered && messagesByHash.get(hashes[index])?.role === "assistant") {
+      break;
+    }
     indexes.add(index);
   }
   for (const index of indexes) {
@@ -121,6 +125,7 @@ export const finalizeToolBatchProjection = (
   appendedHashes: HashString[],
   appendedMessages: TuvrenMessage[],
   fallbackToolResults: ToolResultPart[],
+  recovered: boolean,
   recoveredResultHashes?: HashString[]
 ): FinalizedToolBatchProjection => {
   if (assistantMessageHash === undefined) {
@@ -160,7 +165,8 @@ export const finalizeToolBatchProjection = (
     messagesByHash,
     assistantIndex,
     originalCalls,
-    recoveredResultHashes
+    recoveredResultHashes,
+    recovered
   );
 
   const orderedResultHashes = originalCalls.flatMap((call) => {
@@ -168,23 +174,13 @@ export const finalizeToolBatchProjection = (
     return hash === undefined ? [] : [hash];
   });
   const uniqueResultHashes = [...new Set(orderedResultHashes)];
-  // Preserve intervening messages. Only results staged before their assistant need new slots.
-  const projectedHashes: HashString[] = [];
-  let nextResult = 0;
-  for (const [index, hash] of hashes.entries()) {
-    if (batchResults.resultIndexes.has(index)) {
-      if (index > assistantIndex) {
-        projectedHashes.push(uniqueResultHashes[nextResult]);
-      }
-      nextResult += 1;
-    } else {
-      projectedHashes.push(hash);
-      if (index === assistantIndex) {
-        projectedHashes.push(...uniqueResultHashes.slice(0, nextResult));
-      }
-    }
-  }
-
+  const projectedHashes = projectBatchHashes(
+    hashes,
+    assistantIndex,
+    batchResults,
+    uniqueResultHashes,
+    recovered
+  );
   const messages = projectedHashes.flatMap((hash) => {
     const message = messagesByHash.get(hash);
     return message === undefined ? [] : [message];
@@ -202,4 +198,44 @@ export const finalizeToolBatchProjection = (
     },
     toolResults,
   };
+};
+
+const projectBatchHashes = (
+  hashes: HashString[],
+  assistantIndex: number,
+  batchResults: BatchResultMatches,
+  uniqueResultHashes: HashString[],
+  recovered: boolean
+): HashString[] => {
+  if (!recovered) {
+    const withoutResults: HashString[] = [];
+    for (const [index, hash] of hashes.entries()) {
+      if (index === assistantIndex) {
+        withoutResults.push(hash, ...uniqueResultHashes);
+        continue;
+      }
+      if (!batchResults.resultIndexes.has(index)) {
+        withoutResults.push(hash);
+      }
+    }
+    return withoutResults;
+  }
+
+  // Preserve intervening messages. Only results staged before their assistant need new slots.
+  const projectedHashes: HashString[] = [];
+  let nextResult = 0;
+  for (const [index, hash] of hashes.entries()) {
+    if (batchResults.resultIndexes.has(index)) {
+      if (index > assistantIndex) {
+        projectedHashes.push(uniqueResultHashes[nextResult]);
+      }
+      nextResult += 1;
+    } else {
+      projectedHashes.push(hash);
+      if (index === assistantIndex) {
+        projectedHashes.push(...uniqueResultHashes.slice(0, nextResult));
+      }
+    }
+  }
+  return projectedHashes;
 };

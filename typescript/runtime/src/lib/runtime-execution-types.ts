@@ -60,6 +60,7 @@ export interface ExecutionSessionRequest {
  */
 export interface PausedIterationState {
   iterationCount: number;
+  recovered?: boolean;
   response: TuvrenModelResponse;
   toolExecutionMode: ToolExecutionMode;
   toolResults: ToolResultPart[];

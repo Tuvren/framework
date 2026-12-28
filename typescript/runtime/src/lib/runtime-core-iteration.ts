@@ -93,6 +93,7 @@ export interface ExecutedIterationResult {
    * already producing assistant output messages.
    */
   partial: boolean;
+  recovered?: boolean;
   /** Tool calls extracted from the runner's durable assistant messages. */
   requestedToolCalls: ToolCallPart[];
   /**
@@ -609,6 +610,7 @@ const completePreparedIteration = async (
           prepared.stagedMessageHashes,
           prepared.stagedMessages,
           prepared.toolResults,
+          true,
           prepared.recoveryPlan.completedToolResultHashes
         );
   const checkpointHeadState = finalizedProjection?.headState ?? input.headState;
@@ -690,6 +692,7 @@ const completePreparedIteration = async (
     result: {
       iterationRunId,
       partial: prepared.partial,
+      recovered: finalizedProjection !== undefined,
       requestedToolCalls: prepared.requestedToolCalls,
       resolution,
       runnerResponse: prepared.runnerResponse,
