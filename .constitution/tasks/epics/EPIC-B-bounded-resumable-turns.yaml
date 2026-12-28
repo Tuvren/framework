@@ -313,6 +313,34 @@ decisions:
       applied_by:
         - typescript/runtime/src/lib/runtime-core-execution-session.ts
         - KRT-B001
+  - id: OD-47
+    question: "When one approval request covers several calls of a sequential batch, do the decided calls run at once, or do they wait for the undecided calls between them?"
+    blocks: [KRT-B004]
+    options:
+      - name: Carry out the decided calls first
+        pros:
+          - "Matches master, and a decision never outlives the segment in which the host gave it."
+          - "A rejection or an edit is durable before the next gate, so a takeover cannot run a rejected call or lose an edit."
+        cons:
+          - "With calls A, B and C and one request for A and C, C runs before B, although the batch is sequential."
+      - name: Keep the assistant's order throughout
+        pros:
+          - "Follows section 8.6 of the framework specification literally."
+        cons:
+          - "A decision for C must survive a second pause at B. Held in memory it is lost on takeover, and the replacement runs a rejected call; it needs a durable record of the decision."
+    recommendation: Keep the assistant's order throughout
+    closure: ruling
+    ruler: "Owner of the framework specification, sections 8.6 and 8.7, after the EPIC-B merge"
+    status: proposed
+    asked:
+      date: 2026-12-27
+      in: EPIC-B
+    proposed_by: EPIC-B @ 5544d01
+    interim:
+      assumption: "Decided calls are carried out first, in the order of the request, as on master. The calls nobody decided then continue in the assistant's order. The recommendation is not applied, because it needs a durable record that KRT-B004 may not add."
+      applied_by:
+        - typescript/runtime/src/lib/tool-execution.ts
+        - KRT-B004
 closeout:
   tickets_completed: [KRT-B001, KRT-B002, KRT-B003, KRT-B004, KRT-B005, KRT-B006, KRT-B007, KRT-B008, KRT-B009]
   tickets_deferred: []
@@ -331,6 +359,8 @@ closeout:
     - stage: tech-spec
       item: "OD-46 (proposed, present behavior kept): a runtime that takes over an expired run starts a new wall-clock deadline, while ADR-0043 describes one deadline over the whole turn."
     - stage: tech-spec
+      item: "OD-47 (proposed, present behavior kept): one approval request for several calls of a sequential batch is carried out before the undecided calls between them, while section 8.6 asks for one call at a time in order."
+    - stage: tech-spec
       item: "AX003 does not say how an edited call, or a batch recovered by a replacement runtime, is charged. EPIC-B left both as they were: edits are not charged again, and a replacement runtime starts its own segment budget."
   follow_ups:
     - "OD-45 needs a ruling by the owner of BND-05; revisit runtime-core-finalization.ts, runtime-core-status.ts and runtime-core.head-reads.test.ts if every active body must be validated at finalization."
@@ -342,7 +372,9 @@ closeout:
     - "A repeated takeover followed by a retry without an admission key loses track of the partly stored input, so the manifest counts one message too few. Same on master."
     - "OD-46 needs a ruling by the owner of ADR-0043; CAP-054 is not claimed as settled until a takeover cannot renew the deadline without limit."
     - "The head check before a restoration and the restoration itself are two steps, so a successor that finishes between them can still be rolled back (runtime-core-head-state.ts). Same on master; closing it needs the atomic rewind of OD-24."
-    - "When storing the first result after an approval fails, the turn ends without closing its run and the branch refuses the next turn. Same on master. A failure on a later result now closes the turn as failed and keeps the earlier results."
+    - "When storing the first result after an approval fails, the run closes as failed, but the branch then refuses the next turn. Same on master (OD-24). A failure on a later result of a resumed approval keeps the earlier results and leaves the branch usable."
+    - "When a replacement runtime recovers a batch without an approval and storing a later result fails, a result it had just stored is lost. Same on master."
+    - "A call that another call's middleware puts into its approval request is not charged against the server rate limit. Same on master; AX003 does not cover grouped requests."
     - "Exceeding maxToolCalls with a batch that is already checkpointed as paused leaves its run active, and the next turn fails with kernel_runtime_branch_already_active. Same on master."
     - "An afterIteration hook that ends the turn after a successful approval resume tries to close a run that is already completed and reports kernel_runtime_run_not_active. Same on master."
     - "After steering within a turn, a takeover of a cancelled paused turn records an extra turn boundary at the steering message. Same on master."
