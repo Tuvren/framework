@@ -23,7 +23,7 @@ const exercise = async (args: string[], change = "") => {
   const executed: string[] = [];
   const identity = (config: NegativeControlPortConfig) =>
     `${config.profile}:${config.controlAdapter}`;
-  const { reports, publish } = await runControlSelection(
+  const { reports, checkInputs, publish } = await runControlSelection(
     selection,
     (config) => {
       executed.push(identity(config));
@@ -53,8 +53,13 @@ const exercise = async (args: string[], change = "") => {
         },
       });
     },
-    (configs) =>
-      Promise.resolve({
+    (configs) => {
+      const duringRun =
+        executed.length > 0 && configs[0].profile === "kernel.memory";
+      const runtime = change === "unresolved" ? undefined : "fixture";
+      const runtimeChanged =
+        change === "other-runtime" || (change === "runtime-drift" && duringRun);
+      return Promise.resolve({
         adapters: configs.map(({ controlAdapter }) => ({
           adapter: controlAdapter,
           adapterManifest: change === "adapter" ? change : controlAdapter,
@@ -64,7 +69,7 @@ const exercise = async (args: string[], change = "") => {
           adapter: controlAdapter,
           digest: change === "mutant" ? change : mutantAdapter,
         })),
-        runtime: change === "unresolved" ? undefined : "fixture",
+        runtime: runtimeChanged ? "other" : runtime,
         rustSources: change === "rust" ? change : undefined,
         verifierDigests: {
           catalogs: "",
@@ -73,11 +78,19 @@ const exercise = async (args: string[], change = "") => {
           packet: "",
           plans: "",
           profiles: "",
-          harness: change === "source" ? change : "",
+          harness:
+            change === "source" || (change === "source-drift" && duringRun)
+              ? change
+              : "",
           verifierAuthority: change === "authority" ? change : "",
         },
-      })
+      });
+    }
   );
+  const gateFailures: string[] = [];
+  for (const group of selection.groups) {
+    await checkInputs(group, gateFailures);
+  }
   const selected = selection.configs.map(identity);
   deepStrictEqual(
     reports.map((report) => `${report.profile}:${report.control.adapter}`),
@@ -87,11 +100,27 @@ const exercise = async (args: string[], change = "") => {
     equal(report.control.postBaseline?.status, "pass");
     report.control.postBaseline.status = "fail";
   }
-  await publish();
-  await appendFile(trace, `${JSON.stringify({ selected, executed })}\n`);
+  if (gateFailures.length === 0) {
+    await publish();
+  }
+  const result = { selected, executed };
+  if (change.endsWith("-drift")) {
+    await appendFile(trace, `${JSON.stringify({ ...result, gateFailures })}\n`);
+  } else {
+    deepStrictEqual(gateFailures, []);
+    await appendFile(trace, `${JSON.stringify(result)}\n`);
+  }
 };
 
-if (command[0] === "matrix") {
+if (command[0] === "runtime-drift") {
+  const args = controlReportCommand("bundle", "unused");
+  await exercise(args, "runtime-drift");
+  await exercise(args);
+  await exercise(args);
+  await exercise(args, "other-runtime");
+} else if (command[0] === "source-drift") {
+  await exercise(controlReportCommand("bundle", "unused"), "source-drift");
+} else if (command[0] === "matrix") {
   const args = [
     "controls",
     "--profile",

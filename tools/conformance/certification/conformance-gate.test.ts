@@ -39,6 +39,7 @@ const conformance = path.resolve(
 );
 
 interface Trace {
+  gateFailures?: string[];
   selected: string[];
   executed: string[];
 }
@@ -153,18 +154,18 @@ esac
   });
 }
 
-test("control reuse invalidates changed inputs and isolates destructive examples", async () => {
+const runControlTrace = async (scenario: string) => {
   const directory = await mkdtemp(path.join(tmpdir(), "control-matrix-"));
   try {
     const file = path.join(directory, "trace");
     const results = await runVerificationPhases(
       [
         {
-          id: "matrix",
+          id: scenario,
           steps: [
             {
               id: "inputs",
-              command: [process.execPath, fixture, file, "matrix"],
+              command: [process.execPath, fixture, file, scenario],
               shareControlReports: true,
             },
           ],
@@ -173,14 +174,70 @@ test("control reuse invalidates changed inputs and isolates destructive examples
       { compact: true, logDirectory: directory }
     );
     expect(results[0].code).toBe(0);
-    const traces = await readTrace(file);
-    expect(traces.map(({ executed }) => executed.length)).toEqual([
-      4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0, 4, 4, 0,
-    ]);
+    return await readTrace(file);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+};
+
+test("control reuse invalidates changed inputs and isolates destructive examples", async () => {
+  const traces = await runControlTrace("matrix");
+  expect(traces.map(({ executed }) => executed.length)).toEqual([
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0, 4, 4, 0,
+  ]);
 });
+
+test("runtime drift passes the gate but withholds only the affected control group", async () => {
+  const traces = await runControlTrace("runtime-drift");
+  const { selected } = traces[0];
+  const memory = selected.filter((name) => name.startsWith("kernel.memory:"));
+  expect(memory).toHaveLength(4);
+  expect(traces.map(({ executed }) => executed)).toEqual([
+    selected,
+    memory,
+    [],
+    selected,
+  ]);
+  expect(traces[0].gateFailures).toEqual([]);
+});
+
+test("verifier input drift during execution still fails the control gate", async () => {
+  const [trace] = await runControlTrace("source-drift");
+  expect(trace.gateFailures).toEqual([
+    "kernel.memory: verifier or implementation inputs changed during the control run",
+  ]);
+});
+
+const runtimeInjection = [
+  "NODE_OPTIONS",
+  "BUN_OPTIONS",
+  "NODE_PATH",
+  "LD_PRELOAD",
+  "LD_AUDIT",
+  "DYLD_INSERT_LIBRARIES",
+];
+
+const isolateRuntime = (directory: string) => {
+  const original = { ...process.env };
+  for (const name of runtimeInjection) {
+    delete process.env[name];
+  }
+  process.env.PATH = directory;
+  return () => {
+    for (const name of [
+      ...runtimeInjection,
+      "PATH",
+      "VERIFY_LOG_DIR",
+      "CBOR_NATIVE_ACCELERATION_DISABLED",
+    ]) {
+      if (original[name] === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = original[name];
+      }
+    }
+  };
+};
 
 test("the runtime snapshot follows the adapter shebang, psql and child configuration", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "control-runtime-"));
@@ -188,9 +245,8 @@ test("the runtime snapshot follows the adapter shebang, psql and child configura
   const node = path.join(directory, "node");
   const psql = path.join(directory, "psql");
   const snapshot = () => digestControlRuntime(new Set([adapter, "psql"]));
-  const original = { ...process.env };
+  const restore = isolateRuntime(directory);
   try {
-    process.env.PATH = directory;
     await writeFile(adapter, "#!/usr/bin/env node\n", { mode: 0o755 });
     await writeFile(psql, "database client", { mode: 0o755 });
     expect(await snapshot()).toBeUndefined();
@@ -212,17 +268,7 @@ test("the runtime snapshot follows the adapter shebang, psql and child configura
     await writeFile(adapter, "#!/bin/sh\n");
     expect(await snapshot()).toBeUndefined();
   } finally {
-    for (const name of [
-      "PATH",
-      "VERIFY_LOG_DIR",
-      "CBOR_NATIVE_ACCELERATION_DISABLED",
-    ]) {
-      if (original[name] === undefined) {
-        delete process.env[name];
-      } else {
-        process.env[name] = original[name];
-      }
-    }
+    restore();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -231,10 +277,9 @@ test("the runtime snapshot tracks every PATH entry, even an unknown name", async
   const directory = await mkdtemp(path.join(tmpdir(), "control-path-"));
   const bin = path.join(directory, "bin");
   const file = path.join(bin, "unknown");
-  const original = process.env.PATH;
+  const restore = isolateRuntime(bin);
   const snapshot = () => digestControlRuntime(new Set());
   try {
-    process.env.PATH = bin;
     const absent = await snapshot();
     await mkdir(bin);
     const empty = await snapshot();
@@ -253,19 +298,12 @@ test("the runtime snapshot tracks every PATH entry, even an unknown name", async
       new Set([absent, empty, added, replaced, disabled, undefined]).size
     ).toBe(6);
   } finally {
-    process.env.PATH = original;
+    restore();
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test.each([
-  "NODE_OPTIONS",
-  "BUN_OPTIONS",
-  "NODE_PATH",
-  "LD_PRELOAD",
-  "LD_AUDIT",
-  "DYLD_INSERT_LIBRARIES",
-])(
+test.each(runtimeInjection)(
   "%s prevents lookup and publication even when unchanged",
   async (variable) => {
     const original = process.env[variable];
