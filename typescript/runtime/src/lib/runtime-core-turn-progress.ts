@@ -25,6 +25,7 @@ import { isDeadlineAbort } from "./runtime-core-bounds.js";
 import type { LoopState } from "./runtime-core-loop.js";
 import { failActiveRunIfNeeded } from "./runtime-core-status.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
+import { ToolBatchStagingError } from "./tool-execution-errors.js";
 
 /**
  * Host seam for advancing durable turn progress at iteration boundaries.
@@ -85,11 +86,21 @@ export interface RuntimeCoreTurnProgressHost {
   ) => Promise<HashString>;
 }
 
+const shouldCheckpointFailure = (
+  resolution: RuntimeResolution,
+  loopState: LoopState,
+  treeHash?: HashString
+): boolean =>
+  treeHash !== undefined &&
+  (isDeadlineAbort(loopState.deadline) ||
+    (resolution.type === "fail" &&
+      resolution.error instanceof ToolBatchStagingError));
+
 /**
  * Complete an iteration's tracked kernel run according to its resolution.
  *
  * Hard failures close as `failed` with an `iteration_failed` event. On
- * deadline expiry the ordered tree checkpoints already admitted results
+ * expiry or a later staging failure the tree checkpoints admitted results
  * before the failed close. Non-hard resolutions likewise first
  * complete the `iterate` step (committing `treeHash` when provided and
  * syncing the run lease), then complete the run as `paused` (with a
@@ -116,10 +127,9 @@ export const completeIterationRun = async (
 
   const hardFailure =
     resolution.type === "fail" && resolution.fatality === "hard";
-  if (
-    !hardFailure ||
-    (treeHash !== undefined && isDeadlineAbort(loopState.deadline))
-  ) {
+  const checkpoint =
+    !hardFailure || shouldCheckpointFailure(resolution, loopState, treeHash);
+  if (checkpoint) {
     const stepEventHash = await host.storeEventRecord({
       iteration: iterationCount,
       turnId: handle.turnId,
@@ -151,7 +161,7 @@ export const completeIterationRun = async (
       turnNodeHash = completion.turnNodeHash ?? turnNodeHash;
     } catch (error: unknown) {
       if (
-        !loopState.deadline?.resolution ||
+        !(checkpoint || loopState.deadline?.resolution) ||
         handle.getActiveRunId() !== runId
       ) {
         throw error;

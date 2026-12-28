@@ -34,6 +34,7 @@ import {
   extractToolMessages,
   fromSynchronousVariadicAwaited,
   textSignal,
+  toKrakenMessages,
 } from "./runtime-core-test-helpers.ts";
 
 const createRunnerRegistry = (runners: RuntimeRunner[] = []) =>
@@ -192,7 +193,14 @@ test("recovery dispatches missing calls before any context-engineering run", asy
   expect(contextEngineeringRuns).toBe(0);
 });
 
-const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
+const lookup = (callId: string) => ({ callId, input: {}, name: "lookup" });
+
+const createBatchTakeover = async (
+  gate?: string,
+  shortCircuit = false,
+  mode: "sequential" | "parallel" = "sequential",
+  ids: [string, ...string[]] = ["a", "b"]
+) => {
   let clock = 1000;
   const now = () => clock;
   const kernel = createRuntimeKernel({
@@ -203,8 +211,8 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
   const checks: string[] = [];
   const inputs: (readonly TuvrenMessage[])[] = [];
   const assistant = assistantToolCalls([
-    { callId: "a", input: {}, name: "lookup" },
-    { callId: "b", input: {}, name: "lookup" },
+    lookup(ids[0]),
+    ...ids.slice(1).map(lookup),
   ]);
   const runner: RuntimeRunner = {
     id: "batch",
@@ -214,7 +222,7 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
         ? {
             messages: [assistant],
             resolution: { type: "continue_iteration" },
-            toolExecutionMode: "sequential",
+            toolExecutionMode: mode,
           }
         : {
             messages: [assistantText("done")],
@@ -248,34 +256,35 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
   const { branchId, threadId } = await runtime.createThread({});
   let cleanups = 0;
   const preparations: string[] = [];
+  const config: AgentConfig = {
+    name: "primary",
+    tools: [tool],
+    contextPolicy: {
+      evaluate() {
+        preparations.push("contextPolicy");
+        return { action: "none" };
+      },
+    },
+    extensions: [
+      {
+        name: "cleanup",
+        beforeIteration({ messages }) {
+          preparations.push("beforeIteration");
+          return shortCircuit &&
+            messages.some(({ role }) => role === "assistant")
+            ? { verdict: "endTurn", reason: "budget exhausted" }
+            : undefined;
+        },
+        afterTurn(): undefined {
+          cleanups += 1;
+        },
+      },
+    ],
+  };
   const request = {
     branchId,
     threadId,
-    config: {
-      name: "primary",
-      tools: [tool],
-      contextPolicy: {
-        evaluate() {
-          preparations.push("contextPolicy");
-          return { action: "none" };
-        },
-      },
-      extensions: [
-        {
-          name: "cleanup",
-          beforeIteration({ messages }) {
-            preparations.push("beforeIteration");
-            return shortCircuit &&
-              messages.some(({ role }) => role === "assistant")
-              ? { verdict: "endTurn", reason: "budget exhausted" }
-              : undefined;
-          },
-          afterTurn(): undefined {
-            cleanups += 1;
-          },
-        },
-      ],
-    } satisfies AgentConfig,
+    config,
     signal: textSignal("batch"),
   };
   const blocked: PromiseWithResolvers<void> = Promise.withResolvers();
@@ -360,6 +369,7 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
   };
   return {
     checks,
+    config,
     dispatches,
     history,
     inputs,
@@ -369,6 +379,23 @@ const createBatchTakeover = async (gate?: string, shortCircuit = false) => {
     readHeads,
     takeover,
     start: () => runtime.executeTurn(request),
+    async replace(draining: Promise<unknown>) {
+      try {
+        expect(await Promise.race([blocked.promise, draining])).toBeUndefined();
+        clock += 60_000;
+        const replacement = runtimeFor("replacement");
+        const current = replacement.executeTurn(request);
+        const events = await collectEvents(current.events());
+        return {
+          current,
+          events,
+          followUp: () => replacement.executeTurn(request),
+        };
+      } finally {
+        release.resolve();
+        await draining;
+      }
+    },
     rewind: () => {
       clock -= 1;
     },
@@ -539,6 +566,241 @@ const interruptAfter = (
     return await interrupt();
   };
 };
+
+const continuationPaths = [
+  ["sequential", "ordinary"],
+  ["sequential", "recovered"],
+  ["parallel", "ordinary"],
+  ["parallel", "recovered"],
+] as const;
+
+const pausedBatch = async (
+  batch: Awaited<ReturnType<typeof createBatchTakeover>>,
+  path: "ordinary" | "recovered"
+) => {
+  const current = batch.start();
+  const events = await collectEvents(current.events());
+  expect(events.at(-1)).toMatchObject({ type: "turn.end", status: "paused" });
+  if (path === "ordinary") {
+    return { current, events, followUp: batch.start };
+  }
+  interruptAfter(batch, "runtime_status_running");
+  const stale = current.resolveApproval({
+    decisions: (current.status().approval?.toolCalls ?? []).map(
+      ({ callId }) => ({
+        callId,
+        type: "approve",
+      })
+    ),
+  });
+  const replacement = await batch.replace(collectEvents(stale.events()));
+  expect(replacement.events.at(-1)).toMatchObject({
+    type: "turn.end",
+    turnId: events.find((e) => e.type === "turn.start")?.turnId,
+    status: "paused",
+  });
+  return { ...replacement, events: [...events, ...replacement.events] };
+};
+
+test.each([
+  ...continuationPaths.map(
+    ([mode, path]) => [mode, path, "automatic"] as const
+  ),
+  ["sequential", "ordinary", "gated"],
+  ["sequential", "recovered", "gated"],
+] as const)(
+  "%s %s: grouped decisions follow assistant order through a summary rewrite (%s B)",
+  async (mode, path, middle) => {
+    const ids: [string, ...string[]] = ["a", "b", "c"];
+    const batch = await createBatchTakeover(
+      middle === "gated" ? "b" : undefined,
+      false,
+      mode,
+      ids
+    );
+    const summaries: string[][] = [];
+    const policyResults: number[] = [];
+    const decisions: string[] = [];
+    batch.config.contextPolicy = {
+      evaluate(manifest) {
+        if (manifest.toolCalls.total === 0 || policyResults.length > 0) {
+          return { action: "none" };
+        }
+        policyResults.push(manifest.toolResults.total);
+        return {
+          action: "summarize",
+          execute({ helpers, messageHashes, messages }) {
+            summaries.push([...batch.dispatches]);
+            return messageHashes.map((hash, i) =>
+              messages[i]?.role === "assistant"
+                ? helpers.storeMessage(assistantText("summary"))
+                : hash
+            );
+          },
+        };
+      },
+    };
+    batch.config.extensions = [
+      {
+        name: "review",
+        async aroundTool({ approvalDecision, callId }, next) {
+          if (approvalDecision) {
+            decisions.push(callId);
+          }
+          if (approvalDecision || callId === "b") {
+            return await next();
+          }
+          const pending = mode === "sequential" ? ["a", "c"] : [callId];
+          return {
+            verdict: "pause",
+            approval: {
+              completedResults: [],
+              toolCalls: pending.map((id) => ({
+                callId: id,
+                name: "lookup",
+                input: {},
+                decisions: ["approve"],
+                message: "Review",
+              })),
+            },
+          };
+        },
+      },
+    ];
+    const { current, events, followUp } = await pausedBatch(batch, path);
+    expect(
+      current.status().approval?.toolCalls.map(({ callId }) => callId)
+    ).toEqual(["a", "c"]);
+    const resumed = current.resolveApproval({
+      decisions: [
+        { callId: "a", type: "approve" },
+        { callId: "c", type: "approve" },
+      ],
+    });
+    events.push(...(await collectEvents(resumed.events())));
+    if (middle === "gated") {
+      expect(events.at(-1)).toMatchObject({
+        type: "turn.end",
+        status: "paused",
+      });
+      expect(batch.dispatches).toEqual(["a"]);
+      expect(resultsOf(await batch.history())).toEqual([["a", false]]);
+      const last = resumed.resolveApproval({
+        decisions: [{ callId: "b", type: "approve" }],
+      });
+      events.push(...(await collectEvents(last.events())));
+    }
+    const order = mode === "sequential" ? ids : ["b", "a", "c"];
+    expect(decisions).toEqual(middle === "gated" ? ids : ["a", "c"]);
+    expect(batch.dispatches).toEqual(order);
+    expect(
+      events.filter((e) => e.type === "tool.start").map((e) => e.callId)
+    ).toEqual(order);
+    expect(
+      events.filter((e) => e.type === "tool.result").map((e) => e.callId)
+    ).toEqual(order);
+    expect(events.at(-1)).toMatchObject({
+      type: "turn.end",
+      status: "completed",
+    });
+    expect(policyResults).toEqual([ids.length]);
+    expect(summaries).toEqual([order]);
+    const history = await batch.history();
+    expect(history[1]).toEqual(assistantText("summary"));
+    expect(resultsOf(history)).toEqual(ids.map((id) => [id, false]));
+    expect(batch.inputs[1]).toEqual(toKrakenMessages(history.slice(0, -1)));
+    expect(await followUp().awaitResult()).toMatchObject({
+      status: "completed",
+    });
+    expect(batch.dispatches).toEqual(order);
+  }
+);
+
+test.each(continuationPaths)(
+  "%s %s: a later staging failure keeps the admitted result and closes failed",
+  async (mode, path) => {
+    const batch = await createBatchTakeover("a", false, mode);
+    if (mode === "parallel") {
+      for (const tool of batch.config.tools ?? []) {
+        tool.approval = true;
+      }
+    }
+    const { current, events, followUp } = await pausedBatch(batch, path);
+    const { staging } = batch.kernel;
+    const { stage } = staging;
+    staging.stage = async (...args) => {
+      if (args[2].endsWith("_b")) {
+        staging.stage = stage;
+        throw new Error("cannot persist b");
+      }
+      return await stage(...args);
+    };
+    const failed = current.resolveApproval({
+      decisions: (current.status().approval?.toolCalls ?? []).map(
+        ({ callId }) => ({ callId, type: "approve" })
+      ),
+    });
+    events.push(...(await collectEvents(failed.events())));
+    expect(await failed.awaitResult()).toMatchObject({
+      status: "failed",
+      error: {
+        message: "failed to persist a tool result and its extension state",
+      },
+    });
+    expect(batch.dispatches).toEqual(["a", "b"]);
+    expect(
+      events.filter((e) => e.type === "tool.start").map((e) => e.callId)
+    ).toEqual(["a", "b"]);
+    expect(
+      events.filter((e) => e.type === "tool.result").map((e) => e.callId)
+    ).toEqual(["a"]);
+    expect(resultsOf(await batch.history())).toEqual([["a", false]]);
+    expect(events.slice(-2)).toMatchObject([
+      { type: "error", fatal: true },
+      { type: "turn.end", status: "failed" },
+    ]);
+    expect(batch.inputs).toHaveLength(1);
+    expect(await followUp().awaitResult()).toMatchObject({
+      status: "completed",
+    });
+    expect(resultsOf(batch.inputs[1])).toEqual([["a", false]]);
+    expect(batch.dispatches).toEqual(["a", "b"]);
+  }
+);
+
+test.each(["sequential", "parallel"] as const)(
+  "%s: an open batch with a missing assistant anchor fails before dispatch",
+  async (mode) => {
+    const batch = await createBatchTakeover("a", false, mode);
+    const { current, followUp } = await pausedBatch(batch, "ordinary");
+    const { tree } = batch.kernel;
+    const { resolve } = tree;
+    tree.resolve = async (...args) => {
+      const value = await resolve(...args);
+      return args[1] === "messages" && Array.isArray(value)
+        ? value.slice(0, 1)
+        : value;
+    };
+    const failed = current.resolveApproval({
+      decisions: [{ callId: "a", type: "approve" }],
+    });
+    const events = await collectEvents(failed.events());
+    tree.resolve = resolve;
+    expect(events.at(-1)).toMatchObject({ type: "turn.end", status: "failed" });
+    expect(await failed.awaitResult()).toMatchObject({
+      status: "failed",
+      error: { code: "runtime_recovery_interrupted_iteration_unreadable" },
+    });
+    expect(batch.dispatches).toEqual(mode === "parallel" ? ["b"] : []);
+    expect(events.some((e) => e.type === "tool.start")).toBe(false);
+    expect(resultsOf(await batch.history())).toEqual(
+      mode === "parallel" ? [["b", false]] : []
+    );
+    expect(await followUp().awaitResult()).toMatchObject({
+      status: "completed",
+    });
+  }
+);
 
 const rejection = (error: unknown) => error;
 

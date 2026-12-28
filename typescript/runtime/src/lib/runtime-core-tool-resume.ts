@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { TuvrenRuntimeError } from "@tuvren/core";
+import { TuvrenRecoveryError, TuvrenRuntimeError } from "@tuvren/core";
 import type { HashString } from "@tuvren/core";
 import type {
   ContextManifest,
@@ -61,6 +61,7 @@ import {
 } from "./tool-execution-staging.js";
 import { resumeToolBatch } from "./tool-execution.js";
 import type {
+  StagedToolResult,
   ToolBatchEnvironment,
   ToolBatchOutcome,
 } from "./tool-execution.js";
@@ -207,6 +208,11 @@ const remapTurnBoundaries = (
   return targetOffsets;
 };
 
+interface AdmittedResult extends StagedToolResult {
+  orderIndex: number;
+  updates: ExtensionStateUpdate[];
+}
+
 /**
  * Assembles the tool-batch environment for the resume path. Mirrors the
  * iteration-time environment but stages each result as a tool-role message
@@ -220,7 +226,8 @@ const createToolBatchEnvironment = (
   loopState: LoopState,
   manifest: ContextManifest,
   pauseContext: PauseContext,
-  runId: string
+  runId: string,
+  admitted?: AdmittedResult[]
 ): ToolBatchEnvironment => {
   // BB005: include capability policy engine and context so the resume-path
   // invocation check in resolveResumeDecision can re-evaluate policy when
@@ -285,7 +292,7 @@ const createToolBatchEnvironment = (
             `around_tool_state_${orderIndex.toString()}`
           );
         }
-        return await host.stageMessage(
+        const hash = await host.stageMessage(
           runId,
           {
             parts: [result],
@@ -293,6 +300,8 @@ const createToolBatchEnvironment = (
           },
           formatToolResultTaskId(orderIndex, result.callId)
         );
+        admitted?.push({ hash, result, orderIndex, updates });
+        return hash;
       })();
       resultStagingQueue = stage;
       try {
@@ -307,48 +316,67 @@ const createToolBatchEnvironment = (
   };
 };
 
-const unvisitedSequentialCalls = (
+const readPausedBatch = (
   head: HeadState,
-  { approval, pausedIteration }: PauseContext
-): ToolCallPart[] => {
+  { pausedIteration }: PauseContext
+) => {
   const batch = head.turnLineage?.interruptedToolBatch;
-  if (
-    pausedIteration.toolExecutionMode !== "sequential" ||
-    batch?.executable !== true ||
-    batch.assistantMessageHash === undefined
-  ) {
-    return [];
-  }
+  const hash = batch?.assistantMessageHash;
   const assistant =
-    head.messages[head.messageHashes.lastIndexOf(batch.assistantMessageHash)];
-  if (assistant?.role !== "assistant") {
-    return [];
+    hash === undefined
+      ? undefined
+      : head.messages[head.messageHashes.lastIndexOf(hash)];
+  if (batch?.executable !== true || assistant?.role !== "assistant") {
+    throw new TuvrenRecoveryError("missing assistant for an open tool batch", {
+      code: "runtime_recovery_interrupted_iteration_unreadable",
+    });
   }
-  const pending = new Set(approval.toolCalls.map((call) => call.callId));
+  if (pausedIteration.toolExecutionMode !== "sequential") {
+    return { batch, remaining: undefined };
+  }
   const completed = new Set(
     pausedIteration.toolResults.map((result) => result.callId)
   );
-  const calls = assistant.parts.filter((part) => part.type === "tool_call");
-  const gate = calls.findIndex((call) => pending.has(call.callId));
-  return gate === -1
-    ? []
-    : calls
-        .slice(gate + 1)
-        .filter(
-          (call) => !(pending.has(call.callId) || completed.has(call.callId))
-        );
+  const remaining = assistant.parts.filter(
+    (part): part is ToolCallPart =>
+      part.type === "tool_call" && !completed.has(part.callId)
+  );
+  return { batch, remaining };
 };
 
-const resumedCheckpointResults = (
-  batch: InterruptedToolBatchDescriptor | undefined,
-  toolBatch: ToolBatchOutcome
-) => (batch?.assistantMessageHash === undefined ? toolBatch.resultHashes : []);
+interface ResumedBatch extends ToolBatchOutcome {
+  stagingFailure?: ToolBatchStagingError;
+}
+
+const admittedBeforeFailure = (
+  error: unknown,
+  admitted: AdmittedResult[],
+  signal: AbortSignal
+): ResumedBatch | undefined => {
+  if (
+    !(error instanceof ToolBatchStagingError) ||
+    admitted.length === 0 ||
+    signal.aborted
+  ) {
+    return undefined;
+  }
+  admitted.sort((left, right) => left.orderIndex - right.orderIndex);
+  return {
+    stagingFailure: error,
+    resultHashes: admitted.map(({ hash }) => hash),
+    results: admitted.map(({ result }) => result),
+    updates: admitted.flatMap(({ updates }) => updates),
+  };
+};
 
 const resumedBatchResolution = (
-  approval: ToolBatchOutcome["approval"],
+  { approval, stagingFailure }: ResumedBatch,
   mode: PauseContext["pausedIteration"]["toolExecutionMode"],
   results: ToolBatchOutcome["results"]
 ): RuntimeResolution => {
+  if (stagingFailure !== undefined) {
+    return { type: "fail", fatality: "hard", error: stagingFailure };
+  }
   if (approval === undefined) {
     return { type: "continue_iteration" };
   }
@@ -378,8 +406,8 @@ const resumedBatchResolution = (
  * iteration's results; a pause resolution without a committed checkpoint is
  * a hard `missing_pause_checkpoint` error. Terminal non-continue resolutions
  * resolve the checkpointed paused run, surfacing soft failures as non-fatal
- * projected errors. A batch resume that throws fails the tracked run without
- * advancing the branch and returns a hard-fail outcome.
+ * projected errors. A later staging failure checkpoints already admitted
+ * results before closing the run as failed.
  */
 export const resumePausedToolExecution = async (
   host: RuntimeCoreToolResumeHost,
@@ -392,6 +420,11 @@ export const resumePausedToolExecution = async (
 
   loopState.enteredIterationLoop = true;
   const headState = await host.loadHeadState(handle.request.branchId);
+  const { batch: interruptedToolBatch, remaining } = readPausedBatch(
+    headState,
+    resumeContext.pauseContext
+  );
+  const pendingDecisions = new Map(pausedIteration.pendingDecisions);
   const runId = host.createId();
 
   await host.createTrackedRun(
@@ -410,17 +443,15 @@ export const resumePausedToolExecution = async (
     ]
   );
   await host.beginIterationStep(runId, "iterate");
-  const interruptedToolBatch = headState.turnLineage?.interruptedToolBatch;
-  if (interruptedToolBatch !== undefined) {
-    await host.stageTurnLineage(
-      runId,
-      handle.turnId,
-      "interrupted_tool_batch_resume",
-      interruptedToolBatch
-    );
-  }
+  await host.stageTurnLineage(
+    runId,
+    handle.turnId,
+    "interrupted_tool_batch_resume",
+    interruptedToolBatch
+  );
 
-  let toolBatch: ToolBatchOutcome;
+  let toolBatch: ResumedBatch | undefined;
+  const admitted: AdmittedResult[] = [];
 
   try {
     toolBatch = await resumeToolBatch(
@@ -432,24 +463,29 @@ export const resumePausedToolExecution = async (
         loopState,
         headState.manifest,
         resumeContext.pauseContext,
-        runId
+        runId,
+        admitted
       ),
       pausedIteration.toolExecutionMode,
-      unvisitedSequentialCalls(headState, resumeContext.pauseContext)
+      remaining,
+      pendingDecisions
     );
   } catch (error: unknown) {
-    await host.failTrackedRunWithoutBranchAdvance(
-      handle,
-      runId,
-      headState.branchHeadHash
-    );
-    return {
-      resolution: {
-        error: normalizeError(error),
-        fatality: "hard",
-        type: "fail",
-      },
-    };
+    toolBatch = admittedBeforeFailure(error, admitted, handle.abortSignal);
+    if (toolBatch === undefined) {
+      await host.failTrackedRunWithoutBranchAdvance(
+        handle,
+        runId,
+        headState.branchHeadHash
+      );
+      return {
+        resolution: {
+          error: normalizeError(error),
+          fatality: "hard",
+          type: "fail",
+        },
+      };
+    }
   }
   const resumedMessages = toolBatch.results.map((result) => ({
     parts: [result],
@@ -457,7 +493,7 @@ export const resumePausedToolExecution = async (
   })) satisfies TuvrenMessage[];
   const finalizedProjection = finalizeToolBatchProjection(
     headState,
-    interruptedToolBatch?.assistantMessageHash,
+    interruptedToolBatch.assistantMessageHash,
     toolBatch.resultHashes,
     resumedMessages,
     [...pausedIteration.toolResults, ...toolBatch.results]
@@ -485,7 +521,7 @@ export const resumePausedToolExecution = async (
   let resolution =
     loopState.deadline?.resolution ??
     resumedBatchResolution(
-      toolBatch.approval,
+      toolBatch,
       pausedIteration.toolExecutionMode,
       finalizedProjection.toolResults
     );
@@ -511,7 +547,7 @@ export const resumePausedToolExecution = async (
     schemaId,
     headState.turnNode.turnTreeHash,
     finalizedHeadState.messageHashes,
-    resumedCheckpointResults(interruptedToolBatch, toolBatch),
+    [],
     manifestHash,
     runtimeStatusHash,
     turnLineageHash
@@ -580,6 +616,7 @@ export const resumePausedToolExecution = async (
         pauseReason: resolution.reason,
         pausedIteration: {
           iterationCount: pausedIteration.iterationCount,
+          pendingDecisions,
           response: pausedIteration.response,
           toolExecutionMode: pausedIteration.toolExecutionMode,
           toolResults: finalizedProjection.toolResults,
@@ -592,7 +629,11 @@ export const resumePausedToolExecution = async (
   }
 
   if (resolution.type !== "continue_iteration") {
-    if (!checkpointedPause && loopState.deadline?.resolution !== undefined) {
+    if (
+      !checkpointedPause &&
+      (toolBatch.stagingFailure !== undefined ||
+        loopState.deadline?.resolution !== undefined)
+    ) {
       return { resolution };
     }
     await host.resolveCheckpointedPausedRun(runId, handle.turnId, resolution);

@@ -136,10 +136,6 @@ export interface RuntimeCoreFacadeHosts {
  */
 interface RuntimeCoreFacadeHostDependencies {
   activeRunLeaseControllers: WeakMap<RuntimeExecutionHandle, ActiveRunLease>;
-  advanceTurnAndBranchHead: (
-    handle: RuntimeExecutionHandle,
-    turnNodeHash: HashString
-  ) => Promise<void>;
   applyTerminalAgentTransitionIfNeeded: (
     handle: RuntimeExecutionHandle,
     schemaId: string,

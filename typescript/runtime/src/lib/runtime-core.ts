@@ -109,7 +109,6 @@ import {
 import { createCancelledResolution } from "./runtime-core-recovery.js";
 import { hasRunLivenessKernel } from "./runtime-core-response.js";
 import {
-  advanceRuntimeCoreTurnAndBranchHead,
   checkpointRuntimeCoreResumeRunningStatus,
   completeRuntimeCoreTrackedRun,
   createRuntimeCoreTrackedRun,
@@ -206,13 +205,6 @@ class RuntimeCore implements TuvrenRuntime {
 
     this.hosts = createRuntimeCoreFacadeHosts({
       activeRunLeaseControllers: this.activeRunLeaseControllers,
-      advanceTurnAndBranchHead: async (handle, turnNodeHash) => {
-        await advanceRuntimeCoreTurnAndBranchHead(
-          this.options.kernel,
-          handle,
-          turnNodeHash
-        );
-      },
       applyTerminalAgentTransitionIfNeeded: async (...args) =>
         await applyRuntimeCoreTerminalAgentTransitionIfNeeded(
           {

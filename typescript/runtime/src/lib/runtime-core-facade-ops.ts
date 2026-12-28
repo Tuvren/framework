@@ -46,7 +46,6 @@ import type { HeadState, LoopState } from "./runtime-core-loop.js";
 import type { DurableRuntimeStatus } from "./runtime-core-recovery.js";
 import { assertFrameworkSchemaCompatibility } from "./runtime-core-response.js";
 import { createFrozenSnapshot } from "./runtime-core-shared.js";
-import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { ExecutionSessionRequest } from "./runtime-execution-types.js";
 
 /**
@@ -206,20 +205,6 @@ export const resolveParentTurnIdFacade = async (
     branchId,
     explicitParentTurnId
   );
-
-/**
- * Advances durable head state to a new turn-node hash: first the turn head
- * (`kernel.turn.updateHead`), then the branch head (`kernel.branch.setHead`),
- * in that order.
- */
-export const advanceTurnAndBranchHeadFacade = async (
-  kernel: RuntimeKernel,
-  handle: RuntimeExecutionHandle,
-  turnNodeHash: HashString
-): Promise<void> => {
-  await kernel.turn.updateHead(handle.turnId, turnNodeHash);
-  await kernel.branch.setHead(handle.request.branchId, turnNodeHash);
-};
 
 /**
  * Materializes a {@link RuntimeRunner} instance from the runner registry.

@@ -31,7 +31,7 @@ import type {
 } from "@tuvren/core/tools";
 
 import type { ExtensionStateUpdate } from "./extension-runtime.js";
-import type { ToolExecutionMode } from "./tool-execution.js";
+import type { PendingDecision, ToolExecutionMode } from "./tool-execution.js";
 
 /**
  * Input for starting one turn-execution session: the thread/branch
@@ -60,6 +60,7 @@ export interface ExecutionSessionRequest {
  */
 export interface PausedIterationState {
   iterationCount: number;
+  pendingDecisions?: Map<string, PendingDecision>;
   response: TuvrenModelResponse;
   toolExecutionMode: ToolExecutionMode;
   toolResults: ToolResultPart[];

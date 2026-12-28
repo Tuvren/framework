@@ -602,8 +602,8 @@ describe("framework-runtime-core", () => {
     const dispatchedCallIds: string[] = [];
     const dispatchedIdempotencyKeys: string[] = [];
     let runnerCalls = 0;
-    let recoveredToolCallTotal: number | undefined;
-    let recoveredToolResultTotal: number | undefined;
+    const preparations: number[][] = [];
+    const policyInputs: number[][] = [];
     const runner = {
       execute() {
         runnerCalls += 1;
@@ -633,10 +633,23 @@ describe("framework-runtime-core", () => {
     const handle = runtime.executeTurn({
       branchId: thread.branchId,
       config: {
+        extensions: [
+          {
+            name: "observe-recovery",
+            beforeIteration({ manifest }) {
+              preparations.push([
+                manifest.toolCalls.total,
+                manifest.toolResults.total,
+              ]);
+            },
+          },
+        ],
         contextPolicy: {
           evaluate(manifest) {
-            recoveredToolCallTotal ??= manifest.toolCalls.total;
-            recoveredToolResultTotal ??= manifest.toolResults.total;
+            policyInputs.push([
+              manifest.toolCalls.total,
+              manifest.toolResults.total,
+            ]);
             return { action: "none" };
           },
         },
@@ -709,8 +722,11 @@ describe("framework-runtime-core", () => {
         role: "user",
       },
     ]);
-    expect(recoveredToolCallTotal).toBe(3);
-    expect(recoveredToolResultTotal).toBe(2);
+    expect(preparations).toEqual([
+      [3, 2],
+      [3, 3],
+    ]);
+    expect(policyInputs).toEqual([[3, 3]]);
     expect(
       originalAssistant.parts
         .filter((part) => part.type === "tool_call")

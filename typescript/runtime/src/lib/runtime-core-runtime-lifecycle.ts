@@ -19,17 +19,13 @@ import type {
   ContextManifest,
   RuntimeResolution,
 } from "@tuvren/core/execution";
-import type {
-  RunCompletionStatus,
-  RuntimeKernel,
-} from "@tuvren/kernel-protocol";
+import type { RunCompletionStatus } from "@tuvren/kernel-protocol";
 
 import {
   completeRecoveredTerminalExecution as completeRuntimeRecoveredTerminalExecution,
   recoverExpiredExecutionBranchIfNeeded as recoverRuntimeExpiredExecutionBranchIfNeeded,
 } from "./runtime-core-expired-recovery.js";
 import type { RuntimeCoreExpiredRecoveryHost } from "./runtime-core-expired-recovery.js";
-import { advanceTurnAndBranchHeadFacade } from "./runtime-core-facade-ops.js";
 import {
   completeTrackedRun as completeRuntimeTrackedRun,
   createTrackedRun as createRuntimeTrackedRun,
@@ -198,18 +194,6 @@ export const syncRuntimeCoreRunLeaseStateFromStepResult = (
   stepResult: { lease?: { fencingToken: string; leaseExpiresAtMs: EpochMs } }
 ): void => {
   syncRuntimeRunLeaseStateFromStepResult(host, handle, runId, stepResult);
-};
-
-/**
- * Facade over the facade-ops module's `advanceTurnAndBranchHeadFacade`:
- * advance the turn and branch head in the kernel to the given turn node.
- */
-export const advanceRuntimeCoreTurnAndBranchHead = async (
-  kernel: RuntimeKernel,
-  handle: RuntimeExecutionHandle,
-  turnNodeHash: HashString
-): Promise<void> => {
-  await advanceTurnAndBranchHeadFacade(kernel, handle, turnNodeHash);
 };
 
 /**

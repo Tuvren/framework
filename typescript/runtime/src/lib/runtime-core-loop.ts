@@ -427,6 +427,13 @@ const prepareIterationState = async (
     }
   }
 
+  // Finish the interrupted batch before a rewrite can remove its assistant.
+  if (loopState.interruptedIterationPlan?.disposition === "resume_tool_batch") {
+    return {
+      headState: "hydrate" in headState ? await headState.hydrate() : headState,
+    };
+  }
+
   if (beforeIteration.cePlan !== undefined) {
     await host.applyContextEngineeringPlan(
       handle,
