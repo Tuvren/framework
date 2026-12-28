@@ -220,19 +220,41 @@ const prepareRefresh = async (directory: string) => {
   await writeFile(
     at(`${certification}/compatibility-certificates.ts`),
     `
-    export const collectCompatibilityCertificates = async () => [];
-    export const assertCompatibilityCertificates = () => { throw new Error("unexpected --check"); };
+    export const collectCompatibilityCertificates = async () => {
+      if (process.env.PUBLICATION === "certificates") throw new Error("certificate collection failed");
+      return process.env.PUBLICATION === "validation" ? [{}] : [];
+    };
+    export const assertCompatibilityCertificates = async rows => {
+      if (rows.length) {
+        const certificates = await import(${JSON.stringify(path.join(root, certification, "compatibility-certificates.ts"))});
+        await certificates.assertCompatibilityCertificates(rows);
+      }
+    };
   `
   );
   await writeFile(
     at("tools/scripts/lib/command-runner.ts"),
     `
     import { runCommand as run } from ${JSON.stringify(path.join(root, "tools/scripts/lib/command-runner.ts"))};
-    export const runCommand = (args, options) => {
+    export const runCommand = async (args, options) => {
       if (args[0] === "git") return run(args, options);
+      const fault = process.env.PUBLICATION;
+      if (args[2] === "oxfmt") {
+        if (fault === "clean") return run([...args, "-c", "oxfmt.config.mjs"], options);
+        if (fault === "format" || fault === "changed") {
+          await Bun.write(args.find(file => file.endsWith("/${matrixFile}")), "{}");
+          await Bun.write(args.find(file => file.endsWith("/${harnessTarget}")), "{}");
+          return {code: fault === "format" ? 2 : 0, stderr: "formatter failed", stdout: ""};
+        }
+      }
       const target = args[1] === "tools/scripts/repl-host-interop-smoke.ts" ? "interop"
         : args[1] === "tools/conformance/harness/run.ts" ? "harness" : undefined;
       if (!target) return {code: 0, stdout: "", stderr: ""};
+      if (fault) {
+        const input = await Bun.file(target + ".json").text();
+        const red = target === "interop" && fault === "red";
+        return {code: red ? 1 : 0, stdout: red ? input.replace('"completed":true', '"completed":false') : input, stderr: ""};
+      }
       const selected = target === "interop" || args.includes("rust/conformance-adapter/adapter.json");
       return run([process.execPath, "controlled.ts", target, String(selected)], options);
     };
@@ -284,6 +306,7 @@ const refresh = (
       cwd: directory,
       captureOutput: true,
       env: {
+        PUBLICATION: undefined,
         CONTROL: JSON.stringify(control ?? {}),
         VERIFY_LOG_DIR: logDirectory,
       },
@@ -304,6 +327,290 @@ const readArtifacts = async (directory: string) => {
   expect(artifacts.has(matrixFile)).toBe(true);
   return artifacts;
 };
+
+const publication = (
+  directory: string,
+  fault: string,
+  flag = "--allow-failing-evidence"
+) =>
+  runCommand([process.execPath, cli, ...(flag ? [flag] : [])], {
+    cwd: directory,
+    captureOutput: true,
+    env: { PUBLICATION: fault },
+  });
+
+const preparePublication = async (directory: string) => {
+  await prepareRefresh(directory);
+  await copyFile(
+    path.join(root, ".gitignore"),
+    path.join(directory, ".gitignore")
+  );
+  await writeFile(
+    path.join(directory, "oxfmt.config.mjs"),
+    `
+    import config from ${JSON.stringify(path.join(root, "oxfmt.config.ts"))};
+    export default { ...config, ignorePatterns: config.ignorePatterns.filter(pattern => pattern !== "**/.cache") };
+  `
+  );
+  const base = path.join(directory, reports);
+  await copyFile(
+    path.join(root, reports, matrixFile),
+    path.join(base, matrixFile)
+  );
+  await cp(path.join(root, reports, "evidence"), path.join(base, "evidence"), {
+    recursive: true,
+  });
+  const copy = path.join(directory, cli);
+  const source = await readFile(copy, "utf8");
+  await writeFile(
+    copy,
+    source.replace('from "node:fs/promises";', 'from "./publication-fs.ts";')
+  );
+  await writeFile(
+    path.join(directory, "tools/scripts/publication-fs.ts"),
+    `
+    export * from "node:fs/promises";
+    import * as fs from "node:fs/promises";
+    import path from "node:path";
+    const fault = process.env.PUBLICATION;
+    const matrix = path.resolve("${reports}/${matrixFile}");
+    export const writeFile = async (file, bytes) => {
+      if (fault === "write" && path.basename(file) === "${matrixFile}") {
+        await fs.writeFile(file, bytes.slice(0, 8));
+        throw new Error("matrix write failed");
+      }
+      return fs.writeFile(file, bytes);
+    };
+    export const rename = async (from, to) => {
+      if (to === matrix && path.basename(from) === "${matrixFile}") {
+        if (fault === "interrupt") process.exit(86);
+        if (fault === "promote" || fault === "rollback") throw new Error("matrix promotion failed");
+      }
+      if (fault === "rollback" && path.basename(from) === "previous-evidence") throw new Error("restore failed");
+      await fs.rename(from, to);
+      if (fault === "committed" && to === matrix) process.exit(87);
+    };
+  `
+  );
+  return base;
+};
+
+const generationBytes = async (
+  base: string,
+  matrix = matrixFile,
+  evidence = "evidence"
+) => {
+  const bytes = new Map([
+    [matrixFile, await readFile(path.join(base, matrix))],
+  ]);
+  const folder = path.join(base, evidence);
+  for (const entry of await readdir(folder, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile()) {
+      continue;
+    }
+    const file = path.join(entry.parentPath, entry.name);
+    bytes.set(
+      path.join("evidence", path.relative(folder, file)),
+      await readFile(file)
+    );
+  }
+  expect(bytes.size).toBeGreaterThan(CONFORMANCE_RUNNERS.length);
+  return bytes;
+};
+
+for (const [fault, reason] of [
+  ["certificates", "certificate collection failed"],
+  ["validation", "compatibility matrix failed JSON Schema validation"],
+  ["write", "matrix write failed"],
+  ["format", "formatter failed"],
+  ["changed", "formatting changed generated compatibility data"],
+  ["promote", "matrix promotion failed"],
+] as const) {
+  test(`compatibility refresh preserves the entire generation on ${fault} failure`, async () => {
+    await scratch(async (directory) => {
+      const base = await preparePublication(directory);
+      const nested = path.join(base, "evidence", "nested");
+      await mkdir(nested);
+      await writeFile(
+        path.join(nested, "previous.bin"),
+        new Uint8Array([0, 255, 128])
+      );
+      const before = await generationBytes(base);
+      const result = await publication(directory, fault);
+      expect(result.code, result.stderr).toBe(1);
+      expect(result.stderr).toContain(reason);
+      expect(await generationBytes(base)).toEqual(before);
+      expect(
+        (await readdir(base)).filter((name) => name.startsWith("evidence."))
+      ).toEqual([]);
+    });
+  });
+}
+
+for (const fault of ["interrupt", "rollback"]) {
+  test(`compatibility refresh recovers the previous bytes after ${fault}`, async () => {
+    await scratch(async (directory) => {
+      const base = await preparePublication(directory);
+      const before = await generationBytes(base);
+      const result = await publication(directory, fault);
+      expect(result.code, result.stderr).toBe(fault === "interrupt" ? 86 : 1);
+      expect(await readdir(base)).not.toContain(matrixFile);
+      const backup = path.join(base, "evidence.bak-pending");
+      const previous = () =>
+        generationBytes(backup, "previous-matrix", "previous-evidence");
+      expect(await previous()).toEqual(before);
+      if (fault === "rollback") {
+        expect(result.stderr).toContain("compatibility rollback incomplete");
+        const blocked = await publication(directory, fault, "--check");
+        expect(blocked.code).toBe(1);
+        expect(blocked.stderr).toContain("restore failed");
+        expect(await previous()).toEqual(before);
+        const retry = await publication(directory, "certificates");
+        expect(retry.code).toBe(1);
+        expect(retry.stderr).toContain("certificate collection failed");
+      } else {
+        expect(
+          JSON.parse(
+            await readFile(path.join(base, "evidence", harnessTarget), "utf8")
+          )
+        ).toMatchObject({ suiteId: "tuvren.sample" });
+        const check = await publication(directory, "check", "--check");
+        expect(check.code, check.stderr).toBe(0);
+        expect(check.stdout).toContain("compatibility evidence check passed");
+      }
+      expect(await generationBytes(base)).toEqual(before);
+      expect(await readdir(base)).not.toContain("evidence.bak-pending");
+    });
+  });
+}
+
+const selectSampleCheck = async (directory: string) => {
+  const packet = path.join(directory, "packet.json");
+  const plan = path.join(directory, "plan.json");
+  const identity = { planId: "sample", planVersion: "0.1.0" };
+  const sample = runnerEvidence();
+  const { boundary, capabilities, suiteId, suiteVersion } = sample;
+  await writeFile(
+    path.join(directory, "harness.json"),
+    JSON.stringify({
+      ...sample,
+      checkResults: [
+        createCheckResult("sample.check", [
+          createAssertionResult("sample.check.1.resultField", true),
+          createAssertionResult(
+            "sample.check.requiredEvidence.result.status",
+            true
+          ),
+        ]),
+      ],
+    })
+  );
+  await writeFile(
+    packet,
+    JSON.stringify({
+      packetId: "sample",
+      conformancePlans: [{ ...identity, path: plan }],
+    })
+  );
+  await writeFile(
+    plan,
+    JSON.stringify({
+      ...identity,
+      packetId: "sample",
+      applicability: { capabilities },
+      checks: [
+        {
+          checkId: "sample.check",
+          operation: "provision",
+          input: {},
+          assertions: [
+            { kind: "resultField", field: "$.status", equals: "observed" },
+          ],
+        },
+      ],
+    })
+  );
+  for (const { adapterManifestPath } of CONFORMANCE_RUNNERS) {
+    await writeFile(
+      path.join(directory, adapterManifestPath),
+      JSON.stringify({
+        ...(await readAdapterManifest(adapterManifestPath)),
+        authorityPackets: [packet],
+        profiles: undefined,
+        boundary,
+        capabilities,
+        suiteId,
+        suiteVersion,
+      })
+    );
+  }
+};
+
+for (const mode of ["clean", "red", "committed"]) {
+  test(`compatibility refresh publishes both outputs: ${mode}`, async () => {
+    await scratch(async (directory) => {
+      const base = await preparePublication(directory);
+      const before = await generationBytes(base);
+      await selectSampleCheck(directory);
+      const dist = path.join(
+        directory,
+        "typescript/kernel/conformance-adapter/dist"
+      );
+      await mkdir(dist);
+      const result = await publication(
+        directory,
+        mode,
+        mode === "red" ? "--allow-failing-evidence" : ""
+      );
+      expect(result.code, result.stderr).toBe(mode === "committed" ? 87 : 0);
+      expect(await readdir(path.dirname(dist))).not.toContain("dist");
+      const after = await generationBytes(base);
+      for (const [name, bytes] of before) {
+        expect(after.has(name), name).toBe(true);
+        expect(after.get(name)?.equals(bytes), name).toBe(false);
+      }
+      if (mode === "committed") {
+        const retry = await publication(directory, "certificates");
+        expect(retry.code).toBe(1);
+        expect(retry.stderr).toContain("certificate collection failed");
+        expect(await generationBytes(base)).toEqual(after);
+      }
+      const artifacts = await readArtifacts(directory);
+      const status = mode === "red" ? "fail" : "pass";
+      const matrix = JSON.parse(artifacts.get(matrixFile) ?? "");
+      expect(matrix.interop).toMatchObject([
+        { status, evidencePath: `${reports}/evidence/${interopFile}` },
+      ]);
+      expect(
+        JSON.parse(artifacts.get(`evidence/${interopFile}`) ?? "")
+      ).toMatchObject({ status, summary: matrix.interop[0].checkSummary });
+      if (mode === "clean") {
+        const check = await publication(directory, "check", "--check");
+        expect(check.code, check.stderr).toBe(0);
+        expect(artifacts.get(matrixFile)).toContain(
+          '"checkIds": ["sample.check"]'
+        );
+        expect(artifacts.get(`evidence/${harnessTarget}`)).toContain(
+          '"capabilities": ["kernel.store"]'
+        );
+      }
+      if (mode === "red") {
+        const check = await publication(directory, "check", "--check");
+        expect(check.code).toBe(1);
+        expect(check.stderr).toContain(
+          `${interopFile} records unexpected_fail`
+        );
+        const gate = await publication(directory, mode, "");
+        expect(gate.code).toBe(1);
+        expect(gate.stderr).toContain("one or more conformance targets failed");
+        expect(await generationBytes(base)).toEqual(after);
+      }
+    });
+  });
+}
 
 const malformedCapture = (target: string, marker: string) => {
   if (target === "harness") {
