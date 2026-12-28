@@ -108,7 +108,7 @@ tickets:
       evidence: "Every plan-backed success, failure and unsupported result retains its adapter, packet, plan and version from harness output through compact reporting and resolves against the matching authority revision. Preserve a revision-bound Go example before legacy selection ends: despite its canonical suite label, the result itself identifies plan tuvren.kernel.protocol.extended from tuvren.kernel.legacy at 0.3.0. Changing only the packet or only the plan version, or omitting either, makes the compatibility checker reject the affected row. The original example passes, aggregate certificate provenance remains verifiable and diagnostics without a selected plan acquire no fabricated identity."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files: [".changeset/gentle-hoops-beam.md"]
         justification: "Carrying the result attribution through the published binding's own setup-failure path changes the published @tuvren/backend-testkit, and ADR-0069 requires a changeset for it. The .changeset directory is outside this epic's declared paths and no concurrent epic owns it."
@@ -192,7 +192,7 @@ tickets:
       evidence: "For each TypeScript configuration claiming kernel.memory, the unchanged kernel.syscall.crash-recovery.after_commit_before_ack plan check passes before and after each mutation. With activation confirmed and the fault receipt passing, returning only a stale lastCompletedStepId fails assertion .8.resultField; changing only consumedStagedResults fails .14.resultField. Neither defect gets credit for a missing receipt. Missing activation remains a separate instrumentation rejection, and the grouped reopen pending-state and count assertions remain independently sensitive. Each refreshed certificate links its own configuration and control run; the Rust diagnostic lists explicit unsupported reasons for both new defects and earns no certificate."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility", "flow-crash-mid-checkpoint-recovery"]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files: [".changeset/epic-e-checkable-assurance-claims.md"]
         justification: "The two new mutants change the published @tuvren/backend-testkit, and ADR-0069 requires a changeset for it. The .changeset directory is outside this epic's declared paths and no concurrent epic owns it."

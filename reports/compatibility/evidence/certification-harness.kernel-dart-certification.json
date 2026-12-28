@@ -31,7 +31,9 @@
       "checkId": "kernel.lineage.cross_thread_rejection",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.core"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.core",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -53,7 +55,9 @@
       "checkId": "kernel.logical.branch_list",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.core"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.core",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -75,7 +79,9 @@
       "checkId": "kernel.logical.diff_paths",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.core"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.core",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -121,7 +127,9 @@
       "checkId": "kernel.logical.recovery_state",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.core"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.core",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -167,7 +175,9 @@
       "checkId": "kernel.protocol.deterministic_hashing",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.core"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.core",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -201,7 +211,9 @@
       "checkId": "kernel.protocol.modify_composition",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.core"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.core",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -235,7 +247,9 @@
       "checkId": "kernel.protocol.schema_roundtrip",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.core"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.core",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -257,7 +271,9 @@
       "checkId": "kernel-protocol-af.branch-set-head-rejects-lateral-lineage",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -279,7 +295,9 @@
       "checkId": "kernel-protocol-af.run-begin-step-rejects-out-of-order-step",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -301,7 +319,9 @@
       "checkId": "kernel-protocol-af.run-complete-rejects-missing-event-object",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -323,7 +343,9 @@
       "checkId": "kernel-protocol-af.run-create-rejects-busy-branch",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -345,7 +367,9 @@
       "checkId": "kernel-protocol-af.schema-register-rejects-duplicate-path",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -367,7 +391,9 @@
       "checkId": "kernel-protocol-af.tree-create-rejects-missing-required-path",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -389,7 +415,9 @@
       "checkId": "kernel-protocol-af.tree-diff-rejects-schema-mismatch",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -447,7 +475,9 @@
       "checkId": "kernel.logical.thread_list",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -625,7 +655,9 @@
       "checkId": "kernel.protocol.canonical_rejection",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -671,7 +703,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-all-ones-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -717,7 +751,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-all-ordered-paths",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -763,7 +799,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-all-single-paths",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -809,7 +847,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-all-zero-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -855,7 +895,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-deep-path-schema",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -901,7 +943,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-empty-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -947,7 +991,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-large-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -993,7 +1039,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-many-staged-results",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1039,7 +1087,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-mixed-status-staged",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1085,7 +1135,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-multi-path-schema",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1131,7 +1183,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-non-utf8-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1177,7 +1231,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-single-byte",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1223,7 +1279,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-staged-failed",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1269,7 +1327,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-staged-interrupted",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1315,7 +1375,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-with-event-hash",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1361,7 +1423,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-with-prev-turn",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1407,7 +1471,9 @@
       "checkId": "kernel.protocol.deterministic_hashing.f-zero-turn-tree-hash",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1513,7 +1579,9 @@
       "checkId": "kernel.protocol.modify_composition.f-verdict-composition",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1547,7 +1615,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-all-ones-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1581,7 +1651,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-all-ordered-paths",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1615,7 +1687,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-all-single-paths",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1649,7 +1723,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-all-zero-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1683,7 +1759,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-deep-path-schema",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1717,7 +1795,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-empty-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1751,7 +1831,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-large-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1785,7 +1867,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-many-staged-results",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1819,7 +1903,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-mixed-status-staged",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1853,7 +1939,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-multi-path-schema",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1887,7 +1975,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-non-utf8-bytes",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1921,7 +2011,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-single-byte",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1955,7 +2047,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-staged-failed",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -1989,7 +2083,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-staged-interrupted",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2023,7 +2119,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-with-event-hash",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2057,7 +2155,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-with-prev-turn",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2091,7 +2191,9 @@
       "checkId": "kernel.protocol.schema_roundtrip.f-zero-turn-tree-hash",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.protocol.extended"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.protocol.extended",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2125,7 +2227,9 @@
       "checkId": "kernel.reclamation.erasure_payload_unrecoverable_after_key_destruction",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.reclamation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.reclamation",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2147,7 +2251,9 @@
       "checkId": "kernel.reclamation.erasure_preserves_referencing_lineage",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.reclamation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.reclamation",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2169,7 +2275,9 @@
       "checkId": "kernel.reclamation.grace_window_holds_under_active_lease",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.reclamation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.reclamation",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2191,7 +2299,9 @@
       "checkId": "kernel.reclamation.leaseless_run_past_admin_expiry_does_not_pin_reclamation",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.reclamation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.reclamation",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2213,7 +2323,9 @@
       "checkId": "kernel.reclamation.leaseless_run_within_admin_expiry_still_pins_reclamation",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.reclamation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.reclamation",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2247,7 +2359,9 @@
       "checkId": "kernel.reclamation.reachable_from_live_root_is_retained",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.reclamation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.reclamation",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2281,7 +2395,9 @@
       "checkId": "kernel.reclamation.unreachable_past_grace_is_released",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.reclamation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.reclamation",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2383,7 +2499,9 @@
       "checkId": "kernel.crash-recovery.concurrent_writer",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.restart-recovery"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.restart-recovery",
+        "planVersion": "0.2.0"
       },
       "status": "pass"
     },
@@ -2537,7 +2655,9 @@
       "checkId": "kernel.crash-recovery.in_process_fault_points",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.restart-recovery"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.restart-recovery",
+        "planVersion": "0.2.0"
       },
       "status": "pass"
     },
@@ -2583,7 +2703,9 @@
       "checkId": "kernel-restart-af.expired-running-requires-preemption",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.run-liveness"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.run-liveness",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2617,7 +2739,9 @@
       "checkId": "kernel-restart-af.paused-run-excluded-from-stale-preemption",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.run-liveness"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.run-liveness",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2663,7 +2787,9 @@
       "checkId": "kernel.run-liveness.expired_listing",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.run-liveness"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.run-liveness",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2709,7 +2835,9 @@
       "checkId": "kernel.run-liveness.lease_renewal",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.run-liveness"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.run-liveness",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2799,7 +2927,9 @@
       "checkId": "kernel.run-liveness.stale_preemption",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.run-liveness"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.run-liveness",
+        "planVersion": "0.3.0"
       },
       "status": "pass"
     },
@@ -2833,7 +2963,9 @@
       "checkId": "kernel.scope-isolation.enumeration_is_scope_confined",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.scope-isolation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.scope-isolation",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -2867,7 +2999,9 @@
       "checkId": "kernel.scope-isolation.store_get_is_scope_confined",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.scope-isolation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.scope-isolation",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     },
@@ -2901,7 +3035,9 @@
       "checkId": "kernel.scope-isolation.store_has_is_scope_confined",
       "details": {
         "adapterId": "dart-kernel",
-        "planId": "tuvren.kernel.scope-isolation"
+        "packetId": "tuvren.kernel.legacy",
+        "planId": "tuvren.kernel.scope-isolation",
+        "planVersion": "0.1.0"
       },
       "status": "pass"
     }

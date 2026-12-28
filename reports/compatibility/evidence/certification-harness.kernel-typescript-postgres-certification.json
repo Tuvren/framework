@@ -244,7 +244,9 @@
       "checkId": "kernel.backend-spi.abort",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -307,7 +309,9 @@
       "checkId": "kernel.backend-spi.branches",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -345,7 +349,9 @@
       "checkId": "kernel.backend-spi.branches-by-thread",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -405,7 +411,9 @@
       "checkId": "kernel.backend-spi.clear-run-staging",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -459,7 +467,9 @@
       "checkId": "kernel.backend-spi.expired-runs",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -511,7 +521,9 @@
       "checkId": "kernel.backend-spi.health",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": ["clock", "health"]
       },
       "status": "pass"
@@ -538,7 +550,9 @@
       "checkId": "kernel.backend-spi.object-membership",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -577,7 +591,9 @@
       "checkId": "kernel.backend-spi.objects",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -616,7 +632,9 @@
       "checkId": "kernel.backend-spi.observe-annotations",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -668,7 +686,9 @@
       "checkId": "kernel.backend-spi.ordered-path-chunks",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -730,7 +750,9 @@
       "checkId": "kernel.backend-spi.purge-effect",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "attachTarget",
           "attachTenant",
@@ -780,7 +802,9 @@
       "checkId": "kernel.backend-spi.reclaim-reachability",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -821,7 +845,9 @@
       "checkId": "kernel.backend-spi.reentrancy.purge-scope",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": ["clock", "probe"]
       },
       "status": "pass"
@@ -840,7 +866,9 @@
       "checkId": "kernel.backend-spi.reentrancy.reclaim",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": ["clock", "probe"]
       },
       "status": "pass"
@@ -859,7 +887,9 @@
       "checkId": "kernel.backend-spi.reentrancy.transact",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": ["clock", "probe"]
       },
       "status": "pass"
@@ -878,7 +908,9 @@
       "checkId": "kernel.backend-spi.runs",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -916,7 +948,9 @@
       "checkId": "kernel.backend-spi.runs-by-branch",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -968,7 +1002,9 @@
       "checkId": "kernel.backend-spi.schemas",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1006,7 +1042,9 @@
       "checkId": "kernel.backend-spi.staged-results",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1044,7 +1082,9 @@
       "checkId": "kernel.backend-spi.staged-results-by-run",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1096,7 +1136,9 @@
       "checkId": "kernel.backend-spi.thread-enumeration",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1134,7 +1176,9 @@
       "checkId": "kernel.backend-spi.threads",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1172,7 +1216,9 @@
       "checkId": "kernel.backend-spi.transaction-now",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": ["clock", "tx", "now", "commit"]
       },
       "status": "pass"
@@ -1191,7 +1237,9 @@
       "checkId": "kernel.backend-spi.turn-nodes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1229,7 +1277,9 @@
       "checkId": "kernel.backend-spi.turn-tree-path-index",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1270,7 +1320,9 @@
       "checkId": "kernel.backend-spi.turn-tree-paths",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1308,7 +1360,9 @@
       "checkId": "kernel.backend-spi.turn-trees",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1346,7 +1400,9 @@
       "checkId": "kernel.backend-spi.turns",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1384,7 +1440,9 @@
       "checkId": "kernel.backend-spi.turns-by-thread",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -1476,7 +1534,9 @@
       "checkId": "kernel.backend-spi.abort-checkpoint",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1542,7 +1602,9 @@
       "checkId": "kernel.backend-spi.archival-rewind",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1622,7 +1684,9 @@
       "checkId": "kernel.backend-spi.duplicate-path-batch-rolls-back",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1674,7 +1738,9 @@
       "checkId": "kernel.backend-spi.reject.active-run-head.branch",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1728,7 +1794,9 @@
       "checkId": "kernel.backend-spi.reject.active-run-head.turn",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1782,7 +1850,9 @@
       "checkId": "kernel.backend-spi.reject.archive-copies-head",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1839,7 +1909,9 @@
       "checkId": "kernel.backend-spi.reject.archive-copies-head.case-2",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1898,7 +1970,9 @@
       "checkId": "kernel.backend-spi.reject.archive-requires-rewind",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1952,7 +2026,9 @@
       "checkId": "kernel.backend-spi.reject.branch-time-monotonic",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -1998,7 +2074,9 @@
       "checkId": "kernel.backend-spi.reject.chunked-path-minimum-count",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2039,7 +2117,9 @@
       "checkId": "kernel.backend-spi.reject.consumed-result-object-exists",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2089,7 +2169,9 @@
       "checkId": "kernel.backend-spi.reject.cross-thread-archive-source",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2149,7 +2231,9 @@
       "checkId": "kernel.backend-spi.reject.cross-thread-branch-head",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2196,7 +2280,9 @@
       "checkId": "kernel.backend-spi.reject.genesis-thread-root",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2249,7 +2335,9 @@
       "checkId": "kernel.backend-spi.reject.immutable-staged-result",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction4",
@@ -2304,7 +2392,9 @@
       "checkId": "kernel.backend-spi.reject.immutable-staged-result.case-2",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction4",
@@ -2359,7 +2449,9 @@
       "checkId": "kernel.backend-spi.reject.initial-run-status",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2414,7 +2506,9 @@
       "checkId": "kernel.backend-spi.reject.initial-run-status.case-2",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2469,7 +2563,9 @@
       "checkId": "kernel.backend-spi.reject.lateral-branch-move",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2524,7 +2620,9 @@
       "checkId": "kernel.backend-spi.reject.multiple-active-runs",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2588,7 +2686,9 @@
       "checkId": "kernel.backend-spi.reject.rewind-requires-archive",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2646,7 +2746,9 @@
       "checkId": "kernel.backend-spi.reject.rewind-requires-archive.case-2",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2701,7 +2803,9 @@
       "checkId": "kernel.backend-spi.reject.run-created-lineage",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2756,7 +2860,9 @@
       "checkId": "kernel.backend-spi.reject.run-schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2811,7 +2917,9 @@
       "checkId": "kernel.backend-spi.reject.run-start-head",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2866,7 +2974,9 @@
       "checkId": "kernel.backend-spi.reject.run-start-head.case-2",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2921,7 +3031,9 @@
       "checkId": "kernel.backend-spi.reject.run-start-head.case-3",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -2976,7 +3088,9 @@
       "checkId": "kernel.backend-spi.reject.run-time-monotonic",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3030,7 +3144,9 @@
       "checkId": "kernel.backend-spi.reject.run-turn-branch",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3095,7 +3211,9 @@
       "checkId": "kernel.backend-spi.reject.stage-only-running-runs",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3153,7 +3271,9 @@
       "checkId": "kernel.backend-spi.reject.thread-root-schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3195,7 +3315,9 @@
       "checkId": "kernel.backend-spi.reject.tree-manifest-path-agreement",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3242,7 +3364,9 @@
       "checkId": "kernel.backend-spi.reject.turn-branch-thread",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3300,7 +3424,9 @@
       "checkId": "kernel.backend-spi.reject.turn-node-identity",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3350,7 +3476,9 @@
       "checkId": "kernel.backend-spi.reject.turn-parent-exists",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3418,7 +3546,9 @@
       "checkId": "kernel.backend-spi.reject.turn-parent-predecessor",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3481,7 +3611,9 @@
       "checkId": "kernel.backend-spi.reject.turn-parent-required",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3541,7 +3673,9 @@
       "checkId": "kernel.backend-spi.reject.turn-time-monotonic",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3595,7 +3729,9 @@
       "checkId": "kernel.backend-spi.resume-checkpoint",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.backend-spi.invariants",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -3725,7 +3861,9 @@
       "checkId": "kernel.syscall.clock_skew.preemption",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.clock-skew.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "livePreempt": {
             "code": "kernel_runtime_run_lease_not_expired",
@@ -3960,7 +4098,9 @@
       "checkId": "kernel.syscall.reopen.close_reopen_checkpoint",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.close-reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -4008,7 +4148,9 @@
       "checkId": "kernel.codec.all-ones-bytes.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -4047,7 +4189,9 @@
       "checkId": "kernel.codec.all-ones-bytes.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -4094,7 +4238,9 @@
       "checkId": "kernel.codec.all-ones-bytes.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -4117,7 +4263,9 @@
       "checkId": "kernel.codec.all-ordered-paths.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -4156,7 +4304,9 @@
       "checkId": "kernel.codec.all-ordered-paths.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -4203,7 +4353,9 @@
       "checkId": "kernel.codec.all-ordered-paths.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -4226,7 +4378,9 @@
       "checkId": "kernel.codec.all-single-paths.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -4265,7 +4419,9 @@
       "checkId": "kernel.codec.all-single-paths.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -4312,7 +4468,9 @@
       "checkId": "kernel.codec.all-single-paths.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -4335,7 +4493,9 @@
       "checkId": "kernel.codec.all-zero-bytes.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -4374,7 +4534,9 @@
       "checkId": "kernel.codec.all-zero-bytes.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -4421,7 +4583,9 @@
       "checkId": "kernel.codec.all-zero-bytes.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -4444,7 +4608,9 @@
       "checkId": "kernel.codec.decode.control-canonical-map",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["decode"]
       },
       "status": "pass"
@@ -4473,7 +4639,9 @@
       "checkId": "kernel.codec.decode.duplicate-map-key",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "non_canonical_kernel_record_encoding",
@@ -4512,7 +4680,9 @@
       "checkId": "kernel.codec.decode.float64-value",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "non_canonical_kernel_record_encoding",
@@ -4551,7 +4721,9 @@
       "checkId": "kernel.codec.decode.indefinite-length-array",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "non_canonical_kernel_record_encoding",
@@ -4590,7 +4762,9 @@
       "checkId": "kernel.codec.decode.indefinite-length-map",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "non_canonical_kernel_record_encoding",
@@ -4629,7 +4803,9 @@
       "checkId": "kernel.codec.decode.indefinite-length-text-string",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "invalid_decoded_kernel_record",
@@ -4667,7 +4843,9 @@
       "checkId": "kernel.codec.decode.negative-int-beyond-safe-integer-range",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "invalid_decoded_kernel_record",
@@ -4705,7 +4883,9 @@
       "checkId": "kernel.codec.decode.non-minimal-length-head",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "non_canonical_kernel_record_encoding",
@@ -4744,7 +4924,9 @@
       "checkId": "kernel.codec.decode.non-minimal-uint-head",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "non_canonical_kernel_record_encoding",
@@ -4783,7 +4965,9 @@
       "checkId": "kernel.codec.decode.tagged-value",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "invalid_decoded_kernel_record",
@@ -4821,7 +5005,9 @@
       "checkId": "kernel.codec.decode.trailing-bytes-after-top-level-value",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "invalid_decoded_kernel_record",
@@ -4859,7 +5045,9 @@
       "checkId": "kernel.codec.decode.truncated-input",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "invalid_decoded_kernel_record",
@@ -4897,7 +5085,9 @@
       "checkId": "kernel.codec.decode.uint-beyond-safe-integer-range",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "invalid_decoded_kernel_record",
@@ -4935,7 +5125,9 @@
       "checkId": "kernel.codec.decode.unsorted-map-keys",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "decode": {
             "code": "non_canonical_kernel_record_encoding",
@@ -4968,7 +5160,9 @@
       "checkId": "kernel.codec.deep-path-schema.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5007,7 +5201,9 @@
       "checkId": "kernel.codec.deep-path-schema.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5054,7 +5250,9 @@
       "checkId": "kernel.codec.deep-path-schema.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5077,7 +5275,9 @@
       "checkId": "kernel.codec.deterministic.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5116,7 +5316,9 @@
       "checkId": "kernel.codec.deterministic.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5163,7 +5365,9 @@
       "checkId": "kernel.codec.deterministic.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5186,7 +5390,9 @@
       "checkId": "kernel.codec.empty-bytes.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5225,7 +5431,9 @@
       "checkId": "kernel.codec.empty-bytes.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5272,7 +5480,9 @@
       "checkId": "kernel.codec.empty-bytes.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5295,7 +5505,9 @@
       "checkId": "kernel.codec.large-bytes.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5334,7 +5546,9 @@
       "checkId": "kernel.codec.large-bytes.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5381,7 +5595,9 @@
       "checkId": "kernel.codec.large-bytes.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5404,7 +5620,9 @@
       "checkId": "kernel.codec.many-staged-results.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5443,7 +5661,9 @@
       "checkId": "kernel.codec.many-staged-results.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5490,7 +5710,9 @@
       "checkId": "kernel.codec.many-staged-results.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5513,7 +5735,9 @@
       "checkId": "kernel.codec.mixed-status-staged.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5552,7 +5776,9 @@
       "checkId": "kernel.codec.mixed-status-staged.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5599,7 +5825,9 @@
       "checkId": "kernel.codec.mixed-status-staged.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5622,7 +5850,9 @@
       "checkId": "kernel.codec.multi-path-schema.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5661,7 +5891,9 @@
       "checkId": "kernel.codec.multi-path-schema.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5708,7 +5940,9 @@
       "checkId": "kernel.codec.multi-path-schema.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5731,7 +5965,9 @@
       "checkId": "kernel.codec.non-utf8-bytes.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5770,7 +6006,9 @@
       "checkId": "kernel.codec.non-utf8-bytes.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5817,7 +6055,9 @@
       "checkId": "kernel.codec.non-utf8-bytes.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5840,7 +6080,9 @@
       "checkId": "kernel.codec.single-byte.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5879,7 +6121,9 @@
       "checkId": "kernel.codec.single-byte.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -5926,7 +6170,9 @@
       "checkId": "kernel.codec.single-byte.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -5949,7 +6195,9 @@
       "checkId": "kernel.codec.staged-failed.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -5988,7 +6236,9 @@
       "checkId": "kernel.codec.staged-failed.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -6035,7 +6285,9 @@
       "checkId": "kernel.codec.staged-failed.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -6058,7 +6310,9 @@
       "checkId": "kernel.codec.staged-interrupted.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -6097,7 +6351,9 @@
       "checkId": "kernel.codec.staged-interrupted.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -6144,7 +6400,9 @@
       "checkId": "kernel.codec.staged-interrupted.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -6167,7 +6425,9 @@
       "checkId": "kernel.codec.turn-tree.identity",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -6190,7 +6450,9 @@
       "checkId": "kernel.codec.with-event-hash.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -6229,7 +6491,9 @@
       "checkId": "kernel.codec.with-event-hash.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -6276,7 +6540,9 @@
       "checkId": "kernel.codec.with-event-hash.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -6299,7 +6565,9 @@
       "checkId": "kernel.codec.with-prev-turn.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -6338,7 +6606,9 @@
       "checkId": "kernel.codec.with-prev-turn.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -6385,7 +6655,9 @@
       "checkId": "kernel.codec.with-prev-turn.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -6408,7 +6680,9 @@
       "checkId": "kernel.codec.zero-turn-tree-hash.opaque",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["hash"]
       },
       "status": "pass"
@@ -6447,7 +6721,9 @@
       "checkId": "kernel.codec.zero-turn-tree-hash.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash"]
       },
       "status": "pass"
@@ -6494,7 +6770,9 @@
       "checkId": "kernel.codec.zero-turn-tree-hash.turn-node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.codec",
+        "planVersion": "0.1.0",
         "traceStepIds": ["encode", "decode", "reencode", "hash", "identity"]
       },
       "status": "pass"
@@ -6593,7 +6871,9 @@
       "checkId": "kernel.syscall.concurrent_writer.a_first",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.concurrent-writer.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "secondOutcome": {
             "code": "kernel_runtime_lateral_head_movement",
@@ -6734,7 +7014,9 @@
       "checkId": "kernel.syscall.concurrent_writer.b_first",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.concurrent-writer.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "firstOutcome": {
             "code": "kernel_runtime_lateral_head_movement",
@@ -6799,7 +7081,9 @@
       "checkId": "kernel.backend-spi.round-trip.reopen.branch-archive-source",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "transaction1",
@@ -6888,7 +7172,9 @@
       "checkId": "kernel.backend-spi.round-trip.reopen.path-layouts",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -7019,7 +7305,9 @@
       "checkId": "kernel.backend-spi.round-trip.reopen.record-metadata",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -7087,7 +7375,9 @@
       "checkId": "kernel.backend-spi.round-trip.reopen.run-optionals",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -7149,7 +7439,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.branch",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7212,7 +7504,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7257,7 +7551,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.object",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7311,7 +7607,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.ordered-path",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7356,7 +7654,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.run-recovery",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7394,7 +7694,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7424,7 +7726,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.staging",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7470,7 +7774,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.thread",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7533,7 +7839,9 @@
       "checkId": "kernel.syscall.round-trip.reopen.turn",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.reopen.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7606,7 +7914,9 @@
       "checkId": "kernel.backend-spi.round-trip.same-instance.path-layouts",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -7735,7 +8045,9 @@
       "checkId": "kernel.backend-spi.round-trip.same-instance.record-metadata",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -7801,7 +8113,9 @@
       "checkId": "kernel.backend-spi.round-trip.same-instance.run-optionals",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.spi",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "setup",
@@ -7859,7 +8173,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.branch",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7924,7 +8240,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.leased-run",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -7988,7 +8306,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.node",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -8031,7 +8351,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.object",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["clock", "workerClock", "putLarge", "record"]
       },
       "status": "pass"
@@ -8078,7 +8400,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.ordered-path",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -8121,7 +8445,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.run-recovery",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -8157,7 +8483,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["clock", "workerClock", "register", "record"]
       },
       "status": "pass"
@@ -8180,7 +8508,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.staging",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -8232,7 +8562,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.thread",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -8296,7 +8628,9 @@
       "checkId": "kernel.syscall.round-trip.same-instance.turn",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.persisted-round-trip.same-instance.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "clock",
           "workerClock",
@@ -8543,7 +8877,9 @@
       "checkId": "kernel.syscall.process-crash.after_commit_before_ack",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.process-crash.syscall",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -8603,7 +8939,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -8612,7 +8948,7 @@
                 }
               },
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -8630,7 +8966,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -8639,7 +8975,7 @@
               }
             },
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -8886,7 +9222,9 @@
       "checkId": "kernel.syscall.process-crash.after_head_move_before_staging_clear",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.process-crash.syscall",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -8947,7 +9285,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -8956,7 +9294,7 @@
                 }
               },
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -8974,7 +9312,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -8983,7 +9321,7 @@
               }
             },
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -9230,7 +9568,9 @@
       "checkId": "kernel.syscall.process-crash.after_turn_node_write_before_head",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.process-crash.syscall",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -9291,7 +9631,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -9300,7 +9640,7 @@
                 }
               },
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -9318,7 +9658,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -9327,7 +9667,7 @@
               }
             },
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -9574,7 +9914,9 @@
       "checkId": "kernel.syscall.process-crash.before_commit",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.process-crash.syscall",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -9635,7 +9977,7 @@
             "name": "primary",
             "epochs": [
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 1,
                 "signal": "SIGKILL",
                 "exit": {
@@ -9644,7 +9986,7 @@
                 }
               },
               {
-                "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+                "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
                 "epoch": 2,
                 "signal": null,
                 "exit": {
@@ -9662,7 +10004,7 @@
         "process": {
           "epochs": [
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 1,
               "signal": "SIGKILL",
               "exit": {
@@ -9671,7 +10013,7 @@
               }
             },
             {
-              "executableDigest": "c381c74aefe04dab05c10b6517ac2cc78cd71d91d8cb9e02df0a313398cefc8a",
+              "executableDigest": "86082bcc926b2fcee5090ff8500740265e9138f0657aae65af69de582f49ccf5",
               "epoch": 2,
               "signal": null,
               "exit": {
@@ -9717,7 +10059,9 @@
       "checkId": "kernel.syscall.controls.after_commit_before_ack",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "faultedCheckpoint": {
             "code": "kernel_persistence_fault_injected",
@@ -9798,7 +10142,9 @@
       "checkId": "kernel.syscall.controls.before_commit",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "faultedCheckpoint": {
             "code": "kernel_persistence_fault_injected",
@@ -9884,7 +10230,9 @@
       "checkId": "kernel.syscall.lineage.cross_thread_rejection",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "turn_node_thread_mismatch",
@@ -9956,7 +10304,9 @@
       "checkId": "kernel.syscall.logical.branch_list",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -10005,7 +10355,9 @@
       "checkId": "kernel.syscall.logical.diff_paths",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -10207,7 +10559,9 @@
       "checkId": "kernel.syscall.logical.recovery_state",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -10252,7 +10606,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -10291,7 +10647,9 @@
       "checkId": "kernel.syscall.protocol.modify_composition",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "compose"]
       },
       "status": "pass"
@@ -10322,7 +10680,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -10389,7 +10749,9 @@
       "checkId": "kernel.syscall.protocol.tree_manifest_identity",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.core.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -10471,7 +10833,9 @@
       "checkId": "kernel.syscall.kernel-protocol-af.branch-set-head-rejects-lateral-lineage",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "kernel_runtime_lateral_head_movement",
@@ -10561,7 +10925,9 @@
       "checkId": "kernel.syscall.kernel-protocol-af.run-begin-step-rejects-out-of-order-step",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "kernel_runtime_unexpected_step",
@@ -10634,7 +11000,9 @@
       "checkId": "kernel.syscall.kernel-protocol-af.run-complete-rejects-missing-event-object",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "kernel_runtime_missing_event_object",
@@ -10707,7 +11075,9 @@
       "checkId": "kernel.syscall.kernel-protocol-af.run-create-rejects-busy-branch",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "kernel_runtime_branch_already_active",
@@ -10748,7 +11118,9 @@
       "checkId": "kernel.syscall.kernel-protocol-af.schema-register-rejects-duplicate-path",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "duplicate_schema_path",
@@ -10792,7 +11164,9 @@
       "checkId": "kernel.syscall.kernel-protocol-af.tree-create-rejects-missing-required-path",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "kernel_runtime_missing_required_tree_path",
@@ -10833,7 +11207,9 @@
       "checkId": "kernel.syscall.kernel-protocol-af.tree-diff-rejects-schema-mismatch",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "reject": {
             "code": "kernel_runtime_tree_schema_mismatch_diff",
@@ -10926,7 +11302,9 @@
       "checkId": "kernel.syscall.logical.thread_list",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -10962,7 +11340,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-all-ones-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -10989,7 +11369,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-all-ordered-paths",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11016,7 +11398,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-all-single-paths",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11043,7 +11427,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-all-zero-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11070,7 +11456,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-deep-path-schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11097,7 +11485,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-empty-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11124,7 +11514,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-large-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11151,7 +11543,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-many-staged-results",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11178,7 +11572,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-mixed-status-staged",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11205,7 +11601,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-multi-path-schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11232,7 +11630,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-non-utf8-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11259,7 +11659,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-single-byte",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11286,7 +11688,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-staged-failed",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11313,7 +11717,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-staged-interrupted",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11340,7 +11746,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-with-event-hash",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11367,7 +11775,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-with-prev-turn",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11394,7 +11804,9 @@
       "checkId": "kernel.syscall.protocol.deterministic_hashing.f-zero-turn-tree-hash",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "put", "get"]
       },
       "status": "pass"
@@ -11477,7 +11889,9 @@
       "checkId": "kernel.syscall.protocol.modify_composition.f-verdict-composition",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
@@ -11515,7 +11929,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-all-ones-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11542,7 +11958,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-all-ordered-paths",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11569,7 +11987,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-all-single-paths",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11596,7 +12016,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-all-zero-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11623,7 +12045,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-deep-path-schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11650,7 +12074,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-empty-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11677,7 +12103,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-large-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11704,7 +12132,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-many-staged-results",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11731,7 +12161,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-mixed-status-staged",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11758,7 +12190,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-multi-path-schema",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11785,7 +12219,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-non-utf8-bytes",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11812,7 +12248,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-single-byte",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11839,7 +12277,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-staged-failed",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11866,7 +12306,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-staged-interrupted",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11893,7 +12335,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-with-event-hash",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11920,7 +12364,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-with-prev-turn",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -11947,7 +12393,9 @@
       "checkId": "kernel.syscall.protocol.schema_roundtrip.f-zero-turn-tree-hash",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.protocol.extended.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": ["backendClock", "workerClock", "register", "get"]
       },
       "status": "pass"
@@ -12078,7 +12526,9 @@
       "checkId": "kernel.syscall.reclamation.ciphertext_retention_and_unchanged_lineage",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12202,7 +12652,9 @@
       "checkId": "kernel.syscall.reclamation.grace_window_holds_under_active_lease",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12284,7 +12736,9 @@
       "checkId": "kernel.syscall.reclamation.leaseless_run_past_admin_expiry_does_not_pin_reclamation",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12363,7 +12817,9 @@
       "checkId": "kernel.syscall.reclamation.leaseless_run_within_admin_expiry_still_pins_reclamation",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12614,7 +13070,9 @@
       "checkId": "kernel.syscall.reclamation.reachability",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12914,7 +13372,9 @@
       "checkId": "kernel.syscall.crash-recovery.after_commit_before_ack",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.restart-recovery.syscall",
+        "planVersion": "0.2.0",
         "adapterErrors": {
           "faultedCheckpoint": {
             "code": "kernel_persistence_fault_injected",
@@ -13201,7 +13661,9 @@
       "checkId": "kernel.syscall.crash-recovery.before_commit",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.restart-recovery.syscall",
+        "planVersion": "0.2.0",
         "adapterErrors": {
           "faultedCheckpoint": {
             "code": "kernel_persistence_fault_injected",
@@ -13324,7 +13786,9 @@
       "checkId": "kernel.syscall.run-liveness.expired_listing",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.run-liveness.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "pausedStillBlocks": {
             "code": "kernel_runtime_branch_already_active",
@@ -13454,7 +13918,9 @@
       "checkId": "kernel.syscall.run-liveness.lease_renewal",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.run-liveness.syscall",
+        "planVersion": "0.1.0",
         "adapterErrors": {
           "wrongOwner": {
             "code": "run_lease_owner_mismatch",
@@ -13639,7 +14105,9 @@
       "checkId": "kernel.syscall.run-liveness.stale_preemption",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.run-liveness.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backend10",
           "worker10",
@@ -13746,7 +14214,9 @@
       "checkId": "kernel.syscall.scope-isolation.own_content",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.scope-isolation.syscall",
+        "planVersion": "0.3.0",
         "traceStepIds": [
           "scopeA",
           "backend0",
@@ -13834,7 +14304,9 @@
       "checkId": "kernel.syscall.scope-isolation.own_enumeration",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.scope-isolation.syscall",
+        "planVersion": "0.3.0",
         "traceStepIds": [
           "scopeA",
           "backend0",
@@ -13940,7 +14412,9 @@
       "checkId": "kernel.syscall.shared_writer.race",
       "details": {
         "adapterId": "typescript-kernel-postgres",
+        "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.shared-writer.syscall",
+        "planVersion": "0.1.0",
         "traceStepIds": [
           "backendClock",
           "workerClock",
