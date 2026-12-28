@@ -6,6 +6,7 @@
     {
       "operationId": "fixture.store.has",
       "kind": "syscall",
+      "deprecated": true,
       "binding": "fixture.store",
       "capability": "fixture.store",
       "input": {
@@ -67,9 +68,7 @@
       "kind": "syscall",
       "binding": "fixture.store",
       "capability": "fixture.store",
-      "input": {
-        "type": "object"
-      },
+      "input": true,
       "observation": {
         "result": {
           "type": "object",

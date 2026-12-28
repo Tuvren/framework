@@ -31,7 +31,13 @@ import nodePath from "node:path";
 import { readLiveConformanceTopology } from "../../../scripts/compatibility-report.ts";
 import { assertConformanceEvidence } from "../../../scripts/lib/conformance-contract.ts";
 import type { ConformanceFailure } from "../../../scripts/lib/conformance-contract.ts";
+import {
+  assessConformancePlan,
+  loadCertificationAuthority,
+} from "../../plan-compiler/certification-assessment.ts";
+import { loadConformancePlan } from "../../plan-compiler/index.ts";
 import type { ConformancePlanStep } from "../../plan-compiler/index.ts";
+import { JsonRpcAdapterClient } from "../adapter-client.ts";
 import { selectChecks } from "../core/check-selection.ts";
 import type { AdapterFrame } from "../core/json-rpc-session.ts";
 import { readAdapterManifest, readPlans } from "../run-plans.ts";
@@ -1774,6 +1780,215 @@ describe("certification harness failure artifacts", () => {
 });
 
 describe("kernel syscall argument projection", () => {
+  const probe = async (
+    operation: string,
+    step: Omit<ConformancePlanStep, "stepId" | "operation"> | undefined,
+    cleanupFailure = false
+  ) => {
+    const directory = await mkdtemp(nodePath.join(tmpdir(), "syscall-"));
+    tempDirs.push(directory);
+    const path = nodePath.join(directory, "probe.json");
+    const health = operation === "kernel.backend.health";
+    const hash = "0".repeat(64);
+    await writeFile(
+      path,
+      JSON.stringify({
+        packetId: "tuvren.kernel.protocol",
+        planId: "projection.probe",
+        planVersion: "0.1.0",
+        certificationRules: "enforcing",
+        applicability: {
+          capabilities: [health ? "kernel.backend-spi" : "kernel.syscall"],
+        },
+        checks: [
+          {
+            checkId: "projection.probe.call",
+            operation,
+            input: { hex: "01" },
+            steps:
+              step === undefined
+                ? undefined
+                : [{ stepId: "call", operation, ...step }],
+            assertions: [
+              {
+                kind: "resultField",
+                field: `${step === undefined ? "$" : "$.trace.call.result"}${health ? ".ok" : ""}`,
+                equals: health ? true : hash,
+              },
+            ],
+          },
+        ],
+      })
+    );
+    const plan = await loadConformancePlan(path);
+    const manifest = await readAdapterManifest(
+      "typescript/kernel/conformance-adapter/adapter.json"
+    );
+    const authority = await loadCertificationAuthority(
+      manifest.authorityPackets
+    );
+    plan.catalog = authority.packets.get(plan.plan.packetId)?.catalog;
+    const assessment = assessConformancePlan(plan.plan, path, authority);
+    expect(assessment.mode).toBe("enforcing");
+    const dispatched: unknown[] = [];
+    const [entry] = await runScheduledChecks(
+      manifest,
+      plan.checks.map((compiledCheck, index) => ({
+        plan,
+        compiledCheck,
+        index,
+      })),
+      1,
+      (id) => id,
+      true,
+      undefined,
+      () => {
+        const client = new JsonRpcAdapterClient({
+          command: manifest.command,
+          cwd: REPO_ROOT,
+        });
+        client.dispatch = (_operation, input) => {
+          dispatched.push(input);
+          return Promise.resolve({
+            kind: "result",
+            value: { result: health ? { ok: true } : hash },
+          });
+        };
+        if (cleanupFailure) {
+          client.destroyInstance = () =>
+            Promise.reject(new Error("destroy failed"));
+        }
+        return client;
+      }
+    );
+    return {
+      dispatched,
+      result: entry?.checkResult,
+      violations: assessment.violations,
+    };
+  };
+
+  const put = "kernel.store.put";
+  const nested = { blob: { $bytes: { $ref: "input.hex" } } };
+  test.each(["setClock", "subscribe", "pull"] as const)(
+    "cannot bypass syscall validation with action %s",
+    async (action) => {
+      for (const instance of [undefined, "primary"]) {
+        const { dispatched, result, violations } = await probe(put, {
+          action,
+          instance,
+          arguments: { blob: { $bytes: "01" }, mediaTyp: "ignored" },
+        });
+        expect(dispatched).toEqual([]);
+        expect(violations).toContainEqual(
+          expect.objectContaining({ rule: "control-input" })
+        );
+        expect(result?.failure?.classification).toBe("verification");
+      }
+    }
+  );
+
+  test.each([{}, { input: { ignored: true }, instance: "primary" }, undefined])(
+    "rejects a legacy envelope on a closed empty syscall: %j",
+    async (step) => {
+      const { dispatched, result, violations } = await probe(
+        "kernel.backend.health",
+        step
+      );
+      expect(dispatched).toEqual([]);
+      expect(violations).toContainEqual(
+        expect.objectContaining({ rule: "control-input" })
+      );
+      expect(result?.details?.verificationError).toContain(
+        "kernel.backend.health"
+      );
+    }
+  );
+
+  test("accepts explicit empty syscall arguments", async () => {
+    const { dispatched, result, violations } = await probe(
+      "kernel.backend.health",
+      { arguments: {} }
+    );
+    expect(violations).toEqual([]);
+    expect(dispatched).toEqual([{}]);
+    expect(result?.status).toBe("pass");
+  });
+
+  test("defers nested byte references but not undeclared parameters", async () => {
+    const valid = await probe(put, { arguments: nested });
+    expect(valid.dispatched).toEqual([{ blob: { $bytes: "01" } }]);
+    expect(valid.result?.status).toBe("pass");
+    expect(valid.violations).toEqual([]);
+    const invalid = await probe(put, {
+      arguments: { ...nested, mediaTyp: "ignored" },
+    });
+    expect(invalid.dispatched).toEqual([]);
+    expect(invalid.violations).toContainEqual(
+      expect.objectContaining({ message: expect.stringContaining("mediaTyp") })
+    );
+  });
+
+  test("defers references in array entries and recursive records, not their siblings", async () => {
+    const schema = {
+      schemaId: "sample",
+      incorporationRules: [],
+      paths: [
+        {
+          path: { $ref: "input.hex" },
+          collection: "single",
+          metadata: { $map: [["key", nested.blob]] },
+        },
+      ],
+    };
+    const valid = await probe("kernel.schema.register", {
+      arguments: { schema },
+    });
+    expect(valid.dispatched).toEqual([
+      {
+        schema: {
+          ...schema,
+          paths: [
+            {
+              path: "01",
+              collection: "single",
+              metadata: { $map: [["key", { $bytes: "01" }]] },
+            },
+          ],
+        },
+      },
+    ]);
+    expect(valid.violations).toEqual([]);
+    const invalid = await probe("kernel.schema.register", {
+      arguments: {
+        schema: {
+          ...schema,
+          paths: [...schema.paths, { path: "other", collection: "invalid" }],
+        },
+      },
+    });
+    expect(invalid.violations).toContainEqual(
+      expect.objectContaining({ rule: "control-input" })
+    );
+    expect(invalid.dispatched).toEqual([]);
+  });
+
+  test("keeps argument verification separate from failed cleanup", async () => {
+    const { dispatched, result, violations } = await probe(
+      put,
+      { arguments: { blob: { $ref: "input.hex" } } },
+      true
+    );
+    expect(violations).toEqual([]);
+    expect(dispatched).toEqual([]);
+    expect(result?.failure?.classification).toBe("verification");
+    expect(result?.details?.verificationError).toContain(
+      "step call kernel.store.put arguments: data/blob must be object"
+    );
+    expect(result?.details?.cleanupError).toBe("destroy failed");
+    expect(result?.details).not.toHaveProperty("adapterError");
+  });
+
   const runCheck = async (checkId: string, plans: string[] = []) => {
     const manifest = await readAdapterManifest(
       "typescript/kernel/conformance-adapter/adapter-sqlite.json"
@@ -1936,7 +2151,42 @@ describe("native operation errors", () => {
       // error-code string the capture case returns, and its declared errors
       // include invalid_kernel_record_value. The unlisted probe error stays
       // deliberately undeclared by that catalog entry.
-      const catalogedOperation = "kernel.codec.decode";
+      const single = assertionLocation.startsWith("single");
+      const catalogedOperation = single
+        ? "probe.legacy.decode"
+        : "kernel.codec.decode";
+      let operationCatalog = nodePath.join(
+        REPO_ROOT,
+        "spec/conformance/kernel/operations.json"
+      );
+      if (single) {
+        // Direct dispatch is legacy-only. Keep its native error grading under test.
+        const catalog = JSON.parse(
+          await readFile(operationCatalog, "utf8")
+        ) as {
+          operations: { operationId: string }[];
+        };
+        const decode = catalog.operations.find(
+          ({ operationId }) => operationId === "kernel.codec.decode"
+        );
+        operationCatalog = nodePath.join(dir, "operations.json");
+        await writeFile(
+          operationCatalog,
+          JSON.stringify({
+            catalogId: "probe.legacy",
+            catalogVersion: "0.1.0",
+            packetId: "tuvren.kernel.protocol",
+            operations: [
+              {
+                ...decode,
+                operationId: catalogedOperation,
+                deprecated: true,
+                input: true,
+              },
+            ],
+          })
+        );
+      }
       const code =
         codeKind === "native_expected"
           ? "invalid_kernel_record_value"
@@ -1954,14 +2204,7 @@ describe("native operation errors", () => {
         packetPath,
         JSON.stringify({
           packetId: "tuvren.kernel.protocol",
-          ...(assertionLocation === "uncatalogued"
-            ? {}
-            : {
-                operationCatalog: nodePath.join(
-                  REPO_ROOT,
-                  "spec/conformance/kernel/operations.json"
-                ),
-              }),
+          ...(assertionLocation === "uncatalogued" ? {} : { operationCatalog }),
           conformancePlans: [
             { path: planPath, planId: "native-errors", planVersion: "0.1.0" },
           ],
@@ -2044,7 +2287,7 @@ describe("native operation errors", () => {
           packetId: "tuvren.kernel.protocol",
           planVersion: "0.1.0",
           checks: [
-            assertionLocation.startsWith("single")
+            single
               ? {
                   checkId: "probe.errors",
                   operation: operationId,

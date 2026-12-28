@@ -48,6 +48,7 @@ import type { CatalogOperation } from "./certification-rules.js";
 import { nativeErrorAsserted } from "./certification-rules.js";
 import {
   appendCleanupFailure,
+  CleanupError,
   primaryError,
   ProcessStartError,
   readErrorMessage,
@@ -58,6 +59,7 @@ import { collectOutcomes } from "./collect-steps.js";
 import type { CollectedAwait } from "./collect-steps.js";
 import {
   controlConsumesInstance,
+  syscallProjectionProblem,
   usesOperationInput,
 } from "./control-input.js";
 import { createCheckResult } from "./evidence.js";
@@ -1868,6 +1870,17 @@ export const createStepExecution = (
     const { check } = compiledCheck;
 
     try {
+      for (const step of check.steps?.length ? check.steps : [undefined]) {
+        const problem = syscallProjectionProblem(
+          plan.catalog?.operations.get(step?.operation ?? check.operation),
+          step
+        );
+        if (problem !== undefined) {
+          throw new ArgumentResolutionError(
+            `${step === undefined ? `check ${check.checkId}` : `step ${step.stepId}`} ${problem}`
+          );
+        }
+      }
       client.setLosslessObservations(false);
       if (supervisor === undefined) {
         const capabilities = await client.initialize(
@@ -2058,9 +2071,15 @@ export const createStepExecution = (
         })),
       ];
 
+      const primary = primaryError(error);
       return createCheckResult(check.checkId, assertionResults, {
-        ...(error instanceof ArgumentResolutionError
-          ? { verificationError: message }
+        ...(primary instanceof ArgumentResolutionError
+          ? {
+              verificationError: primary.message,
+              ...(error instanceof CleanupError
+                ? { cleanupError: readErrorMessage(error.cleanupError) }
+                : {}),
+            }
           : { adapterError: readAdapterFailure(error) }),
         adapterId: manifest.adapterId,
         planId: plan.plan.planId,

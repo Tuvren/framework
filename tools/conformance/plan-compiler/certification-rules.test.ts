@@ -471,6 +471,7 @@ describe("observation-local references", () => {
           capability: "fixture.store",
           input: { type: "object" },
           kind: "syscall",
+          deprecated: true,
           observation: {
             result: {
               $defs: {
@@ -898,6 +899,7 @@ describe("integrity observation operands", () => {
             {
               operationId: "fixture.store.echo",
               kind: "syscall",
+              deprecated: true,
               binding: "fixture.store",
               capability: "fixture.store",
               input: {
