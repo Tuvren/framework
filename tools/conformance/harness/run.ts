@@ -65,8 +65,13 @@ import type {
   AssertionDiagnosis,
   AssertionEvaluationDependencies,
 } from "./assertion-engine/index.js";
+import {
+  diagnosticAssertionIds,
+  profileApplicabilityAssertionId,
+} from "./core/assertion-id.js";
 import { applyShard, selectChecks } from "./core/check-selection.js";
 import type { ScheduledCheck } from "./core/check-selection.js";
+import { planAttribution } from "./core/evidence.js";
 
 // biome-ignore lint/performance/noBarrelFile: compatibility facade preserves the existing import path
 export { selectChecks } from "./core/check-selection.js";
@@ -498,10 +503,15 @@ const executeScheduledCheck = async (
     checkResult = {
       ...createCheckResult(
         checkId,
-        [{ assertionId: `${checkId}.setup`, message, status: "fail" }],
+        [
+          {
+            assertionId: diagnosticAssertionIds(checkId).setup,
+            message,
+            status: "fail",
+          },
+        ],
         {
-          adapterId: manifest.adapterId,
-          planId: scheduledCheck.plan.plan.planId,
+          ...planAttribution(manifest.adapterId, scheduledCheck.plan),
           ...(!recordCertification || supervision === undefined
             ? {}
             : { process: { epochs: supervision.history } }),
@@ -876,7 +886,7 @@ const main = async (): Promise<void> => {
         finding.checkId,
         [
           {
-            assertionId: `${finding.checkId}.applicability`,
+            assertionId: profileApplicabilityAssertionId(finding.checkId),
             status: "fail",
             message: finding.message,
           },

@@ -108,7 +108,7 @@ tickets:
       evidence: "Every plan-backed success, failure and unsupported result retains its adapter, packet, plan and version from harness output through compact reporting and resolves against the matching authority revision. Preserve a revision-bound Go example before legacy selection ends: despite its canonical suite label, the result itself identifies plan tuvren.kernel.protocol.extended from tuvren.kernel.legacy at 0.3.0. Changing only the packet or only the plan version, or omitting either, makes the compatibility checker reject the affected row. The original example passes, aggregate certificate provenance remains verifiable and diagnostics without a selected plan acquire no fabricated identity."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: in_progress
     replaces:
       - "EPIC-DQ#follow-up:8f104a1aebde"
   - id: KRT-E005

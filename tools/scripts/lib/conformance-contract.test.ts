@@ -16,6 +16,7 @@
 
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   chmod,
   copyFile,
@@ -41,13 +42,11 @@ import {
   CERTIFICATION_MANIFEST_PATH,
   readCertificationManifest,
 } from "../../conformance/certification/certification-manifest.ts";
-import {
-  diagnosticAssertionIds,
-  profileApplicabilityAssertionId,
-} from "../../conformance/harness/core/assertion-id.ts";
 import { createMemoryAuthoritySource } from "../../conformance/harness/core/authority-source.ts";
+import { planAttribution } from "../../conformance/harness/core/evidence.ts";
 import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
 import { failureProbeAdapterScript } from "../../conformance/harness/test/run-adapters-fixture.ts";
+import { loadConformancePlan } from "../../conformance/plan-compiler/index.ts";
 import {
   classifyConformanceReportStatus,
   type CompatibilityMatrix,
@@ -76,6 +75,7 @@ import {
   toCheckedInCheckResult,
 } from "./conformance-contract.ts";
 import { readConformanceSuiteManifest } from "./conformance-suite-manifest.ts";
+import historicalGo from "./fixtures/go-legacy-attribution.json" with { type: "json" };
 
 const SCHEMA_VIOLATION = /certification-evidence\.schema\.json/u;
 const CERTIFICATE_COMPLETE_VIOLATION = /certificate\/complete/u;
@@ -87,14 +87,29 @@ const checkedIn = (check: ConformanceCheckResult) =>
       `bun tools/conformance/harness/run.ts --adapter adapter.json --check ${id}`
   );
 
+const sampleIdentity = {
+  adapterId: "sample",
+  packetId: "sample",
+  planId: "sample",
+  planVersion: "0.1.0",
+};
+
 const runnerEvidence = () => ({
   adapterId: "sample",
   boundary: "kernel",
   capabilities: ["kernel.store"],
   checkResults: [
-    createCheckResult("sample.check", [
-      createAssertionResult("sample.check.1.resultField", true),
-    ]),
+    createCheckResult(
+      "sample.check",
+      [
+        createAssertionResult("sample.check.1.resultField", true),
+        createAssertionResult(
+          "sample.check.requiredEvidence.result.status",
+          true
+        ),
+      ],
+      sampleIdentity
+    ),
   ],
   implementationId: "sample",
   language: "typescript",
@@ -1221,21 +1236,7 @@ const selectSampleCheck = async (directory: string) => {
       certified: [],
     })
   );
-  await writeFile(
-    path.join(directory, "harness.json"),
-    JSON.stringify({
-      ...sample,
-      checkResults: [
-        createCheckResult("sample.check", [
-          createAssertionResult("sample.check.1.resultField", true),
-          createAssertionResult(
-            "sample.check.requiredEvidence.result.status",
-            true
-          ),
-        ]),
-      ],
-    })
-  );
+  await writeFile(path.join(directory, "harness.json"), JSON.stringify(sample));
   await writeFile(
     packet,
     JSON.stringify({
@@ -1612,26 +1613,63 @@ for (const [carrier, code] of [
   });
 }
 
-test("capture identities cover the harness's inline diagnostic assertions", async () => {
-  const ids = diagnosticAssertionIds("check");
-  const inline = new Set<string>();
-  for (const file of ["run.ts", "core/step-execution.ts"]) {
-    const source = await readFile(
-      path.join(root, "tools/conformance/harness", file),
-      "utf8"
-    );
-    for (const [, suffix] of source.matchAll(
-      /assertionId:\s*`\$\{[^}]+\}\.([^`$]+)`/gu
-    )) {
-      inline.add(`check.${suffix}`);
+const attribution = ({
+  adapterId,
+  packetId,
+  planId,
+  planVersion,
+}: Record<string, unknown>) => ({ adapterId, packetId, planId, planVersion });
+
+test(`Go selection at ${historicalGo.revision} resolves against the selected plan, not its suite`, async () => {
+  await scratch(async (directory) => {
+    const {
+      adapterId,
+      checkResults: [original],
+      evidencePath,
+      suiteId,
+      suiteVersion,
+    } = historicalGo;
+    const file = path.join(directory, path.basename(historicalGo.planPath));
+    await writeFile(file, JSON.stringify(historicalGo.plan));
+    const plan = await loadConformancePlan(file);
+    const [compiledCheck] = plan.checks;
+    const { checkId } = compiledCheck.check;
+    expect(original.checkId).toBe(checkId);
+    const selection = new Map([
+      [checkId, { adapterId, compiledCheck, plan, index: 0 }],
+    ]);
+    const verify = (details: object) => {
+      const failures = new EvidenceViolations();
+      checkStoredVerdicts(
+        evidencePath,
+        {
+          ...runnerEvidence(),
+          adapterId,
+          suiteId,
+          suiteVersion,
+          checkResults: [{ ...original, details }],
+        },
+        selection,
+        "harness",
+        failures
+      );
+      return failures.messages;
+    };
+    const details = {
+      ...original.details,
+      packetId: "tuvren.kernel.legacy",
+      planVersion: "0.3.0",
+    };
+    expect(verify(details)).toEqual([]);
+    for (const [field, value] of Object.entries({
+      packetId: suiteId,
+      planVersion: suiteVersion,
+    })) {
+      expect(verify({ ...details, [field]: value })).toEqual([
+        `${evidencePath} ${checkId} invalid attribution: details.${field}`,
+      ]);
     }
-  }
-  expect(inline).toEqual(
-    new Set([
-      ...Object.values(ids).filter((id) => id !== ids.cleanup),
-      profileApplicabilityAssertionId("check"),
-    ])
-  );
+  });
 });
 
 const decoder = "kernel.codec.decode.indefinite-length-text-string";
@@ -1687,6 +1725,7 @@ const unsupportedCapture = (check: StoredCheckCopy) => {
     },
   ];
   check.details = {
+    ...attribution(check.details),
     unsupported: {
       code: "kernel_fault_point_unsupported",
       message: "No fault available!",
@@ -1703,17 +1742,15 @@ const missingWhen: CaptureCase = {
   },
 };
 
-const unsupportedOverflow = (withIdentities: boolean): CaptureCase => ({
+const unsupportedOverflow: CaptureCase = {
   checkId: conditional,
   change(check) {
-    const { adapterId, planId } = check.details;
     unsupportedCapture(check);
     check.details = {
-      ...(withIdentities ? { adapterId, planId } : {}),
+      ...check.details,
       "[omitted]": "literal",
       note: oversized,
       more: Array.from({ length: 251 }, () => 1),
-      unsupported: check.details.unsupported,
     };
   },
   omissions: 2,
@@ -1724,7 +1761,7 @@ const unsupportedOverflow = (withIdentities: boolean): CaptureCase => ({
       "[omitted]": true,
     };
   },
-});
+};
 
 const captureCases: Record<string, CaptureCase> = {
   "reprojects every tracked harness file byte for byte": {},
@@ -1765,10 +1802,8 @@ const captureCases: Record<string, CaptureCase> = {
   },
   "root overflow preserves identities": {
     change(check) {
-      const { adapterId, planId } = check.details;
       check.details = {
-        adapterId,
-        planId,
+        ...attribution(check.details),
         ...Object.fromEntries(
           Array.from({ length: 256 }, (_, i) => [`key-${i}`, i])
         ),
@@ -1776,14 +1811,19 @@ const captureCases: Record<string, CaptureCase> = {
     },
     omissions: 1,
     projected(check) {
-      const { adapterId, planId } = check.details;
-      check.details = { adapterId, planId, "[omitted]": true };
+      check.details = { ...attribution(check.details), "[omitted]": true };
     },
   },
-  "unsupported subtree overflow with literal placeholder":
-    unsupportedOverflow(false),
   "unsupported subtree overflow with literal placeholder and identities":
-    unsupportedOverflow(true),
+    unsupportedOverflow,
+  "unsupported without attribution": {
+    checkId: conditional,
+    reject: true,
+    change(check) {
+      unsupportedCapture(check);
+      check.details = { unsupported: check.details.unsupported };
+    },
+  },
   "alternate cause": decoderChange({
     details: { cause: "Indefinite text is not supported" },
   }),
@@ -2099,7 +2139,9 @@ for (const [name, scenario] of Object.entries(captureCases)) {
 
 const sampleCheck = runnerEvidence().checkResults[0];
 const withDetails = (details: Record<string, unknown>) => ({
-  checkResults: [{ ...sampleCheck, details }],
+  checkResults: [
+    { ...sampleCheck, details: { ...sampleIdentity, ...details } },
+  ],
 });
 const bareFailure = {
   checkResults: [
@@ -2112,7 +2154,7 @@ const bareFailure = {
           "raw failure"
         ),
       ],
-      { planId: "sample" }
+      sampleIdentity
     ),
   ],
   status: "fail",
@@ -2120,6 +2162,12 @@ const bareFailure = {
 };
 for (const [carrier, change] of Object.entries({
   "bare failure": bareFailure,
+  "wrong packet": withDetails({ packetId: "tuvren.sample" }),
+  "wrong version": withDetails({ planVersion: "0.0.1" }),
+  "missing adapter": withDetails({ adapterId: undefined }),
+  "missing plan": withDetails({ planId: undefined }),
+  "missing packet": withDetails({ packetId: undefined }),
+  "missing version": withDetails({ planVersion: undefined }),
   adapterId: { adapterId: marker },
   boundary: { boundary: marker },
   suiteId: { suiteId: marker },
@@ -2136,28 +2184,38 @@ for (const [carrier, change] of Object.entries({
   checkId: { checkResults: [{ ...sampleCheck, checkId: marker }] },
   assertionId: {
     checkResults: [
-      createCheckResult("sample.check", [createAssertionResult(marker, true)]),
+      createCheckResult(
+        "sample.check",
+        [createAssertionResult(marker, true)],
+        sampleIdentity
+      ),
     ],
   },
   "when message": {
     checkResults: [
-      createCheckResult("sample.check", [
-        {
-          ...createAssertionResult(
-            "sample.check.1.resultField",
-            true,
-            "unreviewed message"
-          ),
-          when: "not_applied",
-        },
-      ]),
+      createCheckResult(
+        "sample.check",
+        [
+          {
+            ...createAssertionResult(
+              "sample.check.1.resultField",
+              true,
+              "unreviewed message"
+            ),
+            when: "not_applied",
+          },
+        ],
+        sampleIdentity
+      ),
     ],
   },
   "unknown assertion suffix": {
     checkResults: [
-      createCheckResult("sample.check", [
-        createAssertionResult("sample.check.unlisted", true),
-      ]),
+      createCheckResult(
+        "sample.check",
+        [createAssertionResult("sample.check.unlisted", true)],
+        sampleIdentity
+      ),
     ],
   },
   "uncatalogued message": withDetails({
@@ -2294,6 +2352,207 @@ for (const destination of [
     });
   });
 }
+
+describe("selected plan attribution through the compatibility CLI", () => {
+  let directory: string;
+  let stored: string;
+  const relative = `${reports}/evidence/${harnessTarget}`;
+  const identity = (checkId: string) => ({
+    packetId: "tuvren.kernel.protocol",
+    planId: `probe.${checkId}`,
+    planVersion: "0.4.0",
+  });
+  const statuses = ["fail", "pass", "unsupported"];
+  let capture: RunCommandResult;
+
+  beforeAll(async () => {
+    directory = await scratchDirectory();
+    await prepareRefresh(directory);
+    const adapter = await readAdapterManifest(kernelAdapter);
+    const adapterPath = path.join(
+      directory,
+      "rust/conformance-adapter/adapter.json"
+    );
+    const packet = path.join(directory, "probe-packet.json");
+    await writeFile(
+      adapterPath,
+      JSON.stringify({
+        ...adapter,
+        profiles: undefined,
+        authorityPackets: [packet],
+      })
+    );
+    const operation = "kernel.codec.hashOpaque";
+    const digest = createHash("sha256").digest("hex");
+    const checks = [
+      ...["pass", "fail"].map((checkId) => ({
+        checkId,
+        operation,
+        steps: [
+          {
+            stepId: "hash",
+            operation,
+            arguments: { bytes: { $bytes: "" } },
+          },
+        ],
+        assertions: [
+          {
+            kind: "resultField",
+            field: "$.trace.hash.result",
+            equals: checkId === "pass" ? digest : "wrong",
+          },
+        ],
+      })),
+      {
+        checkId: "unsupported",
+        operation: "kernel.fault.arm",
+        steps: [
+          {
+            stepId: "arm",
+            operation: "kernel.fault.arm",
+            action: "armFault",
+            arguments: {
+              point: "commit-outcome-unknown",
+              selector: {},
+              occurrence: 1,
+              mode: "throw",
+            },
+          },
+        ],
+        assertions: [
+          {
+            kind: "resultField",
+            field: "$.trace.arm.result.token",
+            equals: "unused",
+          },
+        ],
+      },
+    ];
+    const conformancePlans = await Promise.all(
+      checks.map(async (check) => {
+        const { packetId, ...reference } = identity(check.checkId);
+        const file = path.join(directory, `${reference.planId}.json`);
+        const capability =
+          check.operation === operation
+            ? "kernel.codec"
+            : "kernel.fault-injection";
+        await writeFile(
+          file,
+          JSON.stringify({
+            packetId,
+            ...reference,
+            applicability: { capabilities: [capability] },
+            checks: [check],
+          })
+        );
+        return { ...reference, path: file };
+      })
+    );
+    await writeFile(
+      packet,
+      JSON.stringify({
+        packetId: "tuvren.kernel.protocol",
+        operationCatalog: "spec/conformance/kernel/operations.json",
+        conformancePlans,
+      })
+    );
+    capture = await runCommand(
+      [
+        process.execPath,
+        "tools/conformance/harness/run.ts",
+        "--adapter",
+        adapterPath,
+      ],
+      {
+        cwd: root,
+        captureOutput: true,
+        env: { VERIFY_LOG_DIR: path.join(directory, ".cache/harness") },
+      }
+    );
+    expect(capture.code, capture.stderr).toBe(1);
+    const result = await refresh(directory, true, {
+      ...capture,
+      target: "harness",
+    });
+    expect(result.code, result.stderr).toBe(0);
+    stored =
+      (await readArtifacts(directory)).get(`evidence/${harnessTarget}`) ?? "";
+    const expected = (checkId: string) => ({
+      ...identity(checkId),
+      adapterId: adapter.adapterId,
+    });
+    for (const text of [capture.stdout, stored]) {
+      const rows: StoredCheckCopy[] = JSON.parse(text).checkResults;
+      expect(rows.map((row) => row.status)).toEqual(statuses);
+      for (const row of rows) {
+        expect(row.details).toMatchObject(expected(row.checkId));
+      }
+    }
+    expect(JSON.parse(stored).checkResults[0].details).toEqual(
+      expected("fail")
+    );
+  });
+  afterAll(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  for (const field of ["packetId", "planVersion"]) {
+    for (const value of ["wrong", undefined]) {
+      test.each(statuses)(
+        `rejects ${value ?? "missing"} ${field} on %s`,
+        async (checkId) => {
+          const copy: { checkResults: StoredCheckCopy[] } = JSON.parse(stored);
+          const row = copy.checkResults.find(
+            (entry) => entry.checkId === checkId
+          );
+          if (!row) {
+            throw new Error(`missing ${checkId}`);
+          }
+          row.details[field] = value;
+          await writeFile(path.join(directory, relative), JSON.stringify(copy));
+          const result = await publication(directory, "check", "--check");
+          expect(result.code).toBe(1);
+          expect(result.stderr).toContain(
+            `${relative} ${checkId} invalid attribution: details.${field}`
+          );
+          expect(result.stderr.includes(`${relative} fail failed:`)).toBe(
+            checkId !== "fail"
+          );
+        }
+      );
+    }
+  }
+
+  test("a changed selected version after capture blocks promotion even for permitted failures", async () => {
+    await writeFile(path.join(directory, relative), stored);
+    const before = await generationBytes(path.join(directory, reports));
+    await writeFile(
+      path.join(directory, certification, "compatibility-certificates.ts"),
+      `
+      export const collectCompatibilityCertificates = async () => {
+        const plan = await Bun.file("probe.fail.json").json();
+        await Bun.write("probe.fail.json", JSON.stringify({...plan, planVersion: "0.5.0"}));
+        return [];
+      };
+      export const assertCompatibilityCertificates = async () => {};
+    `
+    );
+    const file = path.join(directory, "probe.fail.json");
+    const original = await readFile(file);
+    const result = await refresh(directory, true, {
+      ...capture,
+      target: "harness",
+    });
+    await writeFile(file, original);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      `${relative} fail invalid attribution: details.planVersion`
+    );
+    expect(await generationBytes(path.join(directory, reports))).toEqual(
+      before
+    );
+  });
+});
 
 const expectPrivateFailure = async (
   directory: string,
@@ -2434,6 +2693,7 @@ for (const field of [
           "sample.check",
           [createAssertionResult("sample.check.1.resultField", false, message)],
           {
+            ...sampleIdentity,
             ...(field === "process.stderrTail"
               ? { process: { stderrTail: marker } }
               : {}),
@@ -2485,9 +2745,11 @@ test("compatibility refresh publishes compact structured failures only as red re
       ...runnerEvidence(),
       checkResults: [
         {
-          ...createCheckResult("sample.check", [
-            createAssertionResult("sample.check.1.resultField", false),
-          ]),
+          ...createCheckResult(
+            "sample.check",
+            [createAssertionResult("sample.check.1.resultField", false)],
+            sampleIdentity
+          ),
           failure: { ...failure, stderrTail: "local only" },
         },
       ],
@@ -2774,7 +3036,11 @@ const unsupportedFaultCase = async () => {
     assertionId: `${faultCheck}.faultSupport`,
     status: "unsupported",
   };
-  const details = { unsupported: { code: "kernel_fault_point_unsupported" } };
+  const identity = planAttribution(topology.adapterId, selected.plan);
+  const details = {
+    ...identity,
+    unsupported: { code: "kernel_fault_point_unsupported" },
+  };
   const prefix: ConformanceAssertionResult[] = [
     {
       assertionId: `${faultCheck}.consumed.1.resultField`,
@@ -2795,7 +3061,7 @@ const unsupportedFaultCase = async () => {
   }
   const verdict = (branches: ConformanceAssertionResult[]) =>
     check(createCheckResult(faultCheck, [...branches, support], details));
-  return { assertions, check, prefix, verdict };
+  return { assertions, check, identity, prefix, verdict };
 };
 
 test("stored verdict helper checks three boolean branches in the executed prefix (changing the plan invalidates the CLI certificate digest)", async () => {
@@ -2839,7 +3105,7 @@ test("stored verdicts allow a value outside the listed literals on a non-boolean
 });
 
 test("unsupported faults retain prior step verdicts; setup and earlier assertion failures remain red", async () => {
-  const { check, prefix, verdict } = await unsupportedFaultCase();
+  const { check, identity, prefix, verdict } = await unsupportedFaultCase();
   expect(verdict(prefix)).toEqual([]);
   const skipped = prefix.map((entry) => ({
     ...entry,
@@ -2859,7 +3125,7 @@ test("unsupported faults retain prior step verdicts; setup and earlier assertion
     `copy ${faultCheck} failed: ${failed.assertionId}`,
   ]);
   const setup = createAssertionResult(`${faultCheck}.setup`, false);
-  expect(check(createCheckResult(faultCheck, [setup]))).toEqual([
+  expect(check(createCheckResult(faultCheck, [setup], identity))).toEqual([
     `copy ${faultCheck} failed: ${setup.assertionId}`,
   ]);
 });
@@ -2991,6 +3257,22 @@ describe("conformance evidence contract", () => {
     expect(findCheckedInFailureViolations(evidence.checkResults)).toEqual([
       "checkResults[0].failure must keep only classification and replay; found arguments, exit, frameLog, observation, operands, stderrTail",
     ]);
+  });
+
+  test("checked-in attribution is neither bounded nor replaced by a fault token alias", () => {
+    const identity = {
+      ...sampleIdentity,
+      packetId: oversized,
+      planVersion: oversized,
+    };
+    const result = checkedIn({
+      ...sampleCheck,
+      details: { ...identity, fault: { armed: [{ token: oversized }] } },
+    });
+    expect(result.details).toEqual({
+      ...identity,
+      fault: { armed: [{ token: "fault-token-1" }] },
+    });
   });
 
   test("checked-in fault tokens are stable while preserving their correlations", () => {

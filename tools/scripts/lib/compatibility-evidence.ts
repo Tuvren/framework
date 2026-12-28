@@ -30,6 +30,7 @@ import {
   assertConformanceSummary,
   type ConformanceCheckResult,
   findCheckedInFailureViolations,
+  planAttribution,
   readConformanceCheckResults,
   type SuiteCheck,
 } from "../../conformance/harness/core/evidence.js";
@@ -38,27 +39,41 @@ import type {
   ConformancePlanWhen,
 } from "../../conformance/harness/core/plan.js";
 
-export type ExpectedCheck = ScheduledCheck | SuiteCheck | "profile";
+export type ExpectedCheck =
+  | (ScheduledCheck & { adapterId: string })
+  | SuiteCheck
+  | "profile";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const attributionMismatches = (
+  { details = {} }: ConformanceCheckResult,
+  expected: ExpectedCheck
+): string[] => {
+  if (expected === "profile" || !("compiledCheck" in expected)) {
+    return ["adapterId", "packetId", "planId", "planVersion"].filter((key) =>
+      Object.hasOwn(details, key)
+    );
+  }
+  return Object.entries(planAttribution(expected.adapterId, expected.plan))
+    .filter(([key, value]) => details[key] !== value)
+    .map(([key]) => key);
+};
+
 const hasKnownDetailIdentities = (
   { details = {}, status }: ConformanceCheckResult,
-  { compiledCheck: { check }, plan }: ScheduledCheck,
-  adapterId: string
+  { compiledCheck: { check }, plan }: ScheduledCheck
 ): boolean => {
   const { adapterErrors, traceStepIds, unsupported } = details;
   const steps = new Map((check.steps ?? []).map((step) => [step.stepId, step]));
   if (
-    (details.adapterId !== undefined && details.adapterId !== adapterId) ||
-    (details.planId !== undefined && details.planId !== plan.plan.planId) ||
-    (traceStepIds !== undefined &&
-      !(
-        Array.isArray(traceStepIds) &&
-        new Set(traceStepIds).size === traceStepIds.length &&
-        traceStepIds.every((id) => steps.has(id))
-      ))
+    traceStepIds !== undefined &&
+    !(
+      Array.isArray(traceStepIds) &&
+      new Set(traceStepIds).size === traceStepIds.length &&
+      traceStepIds.every((id) => steps.has(id))
+    )
   ) {
     return false;
   }
@@ -97,11 +112,11 @@ const hasKnownDetailIdentities = (
 
 export const hasKnownHarnessIdentities = (
   result: ConformanceCheckResult,
-  expected: ExpectedCheck | undefined,
-  adapterId: string
+  expected: ExpectedCheck | undefined
 ): boolean => {
   if (
     expected === undefined ||
+    attributionMismatches(result, expected).length > 0 ||
     (result.status === "fail") !== (result.failure !== undefined)
   ) {
     return false;
@@ -147,7 +162,7 @@ export const hasKnownHarnessIdentities = (
         ids.has(id) &&
         (when === undefined || messages.has(id)) &&
         (when !== "not_applied" || message === messages.get(id))
-    ) && hasKnownDetailIdentities(result, expected, adapterId)
+    ) && hasKnownDetailIdentities(result, expected)
   );
 };
 
@@ -438,6 +453,13 @@ const checkVerdict = (
 ): void => {
   if (expected === undefined) {
     failures.integrity(`${label} check was not selected`);
+    return;
+  }
+  const mismatches = attributionMismatches(result, expected);
+  if (mismatches.length) {
+    failures.integrity(
+      `${label} invalid attribution: ${mismatches.map((key) => `details.${key}`).join(", ")}`
+    );
     return;
   }
   if (result.status === "fail") {

@@ -138,15 +138,19 @@ test("memory backend verdicts and observation digests match across stdio and ser
     .toSorted((left, right) => left - right);
   expect(left.map(({ index }) => index)).toEqual(scheduledIndexes);
   expect(right.map(({ index }) => index)).toEqual(scheduledIndexes);
-  const scheduledIds = new Map(
-    scheduled.map(({ compiledCheck, index }) => [
-      index,
-      compiledCheck.check.checkId,
-    ])
-  );
+  const selected = new Map(scheduled.map((entry) => [entry.index, entry]));
   for (const side of [left, right]) {
     for (const { checkResult, index } of side) {
-      expect(checkResult.checkId).toBe(scheduledIds.get(index) ?? "");
+      const entry = selected.get(index);
+      expect(checkResult.checkId).toBe(
+        entry?.compiledCheck.check.checkId ?? ""
+      );
+      expect(checkResult.details).toMatchObject({
+        adapterId: manifest.adapterId,
+        packetId: entry?.plan.plan.packetId,
+        planId: entry?.plan.plan.planId,
+        planVersion: entry?.plan.plan.planVersion,
+      });
     }
   }
   expect(right.map(({ index }) => index)).toEqual(

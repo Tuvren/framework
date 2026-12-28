@@ -1,0 +1,55 @@
+{
+  "revision": "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d",
+  "evidencePath": "reports/compatibility/evidence/certification-harness.kernel-go-certification.json",
+  "planPath": "spec/conformance/kernel/plans/kernel-protocol-extended.json",
+  "adapterId": "go-kernel",
+  "suiteId": "tuvren.kernel.protocol",
+  "suiteVersion": "0.1.0",
+  "checkResults": [
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel-protocol-af.branch-set-head-rejects-lateral-lineage.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel-protocol-af.branch-set-head-rejects-lateral-lineage.requiredEvidence.protocolEdgeValidation.branch.lateralHeadCode",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel-protocol-af.branch-set-head-rejects-lateral-lineage.requiredEvidence.result.protocolEdgeValidation.branch.lateralHeadCode",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel-protocol-af.branch-set-head-rejects-lateral-lineage",
+      "details": {
+        "adapterId": "go-kernel",
+        "planId": "tuvren.kernel.protocol.extended"
+      },
+      "status": "pass"
+    }
+  ],
+  "plan": {
+    "applicability": {
+      "capabilities": ["kernel.protocol"]
+    },
+    "checks": [
+      {
+        "assertions": [
+          {
+            "equals": "kernel_runtime_lateral_head_movement",
+            "field": "$.protocolEdgeValidation.branch.lateralHeadCode",
+            "kind": "resultField"
+          }
+        ],
+        "capabilities": ["kernel.edge-validation.composite"],
+        "checkId": "kernel-protocol-af.branch-set-head-rejects-lateral-lineage",
+        "evidence": ["protocolEdgeValidation.branch.lateralHeadCode"],
+        "operation": "kernel.protocol.edge-validation"
+      }
+    ],
+    "packetId": "tuvren.kernel.legacy",
+    "planId": "tuvren.kernel.protocol.extended",
+    "planVersion": "0.3.0"
+  }
+}

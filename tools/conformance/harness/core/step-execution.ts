@@ -40,7 +40,11 @@ import {
   diagnoseAssertionsAsync,
   diagnoseRequiredEvidence,
 } from "./assertion-evaluation.js";
-import { assertionId } from "./assertion-id.js";
+import {
+  assertionId,
+  diagnosticAssertionIds,
+  requiredEvidenceAssertionId,
+} from "./assertion-id.js";
 import { readPath } from "./assertion-path.js";
 import type { SchemaValidatorCompiler } from "./assertion-schema.js";
 import { createBarrierSteps } from "./barrier-steps.js";
@@ -62,7 +66,7 @@ import {
   syscallProjectionProblem,
   usesOperationInput,
 } from "./control-input.js";
-import { createCheckResult } from "./evidence.js";
+import { createCheckResult, planAttribution } from "./evidence.js";
 import type {
   ConformanceCheckResult,
   ConformanceFailure,
@@ -1829,8 +1833,7 @@ export const createStepExecution = (
         );
 
         return createCheckResult(check.checkId, readEvaluations(recorder), {
-          adapterId: manifest.adapterId,
-          planId: plan.plan.planId,
+          ...planAttribution(manifest.adapterId, plan),
           ...(Object.keys(traceAdapterErrors).length > 0
             ? { adapterErrors: traceAdapterErrors }
             : {}),
@@ -2002,8 +2005,7 @@ export const createStepExecution = (
             ...(outcome.kind === "error"
               ? { adapterError: outcome.error }
               : {}),
-            adapterId: manifest.adapterId,
-            planId: plan.plan.planId,
+            ...planAttribution(manifest.adapterId, plan),
           });
         },
         async () => {
@@ -2021,20 +2023,20 @@ export const createStepExecution = (
     } catch (error: unknown) {
       recorder.thrown = error;
       const message = readErrorMessage(error);
+      const diagnostics = diagnosticAssertionIds(check.checkId);
       if (error instanceof UnsupportedFaultPointError) {
         return createCheckResult(
           check.checkId,
           [
             ...readEvaluations(recorder),
             {
-              assertionId: `${check.checkId}.faultSupport`,
+              assertionId: diagnostics.faultSupport,
               message,
               status: "unsupported",
             },
           ],
           {
-            adapterId: manifest.adapterId,
-            planId: plan.plan.planId,
+            ...planAttribution(manifest.adapterId, plan),
             unsupported: { code: error.code, message },
           }
         );
@@ -2044,7 +2046,7 @@ export const createStepExecution = (
         error instanceof ServerClockUnverifiedError
           ? [
               {
-                assertionId: `${check.checkId}.serverClock`,
+                assertionId: diagnostics.serverClock,
                 message,
                 status: "fail" as const,
               },
@@ -2053,7 +2055,7 @@ export const createStepExecution = (
         ...(error instanceof NativeOperationError
           ? [
               {
-                assertionId: `${check.checkId}.nativeError`,
+                assertionId: diagnostics.nativeError,
                 message,
                 status: "fail" as const,
               },
@@ -2065,7 +2067,7 @@ export const createStepExecution = (
           status: "fail" as const,
         })),
         ...compiledCheck.requiredEvidence.map((path) => ({
-          assertionId: `${check.checkId}.requiredEvidence.${path}`,
+          assertionId: requiredEvidenceAssertionId(check.checkId, path),
           message,
           status: "fail" as const,
         })),
@@ -2081,8 +2083,7 @@ export const createStepExecution = (
                 : {}),
             }
           : { adapterError: readAdapterFailure(error) }),
-        adapterId: manifest.adapterId,
-        planId: plan.plan.planId,
+        ...planAttribution(manifest.adapterId, plan),
       });
     }
   };
@@ -2229,7 +2230,8 @@ export const createStepExecution = (
         [
           ...checkResult.assertionResults,
           {
-            assertionId: `${checkResult.checkId}.faultActivation`,
+            assertionId: diagnosticAssertionIds(checkResult.checkId)
+              .faultActivation,
             message: rejection.message,
             status: "fail",
           },
@@ -3165,8 +3167,7 @@ export const createStepExecution = (
           )
         );
         return createCheckResult(check.checkId, readEvaluations(recorder), {
-          adapterId: manifest.adapterId,
-          planId: plan.plan.planId,
+          ...planAttribution(manifest.adapterId, plan),
           ...(recorder.recordCertification &&
           Object.keys(traceAdapterErrors).length > 0
             ? { adapterErrors: traceAdapterErrors }
