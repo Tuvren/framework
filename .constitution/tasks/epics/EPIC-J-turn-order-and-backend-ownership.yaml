@@ -1,7 +1,7 @@
 id: J
-name: "Keep Turn creation order and transaction ownership consistent across stores"
+name: "Keep Turn order, transaction ownership and Scope retirement consistent across stores"
 kind: product
-capabilities: [CAP-002, CAP-003, CAP-005, CAP-006, CAP-035, CAP-036, CAP-064, CAP-066]
+capabilities: [CAP-002, CAP-003, CAP-005, CAP-006, CAP-035, CAP-036, CAP-064, CAP-065, CAP-066, CAP-067]
 depends_on: [B, C, E, N]
 priority: 1
 scope:
@@ -14,6 +14,7 @@ scope:
     - "typescript"
     - "rust/kernel"
     - "rust/kernel-conformance-adapter"
+    - "rust/kernel-grpc-service"
     - "go/kernel"
     - "python/kernel"
     - "dart/kernel"
@@ -27,7 +28,7 @@ scope:
     - ".constitution/tech-spec/data-models/sqlite-schema.meta.yaml"
     - ".constitution/tech-spec/data-models/postgres-schema.meta.yaml"
     - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
-estimated_diff_lines: 13500
+estimated_diff_lines: 16500
 estimate_source: planned
 tickets:
   - id: KRT-J001
@@ -135,3 +136,22 @@ tickets:
     status: planned
     replaces:
       - "KRT-C005"
+  - id: KRT-J007
+    title: "Define and enforce durable Scope retirement across stores"
+    type: Feature
+    effort: 5
+    depends_on: [KRT-J002]
+    category: Correctness
+    verification:
+      command: "bun run verify:kernel"
+      expected: "Exit 0. Shared lifecycle cases and supported store tests prove cutoff, recovery and non-reuse after purge."
+    description: "Apply the 2026-08-19 owner ruling and OD-03 to the portable kernel and storage authority, shared plans and supported stores. Define race-safe open, closing and retired transitions, a cutoff for application-content writes with lifecycle maintenance still permitted, and durable non-reuse without prescribing a storage mechanism. Coordinate host policy and key ownership with KRT-L007. This is separate from the existing sequential purge test."
+    acceptance:
+      mode: contract_test
+      evidence: "Race Scope closure against new work, concurrent writers and stale handles. Check committed content on both sides of the cutoff. Later application writes must fail while permitted maintenance remains available. Inject failures and lost confirmations around closure, retirement and purge. Attempt reuse on the same substrate and after reopening each persistent store. A retired Scope must stay closed even after purge. An unrelated Scope must remain usable and unchanged. Exercise shared conformance and native backend tests and identify any missing coverage."
+      prerequisite_paths:
+        - ".constitution/reports/2026-08-19-interview-realign.md"
+        - ".constitution/architecture/flows/flow-tenant-offboarding-erasure.md"
+    flows: [flow-tenant-offboarding-erasure, flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned

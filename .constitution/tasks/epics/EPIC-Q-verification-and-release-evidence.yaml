@@ -52,18 +52,20 @@ tickets:
     verification:
       command: "bun run conformance"
       expected: "Exit 0. Supervised attribution survives and all three deliberate mismatches fail before they can be credited."
-    description: "Cover successful supervised-host and standard-I/O attribution, nested step error assertions and guard typing. Exercise a cross-packet report plan separately so an unverified argument cannot reach a native call. Keep legacy plan retirement in DJ."
+    description: "Cover successful supervised-host and standard-I/O attribution, nested step error assertions and guard typing. Take over the cross-packet regression previously assigned to EPIC-DJ. A canonical syscall in a report-mode plan naming another packet must never reach a native binding with unchecked arguments. Keep legacy plan retirement in EPIC-DJ and native checks in EPIC-DG and EPIC-DI."
     acceptance:
       mode: contract_test
-      evidence: "A successful supervised result contains its actual adapter, packet, plan and version. A deliberately invalid nested error code, contradictory guarded marker and cross-packet argument mismatch fail at the correct boundary. A valid reference passes. No adapter receives a verdict or a check ID."
+      evidence: "A successful supervised result contains its actual adapter, packet, plan and version. A deliberately invalid nested error code, contradictory guarded marker and cross-packet argument mismatch fail at the correct boundary. A valid reference passes. Record delivery evidence for the original EPIC-DB and EPIC-DQ obligations and their EPIC-E follow-ups. No adapter receives a verdict or a check ID."
     flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: planned
     replaces:
       - "EPIC-E#follow-up:74272034f6f7"
       - "EPIC-E#follow-up:448a540f5e95"
+      - "EPIC-DQ#follow-up:ae6f84a2e73f"
       - "EPIC-E#follow-up:9050c9399bc0"
       - "EPIC-E#follow-up:86373498334c"
+      - "KRT-E006"
   - id: KRT-Q003
     title: "Expose report notices and bound README updates to the marked table"
     type: Chore
