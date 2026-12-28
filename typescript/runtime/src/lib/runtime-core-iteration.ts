@@ -735,8 +735,8 @@ const executeRecoveredIterationPhase = async (
   input: Parameters<typeof executeIterationPhase>[1],
   recoveryPlan: InterruptedIterationRecoveryPlan
 ): Promise<IterationPhaseResult> => {
-  const { assistantMessage } = recoveryPlan;
-  if (assistantMessage === undefined) {
+  const { assistantMessage: msg, assistantMessageHash: hash } = recoveryPlan;
+  if (msg === undefined || hash === undefined) {
     throw new TuvrenRuntimeError(
       "recovered tool-batch execution requires the original assistant message",
       { code: "runtime_recovery_interrupted_iteration_unreadable" }
@@ -745,25 +745,24 @@ const executeRecoveredIterationPhase = async (
 
   const iterationRunId = await beginTrackedIteration(host, input);
   const resolution: RuntimeResolution = { type: "continue_iteration" };
-  const recoveredRunnerResult: Pick<
-    RunnerExecutionResult,
-    "assistantEventReconciliation"
-  > = {};
+  const { messageHashes, messages } = input.headState;
+  const hashes = [...messageHashes, ...recoveryPlan.stagedMessageHashes];
+  const history = [...messages, ...recoveryPlan.stagedMessages];
+  const local = new Set(recoveryPlan.completedCallIds);
+  const toolResults = [...recoveryPlan.completedToolResults];
+  for (const entry of history.slice(hashes.lastIndexOf(hash) + 1)) {
+    if (entry.role === "tool") {
+      toolResults.push(...entry.parts.filter((r) => !local.has(r.callId)));
+    }
+  }
   return await completePreparedIteration(host, input, iterationRunId, {
-    ...(recoveryPlan.assistantMessageHash === undefined
-      ? {}
-      : { assistantMessageHash: recoveryPlan.assistantMessageHash }),
+    assistantMessageHash: hash,
     partial: false,
     rebuildManifestFromHistory: true,
     recoveryPlan,
     requestedToolCalls: recoveryPlan.originalToolCalls,
     resolution,
-    runnerResponse: synthesizeResponse(
-      [assistantMessage],
-      resolution,
-      [],
-      recoveredRunnerResult.assistantEventReconciliation
-    ),
+    runnerResponse: synthesizeResponse([msg], resolution, [], undefined),
     stagedMessageHashes: [...recoveryPlan.stagedMessageHashes],
     stagedMessages: [...recoveryPlan.stagedMessages],
     toolCallsToExecute:
@@ -771,7 +770,7 @@ const executeRecoveredIterationPhase = async (
         ? recoveryPlan.missingToolCalls
         : [],
     toolExecutionMode: recoveryPlan.descriptor?.toolExecutionMode ?? "parallel",
-    toolResults: [...recoveryPlan.completedToolResults],
+    toolResults,
   });
 };
 

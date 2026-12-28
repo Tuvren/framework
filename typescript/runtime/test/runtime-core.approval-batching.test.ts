@@ -57,6 +57,7 @@ const batch = async (
   });
   const dispatches: string[] = [];
   const inputs: (readonly TuvrenMessage[])[] = [];
+  const hooks: string[][] = [];
   const assistant = assistantToolCalls([
     lookup(calls[0]),
     ...calls.slice(1).map(lookup),
@@ -104,6 +105,9 @@ const batch = async (
         extensions: middleware.map((aroundTool, index) => ({
           name: `review-${index}`,
           aroundTool,
+          afterIteration({ toolResults = [] }) {
+            hooks.push(toolResults.map((r) => r.callId));
+          },
         })),
         tools: [
           {
@@ -125,21 +129,44 @@ const batch = async (
     const { messages } = await runtime.readBranchMessages({ branchId });
     return toKrakenMessages(messages);
   };
+  const blocked: PromiseWithResolvers<void> = Promise.withResolvers();
+  const release: PromiseWithResolvers<void> = Promise.withResolvers();
+  const block = async () => {
+    blocked.resolve();
+    await release.promise;
+  };
+  const replace = async (
+    stale: ReturnType<typeof start>,
+    events: TuvrenStreamEvent[],
+    prepare: () => void,
+    contextPolicy?: ContextPolicy
+  ) => {
+    const draining = collectEvents(stale.events());
+    try {
+      expect(await Promise.race([blocked.promise, draining])).toBeUndefined();
+      clock += 60_000;
+      prepare();
+      runtime = runtimeFor("replacement");
+      const handle = start(contextPolicy);
+      const recovered = await collectEvents(handle.events());
+      release.resolve();
+      return { handle, events: [...events, ...(await draining), ...recovered] };
+    } finally {
+      release.resolve();
+    }
+  };
   const takeover = async (
     before: string,
     approvals: string[] = [],
     contextPolicy?: ContextPolicy
   ) => {
-    const blocked: PromiseWithResolvers<void> = Promise.withResolvers();
-    const release: PromiseWithResolvers<void> = Promise.withResolvers();
     let interrupted = false;
     middleware.unshift(async ({ callId }, next) => {
       if (!interrupted && callId !== before) {
         return await next();
       }
       interrupted = true;
-      blocked.resolve();
-      await release.promise;
+      await block();
       return {
         verdict: "pause",
         approval: { toolCalls: [], completedResults: [] },
@@ -154,21 +181,37 @@ const batch = async (
       );
       stale = stale.resolveApproval(approve(...approvals));
     }
-    const draining = collectEvents(stale.events());
-    try {
-      expect(await Promise.race([blocked.promise, draining])).toBeUndefined();
-      clock += 60_000;
-      middleware.shift();
-      runtime = runtimeFor("replacement");
-      const handle = start(contextPolicy);
-      const recovered = await collectEvents(handle.events());
-      release.resolve();
-      return { handle, events: [...events, ...(await draining), ...recovered] };
-    } finally {
-      release.resolve();
-    }
+    return await replace(
+      stale,
+      events,
+      () => {
+        middleware.shift();
+      },
+      contextPolicy
+    );
   };
-  return { start, takeover, history, dispatches, inputs };
+  const interruptAfter = (checkpoint: string) => {
+    const { completeStep } = kernel.run;
+    kernel.run.completeStep = async (...args) => {
+      const step = await completeStep(...args);
+      if (args[1] === checkpoint) {
+        kernel.run.completeStep = completeStep;
+        await block();
+        throw new Error("preempted owner");
+      }
+      return step;
+    };
+  };
+  return {
+    start,
+    takeover,
+    history,
+    dispatches,
+    inputs,
+    hooks,
+    interruptAfter,
+    replace,
+  };
 };
 
 test.each(["held gate", "between decisions"])(
@@ -492,9 +535,7 @@ test.each(rows)("middleware completion: $mode $moment $source", async (row) => {
   }
   const request = handle.status().approval;
   expect(request?.toolCalls.map(({ callId }) => callId)).toEqual(["b"]);
-  expect(request?.completedResults).toEqual(
-    row.moment === "takeover" && row.source === "provider" ? [] : completed
-  );
+  expect(request?.completedResults).toEqual(completed);
   expect(
     events.findLast((event) => event.type === "approval.requested")?.request
   ).toEqual(request);
@@ -533,6 +574,117 @@ test.each(rows)("middleware completion: $mode $moment $source", async (row) => {
   expect(inputs[2].slice(0, -1)).toEqual(stored);
   expect(dispatches).toEqual(executed);
 });
+
+const auxiliaryCalls = modes.flatMap((mode) =>
+  ["pause", "resume"].flatMap((point) =>
+    ["approve", "reject", "new"].map((action) => ({ mode, point, action }))
+  )
+);
+
+test.each(auxiliaryCalls)(
+  "$mode takeover at B $point: $action auxiliary X",
+  async ({ mode, point, action }) => {
+    const fresh = action === "new";
+    let replacing = false;
+    const review: AroundToolHandler = async (
+      { callId, approvalDecision },
+      next
+    ) => {
+      if (approvalDecision && (callId !== "b" || replacing)) {
+        return await next();
+      }
+      const initialB =
+        mode === "parallel" && callId === "b" && !approvalDecision;
+      const ids = replacing || !(fresh || initialB) ? [callId, "x"] : [callId];
+      const toolCalls = ids.map((id) => ({
+        ...lookup(id),
+        decisions: ["approve", "reject"],
+        message: "Review",
+      }));
+      return {
+        verdict: "pause",
+        approval: { toolCalls, completedResults: [] },
+      };
+    };
+    const {
+      start,
+      history,
+      dispatches,
+      inputs,
+      hooks,
+      interruptAfter,
+      replace,
+    } = await batch(["a", "b"], [], [review], mode, undefined, 1);
+    let paused = start();
+    const original = await collectEvents(paused.events());
+    const group = fresh ? ["a"] : ["a", "x"];
+    if (mode === "parallel") {
+      group.push("b");
+    }
+    expect(paused.status().approval?.toolCalls.map((c) => c.callId)).toEqual(
+      group
+    );
+    let decisions = group.map((callId): ApprovalDecision =>
+      callId === "x" && action === "reject"
+        ? { callId, type: "reject", message: "denied" }
+        : { callId, type: "approve" }
+    );
+    if (point === "resume") {
+      paused = paused.resolveApproval({ decisions });
+      original.push(...(await collectEvents(paused.events())));
+      expect(paused.status().approval?.toolCalls.map((c) => c.callId)).toEqual([
+        "b",
+      ]);
+      ({ decisions } = approve("b"));
+    }
+    interruptAfter(point === "pause" ? "iterate" : "resume_running_status");
+    const { handle: current, events } = await replace(
+      paused.resolveApproval({ decisions }),
+      original,
+      () => {
+        replacing = true;
+        hooks.length = 0;
+      }
+    );
+    expect(hooks).toEqual([["a"]]);
+    const request = current.status().approval;
+    const pending = fresh ? ["b", "x"] : ["b"];
+    expect(request?.toolCalls.map((c) => c.callId)).toEqual(pending);
+    expect(request?.completedResults).toEqual([supplied("a")]);
+    expect(
+      events.findLast((e) => e.type === "approval.requested")?.request
+    ).toEqual(request);
+    const x =
+      action === "reject" ? { ...siblings.reject, callId: "x" } : supplied("x");
+    const prefix = fresh ? [supplied("a")] : [supplied("a"), x];
+    expect(results(await history())).toEqual(prefix);
+    expect(current.status().manifest?.toolResults.total).toBe(prefix.length);
+    expect(inputs).toHaveLength(1);
+    const last = current.resolveApproval(approve(...pending));
+    events.push(...(await collectEvents(last.events())));
+    const expected = [...prefix, ...pending.map((id) => supplied(id))];
+    const executed = expected
+      .filter((r) => r.isError !== true)
+      .map((r) => r.callId);
+    expect(dispatches).toEqual(executed);
+    expect(eventIds(events, "tool.start")).toEqual(executed);
+    const emitted = events.filter((e) => e.type === "tool.result");
+    expect(emitted.toSorted(byId).map((e) => [e.callId, e.output])).toEqual(
+      expected.toSorted(byId).map((r) => [r.callId, r.output])
+    );
+    expect(hooks[1]).toEqual(["a", "b"]);
+    const stored = await history();
+    expect(results(stored)).toEqual(expected);
+    expect(last.status().manifest).toMatchObject({
+      toolCalls: { total: 2 },
+      toolResults: { total: 3 },
+    });
+    expect(inputs[1]).toEqual(stored.slice(0, -1));
+    expect(await start().awaitResult()).toMatchObject({ status: "completed" });
+    expect(inputs[2].slice(0, -1)).toEqual(stored);
+    expect(dispatches).toEqual(executed);
+  }
+);
 
 const takeovers = modes.flatMap((mode) =>
   (["before", "after"] as const).flatMap((position) =>
@@ -615,7 +767,11 @@ test.each(takeovers)(
       const request = handle.status().approval;
       expect(request?.toolCalls.map((c) => c.callId)).toEqual(ids);
       expect(results(await history())).toEqual([...retained, ...completed]);
-      expect(request?.completedResults).toEqual(completed);
+      expect(request?.completedResults).toEqual(
+        position === "after" && completed.length > 0
+          ? [...completed, ...retained]
+          : completed
+      );
       expect(
         events.findLast((e) => e.type === "approval.requested")?.request
       ).toEqual(request);
