@@ -320,7 +320,7 @@ decisions:
       - name: Carry out the decided calls first
         pros:
           - "Matches master, and a decision never outlives the segment in which the host gave it."
-          - "A rejection or an edit is durable before the next pause, so a takeover at that pause cannot run a rejected call or lose an edit."
+          - "The result of every decided call that ran or was rejected is durable before the next pause, so a takeover at that pause cannot run it again. A call that a second gate pauses has no result yet, and its edit is not kept."
         cons:
           - "With calls A, B and C and one request for A and C, C runs before B, although the batch is sequential."
       - name: Keep the assistant's order throughout
@@ -428,7 +428,7 @@ closeout:
         kind: repository
         ref: typescript/runtime/test/runtime-core.tool-batching.test.ts
         date: 2026-12-27
-        note: "A completed prefix, an edited call, a second gate and the remaining calls continue exactly once through repeated pauses and through takeover at a pause or between calls. A crash inside a grouped decision is excluded and listed as a follow-up."
+        note: "A completed prefix, an edited call, a second gate and the remaining calls continue exactly once through repeated pauses and through takeover at a pause or between calls. Two cases are excluded and listed as follow-ups: a crash inside a grouped decision, and the edit of a call that a second gate pauses when the runtime is then lost."
     - record: architecture/boundaries.yaml#BND-16
       evidence:
         kind: repository
