@@ -26,6 +26,7 @@ import { createMemoryAuthoritySource } from "../harness/core/authority-source.ts
 import { createRepositoryAuthoritySource } from "../harness/node-authority-source.ts";
 import {
   assertCertificationEnforcement,
+  assessConformancePlan,
   assessConformancePlans,
   collectEnforcedViolations,
   formatCertificationInventory,
@@ -209,6 +210,58 @@ describe("operation-catalogued", () => {
     expect(rulesFired(planWith(hasCheck([PRESENT_IS_TRUE])))).toEqual([]);
   });
 });
+
+test.each(["default", "dispatch", "start"] as const)(
+  "rejects a misspelled optional syscall argument on action %s",
+  async (action) => {
+    const authority = await loadCertificationAuthority([
+      "spec/kernel/authority-packet.json",
+    ]);
+    const operation = "kernel.store.put";
+    const steps: ConformancePlanStep[] = [
+      {
+        stepId: "write",
+        operation,
+        action: action === "default" ? undefined : action,
+        ...(action === "start" ? { handleCapture: "pending" } : {}),
+        arguments: { blob: { $bytes: "01" }, mediaTyp: "text/plain" },
+      },
+    ];
+    if (action === "start") {
+      steps.push({
+        stepId: "done",
+        operation,
+        action: "await",
+        arguments: { operationHandle: { $ref: "capture.pending" } },
+      });
+    }
+    const plan: ConformancePlan = {
+      planId: "store.projection",
+      planVersion: "0.1.0",
+      packetId: "tuvren.kernel.protocol",
+      applicability: { capabilities: ["kernel.syscall"] },
+      checks: [
+        {
+          checkId: "store.put",
+          operation,
+          steps,
+          assertions: [
+            {
+              kind: "resultField",
+              field: `$.trace.${action === "start" ? "done" : "write"}.result`,
+              equals: "0".repeat(64),
+            },
+          ],
+        },
+      ],
+    };
+    const assessment = assessConformancePlan(plan, "put.json", authority);
+    expect(assessment.violations).toHaveLength(1);
+    expect(() => assertCertificationEnforcement([assessment])).toThrow(
+      'plan store.projection check store.put step write kernel.store.put arguments: data must NOT have additional properties ("mediaTyp")'
+    );
+  }
+);
 
 describe("observation-path", () => {
   test.each([
@@ -850,6 +903,7 @@ describe("integrity observation operands", () => {
               input: {
                 type: "object",
                 additionalProperties: false,
+                required: ["record"],
                 properties: {
                   record: {
                     $ref: "https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/bytes",

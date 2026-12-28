@@ -62,7 +62,7 @@ export const generatedValidatorInventory = {
   logicalValidators: {
     "adapter-manifest": 1,
     "adapter-protocol": 36,
-    "catalog-input": 117,
+    "catalog-input": 119,
     "catalog-observation": 159,
     "certification-evidence-contract": 1,
     "certification-registry": 8,
@@ -72,7 +72,7 @@ export const generatedValidatorInventory = {
     "projected-input": 84,
     schemaValid: 6,
   },
-  validatorCount: 280,
+  validatorCount: 281,
 };
 
 export const certificationRegistryValidators: Readonly<
@@ -1036,6 +1036,7 @@ export const controlInputValidatorEntries: readonly GeneratedValidatorEntry[] =
       '{"additionalProperties":false,"properties":{"nowMs":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/safeInteger"},"preemptingOwnerId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"},"reason":{"type":"string"},"runId":{"$ref":"https://tuvren.dev/schemas/conformance-observation-encoding.schema.json#/$defs/identifier"}},"required":["runId","preemptingOwnerId","nowMs","reason"],"type":"object"}',
       gen_control_input_ts.v30,
     ],
+    ['{"type":"object"}', gen_control_input_ts.v124],
   ];
 
 export const schemaValidValidatorEntries: readonly GeneratedValidatorEntry[] = [
