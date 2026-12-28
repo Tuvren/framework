@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmod,
@@ -33,6 +34,7 @@ import {
 import path from "node:path";
 
 import Ajv2020 from "ajv/dist/2020.js";
+import { spawn } from "bun";
 
 import telemetryRegistry from "../../../spec/telemetry/artifacts/otel-attributes.json" with { type: "json" };
 import {
@@ -550,6 +552,10 @@ const preparePublication = async (
     export const rm = async (file, options) => {
       await fs.rm(file, options);
       if (fault === "staged matrix removed" && path.basename(file) === "${matrixFile}") process.exit(86);
+      if (path.basename(file) === "${pending}") {
+        if (fault === "missing matrix") await fs.rm(matrix);
+        if (fault === "extra matrix") await fs.writeFile(matrix, "{}");
+      }
     };
     export const rename = async (from, to) => {
       if (to === matrix && path.basename(from) === "${matrixFile}") {
@@ -734,6 +740,7 @@ const interrupted = async (
   }
   return {
     base,
+    committed,
     expected: committed ? await inventory(base, pending) : before,
   };
 };
@@ -778,17 +785,101 @@ for (const start of [
   ]) {
     test(`publication boundary: --recover from ${label} start at ${cut}`, async () => {
       await scratch(async (directory) => {
-        const { base, expected } = await interrupted(directory, cut, start);
+        const { base, committed, expected } = await interrupted(
+          directory,
+          cut,
+          start
+        );
         const result = await publication(
           directory,
           "certificates",
           "--recover"
         );
         expect(result.code, result.stderr).toBe(0);
+        const pair = [matrixFile, "evidence"];
+        const names = await readdir(base);
+        expect(pair.filter((name) => names.includes(name))).toEqual(
+          committed ? pair : start
+        );
         expect(await inventory(base)).toEqual(expected);
+        if (
+          cut === "pending emptied" &&
+          start.length === 1 &&
+          start[0] === "evidence"
+        ) {
+          const again = await publication(directory, "sample", "--recover");
+          expect(again.code, again.stderr).toBe(1);
+          expect(again.stderr).toContain(`missing ${matrixFile}`);
+          expect(await inventory(base)).toEqual(expected);
+        }
       });
     });
   }
+}
+
+for (const [cut, start, fault] of [
+  ["committed", [], "missing matrix"],
+  ["interrupt", [matrixFile, "evidence"], "missing matrix"],
+  ["pending emptied", ["evidence"], "extra matrix"],
+] as const) {
+  test(`publication boundary: --recover detects ${fault} after cleanup at ${cut}`, async () => {
+    await scratch(async (directory) => {
+      await interrupted(directory, cut, [...start]);
+      const result = await publication(directory, fault, "--recover");
+      expect(result.code, result.stderr).toBe(1);
+      expect(result.stderr).toContain("compatibility recovery expected");
+      expect(result.stderr).toContain(matrixFile);
+    });
+  });
+}
+
+for (const appears of [true, false]) {
+  test(`publication boundary: --recover when pending ${appears ? "appears" : "disappears"} while waiting for the lock`, async () => {
+    await scratch(async (directory) => {
+      const base = await preparePublication(directory);
+      const backup = path.join(base, pending);
+      const stage = appears
+        ? path.join(base, `evidence.tmp-${process.pid}-live`)
+        : backup;
+      await mkdir(stage);
+      for (const name of [matrixFile, "evidence"]) {
+        await rename(path.join(base, name), path.join(stage, name));
+      }
+      const empty = await inventory(base, path.basename(stage));
+      const copy = path.join(directory, cli);
+      const source = await readFile(copy, "utf8");
+      await writeFile(
+        copy,
+        source.replace("new Database(lockPath);", '$& console.log("opened");')
+      );
+      const cache = path.join(directory, ".cache");
+      await mkdir(cache, { recursive: true });
+      const lock = new Database(path.join(cache, "compatibility-report.lock"));
+      lock.exec("BEGIN EXCLUSIVE");
+      const child = spawn([process.execPath, cli, "--recover"], {
+        cwd: directory,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      try {
+        const opened = await child.stdout.getReader().read();
+        expect(new TextDecoder().decode(opened.value)).toContain("opened");
+        if (appears) {
+          await rename(stage, backup);
+        } else {
+          await rm(backup, { recursive: true });
+        }
+      } finally {
+        lock.close();
+      }
+      const stderr = await new Response(child.stderr).text();
+      expect(await child.exited, stderr).toBe(appears ? 0 : 1);
+      if (!appears) {
+        expect(stderr).toContain(`missing ${matrixFile}; missing evidence`);
+      }
+      expect(await inventory(base)).toEqual(empty);
+    });
+  });
 }
 
 for (const missing of [matrixFile, "evidence"]) {
@@ -845,12 +936,38 @@ const validPublication = async (directory: string) => {
   return base;
 };
 
+for (const name of [matrixFile, "evidence"]) {
+  for (const [fault, flag] of [
+    ["sample", "--check"],
+    ["sample", "--recover"],
+    ["sample", ""],
+    ["promote", ""],
+  ] as const) {
+    test(`publication boundary: ${flag || `refresh (${fault})`} refuses symlinked ${name} before withdrawal`, async () => {
+      await scratch(async (directory) => {
+        const base = await validPublication(directory);
+        const check = await publication(directory, "sample", "--check");
+        expect(check.code, check.stderr).toBe(0);
+        const entry = path.join(base, name);
+        const target = path.join(base, `original-${name}`);
+        await rename(entry, target);
+        await symlink(target, entry, name === matrixFile ? "file" : "dir");
+        const before = await inventory(base);
+        const result = await publication(directory, fault, flag);
+        expect(result.code, result.stderr).toBe(1);
+        expect(result.stderr).toContain(`${name} is a symlink`);
+        expect(await inventory(base)).toEqual(before);
+      });
+    });
+  }
+}
+
 for (const layout of [
   "staged matrix",
   "staged evidence with matrix backup",
   "matrix backup",
 ]) {
-  for (const flag of ["--recover", ""]) {
+  for (const flag of ["--check", "--recover", ""]) {
     test(`publication boundary: ${flag || "refresh"} refuses contradictory ${layout} without writes`, async () => {
       await scratch(async (directory) => {
         const base = await validPublication(directory);
@@ -881,6 +998,8 @@ for (const layout of [
           "not a layout left by an interrupted publication"
         );
         expect(result.stderr).toContain(pending);
+        expect(result.stderr).toContain("inspect manually");
+        expect(result.stderr).not.toContain(recoveryCommand);
         expect(result.stderr).toContain('"pending":{');
         for (const name of found) {
           expect(result.stderr).toContain(`"${name}":`);
