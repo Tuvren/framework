@@ -57,20 +57,9 @@
 # Review action updates against tools/scripts/lib/reviewed-actions.ts.
 #
 # ── Caching (KRT-BM001) ─────────────────────────────────────────────────—
-# Three cache families, all keyed on exact lockfile/input hashes so a key
-# hit can never mask stale dependency state:
-#   * Nix store — inside the composite action, keyed on devenv.lock +
-#     devenv.nix + devenv.yaml (+ the action file carrying the devenv CLI
-#     nixpkgs pin).
-#   * bun install cache — keyed on bun.lock; `bun install --frozen-lockfile`
-#     re-resolves from the lockfile regardless, the cache only skips
-#     re-downloads.
-#   * cargo registry/git/target — keyed on Cargo.lock + rust-toolchain.toml;
-#     cargo revalidates fingerprints against the lock, stale artifacts are
-#     rebuilt, never trusted.
-# Prefix restore-keys are safe for all three for the same reason: each tool
-# re-resolves from its committed lock, the caches are content stores, not
-# resolution state.
+# Cache Bun downloads and Cargo dependencies and builds separately. After
+# a prefix match, Bun enforces the frozen lockfile and Cargo rechecks build
+# fingerprints. Nix manages its own store on each runner.
 #
 # ── .bazelignore ─────────────────────────────────────────────────────────—
 # `.bazelignore` (repo root) excludes `.devenv`. Measured while authoring
@@ -129,7 +118,7 @@ jobs:
           # 28675243688 — the check found zero inspectable branches).
           fetch-depth: 0
 
-      - name: Setup toolchain (Nix + devenv + Nix store cache)
+      - name: Set up Nix and devenv
         uses: ./.github/actions/setup-toolchain
 
       - name: Cache bun install cache
@@ -203,7 +192,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup toolchain (Nix + devenv + Nix store cache)
+      - name: Set up Nix and devenv
         uses: ./.github/actions/setup-toolchain
 
       - name: bazel build //... (all targets, incl. TS shim launchers)

@@ -17,7 +17,6 @@ const UNREVIEWED_COMMITS = {
   "actions/upload-artifact": "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
   "DeterminateSystems/nix-installer-action":
     "c8249a3f7a40404c74628cf4686960563414c544",
-  "nix-community/cache-nix-action": "106bba72ed8e29c8357661199511ef07790175e9",
 };
 
 interface ReviewedPin {
@@ -139,13 +138,16 @@ test("CI retains both required checks, full semantic history and separate caches
   expect(field(ci, "jobs.verify.steps.3.with.key")).toBe(
     `cargo-\${{ runner.os }}-\${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}`
   );
-  expect(field(definition(SETUP), "runs.steps.1.with.primary-key")).toBe(
-    `nix-\${{ runner.os }}-\${{ hashFiles('devenv.lock', 'devenv.nix', 'devenv.yaml', '.github/actions/setup-toolchain/action.yml') }}`
+  expect(field(ci, "jobs.verify.steps.2.with.path")).toBe(
+    "~/.bun/install/cache"
+  );
+  expect(field(ci, "jobs.verify.steps.3.with.path")).toBe(
+    "~/.cargo/registry\n~/.cargo/git\ntarget\n"
   );
 });
 
 test("release shares the composite's pinned devenv install and version check", () => {
-  const bootstrap = field(definition(SETUP), "runs.steps.2.run");
+  const bootstrap = field(definition(SETUP), "runs.steps.1.run");
   expect(bootstrap).toBe(
     'nix profile install github:NixOS/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd#devenv\ndevenv version | grep -F "devenv 2.4.0"\n'
   );
