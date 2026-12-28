@@ -22,6 +22,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
+import suite from "../../spec/conformance/interop/rust-kernel/scenarios/suite-manifest.json" with { type: "json" };
 import { runCommand } from "./lib/command-runner.js";
 
 interface ReplHostInteropModule {
@@ -398,6 +399,41 @@ const waitForPort = async (
   await waitForAttempt();
 };
 
+export const runInteropMatrices = async (
+  replHost: ReplHostInteropModule,
+  grpcBaseUrl: string,
+  emit: (report: unknown) => void
+): Promise<void> => {
+  const scenarios = suite.scenarios.map(({ id }) => id);
+  const additional = replHost.DEFAULT_REPL_SCENARIOS.filter(
+    (id) => !scenarios.includes(id)
+  );
+  const run = (ids: string[]) =>
+    replHost.runReplScenarioMatrix({
+      config: {
+        backend: "memory",
+        kernelGrpcBaseUrl: grpcBaseUrl,
+        kernelMode: "rust-grpc",
+        providerMode: "fixture",
+      },
+      scenarios: ids,
+    });
+  const report = await run(scenarios);
+  emit(report);
+  const summaries = [readMatrixSummary(report)];
+  if (additional.length > 0) {
+    const hostSmoke = await run(additional);
+    emit({ hostSmoke });
+    summaries.push(readMatrixSummary(hostSmoke));
+  }
+  if (summaries.some((summary) => !summary.allChecksPassed)) {
+    const failed = summaries.flatMap((summary) => summary.failedScenarios);
+    throw new Error(
+      `repl host interop smoke failed for scenarios: ${failed.join(", ")}`
+    );
+  }
+};
+
 const main = async (): Promise<void> => {
   await ensureInteropArtifacts();
   const port = await reservePort();
@@ -408,28 +444,9 @@ const main = async (): Promise<void> => {
   try {
     await waitForPort(grpcAddress, service, WAIT_TIMEOUT_MS);
     const replHost = await loadReplHostModule();
-    const scenarios = [...replHost.DEFAULT_REPL_SCENARIOS, "reload"] as const;
-    const report = await replHost.runReplScenarioMatrix({
-      config: {
-        backend: "memory",
-        kernelGrpcBaseUrl: grpcBaseUrl,
-        kernelMode: "rust-grpc",
-        modelId: undefined,
-        providerMode: "fixture",
-        sqlitePath: undefined,
-      },
-      scenarios,
+    await runInteropMatrices(replHost, grpcBaseUrl, (report) => {
+      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     });
-
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-
-    const summary = readMatrixSummary(report);
-
-    if (!summary.allChecksPassed) {
-      throw new Error(
-        `repl host interop smoke failed for scenarios: ${summary.failedScenarios.join(", ")}`
-      );
-    }
 
     await runHeadlessInteropSmoke(grpcBaseUrl);
   } finally {
@@ -437,4 +454,6 @@ const main = async (): Promise<void> => {
   }
 };
 
-await main();
+if (import.meta.main) {
+  await main();
+}

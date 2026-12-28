@@ -37,6 +37,160 @@ import type {
 
 export type ExpectedCheck = ScheduledCheck | SuiteCheck | "profile";
 
+const HARNESS_DIAGNOSTICS = [
+  "setup",
+  "cleanup",
+  "faultActivation",
+  "faultSupport",
+  "serverClock",
+  "nativeError",
+];
+const DETAIL_TOKEN = /^[A-Za-z0-9_.:-]{1,256}$/u;
+const MAX_DETAIL_NODES = 256;
+const NATIVE_TYPE = /^\[object [A-Za-z0-9]{1,64}\]$/u;
+const REVIEWED_CAUSES = new Set([
+  "Data read, but end of buffer not reached",
+  "Indefinite length not supported for byte or text strings",
+  "Unexpected end of CBOR data",
+]);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const cataloguedDiagnostics = (
+  details: Record<string, unknown>,
+  { compiledCheck: { check }, plan }: ScheduledCheck
+): Set<Record<string, unknown>> | undefined => {
+  const steps = check.steps ?? [];
+  const diagnostics = new Set<Record<string, unknown>>();
+  if (details.adapterErrors !== undefined) {
+    if (!isRecord(details.adapterErrors)) {
+      return undefined;
+    }
+    for (const [id, error] of Object.entries(details.adapterErrors)) {
+      const step = steps.find(({ stepId }) => stepId === id);
+      if (
+        !(step && isRecord(error)) ||
+        typeof error.code !== "string" ||
+        plan.catalog?.operations
+          .get(step.operation)
+          ?.errors?.includes(error.code) !== true
+      ) {
+        return undefined;
+      }
+      diagnostics.add(error);
+    }
+  }
+  const { unsupported } = details;
+  if (unsupported !== undefined) {
+    if (
+      !isRecord(unsupported) ||
+      typeof unsupported.code !== "string" ||
+      !steps.some(
+        (step) =>
+          step.action === "armFault" &&
+          plan.catalog?.operations.get(step.operation)?.faultOutcome
+            ?.unsupportedCode === unsupported.code
+      )
+    ) {
+      return undefined;
+    }
+    diagnostics.add(unsupported);
+  }
+  return diagnostics;
+};
+
+const hasBoundedDetails = (
+  details: Record<string, unknown>,
+  expected: ScheduledCheck
+): boolean => {
+  const diagnostics = cataloguedDiagnostics(details, expected);
+  if (!diagnostics) {
+    return false;
+  }
+  let remaining = MAX_DETAIL_NODES;
+  const bounded = (
+    value: unknown,
+    key: string,
+    parent?: Record<string, unknown>
+  ): boolean => {
+    remaining -= 1;
+    if (remaining < 0 || !DETAIL_TOKEN.test(key)) {
+      return false;
+    }
+    if (typeof value === "string") {
+      return (
+        DETAIL_TOKEN.test(value) ||
+        (key === "message" &&
+          parent !== undefined &&
+          diagnostics.has(parent) &&
+          value.length <= 256) ||
+        (key === "cause" && REVIEWED_CAUSES.has(value)) ||
+        (key === "decodedType" && NATIVE_TYPE.test(value))
+      );
+    }
+    if (Array.isArray(value)) {
+      return value.every((item) => bounded(item, "item"));
+    }
+    return (
+      !isRecord(value) ||
+      Object.entries(value).every(([name, child]) =>
+        bounded(child, name, value)
+      )
+    );
+  };
+  return bounded(details, "details");
+};
+
+export const isPublishableHarnessCheck = (
+  result: ConformanceCheckResult,
+  expected: ExpectedCheck | undefined
+): boolean => {
+  if (expected === undefined || (result.status === "fail" && !result.failure)) {
+    return false;
+  }
+  if (expected === "profile") {
+    return (
+      result.status === "fail" &&
+      result.assertionResults.every(
+        ({ assertionId: id }) => id === `${result.checkId}.applicability`
+      )
+    );
+  }
+  if (!("compiledCheck" in expected)) {
+    return false;
+  }
+  const { check, requiredEvidence } = expected.compiledCheck;
+  const ids = new Set([
+    ...claimAssertions(check).map((entry) => entry.assertionId),
+    ...requiredEvidence.map((path) =>
+      requiredEvidenceAssertionId(check.checkId, path)
+    ),
+    ...HARNESS_DIAGNOSTICS.map((suffix) => `${check.checkId}.${suffix}`),
+  ]);
+  const messages = new Map<string, string>();
+  for (const section of [...(check.steps ?? []), check]) {
+    const stepId = "stepId" in section ? section.stepId : undefined;
+    for (const [index, { kind, when }] of (
+      section.assertions ?? []
+    ).entries()) {
+      if (when) {
+        messages.set(
+          assertionId(check.checkId, index, kind, stepId),
+          `when branch not applied: ${when.path} did not equal ${JSON.stringify(when.equals)}`
+        );
+      }
+    }
+  }
+  return (
+    result.assertionResults.every(
+      ({ assertionId: id, message }) =>
+        ids.has(id) && (message === undefined || message === messages.get(id))
+    ) &&
+    (!result.details || hasBoundedDetails(result.details, expected))
+  );
+};
+
 interface ExpectedAssertion {
   assertionId: string;
   conditional: boolean;
