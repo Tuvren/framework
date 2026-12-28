@@ -16,7 +16,10 @@
 
 /** Portable assertion evaluation semantics: assertion contexts, operator evaluation, diagnosis, and required-evidence derivation. */
 
-import { assertionId as deriveAssertionId } from "./assertion-id.js";
+import {
+  assertionId as deriveAssertionId,
+  requiredEvidenceAssertionId,
+} from "./assertion-id.js";
 import { evaluateIntegrity } from "./assertion-integrity.js";
 import { UnresolvedOperandError } from "./assertion-operand-error.js";
 import { readPath } from "./assertion-path.js";
@@ -1217,7 +1220,10 @@ export const evaluateRequiredEvidence = (
     const present = hasRequiredEvidence(context, path, catalogued);
 
     return {
-      assertionId: `${compiledCheck.check.checkId}.requiredEvidence.${path}`,
+      assertionId: requiredEvidenceAssertionId(
+        compiledCheck.check.checkId,
+        path
+      ),
       ...(present ? {} : { message: `missing required evidence ${path}` }),
       status: present ? "pass" : "fail",
     };

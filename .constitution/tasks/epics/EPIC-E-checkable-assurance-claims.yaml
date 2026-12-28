@@ -39,7 +39,7 @@ tickets:
       evidence: "The stored compatibility checker accepts the original harness and interop records, including the unsupported Rust framework lane and a conditional pass marked not_applied. In disposable copies of each format, flipping only a nested assertion under a green check and summary, flipping only the check or removing a required assertion each identifies the evidence path and offending check. The checker rejects missing step or required-evidence identities and a non-applied marker on an unconditional assertion. It distinguishes non-applicability, unsupported fault points, setup failures and profile-selection diagnostics from executed checks without treating failures as passes."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-E002
     title: "Keep fallback process diagnostics out of tracked compatibility evidence"
     type: Security
