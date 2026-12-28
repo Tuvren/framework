@@ -817,6 +817,20 @@ describe("mutant run classification", () => {
       ).toBe(code === "missing_fault_activation" ? "killed" : "invalid");
     }
   );
+  test("missing fault activation invalidates even an activated implementation's designated result failure", () => {
+    const check = {
+      ...failedCheck("alpha", "verification"),
+      details: {
+        experimentStatus: "invalid",
+        rejection: { code: "missing_fault_activation" },
+      },
+    };
+    expect(classifyMutantRun(control, activatedRun([check]))).toMatchObject({
+      activated: true,
+      designatedFailures: [ALPHA],
+      outcome: "invalid",
+    });
+  });
   test("instrumentation rejection is not a kill without mutant activation", () => {
     const run = activatedRun([
       {

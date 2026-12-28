@@ -312,7 +312,7 @@ export const generatedAuthorityInventory = {
     "spec/kernel/legacy/authority-packet.json",
   ],
   portableHarnessDigest:
-    "6b0fe35cab2b7dff8f139d097b4f0595b7e4478586b3ebf16d3b4a6ee78ea82c",
+    "128ed9c25e58b60ac3ab99a81b2903d2cb6ab44d79b92931da835a871fc82a21",
   verifierAuthorityIds: [
     "spec/conformance/engine/README.md",
     "spec/conformance/engine/fixtures/admission-keyless-user-message.json",
@@ -832,7 +832,7 @@ export const generatedAuthorityInventory = {
     "tools/schemas/conformance-plan.schema.json",
     "tools/schemas/negative-control-manifest.schema.json",
   ],
-  totalBytes: 3434533,
+  totalBytes: 3435983,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =

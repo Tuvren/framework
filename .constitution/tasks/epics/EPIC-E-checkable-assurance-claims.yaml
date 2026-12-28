@@ -192,7 +192,10 @@ tickets:
       evidence: "For each TypeScript configuration claiming kernel.memory, the unchanged kernel.syscall.crash-recovery.after_commit_before_ack plan check passes before and after each mutation. With activation confirmed and the fault receipt passing, returning only a stale lastCompletedStepId fails assertion .8.resultField; changing only consumedStagedResults fails .14.resultField. Neither defect gets credit for a missing receipt. Missing activation remains a separate instrumentation rejection, and the grouped reopen pending-state and count assertions remain independently sensitive. Each refreshed certificate links its own configuration and control run; the Rust diagnostic lists explicit unsupported reasons for both new defects and earns no certificate."
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility", "flow-crash-mid-checkpoint-recovery"]
     certainty: assumed
-    status: planned
+    status: in_progress
+    deviations:
+      - files: [".changeset/epic-e-checkable-assurance-claims.md"]
+        justification: "The two new mutants change the published @tuvren/backend-testkit, and ADR-0069 requires a changeset for it. The .changeset directory is outside this epic's declared paths and no concurrent epic owns it."
     replaces:
       - "EPIC-DE#follow-up:4b4401b00671"
   - id: KRT-E008

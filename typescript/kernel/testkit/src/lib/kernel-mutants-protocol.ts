@@ -15,7 +15,7 @@
  */
 
 import type { KernelRecord } from "@tuvren/core";
-import type { RuntimeBackend } from "@tuvren/kernel-protocol";
+import type { RecoveryState, RuntimeBackend } from "@tuvren/kernel-protocol";
 
 import {
   decorateTransactions,
@@ -602,28 +602,30 @@ const noncanonicalChangedPathsOrder = (
   },
 });
 
-const dropUncommittedStagedResultOnRecovery = (
-  kernel: KernelMutantKernel,
-  activate: KernelMutantActivate
-): KernelMutantKernel => ({
-  ...kernel,
-  run: {
-    ...kernel.run,
-    async recover(runId) {
-      const recovery = await kernel.run.recover(runId);
-      if (recovery.uncommittedStagedResults.length === 0) {
-        return recovery;
-      }
-      activate();
-      return {
-        ...recovery,
-        uncommittedStagedResults: recovery.uncommittedStagedResults.slice(
-          0,
-          -1
-        ),
-      };
-    },
-  },
+const recoveryMutant = (
+  name: string,
+  mutate: (recovery: RecoveryState) => RecoveryState | null
+): KernelMutantDefinition => ({
+  createSeams: () => ({
+    kernel: (kernel, _backend, activate) => ({
+      ...kernel,
+      run: {
+        ...kernel.run,
+        async recover(runId) {
+          const recovery = await kernel.run.recover(runId);
+          const changed = mutate(recovery);
+          if (changed === null) {
+            return recovery;
+          }
+          activate();
+          return changed;
+        },
+      },
+    }),
+  }),
+  kind: "implementation",
+  mutantId: `kernel.${name}`,
+  signal: `mutant.${name}.entered`,
 });
 
 // Corrupts only the observable roundtrip: schema.register stores the real
@@ -857,15 +859,41 @@ export const PROTOCOL_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
     mutantId: "kernel.corrupt-schema-roundtrip",
     signal: "mutant.corrupt-schema-roundtrip.entered",
   },
-  {
-    createSeams: () => ({
-      kernel: (kernel, _backend, activate) =>
-        dropUncommittedStagedResultOnRecovery(kernel, activate),
-    }),
-    kind: "implementation",
-    mutantId: "kernel.drop-uncommitted-staged-result-on-recovery",
-    signal: "mutant.drop-uncommitted-staged-result-on-recovery.entered",
-  },
+  recoveryMutant("drop-uncommitted-staged-result-on-recovery", (recovery) => {
+    const { uncommittedStagedResults } = recovery;
+    if (uncommittedStagedResults.length === 0) {
+      return null;
+    }
+    return {
+      ...recovery,
+      uncommittedStagedResults: uncommittedStagedResults.slice(0, -1),
+    };
+  }),
+  recoveryMutant("rewind-completed-step-on-recovery", (recovery) => {
+    const { stepSequence, lastCompletedStepId, uncommittedStagedResults } =
+      recovery;
+    const index = stepSequence.findIndex(
+      ({ id }) => id === lastCompletedStepId
+    );
+    const previous = stepSequence[index - 1];
+    if (uncommittedStagedResults.length > 0 || previous === undefined) {
+      return null;
+    }
+    return { ...recovery, lastCompletedStepId: previous.id };
+  }),
+  recoveryMutant("drop-consumed-staged-result-on-recovery", (recovery) => {
+    const { consumedStagedResults, uncommittedStagedResults } = recovery;
+    if (
+      uncommittedStagedResults.length > 0 ||
+      consumedStagedResults.length === 0
+    ) {
+      return null;
+    }
+    return {
+      ...recovery,
+      consumedStagedResults: consumedStagedResults.slice(0, -1),
+    };
+  }),
   {
     createSeams: () => ({
       backend: (backend, _context, activate) =>

@@ -108,6 +108,8 @@ export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
       "kernel.corrupt-tree-manifest": "no Rust reproduction yet; not run",
       "kernel.disorder-schema-paths": "no Rust reproduction yet; not run",
       "kernel.drop-canonical-map-entry": "no Rust reproduction yet; not run",
+      "kernel.drop-consumed-staged-result-on-recovery":
+        "no Rust reproduction yet; EPIC-DS owns dropping a consumed staged result on recovery",
       "kernel.fault-seam-never-fires": "no Rust reproduction yet; not run",
       "kernel.ignore-thread-list-cursor": "no Rust reproduction yet; not run",
       "kernel.invert-expired-run-membership":
@@ -138,6 +140,8 @@ export const NEGATIVE_CONTROL_PORTS: readonly NegativeControlPortConfig[] = [
         "no Rust reproduction yet; DS owns the scope-resolution mutant",
       "kernel.reverse-modify-transform-order":
         "no Rust reproduction yet; not run",
+      "kernel.rewind-completed-step-on-recovery":
+        "no Rust reproduction yet; EPIC-DS owns rewinding the last completed step on recovery",
       "kernel.shift-staged-result-timestamp":
         "no Rust reproduction yet; not run",
       "kernel.stale-preemption-empty-checkpoint":
