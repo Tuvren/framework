@@ -1,0 +1,13 @@
+owner: KRT-E008
+mode: invariant
+produced:
+  date: 2026-12-28
+  commit: "3b3291d8b652e32fb5ca4001cf061ca8926f7c06"
+  command: "One verification step marked shareControlReports that runs the fleet case of tools/conformance/certification/bundle-contract.test.ts and the certificate case of tools/conformance/certification/durable-bundle-contract.test.ts together, counting the configurations each one executes and keeping both control reports"
+result: pass
+pass_criteria: "Both contracts pass inside one verification invocation. Every configuration with identical inputs executes once: the second contract executes only the configurations the first did not, and the reports it takes over are identical to the first contract's. The union covers every configuration a standalone run selects, and each configuration's mode, counting, both unmutated baselines, totals and every control's activation, outcome and designated failures equal the standalone run's."
+files:
+  - path: contract-run-summary.json
+    sha256: 97e4ac78e87abf24a0db90c68d6882d3d458d8f95bae6fb9d6681804e9242b9c
+    bytes: 5210
+    role: measurement
