@@ -203,7 +203,7 @@ terms:
       - tool type
       - origin flag
   - term: Binding
-    definition: The relationship that ties a capability to a specific execution class and endpoint in a given context, answering where and by whom the capability is executed
+    definition: The host-selected relationship that ties a configured capability to one execution class and one endpoint.
     do_not_use: []
   - term: Endpoint
     definition: "The concrete execution target for a binding: provider runtime, a Tuvren host/server/worker/sandbox, a client endpoint, or a local or remote MCP server"

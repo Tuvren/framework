@@ -12,20 +12,24 @@ capabilities:
     legacy_id: CAP-P0-002
     group: Durable Stateful Runtime Foundation
     priority: P0
-    statement: The product must maintain explicit lineage for each thread of work so builders can understand how the current state was reached and what prior states remain recoverable.
+    statement: "Each Thread must preserve explicit lineage so hosts can inspect progress and recover prior states. Only a Turn created earlier can be a predecessor. A later Turn must never invalidate an earlier Turn’s history."
     rationale: "Stateful agent systems need trustworthy continuity, rollback, and auditability."
     jobs: [JOB-01]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "OD-34 still requires consistent admission and integrity checks on every supported backend, including ties and reopen."
   - id: CAP-003
     legacy_id: CAP-P0-003
     group: Durable Stateful Runtime Foundation
     priority: P0
-    statement: The product must allow active work to continue on named alternate continuations without destroying previously committed history.
+    statement: "A host can fork a named Branch and continue work there while preserving the original history. Divergent histories stay separate."
     rationale: "Exploration, rollback, and correction require preserved prior paths rather than destructive overwrite."
     jobs: [JOB-01]
-    certainty: open
-    decision: OD-01
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: .constitution/reports/2026-12-28-interview-realign.md
+      date: 2026-12-28
+      note: "OD-01 keeps alternate Branch histories separate for 1.0."
   - id: CAP-039
     legacy_id: CAP-P0-039
     group: Durable Stateful Runtime Foundation
@@ -57,11 +61,11 @@ capabilities:
     legacy_id: CAP-P0-006
     group: Turn Execution and Recovery
     priority: P0
-    statement: The product must commit execution progress at declared boundaries so that nondeterministic or side-effecting work does not depend on best-effort memory alone.
+    statement: "Tuvren must commit progress at declared boundaries. When an iteration fails hard, the failure and restoration of the last stable Branch and Turn positions must be atomic. Retain the cause and call identifiers without exposing partial failed work through live or archived history."
     rationale: Builders need clear trust boundaries around what is durable and what may re-execute.
     jobs: [JOB-01]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "OD-24 requires one failure transition to restore the last stable Branch and Turn position. Prove that concurrent readers cannot see partial failed work and that the next Turn starts cleanly."
   - id: CAP-007
     legacy_id: CAP-P0-007
     group: Conversational and Structural State
@@ -173,7 +177,7 @@ capabilities:
     legacy_id: CAP-P0-056
     group: Capability Orchestration and Execution Classes
     priority: P0
-    statement: "The product must separate the model-facing tool surface (what the model may see and call) from the underlying capability (the authority to perform an action), so that one capability can back multiple surfaces and one surface can resolve to different capabilities across providers and contexts."
+    statement: "A configured Tool Surface presents one Capability. Several surfaces can present the same Capability. The framework must preserve its identity through policy, dispatch and observation."
     rationale: "A single `name + description + schema + execute` shape only describes a developer-defined function executed locally; it cannot honestly represent capabilities the provider executes, capabilities a provider invokes against a developer endpoint, or capabilities a client environment executes."
     jobs: [JOB-09]
     certainty: assumed
@@ -200,11 +204,11 @@ capabilities:
     legacy_id: CAP-P0-059
     group: Capability Orchestration and Execution Classes
     priority: P0
-    statement: "The product must bind a capability to a specific execution class and endpoint based on provider, model, policy, endpoint availability, and product configuration, and must allow one logical capability to have multiple possible bindings."
-    rationale: "The same logical capability (for example search or code execution) may be served provider-native, Tuvren-server, provider-mediated, or client-side; the runtime must select or allow the binding rather than hard-coding one execution owner."
+    statement: "Each configured tool has a single execution route. The host selects the Binding. Tuvren must refuse an unavailable or disallowed route without substituting another."
+    rationale: "The same action can be offered through different configured tools. An approval for one execution owner must never implicitly authorize another."
     jobs: [JOB-09]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "I-02 confirms the scope. Attribution and consistent policy inputs across execution classes still need behavioral evidence."
   - id: CAP-060
     legacy_id: CAP-P0-060
     group: Capability Orchestration and Execution Classes
@@ -236,11 +240,11 @@ capabilities:
     legacy_id: CAP-P1-063
     group: Capability Orchestration and Execution Classes
     priority: P1
-    statement: "The product must orchestrate Tuvren-client capabilities as leased endpoint capabilities, accounting for client availability, leases, stale endpoint responses, and partial observability, rather than as ordinary server functions."
+    statement: "A host must be able to register client tools, check availability and detach a client through the supported SDK. Tuvren owns dispatch, leases and rejection of stale results."
     rationale: "Client environments may hold authority the server does not and should not hold; the runtime owns orchestration and policy while the client endpoint owns environmental execution."
     jobs: [JOB-09]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "E-03 requires an installed host to exercise the lifecycle using public imports alone."
   - id: CAP-016
     legacy_id: CAP-P0-016
     group: Human-in-the-Loop Governance
@@ -258,11 +262,11 @@ capabilities:
     legacy_id: CAP-P0-017
     group: Human-in-the-Loop Governance
     priority: P0
-    statement: "The product must let a host provide approval decisions that approve, edit, reject, or otherwise resolve pending tool work without requiring a new conversational turn."
+    statement: "A host can approve, edit or reject pending calls without starting a new Turn. Tuvren must retain each accepted decision through a crash or another pause and apply decisions in the original call order of a sequential batch."
     rationale: "Approval resolution is operational control, not ordinary user chat."
     jobs: [JOB-05]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "OD-47 requires proof across a crash inside a grouped decision and at a second gate after a host edit."
   - id: CAP-018
     legacy_id: CAP-P1-018
     group: Human-in-the-Loop Governance
@@ -348,11 +352,11 @@ capabilities:
     legacy_id: CAP-P0-046
     group: Single-Tenant Durable-Read Surface
     priority: P0
-    statement: "The product must let a host walk the turn history of a branch it owns through the host-facing SDK, using a cursor that is meaningful inside the runtime's lineage model, in newest-first order, and as an async iterator that does not require loading the entire history into memory."
+    statement: "Hosts must be able to iterate lazily over a Branch’s Turn history, newest first, and resume after restart with an opaque cursor issued by the SDK. A rewind that removes the cursor’s anchor must invalidate it."
     rationale: "Conversation history scrollback and audit trails are bounded by the host's display window, not by the runtime's full lineage depth; an async-iterator cursor is the only shape that scales to long-lived threads."
     jobs: [JOB-03]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "The iterator accepts a cursor today. I-01 still requires public cursor issuance, reopen and lineage checks."
   - id: CAP-047
     legacy_id: CAP-P0-047
     group: Single-Tenant Durable-Read Surface
@@ -411,11 +415,15 @@ capabilities:
     legacy_id: CAP-P0-026
     group: Multi-Agent Orchestration
     priority: P0
-    statement: The product must support delegated worker execution as a first-class pattern for subordinate tasks whose results return to a parent workflow.
+    statement: "A parent can delegate a subordinate task to a worker and receive its result. The host decides how to combine several results and handle partial failure."
     rationale: Complex agent systems often need bounded sub-work without transferring full control.
     jobs: [JOB-06]
-    certainty: open
-    decision: OD-02
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: .constitution/reports/2026-12-28-interview-realign.md
+      date: 2026-12-28
+      note: "OD-02 preserves delegation, handoff and sequencing. The host owns aggregation and partial failures."
   - id: CAP-027
     legacy_id: CAP-P0-027
     group: Multi-Agent Orchestration
@@ -423,8 +431,12 @@ capabilities:
     statement: The product must support explicit handoff between agent configurations within the same ongoing work item while preserving continuity and traceability.
     rationale: Specialization requires transfer of responsibility without pretending the work started over.
     jobs: [JOB-06]
-    certainty: open
-    decision: OD-02
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: .constitution/reports/2026-12-28-interview-realign.md
+      date: 2026-12-28
+      note: "OD-02 preserves delegation, handoff and sequencing. The host owns aggregation and partial failures."
   - id: CAP-028
     legacy_id: CAP-P1-028
     group: Multi-Agent Orchestration
@@ -432,8 +444,12 @@ capabilities:
     statement: "The product must support pipeline-style agent sequences where one agent’s output becomes the next agent’s starting context."
     rationale: Many multi-agent workflows are structured pipelines rather than open-ended collaboration.
     jobs: [JOB-06]
-    certainty: open
-    decision: OD-02
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: .constitution/reports/2026-12-28-interview-realign.md
+      date: 2026-12-28
+      note: "OD-02 preserves delegation, handoff and sequencing. The host owns aggregation and partial failures."
   - id: CAP-029
     legacy_id: CAP-P1-029
     group: Multi-Agent Orchestration
@@ -441,8 +457,12 @@ capabilities:
     statement: "The product must preserve the distinction between worker execution, handoff, and sequence progression in both runtime behavior and observable events."
     rationale: These patterns solve different user problems and should not collapse into one vague orchestration mechanism.
     jobs: [JOB-06]
-    certainty: open
-    decision: OD-02
+    certainty: settled
+    evidence:
+      kind: ruling
+      ref: .constitution/reports/2026-12-28-interview-realign.md
+      date: 2026-12-28
+      note: "OD-02 preserves delegation, handoff and sequencing. The host owns aggregation and partial failures."
   - id: CAP-030
     legacy_id: CAP-P0-030
     group: Portability and Provider Neutrality
@@ -456,11 +476,11 @@ capabilities:
     legacy_id: CAP-P1-031
     group: Portability and Provider Neutrality
     priority: P1
-    statement: The product must preserve opaque provider continuity artifacts when needed for correct multi-turn operation without promoting provider-specific concepts into the core product language.
+    statement: "Preserve permitted opaque provider continuity data, block identity and order even when there is no display text. Distinguish a block without text from one the provider redacted."
     rationale: "Portability requires a neutral core, but operational correctness may still depend on carrying provider-specific continuity data through the system."
     jobs: [JOB-01, JOB-07]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "OD-41 needs shared representations and tests for resumed blocks, hidden display text and redaction across streaming, storage and replay."
   - id: CAP-035
     legacy_id: CAP-P1-035
     group: Portability and Provider Neutrality
@@ -596,11 +616,11 @@ capabilities:
     legacy_id: CAP-P0-054
     group: Execution Safety and Trust Boundaries
     priority: P0
-    statement: "The product must enforce bounded execution so that a single turn cannot run unbounded iterations, tool calls, or resource consumption; when a configured bound is reached, the runtime must stop safely and surface the outcome as a host-visible failed result plus a live runtime-stream failure signal rather than looping or exhausting resources silently."
+    statement: "Tuvren must enforce limits on Turn duration, iterations, tool calls and concurrency. A single deadline spans startup, approval waits, handoffs and recovery. At expiry no new work may start. Finalization and cleanup have a separate bound. The host must see an explicit outcome if durable completion remains uncertain."
     rationale: "A runtime that hosts untrusted model output and external tools cannot be trusted in production if a misbehaving agent can loop forever or exhaust resources; bounded execution is the difference between a recoverable failure and an outage."
     jobs: [JOB-11]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "OD-46 requires cross-worker enforcement, bounded finalization and recovery of uncertain completion. Tests covering expiry within one runtime do not settle these guarantees."
   - id: CAP-055
     legacy_id: CAP-P0-055
     group: Execution Safety and Trust Boundaries
@@ -641,29 +661,29 @@ capabilities:
     legacy_id: CAP-P0-067
     group: Data Lifecycle and Erasure
     priority: P0
-    statement: "The product must support erasure of sensitive payloads — provider, client, MCP, and tool results, plus any carried provider continuity artifacts — such that the payload becomes unrecoverable while the lineage hash structure stays intact, with the erasure authority (keys) held by the host rather than the runtime."
-    rationale: "Immutable Merkle lineage cannot be edited to remove a subject's data without breaking history. Storing untrusted-edge payloads as host-key-encrypted references lets the runtime satisfy retention limits and right-to-erasure (for example tenant offboarding) without sacrificing lineage integrity or taking on key-management responsibility."
+    statement: "A host must be able to erase sensitive provider, tool, client and continuity payloads for an entire Scope by destroying its keys while preserving the structure of committed history."
+    rationale: "Hosts choose which data belongs in each Scope. They own finer-grained erasure within a shared Scope."
     jobs: [JOB-10]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "OD-03 fixes the guarantee at the Scope boundary. Concurrent closure, erasure and retirement still require end-to-end proof."
   - id: CAP-068
     legacy_id: CAP-P0-068
     group: Execution Sovereignty Under Preemption
     priority: P0
-    statement: "The product must ensure that recovering a stale execution can never cause a non-idempotent side effect to occur twice: an in-flight side-effecting invocation under a lost execution lease must not be retried, a client-reported result must be treated as a proposal that becomes durable state only under valid execution authority, and side-effecting invocations must be able to carry an idempotency identity so an external system can deduplicate a retried effect."
-    rationale: "When a worker is preempted (process pause, partition) and its work is recovered elsewhere, durable state is already protected by the runtime's ownership checks, but external side effects are not. Without explicit side-effect-once handling, a recovered turn can double-charge, double-send, or double-write to systems the runtime does not own."
+    statement: "When a worker loses authority it must stop dispatching and committing. A replacement must preserve durable decisions, skip completed calls and present the same logical identity for each unresolved call it is authorized to dispatch. Late client proposals cannot change committed history."
+    rationale: "External systems can deduplicate a repeated delivery only when they receive a stable identity. They own deduplication of the external effect."
     jobs: [JOB-10]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "The recovery rule in ADR-0052 and OD-47 still needs the grouped decision and stale-owner cases exercised together."
   - id: CAP-069
     legacy_id: CAP-P0-069
     group: Conversation-State Ownership
     priority: P0
-    statement: "The product must remain the unconditional source of truth for conversation state: a provider request must always be reconstructable from the product's own durable lineage, provider-managed server-side state and continuity artifacts must be treated as reconstructable optimizations that are never required for correctness, and provider-side caching must remain correctness-neutral."
+    statement: "Reconstruct a later request from durable history, independently of provider storage and caching. Prefer faithful native replay of completed provider observations when self-contained. Otherwise retain their meaning in a labeled portable form where permitted or report incompatibility."
     rationale: "Delegating conversation state to a provider's stateful API couples durability, portability, and recovery to that provider's retention and availability. Keeping the lineage authoritative preserves the product's core durability promise and provider neutrality even as providers move from stateless to stateful execution. This strengthens CAP-P1-031."
     jobs: [JOB-01, JOB-10]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "OD-40 and OD-41 require request-level comparisons across providers, host filtering, storage settings and cache settings. The current text rendering alone cannot establish this."
   - id: CAP-070
     legacy_id: CAP-P0-070
     group: SDK Stability and Distribution
@@ -672,4 +692,4 @@ capabilities:
     rationale: "A host cannot build a production product on an unpublished, unversioned SDK. Promoting API stability and publication to active scope is the precondition for external adoption and for first-party hosts to depend on the runtime as a released dependency."
     jobs: [JOB-02, JOB-10]
     certainty: assumed
-    assumption: "Migrated verbatim from prd/capabilities.md, which carried no evidence reference; the capability statement has not been tied to a named acceptance artifact."
+    assumption: "The compatibility check must cover documented stable exports across the core, main and advanced SDK and published host-facing packages. Installed-consumer and release provenance evidence is still required."
