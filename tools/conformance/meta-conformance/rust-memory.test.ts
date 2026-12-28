@@ -22,6 +22,11 @@ import nodePath from "node:path";
 import { spawn } from "bun";
 
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
+import {
+  CERTIFICATION_MANIFEST_PATH,
+  findCertifiedEntriesForAdapter,
+  readCertificationManifest,
+} from "../certification/certification-manifest.ts";
 import { readAdapterManifest } from "../harness/run-plans.ts";
 import { NEGATIVE_CONTROL_PORTS } from "./negative-control-config.ts";
 import { runNegativeControls } from "./negative-controls.ts";
@@ -94,6 +99,28 @@ test("Rust memory controls count supported mutations and report unsupported ones
   expect(report.mutants).toHaveLength(memoryControls.length);
   expect(report.totals.killed).toBe(3);
   expect(report.totals.unsupported).toBe(memoryControls.length - 3);
+  for (const mutantId of [
+    "kernel.rewind-completed-step-on-recovery",
+    "kernel.drop-consumed-staged-result-on-recovery",
+  ]) {
+    const diagnostic = report.mutants.find(
+      (entry) => entry.mutantId === mutantId
+    );
+    expect(diagnostic).toMatchObject({
+      activated: false,
+      activationCount: 0,
+      designatedFailures: [],
+      outcome: "unsupported",
+    });
+    expect(diagnostic?.reason).toContain("no Rust reproduction yet");
+  }
+  expect(
+    findCertifiedEntriesForAdapter(
+      await readCertificationManifest(CERTIFICATION_MANIFEST_PATH),
+      config.controlAdapter,
+      process.cwd()
+    )
+  ).toEqual([]);
   for (const mutant of report.mutants) {
     if (mutant.outcome === "unsupported") {
       expect(mutant.reason?.trim()).toBeTruthy();

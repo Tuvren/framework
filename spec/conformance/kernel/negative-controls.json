@@ -428,6 +428,34 @@
       ]
     },
     {
+      "mutantId": "kernel.rewind-completed-step-on-recovery",
+      "kind": "implementation",
+      "rule": "docs/KrakenKernelSpecification.md#57-recovery-protocol",
+      "claimIds": ["kernel.syscall.crash-recovery.after_commit_before_ack"],
+      "activation": {
+        "precondition": "run.recover returns no uncommitted staging and a completed step with a predecessor; recovery reports that preceding step instead",
+        "signal": "mutant.rewind-completed-step-on-recovery.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.crash-recovery.after_commit_before_ack.8.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.drop-consumed-staged-result-on-recovery",
+      "kind": "implementation",
+      "rule": "docs/KrakenKernelSpecification.md#58-execution-model",
+      "claimIds": ["kernel.syscall.crash-recovery.after_commit_before_ack"],
+      "activation": {
+        "precondition": "run.recover returns no uncommitted staging and at least one consumed staged result; recovery omits the last consumed result",
+        "signal": "mutant.drop-consumed-staged-result-on-recovery.entered"
+      },
+      "profiles": ["kernel.memory"],
+      "designatedAssertions": [
+        "kernel.syscall.crash-recovery.after_commit_before_ack.14.resultField"
+      ]
+    },
+    {
       "mutantId": "kernel.expose-incomplete-checkpoint",
       "kind": "implementation",
       "rule": "docs/KrakenKernelSpecification.md#55-checkpoint-transaction",

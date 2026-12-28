@@ -30,6 +30,16 @@ const field = (value: unknown, ...keys: readonly string[]): unknown => {
   return current;
 };
 
+const traceStep = (check: ConformanceCheckResult, stepId: string): unknown => {
+  const observations = check.details?.traceObservations;
+  if (!Array.isArray(observations)) {
+    throw new Error("missing trace observations");
+  }
+  return observations.find(
+    (entry: unknown) => field(entry, "stepId") === stepId
+  );
+};
+
 const runCheck = async (
   adapter: string,
   checkId: string,
@@ -89,18 +99,18 @@ const assertFaultReceipt = (
   });
 };
 
+const adapterBase = (backend: string): string =>
+  `typescript/kernel/conformance-adapter/adapter${backend === "memory" ? "" : `-${backend}`}`;
+
 const probeManifest = async (
   backend: string,
   directory: string
 ): Promise<string> => {
   const manifest: unknown = JSON.parse(
-    await readFile(
-      `typescript/kernel/conformance-adapter/adapter-${backend}-mutant.json`,
-      "utf-8"
-    )
+    await readFile(`${adapterBase(backend)}-mutant.json`, "utf-8")
   );
   const command = field(manifest, "command");
-  const executable = field(manifest, "executable");
+  const executable = field(manifest, "executable") ?? field(command, "0");
   if (
     typeof manifest !== "object" ||
     manifest === null ||
@@ -299,6 +309,107 @@ for (const backend of ["sqlite", "postgres"]) {
   }
 }
 
+const recoveryId = "kernel.syscall.crash-recovery.after_commit_before_ack";
+const recoveryDefects = [
+  [
+    "rewind-completed-step-on-recovery",
+    8,
+    { actual: "baseline", expected: "pending" },
+  ],
+  [
+    "drop-consumed-staged-result-on-recovery",
+    14,
+    { actual: [], expected: [{ taskId: "pending_task" }] },
+  ],
+] as const;
+
+const assertRecoveryReceipt = (check: ConformanceCheckResult): void => {
+  const fault = check.details?.fault;
+  const token = field(fault, "armed", "0", "token");
+  expect(typeof token).toBe("string");
+  expect(fault).toMatchObject({
+    armed: [{ mode: "throw", point: "after-commit-before-ack", token }],
+    activations: [token],
+  });
+  expect(traceStep(check, "faultedCheckpoint")).toMatchObject({
+    outcome: {
+      kind: "error",
+      error: {
+        code: "kernel_persistence_fault_injected",
+        details: { point: "after-commit-before-ack", token },
+      },
+    },
+  });
+  for (const suffix of [
+    "faultedCheckpoint.1.faultActivated",
+    "1.faultActivated",
+  ]) {
+    expect(check.assertionResults).toContainEqual({
+      assertionId: `${recoveryId}.${suffix}`,
+      status: "pass",
+    });
+  }
+};
+
+for (const backend of ["memory", "sqlite", "postgres"]) {
+  for (const [defect, index, operand] of recoveryDefects) {
+    test(`${backend} post-commit recovery detects ${defect} alone between passing baselines`, async () => {
+      const mutantId = `kernel.${defect}`;
+      const designated = `${recoveryId}.${index}.resultField`;
+      const baseline = async () => {
+        const check = await runCheck(
+          `${adapterBase(backend)}.json`,
+          recoveryId,
+          0,
+          mutantId
+        );
+        expect(check.status).toBe("pass");
+        assertRecoveryReceipt(check);
+        expect(check.assertionResults).toContainEqual({
+          assertionId: designated,
+          status: "pass",
+        });
+      };
+      await baseline();
+      const directory = await mkdtemp(path.join(tmpdir(), "recovery-control-"));
+      try {
+        const mutant = await runCheck(
+          await probeManifest(backend, directory),
+          recoveryId,
+          1,
+          mutantId
+        );
+        expect(mutant.failure?.classification).toBe("implementation");
+        expect(mutant.details?.experimentStatus).not.toBe("invalid");
+        assertRecoveryReceipt(mutant);
+        expect(
+          mutant.assertionResults.filter(({ status }) => status !== "pass")
+        ).toEqual([{ assertionId: designated, status: "fail" }]);
+        expect(mutant.failure?.operands).toMatchObject([operand]);
+        const probes = (await readdir(directory)).filter(
+          (name) => name !== "adapter.json"
+        );
+        expect(probes).toHaveLength(1);
+        const record: unknown = JSON.parse(
+          await readFile(path.join(directory, probes[0] ?? "missing"), "utf-8")
+        );
+        expect(
+          field(record, "reply", "result", "value", "result", "activation")
+        ).toEqual({
+          activated: true,
+          activationCount: 1,
+          kind: "implementation",
+          mutantId,
+          signal: `mutant.${defect}.entered`,
+        });
+      } finally {
+        await rm(directory, { force: true, recursive: true });
+      }
+      await baseline();
+    }, 90_000);
+  }
+}
+
 const raceId = "kernel.syscall.shared_writer.race";
 const raceMutant = "kernel.accept-stale-shared-writer";
 const raceAssertion = `${raceId}.collect.1.resultField`;
@@ -343,16 +454,6 @@ test("postgres shared-writer control wraps frozen backends, preserves optional c
     expect(stdout).toBe("");
   });
 }, 30_000);
-
-const raceTrace = (check: ConformanceCheckResult, stepId: string): unknown => {
-  const observations = check.details?.traceObservations;
-  if (!Array.isArray(observations)) {
-    throw new Error("missing race observations");
-  }
-  return observations.find(
-    (entry: unknown) => field(entry, "stepId") === stepId
-  );
-};
 
 const assertRaceReceipts = (check: ConformanceCheckResult): void => {
   const schedule = check.details?.schedule;
@@ -472,7 +573,7 @@ test("postgres stale shared writer commits both siblings and activates only the 
         mutantId: raceMutant,
         signal: "mutant.accept-stale-shared-writer.entered",
       });
-      const outcome = raceTrace(
+      const outcome = traceStep(
         mutant,
         processName === "primary" ? "firstOutcome" : "secondOutcome"
       );
@@ -489,7 +590,7 @@ test("postgres stale shared writer commits both siblings and activates only the 
         throw new Error("missing committed writer head");
       }
       heads.push(head);
-      const checkpoint = raceTrace(
+      const checkpoint = traceStep(
         mutant,
         processName === "primary" ? "aCheckpoint" : "bCheckpoint"
       );
@@ -508,7 +609,7 @@ test("postgres stale shared writer commits both siblings and activates only the 
     expect(counts.toSorted()).toEqual([0, 1]);
     expect(heads[0]).not.toBe(heads[1]);
     const observedHead = field(
-      raceTrace(mutant, "head"),
+      traceStep(mutant, "head"),
       "outcome",
       "value",
       "result",
@@ -575,14 +676,14 @@ for (const backend of ["sqlite", "postgres"]) {
         }
         if (defect === "recovery-head") {
           const lineage = field(
-            raceTrace(mutant, "lineage"),
+            traceStep(mutant, "lineage"),
             "outcome",
             "value",
             "result"
           );
           expect(field(lineage, "0", "hash")).not.toBe(
             field(
-              raceTrace(mutant, "durableNode"),
+              traceStep(mutant, "durableNode"),
               "outcome",
               "value",
               "result",
@@ -689,7 +790,7 @@ const liveAssertion = `${clockId}.2.schemaValid`;
 
 const assertClockSeparation = (check: ConformanceCheckResult): void => {
   const backendNow = field(
-    raceTrace(check, "backendNow"),
+    traceStep(check, "backendNow"),
     "outcome",
     "value",
     "result",
@@ -698,14 +799,14 @@ const assertClockSeparation = (check: ConformanceCheckResult): void => {
     "createdAtMs"
   );
   const liveExpiry = field(
-    raceTrace(check, "liveLease"),
+    traceStep(check, "liveLease"),
     "outcome",
     "value",
     "result",
     "leaseExpiresAtMs"
   );
   const expiredExpiry = field(
-    raceTrace(check, "expiredLease"),
+    traceStep(check, "expiredLease"),
     "outcome",
     "value",
     "result",

@@ -208,6 +208,25 @@ describe("mutant adapter manifest", () => {
   });
 });
 
+const runMemoryControls = async (mutants: string[]) => {
+  const { runNegativeControls } =
+    await import("../../../../tools/conformance/meta-conformance/negative-controls.ts");
+  const { NEGATIVE_CONTROL_PORTS } =
+    await import("../../../../tools/conformance/meta-conformance/negative-control-config.ts");
+  const config = NEGATIVE_CONTROL_PORTS.find(
+    (entry) =>
+      entry.controlAdapter === `${ADAPTER_DIRECTORY}/adapter.json` &&
+      entry.profile === "kernel.memory"
+  );
+  if (config === undefined) {
+    throw new Error("missing memory control configuration");
+  }
+  return await runNegativeControls(
+    { ...config, branchAdapters: [] },
+    { mutants }
+  );
+};
+
 describe("mutant activation control", () => {
   test("the certifying adapter does not answer the activation control", async () => {
     const { responses } = await runAdapter(memoryManifest, [
@@ -254,28 +273,65 @@ describe("mutant activation control", () => {
     });
   });
 
+  test("post-commit recovery controls require distinct behavioral failures, not missing activation", async () => {
+    const check = "kernel.syscall.crash-recovery.after_commit_before_ack";
+    const defects = [
+      ["kernel.rewind-completed-step-on-recovery", 8],
+      ["kernel.drop-consumed-staged-result-on-recovery", 14],
+    ] as const;
+    const instrumentation = "kernel.fault-seam-never-fires";
+    const report = await runMemoryControls([
+      ...defects.map(([id]) => id),
+      instrumentation,
+    ]);
+    const controls = readControls();
+    expect(report.control.status).toBe("pass");
+    expect(report.control.postBaseline?.status).toBe("pass");
+    expect(report.findings).toEqual([]);
+    for (const [mutantId, index] of defects) {
+      const designated = `${check}.${index}.resultField`;
+      expect(
+        controls.find((entry) => entry.mutantId === mutantId)
+      ).toMatchObject({
+        claimIds: [check],
+        designatedAssertions: [designated],
+        kind: "implementation",
+        profiles: ["kernel.memory"],
+      });
+      expect(
+        report.mutants.find((entry) => entry.mutantId === mutantId)
+      ).toMatchObject({
+        activated: true,
+        designatedFailures: [designated],
+        outcome: "killed",
+      });
+    }
+    const missing = report.mutants.find(
+      (entry) => entry.mutantId === instrumentation
+    );
+    expect(missing).toMatchObject({
+      activated: true,
+      designatedFailures: [],
+      expectedRejection: "missing_fault_activation",
+      kind: "instrumentation",
+      outcome: "killed",
+    });
+    expect(missing?.detectionChecks).toContain(check);
+    expect(missing?.detectionChecks).toContain(
+      "kernel.syscall.controls.before_commit"
+    );
+    expect(missing?.detectionChecks).toContain(
+      "kernel.syscall.controls.after_commit_before_ack"
+    );
+  }, 60_000);
+
   for (const control of readControls().filter(
     (entry) =>
       entry.profiles.includes("kernel.memory") &&
       !entry.claimIds.some((claim) => claim.startsWith("kernel.syscall."))
   )) {
     test(`${control.mutantId} activates and fails its canonical detecting assertions on memory`, async () => {
-      const { runNegativeControls } =
-        await import("../../../../tools/conformance/meta-conformance/negative-controls.ts");
-      const { NEGATIVE_CONTROL_PORTS } =
-        await import("../../../../tools/conformance/meta-conformance/negative-control-config.ts");
-      const config = NEGATIVE_CONTROL_PORTS.find(
-        (entry) =>
-          entry.controlAdapter === `${ADAPTER_DIRECTORY}/adapter.json` &&
-          entry.profile === "kernel.memory"
-      );
-      if (config === undefined) {
-        throw new Error("missing memory control configuration");
-      }
-      const report = await runNegativeControls(
-        { ...config, branchAdapters: [] },
-        { mutants: [control.mutantId] }
-      );
+      const report = await runMemoryControls([control.mutantId]);
       expect(report.control.status).toBe("pass");
       expect(report.control.postBaseline?.status).toBe("pass");
       expect(report.findings).toEqual([]);
