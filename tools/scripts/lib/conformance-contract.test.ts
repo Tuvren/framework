@@ -571,7 +571,7 @@ const publication = (
   runCommand([process.execPath, cli, ...(flag ? [flag] : [])], {
     cwd: directory,
     captureOutput: true,
-    env: { PUBLICATION: fault },
+    env: { PUBLICATION: fault, VERIFY_LOG_DIR: undefined },
   });
 
 const preparePublication = async (
@@ -975,6 +975,7 @@ for (const appears of [true, false]) {
       lock.exec("BEGIN EXCLUSIVE");
       const child = spawn([process.execPath, cli, "--recover"], {
         cwd: directory,
+        env: { ...process.env, VERIFY_LOG_DIR: undefined },
         stdout: "pipe",
         stderr: "pipe",
       });
@@ -1161,7 +1162,7 @@ test("publication boundary: --check advises retry when withdrawal splits the two
     const start = (fault: string, ...args: string[]) =>
       spawn([process.execPath, cli, ...args], {
         cwd: directory,
-        env: { ...process.env, PUBLICATION: fault },
+        env: { ...process.env, PUBLICATION: fault, VERIFY_LOG_DIR: undefined },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",
@@ -1244,10 +1245,14 @@ test("publication boundary: --check rejects a changed kernel support cell withou
   });
 });
 
-test("README rejects the name of a profile with its last certificate withheld", async () => {
-  await scratch(async (directory) => {
-    const at = (file: string) => path.join(directory, file);
-    const profile = "kernel.shared-backend";
+describe("README for a profile with its last certificate withheld", () => {
+  const profile = "kernel.shared-backend";
+  let directory: string;
+  let readme: string;
+  const at = (file: string) => path.join(directory, file);
+
+  beforeAll(async () => {
+    directory = await scratchDirectory();
     const fleet = await readCertificationManifest(CERTIFICATION_MANIFEST_PATH);
     const init = await runCommand(["git", "init", "--quiet"], {
       cwd: directory,
@@ -1300,12 +1305,22 @@ test("README rejects the name of a profile with its last certificate withheld", 
       matrixPath,
       JSON.stringify({ ...matrix, certificates: remaining })
     );
-    const readme = (
-      await readFile(path.join(root, "README.md"), "utf8")
-    ).replace(`, \`${profile}\``, "");
+    readme = (await readFile(path.join(root, "README.md"), "utf8")).replace(
+      `, \`${profile}\``,
+      ""
+    );
+  });
+  afterAll(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  test("accepts the corrected support table", async () => {
     await writeFile(at("README.md"), readme);
     const clean = await publication(directory, "check", "--check");
     expect(clean.code, clean.stderr).toBe(0);
+  });
+
+  test("rejects the profile name outside the table at the offending line", async () => {
     await writeFile(at("README.md"), `${readme}\nRust holds ${profile}.\n`);
     const stale = await publication(directory, "check", "--check");
     expect(stale.code, stale.stdout + stale.stderr).toBe(1);
@@ -1400,6 +1415,7 @@ const cacheableCheck = async (directory: string) => {
             ".nx/workspace-data"
           ),
           NX_TASKS_RUNNER_DYNAMIC_OUTPUT: "false",
+          VERIFY_LOG_DIR: undefined,
         },
       }
     );
@@ -1695,6 +1711,9 @@ for (const refusal of [false, true]) {
         await readArtifacts(directory);
       }
       const file = result.stderr.match(retainedLog)?.[1] ?? "";
+      expect(
+        file.startsWith(path.join(directory, ".cache/verification/run-"))
+      ).toBe(true);
       const streams = await readFile(file, "utf8");
       expect(streams).toContain("MARK-INTEROP-OUT");
       expect(streams).toContain("MARK-CORPUS-STDERR");
@@ -3755,6 +3774,7 @@ const checkCopy = async (
     const result = await runCommand(["bun", cli, "--check"], {
       cwd: directory,
       captureOutput: true,
+      env: { VERIFY_LOG_DIR: undefined },
     });
     if (mutate === undefined) {
       expect(result.code, result.stderr).toBe(0);
