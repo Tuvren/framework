@@ -609,6 +609,24 @@ for (const field of ["scenario", "telemetry"]) {
   );
 }
 
+const afterCommit = "kernel.syscall.controls.after_commit_before_ack";
+for (const when of ["applied", "not_applied"] as const) {
+  rejectCopy(
+    harnessFile,
+    afterCommit,
+    `cannot both be ${when}: ${afterCommit}.consumed.1.resultField, ${afterCommit}.consumed.2.resultField`,
+    (check) => {
+      const branches = check.assertionResults.filter(({ assertionId }) =>
+        assertionId.startsWith(`${afterCommit}.consumed.`)
+      );
+      expect(branches).toHaveLength(2);
+      for (const branch of branches) {
+        branch.when = when;
+      }
+    }
+  );
+}
+
 const faultCheck = "kernel.syscall.controls.before_commit";
 rejectCopy(harnessFile, faultCheck, "requires a when marker", (_, first) => {
   Reflect.deleteProperty(first, "when");
@@ -659,6 +677,15 @@ test("unsupported faults retain prior step verdicts; setup and earlier assertion
   expect(
     check(createCheckResult(faultCheck, [...prefix, support], details))
   ).toEqual([]);
+  const skipped = prefix.map((entry) => ({
+    ...entry,
+    when: "not_applied" as const,
+  }));
+  expect(
+    check(createCheckResult(faultCheck, [...skipped, support], details))
+  ).toEqual([
+    `copy ${faultCheck} when branches on $.capture.sharedLeaseClock cannot both be not_applied: ${faultCheck}.consumed.1.resultField, ${faultCheck}.consumed.2.resultField`,
+  ]);
   expect(check(createCheckResult(faultCheck, [support], details))).toEqual([
     `copy ${faultCheck} does not match a catalogued unsupported fault point`,
   ]);

@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 
-import { requiredEvidenceAssertionId } from "../../conformance/harness/core/assertion-id.js";
+import {
+  assertionId,
+  requiredEvidenceAssertionId,
+} from "../../conformance/harness/core/assertion-id.js";
 import { readPath } from "../../conformance/harness/core/assertion-path.js";
+import { valuesAreEqual } from "../../conformance/harness/core/assertion-value-comparison.js";
+import type { CatalogOperation } from "../../conformance/harness/core/certification-rules.js";
 import type { ScheduledCheck } from "../../conformance/harness/core/check-selection.js";
 import { claimAssertions } from "../../conformance/harness/core/claim-coverage.js";
 import {
@@ -25,6 +30,10 @@ import {
   readConformanceCheckResults,
   type SuiteCheck,
 } from "../../conformance/harness/core/evidence.js";
+import type {
+  ConformancePlanCheck,
+  ConformancePlanWhen,
+} from "../../conformance/harness/core/plan.js";
 
 export type ExpectedCheck = ScheduledCheck | SuiteCheck | "profile";
 
@@ -56,10 +65,117 @@ const compareAssertions = (
     : `missing assertion ${[...remaining.keys()].join(", ")}`;
 };
 
-const matchesUnsupportedFault = (
+const isBooleanObservation = (
+  observation: CatalogOperation["observation"] | undefined,
+  path: string,
+  fallback?: unknown
+): boolean => {
+  // Unresolved when operands fail live evaluation, but a capture default can substitute another type.
+  if (fallback !== undefined && typeof fallback !== "boolean") {
+    return false;
+  }
+  const [domain, ...fields] = path.split(".");
+  let schema = readPath(observation, `$.${domain}`);
+  for (const field of fields) {
+    if (readPath(schema, "$.type") !== "object") {
+      return false;
+    }
+    schema = readPath(schema, `$.properties.${field}`);
+  }
+  return readPath(schema, "$.type") === "boolean";
+};
+
+interface Branch extends ConformancePlanWhen {
+  id: string;
+}
+
+const compareBranches = (
+  branches: Branch[],
+  applied: ReadonlySet<string>,
+  booleanCaptures: ReadonlySet<string>,
+  observation: CatalogOperation["observation"] | undefined
+): string | undefined => {
+  for (const [path, group] of Map.groupBy(branches, (branch) => branch.path)) {
+    const active = group.filter(({ id }) => applied.has(id));
+    const first = active[0];
+    if (first) {
+      const other = active.find(
+        ({ equals }) => !valuesAreEqual(first.equals, equals)
+      );
+      if (other) {
+        return `when branches on ${path} cannot both be applied: ${first.id}, ${other.id}`;
+      }
+      continue;
+    }
+    const yes = group.find(({ equals }) => equals === true);
+    const no = group.find(({ equals }) => equals === false);
+    if (
+      yes &&
+      no &&
+      (booleanCaptures.has(path) ||
+        isBooleanObservation(observation, path.slice(2)))
+    ) {
+      return `when branches on ${path} cannot both be not_applied: ${yes.id}, ${no.id}`;
+    }
+  }
+  return undefined;
+};
+
+const compareWhenMarkers = (
+  result: ConformanceCheckResult,
+  check: ConformancePlanCheck,
+  { catalog }: ScheduledCheck["plan"]
+): string | undefined => {
+  const conditional = result.assertionResults.filter(
+    ({ when }) => when !== undefined
+  );
+  if (conditional.length < 2) {
+    return undefined;
+  }
+  const applied = new Set(
+    conditional
+      .filter(({ when }) => when === "applied")
+      .map((entry) => entry.assertionId)
+  );
+  const booleanCaptures = new Set<string>();
+  for (const section of [...(check.steps ?? []), check]) {
+    const stepId = "stepId" in section ? section.stepId : undefined;
+    const observation =
+      section === check && check.steps?.length
+        ? undefined
+        : catalog?.operations.get(section.operation)?.observation;
+    const captures = "capture" in section ? section.capture : undefined;
+    for (const capture of captures ?? []) {
+      if (isBooleanObservation(observation, capture.path, capture.default)) {
+        booleanCaptures.add(`$.capture.${capture.name}`);
+      }
+    }
+    const branches = (section.assertions ?? []).flatMap(
+      ({ kind, when }, index) =>
+        when === undefined
+          ? []
+          : [{ ...when, id: assertionId(check.checkId, index, kind, stepId) }]
+    );
+    const issue = compareBranches(
+      branches,
+      applied,
+      booleanCaptures,
+      observation
+    );
+    if (issue) {
+      return issue;
+    }
+  }
+  return undefined;
+};
+
+const unsupportedMismatch =
+  "does not match a catalogued unsupported fault point";
+
+const compareUnsupportedFault = (
   result: ConformanceCheckResult,
   { compiledCheck: { check }, plan }: ScheduledCheck
-): boolean => {
+): string | undefined => {
   const marker = `${check.checkId}.faultSupport`;
   const last = result.assertionResults.at(-1);
   if (
@@ -67,10 +183,10 @@ const matchesUnsupportedFault = (
     last.status !== "unsupported" ||
     result.assertionResults.slice(0, -1).some(({ status }) => status !== "pass")
   ) {
-    return false;
+    return unsupportedMismatch;
   }
   const steps = check.steps ?? [];
-  return steps.some((step, index) => {
+  for (const [index, step] of steps.entries()) {
     const operation = plan.catalog?.operations.get(step.operation);
     const code = operation?.faultOutcome?.unsupportedCode;
     if (
@@ -79,20 +195,20 @@ const matchesUnsupportedFault = (
       !operation?.errors?.includes(code) ||
       readPath(result, "$.details.unsupported.code") !== code
     ) {
-      return false;
+      continue;
     }
     // Fault arming interrupts execution before this step's assertions and final evidence.
-    return (
+    const prefix = { ...check, assertions: [], steps: steps.slice(0, index) };
+    if (
       compareAssertions(result, [
-        ...claimAssertions({
-          ...check,
-          assertions: [],
-          steps: steps.slice(0, index),
-        }),
+        ...claimAssertions(prefix),
         { assertionId: marker, conditional: false },
       ]) === undefined
-    );
-  });
+    ) {
+      return compareWhenMarkers(result, prefix, plan);
+    }
+  }
+  return unsupportedMismatch;
 };
 
 const checkVerdict = (
@@ -112,23 +228,24 @@ const checkVerdict = (
     return `profile selection diagnostic ${result.checkId}.applicability must fail`;
   }
   if (result.status === "unsupported") {
-    return "compiledCheck" in expected &&
-      matchesUnsupportedFault(result, expected)
-      ? undefined
-      : "does not match a catalogued unsupported fault point";
+    return "compiledCheck" in expected
+      ? compareUnsupportedFault(result, expected)
+      : unsupportedMismatch;
   }
   if (result.details?.unsupported !== undefined) {
     return "unsupported fault cannot pass";
   }
   if ("compiledCheck" in expected) {
     const { check, requiredEvidence } = expected.compiledCheck;
-    return compareAssertions(result, [
-      ...claimAssertions(check),
-      ...requiredEvidence.map((path) => ({
-        assertionId: requiredEvidenceAssertionId(check.checkId, path),
-        conditional: false,
-      })),
-    ]);
+    return (
+      compareAssertions(result, [
+        ...claimAssertions(check),
+        ...requiredEvidence.map((path) => ({
+          assertionId: requiredEvidenceAssertionId(check.checkId, path),
+          conditional: false,
+        })),
+      ]) ?? compareWhenMarkers(result, check, expected.plan)
+    );
   }
   return checkInteropVerdict(result, expected);
 };
