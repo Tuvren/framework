@@ -5,6 +5,7 @@ import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 import { spawn } from "bun";
 
 import controlAuthority from "../../../../spec/conformance/kernel/negative-controls.json" with { type: "json" };
+import scopeIsolationPlan from "../../../../spec/conformance/kernel/plans/kernel-scope-isolation-syscall.json" with { type: "json" };
 import { createAuthorityTextDocumentFromText } from "../../../../tools/conformance/harness/core/authority-source.js";
 import {
   controlOutcomes,
@@ -28,6 +29,12 @@ import { memoryCertificationConfig } from "./fixtures/certification-memory-subst
 
 const memoryConfig = memoryCertificationConfig();
 const memory = createBackendCertification(memoryConfig);
+const scopeCheckId = "kernel.syscall.scope-isolation.own_content";
+const scopePlan = {
+  packetId: scopeIsolationPlan.packetId,
+  planId: scopeIsolationPlan.planId,
+  planVersion: scopeIsolationPlan.planVersion,
+};
 
 const expectFailure = async (run: Promise<unknown>, message: string) => {
   let failure: unknown;
@@ -281,16 +288,17 @@ test("boundary handshake failures are adapter protocol failures", async () => {
       },
     },
   });
-  const { checks } = await certification.inventory();
-  const [selected] = checks;
-  if (selected === undefined) {
-    throw new Error("missing check");
-  }
-  const result = await certification.certify({ checks: [selected.checkId] });
+  const result = await certification.certify({ checks: [scopeCheckId] });
   expect(
-    result.checkResults.find(({ checkId }) => checkId === selected.checkId)
-      ?.failure?.classification
-  ).toBe("adapter_protocol");
+    result.checkResults.find(({ checkId }) => checkId === scopeCheckId)
+  ).toMatchObject({
+    status: "fail",
+    assertionResults: [
+      { assertionId: `${scopeCheckId}.setup`, status: "fail" },
+    ],
+    failure: { classification: "adapter_protocol" },
+    details: { adapterId: result.adapterManifest.adapterId, ...scopePlan },
+  });
 });
 
 await memory.register({ describe, test });
@@ -407,11 +415,21 @@ test("a boundary without a forced-death reporter leaves kernel.process-crash unc
   });
   expect(evidence.status).toBe("fail");
   expect(evidence.checkResults).toHaveLength(1);
+  expect(evidence.checkResults[0]?.checkId).toBe(
+    "profile.kernel.process-crash.inventory"
+  );
+  expect(evidence.checkResults[0]?.details).toBeUndefined();
 });
 
 test("the public inventory reports the unreachable commit-outcome fault without failing memory or merging profiles", async () => {
   const evidence = await memory.certify();
   expect(evidence.status).toBe("pass");
+  expect(
+    evidence.checkResults.find(({ checkId }) => checkId === scopeCheckId)
+  ).toMatchObject({
+    status: "pass",
+    details: { adapterId: evidence.adapterManifest.adapterId, ...scopePlan },
+  });
   expect(evidence.certificate?.complete).toBe(true);
   expect(evidence.negativeControlRunId).toBeDefined();
   expect(evidence.controlRunExecution).toBe("in-process");
