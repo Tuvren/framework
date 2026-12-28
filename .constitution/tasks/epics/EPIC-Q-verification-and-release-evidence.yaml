@@ -1,0 +1,139 @@
+id: Q
+name: "Keep publication truthful and prove the verification and release handoffs"
+kind: tooling
+capabilities: [CAP-035, CAP-036, CAP-037, CAP-038, CAP-070]
+depends_on: [H, E]
+priority: 9
+scope:
+  paths:
+    - ".github"
+    - "tools/scripts"
+    - "tools/conformance"
+    - "spec/conformance"
+    - "typescript/kernel/testkit"
+    - "typescript/kernel/conformance-adapter"
+    - "rust/kernel/project.json"
+    - "rust/kernel-grpc-service/project.json"
+    - "reports/compatibility"
+    - "docs"
+    - "README.md"
+    - "AGENTS.md"
+    - ".changeset"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/certification-evidence.meta.yaml"
+    - ".constitution/tech-spec/contracts/backend-testkit.meta.yaml"
+    - ".constitution/tech-spec/adrs/ADR-0087-stabilization-and-certification-evidence.md"
+    - ".constitution/tech-spec/guidelines.md"
+estimated_diff_lines: 10700
+estimate_source: planned
+tickets:
+  - id: KRT-Q001
+    title: "Refuse publication when any runner produces unusable output"
+    type: Chore
+    effort: 3
+    depends_on: []
+    verification:
+      command: "bun run check"
+      expected: "Exit 0. No unusable harness or interop capture replaces prior evidence. Genuine measured failure remains recordable."
+    description: "Implement OD-48 in the interop and harness paths. Keep measured failures eligible for intentional refresh. Do not add a new provenance gate while OD-50 is unresolved."
+    acceptance:
+      mode: contract_test
+      evidence: "In a disposable checkout, a malformed report with either exit status, no report and an exit contradicting a pass all prevent replacement of the previous matrix and evidence directory. Show unchanged bytes, retained local diagnostics and no invented results. A real structured failing report is preserved only in the permitted refresh mode."
+    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-E#follow-up:237783e10ee8"
+  - id: KRT-Q002
+    title: "Check attribution, error catalogs and conditional evidence at every supported seam"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-Q001]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Supervised attribution survives and all three deliberate mismatches fail before they can be credited."
+    description: "Cover successful supervised-host and standard-I/O attribution, nested step error assertions and guard typing. Exercise a cross-packet report plan separately so an unverified argument cannot reach a native call. Keep legacy plan retirement in DJ."
+    acceptance:
+      mode: contract_test
+      evidence: "A successful supervised result contains its actual adapter, packet, plan and version. A deliberately invalid nested error code, contradictory guarded marker and cross-packet argument mismatch fail at the correct boundary. A valid reference passes. No adapter receives a verdict or a check ID."
+    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-E#follow-up:74272034f6f7"
+      - "EPIC-E#follow-up:448a540f5e95"
+      - "EPIC-E#follow-up:9050c9399bc0"
+      - "EPIC-E#follow-up:86373498334c"
+  - id: KRT-Q003
+    title: "Expose report notices and bound README updates to the marked table"
+    type: Chore
+    effort: 2
+    depends_on: [KRT-Q001]
+    verification:
+      command: "bun run compatibility:check"
+      expected: "Exit 0. An intentional table refresh changes only the marked block and both notices reach the wrapper caller."
+    description: "Exercise refresh notices through the normal task runner. Offer a deliberate update path for only the generated support block. Preserve the ordinary read-only check."
+    acceptance:
+      mode: contract_test
+      evidence: "Capture a successful publication with a stale table and an inventory mismatch through the wrapper. Both produce actionable diagnostics. Compare a table-only correction with a clean checkout, check unchanged surrounding bytes, and refuse malformed or duplicate markers without writing."
+    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-E#follow-up:bc628debbe25"
+      - "EPIC-E#follow-up:724b4efc2498"
+  - id: KRT-Q004
+    title: "Measure control reuse across all real consumers and protect cache inputs"
+    type: Chore
+    effort: 5
+    depends_on: []
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0. Comparable groups share only when eligible, all real consumers are covered, and independent verification agrees on outcomes."
+    description: "Close the three-consumer evidence gap under OD-49 on a single revision. Check the direct adapter build against bundled harness changes and eliminate simultaneous Cargo operations sharing a target directory. Distinguish real timeouts from resource contention before adjusting any test."
+    acceptance:
+      mode: invariant
+      evidence: "Retain the full release gate and the serialized workspace test results on one integrated revision containing EPIC-D. Compare a full invocation and an independent control run with the same selected inputs. Observe executions for each of the two bundle tests and conformance. For eligible groups, compare complete reports, activation, assertions and identity. A changed host check forces execution without changing a passing verdict. A harness edit invalidates the direct build and independent Cargo projects use one shared directory serially."
+    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-E#follow-up:bacf9550ad89"
+      - "EPIC-A#follow-up:0177cf8e35bf"
+      - "EPIC-A#follow-up:5e100f6c7647"
+      - "EPIC-B#follow-up:7927c914217d"
+      - "EPIC-D#follow-up:b84d0c08d8f4"
+  - id: KRT-Q005
+    title: "Prove a checked path for reconciliation before enforcing branch rules"
+    type: Chore
+    effort: 3
+    depends_on: []
+    verification:
+      command: "bun run check"
+      expected: "Exit 0. The rehearsal demonstrates the checked branch route and the failure path without altering live settings or publishing."
+    stop_conditions:
+      - "Do not change repository settings or release credentials. The owner retained direct reconciliation pushes until a checked path is demonstrated."
+    description: "Rehearse a post-merge reconciliation on a checked branch. Keep the two GitHub job names and their source identity. Record the procedure and review the repository description with the owner without changing settings. Retain the release sequence and evidence requirements from ADR-0069."
+    acceptance:
+      mode: runbook_probe
+      evidence: "Show that the proposed procedure attributes each merged ticket once, renders an unchanged second pass, and submits exactly the reconciliation diff to both required checks. Show how a failing check prevents finalization. Identify the approved procedure, the current description and any needed correction for owner review before a setting change. Retain ordered evidence for future releases. Preserve independent manual release dispatch and avoid publishing a package in the rehearsal."
+    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+  - id: KRT-Q006
+    title: "Compare measurement assurance options for the owner"
+    type: Chore
+    effort: 2
+    depends_on: [KRT-Q001, KRT-Q004]
+    verification:
+      command: "bun run compatibility:check"
+      expected: "Exit 0. The comparison identifies current limitations and the evidence each option adds. Only the owner can close OD-50."
+    stop_conditions:
+      - "Return the evidence to the owner under OD-50. This ticket cannot choose a stronger publication rule."
+    description: "Prepare the OD-50 decision with evidence from the checked generation. Compare the existing consistency boundary, an independent regeneration of stable fields and producer attestations. No option is selected yet."
+    acceptance:
+      mode: invariant
+      evidence: "Show which changes the stored check catches, which require fresh observations, how variable fields would be treated, and where trust and maintenance costs fall. Present the comparison to the repository owner. Keep the existing claims and avoid a new authentication requirement until a ruling."
+    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned

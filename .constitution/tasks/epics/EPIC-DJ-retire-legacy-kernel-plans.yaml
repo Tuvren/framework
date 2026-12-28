@@ -65,7 +65,7 @@ tickets:
     stop_conditions:
       - "STOP if a claim lacks a canonical check and matching result; withhold coverage and route the gap to the DJ owner for explicit disposition."
       - "STOP KRT-DJ001 deletion if a legacy check lacks an evidenced replacement or approved retirement, or the AF gap plan still relies on a legacy check or fixture; return the unresolved reference to the DJ owner for review."
-      - "STOP any remapping that requires changing codec obligations, certification semantics, capability selection or packet versions; preserve OD-16 and seek an owner ruling under OD-19 for selection or OD-27 for versioning."
+      - "Preserve OD-16, OD-19 and OD-27. Hold a remapping if it changes the codec, certification or selection rules. A packet change alone never authorizes 1.0."
     description: "Require tools/scripts/docs-authority-freeze-gate.ts to count a claim as covered only when its packet owns the cited plan and the cited implementation reports a passing result for the named check. The 91 affected rows cite existing legacy plans under the canonical kernel packet, but neither TypeScript nor Rust reports those plan IDs. Canonical alternatives exist, so these are incorrect links, not proof of 91 missing behaviors. Reconcile promoted checks and fixtures in tools/scripts/epic-af-conformance-gap-plan.ts and regenerate both report sets before KRT-DJ001 deletes the legacy assets. Use existing compatibility evidence without granting new certification or changing kernel obligations. Source: audit 2026-12-26 finding D-06."
     acceptance:
       mode: contract_test

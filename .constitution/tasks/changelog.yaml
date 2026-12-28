@@ -1,4 +1,21 @@
 entries:
+  - version: v0.55.0
+    date: 2026-12-28
+    by: stage
+    upstream:
+      product: v0.14.0
+      architecture: v0.17.0
+      tech-spec: v0.52.0
+    added:
+      - "The December 28 interview resolves the 25 decisions that were open or proposed after EPIC-E. OD-50 remains a separate, owner-deferred question about independent measurement assurance."
+      - "EPIC-N qualifies the coordinated Bun 1.5 upgrade. EPIC-J corrects Turn order and backend ownership, EPIC-K handles atomic failure, EPIC-L recovers decisions and budgets, and EPIC-M replaces production validation before the previous product wave."
+      - "EPIC-O proves public history, client lifecycle and stable exports. EPIC-P handles ordered provider history and request reconstruction. EPIC-Q owns truthful capture, verification and a checked route for future reconciliation."
+      - "EPIC-R records the completed owner review outside implementation waves. It leaves past closeouts intact and supplies explicit proof or retirement for twelve earlier follow-ups."
+    changed:
+      - "KRT-J006 replaces KRT-C005 only after the correctness witnesses pass. KRT-K005 replaces KRT-DM003. KRT-M003, KRT-M004 and KRT-M005 replace KRT-DM004, KRT-DM005 and KRT-DM006 respectively. Replacement assigns responsibility without certifying delivery."
+      - "Apply the owner’s deterministic Thread ID tie order and explicit invalid-limit ruling to KRT-F001 through KRT-F003. Keep Thread pagination distinct from creation order for Turn lineage."
+      - "Order the work that shares kernel authority, package inputs, verifier assets and tracked evidence. Retain F before O, G before P, H before Q and all three native port prerequisites before legacy retirement."
+      - "Calibration at 0389256 was 2.00 measured to estimated diff lines over 43 planned epics, with four excluded. The 809 completed points averaged 1,134 measured lines and 0.03 recorded review rounds per point. Generated evidence contributes to those counts. The new estimates separate review scope from that regeneration cost."
   - version: v0.54.3
     date: 2026-12-28
     changed:

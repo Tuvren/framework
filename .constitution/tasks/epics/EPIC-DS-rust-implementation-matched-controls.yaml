@@ -2,7 +2,7 @@ id: DS
 name: "Match Rust memory controls to its implementation"
 kind: product
 capabilities: [CAP-035, CAP-037, CAP-038]
-depends_on: [DR, DN, H]
+depends_on: [DR, DN, H, Q]
 priority: 9
 scope:
   paths:

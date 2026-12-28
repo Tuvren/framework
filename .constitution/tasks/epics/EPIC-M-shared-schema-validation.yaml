@@ -1,0 +1,124 @@
+id: M
+name: "Validate runtime schemas synchronously across every production consumer"
+kind: product
+capabilities: [CAP-012, CAP-013, CAP-015, CAP-016, CAP-030, CAP-040, CAP-041, CAP-049, CAP-070]
+depends_on: [K, L, DM]
+priority: 4
+scope:
+  paths:
+    - "typescript"
+    - "spec/core"
+    - "spec/host"
+    - "spec/tools"
+    - "spec/providers"
+    - "spec/runners"
+    - "spec/conformance"
+    - "tools/conformance"
+    - "tools/scripts"
+    - "docs"
+    - "package.json"
+    - "bun.lock"
+    - "tsconfig.json"
+    - "tsconfig.base.json"
+    - "reports/compatibility"
+    - ".changeset"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/adrs/ADR-0083-codegen-free-schema-validation-and-clean-tool-admission-failure.md"
+    - ".constitution/tech-spec/contracts/mcp-client.meta.yaml"
+    - ".constitution/tech-spec/contracts/providers.meta.yaml"
+    - ".constitution/tech-spec/contracts/tools.meta.yaml"
+    - ".constitution/tech-spec/contracts/runners.meta.yaml"
+    - ".constitution/tech-spec/stack.yaml"
+estimated_diff_lines: 13000
+estimate_source: planned
+tickets:
+  - id: KRT-M001
+    title: "Prove the selected validator can enforce offline registration in an isolate"
+    type: Chore
+    effort: 3
+    depends_on: []
+    verification:
+      command: "bun run check"
+      expected: "Exit 0. The portable probe rejects malformed schemas, unresolved fragments and duplicate IDs before use while the valid recursive cases pass."
+    stop_conditions:
+      - "If portable execution or complete offline resolution cannot be proved, hold adoption and return the measured case to the owner. Do not silently narrow the supported dialects."
+    description: "Apply OD-23 and SPK-KRT-OD023. Verify an interpreter-only path against z-schema 12.10.0. Specify the validation-failure projection and resource rules in the relevant shared authorities. Keep optional formats as annotations and host validators authoritative."
+    acceptance:
+      mode: contract_test
+      evidence: "In Bun, Node with string code generation disabled and workerd without Node compatibility, check drafts 7, 2019-09 and 2020-12. Reject a missing fragment under an unused property of a registered dependency, unresolved and transitive resources, malformed types and colliding dependency IDs before use. Dynamic reference override and valid local references work without fetch or filesystem access."
+      prerequisite_paths:
+        - ".constitution/spikes/SPK-KRT-OD023.md"
+    flows: [flow-react-runner-turn-execution, flow-host-adds-external-mcp-server, flow-authority-packet-driven-conformance]
+    certainty: assumed
+    status: planned
+  - id: KRT-M002
+    title: "Distribute one validator implementation without widening the core API"
+    type: Feature
+    effort: 3
+    depends_on: [KRT-M001]
+    verification:
+      command: "bun run nx run-many -t build"
+      expected: "Exit 0. Installed consumers resolve the internal package, and core remains free of runtime dependencies."
+    description: "Create the shared implementation package with the native workspace tooling. Pin the chosen dependency and carry it through builds, publication inventory and lockfile. Keep the SDK helpers as the user-facing surface. Keep independent precompiled validation in conformance tooling."
+    acceptance:
+      mode: contract_test
+      evidence: "Install the packed graph in isolation. A core-only consumer has no runtime validator dependency. SDK and runtime consumers resolve exactly one implementation with no workspace links. The compiler and release checks see the new package. Verify repeated preparation, concurrent identical IDs in independent registrations and no leaked configuration."
+    flows: [flow-reference-host-proves-sdk, flow-react-runner-turn-execution, flow-authority-packet-driven-conformance]
+    certainty: assumed
+    status: planned
+  - id: KRT-M003
+    title: "Use the shared adapter for runtime and ReAct schema admission"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-M002]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. The engine and tool plans accept all three dialects and observe the expected registration error before any invalid invocation."
+    description: "Replace production Ajv in runtime and ReAct. Prepare declarations at registration and dynamic schemas at their first point of supply, before use. Preserve the agreed error projection and update the engine plan that currently expects a generic execution failure."
+    acceptance:
+      mode: contract_test
+      evidence: "Plain inputs accept and reject identically with and without string code generation. Invalid declarations yield tool_schema_invalid. Invalid configured structured output yields structured_output_validation with schema_compilation_failed. A bad per-request or middleware replacement fails before the provider call. Observe the same root cause through the result and stream and a successful subsequent Turn."
+    flows: [flow-react-runner-turn-execution, flow-tool-approval-pause-resume, flow-bounded-execution-runaway-turn]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "KRT-DM004"
+      - "EPIC-DM#follow-up:8543ad689dd0"
+      - "EPIC-E#follow-up:f5552632f9f8"
+  - id: KRT-M004
+    title: "Replace both MCP validation paths and the provider bridge validator"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-M003]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. The installed MCP SDK and provider bridge exercise the same validator on every listing page without dynamic code generation."
+    description: "Use the same validator for every discovered MCP tool, including the installed SDK callback, and for AI SDK structured output. Preserve wire validation, task admission, pagination, cancellation and typed errors. Leave cross-transport error classification parity to KRT-G003."
+    acceptance:
+      mode: contract_test
+      evidence: "Exercise real MCP discovery and calls with output schemas on early and late listing pages. An invalid advertised schema fails at listing with tool_schema_invalid. Valid inputs, invalid inputs, structured outputs, missing required output and server errors retain distinct outcomes on runtimes without code generation. Neither production package depends directly on Ajv or silently uses its SDK default."
+    flows: [flow-host-adds-external-mcp-server, flow-react-runner-turn-execution, flow-exposure-time-tool-surface-policy]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "KRT-DM005"
+      - "EPIC-E#follow-up:5f73086b55a8"
+  - id: KRT-M005
+    title: "Enforce plain schema validation through the public authoring helpers"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-M003, KRT-M004]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Plain SDK tools reject invalid inputs without execution and explicit custom validators retain precedence."
+    description: "Apply the production validator to plain defineTool schemas and uncustomized jsonSchema wrappers. Preserve host-supplied validators, synchronous use and schema precedence. Document the behavior break and include required changesets."
+    acceptance:
+      mode: contract_test
+      evidence: "Through installed public imports, reject invalid wrapped and bare input with tool_input_validation_failed before execution. A supplied validator still wins. Exercise both input and output and distinguish validation errors from execution failures. Use observed results and literals in shared plans. A permissive helper must fail a designated behavioral assertion."
+    flows: [flow-reference-host-proves-sdk, flow-react-runner-turn-execution, flow-tool-approval-pause-resume]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "KRT-DM006"
+      - "EPIC-DM#follow-up:e5d8ac254004"
+      - "EPIC-E#follow-up:fe6ec429f972"

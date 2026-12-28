@@ -1,0 +1,130 @@
+id: R
+name: "Record the verified owner decisions and the limits of release evidence"
+kind: out_of_band
+source: ".constitution/reports/2026-12-28-interview-realign.md"
+capabilities: [CAP-036, CAP-067, CAP-069, CAP-070]
+depends_on: [E]
+priority: 1
+scope:
+  paths:
+    - ".constitution/reports/2026-12-28-interview-realign.md"
+    - ".constitution/reports/open-decisions.yaml"
+    - ".constitution/spikes/SPK-KRT-OD023.md"
+  tech_spec_patchable: []
+estimated_diff_lines: 315
+estimate_source: planned
+tickets:
+  - id: KRT-R001
+    title: "Check the current release path and retire superseded assumptions"
+    type: Chore
+    effort: 1
+    depends_on: []
+    verification:
+      command: "bun run check"
+      expected: "The verification record identifies the observed releases and approvals. Constitution validation accepts each resolution, without an ownership fork or a missing evidence reference."
+    description: "Use the owner interview and current evidence to resolve only the exact historical requests below. Preserve earlier closed epics. Do not claim that an owner decision implemented the new runtime, independently authenticated measurement data or changed repository permissions."
+    acceptance:
+      mode: invariant
+      evidence: "The register retains all existing IDs and references the owner rulings. The current package inventory and GitHub publishing path agree with the owner’s confirmation. Both published first-Turn checks and the current approval suites pass. The derived view preserves the five deferred source tickets with new owners, keeps authentication of measurements open and records the limited historical dispositions below."
+    flows: [flow-authority-packet-driven-conformance, flow-reference-host-proves-sdk, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: done
+closeout:
+  tickets_completed: [KRT-R001]
+  tickets_deferred: []
+  points_completed: 1
+  spec_patches: []
+  changelog_entries:
+    - directory: tasks
+      type: changed
+      text: "The December owner review records the disposition of twelve earlier follow-ups. Preserve separate proof for changes of implementation, current release evidence and branch rules."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  code_decisions: []
+  settled: []
+  obligation_resolutions:
+    - source: "EPIC-BL#follow-up:fbae36193ded"
+      outcome: delivered
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "The owner confirmed all publishing uses GitHub Actions trusted publishing. The public records for all 20 packages at 0.5.0 name GitHub, and the former repository publishing secret is absent."
+    - source: "EPIC-E#follow-up:d2f70e28cfa4"
+      outcome: delivered
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "The release inventory includes all 19 original packages plus the backend testkit. The evidence is of publication and the owner’s confirmation, without a private permission audit."
+    - source: "EPIC-BL#follow-up:b76ec54ebfa9"
+      outcome: retired
+      reason: "The owner retired the second TypeScript compiler in favor of Bun source checks and one compiler API. The Bun 1.5 upgrade is separate work in EPIC-N."
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+    - source: "EPIC-E#follow-up:418acb6cfbfa"
+      outcome: delivered
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "The owner supplied the requested retirement ruling and the technical guidelines record it."
+    - source: "EPIC-BO#follow-up:c9f63b77b98d"
+      outcome: retired
+      reason: "The owner retired the old version hold after both mock-server suites passed under 3.0.147. Exact historical causation remains unproved. KRT-P004 covers the current ordering regression."
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+    - source: "EPIC-E#follow-up:044691e6f393"
+      outcome: delivered
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "The owner adjudicated the current standalone and provider-matrix results. All 34 tests passed, including four approval cases. This does not identify the original cause."
+    - source: "EPIC-B#follow-up:dc6edf94f113"
+      outcome: delivered
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "OD-45 ratifies content validation on consumption. No mandatory reread at metadata-only completion was requested."
+    - source: "EPIC-C#follow-up:ca2727a42c65"
+      outcome: retired
+      reason: "The owner confirmed no deployed histories need migration. EPIC-J retains the correction and explicit handling of incompatible stores."
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+    - source: "EPIC-E#follow-up:ded15c72a52b"
+      outcome: delivered
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "OD-49 confirms the invocation-local reuse boundary. The three-consumer measurement is a separate open task."
+    - source: "EPIC-DQ#follow-up:83f6aca92c28"
+      outcome: delivered
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "OD-27 reserves 1.0 for the owner. ADR-0087 records the corrected authority versions and the guard."
+    - source: "EPIC-BN#follow-up:27f6c2df0fc5"
+      outcome: retired
+      reason: "The owner accepted the 0.2.0 milestones and retired proof of the original local test order. Repository settings and ordered evidence for subsequent releases remain assigned to KRT-Q005."
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+    - source: "EPIC-E#follow-up:ec4486aab875"
+      outcome: retired
+      reason: "The owner accepted verified release records plus present first-Turn checks and explicitly deferred changes to repository protection. KRT-Q005 retains that prerequisite and the repository description check."
+      evidence:
+        kind: ruling
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28

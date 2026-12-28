@@ -1,8 +1,8 @@
 id: G
 name: "Keep tool calls attributable, cancellable and observable end to end"
 kind: product
-capabilities: [CAP-015, CAP-020, CAP-037, CAP-041, CAP-048, CAP-052, CAP-053, CAP-054, CAP-056, CAP-057, CAP-058, CAP-061, CAP-062]
-depends_on: [F]
+capabilities: [CAP-015, CAP-020, CAP-037, CAP-041, CAP-048, CAP-052, CAP-053, CAP-054, CAP-056, CAP-057, CAP-058, CAP-059, CAP-060, CAP-061, CAP-062]
+depends_on: [F, O]
 priority: 7
 scope:
   paths:
@@ -46,9 +46,9 @@ tickets:
       command: "bun run nx run-many -t test"
       expected: "Exit 0 with direct runtime repeated-turn, preparation-count, changed-definition isolation and existing registry snapshot checks passing."
     stop_conditions:
-      - "STOP any replacement-validator or synchronous-helper change; leave that migration to OD-23 and its Stage 3 patch."
+      - "EPIC-M owns the validator replacement under OD-23. Exercise the selected implementation without introducing a second validation path."
       - "STOP reuse that requires weakening registration snapshots or changing public validation diagnostics; return the compatibility question to the runtime contract owner."
-    description: "Reuse unchanged direct tool schemas across turns in the same runtime without sharing validation rules across independent registrations. In tool-execution-validation.ts, reuse already works within a registry, but runtime-core-startup.ts and runtime-core-facade-utils.ts create fresh registries whose snapshots in tool-registry.ts can trigger repeated preparation and duplicate schema IDs. Bound preparation to the declaration's lifetime while preserving defensive snapshots, custom validation and public diagnostics. This repair covers the direct runtime defect only; the interpreting-validator migration and SDK helper behavior remain with KRT-DM004 through KRT-DM006 pending OD-23. Source: audit 2026-12-26 finding C-03."
+    description: "Reuse unchanged direct tool schemas across turns in the same runtime without sharing validation rules across independent registrations. In tool-execution-validation.ts, reuse already works within a registry, but runtime-core-startup.ts and runtime-core-facade-utils.ts create fresh registries whose snapshots in tool-registry.ts can trigger repeated preparation and duplicate schema IDs. Bound preparation to the declaration's lifetime while preserving defensive snapshots, custom validation and public diagnostics. Follow EPIC-M. Verify the declaration lifetime in a fresh runtime registry, including reused IDs. Reuse its existing proof where equivalent. Source: audit 2026-12-26 finding C-03."
     acceptance:
       mode: invariant
       evidence: "For each unchanged named and unnamed object schema, a preparation counter alongside public createTuvrenRuntime turns must stay at one as fresh registries are created: both the first and second turns execute the tool and return the expected result without a duplicate-ID error. In the same process, independently register a different schema under the same non-fragment ID and alternate inputs unique to each definition. Only the matching registration executes; the other returns the existing agent-visible validation diagnostic. Mutating the caller's definition cannot change an active snapshot, and a custom validator's transformed value still reaches the tool."
@@ -100,10 +100,10 @@ tickets:
       command: "bun run verify"
       expected: "Exit 0; the pinned SDK transport and pagination cases pass, the shared MCP plan distinguishes reply failures, and regenerated authority and provider compatibility evidence are current."
     stop_conditions:
-      - "STOP any validator change; hold the KRT-DM005 migration for the OD-23 owner ruling, the Stage 3 patch and the KRT-DM004 preparation contract."
+      - "Use the EPIC-M implementation of OD-23. Keep this ticket focused on transport behavior and typed failures across pages."
       - "STOP any error translation that cannot distinguish invalid successful output from a genuine protocol failure or server-reported error; escalate the ambiguous cases to the MCP authority owner."
       - "STOP changes to the published transport names, error contract or credential isolation; hold them for the BND-11 owner and Stage 3 review."
-    description: "Classify invalid successful MCP replies consistently in mcp-sdk-client.ts and mcp-tool-source.ts across transports and listing pages. The pinned SDK replaces its validator cache on each page, so the last page can trigger SDK rejection while earlier tools may still reach local validation. Exercise the real SDK in providers-mcp-client.json because the injected client in typescript/providers/conformance-adapter/src/host.ts bypasses that distinction. KRT-DM005 retains the SDK default validator, MCP listing validation and AI SDK structured-output migration pending OD-23; this ticket changes no validator. This contributes evidence toward architecture/boundaries.yaml#BND-11; settle it at closeout only if both transports prove listing and translation, consistent real SDK validation across pages (A-19) and turn cancellation forwarding (A-20, KRT-G002). Keep BND-11 assumed until the owner rules on OD-23 and the deferred SDK validator work in KRT-DM005 is verified. Source: audit 2026-12-26 finding A-19."
+    description: "Classify invalid successful MCP replies consistently in mcp-sdk-client.ts and mcp-tool-source.ts across transports and listing pages. The pinned SDK replaces its validator cache on each page, so the last page can trigger SDK rejection while earlier tools may still reach local validation. Exercise the real SDK in providers-mcp-client.json because the injected client in typescript/providers/conformance-adapter/src/host.ts bypasses that distinction. KRT-M004 owns the SDK integration and production validator change. This contributes evidence toward architecture/boundaries.yaml#BND-11; settle it at closeout only if both transports prove listing and translation, consistent real SDK validation across pages (A-19) and turn cancellation forwarding (A-20, KRT-G002). Keep BND-11 assumed until KRT-M004 and the transport observations pass. Source: audit 2026-12-26 finding A-19."
     acceptance:
       mode: contract_test
       evidence: "Use public createMcpToolSource with SDK 1.32.2 over stdio and http-sse against a paginated protocol fixture. On each transport list the same output-constrained tool on the first page and then, in a separate listing, on the last page. In both positions, successful replies with missing or schema-invalid structured content produce an agent-visible result with isError true and code mcp_tool_output_invalid; valid content succeeds unchanged. A disconnect yields mcp_transport_failure, a server-reported tool error yields mcp_tool_error, and an unrelated protocol rejection sharing the SDK error category must not become an output error. The shared plan checks the observed result codes rather than an adapter verdict."
@@ -120,6 +120,8 @@ tickets:
       in:
         - "typescript/runners/react"
         - "typescript/runtime"
+        - "typescript/core"
+        - "spec/core"
         - "typescript/providers/conformance-adapter"
         - "spec/conformance/providers"
         - "spec/providers/authority-packet.json"
@@ -130,12 +132,12 @@ tickets:
       expected: "Exit 0; provider-native and provider-mediated plans confirm admitted identities, conflicting metadata and legacy fallback for generate and stream, with refreshed provider compatibility evidence."
     stop_conditions:
       - "STOP any extension of provider results, stream chunks or telemetry attributes; hold changes to spec/providers/typespec/main.tsp, runtime-provider-contract-guards.ts and the published vocabulary for Stage 3 approval."
-      - "STOP if a dynamic name cannot be correlated with an admitted declaration; hold that mapping for the provider owner and KRT-D005 rather than trusting provider metadata."
-      - "STOP any change to contextual binding selection or replacement order; hold it for the capability owner's I-02 ruling."
-    description: "Carry the capability identity admitted by react-runner-prompt.ts through react-runner.ts and react-runner-stream-support.ts to the canonical events in runtime-core-iteration.ts. The current provider-mediated-execution-class.json checks can pass for owner and class even when an alias replaces the admitted ID. Preserve the model-facing name, the name-only fallback and the existing class and owner attributes in runtime-core-telemetry.ts without extending provider results. This covers already correlated declarations; KRT-D005 owns dynamic bridge mapping and the capability owner must rule separately on contextual binding selection. This contributes evidence toward product/capabilities.yaml#CAP-056; settle it at closeout only if explicit capability IDs survive provider-result event attribution independently of model-facing aliases. This contributes evidence toward architecture/boundaries.yaml#BND-12; settle it at closeout only if the registry's multiple named surfaces also preserve per-declaration identity through canonical events (A-22). Source: audit 2026-12-26 finding A-22."
+      - "STOP if a dynamic name cannot be correlated with an admitted declaration; reject ambiguous attribution and refer any proposed extension to the provider owner."
+      - "I-02 fixes one route per configured tool. Preserve explicit replacement and reject any proposal to switch route implicitly."
+    description: "Carry the capability identity admitted by react-runner-prompt.ts through react-runner.ts and react-runner-stream-support.ts to the canonical events in runtime-core-iteration.ts. The current provider-mediated-execution-class.json checks can pass for owner and class even when an alias replaces the admitted ID. Preserve the model-facing name, the name-only fallback and the existing class and owner attributes in runtime-core-telemetry.ts without extending provider results. Keep the bridge correlation delivered by KRT-D005. Apply I-02 to the description in spec/core/artifacts/json-schema/Binding.json and the TypeScript definitions and errors for bindings. Keep both aligned with the core packet and refresh affected evidence. This contributes evidence toward product/capabilities.yaml#CAP-056; settle it at closeout only if explicit capability IDs survive provider-result event attribution independently of model-facing aliases. This contributes evidence toward architecture/boundaries.yaml#BND-12; settle it at closeout only if the registry's multiple named surfaces also preserve per-declaration identity through canonical events (A-22). Source: audit 2026-12-26 finding A-22."
     acceptance:
       mode: contract_test
-      evidence: "Through public ReAct generate and stream turns, admit two different surface names for one capability and compare the policy-observed ID with each tool.start and tool.result pair by call ID. For provider-native and provider-mediated MCP declarations, both events retain the admitted ID and original surface name even when provider metadata asserts a different ID. A name-only declaration falls back to its own name. The events retain provider observation limits, the telemetry sink reports the matching class and provider owner, and no local tool runs."
+      evidence: "Through public ReAct generate and stream turns, admit two different surface names for one capability and compare the policy-observed ID with each tool.start and tool.result pair by call ID. For provider-native and provider-mediated MCP declarations, both events retain the admitted ID and original surface name even when provider metadata asserts a different ID. A name-only declaration falls back to its own name. The events retain provider observation limits, the telemetry sink reports the matching class and provider owner, and no local tool runs. Replacing a Binding explicitly changes the configured route. A missing or denied route cannot silently select another execution owner."
     flows: ["flow-exposure-time-tool-surface-policy", "flow-invocation-time-binding-policy-attribution"]
     certainty: assumed
     status: planned
@@ -159,7 +161,7 @@ tickets:
     stop_conditions:
       - "STOP publication if compatibility review of the closed core lineage or canonical stream shapes, including the event-stream projection, requires an unapproved producer obligation or exported API change; hold the affected shapes for owner approval and a Stage 3 patch."
       - "STOP any repair that opens closed objects generally, drops emitted correlation data or promotes semantic conventions into the record-shape authority; route the authority discrepancy to Stage 3."
-      - "STOP any runtime validator replacement or change to synchronous tool validation; that work remains with the OD-23 owner."
+      - "Keep the synchronous validation contract from OD-23. EPIC-M owns the implementation change."
     description: "Align spec/core/typespec/main.tsp and spec/streaming/typespec/main.tsp with the required lineage scope in typescript/core/src/telemetry/index.ts and the optional tool attribution and structural tool.audit event in runtime-event-contract-shapes.ts. Existing examples in events-json-schema.test.ts cover other variants, so capture actual records from runtime-core-telemetry.ts, runtime-core-iteration.ts, tool-execution-staging.ts and tool-execution-helpers.ts. Classify compatibility for producers and consumers before publishing regenerated closed schemas, preserving the hand-authored capability schemas and separate SSE framing. Stage 3 owns the separate clarification of core record shapes versus telemetry vocabulary; no runtime behavior or validator change is in scope. This contributes evidence toward tech-spec/contracts/streaming.meta.yaml; settle it at closeout only if the closeout cites a conformance plan or package test exercising the canonical TypeSpec vocabulary through the generated closed schemas for actual attributed and unattributed tool events and decoded tool.audit events (E-01). Source: audit 2026-12-26 finding E-01."
     acceptance:
       mode: contract_test

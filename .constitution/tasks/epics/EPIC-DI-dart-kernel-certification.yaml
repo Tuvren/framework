@@ -149,7 +149,7 @@ tickets:
       expected: "Exit 0; Dart kernel checks preserve the original and derived tree manifests after native input and read-back mutations."
     stop_conditions:
       - "STOP if isolating stored values requires changing identity, path validation or public collection semantics; hold that change for the kernel owner and Stage 3."
-      - "STOP if proof expands to SQLite or PostgreSQL; leave that separate native-reference question with OD-33 and retain the Dart memory checks."
+      - "STOP if proof expands to SQLite or PostgreSQL; leave the native durable checks to KRT-J005 under OD-33 and retain the Dart memory checks."
     description: "In dart/kernel/lib/src/, kernel_runtime.dart and backend.dart copy the outer map, but memory_backend.dart stores a tree whose path values from validate.dart still share caller-owned lists. Isolate nested collections as they enter storage so a saved identity always returns its original manifest, including for trees derived from a base. The defensive reads covered by dart/kernel/test/memory_backend_test.dart protect the opposite direction, and serialized adapter calls cannot preserve native aliases. Source: audit 2026-12-26 finding A-28."
     acceptance:
       mode: contract_test
@@ -194,9 +194,9 @@ tickets:
       expected: "Exit 0; Dart registration rejects repeated paths without storing a schema or reserving its identifier, and the corrected retry passes."
     stop_conditions:
       - "STOP if the canonical negative case cannot reach public Dart registration intact; hold that binding for KRT-DI001 triage and route any contract gap to Stage 3."
-      - "STOP if syscall selection would require changing the interim separation of kernel.edge-validation.composite; hold that change for the OD-19 owner ruling."
+      - "Keep kernel.edge-validation.composite separate under OD-19 until EPIC-DJ retires it. Hold any change that would count a legacy observation toward a canonical profile."
       - "STOP if a selected composite would have to be removed or the rejection assertion weakened; hold retirement for KRT-DI004 and KRT-DJ001."
-    description: "Dart registration in dart/kernel/lib/src/kernel_runtime.dart accepts typed duplicate paths because dart/kernel/lib/src/memory_backend.dart checks only schema identifiers. Reject repeated paths at registration before publishing a schema. The transitional pass from dart/kernel-conformance-adapter/lib/src/operations_runtime.dart proves decoder rejection only, not native enforcement or a failed certificate. Keep parser coverage separate under the proposed OD-19 interim and leave the legacy handler to KRT-DI004. KRT-DI002 must forward the native rejection for the canonical kernel.schema.register case. Source: audit 2026-12-26 finding D-10."
+    description: "Dart registration in dart/kernel/lib/src/kernel_runtime.dart accepts typed duplicate paths because dart/kernel/lib/src/memory_backend.dart checks only schema identifiers. Reject repeated paths at registration before publishing a schema. The transitional pass from dart/kernel-conformance-adapter/lib/src/operations_runtime.dart proves decoder rejection only, not native enforcement or a failed certificate. Keep parser coverage separate under the OD-19 ruling and leave the legacy handler to KRT-DI004. KRT-DI002 must forward the native rejection for the canonical kernel.schema.register case. Source: audit 2026-12-26 finding D-10."
     acceptance:
       mode: contract_test
       evidence: "Call Dart registerSchema directly with a typed schema repeating the messages path from kernel-protocol-extended-syscall.json. Require duplicate_schema_path and no getSchema result, then register and read a corrected schema under the same ID. A second registration of the valid ID still fails for identifier conflict. A decoder-only rejection that bypasses registerSchema cannot count as syscall evidence."

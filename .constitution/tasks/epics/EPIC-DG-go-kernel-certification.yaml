@@ -148,7 +148,7 @@ tickets:
       expected: "Exit 0; Go kernel checks preserve the original and derived tree manifests after native input and read-back mutations."
     stop_conditions:
       - "STOP if isolating stored values requires changing identity, path validation or public collection semantics; hold that change for the kernel owner and Stage 3."
-      - "STOP if proof expands to SQLite or PostgreSQL; leave that separate native-reference question with OD-33 and retain the Go memory checks."
+      - "STOP if proof expands to SQLite or PostgreSQL; leave the native durable checks to KRT-J005 under OD-33 and retain the Go memory checks."
     description: "Tree creation in go/kernel/kernel_runtime.go and insertion in go/kernel/memory_backend.go retain caller-owned ordered values. Isolate nested collections as they enter storage so a saved identity always returns its original manifest, including for trees derived from a base. The defensive reads covered by go/kernel/memory_backend_test.go protect the opposite direction, and serialized adapter calls cannot preserve native aliases. Source: audit 2026-12-26 finding A-28."
     acceptance:
       mode: contract_test
@@ -193,9 +193,9 @@ tickets:
       expected: "Exit 0; Go registration rejects repeated paths without storing a schema or reserving its identifier, and the corrected retry passes."
     stop_conditions:
       - "STOP if the canonical negative case cannot reach public Go registration intact; hold that binding for KRT-DG001 triage and route any contract gap to Stage 3."
-      - "STOP if syscall selection would require changing the interim separation of kernel.edge-validation.composite; hold that change for the OD-19 owner ruling."
+      - "Keep kernel.edge-validation.composite separate under OD-19 until EPIC-DJ retires it. Hold any change that would count a legacy observation toward a canonical profile."
       - "STOP if a selected composite would have to be removed or the rejection assertion weakened; hold retirement for KRT-DG004 and KRT-DJ001."
-    description: "Go registration in go/kernel/kernel_runtime.go accepts typed duplicate paths because go/kernel/memory_backend.go checks only schema identifiers. Reject repeated paths at registration before publishing a schema. The transitional pass from go/kernel-conformance-adapter/operations_runtime.go proves decoder rejection only, not native enforcement or a failed certificate. Keep parser coverage separate under the proposed OD-19 interim and leave the legacy handler to KRT-DG004. KRT-DG002 must forward the native rejection for the canonical kernel.schema.register case. Source: audit 2026-12-26 finding D-10."
+    description: "Go registration in go/kernel/kernel_runtime.go accepts typed duplicate paths because go/kernel/memory_backend.go checks only schema identifiers. Reject repeated paths at registration before publishing a schema. The transitional pass from go/kernel-conformance-adapter/operations_runtime.go proves decoder rejection only, not native enforcement or a failed certificate. Keep parser coverage separate under the OD-19 ruling and leave the legacy handler to KRT-DG004. KRT-DG002 must forward the native rejection for the canonical kernel.schema.register case. Source: audit 2026-12-26 finding D-10."
     acceptance:
       mode: contract_test
       evidence: "Call Go RegisterSchema directly with a typed schema repeating the messages path from kernel-protocol-extended-syscall.json. Require duplicate_schema_path and no GetSchema result, then register and read a corrected schema under the same ID. A second registration of the valid ID still fails for identifier conflict. A decoder-only rejection that bypasses RegisterSchema cannot count as syscall evidence."
