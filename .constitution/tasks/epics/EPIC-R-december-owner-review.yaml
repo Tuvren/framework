@@ -37,13 +37,20 @@ closeout:
   changelog_entries:
     - directory: tasks
       type: changed
-      text: "The December owner review records the disposition of twelve earlier follow-ups. Preserve separate proof for changes of implementation, current release evidence and branch rules."
+      text: "The December owner review records the disposition of thirteen earlier follow-ups. Preserve separate proof for changes of implementation, current release evidence and branch rules."
   candidate_terms: []
   routed_upstream: []
   follow_ups: []
   code_decisions: []
   settled: []
   obligation_resolutions:
+    - source: "EPIC-D#follow-up:b84d0c08d8f4"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: .constitution/reports/2026-12-28-interview-realign.md
+        date: 2026-12-28
+        note: "Integrated verification after EPIC-D records the shared Git tree, the 40 passing steps of bun run verify on GitHub and the successful local serialized Nx run for 45 projects and 29 prerequisites, including the cache count."
     - source: "EPIC-BL#follow-up:fbae36193ded"
       outcome: delivered
       evidence:
