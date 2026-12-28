@@ -15,7 +15,7 @@
  */
 
 import { Database } from "bun:sqlite";
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
   chmod,
@@ -48,6 +48,8 @@ import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
 import { failureProbeAdapterScript } from "../../conformance/harness/test/run-adapters-fixture.ts";
 import { loadConformancePlan } from "../../conformance/plan-compiler/index.ts";
 import {
+  checkCompatibilityEvidence,
+  generationAuthority,
   classifyConformanceReportStatus,
   type CompatibilityMatrix,
   CONFORMANCE_RUNNERS,
@@ -111,8 +113,8 @@ const runnerEvidence = () => ({
       sampleIdentity
     ),
   ],
-  implementationId: "sample",
-  language: "typescript",
+  implementationId: "rust-framework",
+  language: "rust",
   nonApplicableCheckIds: [],
   status: "pass",
   suiteId: "tuvren.sample",
@@ -432,26 +434,26 @@ const prepareRefresh = async (
         : args[1] === "tools/conformance/harness/run.ts" ? "harness" : undefined;
       if (!target) return {code: 0, stdout: "", stderr: ""};
       if (fault) {
-        const input = await Bun.file(fault === "corpus" && target === "harness" ? args[3] + ".report" : target + ".json").text();
+        const input = await Bun.file(target === "harness" ? args[3] + ".report" : target + ".json").text();
         const red = target === "interop" && fault === "red";
-        return {code: red ? 1 : 0, stdout: red ? input.replace('"completed":true', '"completed":false') : input, stderr: fault === "corpus" ? "MARK-CORPUS-STDERR" : ""};
+        return {code: red ? 1 : 0, stdout: red ? input.replace('"completed":true', '"completed":false') : input, stderr: fault === "corpus" || fault.includes(":") ? "MARK-CORPUS-STDERR" : ""};
       }
       const selected = target === "interop" || args.includes(${JSON.stringify(controlledAdapter)});
-      return run([process.execPath, "controlled.ts", target, String(selected)], options);
+      return run([process.execPath, "controlled.ts", target, String(selected), args[3] ?? ""], options);
     };
   `
   );
   await writeFile(
     at("controlled.ts"),
     `
-    const [target, selected] = process.argv.slice(2);
+    const [target, selected, adapter] = process.argv.slice(2);
     const control = JSON.parse(process.env.CONTROL);
     if (selected === "true" && control.target === target) {
       process.stdout.write(control.stdout);
       process.stderr.write(control.stderr);
       process.exitCode = control.code;
     } else {
-      process.stdout.write(await Bun.file(target + ".json").text());
+      process.stdout.write(await Bun.file(target === "harness" ? adapter + ".report" : target + ".json").text());
     }
   `
   );
@@ -624,6 +626,18 @@ const preparePublication = async (
       if (fault === "write" && path.basename(file) === "${matrixFile}") {
         await fs.writeFile(file, bytes.slice(0, 8));
         throw new Error("matrix write failed");
+      }
+      if (fault?.startsWith("stage:") && path.basename(file) === "${matrixFile}") {
+        const [,field,value] = fault.split(":");
+        const matrix = JSON.parse(bytes);
+        if (field === "language") {
+          matrix.implementations.find(row => row.implementationId === "go-kernel").language = value;
+          bytes = JSON.stringify(matrix);
+        } else {
+          const evidence = path.join(path.dirname(file), "evidence/certification-harness.kernel-go-certification.json");
+          const input = await Bun.file(evidence).json();
+          await fs.writeFile(evidence, JSON.stringify({...input,[field]:value}));
+        }
       }
       return fs.writeFile(file, bytes);
     };
@@ -1431,7 +1445,6 @@ const selectSampleCheck = async (directory: string) => {
       certified: [],
     })
   );
-  await writeFile(path.join(directory, "harness.json"), JSON.stringify(sample));
   await writeFile(
     packet,
     JSON.stringify({
@@ -1457,7 +1470,15 @@ const selectSampleCheck = async (directory: string) => {
       ],
     })
   );
-  for (const { adapterManifestPath } of CONFORMANCE_RUNNERS) {
+  for (const {
+    adapterManifestPath,
+    implementationId,
+    language,
+  } of CONFORMANCE_RUNNERS) {
+    await writeFile(
+      path.join(directory, `${adapterManifestPath}.report`),
+      JSON.stringify({ ...sample, implementationId, language })
+    );
     await writeFile(
       path.join(directory, adapterManifestPath),
       JSON.stringify({
@@ -2075,6 +2096,56 @@ const installSupportBlock = async (directory: string, diagnostic: string) => {
 
 for (const flag of ["", "--allow-failing-evidence"]) {
   const mode = flag || "normal";
+  for (const [where, field, value] of [
+    ["capture", "implementationId", "rust-kernel"],
+    ["capture", "language", "rust"],
+    ["capture", "project", "kernel-unlisted-certification"],
+    ["stage", "project", "kernel-unlisted-certification"],
+    ["stage", "adapterId", "rust-kernel"],
+    ["stage", "language", "rust"],
+  ] as const) {
+    test(`generation identity: ${where} ${field} (${mode})`, async () => {
+      await scratch(async (directory) => {
+        const base = await preparePublication(directory);
+        await declareGoState(directory, "unsupported");
+        const report = path.join(directory, `${goAdapter}.report`);
+        const input = await bunFile(report).json();
+        if (where === "capture") {
+          await writeFile(report, JSON.stringify({ ...input, [field]: value }));
+        }
+        const before = await inventory(base);
+        const result = await publication(
+          directory,
+          `${where}:${field}:${value}`,
+          flag
+        );
+        expect(result.code, result.stderr).toBe(1);
+        expect(result.stderr).toContain(field);
+        expect(result.stderr).toContain(value);
+        expect(result.stderr).not.toContain("generation published");
+        expect(await inventory(base)).toEqual(before);
+        const logs = result.stderr.match(retainedGeneration)?.[1];
+        const files = logs
+          ? (await readdir(logs))
+              .filter((name) => name.endsWith(".log"))
+              .map((name) => path.join(logs, name))
+          : [result.stderr.match(retainedLog)?.[1] ?? ""];
+        expect(files).toHaveLength(
+          where === "capture" ? 1 : CONFORMANCE_RUNNERS.length + 1
+        );
+        const streams = await Promise.all(
+          files.map((file) => readFile(file, "utf8"))
+        );
+        expect(
+          streams.some((text) =>
+            text.includes(
+              `--- stdout ---\n${JSON.stringify(where === "capture" ? { ...input, [field]: value } : input)}\n--- stderr ---\nMARK-CORPUS-STDERR`
+            )
+          )
+        ).toBe(true);
+      });
+    });
+  }
   for (const declared of ["pass", "unsupported"] as const) {
     const measured = declared === "pass" ? "unsupported" : "pass";
     describe(`kernel inventory: ${declared} to ${measured} (${mode})`, () => {
@@ -2082,19 +2153,6 @@ for (const flag of ["", "--allow-failing-evidence"]) {
       beforeAll(async () => {
         directory = await scratchDirectory();
         await preparePublication(directory);
-        const sample = await bunFile(
-          path.join(directory, "harness.json")
-        ).json();
-        for (const {
-          adapterManifestPath,
-          implementationId,
-          language,
-        } of CONFORMANCE_RUNNERS) {
-          await writeFile(
-            path.join(directory, `${adapterManifestPath}.report`),
-            JSON.stringify({ ...sample, implementationId, language })
-          );
-        }
         const capture = await selectGoFaultCheck(directory);
         await declareGoState(directory, declared);
         await capture(declared);
@@ -2199,6 +2257,568 @@ for (const flag of ["", "--allow-failing-evidence"]) {
     });
   });
 }
+
+const leafClasses = {
+  bound: [
+    "matrix.generatedAtMs",
+    "matrix.sourceRevision",
+    ...[
+      "backend",
+      "implementationId",
+      "profile",
+      "status",
+      "undetectedClaims",
+      "undetectedClaims[].claimId",
+      "undetectedClaims[].reason",
+      ...[
+        "adapterManifest",
+        "packet",
+        "plans",
+        "catalogs",
+        "fixtures",
+        "profiles",
+        "controls",
+        "verifierAuthority",
+      ].map((field) => `digests.${field}`),
+    ].map((field) => `matrix.certificates[].${field}`),
+    ...["boundary", "suiteId", "suiteVersion"].map(
+      (field) => `matrix.suites[].${field}`
+    ),
+    ...["implementationId", "language", "version"].map(
+      (field) => `matrix.implementations[].${field}`
+    ),
+    "matrix.implementations[].results[].declaredCapabilities",
+    "matrix.implementations[].results[].declaredCapabilities[]",
+    "matrix.implementations[].results[].checkIds",
+    "matrix.interop[].pairId",
+    ...["matrix.implementations[].results[]", "matrix.interop[]"].flatMap(
+      (prefix) =>
+        [
+          "suiteId",
+          "suiteVersion",
+          "checkIds[]",
+          "evidencePath",
+          "reportLabel",
+        ].map((field) => `${prefix}.${field}`)
+    ),
+    ...["harness", "interop"].flatMap((prefix) =>
+      [
+        "boundary",
+        "command[]",
+        "project",
+        "reportLabel",
+        "suiteId",
+        "suiteVersion",
+        "checkResults[].checkId",
+        "checkResults[].assertionResults[].assertionId",
+        "checkResults[].assertionResults[].status",
+      ].map((field) => `${prefix}.${field}`)
+    ),
+    ...[
+      "adapterId",
+      "capabilities",
+      "capabilities[]",
+      "checkResults",
+      "implementationId",
+      "nonApplicableCheckIds",
+      "nonApplicableCheckIds[]",
+      "checkResults[].assertionResults[].when",
+      "checkResults[].failure.classification",
+      "checkResults[].failure.replay",
+    ].map((field) => `harness.${field}`),
+    ...[
+      "adapterId",
+      "packetId",
+      "planId",
+      "planVersion",
+      "traceStepIds[]",
+      "unsupported.code",
+      "adapterErrors.*.code",
+      "fault.armed[].epoch",
+      "fault.armed[].process",
+      "fault.armed[].outcomeCode",
+      "fault.armed[].point",
+      "fault.armed[].occurrence",
+      "fault.armed[].mode",
+      "fault.armed[].selector.operation",
+      "fault.armed[].selector.branchId",
+      "processes[].name",
+    ].map((field) => `harness.checkResults[].details.${field}`),
+    ...[
+      "pairId",
+      "telemetry.schemaUrl",
+      "telemetry.scenarios[].scenario",
+      "checkResults[].details.scenario[]",
+      "checkResults[].details.telemetry[].scenario",
+      "checkResults[].details.telemetry[].schemaUrl",
+    ].map((field) => `interop.${field}`),
+  ],
+  derived: [
+    ...[
+      "matrix.implementations[].results[]",
+      "matrix.interop[]",
+      "harness",
+      "interop",
+    ].flatMap((prefix) => {
+      const counts = prefix.startsWith("matrix") ? "checkSummary" : "summary";
+      return [
+        "status",
+        "reportStatus",
+        ...[
+          "failedChecks",
+          "passedChecks",
+          "totalChecks",
+          ...(prefix.includes("interop")
+            ? []
+            : ["applicableChecks", "nonApplicableChecks", "unsupportedChecks"]),
+        ].map((field) => `${counts}.${field}`),
+      ].map((field) => `${prefix}.${field}`);
+    }),
+    ...["harness", "interop"].flatMap((prefix) =>
+      ["exitCode", "checkResults[].status"].map((field) => `${prefix}.${field}`)
+    ),
+    "harness.checkResults[].assertionResults[].message",
+    ...[
+      "fault.activations[]",
+      "fault.armed[].token",
+      "fault.receipts",
+      "fault.receipts[].token",
+      "fault.receipts[].phase",
+      "fault.receipts[].processEpoch",
+      "fault.receipts[].process",
+      "adapterErrors.faultedCheckpoint.details.point",
+      "adapterErrors.faultedCheckpoint.details.token",
+      "processes[].exit.code",
+      "processes[].exit.signal",
+      ...["process", "processes[]"].flatMap((prefix) =>
+        ["epoch", "executableDigest", "signal", "exit.code", "exit.signal"].map(
+          (field) => `${prefix}.epochs[].${field}`
+        )
+      ),
+    ].map((field) => `harness.checkResults[].details.${field}`),
+    ...[
+      "telemetry.observedKeys[]",
+      "telemetry.scenarios[].observedKeys[]",
+      "checkResults[].details.missingScenarioIds",
+      "checkResults[].details.telemetry[].observedKeys[]",
+    ].map((field) => `interop.${field}`),
+  ],
+  recordedOnFailure: [
+    "harness.checkResults[].assertionResults[].status",
+    "harness.exitCode",
+  ],
+  free: {
+    "harness.checkResults[].details.adapterErrors.*.message":
+      "Native error wording is not specified by the operation catalog.",
+    "harness.checkResults[].details.adapterErrors.decode.details.canonicalHex":
+      "Decoder diagnostic, not a selected assertion operand.",
+    "harness.checkResults[].details.adapterErrors.decode.details.receivedHex":
+      "No contract requires a decoder to echo bytes in its diagnostics.",
+    "harness.checkResults[].details.adapterErrors.decode.details.decodedType":
+      "Implementation-specific decoder type name.",
+    "harness.checkResults[].details.adapterErrors.decode.details.value":
+      "Implementation-specific rendering of an invalid value.",
+    "harness.checkResults[].details.adapterErrors.decode.details.cause":
+      "Native decoder explanation.",
+    "harness.checkResults[].details.adapterErrors.reject.details.path":
+      "Native rejection context, not a required observation.",
+    "harness.checkResults[].details.unsupported.message":
+      "Native explanation of a catalogued unsupported operation.",
+    "harness.checkResults[].assertionResults[unsupported].message":
+      "Native fault-support explanation, not a conditional marker.",
+  },
+};
+
+const sweepFields = new Map([
+  ...leafClasses.bound.map((field) => [field, "bound"] as const),
+  ...leafClasses.derived.map((field) => [field, "derived"] as const),
+  ...Object.keys(leafClasses.free).map((field) => [field, "free"] as const),
+]);
+
+interface Leaf {
+  field: string;
+  value: unknown;
+  path: string[];
+}
+const leaves = (value: unknown, field: string, path: string[] = []): Leaf[] => {
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    !Object.keys(value).length
+  ) {
+    return [
+      {
+        field: field.replace(nativeErrorField, "adapterErrors.*.$1"),
+        value,
+        path,
+      },
+    ];
+  }
+  return Object.entries(value).flatMap(([key, child]) => {
+    const parent =
+      key === "message" && "status" in value && value.status === "unsupported"
+        ? `${field.slice(0, -2)}[unsupported]`
+        : field;
+    return leaves(
+      child,
+      Array.isArray(value) ? `${field}[]` : `${parent}.${key}`,
+      [...path, key]
+    );
+  });
+};
+const remove = Symbol("delete leaf");
+const perturb = (
+  source: unknown,
+  [key, ...rest]: string[],
+  replacement: unknown
+): unknown => {
+  const copy = Array.isArray(source) ? [...source] : { ...(source as object) };
+  if (!rest.length && replacement === remove) {
+    if (Array.isArray(copy)) {
+      copy.splice(Number(key), 1);
+    } else {
+      Reflect.deleteProperty(copy, key);
+    }
+  } else {
+    Reflect.set(
+      copy,
+      key,
+      rest.length
+        ? perturb(Reflect.get(copy, key), rest, replacement)
+        : replacement
+    );
+  }
+  return copy;
+};
+
+const digestValue = /^[0-9a-f]{64}$/u;
+const validationFailure =
+  /compatibility matrix|certificate|undetected|check ids/u;
+const nativeErrorField = /adapterErrors\.\w+\.(code|message)$/u;
+
+const alternatives = (
+  { value, field }: Leaf,
+  pool: Map<string, Set<string>>
+) => {
+  if (typeof value === "number") {
+    return [remove, value + 1];
+  }
+  if (typeof value === "boolean") {
+    return [remove, !value];
+  }
+  if (Array.isArray(value)) {
+    return [remove, ["unlisted"]];
+  }
+  if (typeof value !== "string") {
+    return [remove, "not-null"];
+  }
+  const changed = digestValue.test(value)
+    ? `${value[0] === "0" ? "1" : "0"}${value.slice(1)}`
+    : `${value}x`;
+  const sibling = [...(pool.get(field) ?? [])].find(
+    (candidate) => candidate !== value
+  );
+  return [remove, changed, ...(sibling ? [sibling] : [])];
+};
+
+const sweepCorpus = async () => {
+  const matrix: CompatibilityMatrix = await bunFile(
+    path.join(reports, matrixFile)
+  ).json();
+  const evidence = new Map<string, Record<string, unknown>>();
+  for (const file of await readdir(path.join(reports, "evidence"))) {
+    const name = `${reports}/evidence/${file}`;
+    evidence.set(name, await bunFile(name).json());
+  }
+  return { matrix, evidence };
+};
+
+const withOutcomes = (source: Awaited<ReturnType<typeof sweepCorpus>>) => {
+  const file = `${reports}/evidence/${harnessFile}`;
+  const matrix = structuredClone(source.matrix);
+  const evidence = new Map(source.evidence);
+  const input = structuredClone(evidence.get(file));
+  const result = matrix.implementations
+    .flatMap((row) => row.results)
+    .find((row) => row.evidencePath === file);
+  if (!(input && result)) {
+    throw new Error(file);
+  }
+  const rows = input.checkResults as StoredCheckCopy[];
+  const unsupported = rows.find((row) => row.checkId === conditional);
+  const failed = rows.find((row) => row.checkId === decoder);
+  if (!(unsupported && failed)) {
+    throw new Error("missing selected rows");
+  }
+  unsupportedCapture(unsupported);
+  failed.assertionResults[0].status = "fail";
+  failed.status = "fail";
+  failed.details = attribution(failed.details);
+  Object.assign(failed, {
+    failure: {
+      classification: "implementation",
+      replay: `bun tools/conformance/harness/run.ts --adapter ${kernelAdapter} --concurrency 4 --check ${decoder}`,
+    },
+  });
+  result.status = "fail";
+  result.reportStatus = "unexpected_fail";
+  result.checkSummary.passedChecks -= 2;
+  result.checkSummary.failedChecks = 1;
+  result.checkSummary.unsupportedChecks = 1;
+  Object.assign(input, {
+    status: result.status,
+    reportStatus: result.reportStatus,
+    summary: result.checkSummary,
+  });
+  evidence.set(file, input);
+  return { matrix, evidence };
+};
+
+// The sweep changes one immutable branch at a time. Reuse only validations whose inputs are unchanged.
+const cacheSweepInputs = async () => {
+  const provenance =
+    await import("../../conformance/certification/provenance.ts");
+  const certificates =
+    await import("../../conformance/certification/compatibility-certificates.ts");
+  const stored = await import("./compatibility-evidence.ts");
+  const compute = provenance.computeSourceCertificateDigests;
+  const digests = new Map<string, ReturnType<typeof compute>>();
+  const digest = spyOn(
+    provenance,
+    "computeSourceCertificateDigests"
+  ).mockImplementation((adapter, file) => {
+    const value = digests.get(file) ?? compute(adapter, file);
+    digests.set(file, value);
+    return value;
+  });
+  const validate = certificates.assertCompatibilityCertificates;
+  const checked = new WeakSet<object>();
+  const cert = spyOn(
+    certificates,
+    "assertCompatibilityCertificates"
+  ).mockImplementation(async (rows) => {
+    if (!checked.has(rows)) {
+      await validate(rows);
+      checked.add(rows);
+    }
+  });
+  const check = stored.checkStoredVerdicts;
+  const clean = new WeakSet<object>();
+  const verdict = spyOn(stored, "checkStoredVerdicts").mockImplementation(
+    (file, evidence, checks, format, failures, replay) => {
+      if (clean.has(evidence)) {
+        return;
+      }
+      const before = failures.entries.length;
+      check(file, evidence, checks, format, failures, replay);
+      if (failures.entries.length === before) {
+        clean.add(evidence);
+      }
+    }
+  );
+  return () => {
+    verdict.mockRestore();
+    cert.mockRestore();
+    digest.mockRestore();
+  };
+};
+
+describe("stored generation sweep", () => {
+  const authority = generationAuthority();
+  let source: Awaited<ReturnType<typeof sweepCorpus>>;
+  let restore: () => void;
+  const probe = async (
+    changed: Parameters<typeof checkCompatibilityEvidence>[0],
+    baseline: EvidenceViolations,
+    leaf: Leaf
+  ) => {
+    const free = sweepFields.get(leaf.field) === "free";
+    try {
+      const { violations } = await checkCompatibilityEvidence(
+        changed,
+        authority
+      );
+      if (free) {
+        return (
+          JSON.stringify(violations.entries) ===
+          JSON.stringify(baseline.entries)
+        );
+      }
+      if (violations.entries.some((entry) => entry.kind === "integrity")) {
+        return true;
+      }
+      return (
+        leafClasses.recordedOnFailure.includes(leaf.field) &&
+        violations.entries.some(
+          (entry) =>
+            entry.kind === "recordedOutcome" &&
+            entry.reason === "failure" &&
+            !baseline.messages.includes(entry.message)
+        )
+      );
+    } catch (error) {
+      if (!(error instanceof Error && validationFailure.test(error.message))) {
+        throw error;
+      }
+      return !free;
+    }
+  };
+  beforeAll(async () => {
+    source = await sweepCorpus();
+    restore = await cacheSweepInputs();
+    const baseline = await checkCompatibilityEvidence(source, authority);
+    expect(baseline.violations.messages).toEqual([]);
+  });
+  afterAll(() => restore?.());
+  test("every field in the corpus and the constructed outcomes has exactly one class", () => {
+    const fields = new Set<string>();
+    const collect = (input: unknown, format: string) => {
+      for (const leaf of leaves(input, format)) {
+        fields.add(leaf.field);
+      }
+    };
+    const synthetic = withOutcomes(source);
+    collect(source.matrix, "matrix");
+    collect(synthetic.matrix, "matrix");
+    for (const input of synthetic.evidence.values()) {
+      collect(input, "pairId" in input ? "interop" : "harness");
+    }
+    collect(
+      source.evidence.get(`${reports}/evidence/${harnessFile}`),
+      "harness"
+    );
+    expect([...fields].toSorted()).toEqual(
+      [
+        ...leafClasses.bound,
+        ...leafClasses.derived,
+        ...Object.keys(leafClasses.free),
+      ].toSorted()
+    );
+    console.log(
+      "leaf classes",
+      leafClasses.bound.length,
+      leafClasses.derived.length,
+      Object.keys(leafClasses.free).length
+    );
+  });
+  test("agreeing copies cannot forge the coverage classification", async () => {
+    const matrix = structuredClone(source.matrix);
+    const result = matrix.implementations[0].results[0];
+    const evidence = new Map(source.evidence);
+    result.reportStatus =
+      result.reportStatus === "full_pass"
+        ? "capability_subset_pass"
+        : "full_pass";
+    evidence.set(result.evidencePath, {
+      ...evidence.get(result.evidencePath),
+      reportStatus: result.reportStatus,
+    });
+    const { violations } = await checkCompatibilityEvidence(
+      { matrix, evidence },
+      authority
+    );
+    expect(violations.entries).toMatchObject([
+      { kind: "integrity", message: expect.stringContaining("reportStatus") },
+    ]);
+  });
+  const sampleFile = async (file: string) => {
+    const synthetic = file === "constructed outcomes";
+    const generation = synthetic ? withOutcomes(source) : source;
+    const name = `${reports}/evidence/${synthetic ? harnessFile : file}`;
+    const isMatrix = file === matrixFile;
+    const input = isMatrix ? generation.matrix : generation.evidence.get(name);
+    const format = file === interopFile ? "interop" : "harness";
+    const all = leaves(input, isMatrix ? "matrix" : format);
+    const pool = new Map<string, Set<string>>();
+    const sample = new Set<string>();
+    const shapes = new Set<string>();
+    const rows = generation.evidence.get(name)?.checkResults as
+      | StoredCheckCopy[]
+      | undefined;
+    for (const leaf of all) {
+      if (!sweepFields.has(leaf.field)) {
+        throw new Error(`unclassified ${leaf.field}`);
+      }
+      if (typeof leaf.value === "string") {
+        const values = pool.get(leaf.field) ?? new Set<string>();
+        values.add(leaf.value);
+        pool.set(leaf.field, values);
+      }
+      const [key, index] = leaf.path;
+      if (key === "checkResults" && index !== undefined && rows) {
+        const row = rows[Number(index)];
+        const shape = `${row.status}:${leaf.field}`;
+        if (!shapes.has(shape)) {
+          sample.add(index);
+        }
+        shapes.add(shape);
+      }
+    }
+    const selected = all.filter(
+      ({ path: [key, index] }) =>
+        key !== "checkResults" ||
+        index === undefined ||
+        (sample.has(index) &&
+          (!synthetic || rows?.[Number(index)].status !== "pass"))
+    );
+    const baseline = (await checkCompatibilityEvidence(generation, authority))
+      .violations;
+    expect(
+      baseline.entries.filter((entry) => entry.kind === "integrity")
+    ).toEqual([]);
+    const change = (leaf: Leaf, replacement: unknown) => {
+      const copy = perturb(input, leaf.path, replacement);
+      return isMatrix
+        ? { ...generation, matrix: copy }
+        : {
+            ...generation,
+            evidence: new Map<string, unknown>(generation.evidence).set(
+              name,
+              copy
+            ),
+          };
+    };
+    return { selected, pool, change, baseline };
+  };
+  for (const [file, batches] of [
+    [matrixFile, 6],
+    ["certification-harness.kernel-typescript-postgres-certification.json", 4],
+    ["certification-harness.framework-typescript-certification.json", 1],
+    [harnessTarget, 2],
+    [interopFile, 1],
+    ["constructed outcomes", 2],
+  ] as const) {
+    describe(file, () => {
+      let sample: Awaited<ReturnType<typeof sampleFile>>;
+      let probes = 0;
+      beforeAll(async () => {
+        sample = await sampleFile(file);
+      });
+      afterAll(() => console.log(file, sample.selected.length, probes));
+      for (let batch = 0; batch < batches; batch++) {
+        test(`all leaf mutations ${batch + 1}/${batches}`, async () => {
+          const missed: string[] = [];
+          for (let i = batch; i < sample.selected.length; i += batches) {
+            const leaf = sample.selected[i];
+            for (const replacement of alternatives(leaf, sample.pool)) {
+              probes++;
+              if (
+                !(await probe(
+                  sample.change(leaf, replacement),
+                  sample.baseline,
+                  leaf
+                ))
+              ) {
+                missed.push(`${leaf.path.join(".")} => ${String(replacement)}`);
+              }
+            }
+          }
+          expect(missed).toEqual([]);
+        });
+      }
+    });
+  }
+});
 
 const missingWhen: CaptureCase = {
   checkId: conditional,
@@ -3076,8 +3696,8 @@ test("compatibility refresh keeps real provisioning adapter stderr in the run an
             `${marker} storage provisioning failed`
           ),
         ],
-        implementationId: "failure-probe",
-        language: "typescript",
+        implementationId: "rust-framework",
+        language: "rust",
         protocol: {
           name: "tuvren.conformance-adapter",
           transport: "json-rpc-2.0-stdio",
