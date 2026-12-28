@@ -1049,10 +1049,29 @@ const inventoryPath = (hash: Hash, directories: readonly string[]) => {
   }
 };
 
-// Reuse compares declared inputs, child environment, PATH inventory and
-// launcher bytes, and declines runtime injection. Within one invocation we
-// assume the remaining host state (shared libraries, kernel, live database
-// and files referenced only by other files) stays stable.
+// Reuse relies on the certificate inputs determining the control verdict
+// (ADR-0084, decisions 2 and 3). Their digests must match exactly: implementation
+// identity, adapter and mutant manifests, verifier authority, profile and
+// configuration.
+//
+// Only consumers in one invocation at the repo root can share. We compare
+// the entire harness child environment except the exchange address and
+// diagnostic log directory. Mutant selectors, temporary paths and supervisor
+// epochs are assigned during execution.
+//
+// We inventory every PATH entry (name, resolved target and metadata, not
+// bytes), hash known launcher contents and decline reuse when a known runtime
+// injection variable is set. These tripwires catch ordinary host changes and
+// can only force another run. They cannot prove host equality: they can miss
+// metadata-preserving rewrites, auto-loaded files like bunfig.toml, shared
+// libraries, the loader (we compare LD_LIBRARY_PATH, NIX_LD and
+// NIX_LD_LIBRARY_PATH values, not their targets), the kernel, a running
+// database server and files referenced only by other files.
+//
+// We assume the host is not modified during one invocation. A standalone
+// certificate would bind the same digests despite such changes, so reuse adds
+// no assumption. It is neither a persistent cache nor a defense against
+// dishonest first-party code.
 export const digestControlRuntime = async (
   commands: Set<string>
 ): Promise<string | undefined> => {
