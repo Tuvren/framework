@@ -29,7 +29,15 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
 import { readLiveConformanceTopology } from "../../../scripts/compatibility-report.ts";
-import { assertConformanceEvidence } from "../../../scripts/lib/conformance-contract.ts";
+import {
+  checkStoredVerdicts,
+  EvidenceViolations,
+  hasKnownHarnessIdentities,
+} from "../../../scripts/lib/compatibility-evidence.ts";
+import {
+  assertConformanceEvidence,
+  toCheckedInCheckResult,
+} from "../../../scripts/lib/conformance-contract.ts";
 import type { ConformanceFailure } from "../../../scripts/lib/conformance-contract.ts";
 import {
   assessConformancePlan,
@@ -1583,6 +1591,12 @@ describe("certification harness failure artifacts", () => {
     expect(evidence.checkResults).toHaveLength(1);
     const [checkResult] = evidence.checkResults;
     expect(checkResult?.status).toBe("fail");
+    expect(checkResult?.details).toMatchObject({
+      adapterId: "failure-probe",
+      packetId: "failure",
+      planId: "failure",
+      planVersion: "0.1.0",
+    });
     const failure = checkResult?.failure;
     if (failure === undefined) {
       throw new Error(`${label} carries no failure artifact`);
@@ -2002,6 +2016,26 @@ describe("kernel syscall argument projection", () => {
     expect(invalid.dispatched).toEqual([]);
   });
 
+  test("retains the selected plan on a multi-process setup failure", async () => {
+    const { result } = await probe("kernel.process.spawn", {
+      action: "spawn",
+      process: "second",
+      arguments: {},
+    });
+    expect(result).toMatchObject({
+      status: "fail",
+      assertionResults: [
+        { assertionId: "projection.probe.call.setup", status: "fail" },
+      ],
+      details: {
+        adapterId: "typescript-kernel-memory",
+        packetId: "tuvren.kernel.protocol",
+        planId: "projection.probe",
+        planVersion: "0.1.0",
+      },
+    });
+  });
+
   test("keeps argument verification separate from failed cleanup", async () => {
     const { dispatched, result, violations } = await probe(
       put,
@@ -2014,7 +2048,13 @@ describe("kernel syscall argument projection", () => {
     expect(result?.details?.verificationError).toContain(
       "step call kernel.store.put arguments: data/blob must be object"
     );
-    expect(result?.details?.cleanupError).toBe("destroy failed");
+    expect(result?.details).toMatchObject({
+      adapterId: "typescript-kernel-memory",
+      packetId: "tuvren.kernel.protocol",
+      planId: "projection.probe",
+      planVersion: "0.1.0",
+      cleanupError: "destroy failed",
+    });
     expect(result?.details).not.toHaveProperty("adapterError");
   });
 
@@ -2560,6 +2600,40 @@ test("rejects a claimed profile when a required writer check is not applicable",
   expect([...(fullEvidence.nonApplicableCheckIds ?? [])].toSorted()).toEqual(
     [...topology.nonApplicableCheckIds].toSorted()
   );
+  const checkResults = fullEvidence.checkResults.map((result) => {
+    const expected = topology.checks.get(result.checkId);
+    const compact = toCheckedInCheckResult(result, () => "bun replay");
+    if (expected === "profile") {
+      expect(hasKnownHarnessIdentities(result, expected)).toBe(true);
+      expect(
+        hasKnownHarnessIdentities(
+          {
+            ...result,
+            details: { ...result.details, packetId: adapter.suiteId },
+          },
+          expected
+        )
+      ).toBe(false);
+      expect(compact.details).toBeUndefined();
+    }
+    return compact;
+  });
+  const failures = new EvidenceViolations();
+  checkStoredVerdicts(
+    "profile",
+    { ...fullEvidence, checkResults },
+    topology.checks,
+    "harness",
+    failures
+  );
+  expect(failures.entries.filter(({ kind }) => kind === "integrity")).toEqual(
+    []
+  );
+  expect(
+    failures.messages.some((message) =>
+      message.includes("profile.kernel.memory.required.")
+    )
+  ).toBe(true);
 });
 
 test("rejects compiler violations in a profile-migrated plan before running it", async () => {

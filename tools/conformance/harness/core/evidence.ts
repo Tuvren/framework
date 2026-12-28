@@ -23,6 +23,8 @@
  * injected input here.
  */
 
+import type { CompiledConformancePlan } from "./plan.js";
+
 export type ConformanceStatus = "fail" | "pass" | "unsupported";
 
 /** Raw run status (ADR-0031); `pass` requires at least one applicable check. */
@@ -718,6 +720,11 @@ const deriveAssertionStatus = (
     : "pass";
 };
 
+export const planAttribution = (
+  adapterId: string,
+  { plan: { packetId, planId, planVersion } }: CompiledConformancePlan
+) => ({ adapterId, packetId, planId, planVersion });
+
 export const createCheckResult = (
   checkId: string,
   assertionResults: readonly ConformanceAssertionResult[],
@@ -750,8 +757,26 @@ const RUN_ONLY_FIELDS = new Set([
 
 const stableDetails = (
   details: Record<string, unknown>,
+  failed: boolean,
   omit: () => string
-): Record<string, unknown> => {
+): Record<string, unknown> | undefined => {
+  const {
+    adapterId,
+    packetId,
+    planId,
+    planVersion,
+    unsupported,
+    ...diagnostics
+  } = details;
+  const identity = {
+    ...(adapterId === undefined ? {} : { adapterId }),
+    ...(packetId === undefined ? {} : { packetId }),
+    ...(planId === undefined ? {} : { planId }),
+    ...(planVersion === undefined ? {} : { planVersion }),
+  };
+  if (failed) {
+    return Object.keys(identity).length ? identity : undefined;
+  }
   const fault = details.fault;
   const aliases = new Map<string, string>();
   if (isRecord(fault) && Array.isArray(fault.armed)) {
@@ -767,7 +792,6 @@ const stableDetails = (
   }
   // Reserve siblings before descending. An overflowing subtree costs one
   // placeholder, including when the input is too deep to traverse recursively.
-  const { adapterId, planId, unsupported, ...diagnostics } = details;
   if (unsupported !== undefined && !isRecord(unsupported)) {
     diagnostics.unsupported = unsupported;
   }
@@ -818,8 +842,7 @@ const stableDetails = (
     );
   };
   const result: Record<string, unknown> = {
-    ...(adapterId === undefined ? {} : { adapterId }),
-    ...(planId === undefined ? {} : { planId }),
+    ...identity,
     ...normalizeObject(diagnostics, true),
   };
   if (isRecord(unsupported)) {
@@ -830,7 +853,7 @@ const stableDetails = (
 };
 
 /**
- * Checked-in evidence keeps only the classification and a driver-built replay
+ * Checked-in evidence keeps only identities, verdicts, classification and a driver-built replay
  * of a failure. Exception text can copy stderr into assertions and details;
  * those diagnostics, raw arguments, observations, operands and frames stay in the run.
  */
@@ -844,6 +867,7 @@ export const toCheckedInCheckResult = (
     onOmission?.(checkId);
     return "[omitted]";
   };
+  const projected = details && stableDetails(details, status === "fail", omit);
   const compact: ConformanceCheckResult = {
     assertionResults: assertionResults.map((assertion) => {
       const { message, ...verdict } = assertion;
@@ -855,9 +879,7 @@ export const toCheckedInCheckResult = (
         : { ...verdict, message: omit() };
     }),
     checkId,
-    ...(details === undefined || status === "fail"
-      ? {}
-      : { details: stableDetails(details, omit) }),
+    ...(projected === undefined ? {} : { details: projected }),
     status,
   };
   if (failure !== undefined) {

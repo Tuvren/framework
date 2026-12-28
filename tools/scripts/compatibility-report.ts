@@ -947,7 +947,7 @@ export const readLiveConformanceTopology = async (
         `${adapterManifestPath} selects duplicate check ${checkId}`
       );
     }
-    checks.set(checkId, scheduled);
+    checks.set(checkId, { ...scheduled, adapterId: manifest.adapterId });
   }
   if (manifest.profiles?.length) {
     const profiles = await readClaimedProfiles(
@@ -1179,6 +1179,13 @@ const checkImplementationEvidenceFile = async (
     "implementationId",
     evidence.implementationId,
     implementation.implementationId,
+    failures
+  );
+  compareEvidenceField(
+    evidencePath,
+    "adapterId",
+    evidence.adapterId,
+    liveRunner.adapterId,
     failures
   );
   compareEvidenceField(
@@ -1895,11 +1902,7 @@ const compactHarnessCapture = (
       live.applicableCheckIds
     ) ||
     !evidence.checkResults.every((check) =>
-      hasKnownHarnessIdentities(
-        check,
-        live.checks.get(check.checkId),
-        live.adapterId
-      )
+      hasKnownHarnessIdentities(check, live.checks.get(check.checkId))
     )
   ) {
     return undefined;
