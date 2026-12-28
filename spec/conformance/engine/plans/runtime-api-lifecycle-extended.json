@@ -1423,7 +1423,7 @@
   ],
   "packetId": "tuvren.shared.core",
   "planId": "tuvren.framework.runtime-api.lifecycle-extended",
-  "planVersion": "1.0.0",
+  "planVersion": "0.6.0",
   "scenarios": {
     "runtime-api-scenarios": "../scenarios/runtime-api-scenarios.json"
   }

@@ -762,7 +762,7 @@ export const entriesDataVerifierSpecCoreTs = [
   },
   {
     base64:
-      "ewogICJwYWNrZXRJZCI6ICJ0dXZyZW4uc2hhcmVkLmNvcmUiLAogICJ2ZXJzaW9uIjogIjEuOC4wIiwKICAiYm91bmRhcnki" +
+      "ewogICJwYWNrZXRJZCI6ICJ0dXZyZW4uc2hhcmVkLmNvcmUiLAogICJ2ZXJzaW9uIjogIjAuOS4wIiwKICAiYm91bmRhcnki" +
       "OiAiZnJhbWV3b3JrIiwKICAic3VyZmFjZSI6ICJjb3JlIiwKICAiZGVzY3JpcHRpb24iOiAiTWVyZ2VkIHNoYXJlZC1wcmlt" +
       "aXRpdmUgYXV0aG9yaXR5IHBhY2tldCBmb3IgQHR1dnJlbi9jb3JlLiBBYnNvcmJzIHR1dnJlbi5zaGFyZWQuY29yZS10eXBl" +
       "cywgdHV2cmVuLmZyYW1ld29yay5ydW50aW1lLWFwaSwgdHV2cmVuLmZyYW1ld29yay5ldmVudC1zdHJlYW0sIHR1dnJlbi5m" +
@@ -834,9 +834,9 @@ export const entriesDataVerifierSpecCoreTs = [
       "dGVuZGVkIiwKICAgICAgInBsYW5WZXJzaW9uIjogIjAuOC4wIiwKICAgICAgInBhdGgiOiAic3BlYy9jb25mb3JtYW5jZS9l" +
       "bmdpbmUvcGxhbnMvcnVudGltZS1hcGktY2FsbGFibGVzLWV4dGVuZGVkLmpzb24iCiAgICB9LAogICAgewogICAgICAicGxh" +
       "bklkIjogInR1dnJlbi5mcmFtZXdvcmsucnVudGltZS1hcGkubGlmZWN5Y2xlLWV4dGVuZGVkIiwKICAgICAgInBsYW5WZXJz" +
-      "aW9uIjogIjEuMC4wIiwKICAgICAgInBhdGgiOiAic3BlYy9jb25mb3JtYW5jZS9lbmdpbmUvcGxhbnMvcnVudGltZS1hcGkt" +
+      "aW9uIjogIjAuNi4wIiwKICAgICAgInBhdGgiOiAic3BlYy9jb25mb3JtYW5jZS9lbmdpbmUvcGxhbnMvcnVudGltZS1hcGkt" +
       "bGlmZWN5Y2xlLWV4dGVuZGVkLmpzb24iCiAgICB9LAogICAgewogICAgICAicGxhbklkIjogInR1dnJlbi5mcmFtZXdvcmsu" +
-      "cnVudGltZS1hcGkub3JjaGVzdHJhdGlvbiIsCiAgICAgICJwbGFuVmVyc2lvbiI6ICIxLjAuMCIsCiAgICAgICJwYXRoIjog" +
+      "cnVudGltZS1hcGkub3JjaGVzdHJhdGlvbiIsCiAgICAgICJwbGFuVmVyc2lvbiI6ICIwLjQuMCIsCiAgICAgICJwYXRoIjog" +
       "InNwZWMvY29uZm9ybWFuY2UvZW5naW5lL3BsYW5zL3J1bnRpbWUtYXBpLW9yY2hlc3RyYXRpb24uanNvbiIKICAgIH0sCiAg" +
       "ICB7CiAgICAgICJwbGFuSWQiOiAidHV2cmVuLmZyYW1ld29yay5ldmVudC1zdHJlYW0uY29yZSIsCiAgICAgICJwbGFuVmVy" +
       "c2lvbiI6ICIwLjEuMCIsCiAgICAgICJwYXRoIjogInNwZWMvY29uZm9ybWFuY2Uvc3RyZWFtaW5nL3BsYW5zL2V2ZW50LXN0" +
@@ -959,7 +959,7 @@ export const entriesDataVerifierSpecCoreTs = [
     id: "spec/core/authority-packet.json",
     kind: "verifier-authority",
     owner: "verifier-spec/core",
-    sha256: "d832f7ae457b750f7e5afea0b103eeef8c74390a1d83e97250071b55f216e197",
+    sha256: "6ee03632ea27e80d552c8fc79e2839167a0d808df6c028857ce383795a4c22c8",
   },
   {
     base64:

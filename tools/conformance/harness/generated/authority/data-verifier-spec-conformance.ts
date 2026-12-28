@@ -1942,14 +1942,14 @@ export const entriesDataVerifierSpecConformanceTs = [
       "bmFyaW9zIiwKICAgICAgImV2aWRlbmNlIjogWwogICAgICAgICJyZXN1bHQua2V5bGVzc0lkZW50aXR5LmJyYW5jaE1lc3Nh" +
       "Z2VzIiwKICAgICAgICAicmVzdWx0LmtleWxlc3NJZGVudGl0eS5tZXNzYWdlSGFzaGVzIgogICAgICBdCiAgICB9CiAgXSwK" +
       "ICAicGFja2V0SWQiOiAidHV2cmVuLnNoYXJlZC5jb3JlIiwKICAicGxhbklkIjogInR1dnJlbi5mcmFtZXdvcmsucnVudGlt" +
-      "ZS1hcGkubGlmZWN5Y2xlLWV4dGVuZGVkIiwKICAicGxhblZlcnNpb24iOiAiMS4wLjAiLAogICJzY2VuYXJpb3MiOiB7CiAg" +
+      "ZS1hcGkubGlmZWN5Y2xlLWV4dGVuZGVkIiwKICAicGxhblZlcnNpb24iOiAiMC42LjAiLAogICJzY2VuYXJpb3MiOiB7CiAg" +
       "ICAicnVudGltZS1hcGktc2NlbmFyaW9zIjogIi4uL3NjZW5hcmlvcy9ydW50aW1lLWFwaS1zY2VuYXJpb3MuanNvbiIKICB9" +
       "Cn0K",
     byteLength: 44715,
     id: "spec/conformance/engine/plans/runtime-api-lifecycle-extended.json",
     kind: "verifier-authority",
     owner: "verifier-spec/conformance",
-    sha256: "8e9177912861b15b03a2b7e47fcaaa1adab0d5660a1aa66f98b0de7fe28f83f2",
+    sha256: "5ded7307d52240f11826cd80f31b9b9ac00bb069bd49156caef0b4ca89b992e8",
   },
   {
     base64:
@@ -2354,14 +2354,14 @@ export const entriesDataVerifierSpecConformanceTs = [
       "Lm9yY2hlc3RyYXRpb24ubmVzdGVkLWF0dHJpYnV0aW9uIiwKICAgICAgInNjZW5hcmlvIjogInJ1bnRpbWUtYXBpLXNjZW5h" +
       "cmlvcyIsCiAgICAgICJldmlkZW5jZSI6IFsicmVzdWx0Lm9yY2hlc3RyYXRpb24ubmVzdGVkLmNoaWxkR3JhbmRjaGlsZFNv" +
       "dXJjZS53b3JrZXJJZCJdCiAgICB9CiAgXSwKICAicGFja2V0SWQiOiAidHV2cmVuLnNoYXJlZC5jb3JlIiwKICAicGxhbklk" +
-      "IjogInR1dnJlbi5mcmFtZXdvcmsucnVudGltZS1hcGkub3JjaGVzdHJhdGlvbiIsCiAgInBsYW5WZXJzaW9uIjogIjEuMC4w" +
+      "IjogInR1dnJlbi5mcmFtZXdvcmsucnVudGltZS1hcGkub3JjaGVzdHJhdGlvbiIsCiAgInBsYW5WZXJzaW9uIjogIjAuNC4w" +
       "IiwKICAic2NlbmFyaW9zIjogewogICAgInJ1bnRpbWUtYXBpLXNjZW5hcmlvcyI6ICIuLi9zY2VuYXJpb3MvcnVudGltZS1h" +
       "cGktc2NlbmFyaW9zLmpzb24iCiAgfQp9Cg==",
     byteLength: 22561,
     id: "spec/conformance/engine/plans/runtime-api-orchestration.json",
     kind: "verifier-authority",
     owner: "verifier-spec/conformance",
-    sha256: "ee10e6c34120c7581ebbc620e2d01adf3a4a45b395a259eb63a471496ccc49c4",
+    sha256: "7179785d838e8d2a1c32866dc6c344d63667714e8e9b30fb886258958b0169c7",
   },
   {
     base64:

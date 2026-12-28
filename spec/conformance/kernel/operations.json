@@ -1,6 +1,6 @@
 {
   "catalogId": "tuvren.kernel.operations",
-  "catalogVersion": "1.2.0",
+  "catalogVersion": "0.7.0",
   "packetId": "tuvren.kernel.protocol",
   "operations": [
     {
