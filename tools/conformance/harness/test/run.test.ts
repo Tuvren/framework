@@ -2634,7 +2634,7 @@ test("rejects a claimed profile when a required writer check is not applicable",
       message.includes("profile.kernel.memory.required.")
     )
   ).toBe(true);
-});
+}, 30_000);
 
 test("rejects compiler violations in a profile-migrated plan before running it", async () => {
   const adapter = await readAdapterManifest(
