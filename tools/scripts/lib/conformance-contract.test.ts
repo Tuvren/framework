@@ -398,10 +398,14 @@ const preparePublication = async (directory: string) => {
       }
       return fs.writeFile(file, bytes);
     };
+    export const rm = async (file, options) => {
+      await fs.rm(file, options);
+      if (fault === "staged matrix removed" && path.basename(file) === "${matrixFile}") process.exit(86);
+    };
     export const rename = async (from, to) => {
       if (to === matrix && path.basename(from) === "${matrixFile}") {
         if (fault === "interrupt") process.exit(86);
-        if (fault === "promote" || fault === "rollback") throw new Error("matrix promotion failed");
+        if (["promote", "rollback", "staged matrix removed"].includes(fault)) throw new Error("matrix promotion failed");
       }
       if (fault === "rollback" && path.basename(from) === "previous-evidence") throw new Error("restore failed");
       await fs.rename(from, to);
@@ -546,23 +550,37 @@ const inventory = async (directory: string, exclude?: string) => {
   return entries;
 };
 
-const interrupted = async (directory: string, cut: string) => {
+const interrupted = async (
+  directory: string,
+  cut: string,
+  start = [matrixFile, "evidence"]
+) => {
   const base = await preparePublication(directory);
   const nested = path.join(base, "evidence/nested");
   await mkdir(nested, { mode: 0o750 });
   await writeFile(path.join(nested, "old.bin"), new Uint8Array([0, 255]), {
     mode: 0o640,
   });
+  await symlink("old.bin", path.join(nested, "link"));
   await chmod(path.join(base, matrixFile), 0o600);
+  for (const name of [matrixFile, "evidence"]) {
+    if (!start.includes(name)) {
+      await rm(path.join(base, name), { recursive: true });
+    }
+  }
   const before = await inventory(base);
   const committed = cut === "committed" || cut === "partial cleanup";
-  const result = await publication(directory, committed ? "committed" : cut);
+  const fault = cut === "pending emptied" ? "staged matrix removed" : cut;
+  const result = await publication(directory, committed ? "committed" : fault);
   expect(result.code, result.stderr).toBe(committed ? 87 : 86);
   if (!committed) {
     await restoreAdapters(directory);
   }
   if (cut === "partial cleanup") {
     await rm(path.join(base, pending, "previous-matrix"));
+  }
+  if (cut === "pending emptied") {
+    await rm(path.join(base, pending, "evidence"), { recursive: true });
   }
   return {
     base,
@@ -589,15 +607,38 @@ for (const cut of [
       expect(await inventory(directory)).toEqual(before);
     });
   });
+}
 
-  test(`publication boundary: --recover restores the complete generation at ${cut}`, async () => {
-    await scratch(async (directory) => {
-      const { base, expected } = await interrupted(directory, cut);
-      const result = await publication(directory, "certificates", "--recover");
-      expect(result.code, result.stderr).toBe(0);
-      expect(await inventory(base)).toEqual(expected);
+for (const start of [
+  [],
+  [matrixFile],
+  ["evidence"],
+  [matrixFile, "evidence"],
+]) {
+  const label = start.join(" + ") || "empty";
+  for (const cut of [
+    pending,
+    ...(start.includes(matrixFile) ? ["previous-matrix"] : []),
+    ...(start.includes("evidence") ? ["previous-evidence"] : []),
+    "interrupt",
+    "staged matrix removed",
+    "pending emptied",
+    "committed",
+    ...(start.length === 2 ? ["partial cleanup"] : []),
+  ]) {
+    test(`publication boundary: --recover from ${label} start at ${cut}`, async () => {
+      await scratch(async (directory) => {
+        const { base, expected } = await interrupted(directory, cut, start);
+        const result = await publication(
+          directory,
+          "certificates",
+          "--recover"
+        );
+        expect(result.code, result.stderr).toBe(0);
+        expect(await inventory(base)).toEqual(expected);
+      });
     });
-  });
+  }
 }
 
 for (const missing of [matrixFile, "evidence"]) {
@@ -652,6 +693,55 @@ const validPublication = async (directory: string) => {
   await rm(path.join(directory, ".cache"), { recursive: true, force: true });
   return base;
 };
+
+for (const layout of [
+  "staged matrix",
+  "staged evidence with matrix backup",
+  "matrix backup",
+]) {
+  for (const flag of ["--recover", ""]) {
+    test(`publication boundary: ${flag || "refresh"} refuses contradictory ${layout} without writes`, async () => {
+      await scratch(async (directory) => {
+        const base = await validPublication(directory);
+        if (!flag) {
+          // Leave the publication lock in place for the refresh path.
+          const published = await publication(directory, "sample");
+          expect(published.code, published.stderr).toBe(0);
+        }
+        const backup = path.join(base, pending);
+        await mkdir(backup, { mode: 0o750 });
+        const matrix = path.join(base, matrixFile);
+        const evidence = path.join(base, "evidence");
+        if (layout === "staged matrix") {
+          await copyFile(matrix, path.join(backup, matrixFile));
+        } else {
+          await rename(matrix, path.join(backup, "previous-matrix"));
+          if (layout === "staged evidence with matrix backup") {
+            await rename(evidence, path.join(backup, "evidence"));
+          } else {
+            await rm(evidence, { recursive: true });
+          }
+        }
+        const found = await readdir(backup);
+        const before = await inventory(directory);
+        const result = await publication(directory, "sample", flag);
+        expect(result.code, result.stderr).toBe(1);
+        expect(result.stderr).toContain(
+          "not a layout left by an interrupted publication"
+        );
+        expect(result.stderr).toContain(pending);
+        expect(result.stderr).toContain('"pending":{');
+        for (const name of found) {
+          expect(result.stderr).toContain(`"${name}":`);
+        }
+        expect(result.stderr).toContain(
+          layout === "staged matrix" ? `"${matrixFile}":"file"` : '"final":{}'
+        );
+        expect(await inventory(directory)).toEqual(before);
+      });
+    });
+  }
+}
 
 test("publication boundary: five simultaneous readers need no lock", async () => {
   await scratch(async (directory) => {
@@ -1618,7 +1708,8 @@ test("compatibility refresh publishes compact structured failures only as red re
 
 const checkCopy = async (
   mutate?: (directory: string) => Promise<void>,
-  expected: string[] = []
+  expected: string[] = [],
+  source = path.join(root, reports)
 ) => {
   await scratch(async (directory) => {
     await mkdir(path.join(directory, "tools/scripts"), { recursive: true });
@@ -1635,7 +1726,8 @@ const checkCopy = async (
     ]) {
       await symlink(path.join(root, name), path.join(directory, name), "dir");
     }
-    await cp(path.join(root, reports), path.join(directory, reports), {
+    await cp(source, path.join(directory, reports), {
+      dereference: true,
       recursive: true,
     });
     await mutate?.(directory);
@@ -1658,6 +1750,28 @@ const checkCopy = async (
     }
   });
 };
+
+test("stored checkCopy isolates mutations from a symlinked source evidence directory", async () => {
+  await scratch(async (directory) => {
+    const source = path.join(directory, reports);
+    const target = path.join(directory, "original");
+    await cp(path.join(root, reports), source, {
+      dereference: true,
+      recursive: true,
+    });
+    await rename(path.join(source, "evidence"), target);
+    await symlink(target, path.join(source, "evidence"), "dir");
+    const before = await inventory(target);
+    const extra = `${reports}/evidence/extra.json`;
+    await checkCopy(
+      (copy) => writeFile(path.join(copy, extra), "{}"),
+      [extra, "is not referenced"],
+      source
+    );
+    expect(await readdir(target)).not.toContain("extra.json");
+    expect(await inventory(target)).toEqual(before);
+  });
+});
 
 const rejectCopy = (
   file: string,
