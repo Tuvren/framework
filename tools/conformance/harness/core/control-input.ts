@@ -17,6 +17,7 @@
 /** Portable operation input validation: schema projection and literal unwrapping. */
 
 import type { CatalogOperation } from "./certification-rules.js";
+import { isOperationHandleStep } from "./operation-steps.js";
 import { barrierControlArguments } from "./plan-barrier-rules.js";
 import type { ConformancePlanStep } from "./plan.js";
 
@@ -58,15 +59,90 @@ export interface ControlInputSchemaCompiler {
   errorsText(errors: readonly unknown[] | null | undefined): string;
 }
 
+const isSchema = (value: unknown): value is JsonSchema =>
+  typeof value === "boolean" || isRecord(value);
+
+/** A fixed validator per container, independent of which children are references. */
+export const projectionNode = (
+  schema: JsonSchema,
+  encoding: Record<string, unknown>
+) => {
+  if (!isRecord(schema)) {
+    return { shape: schema };
+  }
+  if (typeof schema.$ref === "string") {
+    const [base, name] = schema.$ref.split("#/$defs/");
+    const target =
+      name !== undefined &&
+      (base === "" || base === encoding.$id) &&
+      isRecord(encoding.$defs)
+        ? encoding.$defs[name]
+        : undefined;
+    if (!isSchema(target)) {
+      throw new Error(`unknown projected input schema ${schema.$ref}`);
+    }
+    return { alternatives: [target] };
+  }
+  const alternatives = schema.anyOf ?? schema.oneOf;
+  if (Array.isArray(alternatives)) {
+    return { alternatives: alternatives.filter(isSchema) };
+  }
+  const shape = { ...schema };
+  const properties = new Map<string, JsonSchema>();
+  if (isRecord(schema.properties)) {
+    for (const [name, field] of Object.entries(schema.properties)) {
+      if (isSchema(field)) {
+        properties.set(name, field);
+      }
+    }
+    shape.properties = Object.fromEntries(
+      [...properties.keys()].map((key) => [key, true])
+    );
+  }
+  const prefix = Array.isArray(schema.prefixItems)
+    ? schema.prefixItems.filter(isSchema)
+    : [];
+  if (prefix.length > 0) {
+    shape.prefixItems = prefix.map(() => true);
+  }
+  const items = isRecord(schema.items) ? schema.items : undefined;
+  if (items !== undefined) {
+    shape.items = true;
+  }
+  return { shape, properties, prefix, items };
+};
+
+const isCanonicalSyscall = (
+  operation: CatalogOperation | undefined
+): operation is CatalogOperation & { kind: "syscall" } =>
+  operation?.kind === "syscall" && operation.deprecated !== true;
+
+export const syscallProjectionProblem = (
+  operation: CatalogOperation | undefined,
+  step?: ConformancePlanStep
+): string | undefined => {
+  if (!isCanonicalSyscall(operation)) {
+    return undefined;
+  }
+  if (step?.arguments === undefined) {
+    return `${operation.operationId} requires a step with explicit arguments`;
+  }
+  if (
+    step.action !== undefined &&
+    step.action !== "dispatch" &&
+    !isOperationHandleStep(step)
+  ) {
+    return `${operation.operationId} cannot use action ${step.action}`;
+  }
+  return undefined;
+};
+
 export const usesOperationInput = (
   step: ConformancePlanStep,
   operation: CatalogOperation | undefined
 ): boolean =>
   step.action === "start" ||
-  ((step.action === undefined || step.action === "dispatch") &&
-    step.arguments !== undefined &&
-    operation?.kind === "syscall" &&
-    operation.deprecated !== true);
+  (isCanonicalSyscall(operation) && !isOperationHandleStep(step));
 
 /** Create control-input validation from explicit schema input and an injected compiler. */
 export const createControlInputValidationWithCompiler = (
@@ -79,24 +155,22 @@ export const createControlInputValidationWithCompiler = (
 
   const validators = new Map<string, ControlInputSchemaValidator>();
 
-  const operationInputProblem = (
-    operation: CatalogOperation | undefined,
-    input: unknown,
-    projected = false
-  ): string | undefined => {
-    if (operation?.input === undefined) {
-      return undefined;
-    }
-    const value = projected ? unwrapLiterals(input) : input;
-    const schema = projected
-      ? projectedSchema(operation.input, input)
-      : operation.input;
+  const validatorFor = (schema: JsonSchema): ControlInputSchemaValidator => {
     const key = JSON.stringify(schema);
     let validate = validators.get(key);
     if (validate === undefined) {
       validate = compiler.compile(schema);
       validators.set(key, validate);
     }
+    return validate;
+  };
+
+  const validateValue = (
+    schema: JsonSchema,
+    value: unknown,
+    path = ""
+  ): string | undefined => {
+    const validate = validatorFor(schema);
     if (validate(value)) {
       return undefined;
     }
@@ -109,7 +183,100 @@ export const createControlInputValidationWithCompiler = (
         : []
     );
     const parameters = additional.length ? ` (${additional.join(", ")})` : "";
-    return `${operation.operationId} arguments: ${compiler.errorsText(validate.errors)}${parameters}`;
+    const errors =
+      path === ""
+        ? validate.errors
+        : validate.errors?.map((error) =>
+            isRecord(error)
+              ? { ...error, instancePath: `${path}${error.instancePath ?? ""}` }
+              : error
+          );
+    return `${compiler.errorsText(errors)}${parameters}`;
+  };
+
+  const validateProjection = (
+    schema: JsonSchema,
+    value: unknown,
+    references: ReadonlySet<unknown>,
+    path = ""
+  ): string | undefined => {
+    if (references.has(value)) {
+      return undefined;
+    }
+    const node = projectionNode(schema, encoding);
+    if (node.alternatives !== undefined) {
+      return validateAlternatives(node.alternatives, value, references, path);
+    }
+    const problem = validateValue(node.shape, value, path);
+    if (problem !== undefined || typeof value !== "object" || value === null) {
+      return problem;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      const field = Array.isArray(value)
+        ? (node.prefix?.[Number(key)] ?? node.items)
+        : node.properties?.get(key);
+      if (field !== undefined) {
+        const issue = validateProjection(
+          field,
+          child,
+          references,
+          `${path}/${key}`
+        );
+        if (issue !== undefined) {
+          return issue;
+        }
+      }
+    }
+    return undefined;
+  };
+
+  // Resolution can disambiguate a oneOf; at least one branch must still be possible.
+  const validateAlternatives = (
+    branches: readonly JsonSchema[],
+    value: unknown,
+    references: ReadonlySet<unknown>,
+    path: string
+  ): string | undefined => {
+    const problems: string[] = [];
+    for (const branch of branches) {
+      const problem = validateProjection(branch, value, references, path);
+      if (problem === undefined) {
+        return undefined;
+      }
+      problems.push(problem);
+    }
+    return problems.join(", ");
+  };
+
+  const operationInputProblem = (
+    operation: CatalogOperation | undefined,
+    input: unknown,
+    projected = false
+  ): string | undefined => {
+    if (operation?.input === undefined) {
+      return undefined;
+    }
+    let problem: string | undefined;
+    if (!projected) {
+      problem = validateValue(operation.input, input);
+    } else if (isCanonicalSyscall(operation)) {
+      const references = new Set<unknown>();
+      const value = unwrapLiterals(input, references);
+      if (references.size === 0) {
+        problem = validateValue(operation.input, value);
+      } else {
+        validatorFor(operation.input);
+        problem = validateProjection(operation.input, value, references);
+      }
+    } else {
+      problem = validateValue(
+        projectedSchema(operation.input, input),
+        unwrapLiterals(input)
+      );
+    }
+    return problem === undefined
+      ? undefined
+      : `${operation.operationId} arguments: ${problem}`;
   };
 
   return {
@@ -174,9 +341,12 @@ export const projectedSchema = (
   return { ...schema, properties };
 };
 
-export const unwrapLiterals = (value: unknown): unknown => {
+export const unwrapLiterals = (
+  value: unknown,
+  references?: Set<unknown>
+): unknown => {
   if (Array.isArray(value)) {
-    return value.map(unwrapLiterals);
+    return value.map((child) => unwrapLiterals(child, references));
   }
   if (!isRecord(value)) {
     return value;
@@ -184,7 +354,14 @@ export const unwrapLiterals = (value: unknown): unknown => {
   if (Object.hasOwn(value, "$literal")) {
     return value.$literal;
   }
+  if (typeof value.$ref === "string") {
+    references?.add(value);
+    return value;
+  }
   return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [key, unwrapLiterals(child)])
+    Object.entries(value).map(([key, child]) => [
+      key,
+      unwrapLiterals(child, references),
+    ])
   );
 };

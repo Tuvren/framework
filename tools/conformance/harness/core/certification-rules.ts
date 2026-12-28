@@ -21,6 +21,7 @@ import type {
 } from "./control-input.js";
 import {
   compileTimeControlStepInput,
+  syscallProjectionProblem,
   usesOperationInput,
 } from "./control-input.js";
 import { checkBarrierSchedule } from "./plan-barrier-rules.js";
@@ -1328,6 +1329,29 @@ const checkStepProcessExit = (
   );
 };
 
+const checkOperationInput = (
+  context: RuleContext,
+  operation: CatalogOperation | undefined,
+  step?: ConformancePlanStep
+): void => {
+  const problem =
+    syscallProjectionProblem(operation, step) ??
+    (step?.arguments !== undefined && usesOperationInput(step, operation)
+      ? context.controlInput.operationInputProblem(
+          operation,
+          step.arguments,
+          true
+        )
+      : undefined);
+  if (problem !== undefined) {
+    report(
+      context,
+      "control-input",
+      `plan ${context.planId} ${subject(context)} ${problem}`
+    );
+  }
+};
+
 const checkStep = (
   context: RuleContext,
   check: ConformancePlanCheck,
@@ -1373,20 +1397,7 @@ const checkStep = (
     }
   }
 
-  if (step.arguments !== undefined && usesOperationInput(step, operation)) {
-    const problem = context.controlInput.operationInputProblem(
-      operation,
-      step.arguments,
-      true
-    );
-    if (problem !== undefined) {
-      report(
-        context,
-        "control-input",
-        `plan ${context.planId} ${subject(context)} ${problem}`
-      );
-    }
-  }
+  checkOperationInput(context, operation, step);
 
   for (const capture of step.capture ?? []) {
     checkObservationPath(
@@ -1473,6 +1484,9 @@ const checkCheck = (
     );
   }
 
+  if (steps.length === 0) {
+    checkOperationInput(context, catalog?.operations.get(check.operation));
+  }
   for (const step of steps) {
     checkStep({ ...context, stepId: step.stepId }, check, step);
   }

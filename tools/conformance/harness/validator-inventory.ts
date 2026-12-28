@@ -36,6 +36,7 @@ import {
 import {
   compileTimeControlStepInput,
   projectedSchema,
+  projectionNode,
   unwrapLiterals,
 } from "./core/control-input.js";
 import { canonicalSchemaKey } from "./core/schema-key.js";
@@ -881,6 +882,14 @@ export async function collectValidatorInventory(
       operation,
     ])
   );
+  const syscallSamples = new Map<string, unknown[]>();
+  const sampleSyscall = (id: string, input: unknown): void => {
+    const samples = syscallSamples.get(id) ?? [];
+    if (samples.length < 12) {
+      samples.push(unwrapLiterals(input));
+      syscallSamples.set(id, samples);
+    }
+  };
   const projected = new Map<
     string,
     { cases: ValidatorCase[]; operation: string; schema: unknown }
@@ -898,6 +907,10 @@ export async function collectValidatorInventory(
         if (operation?.input === undefined) {
           return;
         }
+        if (operation.kind === "syscall" && operation.deprecated !== true) {
+          sampleSyscall(operationId, input);
+          return;
+        }
         const schema = projectedSchema(operation.input as never, input);
         const key = canonicalSchemaKey(schema);
         const record = projected.get(key) ?? {
@@ -913,7 +926,7 @@ export async function collectValidatorInventory(
         }
         projected.set(key, record);
       };
-      if (check.input !== undefined) {
+      if (check.input !== undefined && !Array.isArray(check.steps)) {
         work(check.operation, check.input);
       }
       for (const step of Array.isArray(check.steps) ? check.steps : []) {
@@ -927,9 +940,8 @@ export async function collectValidatorInventory(
         // synthetic runner instance handle — overwriting any plan-authored
         // `instance` entry. Projecting raw control-step arguments instead
         // would compile validators for schemas the compiler never uses while
-        // missing the transformed schemas it does use. Non-control step and
-        // check inputs are additionally projected as a superset corpus so the
-        // inventory can never lag behind compile-time validation coverage.
+        // missing the transformed schemas it does use. Canonical syscall
+        // projections instead come from the catalog, not observed plans.
         const stepOperation =
           typeof step.operation === "string"
             ? operationsById.get(String(step.operation))
@@ -959,20 +971,62 @@ export async function collectValidatorInventory(
     );
   }
 
-  const fixtureCatalogPath =
-    "tools/conformance/plan-compiler/__fixtures__/certification/operations.json";
-  const fixtureCatalog = await readJson(root, fixtureCatalogPath);
-  if (!(isRecord(fixtureCatalog) && Array.isArray(fixtureCatalog.operations))) {
-    throw new Error(`invalid compiler fixture catalog ${fixtureCatalogPath}`);
-  }
-  for (const operation of fixtureCatalog.operations.filter(isRecord)) {
-    if (operation.kind === "syscall") {
-      builder.add(
-        "catalog-input",
-        `${fixtureCatalogPath}:${String(operation.operationId)}`,
+  const visited = new Set<unknown>();
+  const addProjection = (schema: unknown, samples: unknown[]): void => {
+    if (
+      visited.has(schema) ||
+      !(isRecord(schema) || typeof schema === "boolean")
+    ) {
+      return;
+    }
+    visited.add(schema);
+    const node = projectionNode(schema, encoding);
+    if (node.alternatives !== undefined) {
+      for (const branch of node.alternatives) {
+        addProjection(branch, samples);
+      }
+      return;
+    }
+    builder.add(
+      "projected-input",
+      `node:${visited.size}`,
+      node.shape,
+      [
+        ...samples.map((value, index) => ({
+          label: `node:${visited.size}:${index}`,
+          value,
+        })),
+        ...probeCases(),
+      ],
+      { compile: "encoding" }
+    );
+    for (const [key, field] of node.properties ?? []) {
+      addProjection(
+        field,
+        samples
+          .filter(isRecord)
+          .filter((sample) => Object.hasOwn(sample, key))
+          .map((sample) => sample[key])
+      );
+    }
+    const arrays = samples.filter(Array.isArray);
+    for (const [index, field] of (node.prefix ?? []).entries()) {
+      addProjection(
+        field,
+        arrays
+          .filter((sample) => sample.length > index)
+          .map((sample) => sample[index])
+      );
+    }
+    if (node.items !== undefined) {
+      addProjection(node.items, arrays.flat().slice(0, 12));
+    }
+  };
+  for (const { operation } of catalogOperations) {
+    if (operation.kind === "syscall" && operation.deprecated !== true) {
+      addProjection(
         operation.input,
-        probeCases(),
-        { compile: "encoding" }
+        syscallSamples.get(String(operation.operationId)) ?? []
       );
     }
   }

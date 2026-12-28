@@ -94,7 +94,6 @@ test("generator discovers schemas from the check's selected fixture path", async
       "spec",
       "tools/schemas",
       "tools/conformance/adapter-protocol",
-      "tools/conformance/plan-compiler/__fixtures__/certification/operations.json",
       "reports/compatibility/evidence",
     ]) {
       cpSync(relative, path.join(directory, relative), { recursive: true });
