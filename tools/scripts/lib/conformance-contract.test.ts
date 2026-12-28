@@ -889,12 +889,35 @@ for (const field of ["scenario", "telemetry"]) {
   );
 }
 
+const decode = "kernel.codec.decode.non-minimal-uint-head";
+const envelope = `${decode}.2.errorEnvelope`;
+const state = `${decode}.3.stateField`;
+for (const [skipped, first, second] of [
+  [envelope, "not_applied", "applied"],
+  [state, "applied", "not_applied"],
+] as const) {
+  rejectCopy(
+    harnessFile,
+    decode,
+    `${envelope}=${first}, ${state}=${second}`,
+    (check) => {
+      const branch = check.assertionResults.find(
+        ({ assertionId }) => assertionId === skipped
+      );
+      if (branch?.when !== "applied") {
+        throw new Error(`expected ${skipped} to be applied`);
+      }
+      branch.when = "not_applied";
+    }
+  );
+}
+
 const afterCommit = "kernel.syscall.controls.after_commit_before_ack";
 for (const when of ["applied", "not_applied"] as const) {
   rejectCopy(
     harnessFile,
     afterCommit,
-    `cannot both be ${when}: ${afterCommit}.consumed.1.resultField, ${afterCommit}.consumed.2.resultField`,
+    `${afterCommit}.consumed.1.resultField=${when}, ${afterCommit}.consumed.2.resultField=${when}`,
     (check) => {
       const branches = check.assertionResults.filter(({ assertionId }) =>
         assertionId.startsWith(`${afterCommit}.consumed.`)
@@ -912,10 +935,10 @@ rejectCopy(harnessFile, faultCheck, "requires a when marker", (_, first) => {
   Reflect.deleteProperty(first, "when");
 });
 
-test("unsupported faults retain prior step verdicts; setup and earlier assertion failures remain red", async () => {
+const unsupportedFaultCase = async () => {
   const topology = await readLiveConformanceTopology(kernelAdapter);
   const selected = topology.checks.get(faultCheck);
-  if (!selected) {
+  if (!selected || selected === "profile" || !("compiledCheck" in selected)) {
     throw new Error(`missing ${faultCheck}`);
   }
   const check = (result: ConformanceCheckResult) => {
@@ -954,34 +977,77 @@ test("unsupported faults retain prior step verdicts; setup and earlier assertion
       when: "applied",
     },
   ];
+  const assertions = selected.compiledCheck.check.steps?.find(
+    ({ stepId }) => stepId === "consumed"
+  )?.assertions;
+  if (!assertions) {
+    throw new Error("missing consumed assertions");
+  }
+  const verdict = (branches: ConformanceAssertionResult[]) =>
+    check(createCheckResult(faultCheck, [...branches, support], details));
+  return { assertions, check, prefix, verdict };
+};
+
+test("stored verdict helper checks three boolean branches in the executed prefix (changing the plan invalidates the CLI certificate digest)", async () => {
+  const { assertions, prefix, verdict } = await unsupportedFaultCase();
+  const first = assertions[0];
+  if (!first?.when) {
+    throw new Error("missing consumed branch");
+  }
+  assertions.push({ ...first, when: { ...first.when, equals: "other" } });
+  const third = `${faultCheck}.consumed.3.resultField`;
+  const branches: ConformanceAssertionResult[] = [
+    ...prefix,
+    { assertionId: third, status: "pass", when: "not_applied" },
+  ];
+  expect(verdict(branches)).toEqual([]);
+  for (const branch of branches) {
+    branch.when = branch.assertionId === third ? "applied" : "not_applied";
+  }
+  expect(verdict(branches)).toEqual([
+    `copy ${faultCheck} inconsistent when markers on $.capture.sharedLeaseClock: ${faultCheck}.consumed.1.resultField=not_applied, ${faultCheck}.consumed.2.resultField=not_applied, ${third}=applied`,
+  ]);
+});
+
+test("stored verdicts allow a value outside the listed literals on a non-boolean path", async () => {
+  const { assertions, prefix, verdict } = await unsupportedFaultCase();
+  for (const assertion of assertions) {
+    assertion.when = {
+      path: "$.result.stagedResult.timestamp",
+      equals: assertion.equals,
+    };
+  }
+  expect(verdict(prefix)).toEqual([]);
   expect(
-    check(createCheckResult(faultCheck, [...prefix, support], details))
+    verdict(prefix.map((entry) => ({ ...entry, when: "not_applied" })))
   ).toEqual([]);
+  expect(
+    verdict(prefix.map((entry) => ({ ...entry, when: "applied" })))
+  ).toEqual([
+    `copy ${faultCheck} inconsistent when markers on $.result.stagedResult.timestamp: ${faultCheck}.consumed.1.resultField=applied, ${faultCheck}.consumed.2.resultField=applied`,
+  ]);
+});
+
+test("unsupported faults retain prior step verdicts; setup and earlier assertion failures remain red", async () => {
+  const { check, prefix, verdict } = await unsupportedFaultCase();
+  expect(verdict(prefix)).toEqual([]);
   const skipped = prefix.map((entry) => ({
     ...entry,
     when: "not_applied" as const,
   }));
-  expect(
-    check(createCheckResult(faultCheck, [...skipped, support], details))
-  ).toEqual([
-    `copy ${faultCheck} when branches on $.capture.sharedLeaseClock cannot both be not_applied: ${faultCheck}.consumed.1.resultField, ${faultCheck}.consumed.2.resultField`,
+  expect(verdict(skipped)).toEqual([
+    `copy ${faultCheck} inconsistent when markers on $.capture.sharedLeaseClock: ${faultCheck}.consumed.1.resultField=not_applied, ${faultCheck}.consumed.2.resultField=not_applied`,
   ]);
-  expect(check(createCheckResult(faultCheck, [support], details))).toEqual([
+  expect(verdict([])).toEqual([
     `copy ${faultCheck} does not match a catalogued unsupported fault point`,
   ]);
   const failed = createAssertionResult(
     `${faultCheck}.consumed.2.resultField`,
     false
   );
-  expect(
-    check(
-      createCheckResult(
-        faultCheck,
-        [...prefix.slice(0, 1), failed, support],
-        details
-      )
-    )
-  ).toEqual([`copy ${faultCheck} failed: ${failed.assertionId}`]);
+  expect(verdict([...prefix.slice(0, 1), failed])).toEqual([
+    `copy ${faultCheck} failed: ${failed.assertionId}`,
+  ]);
   const setup = createAssertionResult(`${faultCheck}.setup`, false);
   expect(check(createCheckResult(faultCheck, [setup]))).toEqual([
     `copy ${faultCheck} failed: ${setup.assertionId}`,

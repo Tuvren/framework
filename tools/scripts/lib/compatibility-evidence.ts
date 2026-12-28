@@ -85,37 +85,57 @@ const isBooleanObservation = (
   return readPath(schema, "$.type") === "boolean";
 };
 
-interface Branch extends ConformancePlanWhen {
+interface Branch {
+  applied: boolean;
   id: string;
+  when: ConformancePlanWhen;
 }
+
+const otherValue = Symbol("value unequal to every literal");
+
+const hasPossibleValue = (
+  branches: Branch[],
+  booleanPath: boolean
+): boolean => {
+  const distinct: Branch[] = [];
+  for (const branch of branches) {
+    const same = distinct.find(({ when }) => valuesAreEqual(when, branch.when));
+    if (!same) {
+      distinct.push(branch);
+    } else if (same.applied !== branch.applied) {
+      return false;
+    }
+  }
+  const equalities = distinct.filter(({ when }) =>
+    Object.hasOwn(when, "equals")
+  );
+  const candidates = booleanPath
+    ? [true, false]
+    : [...equalities.map(({ when }) => when.equals), otherValue];
+  return candidates.some((value) =>
+    equalities.every(
+      ({ when, applied }) => valuesAreEqual(value, when.equals) === applied
+    )
+  );
+};
 
 const compareBranches = (
   branches: Branch[],
-  applied: ReadonlySet<string>,
   booleanCaptures: ReadonlySet<string>,
   observation: CatalogOperation["observation"] | undefined
 ): string | undefined => {
-  for (const [path, group] of Map.groupBy(branches, (branch) => branch.path)) {
-    const active = group.filter(({ id }) => applied.has(id));
-    const first = active[0];
-    if (first) {
-      const other = active.find(
-        ({ equals }) => !valuesAreEqual(first.equals, equals)
-      );
-      if (other) {
-        return `when branches on ${path} cannot both be applied: ${first.id}, ${other.id}`;
-      }
+  for (const [path, group] of Map.groupBy(branches, ({ when }) => when.path)) {
+    if (group.length < 2) {
       continue;
     }
-    const yes = group.find(({ equals }) => equals === true);
-    const no = group.find(({ equals }) => equals === false);
-    if (
-      yes &&
-      no &&
-      (booleanCaptures.has(path) ||
-        isBooleanObservation(observation, path.slice(2)))
-    ) {
-      return `when branches on ${path} cannot both be not_applied: ${yes.id}, ${no.id}`;
+    const booleanPath =
+      booleanCaptures.has(path) ||
+      isBooleanObservation(observation, path.slice(2));
+    if (!hasPossibleValue(group, booleanPath)) {
+      const markers = group.map(
+        ({ id, applied }) => `${id}=${applied ? "applied" : "not_applied"}`
+      );
+      return `inconsistent when markers on ${path}: ${markers.join(", ")}`;
     }
   }
   return undefined;
@@ -151,17 +171,15 @@ const compareWhenMarkers = (
       }
     }
     const branches = (section.assertions ?? []).flatMap(
-      ({ kind, when }, index) =>
-        when === undefined
-          ? []
-          : [{ ...when, id: assertionId(check.checkId, index, kind, stepId) }]
+      ({ kind, when }, index) => {
+        if (when === undefined) {
+          return [];
+        }
+        const id = assertionId(check.checkId, index, kind, stepId);
+        return [{ id, when, applied: applied.has(id) }];
+      }
     );
-    const issue = compareBranches(
-      branches,
-      applied,
-      booleanCaptures,
-      observation
-    );
+    const issue = compareBranches(branches, booleanCaptures, observation);
     if (issue) {
       return issue;
     }
