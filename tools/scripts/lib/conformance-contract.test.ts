@@ -36,6 +36,10 @@ import Ajv2020 from "ajv/dist/2020.js";
 
 import telemetryRegistry from "../../../spec/telemetry/artifacts/otel-attributes.json" with { type: "json" };
 import {
+  CERTIFICATION_MANIFEST_PATH,
+  readCertificationManifest,
+} from "../../conformance/certification/certification-manifest.ts";
+import {
   diagnosticAssertionIds,
   profileApplicabilityAssertionId,
 } from "../../conformance/harness/core/assertion-id.ts";
@@ -44,6 +48,7 @@ import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
 import { failureProbeAdapterScript } from "../../conformance/harness/test/run-adapters-fixture.ts";
 import {
   classifyConformanceReportStatus,
+  type CompatibilityMatrix,
   CONFORMANCE_RUNNERS,
   readLiveConformanceTopology,
 } from "../compatibility-report.ts";
@@ -191,6 +196,8 @@ interface StoredCheckCopy {
 }
 
 const cli = "tools/scripts/compatibility-report.ts";
+const supportModule = "tools/scripts/lib/kernel-support.ts";
+const certification = "tools/conformance/certification";
 const reports = "reports/compatibility";
 const matrixFile = "compatibility-matrix.json";
 const retainedLog = /; log: (.+)/u;
@@ -199,36 +206,87 @@ const harnessTarget = "certification-harness.framework-rust-certification.json";
 const interopManifest =
   "spec/conformance/interop/rust-kernel/scenarios/suite-manifest.json";
 
-const restoreAdapters = async (directory: string) => {
-  for (const { adapterManifestPath } of CONFORMANCE_RUNNERS) {
-    await copyFile(
-      path.join(root, adapterManifestPath),
-      path.join(directory, adapterManifestPath)
-    );
+const restoreFleet = async (directory: string) => {
+  for (const name of [
+    CERTIFICATION_MANIFEST_PATH,
+    ...CONFORMANCE_RUNNERS.map((runner) => runner.adapterManifestPath),
+  ]) {
+    await copyFile(path.join(root, name), path.join(directory, name));
   }
 };
 
-const prepareRefresh = async (directory: string) => {
+const writeSupportReadme = async (directory: string) => {
+  const matrix: CompatibilityMatrix = JSON.parse(
+    await readFile(path.join(directory, reports, matrixFile), "utf8")
+  );
+  // Expose the private renderer in a sibling copy, leaving the CLI's module intact.
+  const generator = path.join(directory, "tools/scripts/lib/render-support.ts");
+  const source = await readFile(path.join(directory, supportModule), "utf8");
+  await writeFile(generator, `${source}\nexport { renderKernelSupport };\n`);
+  const renderer: {
+    renderKernelSupport: (
+      matrix: CompatibilityMatrix,
+      runners: typeof CONFORMANCE_RUNNERS
+    ) => Promise<{ expected: string }>;
+  } = await import(generator);
+  const { expected } = await renderer.renderKernelSupport(
+    matrix,
+    CONFORMANCE_RUNNERS
+  );
+  const readme = path.join(directory, "README.md");
+  expect(await readFile(readme)).toEqual(
+    await readFile(path.join(root, "README.md"))
+  );
+  await writeFile(
+    readme,
+    `[Kernel support](#kernel-support)\n\n### Kernel support\n\n${expected}\n`
+  );
+};
+
+const prepareReportCli = async (directory: string) => {
   const at = (name: string) => path.join(directory, name);
-  const certification = "tools/conformance/certification";
-  for (const name of ["tools/scripts/lib", certification, reports]) {
+  const harness = "tools/conformance/harness";
+  for (const name of ["tools/scripts/lib", certification, harness]) {
     await mkdir(at(name), { recursive: true });
   }
-  await copyFile(path.join(root, cli), at(cli));
+  // These modules resolve the README, inventory and adapters relative to their own files.
+  for (const name of [
+    "README.md",
+    cli,
+    supportModule,
+    `${certification}/certification-manifest.ts`,
+    `${harness}/node-authority-source.ts`,
+    `${harness}/run-plans.ts`,
+  ]) {
+    await copyFile(path.join(root, name), at(name));
+  }
   for (const name of [
     "tools/scripts/lib/compatibility-evidence.ts",
     "tools/scripts/lib/conformance-contract.ts",
     "tools/scripts/lib/conformance-suite-manifest.ts",
     "tools/scripts/lib/verification-logs.ts",
-    "tools/conformance/harness",
-    `${certification}/certification-manifest.ts`,
-    `${certification}/certified-projects.json`,
+    "tools/schemas",
+    "tools/conformance/adapter-protocol",
+    "tools/conformance/plan-compiler",
+    `${harness}/core`,
+    `${harness}/generated`,
+    `${harness}/precompiled-control-input.ts`,
+    `${harness}/precompiled-plan.ts`,
+    `${harness}/precompiled-validators.ts`,
     `${certification}/profile.ts`,
-    `${reports}/compatibility-matrix.schema.json`,
+    `${certification}/schema-validation.ts`,
     "spec",
   ]) {
     await symlink(path.join(root, name), at(name));
   }
+};
+
+const prepareRefresh = async (directory: string) => {
+  const at = (name: string) => path.join(directory, name);
+  await prepareReportCli(directory);
+  await mkdir(at(reports), { recursive: true });
+  const schema = `${reports}/compatibility-matrix.schema.json`;
+  await symlink(path.join(root, schema), at(schema));
   for (const { adapterManifestPath } of CONFORMANCE_RUNNERS) {
     await mkdir(path.dirname(at(adapterManifestPath)), { recursive: true });
   }
@@ -481,6 +539,7 @@ for (const fault of ["interrupt", "rollback"]) {
     await scratch(async (directory) => {
       const base = await preparePublication(directory);
       const before = await generationBytes(base);
+      const original = await inventory(base);
       const result = await publication(directory, fault);
       expect(result.code, result.stderr).toBe(fault === "interrupt" ? 86 : 1);
       expect(await readdir(base)).not.toContain(matrixFile);
@@ -512,12 +571,12 @@ for (const fault of ["interrupt", "rollback"]) {
           "--recover"
         );
         expect(recovered.code, recovered.stderr).toBe(0);
-        await restoreAdapters(directory);
+        await restoreFleet(directory);
         const check = await publication(directory, "check", "--check");
         expect(check.code, check.stderr).toBe(0);
         expect(check.stdout).toContain("compatibility evidence check passed");
       }
-      expect(await generationBytes(base)).toEqual(before);
+      expect(await inventory(base)).toEqual(original);
       expect(await readdir(base)).not.toContain("evidence.bak-pending");
     });
   });
@@ -578,7 +637,7 @@ const interrupted = async (
   const result = await publication(directory, committed ? "committed" : fault);
   expect(result.code, result.stderr).toBe(committed ? 87 : 86);
   if (!committed) {
-    await restoreAdapters(directory);
+    await restoreFleet(directory);
   }
   if (cut === "partial cleanup") {
     await rm(path.join(base, pending, "previous-matrix"));
@@ -678,7 +737,7 @@ test("publication boundary: recovery removes an abandoned stage but not a live s
     const stages = async () =>
       (await readdir(base)).filter((name) => name.startsWith("evidence.tmp-"));
     expect(await stages()).toHaveLength(1);
-    await restoreAdapters(directory);
+    await restoreFleet(directory);
     const before = await inventory(directory);
     const check = await publication(directory, "check", "--check");
     expect(check.code, check.stderr).toBe(0);
@@ -694,6 +753,7 @@ const validPublication = async (directory: string) => {
   const base = await preparePublication(directory);
   const result = await publication(directory, "sample");
   expect(result.code, result.stderr).toBe(0);
+  await writeSupportReadme(directory);
   await rm(path.join(directory, ".cache"), { recursive: true, force: true });
   return base;
 };
@@ -761,6 +821,32 @@ test("publication boundary: five simultaneous readers need no lock", async () =>
       expect(result.stdout).toContain("compatibility evidence check passed");
     }
     expect(await inventory(directory)).toEqual(before);
+  });
+});
+
+test("publication boundary: --check rejects a changed kernel support cell without writes", async () => {
+  await scratch(async (directory) => {
+    const base = await validPublication(directory);
+    const before = await inventory(base);
+    const clean = await publication(directory, "check", "--check");
+    expect(clean.code, clean.stderr).toBe(0);
+    expect(await inventory(base)).toEqual(before);
+
+    const readme = path.join(directory, "README.md");
+    const original = await readFile(readme, "utf8");
+    const changed = original.replace(
+      "| 1 passed, 0 N/A |",
+      "| 2 passed, 0 N/A |"
+    );
+    expect(changed).not.toBe(original);
+    await writeFile(readme, changed);
+    const stale = await publication(directory, "check", "--check");
+    expect(stale.code, stale.stderr).toBe(1);
+    expect(stale.stderr).toContain(
+      "README.md kernel support is stale: generated table differs at line"
+    );
+    expect(await inventory(base)).toEqual(before);
+    expect(await readFile(readme, "utf8")).toBe(changed);
   });
 });
 
@@ -876,6 +962,18 @@ const selectSampleCheck = async (directory: string) => {
   const identity = { planId: "sample", planVersion: "0.1.0" };
   const sample = runnerEvidence();
   const { boundary, capabilities, suiteId, suiteVersion } = sample;
+  const fleet = await readCertificationManifest(CERTIFICATION_MANIFEST_PATH);
+  await writeFile(
+    path.join(directory, CERTIFICATION_MANIFEST_PATH),
+    JSON.stringify({
+      projects: fleet.projects,
+      inventory: fleet.inventory.map((entry) => ({
+        ...entry,
+        state: sample.status,
+      })),
+      certified: [],
+    })
+  );
   await writeFile(
     path.join(directory, "harness.json"),
     JSON.stringify({
@@ -971,6 +1069,7 @@ for (const mode of ["clean", "red", "committed"]) {
         JSON.parse(artifacts.get(`evidence/${interopFile}`) ?? "")
       ).toMatchObject({ status, summary: matrix.interop[0].checkSummary });
       if (mode === "clean") {
+        await writeSupportReadme(directory);
         const check = await publication(directory, "check", "--check");
         expect(check.code, check.stderr).toBe(0);
         expect(artifacts.get(matrixFile)).toContain(
@@ -997,7 +1096,7 @@ for (const mode of ["clean", "red", "committed"]) {
 
 const prepareCorpus = async (directory: string) => {
   const base = await preparePublication(directory);
-  await restoreAdapters(directory);
+  await restoreFleet(directory);
   const before = await generationBytes(base);
   for (const {
     adapterManifestPath,
@@ -1571,6 +1670,7 @@ for (const [name, scenario] of Object.entries(captureCases)) {
         expect(result.stderr).toContain(
           `${checkId}: omitted ${scenario.omissions} diagnostic`
         );
+        await writeSupportReadme(directory);
         const gate = await publication(directory, "check", "--check");
         expect(gate.code, gate.stderr).toBe(0);
       }
@@ -2016,19 +2116,18 @@ const checkCopy = async (
   source = path.join(root, reports)
 ) => {
   await scratch(async (directory) => {
-    await mkdir(path.join(directory, "tools/scripts"), { recursive: true });
-    await copyFile(path.join(root, cli), path.join(directory, cli));
+    await prepareReportCli(directory);
     for (const name of [
-      "tools/scripts/lib",
-      "tools/conformance",
-      "spec",
+      "tools/scripts/lib/command-runner.ts",
+      `${certification}/compatibility-certificates.ts`,
+      CERTIFICATION_MANIFEST_PATH,
       "typescript",
       "rust",
       "go",
       "python",
       "dart",
     ]) {
-      await symlink(path.join(root, name), path.join(directory, name), "dir");
+      await symlink(path.join(root, name), path.join(directory, name));
     }
     await cp(source, path.join(directory, reports), {
       dereference: true,
