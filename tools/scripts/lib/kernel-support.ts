@@ -22,6 +22,7 @@ import {
   CERTIFICATION_MANIFEST_PATH,
   readCertificationManifest,
 } from "../../conformance/certification/certification-manifest.js";
+import { readProfileAuthority } from "../../conformance/certification/profile.js";
 import type { AdapterManifest } from "../../conformance/harness/adapter-client.js";
 import {
   readAdapterManifest,
@@ -77,7 +78,19 @@ export const readKernelAuthority = async () => {
     };
     inventory.push({ entry, adapter, legacyOnly });
   }
-  return { inventory, certified: fleet.certified };
+  const profileIds = new Set(fleet.certified.map(({ profile }) => profile));
+  const packets = new Set(
+    inventory.flatMap(({ adapter }) => adapter.authorityPackets)
+  );
+  for (const packet of packets) {
+    const authority = await readProfileAuthority([packet]);
+    for (const profiles of authority.values()) {
+      for (const { profileId } of profiles) {
+        profileIds.add(profileId);
+      }
+    }
+  }
+  return { inventory, profileIds };
 };
 
 type KernelResult =
@@ -162,7 +175,7 @@ export const checkKernelInventory = async (
   }
   return {
     lanes,
-    certified: fleet.certified,
+    profileIds: fleet.profileIds,
     certificates: matrix.certificates,
   };
 };
@@ -171,7 +184,7 @@ export type KernelInventory = Awaited<ReturnType<typeof checkKernelInventory>>;
 
 export const renderKernelSupport = ({
   lanes,
-  certified,
+  profileIds,
   certificates,
 }: KernelInventory) => {
   const rows: string[] = [];
@@ -190,14 +203,15 @@ export const renderKernelSupport = ({
       `| [${implementationId}](${path}) | ${packets.join(" + ")} | ${raw} | ${profiles.join(", ") || "None"} |`
     );
   }
-  const profileIds = new Set(
-    [...certified, ...certificates].map((row) => row.profile)
-  );
+  const names = new Set([
+    ...profileIds,
+    ...certificates.map((row) => row.profile),
+  ]);
   return {
     expected: [begin, "", header, "|---|---|---|---|", ...rows, "", end].join(
       "\n"
     ),
-    profileIds: [...profileIds].sort((a, b) => b.length - a.length),
+    profileIds: [...names].sort((a, b) => b.length - a.length),
   };
 };
 

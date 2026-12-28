@@ -44,7 +44,7 @@ Use native tools as ecosystem truth and Nx as a wrapper.
 - Iterate with the lane ladder, narrowest first: `bun run check` (fast inner loop) → `bun run verify:kernel` (kernel boundary) → `bun run verify` (full release gate).
 - Run `bun run lint`, `format`, `typecheck`, `codegen`, `interop-smoke`, and `verify` for repo checks.
 - Run `bun run conformance` for active conformance lanes.
-- Run `bun run compatibility:evidence` only to refresh checked-in compatibility evidence, including intentional red lanes. If the refreshed matrix no longer matches the kernel support block in `README.md`, `bun run compatibility:check` fails and prints the regenerated block; replace the marked block with it.
+- Run `bun run compatibility:evidence` only to refresh checked-in compatibility evidence, including intentional red lanes. `bun run compatibility:check` reports recorded failures and inventory mismatches first; once the generation otherwise passes, a stale kernel support block in `README.md` makes the check fail and print the replacement for the marked block.
 - `verify` runs in phases with intra-phase parallelism and a per-phase worktree-purity guard; set `VERIFY_SERIAL=1` to force fully-serial execution when bisecting a drift failure.
 - Run `bun run verify:kernel` for the cached fast kernel lane before broader verification when working on kernel-owned behavior.
 - Run `bun run verify:kernel:fresh` when you need the same kernel lane forced through uncached Nx targets.
