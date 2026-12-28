@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmod,
   copyFile,
@@ -55,7 +55,10 @@ import {
 import { PINNED_CERTIFICATION_EVIDENCE } from "../conformance/certification-schema-examples.ts";
 import { runInteropMatrices } from "../repl-host-interop-smoke.ts";
 import { runCommand, type RunCommandResult } from "./command-runner.ts";
-import { checkStoredVerdicts } from "./compatibility-evidence.ts";
+import {
+  checkStoredVerdicts,
+  EvidenceViolations,
+} from "./compatibility-evidence.ts";
 import type {
   ConformanceAssertionResult,
   ConformanceCheckResult,
@@ -133,10 +136,13 @@ test("in-memory certification evidence schema validation matches the Node driver
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const kernelAdapter = "typescript/kernel/conformance-adapter/adapter.json";
-const scratch = async (run: (directory: string) => Promise<void>) => {
+const scratchDirectory = async () => {
   const cache = path.join(root, ".cache");
   await mkdir(cache, { recursive: true });
-  const directory = await mkdtemp(path.join(cache, "compatibility-check-"));
+  return mkdtemp(path.join(cache, "compatibility-check-"));
+};
+const scratch = async (run: (directory: string) => Promise<void>) => {
+  const directory = await scratchDirectory();
   try {
     await run(directory);
   } finally {
@@ -160,7 +166,7 @@ test("topology excludes handle checks for protocol 0.1 while retaining compatibl
     expect(current.applicableCheckIds).toContain(handle);
     const diagnostic = `profile.kernel.memory.required.${handle}`;
     expect(previous.checks.get(diagnostic)).toBe("profile");
-    const failures: string[] = [];
+    const failures = new EvidenceViolations();
     checkStoredVerdicts(
       "copy",
       {
@@ -175,7 +181,7 @@ test("topology excludes handle checks for protocol 0.1 while retaining compatibl
       "harness",
       failures
     );
-    expect(failures).toEqual([
+    expect(failures.messages).toEqual([
       `copy ${diagnostic} profile selection diagnostic ${diagnostic}.applicability must fail`,
     ]);
   });
@@ -201,6 +207,7 @@ const certification = "tools/conformance/certification";
 const reports = "reports/compatibility";
 const matrixFile = "compatibility-matrix.json";
 const retainedLog = /; log: (.+)/u;
+const retainedGeneration = /Compatibility runner logs retained at (.+)/u;
 const harnessLog = /conformance failure artifacts retained at (.+)/u;
 const harnessTarget = "certification-harness.framework-rust-certification.json";
 const interopManifest =
@@ -208,6 +215,7 @@ const interopManifest =
 
 const restoreFleet = async (directory: string) => {
   for (const name of [
+    "README.md",
     CERTIFICATION_MANIFEST_PATH,
     ...CONFORMANCE_RUNNERS.map((runner) => runner.adapterManifestPath),
   ]) {
@@ -215,10 +223,33 @@ const restoreFleet = async (directory: string) => {
   }
 };
 
-const writeSupportReadme = async (directory: string) => {
+const writeSupportReadme = async (
+  directory: string,
+  fixture: "sample" | "corpus",
+  unsupportedProject?: string
+) => {
   const matrix: CompatibilityMatrix = JSON.parse(
-    await readFile(path.join(directory, reports, matrixFile), "utf8")
+    await readFile(path.join(root, reports, matrixFile), "utf8")
   );
+  matrix.certificates = [];
+  const sample = runnerEvidence();
+  for (const implementation of matrix.implementations) {
+    for (const result of implementation.results) {
+      if (fixture === "sample") {
+        result.suiteId = sample.suiteId;
+        result.suiteVersion = sample.suiteVersion;
+        result.status = "pass";
+        result.checkIds = [sample.checkResults[0].checkId];
+        result.checkSummary = sample.summary;
+      } else if (
+        unsupportedProject &&
+        result.evidencePath.endsWith(`.${unsupportedProject}.json`)
+      ) {
+        result.checkSummary.passedChecks -= 1;
+        result.checkSummary.unsupportedChecks = 1;
+      }
+    }
+  }
   // Expose the private renderer in a sibling copy, leaving the CLI's module intact.
   const generator = path.join(directory, "tools/scripts/lib/render-support.ts");
   const source = await readFile(path.join(directory, supportModule), "utf8");
@@ -281,7 +312,10 @@ const prepareReportCli = async (directory: string) => {
   }
 };
 
-const prepareRefresh = async (directory: string) => {
+const prepareRefresh = async (
+  directory: string,
+  fixture: "sample" | "corpus" = "sample"
+) => {
   const at = (name: string) => path.join(directory, name);
   await prepareReportCli(directory);
   await mkdir(at(reports), { recursive: true });
@@ -290,7 +324,12 @@ const prepareRefresh = async (directory: string) => {
   for (const { adapterManifestPath } of CONFORMANCE_RUNNERS) {
     await mkdir(path.dirname(at(adapterManifestPath)), { recursive: true });
   }
-  await selectSampleCheck(directory);
+  if (fixture === "sample") {
+    await selectSampleCheck(directory);
+    await writeSupportReadme(directory, "sample");
+  } else {
+    await restoreFleet(directory);
+  }
   await writeFile(
     at(`${certification}/compatibility-certificates.ts`),
     `
@@ -391,6 +430,50 @@ const refresh = (
     }
   );
 
+const expectOnlyRecordedFailures = async (
+  directory: string,
+  artifacts: Map<string, string>
+) => {
+  const expected: string[] = [];
+  for (const [file, contents] of artifacts) {
+    if (!file.startsWith("evidence/")) {
+      continue;
+    }
+    const evidence = JSON.parse(contents);
+    if (evidence.status !== "fail") {
+      continue;
+    }
+    const label = `${reports}/${file}`;
+    expected.push(
+      `${evidence.implementationId ?? evidence.pairId} ${evidence.suiteId} records unexpected_fail`,
+      `${label} records unexpected_fail`
+    );
+    if (evidence.exitCode !== 0) {
+      expected.push(`${label} records nonzero exitCode ${evidence.exitCode}`);
+    }
+    for (const row of evidence.checkResults as ConformanceCheckResult[]) {
+      if (row.status === "fail") {
+        const ids = row.assertionResults
+          .filter(({ status }) => status === "fail")
+          .map(({ assertionId }) => assertionId);
+        expected.push(`${label} ${row.checkId} failed: ${ids.join(", ")}`);
+      }
+    }
+  }
+  const gate = await publication(directory, "check", "--check");
+  expect(gate.code, gate.stderr).toBe(expected.length ? 1 : 0);
+  if (expected.length === 0) {
+    expect(gate.stdout).toContain("compatibility evidence check passed");
+  } else {
+    expect(gate.stderr, gate.stderr).toContain(
+      `compatibility evidence check failed:\n- ${expected.join("\n- ")}`
+    );
+    expect(
+      gate.stderr.split("\n").filter((line) => line.startsWith("- "))
+    ).toHaveLength(expected.length);
+  }
+};
+
 const readArtifacts = async (directory: string) => {
   const base = path.join(directory, reports);
   const files = await readdir(base, { recursive: true, withFileTypes: true });
@@ -403,6 +486,7 @@ const readArtifacts = async (directory: string) => {
   }
   expect(artifacts.size).toBe(CONFORMANCE_RUNNERS.length + 2);
   expect(artifacts.has(matrixFile)).toBe(true);
+  await expectOnlyRecordedFailures(directory, artifacts);
   return artifacts;
 };
 
@@ -417,8 +501,11 @@ const publication = (
     env: { PUBLICATION: fault },
   });
 
-const preparePublication = async (directory: string) => {
-  await prepareRefresh(directory);
+const preparePublication = async (
+  directory: string,
+  fixture: "sample" | "corpus" = "sample"
+) => {
+  await prepareRefresh(directory, fixture);
   await copyFile(
     path.join(root, ".gitignore"),
     path.join(directory, ".gitignore")
@@ -753,7 +840,7 @@ const validPublication = async (directory: string) => {
   const base = await preparePublication(directory);
   const result = await publication(directory, "sample");
   expect(result.code, result.stderr).toBe(0);
-  await writeSupportReadme(directory);
+  expect(result.stderr).not.toContain("kernel support");
   await rm(path.join(directory, ".cache"), { recursive: true, force: true });
   return base;
 };
@@ -847,6 +934,47 @@ test("publication boundary: --check rejects a changed kernel support cell withou
     );
     expect(await inventory(base)).toEqual(before);
     expect(await readFile(readme, "utf8")).toBe(changed);
+  });
+});
+
+const supportBlock =
+  /<!-- BEGIN generated kernel support -->[\s\S]*?<!-- END generated kernel support -->/u;
+
+test("publication boundary: refresh publishes a changed kernel support projection before README repair", async () => {
+  await scratch(async (directory) => {
+    const base = await preparePublication(directory, "corpus");
+    const readme = path.join(directory, "README.md");
+    const original = await readFile(readme, "utf8");
+    const previous = await publication(directory, "check", "--check");
+    expect(previous.code, previous.stderr).toBe(0);
+
+    await selectSampleCheck(directory);
+    const published = await publication(directory, "sample", "");
+    expect(published.code, published.stderr).toBe(0);
+    expect(await readFile(readme, "utf8")).toBe(original);
+    expect(await readFile(path.join(base, matrixFile), "utf8")).toContain(
+      '"sample.check"'
+    );
+    expect(published.stderr).toContain(
+      "Compatibility generation published. The README.md kernel support block no longer matches it. Replace the marked block with the table below. --check will fail until then."
+    );
+    const replacement = published.stderr.match(supportBlock)?.[0] ?? "";
+    expect(replacement).toContain("| 1 passed, 0 N/A |");
+    expect(original).not.toContain(replacement);
+
+    const before = await inventory(directory);
+    const stale = await publication(directory, "check", "--check");
+    expect(stale.code, stale.stderr).toBe(1);
+    expect(stale.stderr).toContain(
+      "README.md kernel support is stale: generated table differs at line"
+    );
+    expect(stale.stderr).toContain(replacement);
+    expect(await inventory(directory)).toEqual(before);
+
+    await writeFile(readme, original.replace(supportBlock, replacement));
+    const repaired = await publication(directory, "check", "--check");
+    expect(repaired.code, repaired.stderr).toBe(0);
+    expect(repaired.stdout).toContain("compatibility evidence check passed");
   });
 });
 
@@ -1069,9 +1197,6 @@ for (const mode of ["clean", "red", "committed"]) {
         JSON.parse(artifacts.get(`evidence/${interopFile}`) ?? "")
       ).toMatchObject({ status, summary: matrix.interop[0].checkSummary });
       if (mode === "clean") {
-        await writeSupportReadme(directory);
-        const check = await publication(directory, "check", "--check");
-        expect(check.code, check.stderr).toBe(0);
         expect(artifacts.get(matrixFile)).toContain(
           '"checkIds": ["sample.check"]'
         );
@@ -1080,11 +1205,6 @@ for (const mode of ["clean", "red", "committed"]) {
         );
       }
       if (mode === "red") {
-        const check = await publication(directory, "check", "--check");
-        expect(check.code).toBe(1);
-        expect(check.stderr).toContain(
-          `${interopFile} records unexpected_fail`
-        );
         const gate = await publication(directory, mode, "");
         expect(gate.code).toBe(1);
         expect(gate.stderr).toContain("one or more conformance targets failed");
@@ -1095,8 +1215,7 @@ for (const mode of ["clean", "red", "committed"]) {
 }
 
 const prepareCorpus = async (directory: string) => {
-  const base = await preparePublication(directory);
-  await restoreFleet(directory);
+  const base = await preparePublication(directory, "corpus");
   const before = await generationBytes(base);
   for (const {
     adapterManifestPath,
@@ -1112,22 +1231,6 @@ const prepareCorpus = async (directory: string) => {
   }
   return { base, before };
 };
-
-test("capture boundary reprojects every tracked harness file byte for byte", async () => {
-  await scratch(async (directory) => {
-    const { base, before } = await prepareCorpus(directory);
-    const result = await publication(directory, "corpus", "");
-    expect(result.code, result.stderr).toBe(0);
-    const after = await generationBytes(base);
-    for (const { project } of CONFORMANCE_RUNNERS) {
-      const file = `evidence/certification-harness.${project}.json`;
-      expect(
-        after.get(file)?.equals(before.get(file) ?? new Uint8Array()),
-        file
-      ).toBe(true);
-    }
-  });
-});
 
 const malformedCapture = (target: string, marker: string) => {
   if (target === "harness") {
@@ -1426,8 +1529,10 @@ const nativeError = (check: StoredCheckCopy, step = "decode") => {
 interface CaptureCase {
   adapter?: string;
   checkId?: string;
-  change: (check: StoredCheckCopy) => void;
+  change?: (check: StoredCheckCopy) => void;
   reject?: boolean;
+  integrity?: string;
+  recordedFailure?: "normal" | "allowed";
   omissions?: number;
   projected?: (check: StoredCheckCopy) => void;
 }
@@ -1470,7 +1575,96 @@ const unsupportedCapture = (check: StoredCheckCopy) => {
   };
 };
 
+const missingWhen: CaptureCase = {
+  checkId: conditional,
+  integrity: `${conditional}.consumed.1.resultField requires a when marker`,
+  change(check) {
+    expect(check.assertionResults[0].when).toBe("not_applied");
+    check.assertionResults[0].when = undefined;
+  },
+};
+
+const unsupportedOverflow = (withIdentities: boolean): CaptureCase => ({
+  checkId: conditional,
+  change(check) {
+    const { adapterId, planId } = check.details;
+    unsupportedCapture(check);
+    check.details = {
+      ...(withIdentities ? { adapterId, planId } : {}),
+      "[omitted]": "literal",
+      note: oversized,
+      more: Array.from({ length: 251 }, () => 1),
+      unsupported: check.details.unsupported,
+    };
+  },
+  omissions: 2,
+  projected(check) {
+    check.details.note = "[omitted]";
+    check.details.unsupported = {
+      code: "kernel_fault_point_unsupported",
+      "[omitted]": true,
+    };
+  },
+});
+
 const captureCases: Record<string, CaptureCase> = {
+  "reprojects every tracked harness file byte for byte": {},
+  "missing when marker": missingWhen,
+  "recorded failure in normal refresh": {
+    checkId: conditional,
+    recordedFailure: "normal",
+  },
+  "recorded failure in permitted refresh": {
+    checkId: conditional,
+    recordedFailure: "allowed",
+  },
+  "recorded failure beside a malformed passing row": {
+    ...missingWhen,
+    recordedFailure: "allowed",
+  },
+  "missing decoder assertion": {
+    integrity: `missing assertion ${decoder}.requiredEvidence.result.trace.decode.outcome.kind`,
+    change(check) {
+      check.assertionResults.pop();
+    },
+  },
+  "passing setup assertion": {
+    integrity: `unexpected assertion ${decoder}.setup`,
+    change(check) {
+      check.assertionResults.push(
+        createAssertionResult(`${decoder}.setup`, true, "MARK-SETUP")
+      );
+    },
+  },
+  "missing unsupported prefix": {
+    checkId: conditional,
+    integrity: "does not match a catalogued unsupported fault point",
+    change(check) {
+      unsupportedCapture(check);
+      check.assertionResults.shift();
+    },
+  },
+  "root overflow preserves identities": {
+    change(check) {
+      const { adapterId, planId } = check.details;
+      check.details = {
+        adapterId,
+        planId,
+        ...Object.fromEntries(
+          Array.from({ length: 256 }, (_, i) => [`key-${i}`, i])
+        ),
+      };
+    },
+    omissions: 1,
+    projected(check) {
+      const { adapterId, planId } = check.details;
+      check.details = { adapterId, planId, "[omitted]": true };
+    },
+  },
+  "unsupported subtree overflow with literal placeholder":
+    unsupportedOverflow(false),
+  "unsupported subtree overflow with literal placeholder and identities":
+    unsupportedOverflow(true),
   "alternate cause": decoderChange({
     details: { cause: "Indefinite text is not supported" },
   }),
@@ -1612,43 +1806,124 @@ const captureCases: Record<string, CaptureCase> = {
   },
 };
 
+const refreshCorpus = async (directory: string, scenario: CaptureCase) => {
+  const { base, before: original } = await prepareCorpus(directory);
+  const before = await inventory(base);
+  const project = `kernel-${scenario.adapter ?? "typescript"}-certification`;
+  const runner = CONFORMANCE_RUNNERS.find((lane) => lane.project === project);
+  if (!runner) {
+    throw new Error(`missing ${project}`);
+  }
+  const report = path.join(directory, `${runner.adapterManifestPath}.report`);
+  const input = JSON.parse(await readFile(report, "utf8"));
+  const checkId = scenario.checkId ?? decoder;
+  const selected = (evidence: { checkResults: StoredCheckCopy[] }) => {
+    const check = evidence.checkResults.find(
+      (entry) => entry.checkId === checkId
+    );
+    if (!check) {
+      throw new Error(`missing ${checkId}`);
+    }
+    return check;
+  };
+  const check = selected(input);
+  scenario.change?.(check);
+  if (check.status === "unsupported") {
+    input.summary.passedChecks -= 1;
+    input.summary.unsupportedChecks = 1;
+  }
+  if (scenario.recordedFailure) {
+    const failure = input.checkResults.find(
+      (row: StoredCheckCopy) => row.checkId === decoder
+    );
+    failure.assertionResults[0].status = "fail";
+    failure.status = "fail";
+    failure.failure = {
+      classification: "implementation",
+      replay: "bun sample.ts",
+    };
+    input.summary.passedChecks -= 1;
+    input.summary.failedChecks = 1;
+    input.status = "fail";
+  }
+  await writeSupportReadme(
+    directory,
+    "corpus",
+    check.status === "unsupported" ? project : undefined
+  );
+  const stdout = JSON.stringify(input);
+  await writeFile(report, stdout);
+  const result = await publication(
+    directory,
+    "corpus",
+    scenario.recordedFailure === "allowed" ? "--allow-failing-evidence" : ""
+  );
+  return {
+    base,
+    before,
+    original,
+    check,
+    checkId,
+    project,
+    result,
+    selected,
+    stdout,
+  };
+};
+
 for (const [name, scenario] of Object.entries(captureCases)) {
-  test(`capture boundary corpus: ${name}`, async () => {
-    await scratch(async (directory) => {
-      const { base, before } = await prepareCorpus(directory);
-      const project = `kernel-${scenario.adapter ?? "typescript"}-certification`;
-      const runner = CONFORMANCE_RUNNERS.find(
-        (lane) => lane.project === project
+  describe(`capture boundary corpus: ${name}`, () => {
+    let directory: string;
+    let capture: Awaited<ReturnType<typeof refreshCorpus>>;
+    beforeAll(async () => {
+      directory = await scratchDirectory();
+      capture = await refreshCorpus(directory, scenario);
+    });
+    afterAll(async () => {
+      await rm(directory, { recursive: true, force: true });
+    });
+    test("publishes nothing or passes the generation check except for recorded failures", async () => {
+      const {
+        base,
+        before,
+        original,
+        check,
+        checkId,
+        project,
+        result,
+        selected,
+        stdout,
+      } = capture;
+      const rejected = scenario.reject || scenario.integrity;
+      expect(result.code, result.stderr).toBe(
+        rejected || scenario.recordedFailure === "normal" ? 1 : 0
       );
-      if (!runner) {
-        throw new Error(`missing ${project}`);
-      }
-      const report = path.join(
-        directory,
-        `${runner.adapterManifestPath}.report`
-      );
-      const input = JSON.parse(await readFile(report, "utf8"));
-      const checkId = scenario.checkId ?? decoder;
-      const selected = (evidence: { checkResults: StoredCheckCopy[] }) => {
-        const check = evidence.checkResults.find(
-          (entry) => entry.checkId === checkId
+      if (scenario.integrity) {
+        expect(result.stderr).toContain(
+          `${reports}/evidence/${harnessFile} ${checkId} ${scenario.integrity}`
         );
-        if (!check) {
-          throw new Error(`missing ${checkId}`);
+        const logs = result.stderr.match(retainedGeneration)?.[1] ?? "";
+        expect(
+          logs.startsWith(path.join(directory, ".cache/verification/run-"))
+        ).toBe(true);
+        const retained = await Promise.all(
+          (await readdir(logs))
+            .filter((file) => file.endsWith(".log"))
+            .map((file) => readFile(path.join(logs, file), "utf8"))
+        );
+        expect(retained).toHaveLength(
+          CONFORMANCE_RUNNERS.length + (scenario.recordedFailure ? 0 : 1)
+        );
+        if (!scenario.recordedFailure) {
+          expect(retained).toContain(
+            `${project}\n--- stdout ---\n${stdout}\n--- stderr ---\nMARK-CORPUS-STDERR`
+          );
         }
-        return check;
-      };
-      const check = selected(input);
-      scenario.change(check);
-      if (check.status === "unsupported") {
-        input.summary.passedChecks -= 1;
-        input.summary.unsupportedChecks = 1;
+        expect(retained).toContain(
+          `host-repl:interop-smoke\n--- stdout ---\n${await readFile(path.join(directory, "interop.json"), "utf8")}\n--- stderr ---\nMARK-CORPUS-STDERR`
+        );
       }
-      const stdout = JSON.stringify(input);
-      await writeFile(report, stdout);
-      const result = await publication(directory, "corpus", "");
-      expect(result.code, result.stderr).toBe(scenario.reject ? 1 : 0);
-      if (scenario.reject || scenario.omissions) {
+      if (scenario.reject || scenario.omissions || scenario.recordedFailure) {
         const log = result.stderr.match(retainedLog)?.[1] ?? "";
         expect(
           log.startsWith(path.join(directory, ".cache/verification/run-"))
@@ -1663,23 +1938,42 @@ for (const [name, scenario] of Object.entries(captureCases)) {
         expect(result.stderr).toContain(
           "cannot report a capture failure without a suite manifest"
         );
-        expect(await generationBytes(base)).toEqual(before);
+      }
+      if (rejected) {
+        expect(await inventory(base)).toEqual(before);
         return;
       }
       if (scenario.omissions) {
         expect(result.stderr).toContain(
           `${checkId}: omitted ${scenario.omissions} diagnostic`
         );
-        await writeSupportReadme(directory);
-        const gate = await publication(directory, "check", "--check");
-        expect(gate.code, gate.stderr).toBe(0);
+      }
+      const artifacts = await readArtifacts(directory);
+      const stored = JSON.parse(
+        artifacts.get(`evidence/certification-harness.${project}.json`) ?? ""
+      );
+      if (scenario.recordedFailure) {
+        expect(result.stderr).not.toContain("kernel support");
+        expect(stored.status).toBe("fail");
+        expect(stored.summary.failedChecks).toBe(1);
+        expect(
+          stored.checkResults.find(
+            (row: StoredCheckCopy) => row.checkId === decoder
+          ).status
+        ).toBe("fail");
+      }
+      if (!(scenario.change || scenario.recordedFailure)) {
+        const after = await generationBytes(base);
+        for (const runner of CONFORMANCE_RUNNERS) {
+          const file = `evidence/certification-harness.${runner.project}.json`;
+          expect(
+            after.get(file)?.equals(original.get(file) ?? new Uint8Array()),
+            file
+          ).toBe(true);
+        }
       }
       scenario.projected?.(check);
-      const file = path.join(
-        base,
-        `evidence/certification-harness.${project}.json`
-      );
-      expect(selected(JSON.parse(await readFile(file, "utf8")))).toEqual(check);
+      expect(selected(stored)).toEqual(check);
     });
   });
 }
@@ -2339,7 +2633,7 @@ const unsupportedFaultCase = async () => {
     throw new Error(`missing ${faultCheck}`);
   }
   const check = (result: ConformanceCheckResult) => {
-    const failures: string[] = [];
+    const failures = new EvidenceViolations();
     checkStoredVerdicts(
       "copy",
       {
@@ -2355,7 +2649,7 @@ const unsupportedFaultCase = async () => {
       "harness",
       failures
     );
-    return failures;
+    return failures.messages;
   };
   const support: ConformanceAssertionResult = {
     assertionId: `${faultCheck}.faultSupport`,

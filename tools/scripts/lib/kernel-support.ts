@@ -195,13 +195,19 @@ const supportProblem = (
     readme.indexOf(begin) !== readme.lastIndexOf(begin) ||
     readme.indexOf(end) !== readme.lastIndexOf(end)
   ) {
-    return "place exactly one pair of markers around the generated table";
+    return {
+      tableMismatch: true,
+      problem: "place exactly one pair of markers around the generated table",
+    };
   }
   const difference = expected
     .split("\n")
     .findIndex((line, i) => lines[start + i] !== line);
   if (difference !== -1) {
-    return `generated table differs at line ${start + difference + 1}`;
+    return {
+      tableMismatch: true,
+      problem: `generated table differs at line ${start + difference + 1}`,
+    };
   }
   for (const [i, line] of lines.entries()) {
     if (i >= start && i <= finish) {
@@ -209,13 +215,16 @@ const supportProblem = (
     }
     const profile = profileIds.find((id) => line.includes(id));
     if (profile) {
-      return `line ${i + 1}: ${profile} — profile certificates are listed only in the generated Kernel support table`;
+      return {
+        tableMismatch: false,
+        problem: `line ${i + 1}: ${profile} — profile certificates are listed only in the generated Kernel support table`,
+      };
     }
   }
-  return navigationProblem(readme);
+  return { tableMismatch: false, problem: navigationProblem(readme) };
 };
 
-export const assertKernelSupport = async (
+export const compareKernelSupport = async (
   matrix: CompatibilityMatrix,
   runners: ReportRunners
 ) => {
@@ -224,10 +233,25 @@ export const assertKernelSupport = async (
     "utf8"
   );
   const { expected, profileIds } = await renderKernelSupport(matrix, runners);
-  const problem = supportProblem(readme, expected, profileIds);
+  const { tableMismatch, problem } = supportProblem(
+    readme,
+    expected,
+    profileIds
+  );
   if (problem) {
-    throw new Error(
-      `README.md kernel support is stale: ${problem}. Expected table:\n\n${expected}`
-    );
+    return {
+      tableMismatch,
+      diagnostic: `README.md kernel support is stale: ${problem}. Expected table:\n\n${expected}`,
+    };
+  }
+};
+
+export const assertKernelSupport = async (
+  matrix: CompatibilityMatrix,
+  runners: ReportRunners
+) => {
+  const issue = await compareKernelSupport(matrix, runners);
+  if (issue) {
+    throw new Error(issue.diagnostic);
   }
 };

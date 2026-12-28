@@ -767,10 +767,11 @@ const stableDetails = (
   }
   // Reserve siblings before descending. An overflowing subtree costs one
   // placeholder, including when the input is too deep to traverse recursively.
-  const unsupported = isRecord(details.unsupported)
-    ? details.unsupported
-    : undefined;
-  let remaining = MAX_DETAIL_NODES - 1;
+  const { adapterId, planId, unsupported, ...diagnostics } = details;
+  if (unsupported !== undefined && !isRecord(unsupported)) {
+    diagnostics.unsupported = unsupported;
+  }
+  let remaining = MAX_DETAIL_NODES - 1 - (isRecord(unsupported) ? 1 : 0);
   const normalize = (value: unknown): unknown => {
     if (typeof value === "string") {
       const text = aliases.get(value) ?? value;
@@ -786,18 +787,14 @@ const stableDetails = (
     if (!isRecord(value)) {
       return value;
     }
-    const entries = Object.entries(value).filter(
-      ([key]) => !RUN_ONLY_FIELDS.has(key)
-    );
-    if (entries.length > remaining) {
-      return omit();
-    }
-    remaining -= entries.length;
+    return normalizeObject(value) ?? omit();
+  };
+  const normalizeObject = (
+    value: Record<string, unknown>,
+    keepContainer = false
+  ) => {
     let sequence = 0;
-    const boundedKey = (key: string) => {
-      if (key.length <= MAX_DETAIL_CHARS) {
-        return key;
-      }
+    const omittedKey = () => {
       const placeholder = omit();
       let replacement: string;
       do {
@@ -806,23 +803,28 @@ const stableDetails = (
       } while (Object.hasOwn(value, replacement));
       return replacement;
     };
+    const entries = Object.entries(value).filter(
+      ([key]) => !RUN_ONLY_FIELDS.has(key)
+    );
+    if (entries.length > remaining) {
+      return keepContainer ? { [omittedKey()]: true } : undefined;
+    }
+    remaining -= entries.length;
     return Object.fromEntries(
-      entries.map(([key, child]) => [boundedKey(key), normalize(child)])
+      entries.map(([key, child]) => [
+        key.length <= MAX_DETAIL_CHARS ? key : omittedKey(),
+        normalize(child),
+      ])
     );
   };
-  const result = normalize(details);
-  if (!isRecord(result)) {
-    return {
-      [result as string]: true,
-      ...(unsupported ? { unsupported: { code: unsupported.code } } : {}),
-    };
-  }
-  if (unsupported) {
-    // Stored-verdict checks consume the catalogued code, not the diagnostics.
-    if (!isRecord(result.unsupported)) {
-      return { "[omitted]": true, unsupported: { code: unsupported.code } };
-    }
-    result.unsupported.code = unsupported.code;
+  const result: Record<string, unknown> = {
+    ...(adapterId === undefined ? {} : { adapterId }),
+    ...(planId === undefined ? {} : { planId }),
+    ...normalizeObject(diagnostics, true),
+  };
+  if (isRecord(unsupported)) {
+    const { code, ...context } = unsupported;
+    result.unsupported = { code, ...normalizeObject(context, true) };
   }
   return result;
 };
