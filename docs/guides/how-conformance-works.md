@@ -160,7 +160,7 @@ Suppose you're adding a check that a kernel implementation rejects a malformed t
 1. Declare the behavior in authority: extend the relevant plan under `spec/conformance/kernel/plans/` (or add a new plan and wire it into `spec/kernel/authority-packet.json`'s `conformancePlans` + `authoritativeSources` + `verificationPaths`). Give the check a capability that names the surface (`kernel.edge-validation`), an `operation`, fixture data under `../fixtures/`, `assertions` reading the exact surface the implementation reports on, and `evidence` for each decisive field.
 2. Teach adapters the operation: each adapter that declares the capability adds a `dispatch` arm for the new operation, returning raw observations. Adapters that don't implement the surface simply don't declare the capability — their evidence records the check as non-applicable, honestly.
 3. Run the narrowest lane: `bun tools/conformance/harness/run.ts --adapter typescript/kernel/conformance-adapter/adapter.json --check kernel.edge-validation.rejects_malformed_edge` while iterating, then the project lane (`bun run nx run kernel-typescript-certification:conformance`), then `bun run conformance`.
-4. Refresh compatibility evidence if lane topology changed: `bun run compatibility:evidence`, and confirm `bun run compatibility:check` passes.
+4. Refresh compatibility evidence if lane topology changed: `bun run compatibility:evidence`, and confirm `bun run compatibility:check` passes. If the refreshed matrix no longer matches the kernel support block in `README.md`, the check fails and prints the regenerated block; replace the marked block with it.
 5. `bun run verify` before claiming readiness.
 
 ## See also
