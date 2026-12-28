@@ -138,6 +138,9 @@ tickets:
     flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
     certainty: assumed
     status: done
+    deviations:
+      - files: ["AGENTS.md", "docs/guides/how-conformance-works.md"]
+        justification: "A refresh that changes kernel support rows leaves the README support table behind, and only the failing compatibility check prints the regenerated block. One sentence in the repository guidelines and one in the conformance guide say so. Both files are outside this epic's declared paths and no concurrent epic owns them."
   - id: KRT-E006
     title: "Reject malformed ordinary syscall arguments before adapter dispatch"
     type: Chore
@@ -224,7 +227,7 @@ tickets:
       evidence: "For independent kernel and full verification runs, compare execution traces and bundle reports with and without reuse on the same revision, including the expanded recovery inventory. Each complete identical input set executes once per invocation; selected profiles, configurations, controls, activation, designated failures, both unmutated baselines, verifier inputs and certificate digests match, including durable-only selections. Changing implementation, configuration, adapter or mutant manifest, source or verifier authority forces fresh execution or rejects stale proof. Corrupting one destructive example leaves other consumers and the original report unchanged. Record cold and repeat observations under comparable load and coverage with the required adapter built; equivalence, not a speed threshold, determines acceptance."
     flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
     certainty: assumed
-    status: in_progress
+    status: done
     replaces:
       - "EPIC-DT#follow-up:aec4021b9b71"
   - id: KRT-E009
@@ -333,7 +336,10 @@ decisions:
         - "tools/conformance/meta-conformance/control-invocation.ts"
         - "tools/conformance/certification/control-step.ts"
         - "tools/conformance/certification/control-command.ts"
+        - "tools/conformance/certification/bundle-contract.test.ts"
+        - "tools/conformance/certification/durable-bundle-contract.test.ts"
         - "tools/scripts/verify.ts"
+        - "tools/scripts/verify-kernel.ts"
         - "tools/scripts/conformance.ts"
     status: proposed
     asked:

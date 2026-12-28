@@ -1,0 +1,15 @@
+owner: KRT-E007
+mode: contract_test
+covers:
+  - KRT-E009
+produced:
+  date: 2026-12-28
+  commit: "becb33e32bf34d13eec7a604491b43d9d05db592"
+  command: "bun run compatibility:evidence"
+result: pass
+pass_criteria: "For each TypeScript configuration claiming kernel.memory (memory, SQLite and PostgreSQL), in that configuration's own enforcing and counted control run: the unmutated baseline passes before and after the controls; every selected control is activated and killed, with none survived, equivalent, invalid, unsupported or not run and no finding; kernel.rewind-completed-step-on-recovery is killed at kernel.syscall.crash-recovery.after_commit_before_ack.8.resultField and kernel.drop-consumed-staged-result-on-recovery at kernel.syscall.crash-recovery.after_commit_before_ack.14.resultField; the fault-seam instrumentation control is killed by the runner's rejection and not by a designated behavioral failure; the control run names that configuration's own adapter manifest and implementation."
+files:
+  - path: kernel-memory-control-summary.json
+    sha256: b2470126e187aa4dc03482b7f4fac6103c12ffea9b89ea038c6afa4a86a601c1
+    bytes: 69889
+    role: measurement

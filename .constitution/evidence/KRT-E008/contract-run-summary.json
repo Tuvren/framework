@@ -1,0 +1,89 @@
+{
+  "description": "One verification invocation ran both bundle contracts as a single step marked to share control reports. The control runner creates one directory for each configuration it executes; each was counted as it appeared, and each contract's complete control report was copied while it existed.",
+  "command": "runVerificationMain with one step {shareControlReports: true} that runs, with bun test, the cases 'real fleet controls certify TypeScript and reject Rust and changed verifier inputs' of tools/conformance/certification/bundle-contract.test.ts and 'durable certificates share a run and link to matching profile control gates' of tools/conformance/certification/durable-bundle-contract.test.ts; the two files were run as copies whose only differences are the time limit of those cases (one hour raised to four), absolute import paths and a literal repository root",
+  "head": "3b3291d8b652e32fb5ca4001cf061ca8926f7c06",
+  "startedAt": "2026-12-28T08:55:43.123Z",
+  "endedAt": "2026-12-28T10:03:04.834Z",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "expectations": 2142,
+    "seconds": 4041.59
+  },
+  "executedConfigurations": {
+    "bundleContract": {
+      "startedAt": "2026-12-28T08:55:43.239Z",
+      "executedBeforeStart": 0,
+      "selectedProfiles": 6,
+      "selectedConfigurations": 19,
+      "executed": 19
+    },
+    "durableContract": {
+      "startedAt": "2026-12-28T09:48:31.438Z",
+      "executedBeforeStart": 19,
+      "selectedProfiles": 10,
+      "selectedConfigurations": 26,
+      "executed": 7
+    },
+    "total": 26,
+    "selectedWithoutSharing": 45
+  },
+  "reports": {
+    "bundleContract": {
+      "configurations": 19,
+      "controlRuns": 19,
+      "mutantRuns": 439,
+      "bytes": 1461032,
+      "sha256": "7aa0c817bcfd1adc89fe608749ce353ae48e72de68444d51eb4e84b20c2efe28"
+    },
+    "durableContract": {
+      "configurations": 26,
+      "controlRuns": 26,
+      "mutantRuns": 484,
+      "bytes": 1744550,
+      "sha256": "5911ceb57eda01277939297cf708070a40ba59c1ed591d81a1f1d081587bcd47"
+    },
+    "sharedConfigurations": 19,
+    "sharedReportsIdenticalInBothContracts": 19,
+    "sharedControlRunIdsIdentical": 19,
+    "executedOnlyByDurableContract": [
+      "kernel.backend-spi.persistent-reopen @ typescript/kernel/conformance-adapter/adapter-postgres.json",
+      "kernel.backend-spi.persistent-reopen @ typescript/kernel/conformance-adapter/adapter-sqlite.json",
+      "kernel.persistent-reopen @ typescript/kernel/conformance-adapter/adapter-postgres.json",
+      "kernel.persistent-reopen @ typescript/kernel/conformance-adapter/adapter-sqlite.json",
+      "kernel.process-crash @ typescript/kernel/conformance-adapter/adapter-postgres.json",
+      "kernel.process-crash @ typescript/kernel/conformance-adapter/adapter-sqlite.json",
+      "kernel.shared-backend @ typescript/kernel/conformance-adapter/adapter-postgres.json"
+    ]
+  },
+  "standaloneComparison": {
+    "description": "The evidence refresh at becb33e32bf34d13eec7a604491b43d9d05db592 executed the same 26 configurations without an exchange. Mode, counting, both baselines, totals and every control's activation, outcome and designated failures were compared per configuration, and the control-run objects were compared field by field.",
+    "standaloneReport": {
+      "configurations": 26,
+      "mutantRuns": 484,
+      "bytes": 1744550,
+      "sha256": "77262b447fd7e1a50faa3af7f0c789ccdbafd77f21e2ee80c111575ffb43d73f"
+    },
+    "configurationsWithEqualOutcomes": 26,
+    "controlRunObjects": "equal in all 26 except id and the harness verifier digest; packet, plans, catalogs, fixtures, profiles, controls and verifier authority digests are equal",
+    "revisionDifference": "The two runs are at different revisions. Between them changed: tools/scripts/compatibility-report.ts, tools/scripts/lib/compatibility-evidence.ts, tools/scripts/lib/kernel-support.ts, tools/scripts/lib/conformance-contract.test.ts, the regenerated files under reports/compatibility, AGENTS.md, docs/guides/how-conformance-works.md and the epic file. None of these is reached by the imports of the control runner, the harness runner, the adapter host, either contract, or the verify and conformance entry points (133 files). The harness verifier digest covers every .ts, .js and .json file under tools/scripts and therefore differs."
+  },
+  "limits": [
+    "No run without sharing was made at the revision of the shared run. The comparison above is with a standalone run at an earlier revision that differs only in files the control runner does not load; identical control-run ids at one revision were not observed.",
+    "The third consumer of a full verification, the conformance step, was not part of this run; its sharing is shown by the counting cases of tools/conformance/certification/conformance-gate.test.ts, whose executor is a stand-in.",
+    "45 is the sum of the configurations each contract selects on its own, not a measured run.",
+    "The host was shared with unrelated work on other CPUs; durations are observations, not a benchmark."
+  ],
+  "hostLoadAverage": {
+    "start": [
+      1.38,
+      2.52,
+      3.92
+    ],
+    "end": [
+      12.0,
+      14.2,
+      17.37
+    ]
+  }
+}
