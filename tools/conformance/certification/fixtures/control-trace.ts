@@ -6,7 +6,12 @@ import {
   runControlSelection,
   selectControlConfigs,
 } from "../../meta-conformance/negative-controls.ts";
-import { controlReportCommand } from "../control-command.ts";
+import {
+  controlReportCommand,
+  controlReportEnvironment,
+} from "../control-command.ts";
+
+Object.assign(process.env, controlReportEnvironment());
 
 const [trace, ...command] = process.argv.slice(2);
 
@@ -59,6 +64,7 @@ const exercise = async (args: string[], change = "") => {
           adapter: controlAdapter,
           digest: change === "mutant" ? change : mutantAdapter,
         })),
+        runtime: change === "unresolved" ? undefined : "fixture",
         rustSources: change === "rust" ? change : undefined,
         verifierDigests: {
           catalogs: "",
@@ -102,6 +108,8 @@ if (command[0] === "matrix") {
     "source",
     "rust",
     "authority",
+    "unresolved",
+    "unresolved",
     "",
   ]) {
     await exercise(args, change);

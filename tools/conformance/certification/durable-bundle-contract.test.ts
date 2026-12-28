@@ -10,7 +10,10 @@ import { PINNED_CERTIFICATION_EVIDENCE } from "../../scripts/conformance/certifi
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
 import { readAdapterManifest } from "../harness/run-plans.ts";
 import { finishCertificate } from "./bundle.ts";
-import { controlReportCommand } from "./control-command.ts";
+import {
+  controlReportCommand,
+  controlReportEnvironment,
+} from "./control-command.ts";
 import {
   assertCertificateUndetectedClaims,
   assertUndetectedClaimsMatch,
@@ -29,9 +32,10 @@ const object = (value: unknown): Record<string, unknown> => {
   return Object.fromEntries(Object.entries(value));
 };
 
-const run = async (args: string[]) => {
+const run = async (args: string[], env = process.env) => {
   const child = spawn(["bun", ...args], {
     cwd: root,
+    env,
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -444,7 +448,10 @@ test("durable certificates share a run and link to matching profile control gate
   const directory = await mkdtemp(path.join(tmpdir(), "df005-certificates-"));
   try {
     const reportPath = path.join(directory, "controls.json");
-    const controls = await run(controlReportCommand("durable", reportPath));
+    const controls = await run(
+      controlReportCommand("durable", reportPath),
+      controlReportEnvironment()
+    );
     expect(controls.code, controls.stderr + controls.stdout).toBe(0);
     const report = object(JSON.parse(await readFile(reportPath, "utf8")));
     const controlRuns = report.controlRuns;

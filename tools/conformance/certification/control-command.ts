@@ -1,3 +1,19 @@
+import {
+  CONTROL_DRIVER,
+  CONTROL_INVOCATION,
+} from "../meta-conformance/control-invocation.js";
+
+// Preloaded before any marked Bun test file, and imported before discovery.
+const invocation = process.env[CONTROL_INVOCATION];
+delete process.env[CONTROL_INVOCATION];
+
+export const controlReportEnvironment = (): NodeJS.ProcessEnv => ({
+  ...process.env,
+  // Match Bun test's default without overriding an explicit runtime choice.
+  NODE_ENV: process.env.NODE_ENV ?? "test",
+  ...(invocation === undefined ? {} : { [CONTROL_INVOCATION]: invocation }),
+});
+
 const coreProfiles = [
   "kernel.memory",
   "kernel.backend-spi",
@@ -19,7 +35,7 @@ export const controlReportCommand = (
   consumer: "bundle" | "durable" | "conformance",
   report: string
 ): string[] => [
-  "tools/conformance/meta-conformance/negative-controls.ts",
+  CONTROL_DRIVER,
   ...(consumer === "conformance"
     ? []
     : [

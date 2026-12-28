@@ -26,7 +26,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
-import { controlReportCommand } from "../conformance/certification/control-command.js";
+import {
+  controlReportCommand,
+  controlReportEnvironment,
+} from "../conformance/certification/control-command.js";
 import { readClaimedProfiles } from "../conformance/certification/profile.js";
 import { readAdapterManifest } from "../conformance/harness/run-plans.js";
 
@@ -86,7 +89,7 @@ try {
   const negativeControls = spawnSync(
     "bun",
     controlReportCommand("conformance", report),
-    { cwd: ROOT, stdio: "inherit" }
+    { cwd: ROOT, stdio: "inherit", env: controlReportEnvironment() }
   );
   if (exitCode === 0) {
     exitCode = negativeControls.status ?? 1;
