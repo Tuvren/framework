@@ -35,6 +35,10 @@ import path from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 
 import telemetryRegistry from "../../../spec/telemetry/artifacts/otel-attributes.json" with { type: "json" };
+import {
+  diagnosticAssertionIds,
+  profileApplicabilityAssertionId,
+} from "../../conformance/harness/core/assertion-id.ts";
 import { createMemoryAuthoritySource } from "../../conformance/harness/core/authority-source.ts";
 import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
 import { failureProbeAdapterScript } from "../../conformance/harness/test/run-adapters-fixture.ts";
@@ -266,7 +270,7 @@ const prepareRefresh = async (directory: string) => {
       if (fault) {
         const input = await Bun.file(fault === "corpus" && target === "harness" ? args[3] + ".report" : target + ".json").text();
         const red = target === "interop" && fault === "red";
-        return {code: red ? 1 : 0, stdout: red ? input.replace('"completed":true', '"completed":false') : input, stderr: ""};
+        return {code: red ? 1 : 0, stdout: red ? input.replace('"completed":true', '"completed":false') : input, stderr: fault === "corpus" ? "MARK-CORPUS-STDERR" : ""};
       }
       const selected = target === "interop" || args.includes("rust/conformance-adapter/adapter.json");
       return run([process.execPath, "controlled.ts", target, String(selected)], options);
@@ -991,23 +995,28 @@ for (const mode of ["clean", "red", "committed"]) {
   });
 }
 
+const prepareCorpus = async (directory: string) => {
+  const base = await preparePublication(directory);
+  await restoreAdapters(directory);
+  const before = await generationBytes(base);
+  for (const {
+    adapterManifestPath,
+    language,
+    project,
+  } of CONFORMANCE_RUNNERS) {
+    const file = `evidence/certification-harness.${project}.json`;
+    const evidence = JSON.parse(before.get(file)?.toString() ?? "");
+    await writeFile(
+      path.join(directory, `${adapterManifestPath}.report`),
+      JSON.stringify({ ...evidence, language })
+    );
+  }
+  return { base, before };
+};
+
 test("capture boundary reprojects every tracked harness file byte for byte", async () => {
   await scratch(async (directory) => {
-    const base = await preparePublication(directory);
-    await restoreAdapters(directory);
-    const before = await generationBytes(base);
-    for (const {
-      adapterManifestPath,
-      language,
-      project,
-    } of CONFORMANCE_RUNNERS) {
-      const file = `evidence/certification-harness.${project}.json`;
-      const evidence = JSON.parse(before.get(file)?.toString() ?? "");
-      await writeFile(
-        path.join(directory, `${adapterManifestPath}.report`),
-        JSON.stringify({ ...evidence, language })
-      );
-    }
+    const { base, before } = await prepareCorpus(directory);
     const result = await publication(directory, "corpus", "");
     expect(result.code, result.stderr).toBe(0);
     const after = await generationBytes(base);
@@ -1282,6 +1291,299 @@ for (const [carrier, code] of [
   });
 }
 
+test("capture identities cover the harness's inline diagnostic assertions", async () => {
+  const ids = diagnosticAssertionIds("check");
+  const inline = new Set<string>();
+  for (const file of ["run.ts", "core/step-execution.ts"]) {
+    const source = await readFile(
+      path.join(root, "tools/conformance/harness", file),
+      "utf8"
+    );
+    for (const [, suffix] of source.matchAll(
+      /assertionId:\s*`\$\{[^}]+\}\.([^`$]+)`/gu
+    )) {
+      inline.add(`check.${suffix}`);
+    }
+  }
+  expect(inline).toEqual(
+    new Set([
+      ...Object.values(ids).filter((id) => id !== ids.cleanup),
+      profileApplicabilityAssertionId("check"),
+    ])
+  );
+});
+
+const decoder = "kernel.codec.decode.indefinite-length-text-string";
+const conditional = "kernel.syscall.controls.before_commit";
+const oversized = "x".repeat(257);
+const nativeError = (check: StoredCheckCopy, step = "decode") => {
+  const errors = check.details.adapterErrors as Record<
+    string,
+    Record<string, unknown>
+  >;
+  return errors[step];
+};
+
+interface CaptureCase {
+  adapter?: string;
+  checkId?: string;
+  change: (check: StoredCheckCopy) => void;
+  reject?: boolean;
+  omissions?: number;
+  projected?: (check: StoredCheckCopy) => void;
+}
+
+const decoderChange = (fields: object): CaptureCase => ({
+  change(check) {
+    Object.assign(nativeError(check), fields);
+  },
+});
+
+const wrongConditional = (message?: string): CaptureCase => ({
+  checkId: conditional,
+  reject: true,
+  change(check) {
+    const branch = check.assertionResults.find(
+      ({ when }) => when === "not_applied"
+    );
+    if (!branch) {
+      throw new Error("missing conditional");
+    }
+    branch.message = message;
+  },
+});
+
+const unsupportedCapture = (check: StoredCheckCopy) => {
+  check.status = "unsupported";
+  check.assertionResults = [
+    ...check.assertionResults.slice(0, 2),
+    {
+      assertionId: `${conditional}.faultSupport`,
+      status: "unsupported",
+      message: "No fault available!",
+    },
+  ];
+  check.details = {
+    unsupported: {
+      code: "kernel_fault_point_unsupported",
+      message: "No fault available!",
+    },
+  };
+};
+
+const captureCases: Record<string, CaptureCase> = {
+  "alternate cause": decoderChange({
+    details: { cause: "Indefinite text is not supported" },
+  }),
+  "decoder fallback": decoderChange({
+    details: { cause: "unknown CBOR decode failure" },
+  }),
+  "decoded type": decoderChange({
+    details: { decodedType: "[object Tagged_Value]" },
+  }),
+  "nested cause": decoderChange({
+    cause: { code: "decoder", message: "Invalid CBOR data" },
+  }),
+  "Rust duplicate path": {
+    adapter: "rust",
+    checkId:
+      "kernel.syscall.kernel-protocol-af.schema-register-rejects-duplicate-path",
+    change(check) {
+      nativeError(check, "reject").details = {
+        "duplicate path": ["/root/a", ""],
+      };
+    },
+  },
+  "SQLite lease owner": {
+    adapter: "typescript-sqlite",
+    checkId: "kernel.syscall.run-liveness.lease_renewal",
+    change(check) {
+      nativeError(check, "wrongOwner").details = {
+        text: "wrong owner:\nexpected worker #2",
+      };
+    },
+  },
+  "Go lineage": {
+    adapter: "go",
+    checkId: "kernel.lineage.cross_thread_rejection",
+    change(check) {
+      check.details.context = { "": "拒否 → different thread" };
+    },
+  },
+  "oversized detail key": {
+    change(check) {
+      nativeError(check).details = { [oversized]: true };
+    },
+    omissions: 1,
+    projected(check) {
+      nativeError(check).details = { "[omitted]": true };
+    },
+  },
+  "oversized native message": {
+    change(check) {
+      nativeError(check).message = oversized;
+    },
+    omissions: 1,
+    projected(check) {
+      nativeError(check).message = "[omitted]";
+    },
+  },
+  "detail tree over budget": {
+    change(check) {
+      check.details.diagnostics = Array.from({ length: 512 }, () => ({
+        name: "primary",
+      }));
+    },
+    omissions: 1,
+    projected(check) {
+      check.details.diagnostics = "[omitted]";
+    },
+  },
+  "multiple oversized diagnostics alongside a literal placeholder": {
+    ...decoderChange({ details: { [oversized]: oversized, "[omitted]": 1 } }),
+    omissions: 2,
+    projected(check) {
+      nativeError(check).details = {
+        "[omitted:2]": "[omitted]",
+        "[omitted]": 1,
+      };
+    },
+  },
+  "unsupported native diagnostics": {
+    checkId: conditional,
+    change: unsupportedCapture,
+  },
+  "unsupported over budget": {
+    checkId: conditional,
+    change(check) {
+      unsupportedCapture(check);
+      check.details.diagnostics = Array.from({ length: 512 }, () => 1);
+    },
+    omissions: 1,
+    projected(check) {
+      check.details.diagnostics = "[omitted]";
+    },
+  },
+  "uncatalogued unsupported code": {
+    checkId: conditional,
+    reject: true,
+    change(check) {
+      unsupportedCapture(check);
+      check.details.unsupported = { code: "unlisted" };
+    },
+  },
+  "wrong conditional message": wrongConditional("incorrect"),
+  "oversized conditional message": wrongConditional(marker),
+  "missing conditional message": wrongConditional(),
+  "wrong detail adapter": {
+    reject: true,
+    change(check) {
+      check.details.adapterId = "unlisted";
+    },
+  },
+  "wrong detail plan": {
+    reject: true,
+    change(check) {
+      check.details.planId = "unlisted";
+    },
+  },
+  "oversized native step key": {
+    reject: true,
+    change(check) {
+      check.details.adapterErrors = { [marker]: nativeError(check) };
+    },
+  },
+  "oversized trace step": {
+    reject: true,
+    change(check) {
+      check.details.traceStepIds = [marker];
+    },
+  },
+  "unknown trace step": {
+    reject: true,
+    change(check) {
+      check.details.traceStepIds = ["unlisted"];
+    },
+  },
+  "uncatalogued native code": {
+    reject: true,
+    change(check) {
+      nativeError(check).code = "unlisted";
+    },
+  },
+};
+
+for (const [name, scenario] of Object.entries(captureCases)) {
+  test(`capture boundary corpus: ${name}`, async () => {
+    await scratch(async (directory) => {
+      const { base, before } = await prepareCorpus(directory);
+      const project = `kernel-${scenario.adapter ?? "typescript"}-certification`;
+      const runner = CONFORMANCE_RUNNERS.find(
+        (lane) => lane.project === project
+      );
+      if (!runner) {
+        throw new Error(`missing ${project}`);
+      }
+      const report = path.join(
+        directory,
+        `${runner.adapterManifestPath}.report`
+      );
+      const input = JSON.parse(await readFile(report, "utf8"));
+      const checkId = scenario.checkId ?? decoder;
+      const selected = (evidence: { checkResults: StoredCheckCopy[] }) => {
+        const check = evidence.checkResults.find(
+          (entry) => entry.checkId === checkId
+        );
+        if (!check) {
+          throw new Error(`missing ${checkId}`);
+        }
+        return check;
+      };
+      const check = selected(input);
+      scenario.change(check);
+      if (check.status === "unsupported") {
+        input.summary.passedChecks -= 1;
+        input.summary.unsupportedChecks = 1;
+      }
+      const stdout = JSON.stringify(input);
+      await writeFile(report, stdout);
+      const result = await publication(directory, "corpus", "");
+      expect(result.code, result.stderr).toBe(scenario.reject ? 1 : 0);
+      if (scenario.reject || scenario.omissions) {
+        const log = result.stderr.match(retainedLog)?.[1] ?? "";
+        expect(
+          log.startsWith(path.join(directory, ".cache/verification/run-"))
+        ).toBe(true);
+        const retained = await readFile(log, "utf8");
+        expect(retained).toContain(stdout);
+        expect(retained).toContain("MARK-CORPUS-STDERR");
+      } else {
+        expect(result.stderr).not.toMatch(retainedLog);
+      }
+      if (scenario.reject) {
+        expect(result.stderr).toContain(
+          "cannot report a capture failure without a suite manifest"
+        );
+        expect(await generationBytes(base)).toEqual(before);
+        return;
+      }
+      if (scenario.omissions) {
+        expect(result.stderr).toContain(
+          `${checkId}: omitted ${scenario.omissions} diagnostic`
+        );
+        const gate = await publication(directory, "check", "--check");
+        expect(gate.code, gate.stderr).toBe(0);
+      }
+      scenario.projected?.(check);
+      const file = path.join(
+        base,
+        `evidence/certification-harness.${project}.json`
+      );
+      expect(selected(JSON.parse(await readFile(file, "utf8")))).toEqual(check);
+    });
+  });
+}
+
 const sampleCheck = runnerEvidence().checkResults[0];
 const withDetails = (details: Record<string, unknown>) => ({
   checkResults: [{ ...sampleCheck, details }],
@@ -1338,11 +1640,13 @@ for (const [carrier, change] of Object.entries({
       ]),
     ],
   },
-  "detail key": withDetails({ process: { "unreviewed key": true } }),
-  "detail value": withDetails({ process: { signal: "unreviewed text" } }),
-  "detail count": withDetails({
-    processes: Array.from({ length: 512 }, () => ({ name: "primary" })),
-  }),
+  "unknown assertion suffix": {
+    checkResults: [
+      createCheckResult("sample.check", [
+        createAssertionResult("sample.check.unlisted", true),
+      ]),
+    ],
+  },
   "uncatalogued message": withDetails({
     adapterErrors: { step: { code: "unknown", message: "unreviewed message" } },
   }),

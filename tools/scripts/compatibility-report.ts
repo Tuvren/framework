@@ -57,7 +57,7 @@ import { runCommand, type RunCommandResult } from "./lib/command-runner.js";
 import {
   checkStoredVerdicts,
   type ExpectedCheck,
-  isPublishableHarnessCheck,
+  hasKnownHarnessIdentities,
 } from "./lib/compatibility-evidence.js";
 import {
   assertConformanceEvidence,
@@ -1858,7 +1858,8 @@ const REPLAY_CHECK_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,255}$/u;
 const compactHarnessCapture = (
   evidence: ConformanceEvidence,
   command: readonly string[],
-  live: LiveConformanceRunner
+  live: LiveConformanceRunner,
+  omissions: Map<string, number>
 ): ConformanceEvidence | undefined => {
   if (
     evidence.adapterId !== live.adapterId ||
@@ -1873,6 +1874,13 @@ const compactHarnessCapture = (
     !hasSameStringSet(
       evidence.checkResults.map((check) => check.checkId),
       live.applicableCheckIds
+    ) ||
+    !evidence.checkResults.every((check) =>
+      hasKnownHarnessIdentities(
+        check,
+        live.checks.get(check.checkId),
+        live.adapterId
+      )
     )
   ) {
     return undefined;
@@ -1881,19 +1889,17 @@ const compactHarnessCapture = (
     REPLAY_CHECK_ID.test(checkId) && !checkId.startsWith("profile.")
       ? [...command, "--check", checkId].join(" ")
       : command.join(" ");
-  let checkResults: ConformanceCheckResult[];
+  const recordOmission = (checkId: string) => {
+    omissions.set(checkId, (omissions.get(checkId) ?? 0) + 1);
+  };
   try {
-    checkResults = evidence.checkResults.map((check) =>
-      toCheckedInCheckResult(check, replayFor)
+    const checkResults = evidence.checkResults.map((check) =>
+      toCheckedInCheckResult(check, replayFor, recordOmission)
     );
+    return { ...evidence, checkResults };
   } catch {
     return undefined;
   }
-  return checkResults.every((check) =>
-    isPublishableHarnessCheck(check, live.checks.get(check.checkId))
-  )
-    ? { ...evidence, checkResults }
-    : undefined;
 };
 
 const captureConformanceEvidence = async (
@@ -1909,15 +1915,25 @@ const captureConformanceEvidence = async (
     readConformanceEvidence(stderr) ??
     readConformanceEvidence(`${stdout}\n${stderr}`) ??
     readConformanceEvidence(`${stderr}\n${stdout}`);
-  const evidence = parsed && compactHarnessCapture(parsed, command, live);
+  const omissions = new Map<string, number>();
+  const evidence =
+    parsed && compactHarnessCapture(parsed, command, live, omissions);
   if (
     evidence !== undefined &&
     evidence.summary.totalChecks > 0 &&
     (result.code === 0 || evidence.status === "fail")
   ) {
+    const diagnostics = Array.from(
+      omissions,
+      ([checkId, count]) =>
+        `${checkId}: omitted ${count} diagnostic value${count === 1 ? "" : "s"}`
+    );
     if (evidence.status === "fail") {
+      diagnostics.unshift("conformance checks failed");
+    }
+    if (diagnostics.length > 0) {
       await retainRunnerOutput(
-        `${runner.project}: conformance checks failed`,
+        `${runner.project}: ${diagnostics.join("; ")}`,
         result
       );
     }

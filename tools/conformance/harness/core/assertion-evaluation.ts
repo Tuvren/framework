@@ -35,6 +35,7 @@ import type {
   ConformancePlanElementAssertion,
   ConformancePlanNumericOperand,
   ConformancePlanValueOperators,
+  ConformancePlanWhen,
 } from "./plan.js";
 import { findSecretLeaks, findSecretPatternLeaks } from "./secret-absence.js";
 import type { SecretValuePattern } from "./secret-absence.js";
@@ -1008,6 +1009,9 @@ const assertSynchronousAssertionSet = (check: ConformancePlanCheck): void => {
   }
 };
 
+export const notAppliedMessage = (when: ConformancePlanWhen): string =>
+  `when branch not applied: ${when.path} did not equal ${JSON.stringify(when.equals)}`;
+
 /**
  * Synchronously evaluates assertions that cannot require asynchronous
  * digesting. This narrow compatibility surface exists for callers outside the
@@ -1047,7 +1051,7 @@ export const diagnoseAssertions = (
           return {
             evaluation: {
               assertionId,
-              message: `when branch not applied: ${when.path} did not equal ${JSON.stringify(when.equals)}`,
+              message: notAppliedMessage(when),
               status: "pass",
               when: "not_applied",
             },
@@ -1109,7 +1113,7 @@ export const diagnoseAssertionsAsync = async (
           diagnoses.push({
             evaluation: {
               assertionId,
-              message: `when branch not applied: ${when.path} did not equal ${JSON.stringify(when.equals)}`,
+              message: notAppliedMessage(when),
               status: "pass",
               when: "not_applied",
             },
