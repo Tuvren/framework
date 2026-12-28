@@ -17,15 +17,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
@@ -254,6 +246,8 @@ for (const file of ["README.md", "AGENTS.md"]) {
 
 const SQLITE_ROW = /^\| \[typescript-kernel-sqlite\].+$/mu;
 const RUST_ROW = /^\| \[rust-kernel\].+$/mu;
+const POSTGRES_ROW = /^\| \[typescript-kernel-postgres\].+$/mu;
+const SUPPORT_TABLE = /^\| Implementation .+(?:\n\|.+)+/mu;
 
 test("both compatibility freshness targets hash the README", () => {
   const project: { targets: Record<string, { inputs: string[] }> } = JSON.parse(
@@ -274,15 +268,22 @@ describe("README kernel support", () => {
   const cli = "tools/scripts/compatibility-report.ts";
   const matrixPath = "reports/compatibility/compatibility-matrix.json";
   const readme = readFileSync(path.join(root, "README.md"), "utf8");
+  const table = readme.match(SUPPORT_TABLE)?.[0];
+  const postgresRow = readme.match(POSTGRES_ROW)?.[0];
+  if (!(table && postgresRow)) {
+    throw new Error("missing README support table or PostgreSQL row");
+  }
+  const rustAdapter = "rust/kernel-conformance-adapter/adapter.json";
   const discovery = readFileSync(
     path.join(root, CERTIFICATION_MANIFEST_PATH),
     "utf8"
   );
   const matrix = readFileSync(path.join(root, matrixPath), "utf8");
   const profile = "kernel.process-crash";
-  const withoutClaim = readme.replace(SQLITE_ROW, (line) =>
+  const withoutClaimTable = table.replace(SQLITE_ROW, (line) =>
     line.replace(`, \`${profile}\``, "")
   );
+  const withoutClaim = readme.replace(table, withoutClaimTable);
   let directory: string;
   const at = (file: string) => path.join(directory, file);
   let reducedMatrix: string;
@@ -293,6 +294,7 @@ describe("README kernel support", () => {
     await mkdir(cache, { recursive: true });
     directory = await mkdtemp(path.join(cache, "kernel-support-"));
     execFileSync("git", ["init", "--quiet"], { cwd: directory });
+    const fleet: CertificationManifest = JSON.parse(discovery);
     for (const file of [
       cli,
       "tools/scripts/lib",
@@ -300,14 +302,11 @@ describe("README kernel support", () => {
       "tools/schemas",
       "spec",
       "reports/compatibility",
+      ...fleet.inventory.map((entry) => entry.adapter),
     ]) {
       await cp(path.join(root, file), at(file), { recursive: true });
     }
-    for (const language of ["typescript", "rust", "go", "python", "dart"]) {
-      await symlink(path.join(root, language), at(language), "dir");
-    }
 
-    const fleet: CertificationManifest = JSON.parse(discovery);
     const certified = fleet.certified.filter(
       (entry) =>
         !(
@@ -374,27 +373,96 @@ describe("README kernel support", () => {
     });
   };
 
-  test("a README-only certificate overstatement fails freshness", async () => {
-    const changed = readme.replace(RUST_ROW, (line) =>
-      line.replace("None", "`kernel.memory`")
+  const overstated = table.replace(RUST_ROW, (line) =>
+    line.replace("None", "`kernel.memory`")
+  );
+  for (const [name, changed] of [
+    [
+      "a README-only certificate overstatement",
+      readme.replace(table, overstated),
+    ],
+    [
+      "a duplicate support section before First Turn",
+      readme.replace(
+        "## First Turn",
+        `### Kernel support\n\n${overstated}\n\n## First Turn`
+      ),
+    ],
+    [
+      "a second unmarked table after the real one",
+      `${readme}\n${overstated}\n`,
+    ],
+    ["a second support heading alone", `${readme}\n## Kernel support\n`],
+    [
+      "a support table hidden in a code block",
+      readme
+        .replace("### Kernel support", "### Kernel support\n\n~~~markdown")
+        .replace("## Guides", "~~~\n\n## Guides"),
+    ],
+    [
+      "misdirected navigation",
+      readme.replace("(#kernel-support)", "(#guides)"),
+    ],
+    [
+      "an altered adapter link",
+      readme.replace(rustAdapter, "rust/conformance-adapter/adapter.json"),
+    ],
+    [
+      "an undiscovered implementation",
+      readme.replace(
+        table,
+        `${table}\n| other | canonical | 1 passed | None |`
+      ),
+    ],
+  ] as const) {
+    test(`${name} fails freshness`, async () => {
+      expect(changed).not.toBe(readme);
+      const result = await check(changed);
+      expect(result.code).not.toBe(0);
+      expect(result.stderr).toContain("README.md kernel support is stale");
+      expect(result.stderr).toContain(table);
+      expect(result.stderr).not.toContain("## The certification model");
+    });
+  }
+
+  test("explanatory prose can change without refreshing the table", async () => {
+    const changed = readme.replace(
+      "### Kernel support",
+      "The inventory includes uncertified implementations.\n\n### Kernel support\n\nThe counts below come from the matrix."
     );
+    expect(changed).not.toBe(readme);
     const result = await check(changed);
-    expect(result.code).not.toBe(0);
-    expect(result.stderr).toContain("README.md kernel support is stale");
+    expect(result.code, result.stderr).toBe(0);
+  });
+
+  test("Rust cannot borrow PostgreSQL's identity, results and certificates", async () => {
+    const original = await readFile(at(rustAdapter), "utf8");
+    const adapter: { implementationId: string } = JSON.parse(original);
+    adapter.implementationId = "typescript-kernel-postgres";
+    const changed = readme.replace(
+      RUST_ROW,
+      postgresRow.replace(
+        "typescript/kernel/conformance-adapter/adapter-postgres.json",
+        rustAdapter
+      )
+    );
+    try {
+      await writeFile(at(rustAdapter), JSON.stringify(adapter));
+      const result = await check(changed);
+      expect(result.code).not.toBe(0);
+      expect(result.stderr).toContain("kernel-rust-certification");
+      expect(result.stderr).toContain("rust-kernel");
+      expect(result.stderr).toContain("typescript-kernel-postgres");
+    } finally {
+      await writeFile(at(rustAdapter), original);
+    }
   });
 
   test("PostgreSQL's certificate cannot preserve a withheld SQLite claim", async () => {
     const result = await check(readme, reducedDiscovery, reducedMatrix);
     expect(result.code).not.toBe(0);
     expect(result.stderr).toContain("README.md kernel support is stale");
-    expect(result.stderr).toContain(
-      withoutClaim
-        .slice(
-          withoutClaim.indexOf("### Kernel support"),
-          withoutClaim.indexOf("## Guides")
-        )
-        .trimEnd()
-    );
+    expect(result.stderr).toContain(withoutClaimTable);
   });
 
   test("withholding only SQLite process-crash leaves the raw lane and other claims unchanged", async () => {

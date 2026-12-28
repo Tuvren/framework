@@ -16,6 +16,8 @@
 
 import { readFile } from "node:fs/promises";
 
+import { markdown } from "bun";
+
 import {
   CERTIFICATION_MANIFEST_PATH,
   readCertificationManifest,
@@ -25,7 +27,12 @@ import {
   readAdapterManifest,
   readPlans,
 } from "../../conformance/harness/run-plans.js";
-import type { CompatibilityMatrix } from "../compatibility-report.js";
+import type {
+  CompatibilityMatrix,
+  CONFORMANCE_RUNNERS,
+} from "../compatibility-report.js";
+
+type ReportRunners = typeof CONFORMANCE_RUNNERS;
 
 const canonical = "spec/kernel/authority-packet.json";
 const legacy = "spec/kernel/legacy/authority-packet.json";
@@ -33,8 +40,10 @@ const packetNames = new Map([
   [canonical, "canonical"],
   [legacy, "legacy"],
 ]);
-const heading = "## The certification model";
-const sectionBoundary = /(?=^## )/mu;
+const begin = "<!-- BEGIN generated kernel support -->";
+const end = "<!-- END generated kernel support -->";
+const header =
+  "| Implementation | Selected packets | Raw result | Profile certificates |";
 
 const legacyOnly = async (
   adapter: AdapterManifest,
@@ -73,7 +82,10 @@ const rawResult = async (
     : `${result.status}: ${counts.join(", ")}`;
 };
 
-const renderKernelSupport = async (matrix: CompatibilityMatrix) => {
+const renderKernelSupport = async (
+  matrix: CompatibilityMatrix,
+  runners: ReportRunners
+) => {
   const fleet = await readCertificationManifest(CERTIFICATION_MANIFEST_PATH);
   const rows: string[] = [];
   for (const entry of fleet.inventory) {
@@ -81,7 +93,26 @@ const renderKernelSupport = async (matrix: CompatibilityMatrix) => {
     if (adapter.boundary !== "kernel") {
       continue;
     }
-    const { implementationId, suiteId, suiteVersion } = adapter;
+    const matches = runners.filter(
+      (runner) =>
+        runner.project === entry.project &&
+        runner.adapterManifestPath === entry.adapter
+    );
+    const [runner] = matches;
+    if (!runner || matches.length !== 1) {
+      throw new Error(
+        `${entry.project}: expected one report runner for ${entry.adapter}, found ${matches.length}`
+      );
+    }
+    const { implementationId, language, suiteId, suiteVersion } = adapter;
+    if (
+      implementationId !== runner.implementationId ||
+      language !== runner.language
+    ) {
+      throw new Error(
+        `${entry.project}: ${entry.adapter} declares ${implementationId} (${language}), but the report runner declares ${runner.implementationId} (${runner.language})`
+      );
+    }
     const result = matrix.implementations
       .find((item) => item.implementationId === implementationId)
       ?.results.find(
@@ -105,33 +136,85 @@ const renderKernelSupport = async (matrix: CompatibilityMatrix) => {
       `| [${implementationId}](${entry.adapter}) | ${packets.join(" + ")} | ${raw} | ${profiles.join(", ") || "None"} |`
     );
   }
-  return [
-    heading,
-    "",
-    "Discovery checks Nx projects tagged `layer:certification` against the [runner inventory](tools/conformance/certification/certified-projects.json). The [shared engine](tools/conformance/harness/run.ts), not the adapter, grades the applicable checks in the selected plans. A passing result alone is not a certificate. Each kernel profile requires a complete run and matching negative controls for that implementation and backend.",
-    "",
-    "### Kernel support",
-    "",
-    `Adapters select the [canonical](${canonical}) packet and, during migration, may also select the [legacy](${legacy}) packet. Legacy checks do not certify a profile. See the [compatibility matrix](reports/compatibility/compatibility-matrix.json) for check IDs, evidence paths and undetected claims. N/A means not applicable.`,
-    "",
-    "| Implementation | Selected packets | Raw result | Profile certificates |",
-    "|---|---|---|---|",
-    ...rows,
-  ].join("\n");
+  return [begin, "", header, "|---|---|---|---|", ...rows, "", end].join("\n");
 };
 
-export const assertKernelSupport = async (matrix: CompatibilityMatrix) => {
+const supportProblem = (readme: string, expected: string) => {
+  let headings = 0;
+  let tables = 0;
+  let inSupport = false;
+  let inMarkers = false;
+  let tableInPlace = false;
+  const links: string[] = [];
+  markdown.render(readme, {
+    heading: (text) => {
+      inSupport = text.toLowerCase() === "kernel support";
+      if (inSupport) {
+        headings++;
+      }
+      return null;
+    },
+    link: (text, { href }) => {
+      if (text.toLowerCase() === "kernel support") {
+        links.push(href);
+      }
+      return text;
+    },
+    html: (text) => {
+      if (text.trim() === begin) {
+        inMarkers = true;
+      } else if (text.trim() === end) {
+        inMarkers = false;
+      }
+      return null;
+    },
+    th: (text) => ` ${text} |`,
+    thead: (cells) => {
+      if (`|${cells}` === header) {
+        tables++;
+        tableInPlace = inSupport && inMarkers;
+      }
+      return null;
+    },
+  });
+  if (headings !== 1 || tables !== 1) {
+    return `expected one Kernel support heading and one table, found ${headings} and ${tables}`;
+  }
+  if (!links.length || links.some((href) => href !== "#kernel-support")) {
+    return "link Kernel support to #kernel-support";
+  }
+  const lines = readme.split("\n");
+  const start = lines.indexOf(begin);
+  if (
+    !tableInPlace ||
+    start < 0 ||
+    start !== lines.lastIndexOf(begin) ||
+    lines.indexOf(end) <= start ||
+    lines.indexOf(end) !== lines.lastIndexOf(end)
+  ) {
+    return "place one marked table under Kernel support";
+  }
+  const difference = expected
+    .split("\n")
+    .findIndex((line, i) => lines[start + i] !== line);
+  return difference === -1
+    ? undefined
+    : `generated table differs at line ${start + difference + 1}`;
+};
+
+export const assertKernelSupport = async (
+  matrix: CompatibilityMatrix,
+  runners: ReportRunners
+) => {
   const readme = await readFile(
     new URL("../../../README.md", import.meta.url),
     "utf8"
   );
-  const sections = readme
-    .split(sectionBoundary)
-    .filter((section) => section.startsWith(heading));
-  const expected = await renderKernelSupport(matrix);
-  if (sections.length !== 1 || sections[0]?.trimEnd() !== expected) {
+  const expected = await renderKernelSupport(matrix, runners);
+  const problem = supportProblem(readme, expected);
+  if (problem) {
     throw new Error(
-      `README.md kernel support is stale. Expected:\n\n${expected}`
+      `README.md kernel support is stale: ${problem}. Expected table:\n\n${expected}`
     );
   }
 };
