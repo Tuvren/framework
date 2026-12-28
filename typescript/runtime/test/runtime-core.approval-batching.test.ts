@@ -18,6 +18,7 @@ import type { ApprovalDecision } from "@tuvren/core/tools";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import { createRunnerRegistry, createTuvrenRuntime } from "../src/index.ts";
+import { interruptAfter } from "./runtime-core-cold-recovery-test-helpers.ts";
 import {
   assistantText,
   assistantToolCalls,
@@ -57,7 +58,7 @@ const batch = async (
   });
   const dispatches: string[] = [];
   const inputs: (readonly TuvrenMessage[])[] = [];
-  const hooks: string[][] = [];
+  const hooks: ToolResultPart[][] = [];
   const assistant = assistantToolCalls([
     lookup(calls[0]),
     ...calls.slice(1).map(lookup),
@@ -66,13 +67,15 @@ const batch = async (
   if (position === "before") {
     response.reverse();
   }
+  const responses = [response];
   const runner: RuntimeRunner = {
     id: "batch",
     execute: fromSynchronousVariadicAwaited(({ messages }) => {
       inputs.push(messages);
-      return inputs.length === 1
+      const next = responses.shift();
+      return next
         ? {
-            messages: response,
+            messages: next,
             resolution: { type: "continue_iteration" },
             toolExecutionMode,
           }
@@ -106,7 +109,7 @@ const batch = async (
           name: `review-${index}`,
           aroundTool,
           afterIteration({ toolResults = [] }) {
-            hooks.push(toolResults.map((r) => r.callId));
+            hooks.push([...toolResults]);
           },
         })),
         tools: [
@@ -190,17 +193,9 @@ const batch = async (
       contextPolicy
     );
   };
-  const interruptAfter = (checkpoint: string) => {
-    const { completeStep } = kernel.run;
-    kernel.run.completeStep = async (...args) => {
-      const step = await completeStep(...args);
-      if (args[1] === checkpoint) {
-        kernel.run.completeStep = completeStep;
-        await block();
-        throw new Error("preempted owner");
-      }
-      return step;
-    };
+  const interrupt = async (): Promise<never> => {
+    await block();
+    throw new Error("preempted owner");
   };
   return {
     start,
@@ -209,7 +204,10 @@ const batch = async (
     dispatches,
     inputs,
     hooks,
-    interruptAfter,
+    responses,
+    interruptAt: (point: string) => {
+      interruptAfter({ kernel, interrupt }, point);
+    },
     replace,
   };
 };
@@ -575,6 +573,91 @@ test.each(rows)("middleware completion: $mode $moment $source", async (row) => {
   expect(dispatches).toEqual(executed);
 });
 
+test.each(
+  modes.flatMap((mode) =>
+    ["summarize", "retain"].map((policy) => ({ mode, policy }))
+  )
+)(
+  "$mode takeover after manifest: $policy completed batch without leaking earlier results to afterIteration",
+  async ({ mode, policy }) => {
+    const review: AroundToolHandler = async ({ callId }, next) => {
+      if (callId === "b") {
+        interruptAt("manifest");
+      }
+      return await next();
+    };
+    const {
+      start,
+      history,
+      dispatches,
+      inputs,
+      hooks,
+      responses,
+      interruptAt,
+      replace,
+    } = await batch(["z"], [], [review], mode);
+    expect(await start().awaitResult()).toMatchObject({ status: "completed" });
+    const first = await history();
+    expect(results(first)).toEqual([supplied("z")]);
+    const assistant = assistantToolCalls([lookup("a"), lookup("b")]);
+    responses.push([assistant]);
+    const summary = assistantText("A and B completed");
+    const completed = [supplied("a"), supplied("b")];
+    const exchange = [
+      assistant,
+      ...completed.map((part): TuvrenMessage => ({
+        role: "tool",
+        parts: [part],
+      })),
+    ];
+    const summarize = policy === "summarize";
+    const { handle, events } = await replace(
+      start(),
+      [],
+      () => {
+        expect(dispatches).toEqual(["z", "a", "b"]);
+      },
+      {
+        evaluate(manifest) {
+          if (!summarize || manifest.toolResults.total !== 3) {
+            return { action: "none" };
+          }
+          return {
+            action: "summarize",
+            execute({ messageHashes, helpers }) {
+              return [
+                ...messageHashes.slice(0, -exchange.length),
+                helpers.storeMessage(summary),
+              ];
+            },
+          };
+        },
+      }
+    );
+    expect(handle.status().phase).toBe("completed");
+    expect(eventIds(events, "tool.start")).toEqual(["a", "b"]);
+    const stored = await history();
+    expect(stored).toEqual([
+      ...first,
+      { role: "user", ...textSignal("batch") },
+      ...(summarize ? [summary] : exchange),
+      assistantText("done"),
+    ]);
+    const total = summarize ? 1 : 3;
+    expect(handle.status().manifest).toMatchObject({
+      messageCount: stored.length,
+      toolCalls: { total },
+      toolResults: { total },
+    });
+    expect(inputs).toHaveLength(4);
+    expect(inputs[3]).toEqual(stored.slice(0, -1));
+    expect(await start().awaitResult()).toMatchObject({ status: "completed" });
+    expect(inputs[4].slice(0, -1)).toEqual(stored);
+    expect(dispatches).toEqual(["z", "a", "b"]);
+    expect(hooks).toEqual([[supplied("z")], [], completed, [], []]);
+  }
+);
+
 const auxiliaryCalls = modes.flatMap((mode) =>
   ["pause", "resume"].flatMap((point) =>
     ["approve", "reject", "new"].map((action) => ({ mode, point, action }))
@@ -606,15 +689,8 @@ test.each(auxiliaryCalls)(
         approval: { toolCalls, completedResults: [] },
       };
     };
-    const {
-      start,
-      history,
-      dispatches,
-      inputs,
-      hooks,
-      interruptAfter,
-      replace,
-    } = await batch(["a", "b"], [], [review], mode, undefined, 1);
+    const { start, history, dispatches, inputs, hooks, interruptAt, replace } =
+      await batch(["a", "b"], [], [review], mode, undefined, 1);
     let paused = start();
     const original = await collectEvents(paused.events());
     const group = fresh ? ["a"] : ["a", "x"];
@@ -637,7 +713,11 @@ test.each(auxiliaryCalls)(
       ]);
       ({ decisions } = approve("b"));
     }
-    interruptAfter(point === "pause" ? "iterate" : "resume_running_status");
+    interruptAt(
+      point === "pause"
+        ? "checkpoint:iterate"
+        : "checkpoint:resume_running_status"
+    );
     const { handle: current, events } = await replace(
       paused.resolveApproval({ decisions }),
       original,
@@ -646,7 +726,7 @@ test.each(auxiliaryCalls)(
         hooks.length = 0;
       }
     );
-    expect(hooks).toEqual([["a"]]);
+    expect(hooks).toEqual([[supplied("a")]]);
     const request = current.status().approval;
     const pending = fresh ? ["b", "x"] : ["b"];
     expect(request?.toolCalls.map((c) => c.callId)).toEqual(pending);
@@ -672,7 +752,7 @@ test.each(auxiliaryCalls)(
     expect(emitted.toSorted(byId).map((e) => [e.callId, e.output])).toEqual(
       expected.toSorted(byId).map((r) => [r.callId, r.output])
     );
-    expect(hooks[1]).toEqual(["a", "b"]);
+    expect(hooks[1]).toEqual([supplied("a"), supplied("b")]);
     const stored = await history();
     expect(results(stored)).toEqual(expected);
     expect(last.status().manifest).toMatchObject({

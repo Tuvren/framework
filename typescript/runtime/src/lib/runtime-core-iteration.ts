@@ -746,13 +746,20 @@ const executeRecoveredIterationPhase = async (
   const iterationRunId = await beginTrackedIteration(host, input);
   const resolution: RuntimeResolution = { type: "continue_iteration" };
   const { messageHashes, messages } = input.headState;
-  const hashes = [...messageHashes, ...recoveryPlan.stagedMessageHashes];
-  const history = [...messages, ...recoveryPlan.stagedMessages];
-  const local = new Set(recoveryPlan.completedCallIds);
   const toolResults = [...recoveryPlan.completedToolResults];
-  for (const entry of history.slice(hashes.lastIndexOf(hash) + 1)) {
-    if (entry.role === "tool") {
-      toolResults.push(...entry.parts.filter((r) => !local.has(r.callId)));
+  const assistantIndex =
+    recoveryPlan.disposition === "resume_tool_batch"
+      ? [...messageHashes, ...recoveryPlan.stagedMessageHashes].lastIndexOf(
+          hash
+        )
+      : -1;
+  if (assistantIndex >= 0) {
+    const history = [...messages, ...recoveryPlan.stagedMessages];
+    const local = new Set(recoveryPlan.completedCallIds);
+    for (const entry of history.slice(assistantIndex + 1)) {
+      if (entry.role === "tool") {
+        toolResults.push(...entry.parts.filter((r) => !local.has(r.callId)));
+      }
     }
   }
   return await completePreparedIteration(host, input, iterationRunId, {
