@@ -136,70 +136,83 @@ const renderKernelSupport = async (
       `| [${implementationId}](${entry.adapter}) | ${packets.join(" + ")} | ${raw} | ${profiles.join(", ") || "None"} |`
     );
   }
-  return [begin, "", header, "|---|---|---|---|", ...rows, "", end].join("\n");
+  const profileIds = new Set(
+    [...fleet.certified, ...matrix.certificates].map((row) => row.profile)
+  );
+  return {
+    expected: [begin, "", header, "|---|---|---|---|", ...rows, "", end].join(
+      "\n"
+    ),
+    profileIds: [...profileIds].sort((a, b) => b.length - a.length),
+  };
 };
 
-const supportProblem = (readme: string, expected: string) => {
-  let headings = 0;
-  let tables = 0;
-  let inSupport = false;
-  let inMarkers = false;
-  let tableInPlace = false;
+const navigationProblem = (readme: string) => {
+  let lastHeading: string | undefined;
+  let tableHeading: string | undefined;
   const links: string[] = [];
-  markdown.render(readme, {
-    heading: (text) => {
-      inSupport = text.toLowerCase() === "kernel support";
-      if (inSupport) {
-        headings++;
-      }
-      return null;
+  markdown.render(
+    readme,
+    {
+      heading: (_, { id }) => {
+        lastHeading = id;
+        return null;
+      },
+      html: (text) => {
+        if (text.trim() === begin) {
+          tableHeading = lastHeading;
+        }
+        return null;
+      },
+      link: (text, { href }) => {
+        if (text.toLowerCase() === "kernel support") {
+          links.push(href);
+        }
+        return text;
+      },
     },
-    link: (text, { href }) => {
-      if (text.toLowerCase() === "kernel support") {
-        links.push(href);
-      }
-      return text;
-    },
-    html: (text) => {
-      if (text.trim() === begin) {
-        inMarkers = true;
-      } else if (text.trim() === end) {
-        inMarkers = false;
-      }
-      return null;
-    },
-    th: (text) => ` ${text} |`,
-    thead: (cells) => {
-      if (`|${cells}` === header) {
-        tables++;
-        tableInPlace = inSupport && inMarkers;
-      }
-      return null;
-    },
-  });
-  if (headings !== 1 || tables !== 1) {
-    return `expected one Kernel support heading and one table, found ${headings} and ${tables}`;
+    { headings: { ids: true } }
+  );
+  if (tableHeading !== "kernel-support") {
+    return "#kernel-support must reach the heading immediately preceding the marked table";
   }
-  if (!links.length || links.some((href) => href !== "#kernel-support")) {
+  if (!links.length || links.some((href) => href !== `#${tableHeading}`)) {
     return "link Kernel support to #kernel-support";
   }
+};
+
+const supportProblem = (
+  readme: string,
+  expected: string,
+  profileIds: readonly string[]
+) => {
   const lines = readme.split("\n");
   const start = lines.indexOf(begin);
+  const finish = lines.indexOf(end);
   if (
-    !tableInPlace ||
     start < 0 ||
-    start !== lines.lastIndexOf(begin) ||
-    lines.indexOf(end) <= start ||
-    lines.indexOf(end) !== lines.lastIndexOf(end)
+    finish <= start ||
+    readme.indexOf(begin) !== readme.lastIndexOf(begin) ||
+    readme.indexOf(end) !== readme.lastIndexOf(end)
   ) {
-    return "place one marked table under Kernel support";
+    return "place exactly one pair of markers around the generated table";
   }
   const difference = expected
     .split("\n")
     .findIndex((line, i) => lines[start + i] !== line);
-  return difference === -1
-    ? undefined
-    : `generated table differs at line ${start + difference + 1}`;
+  if (difference !== -1) {
+    return `generated table differs at line ${start + difference + 1}`;
+  }
+  for (const [i, line] of lines.entries()) {
+    if (i >= start && i <= finish) {
+      continue;
+    }
+    const profile = profileIds.find((id) => line.includes(id));
+    if (profile) {
+      return `line ${i + 1}: ${profile} — profile certificates are listed only in the generated Kernel support table`;
+    }
+  }
+  return navigationProblem(readme);
 };
 
 export const assertKernelSupport = async (
@@ -210,8 +223,8 @@ export const assertKernelSupport = async (
     new URL("../../../README.md", import.meta.url),
     "utf8"
   );
-  const expected = await renderKernelSupport(matrix, runners);
-  const problem = supportProblem(readme, expected);
+  const { expected, profileIds } = await renderKernelSupport(matrix, runners);
+  const problem = supportProblem(readme, expected, profileIds);
   if (problem) {
     throw new Error(
       `README.md kernel support is stale: ${problem}. Expected table:\n\n${expected}`

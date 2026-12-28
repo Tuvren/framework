@@ -263,6 +263,25 @@ test("both compatibility freshness targets hash the README", () => {
   }
 });
 
+test("Bun assigns distinct heading anchors across markup and punctuation", () => {
+  const anchors: (string | undefined)[] = [];
+  markdown.render(
+    "### Kernel <em>support</em>\n\n### Kernel support!\n\n### Kernel support",
+    {
+      heading: (_, { id }) => {
+        anchors.push(id);
+        return null;
+      },
+    },
+    { headings: { ids: true } }
+  );
+  expect(anchors).toEqual([
+    "kernel-support",
+    "kernel-support-1",
+    "kernel-support-2",
+  ]);
+});
+
 describe("README kernel support", () => {
   const root = path.resolve(import.meta.dirname, "../..");
   const cli = "tools/scripts/compatibility-report.ts";
@@ -376,6 +395,12 @@ describe("README kernel support", () => {
   const overstated = table.replace(RUST_ROW, (line) =>
     line.replace("None", "`kernel.memory`")
   );
+  const begin = "<!-- BEGIN generated kernel support -->";
+  const end = "<!-- END generated kernel support -->";
+  const beforeFirstTurn = (addition: string) =>
+    readme.replace("## First Turn", `${addition}\n\n## First Turn`);
+  const spaced = overstated.replace("Raw result", "Raw  result");
+  const html = markdown.html(overstated);
   for (const [name, changed] of [
     [
       "a README-only certificate overstatement",
@@ -383,16 +408,25 @@ describe("README kernel support", () => {
     ],
     [
       "a duplicate support section before First Turn",
-      readme.replace(
-        "## First Turn",
-        `### Kernel support\n\n${overstated}\n\n## First Turn`
-      ),
+      beforeFirstTurn(`### Kernel support\n\n${overstated}`),
     ],
     [
       "a second unmarked table after the real one",
       `${readme}\n${overstated}\n`,
     ],
-    ["a second support heading alone", `${readme}\n## Kernel support\n`],
+    [
+      "an earlier punctuated heading taking the support anchor",
+      beforeFirstTurn("### Kernel support!"),
+    ],
+    [
+      "an earlier HTML-emphasized heading taking the support anchor",
+      beforeFirstTurn("### Kernel <em>support</em>"),
+    ],
+    ["a second marked block", `${readme}\n${begin}\n\n${table}\n\n${end}\n`],
+    [
+      "an end marker moved before the Rust row",
+      readme.replace(end, "").replace(RUST_ROW, `${end}\n\n$&`),
+    ],
     [
       "a support table hidden in a code block",
       readme
@@ -418,12 +452,70 @@ describe("README kernel support", () => {
     test(`${name} fails freshness`, async () => {
       expect(changed).not.toBe(readme);
       const result = await check(changed);
-      expect(result.code).not.toBe(0);
+      expect(result.code).toBe(1);
       expect(result.stderr).toContain("README.md kernel support is stale");
       expect(result.stderr).toContain(table);
       expect(result.stderr).not.toContain("## The certification model");
     });
   }
+
+  for (const [name, addition, profileId] of [
+    [
+      "an HTML-emphasized heading with a false table",
+      `### Kernel <em>support</em>\n\n${spaced}`,
+      "kernel.memory",
+    ],
+    [
+      "a false table with extra header whitespace",
+      `### Results by port\n\n${spaced}`,
+      "kernel.memory",
+    ],
+    ["a raw HTML table", html, "kernel.memory"],
+    [
+      "a raw HTML table in a disclosure",
+      `<details>\n${html}</details>`,
+      "kernel.memory",
+    ],
+    [
+      "a code span",
+      "`kernel.backend-spi.reclamation`",
+      "kernel.backend-spi.reclamation",
+    ],
+    ["a fenced code block", "~~~\nkernel.memory\n~~~", "kernel.memory"],
+    [
+      "a profile from discovery alone",
+      "tuvren.providers.provider-api",
+      "tuvren.providers.provider-api",
+    ],
+  ] as const) {
+    test(`${name} outside the generated block fails freshness`, async () => {
+      const changed = beforeFirstTurn(addition);
+      const line = changed
+        .slice(0, changed.indexOf(profileId))
+        .split("\n").length;
+      const result = await check(changed);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(`line ${line}: ${profileId}`);
+      expect(result.stderr).toContain(
+        "profile certificates are listed only in the generated Kernel support table"
+      );
+    });
+  }
+
+  test("a false sentence beside the table fails freshness", async () => {
+    const changed = readme.replace(end, `${end}\n\nRust holds kernel.memory.`);
+    const result = await check(changed);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("kernel.memory");
+    expect(result.stderr).toContain(
+      "profile certificates are listed only in the generated Kernel support table"
+    );
+  });
+
+  test("an unrelated earlier heading does not capture the support anchor", async () => {
+    const result = await check(beforeFirstTurn("### Results by port"));
+    expect(result.code, result.stderr).toBe(0);
+  });
 
   test("explanatory prose can change without refreshing the table", async () => {
     const changed = readme.replace(
