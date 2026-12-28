@@ -32,6 +32,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 
 import { createMemoryAuthoritySource } from "../../conformance/harness/core/authority-source.ts";
 import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
+import { failureProbeAdapterScript } from "../../conformance/harness/test/run-adapters-fixture.ts";
 import {
   classifyConformanceReportStatus,
   CONFORMANCE_RUNNERS,
@@ -58,6 +59,13 @@ import { readConformanceSuiteManifest } from "./conformance-suite-manifest.ts";
 
 const SCHEMA_VIOLATION = /certification-evidence\.schema\.json/u;
 const CERTIFICATE_COMPLETE_VIOLATION = /certificate\/complete/u;
+
+const checkedIn = (check: ConformanceCheckResult) =>
+  toCheckedInCheckResult(
+    check,
+    (id) =>
+      `bun tools/conformance/harness/run.ts --adapter adapter.json --check ${id}`
+  );
 
 const runnerEvidence = () => ({
   adapterId: "sample",
@@ -176,6 +184,7 @@ const cli = "tools/scripts/compatibility-report.ts";
 const reports = "reports/compatibility";
 const matrixFile = "compatibility-matrix.json";
 const retainedLog = /; log: (.+)/u;
+const harnessLog = /conformance failure artifacts retained at (.+)/u;
 const harnessTarget = "certification-harness.framework-rust-certification.json";
 const interopManifest =
   "spec/conformance/interop/rust-kernel/scenarios/suite-manifest.json";
@@ -220,6 +229,7 @@ const prepareRefresh = async (directory: string) => {
     `
     import { runCommand as run } from ${JSON.stringify(path.join(root, "tools/scripts/lib/command-runner.ts"))};
     export const runCommand = (args, options) => {
+      if (args[0] === "git") return run(args, options);
       const target = args[1] === "tools/scripts/repl-host-interop-smoke.ts" ? "interop"
         : args[1] === "tools/conformance/harness/run.ts" ? "harness" : undefined;
       if (!target) return {code: 0, stdout: "", stderr: ""};
@@ -265,7 +275,8 @@ const prepareRefresh = async (directory: string) => {
 const refresh = (
   directory: string,
   allow = false,
-  control?: RunCommandResult & { target: string }
+  control?: RunCommandResult & { target: string },
+  logDirectory?: string
 ) =>
   runCommand(
     [process.execPath, cli, ...(allow ? ["--allow-failing-evidence"] : [])],
@@ -274,7 +285,7 @@ const refresh = (
       captureOutput: true,
       env: {
         CONTROL: JSON.stringify(control ?? {}),
-        VERIFY_LOG_DIR: undefined,
+        VERIFY_LOG_DIR: logDirectory,
       },
     }
   );
@@ -407,12 +418,281 @@ for (const target of ["harness", "interop"]) {
   }
 }
 
+for (const failing of [true, false]) {
+  test(`compatibility refresh with complete ${failing ? "failing" : "green"} interop report and exit 1`, async () => {
+    await scratch(async (directory) => {
+      await prepareRefresh(directory);
+      const green = await readFile(
+        path.join(directory, "interop.json"),
+        "utf8"
+      );
+      const stdout = failing
+        ? green.replace('"completed":true', '"completed":false')
+        : green;
+      const stderr = "MARK-INTEROP-AFTER-REPORT";
+      for (const allow of [true, false]) {
+        const result = await refresh(directory, allow, {
+          target: "interop",
+          code: 1,
+          stdout,
+          stderr,
+        });
+        expect(result.code, result.stderr).toBe(allow ? 0 : 1);
+        const artifacts = await readArtifacts(directory);
+        const evidence: {
+          checkResults: ConformanceCheckResult[];
+          summary: unknown;
+          telemetry?: { schemaUrl: string };
+        } = JSON.parse(artifacts.get(`evidence/${interopFile}`) ?? "");
+        const summary = {
+          passedChecks: failing ? 8 : 0,
+          failedChecks: failing ? 1 : 9,
+          totalChecks: 9,
+        };
+        expect(evidence).toMatchObject({
+          exitCode: 1,
+          status: "fail",
+          reportStatus: "unexpected_fail",
+        });
+        expect(evidence.summary).toEqual(summary);
+        expect(JSON.parse(artifacts.get(matrixFile) ?? "")).toMatchObject({
+          interop: [{ status: "fail", checkSummary: summary }],
+        });
+        expect(evidence).not.toHaveProperty("stdout");
+        expect(evidence).not.toHaveProperty("stderr");
+        if (failing) {
+          expect(evidence.telemetry?.schemaUrl).toBe("urn:test");
+          expect(evidence.checkResults[0]?.assertionResults[0]).toMatchObject({
+            assertionId: "completed",
+            status: "fail",
+          });
+          expect(evidence.checkResults[0]).not.toHaveProperty("failure");
+        } else {
+          for (const check of evidence.checkResults) {
+            expect(check.failure?.classification).toBe("verification");
+          }
+        }
+        const log = await readFile(
+          result.stderr.match(retainedLog)?.[1] ?? "",
+          "utf8"
+        );
+        expect(log).toContain(stdout);
+        expect(log).toContain(stderr);
+      }
+    });
+  });
+}
+
+for (const destination of [
+  "",
+  `${reports}/evidence/.cache/verification`,
+  ".cache/custom",
+]) {
+  test(`compatibility refresh keeps diagnostics isolated for VERIFY_LOG_DIR=${JSON.stringify(destination)}`, async () => {
+    await scratch(async (directory) => {
+      await prepareRefresh(directory);
+      const result = await refresh(
+        directory,
+        true,
+        {
+          target: "interop",
+          code: 1,
+          stdout: "MARK-OUT",
+          stderr: "MARK-ERR",
+        },
+        destination
+      );
+      expect(result.code, result.stderr).toBe(0);
+      const log = result.stderr.match(retainedLog)?.[1] ?? "";
+      const expected =
+        destination === ".cache/custom" ? destination : ".cache/verification";
+      expect(log.startsWith(path.join(directory, expected, "run-")), log).toBe(
+        true
+      );
+      const retained = await readFile(log, "utf8");
+      expect(retained).toContain("MARK-OUT");
+      expect(retained).toContain("MARK-ERR");
+      expect(
+        (await readdir(directory)).some((name) => name.startsWith("run-"))
+      ).toBe(false);
+      await readArtifacts(directory);
+    });
+  });
+}
+
+const expectPrivateFailure = async (
+  directory: string,
+  capture: RunCommandResult,
+  marker: string
+) => {
+  const result = await refresh(directory, true, {
+    ...capture,
+    target: "harness",
+  });
+  expect(result.code, result.stderr).toBe(0);
+  const artifacts = await readArtifacts(directory);
+  for (const [name, text] of artifacts) {
+    expect(text.includes(marker), name).toBe(false);
+  }
+  const log = await readFile(
+    result.stderr.match(retainedLog)?.[1] ?? "",
+    "utf8"
+  );
+  expect(log).toContain(marker);
+  const stored: { checkResults: [ConformanceCheckResult]; status: string } =
+    JSON.parse(artifacts.get(`evidence/${harnessTarget}`) ?? "");
+  expect(stored.status).toBe("fail");
+  return stored.checkResults[0];
+};
+
+test("compatibility refresh keeps real provisioning adapter stderr in the run and logs only", async () => {
+  await scratch(async (directory) => {
+    await prepareRefresh(directory);
+    const marker = "MARK-PROVISION-STDERR";
+    const adapter = path.join(directory, "adapter.json");
+    const packet = path.join(directory, "packet.json");
+    const plan = path.join(directory, "plan.json");
+    const bundle = path.join(directory, "run.json");
+    await writeFile(packet, JSON.stringify({ packetId: "failure" }));
+    await writeFile(
+      adapter,
+      JSON.stringify({
+        adapterId: "failure-probe",
+        authorityPackets: [packet],
+        boundary: "framework",
+        capabilities: ["failure"],
+        command: [
+          "bun",
+          "--eval",
+          failureProbeAdapterScript.replace(
+            "storage provisioning failed",
+            `${marker} storage provisioning failed`
+          ),
+        ],
+        implementationId: "failure-probe",
+        language: "typescript",
+        protocol: {
+          name: "tuvren.conformance-adapter",
+          transport: "json-rpc-2.0-stdio",
+          version: "0.1.0",
+        },
+        suiteId: "failure",
+        suiteVersion: "0.1.0",
+      })
+    );
+    await writeFile(
+      plan,
+      JSON.stringify({
+        applicability: { capabilities: ["failure"] },
+        checks: [
+          {
+            assertions: [
+              { equals: "observed", field: "$.status", kind: "resultField" },
+            ],
+            checkId: "failure.provisioning",
+            input: { request: "provision" },
+            operation: "provision",
+          },
+        ],
+        packetId: "failure",
+        planId: "failure",
+        planVersion: "0.1.0",
+      })
+    );
+    const capture = await runCommand(
+      [
+        process.execPath,
+        "tools/conformance/harness/run.ts",
+        "--adapter",
+        adapter,
+        "--plan",
+        plan,
+        "--evidence-out",
+        bundle,
+      ],
+      {
+        cwd: root,
+        captureOutput: true,
+        env: { VERIFY_LOG_DIR: path.join(directory, ".cache/harness") },
+      }
+    );
+    expect(capture.code, capture.stderr).toBe(1);
+    const run: unknown = JSON.parse(await readFile(bundle, "utf8"));
+    assertConformanceEvidence(run, "provisioning failure");
+    expect(run.checkResults[0]?.failure?.stderrTail).toContain(marker);
+    const retained = capture.stderr.match(harnessLog)?.[1];
+    expect(await readFile(retained ?? "", "utf8")).toContain(marker);
+    const check = await expectPrivateFailure(directory, capture, marker);
+    expect(check.failure?.classification).toBe("environment");
+    expect(check.failure?.replay).toBe(
+      "bun tools/conformance/harness/run.ts --adapter rust/conformance-adapter/adapter.json --check failure.provisioning"
+    );
+  });
+});
+
+for (const field of [
+  "process.stderrTail",
+  "cleanupError",
+  "failure.replay",
+  "assertion.message",
+]) {
+  test(`compatibility refresh isolates structured ${field}`, async () => {
+    await scratch(async (directory) => {
+      await prepareRefresh(directory);
+      const marker = "MARK-PRIVATE-DIAGNOSTIC";
+      const message =
+        field === "assertion.message" ? marker.padEnd(65_586, "x") : undefined;
+      const check = {
+        ...createCheckResult(
+          "sample.check",
+          [createAssertionResult("sample.check.1.resultField", false, message)],
+          {
+            ...(field === "process.stderrTail"
+              ? { process: { stderrTail: marker } }
+              : {}),
+            ...(field === "cleanupError" ? { cleanupError: marker } : {}),
+          }
+        ),
+        failure: {
+          classification: "implementation",
+          replay:
+            field === "failure.replay"
+              ? `bun sample.ts ${marker}`
+              : "bun sample.ts",
+        },
+      };
+      const evidence = {
+        ...runnerEvidence(),
+        checkResults: [check],
+        status: "fail",
+        summary: {
+          ...runnerEvidence().summary,
+          failedChecks: 1,
+          passedChecks: 0,
+        },
+      };
+      const stored = await expectPrivateFailure(
+        directory,
+        { code: 1, stdout: JSON.stringify(evidence), stderr: "" },
+        marker
+      );
+      expect(stored.assertionResults[0]?.message).toBeUndefined();
+      expect(stored.failure).toEqual({
+        classification: "implementation",
+        replay:
+          "bun tools/conformance/harness/run.ts --adapter rust/conformance-adapter/adapter.json --check sample.check",
+      });
+    });
+  });
+}
+
 test("compatibility refresh publishes compact structured failures only as red results", async () => {
   await scratch(async (directory) => {
     await prepareRefresh(directory);
     const failure = {
       classification: "implementation",
-      replay: "bun sample.ts",
+      replay:
+        "bun tools/conformance/harness/run.ts --adapter rust/conformance-adapter/adapter.json --check sample.check",
     };
     const evidence = {
       ...runnerEvidence(),
@@ -818,20 +1098,20 @@ describe("conformance evidence contract", () => {
     expect(() => {
       assertConformanceEvidence(evidence, "runner evidence");
     }).not.toThrow();
-    const checkedIn = {
+    const compact = {
       ...evidence,
-      checkResults: evidence.checkResults.map(toCheckedInCheckResult),
+      checkResults: evidence.checkResults.map(checkedIn),
     };
-    expect(checkedIn.checkResults[0]?.failure).toEqual({
+    expect(compact.checkResults[0]?.failure).toEqual({
       classification: "implementation",
       replay: failed.failure.replay,
     });
-    expect(checkedIn.checkResults[1]).toEqual(passed);
-    expect(JSON.stringify(checkedIn)).not.toContain("sk-live-raw");
+    expect(compact.checkResults[1]).toEqual(passed);
+    expect(JSON.stringify(compact)).not.toContain("sk-live-raw");
     expect(() => {
-      assertConformanceEvidence(checkedIn, "checked-in evidence");
+      assertConformanceEvidence(compact, "checked-in evidence");
     }).not.toThrow();
-    expect(findCheckedInFailureViolations(checkedIn.checkResults)).toEqual([]);
+    expect(findCheckedInFailureViolations(compact.checkResults)).toEqual([]);
     expect(findCheckedInFailureViolations(evidence.checkResults)).toEqual([
       "checkResults[0].failure must keep only classification and replay; found arguments, exit, frameLog, observation, operands, stderrTail",
     ]);
@@ -852,11 +1132,9 @@ describe("conformance evidence contract", () => {
       },
     });
     const original = check("random-first", "random-second");
-    const checkedIn = toCheckedInCheckResult(original);
-    expect(checkedIn).toEqual(
-      toCheckedInCheckResult(check("other-first", "other-second"))
-    );
-    expect(checkedIn.details).toEqual({
+    const compact = checkedIn(original);
+    expect(compact).toEqual(checkedIn(check("other-first", "other-second")));
+    expect(compact.details).toEqual({
       fault: {
         armed: [{ token: "fault-token-1" }, { token: "fault-token-2" }],
         activations: ["fault-token-2", "fault-token-1"],
@@ -865,6 +1143,27 @@ describe("conformance evidence contract", () => {
       other: "unchanged",
     });
     expect(original.details.fault.armed[0]?.token).toBe("random-first");
+  });
+
+  test("checked-in passing checks bound text and isolate process streams even without epochs", () => {
+    const oversized = "x".repeat(257);
+    const check = createCheckResult(
+      "sample.check",
+      [
+        {
+          ...createAssertionResult("condition", true, oversized),
+          when: "not_applied",
+        },
+      ],
+      {
+        process: { pid: 123, exit: { code: 0 }, stderrTail: "local only" },
+        adapterErrors: { step: { message: oversized } },
+      }
+    );
+    const compact = checkedIn(check);
+    expect(compact.details?.process).toEqual({ exit: { code: 0 } });
+    expect(compact.assertionResults[0]?.when).toBe("not_applied");
+    expect(JSON.stringify(compact)).not.toContain(oversized);
   });
 
   test("checked-in process-crash evidence retains epoch exits without transient process IDs", () => {
@@ -892,8 +1191,8 @@ describe("conformance evidence contract", () => {
         },
       },
     });
-    const compact = toCheckedInCheckResult(check(200));
-    expect(compact).toEqual(toCheckedInCheckResult(check(300)));
+    const compact = checkedIn(check(200));
+    expect(compact).toEqual(checkedIn(check(300)));
     expect(compact.details?.process).toEqual({
       epochs: [
         {
@@ -950,8 +1249,8 @@ describe("conformance evidence contract", () => {
       },
     });
     const original = check(100);
-    const compact = toCheckedInCheckResult(original);
-    expect(compact).toEqual(toCheckedInCheckResult(check(200)));
+    const compact = checkedIn(original);
+    expect(compact).toEqual(checkedIn(check(200)));
     expect(compact.details).toEqual({
       processes: [
         {
