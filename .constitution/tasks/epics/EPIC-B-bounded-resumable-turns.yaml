@@ -320,7 +320,7 @@ decisions:
       - name: Carry out the decided calls first
         pros:
           - "Matches master, and a decision never outlives the segment in which the host gave it."
-          - "The result of every decided call that ran or was rejected is durable before the next pause, so a takeover at that pause cannot run it again. A call that a second gate pauses has no result yet, and its edit is not kept."
+          - "The result of every decided call that ran or was rejected is durable before the next pause, so a takeover at that pause cannot run it again. A call that a second gate pauses has no result yet, and its edit is lost if another runtime takes over."
         cons:
           - "With calls A, B and C and one request for A and C, C runs before B, although the batch is sequential."
       - name: Keep the assistant's order throughout
@@ -375,6 +375,7 @@ closeout:
     - "When storing the first result after an approval fails, the run closes as failed, but the branch then refuses the next turn. Same on master (OD-24). A failure on a later result of a resumed approval keeps the earlier results and leaves the branch usable."
     - "A crash while the calls of one grouped decision are being carried out loses the decisions that have no stored result yet, so a replacement runtime admits those calls afresh: a rejected call can run and an edit is lost. Same on master; closing it needs the durable decision record of OD-47."
     - "When a second gate pauses a call the host has already edited and the runtime is lost before that call runs, the replacement asks for approval again with the original input; the host must repeat its edit. Keeping it needs the durable decision record of OD-47."
+    - "In a parallel batch, middleware that repeats a sibling's result before that result is stored fails the turn with invalid_stream_event. Same on master."
     - "During a takeover, a context rewrite that puts an extra copy of a stored result before its assistant message leaves that extra copy in history. Same on master."
     - "When a replacement runtime recovers a batch without an approval and storing a later result fails, a result it had just stored is lost. Same on master."
     - "A call that another call's middleware puts into its approval request is not charged against the server rate limit. Same on master; AX003 does not cover grouped requests."
