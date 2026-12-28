@@ -13,7 +13,7 @@ Most agent frameworks treat durability as an afterthought: state lives in proces
 - **Every turn is checkpointed, not just logged.** A crash mid-turn resumes from the last durable write, not from the start of the conversation.
 - **Threads branch like Git branches.** Forking a conversation to explore an alternate path is a first-class kernel operation, not an application-level workaround.
 - **The kernel knows nothing about agents.** It provides mechanism — immutable content storage, structured snapshots, a history DAG, write-ahead tracking — without policy. It doesn't know what a "model call" or a "tool" is. That separation is what lets the framework layer evolve (new runners, new providers) without touching the durability guarantee underneath it.
-- **Cross-language semantics are defined once.** Every implementation — TypeScript, Rust, Go, Python, Dart — is certified against the same language-neutral authority, not against another implementation's source. See [The certification model](#the-certification-model).
+- **Cross-language semantics are defined once.** Language-neutral contracts and plans define kernel behavior, not another implementation's source. [Kernel support](#kernel-support) shows which checks each implementation passes and which profiles it holds.
 
 Read `docs/KrakenKernelSpecification.md` for the full kernel semantics and `docs/KrakenFrameworkSpecification.md` for the framework/runner layer built on top of it.
 
@@ -50,8 +50,8 @@ TypeScript is the full framework implementation. Rust, Go, Python, and Dart are 
 - `spec/` — language-neutral authority: authority packets, CDDL/TypeSpec contracts, generated artifacts, and conformance plans/fixtures per port (`kernel`, `core`, `providers`, `tools`, `runners`, `streaming`, `host`, `telemetry`, `interop`, `extensions`).
 - `typescript/` — the TypeScript reference implementation: kernel, runtime, providers, runners, streaming, tools/drivers, telemetry, and the host REPL, plus each boundary's conformance adapters and certification wrappers.
 - `rust/` — the Rust kernel-port line: the kernel (`rust/kernel`), its gRPC service (`rust/kernel-grpc-service`), and both the kernel-specific and generic framework conformance adapter/certification pairs (`rust/kernel-conformance-adapter` + `rust/kernel-certification`, `rust/conformance-adapter` + `rust/certification`).
-- `go/` and `python/` — the Go and Python kernel-port lines, following the same flat-per-unit shape as Rust: `<lang>/kernel`, `<lang>/kernel-conformance-adapter`, `<lang>/kernel-certification`, registered in the root `go.work` and `pyproject.toml`/`uv.lock` respectively. Both are certified today at full eight-capability parity with the TypeScript memory baseline, with 68 of 72 kernel conformance checks applicable and passing (the remaining 4 are non-applicable durable-backend/shared-clock checks a process-local memory backend can't exercise).
-- `dart/` — the Dart kernel-port line, following the same flat-per-unit shape: `dart/kernel`, `dart/kernel-conformance-adapter`, `dart/kernel-certification`, registered as members of the root `pubspec.yaml` pub workspace and pinned by the committed `pubspec.lock`. Certified today at the same capability parity and check count as Go and Python — 68 of 72 applicable kernel conformance checks passing, 4 non-applicable.
+- `go/` and `python/` — the Go and Python kernel-port lines, following the same flat-per-unit shape as Rust: `<lang>/kernel`, `<lang>/kernel-conformance-adapter`, `<lang>/kernel-certification`, registered in the root `go.work` and `pyproject.toml`/`uv.lock` respectively.
+- `dart/` — the Dart kernel-port line, following the same flat-per-unit shape: `dart/kernel`, `dart/kernel-conformance-adapter`, `dart/kernel-certification`, registered as members of the root `pubspec.yaml` pub workspace and pinned by the committed `pubspec.lock`.
 - `tools/` — shared, language-neutral tooling: the semantic conformance engine (`tools/conformance/harness/run.ts`), the adapter protocol, certification discovery, codegen/validation scripts, and generators.
 - `docs/` — human-authored specifications (`KrakenKernelSpecification.md`, `KrakenFrameworkSpecification.md`) and contributor guides (`docs/guides/`).
 
@@ -107,7 +107,21 @@ Check your local CLI with `devenv version`. `devenv.lock` pins project inputs, n
 
 ## The certification model
 
-Cross-language truth lives in committed, machine-readable authority under `spec/` — authority packets and conformance plans — never in Markdown or in any one implementation's source. Certification is discovery-driven: every Nx project tagged `layer:certification` is discovered automatically and cross-checked against a manifest (`tools/conformance/certification/certified-projects.json`) by a hard-fail parity gate, so a certification runner can't silently disappear or go unregistered. Each certified project wraps a language-specific conformance adapter — a protocol-only process that never grades its own output — and the shared semantic engine (`tools/conformance/harness/run.ts`) evaluates that adapter's behavior against the authority-defined conformance plan, so every implementation of a given port is judged against the same neutral checks.
+Discovery checks Nx projects tagged `layer:certification` against the [runner inventory](tools/conformance/certification/certified-projects.json). The [shared engine](tools/conformance/harness/run.ts), not the adapter, grades the applicable checks in the selected plans. A passing result alone is not a certificate. Each kernel profile requires a complete run and matching negative controls for that implementation and backend.
+
+### Kernel support
+
+Adapters select the [canonical](spec/kernel/authority-packet.json) packet and, during migration, may also select the [legacy](spec/kernel/legacy/authority-packet.json) packet. Legacy checks do not certify a profile. See the [compatibility matrix](reports/compatibility/compatibility-matrix.json) for check IDs, evidence paths and undetected claims. N/A means not applicable.
+
+| Implementation | Selected packets | Raw result | Profile certificates |
+|---|---|---|---|
+| [dart-kernel](dart/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 241 N/A | None |
+| [go-kernel](go/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 241 N/A | None |
+| [python-kernel](python/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 241 N/A | None |
+| [rust-kernel](rust/kernel-conformance-adapter/adapter.json) | canonical | 146 passed, 91 N/A | None |
+| [typescript-kernel-memory](typescript/kernel/conformance-adapter/adapter.json) | canonical | 217 passed, 20 N/A | `kernel.backend-spi`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory` |
+| [typescript-kernel-postgres](typescript/kernel/conformance-adapter/adapter-postgres.json) | canonical | 237 passed, 0 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash`, `kernel.shared-backend` |
+| [typescript-kernel-sqlite](typescript/kernel/conformance-adapter/adapter-sqlite.json) | canonical | 235 passed, 2 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash` |
 
 ## Guides
 

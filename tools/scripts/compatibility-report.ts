@@ -75,7 +75,7 @@ import type {
 import { readConformanceSuiteManifest } from "./lib/conformance-suite-manifest.js";
 import { createVerificationLogs } from "./lib/verification-logs.js";
 
-interface CompatibilityMatrix {
+export interface CompatibilityMatrix {
   certificates: CompatibilityCertificate[];
   generatedAtMs: number;
   implementations: CompatibilityImplementation[];
@@ -1569,6 +1569,9 @@ const checkCompatibilityEvidence = async (): Promise<void> => {
       ].join("\n")
     );
   }
+
+  const { assertKernelSupport } = await import("./lib/kernel-support.js");
+  await assertKernelSupport(matrix);
 };
 
 const resetHermeticBuildBoundary = async (): Promise<void> => {

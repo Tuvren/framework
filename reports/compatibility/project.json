@@ -11,6 +11,7 @@
       "inputs": [
         "default",
         "^production",
+        "{workspaceRoot}/README.md",
         "{workspaceRoot}/tools/scripts/**/*",
         "{workspaceRoot}/tools/conformance/**/*",
         "{workspaceRoot}/spec/conformance/**/*",
@@ -59,6 +60,7 @@
       "inputs": [
         "default",
         "^production",
+        "{workspaceRoot}/README.md",
         "{workspaceRoot}/tools/scripts/**/*",
         "{workspaceRoot}/tools/conformance/**/*",
         "{workspaceRoot}/spec/conformance/**/*",
