@@ -63,6 +63,8 @@ export interface InterruptedIterationRecoveryPlan {
   completedToolResultHashes: HashString[];
   /** True when current durable message order differs from call order. */
   completedToolResultsOutOfOrder: boolean;
+  /** Results carried with the response outside its local call list. */
+  additionalResults?: ToolResultPart[];
   /** Durable results already committed for original calls, in call order. */
   completedToolResults: ToolResultPart[];
   /** Whether to re-infer, resume missing calls, or continue past a full batch. */
@@ -395,13 +397,14 @@ export const deriveInterruptedIterationRecoveryPlan = async (
       new Error("missing interrupted assistant in recovered history")
     );
   }
-  const { resultByCallId, resultHashByCallId } = collectBatchResults(
-    hashes,
-    recovered.messagesByHash,
-    assistantIndex,
-    originalToolCalls,
-    recovered.runMessageHashes
-  );
+  const { additionalResults, resultByCallId, resultHashByCallId } =
+    collectBatchResults(
+      hashes,
+      recovered.messagesByHash,
+      assistantIndex,
+      originalToolCalls,
+      recovered.runMessageHashes
+    );
   let missingToolCalls = originalToolCalls.filter(
     (toolCall) => !resultByCallId.has(toolCall.callId)
   );
@@ -434,6 +437,7 @@ export const deriveInterruptedIterationRecoveryPlan = async (
   return {
     assistantMessage,
     assistantMessageHash,
+    additionalResults,
     completedCallIds: [...resultByCallId.keys()],
     completedToolResultHashes,
     completedToolResults,

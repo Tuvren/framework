@@ -48,7 +48,7 @@ import {
   normalizeError,
 } from "./runtime-core-shared.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
-import { executeToolBatch } from "./tool-execution.js";
+import { createClosedCalls, executeToolBatch } from "./tool-execution.js";
 import type { ToolBatchOutcome, ToolExecutionMode } from "./tool-execution.js";
 
 /**
@@ -393,9 +393,7 @@ const executeRequestedToolBatch = async (
       input.iterationCount,
       input.runId
     );
-    environment.completedCallIds = new Set(
-      input.toolResults.map(({ callId }) => callId)
-    );
+    environment.closedCalls = createClosedCalls(input.toolResults);
     return await executeToolBatch(
       input.requestedToolCalls,
       environment,

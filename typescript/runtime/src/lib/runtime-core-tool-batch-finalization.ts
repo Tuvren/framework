@@ -39,14 +39,23 @@ export const withCompletedToolResults = (
   if (resolution.type !== "pause") {
     return resolution;
   }
-  const completed = new Set(completedResults.map(({ callId }) => callId));
+  const completed = new Map(
+    completedResults.map((result) => [result.callId, result])
+  );
+  for (const result of resolution.approval.completedResults) {
+    completed.set(result.callId, result);
+  }
   const toolCalls = resolution.approval.toolCalls.filter(
     ({ callId }) => !completed.has(callId)
   );
-  return { ...resolution, approval: { toolCalls, completedResults } };
+  return {
+    ...resolution,
+    approval: { toolCalls, completedResults: [...completed.values()] },
+  };
 };
 
 interface BatchResultMatches {
+  additionalResults: ToolResultPart[];
   resultByCallId: Map<string, ToolResultPart>;
   resultHashByCallId: Map<string, HashString>;
   resultIndexes: Set<number>;
@@ -79,6 +88,7 @@ export const collectBatchResults = (
 ): BatchResultMatches => {
   const callIds = new Set(originalCalls.map((call) => call.callId));
   const matches: BatchResultMatches = {
+    additionalResults: [],
     resultByCallId: new Map(),
     resultHashByCallId: new Map(),
     resultIndexes: new Set(),
@@ -99,11 +109,11 @@ export const collectBatchResults = (
     }
 
     for (const part of message.parts) {
-      if (
-        part.type !== "tool_result" ||
-        !callIds.has(part.callId) ||
-        matches.resultHashByCallId.has(part.callId)
-      ) {
+      if (!callIds.has(part.callId)) {
+        matches.additionalResults.push(part);
+        continue;
+      }
+      if (matches.resultHashByCallId.has(part.callId)) {
         continue;
       }
       matches.resultHashByCallId.set(part.callId, hash);

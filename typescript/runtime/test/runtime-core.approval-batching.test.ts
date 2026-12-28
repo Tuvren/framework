@@ -13,6 +13,7 @@ import type { AroundToolHandler } from "@tuvren/core/extensions";
 import { IDENTITY_PAYLOAD_CODEC } from "@tuvren/core/lifecycle";
 import type { ToolResultPart, TuvrenMessage } from "@tuvren/core/messages";
 import type { RuntimeRunner } from "@tuvren/core/runner";
+import type { ApprovalDecision } from "@tuvren/core/tools";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 import { createRunnerRegistry, createTuvrenRuntime } from "../src/index.ts";
@@ -24,6 +25,7 @@ import {
   fromSynchronousVariadicAwaited,
   textSignal,
   toKrakenMessages,
+  toOptionalRecord,
 } from "./runtime-core-test-helpers.ts";
 
 const lookup = (callId: string) => ({ callId, name: "lookup", input: {} });
@@ -39,12 +41,18 @@ const eventIds = (
 
 const batch = async (
   calls: [string, ...string[]],
-  gate: string | undefined,
+  gates: string[],
   middleware: AroundToolHandler[],
   toolExecutionMode: "sequential" | "parallel" = "sequential",
-  provider?: TuvrenMessage
+  provider?: TuvrenMessage,
+  maxParallelToolCalls = 2
 ) => {
-  const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+  let clock = 1000;
+  const now = () => clock;
+  const kernel = createRuntimeKernel({
+    backend: createMemoryBackend({ now }),
+    now,
+  });
   const dispatches: string[] = [];
   const inputs: (readonly TuvrenMessage[])[] = [];
   const assistant = assistantToolCalls([
@@ -67,12 +75,16 @@ const batch = async (
           };
     }),
   };
-  const runtime = createTuvrenRuntime({
-    kernel,
-    defaultRunnerId: runner.id,
-    payloadCodec: IDENTITY_PAYLOAD_CODEC,
-    runnerRegistry: createRunnerRegistry([runner]),
-  });
+  const runtimeFor = (executionOwnerId: string) =>
+    createTuvrenRuntime({
+      kernel,
+      now,
+      runLiveness: { executionOwnerId, leaseDurationMs: 50_000 },
+      defaultRunnerId: runner.id,
+      payloadCodec: IDENTITY_PAYLOAD_CODEC,
+      runnerRegistry: createRunnerRegistry([runner]),
+    });
+  let runtime = runtimeFor("original");
   const { branchId, threadId } = await runtime.createThread({});
   const start = () =>
     runtime.executeTurn({
@@ -81,6 +93,7 @@ const batch = async (
       signal: textSignal("batch"),
       config: {
         name: "primary",
+        maxParallelToolCalls,
         extensions: middleware.map((aroundTool, index) => ({
           name: `review-${index}`,
           aroundTool,
@@ -90,10 +103,12 @@ const batch = async (
             name: "lookup",
             description: "lookup",
             inputSchema: { type: "object" },
-            approval: (_input, { callId }) => gate === callId,
-            execute(_input, { callId }) {
+            approval: (_input, { callId }) => gates.includes(callId),
+            execute(input, { callId }) {
               dispatches.push(callId);
-              return callId;
+              return toOptionalRecord(input)?.edited === true
+                ? "edited"
+                : callId;
             },
           },
         ],
@@ -103,7 +118,38 @@ const batch = async (
     const { messages } = await runtime.readBranchMessages({ branchId });
     return toKrakenMessages(messages);
   };
-  return { start, history, dispatches, inputs };
+  const takeover = async (before: string) => {
+    const blocked: PromiseWithResolvers<void> = Promise.withResolvers();
+    const release: PromiseWithResolvers<void> = Promise.withResolvers();
+    let interrupted = false;
+    middleware.unshift(async ({ callId }, next) => {
+      if (!interrupted && callId !== before) {
+        return await next();
+      }
+      interrupted = true;
+      blocked.resolve();
+      await release.promise;
+      return {
+        verdict: "pause",
+        approval: { toolCalls: [], completedResults: [] },
+      };
+    });
+    const stale = start();
+    const draining = collectEvents(stale.events());
+    try {
+      expect(await Promise.race([blocked.promise, draining])).toBeUndefined();
+      clock += 60_000;
+      middleware.shift();
+      runtime = runtimeFor("replacement");
+      const handle = start();
+      const recovered = await collectEvents(handle.events());
+      release.resolve();
+      return { handle, events: [...(await draining), ...recovered] };
+    } finally {
+      release.resolve();
+    }
+  };
+  return { start, takeover, history, dispatches, inputs };
 };
 
 test.each(["held gate", "between decisions"])(
@@ -114,7 +160,7 @@ test.each(["held gate", "between decisions"])(
     const calls: [string, ...string[]] = ["a", "b", "c"];
     const { start, history, dispatches, inputs } = await batch(
       calls,
-      undefined,
+      [],
       [
         async ({ callId, approvalDecision }, next) => {
           if (!approvalDecision) {
@@ -216,7 +262,7 @@ test.each([
     };
     const { start, history, dispatches, inputs } = await batch(
       ["a", "b", "c"],
-      gate,
+      gate === undefined ? [] : [gate],
       gate === "b" ? [async (_, next) => await next(), review] : [review]
     );
     let handle = start();
@@ -265,12 +311,214 @@ const provider: TuvrenMessage = {
   ],
 };
 
+const supplied = (
+  callId: string,
+  output: unknown = callId
+): ToolResultPart => ({
+  type: "tool_result",
+  callId,
+  name: "lookup",
+  output,
+});
+
+const siblings = {
+  earlier: supplied("a"),
+  current: supplied("a"),
+  provider: provider.parts[0],
+  approve: supplied("c"),
+  edit: supplied("c", {
+    approval: {
+      type: "edit",
+      originalInput: {},
+      editedInput: { edited: true },
+    },
+    result: "edited",
+  }),
+  reject: {
+    ...supplied("c", { decisionType: "reject", error: "denied" }),
+    isError: true,
+  },
+  open: supplied("c", "cached"),
+};
+const sources = [
+  "earlier",
+  "current",
+  "provider",
+  "approve",
+  "edit",
+  "reject",
+  "open",
+] as const;
+const moments = ["first", "resumed", "renewed", "takeover"] as const;
+const modes = ["sequential", "parallel"] as const;
+const rows = modes.flatMap((mode) =>
+  moments.flatMap((moment) =>
+    sources.flatMap((source) => {
+      const decided =
+        source === "approve" || source === "edit" || source === "reject";
+      if (
+        (moment === "first" && source === "earlier") ||
+        (decided && (moment === "first" || moment === "takeover"))
+      ) {
+        return [];
+      }
+      return [{ mode, moment, source, decided }];
+    })
+  )
+);
+
+const schedule = ({ mode, moment, source, decided }: (typeof rows)[number]) => {
+  const parallel = mode === "parallel";
+  const resumed = moment === "resumed";
+  const renewed = moment === "renewed";
+  const prefix = resumed && !parallel;
+  const sibling = siblings[source];
+  const calls: [string, ...string[]] = ["b"];
+  const completed: ToolResultPart[] = [sibling];
+  if (source === "current") {
+    calls.unshift("a");
+  }
+  if (prefix) {
+    calls.unshift("x");
+    completed.unshift(supplied("x"));
+  }
+  if (source === "earlier") {
+    calls.unshift("a");
+    completed.reverse();
+  }
+  // Parallel resume has no unvisited model calls; an open result is supplementary.
+  if (decided || (source === "open" && !(parallel && (resumed || renewed)))) {
+    calls.push("c");
+  }
+  let gates: string[] = [];
+  if (prefix) {
+    gates = decided ? calls : ["x"];
+  } else if (resumed || renewed) {
+    gates = calls.filter(
+      (id) =>
+        id === "b" ||
+        (id === "a" && source === "current") ||
+        (id === "c" && decided)
+    );
+  }
+  let passed = false;
+  const review: AroundToolHandler = async (
+    { callId, approvalDecision },
+    next
+  ) => {
+    if (!approvalDecision && gates.includes(callId) && (renewed || !parallel)) {
+      const toolCalls = (parallel ? [callId] : gates).map((id) => ({
+        ...lookup(id),
+        decisions: ["approve", "edit", "reject"],
+        message: "Review",
+      }));
+      return {
+        verdict: "pause",
+        approval: { toolCalls, completedResults: [] },
+      };
+    }
+    if (callId !== "b" || passed) {
+      return await next();
+    }
+    passed = true;
+    const copy = { ...sibling, output: "cached" };
+    return {
+      verdict: "pause",
+      approval: { toolCalls: [], completedResults: [copy] },
+    };
+  };
+  const decisions = gates.map((callId): ApprovalDecision => {
+    if (callId === "c" && source === "edit") {
+      return { callId, type: "edit", editedInput: { edited: true } };
+    }
+    if (callId === "c" && source === "reject") {
+      return { callId, type: "reject", message: "denied" };
+    }
+    return { callId, type: "approve" };
+  });
+  return {
+    calls,
+    review,
+    decisions,
+    completed,
+    declarative: parallel && resumed ? gates : [],
+  };
+};
+
+const byId = (a: { callId: string }, b: { callId: string }) =>
+  a.callId.localeCompare(b.callId);
+
+test.each(rows)("middleware completion: $mode $moment $source", async (row) => {
+  const { calls, review, decisions, completed, declarative } = schedule(row);
+  const { start, takeover, history, dispatches, inputs } = await batch(
+    calls,
+    declarative,
+    [async (_, next) => await next(), review],
+    row.mode,
+    row.source === "provider" ? provider : undefined,
+    row.decided ? 2 : 1
+  );
+  const begin = async () => {
+    if (row.moment === "takeover") {
+      return await takeover(row.source === "current" ? "a" : "b");
+    }
+    const handle = start();
+    return { handle, events: await collectEvents(handle.events()) };
+  };
+  const { events, handle: first } = await begin();
+  let handle = first;
+  if (decisions.length > 0) {
+    handle = handle.resolveApproval({ decisions });
+    events.push(...(await collectEvents(handle.events())));
+  }
+  const request = handle.status().approval;
+  expect(request?.toolCalls.map(({ callId }) => callId)).toEqual(["b"]);
+  expect(request?.completedResults).toEqual(completed);
+  expect(
+    events.findLast((event) => event.type === "approval.requested")?.request
+  ).toEqual(request);
+  expect(handle.status().manifest?.toolResults.total).toBe(completed.length);
+  expect(results(await history()).toSorted(byId)).toEqual(
+    completed.toSorted(byId)
+  );
+  expect(inputs).toHaveLength(1);
+  const last = handle.resolveApproval(approve("b"));
+  events.push(...(await collectEvents(last.events())));
+  const expected = [...completed, supplied("b")];
+  const ids = expected.map(({ callId }) => callId);
+  const executed = ids.filter(
+    (id) =>
+      id !== "p" &&
+      !(id === "c" && (row.source === "open" || row.source === "reject"))
+  );
+  expect(dispatches).toEqual(executed);
+  expect(eventIds(events, "tool.start")).toEqual(
+    row.source === "provider" ? ["p", ...executed] : executed
+  );
+  const emitted = events.filter((event) => event.type === "tool.result");
+  expect(
+    emitted.toSorted(byId).map(({ callId, output }) => [callId, output])
+  ).toEqual(
+    expected.toSorted(byId).map(({ callId, output }) => [callId, output])
+  );
+  const stored = await history();
+  expect(results(stored).toSorted(byId)).toEqual(expected.toSorted(byId));
+  expect(last.status().manifest).toMatchObject({
+    toolCalls: { total: calls.length },
+    toolResults: { total: ids.length },
+  });
+  expect(inputs[1]).toEqual(stored.slice(0, -1));
+  expect(await start().awaitResult()).toMatchObject({ status: "completed" });
+  expect(inputs[2].slice(0, -1)).toEqual(stored);
+  expect(dispatches).toEqual(executed);
+});
+
 test.each(["sequential", "parallel"] as const)(
   "ordinary %s approval projects local results before a pre-staged provider result",
   async (mode) => {
     const { start, history, dispatches, inputs } = await batch(
       ["a", "b"],
-      "b",
+      ["b"],
       [],
       mode,
       provider

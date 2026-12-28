@@ -110,7 +110,7 @@ export interface ExecutedIterationResult {
   stableHeadTurnNodeHash: HashString;
   /** Execution mode requested for the tool batch (defaults to "parallel"). */
   toolExecutionMode: "parallel" | "sequential";
-  /** Results of tool calls executed within this iteration. */
+  /** Stored results for approval continuation, including the runner's own results. */
   toolResults: ToolResultPart[];
   /**
    * Turn node hash committed for this iteration, or undefined when the run
@@ -327,6 +327,7 @@ interface PreparedIteration {
   toolCallsToExecute: ToolCallPart[];
   toolExecutionMode: "parallel" | "sequential";
   toolResults: ToolResultPart[];
+  localResultStart: number;
 }
 
 /**
@@ -600,6 +601,7 @@ const completePreparedIteration = async (
 
   resolution = createCancelledResolution(input.handle) ?? resolution;
 
+  const localResults = prepared.toolResults.slice(prepared.localResultStart);
   const finalizedProjection =
     prepared.recoveryPlan === undefined ||
     prepared.recoveryPlan.disposition === "re_infer"
@@ -609,15 +611,14 @@ const completePreparedIteration = async (
           prepared.recoveryPlan.assistantMessageHash,
           prepared.stagedMessageHashes,
           prepared.stagedMessages,
-          prepared.toolResults,
+          localResults,
           true,
           prepared.recoveryPlan.completedToolResultHashes
         );
   const checkpointHeadState = finalizedProjection?.headState ?? input.headState;
   const checkpointAppendedHashes =
     finalizedProjection === undefined ? prepared.stagedMessageHashes : [];
-  const finalizedToolResults =
-    finalizedProjection?.toolResults ?? prepared.toolResults;
+  const finalizedToolResults = finalizedProjection?.toolResults ?? localResults;
   if (finalizedProjection !== undefined) {
     resolution = withCompletedToolResults(resolution, finalizedToolResults);
   }
@@ -698,7 +699,7 @@ const completePreparedIteration = async (
       runnerResponse: prepared.runnerResponse,
       stableHeadTurnNodeHash: input.headState.branchHeadHash,
       toolExecutionMode: prepared.toolExecutionMode,
-      toolResults: finalizedToolResults,
+      toolResults: prepared.toolResults,
       turnNodeHash,
     },
   };
@@ -737,6 +738,7 @@ const executeRecoveredIterationPhase = async (
 
   const iterationRunId = await beginTrackedIteration(host, input);
   const resolution: RuntimeResolution = { type: "continue_iteration" };
+  const additional = recoveryPlan.additionalResults ?? [];
   const recoveredRunnerResult: Pick<
     RunnerExecutionResult,
     "assistantEventReconciliation"
@@ -763,7 +765,8 @@ const executeRecoveredIterationPhase = async (
         ? recoveryPlan.missingToolCalls
         : [],
     toolExecutionMode: recoveryPlan.descriptor?.toolExecutionMode ?? "parallel",
-    toolResults: [...recoveryPlan.completedToolResults],
+    toolResults: [...additional, ...recoveryPlan.completedToolResults],
+    localResultStart: additional.length,
   });
 };
 
@@ -966,7 +969,9 @@ export const executeIterationPhase = async (
     emittedRunnerEvents,
     runnerResult.assistantEventReconciliation
   );
-  const toolResults: ToolResultPart[] = [];
+  const toolResults = stagedMessages.flatMap((message) =>
+    message.role === "tool" ? message.parts : []
+  );
   const assistantIndex = stagedMessages.findIndex(
     (message) =>
       message.role === "assistant" &&
@@ -987,5 +992,6 @@ export const executeIterationPhase = async (
     toolCallsToExecute: requestedToolCalls,
     toolExecutionMode,
     toolResults,
+    localResultStart: toolResults.length,
   });
 };

@@ -401,7 +401,7 @@ export const stageAndEmitResult = async (
     return undefined;
   }
   const hash = await environment.stageResult(sanitized, orderIndex, updates);
-  environment.completedCallIds?.add(sanitized.callId);
+  environment.closedCalls?.set(sanitized.callId, { result: sanitized });
   emitToolResultEvent(environment, sanitized);
   return { hash, result: sanitized };
 };

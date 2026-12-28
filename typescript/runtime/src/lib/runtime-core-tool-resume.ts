@@ -59,7 +59,7 @@ import {
   applySanitizeHookToPart,
   createRejectedToolResult,
 } from "./tool-execution-staging.js";
-import { resumeToolBatch } from "./tool-execution.js";
+import { createClosedCalls, resumeToolBatch } from "./tool-execution.js";
 import type {
   StagedToolResult,
   ToolBatchEnvironment,
@@ -246,9 +246,7 @@ const createToolBatchEnvironment = (
     activeAgent: loopState.activeConfig.name,
     branchId: handle.request.branchId,
     capabilityPolicyEngine: policyEngine ?? undefined,
-    completedCallIds: new Set(
-      pauseContext.pausedIteration.toolResults.map(({ callId }) => callId)
-    ),
+    closedCalls: createClosedCalls(pauseContext.pausedIteration.toolResults),
     deadline: loopState.deadline,
     extensions: loopState.activeConfig.extensions ?? [],
     iterationCount: pauseContext.pausedIteration.iterationCount,
@@ -321,7 +319,7 @@ const createToolBatchEnvironment = (
 
 const readPausedBatch = (
   head: HeadState,
-  { approval, pausedIteration }: PauseContext
+  { pausedIteration }: PauseContext
 ) => {
   const batch = head.turnLineage?.interruptedToolBatch;
   const hash = batch?.assistantMessageHash;
@@ -335,17 +333,12 @@ const readPausedBatch = (
     });
   }
   if (pausedIteration.toolExecutionMode !== "sequential") {
-    return { batch, unvisited: [] };
+    return { batch, calls: [] };
   }
-  const visited = new Set([
-    ...approval.toolCalls.map((call) => call.callId),
-    ...pausedIteration.toolResults.map((result) => result.callId),
-  ]);
-  const unvisited = assistant.parts.filter(
-    (part): part is ToolCallPart =>
-      part.type === "tool_call" && !visited.has(part.callId)
+  const calls = assistant.parts.filter(
+    (part): part is ToolCallPart => part.type === "tool_call"
   );
-  return { batch, unvisited };
+  return { batch, calls };
 };
 
 interface ResumedBatch extends ToolBatchOutcome {
@@ -424,7 +417,7 @@ export const resumePausedToolExecution = async (
 
   loopState.enteredIterationLoop = true;
   const headState = await host.loadHeadState(handle.request.branchId);
-  const { batch: interruptedToolBatch, unvisited } = readPausedBatch(
+  const { batch: interruptedToolBatch, calls } = readPausedBatch(
     headState,
     resumeContext.pauseContext
   );
@@ -470,7 +463,7 @@ export const resumePausedToolExecution = async (
         admitted
       ),
       pausedIteration.toolExecutionMode,
-      unvisited
+      calls
     );
   } catch (error: unknown) {
     toolBatch = admittedBeforeFailure(error, admitted, handle.abortSignal);
@@ -493,12 +486,13 @@ export const resumePausedToolExecution = async (
     parts: [result],
     role: "tool",
   })) satisfies TuvrenMessage[];
+  const storedResults = [...pausedIteration.toolResults, ...toolBatch.results];
   const finalizedProjection = finalizeToolBatchProjection(
     headState,
     interruptedToolBatch.assistantMessageHash,
     toolBatch.resultHashes,
     resumedMessages,
-    [...pausedIteration.toolResults, ...toolBatch.results],
+    storedResults,
     pausedIteration.recovered === true
   );
   const finalizedHeadState = finalizedProjection.headState;
@@ -619,7 +613,7 @@ export const resumePausedToolExecution = async (
         pauseReason: resolution.reason,
         pausedIteration: {
           ...pausedIteration,
-          toolResults: finalizedProjection.toolResults,
+          toolResults: storedResults,
         },
         pausedRunId: runId,
         pausedTurnNodeHash: turnNodeHash,

@@ -444,7 +444,9 @@ const stageSingleToolOutcome = async (
       approval: outcome.approval,
       stagedResults: await stageAndEmitResults(
         environment,
-        outcome.approval.completedResults,
+        outcome.approval.completedResults.filter(
+          ({ callId }) => environment.closedCalls?.has(callId) !== true
+        ),
         orderIndex,
         startBarrier,
         executionClass,
@@ -582,19 +584,14 @@ export const executeSingleTool = async (
 
       if (error instanceof ToolPauseSignalError) {
         await settleToolStartIfNeeded(startState, startBarrier);
-        const stagedResults = await stageAndEmitResults(
+        return await stageSingleToolOutcome(
+          { approval: error.approval, updates: error.updates },
+          toolCall,
           environment,
-          error.approval.completedResults,
           orderIndex,
           startBarrier,
-          executionClass,
-          error.updates
+          executionClass
         );
-        return {
-          approval: error.approval,
-          stagedResults,
-          updates: error.updates,
-        };
       }
 
       if (isApprovalRequestValidationError(error)) {

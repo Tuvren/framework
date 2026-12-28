@@ -592,9 +592,6 @@ export const normalizeAroundToolResult = async (
       `aroundTool approval from extension "${extensionName}"`
     );
 
-    approval.completedResults = approval.completedResults.filter(
-      ({ callId }) => environment.completedCallIds?.has(callId) !== true
-    );
     return {
       approval,
       updates: collectExtensionStateUpdate(

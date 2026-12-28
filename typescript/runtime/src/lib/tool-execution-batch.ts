@@ -21,6 +21,7 @@ import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import {
   createBatchScopedEnvironment,
   normalizeError,
+  settleToolStartIfNeeded,
 } from "./tool-execution-helpers.js";
 import { executeSingleTool } from "./tool-execution-single.js";
 import {
@@ -67,23 +68,33 @@ export type ToolBatchStepResolver = (
 const buildToolBatchOutcome = (
   orderedResults: StagedToolResult[][],
   pendingToolCalls: PendingToolCall[],
-  updates: ExtensionStateUpdate[]
+  updates: ExtensionStateUpdate[],
+  supplied: ToolResultPart[],
+  environment: ToolBatchEnvironment
 ): ToolBatchOutcome => {
   const stagedResults = orderedResults.flat();
   const results = stagedResults.map((entry) => entry.result);
   const resultHashes = stagedResults.map((entry) => entry.hash);
 
-  return pendingToolCalls.length === 0
-    ? { resultHashes, results, updates }
-    : {
-        approval: {
-          completedResults: results,
-          toolCalls: pendingToolCalls,
-        },
-        resultHashes,
-        results,
-        updates,
-      };
+  const toolCalls = pendingToolCalls.filter(
+    ({ callId }) => environment.closedCalls?.get(callId)?.result === undefined
+  );
+  if (toolCalls.length === 0) {
+    return { resultHashes, results, updates };
+  }
+  const completedResults = [...results];
+  for (const { callId } of supplied) {
+    const stored = environment.closedCalls?.get(callId)?.result;
+    if (stored !== undefined && !completedResults.includes(stored)) {
+      completedResults.push(stored);
+    }
+  }
+  return {
+    approval: { completedResults, toolCalls },
+    resultHashes,
+    results,
+    updates,
+  };
 };
 
 /**
@@ -105,6 +116,7 @@ const runSequentialToolBatch = async (
     (): StagedToolResult[] => []
   );
   const pending = new Map<string, PendingToolCall>();
+  const supplied: ToolResultPart[] = [];
   const cancelledAtGate = () =>
     pending.size > 0 && environment.signal?.aborted === true;
   const updates: ExtensionStateUpdate[] = [];
@@ -153,6 +165,7 @@ const runSequentialToolBatch = async (
     orderedResults[index].push(...outcome.stagedResults);
     updates.push(...outcome.updates);
 
+    supplied.push(...(outcome.approval?.completedResults ?? []));
     for (const call of outcome.approval?.toolCalls ?? []) {
       // Overlapping requests must retain each gate's own validated input.
       if (
@@ -168,7 +181,13 @@ const runSequentialToolBatch = async (
 
   await runCallAtIndex(0);
 
-  return buildToolBatchOutcome(orderedResults, [...pending.values()], updates);
+  return buildToolBatchOutcome(
+    orderedResults,
+    [...pending.values()],
+    updates,
+    supplied,
+    environment
+  );
 };
 
 /**
@@ -229,8 +248,13 @@ const executeToolCallWave = async (
   });
 
   const outcomes = executable.map(
-    async (toolCall, index) =>
-      await executeSingleTool(
+    async (toolCall, index): Promise<SingleToolOutcome> => {
+      const { callId } = toolCall.executable.toolCall;
+      if (environment.closedCalls?.get(callId)?.result !== undefined) {
+        await settleToolStartIfNeeded(toolStartStates[index], startBarrier);
+        return { stagedResults: [], updates: [] };
+      }
+      return await executeSingleTool(
         toolCall.executable,
         toolCall.index,
         environment,
@@ -242,7 +266,8 @@ const executeToolCallWave = async (
         }
 
         throw error;
-      })
+      });
+    }
   );
   const settledOutcomes = await Promise.allSettled(outcomes);
   const successfulOutcomes: SingleToolOutcome[] = [];
@@ -336,6 +361,7 @@ const runParallelToolBatch = async (
     (): ToolResultPart[] => []
   );
   const pendingToolCalls: PendingToolCall[] = [];
+  const supplied: ToolResultPart[] = [];
   const updates: ExtensionStateUpdate[] = [];
   const executable: OrderedExecutableToolCall[] = [];
 
@@ -386,11 +412,18 @@ const runParallelToolBatch = async (
 
     if (outcome.approval !== undefined) {
       pendingToolCalls.push(...outcome.approval.toolCalls);
+      supplied.push(...outcome.approval.completedResults);
     }
     orderedResults[resultIndex].push(...outcome.stagedResults);
   }
 
-  return buildToolBatchOutcome(orderedResults, pendingToolCalls, updates);
+  return buildToolBatchOutcome(
+    orderedResults,
+    pendingToolCalls,
+    updates,
+    supplied,
+    environment
+  );
 };
 
 /**

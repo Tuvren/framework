@@ -47,6 +47,15 @@ import {
   resolveResumeDecision,
 } from "./tool-execution-resolution.js";
 
+type ClosedCall =
+  | { decision: ApprovalDecision; result?: never }
+  | { decision?: never; result: ToolResultPart };
+
+export const createClosedCalls = (
+  results: ToolResultPart[]
+): Map<string, ClosedCall> =>
+  new Map(results.map((result) => [result.callId, { result }]));
+
 /**
  * Ambient services, identity, and policy seams a tool batch needs to execute.
  *
@@ -63,8 +72,8 @@ import {
 export interface ToolBatchEnvironment {
   /** Name of the active agent whose iteration requested this tool batch. */
   activeAgent: string;
-  /** Results already staged for this batch, including previous segments. */
-  completedCallIds?: Set<string>;
+  /** Closed to middleware by a stored result or a decision in this response. */
+  closedCalls?: Map<string, ClosedCall>;
   /** Kernel branch that owns the batch's durable writes. */
   branchId: string;
   /**
@@ -185,7 +194,7 @@ export interface ToolBatchEnvironment {
  * completed. When `approval` is present the batch paused for host approval
  * (framework spec §4.8): `approval.toolCalls` lists the calls awaiting a
  * decision and `approval.completedResults` echoes the results that already
- * completed before the pause (the same entries as `results`).
+ * completed before the pause, including any earlier results cited by middleware.
  */
 export interface ToolBatchOutcome {
   /**
@@ -422,21 +431,24 @@ export const executeToolBatch = async (
  * @param response - Host decisions keyed by `callId`.
  * @param environment - Per-iteration services and policy seams.
  * @param mode - Execution mode recorded for the paused batch.
- * @param unvisitedCalls - Sequential siblings after the gate. These have not
- *   passed admission yet and cannot inherit a decision for a pending call.
+ * @param originalCalls - Original sequential calls, including any unvisited siblings.
  */
 export const resumeToolBatch = async (
   request: ApprovalRequest,
   response: ApprovalResponse,
   environment: ToolBatchEnvironment,
   mode: ToolExecutionMode,
-  unvisitedCalls: ToolCallPart[] = []
+  originalCalls: ToolCallPart[] = []
 ): Promise<ToolBatchOutcome> => {
   const aborted = () => Boolean(environment.signal?.aborted);
-  const responseMap = new Map<string, ApprovalDecision>();
+  environment.closedCalls ??= createClosedCalls(request.completedResults);
+  const { closedCalls } = environment;
   for (const decision of response.decisions) {
-    responseMap.set(decision.callId, decision);
+    closedCalls.set(decision.callId, { decision });
   }
+  const unvisitedCalls = originalCalls.filter(
+    ({ callId }) => !closedCalls.has(callId)
+  );
   return await runToolBatch(
     request.toolCalls.length + unvisitedCalls.length,
     environment,
@@ -452,7 +464,7 @@ export const resumeToolBatch = async (
       }
 
       const pendingToolCall = request.toolCalls[index];
-      const decision = responseMap.get(pendingToolCall.callId);
+      const decision = closedCalls.get(pendingToolCall.callId)?.decision;
 
       return decision === undefined
         ? undefined
