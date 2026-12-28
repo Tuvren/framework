@@ -412,6 +412,10 @@ closeout:
       kind: pattern
       paths: [typescript/runtime/src/lib/orchestration-runtime-node.ts]
       commit: 91c3ed0
+    - summary: "One map of closed calls decides for a tool batch which calls may still run or receive a result from middleware: a call is closed by a stored result or by the host's decision. A recovered batch accepts middleware results only for the calls of its assistant message, and a context rewrite that would break up the open batch is not applied."
+      kind: pattern
+      paths: [typescript/runtime/src/lib/tool-execution.ts, typescript/runtime/src/lib/tool-execution-batch.ts, typescript/runtime/src/lib/runtime-core-context-ops.ts]
+      commit: 2b0eb4f
   settled:
     - record: product/capabilities.yaml#CAP-009
       evidence:
