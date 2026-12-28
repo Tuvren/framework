@@ -257,3 +257,38 @@ tickets:
       - "EPIC-DQ#follow-up:b91458a83d76"
       - "EPIC-DR#follow-up:b9c125c73e57"
       - "EPIC-DT#follow-up:128a4bcd3bc4"
+decisions:
+  - id: OD-48
+    question: "When a harness runner started by the compatibility refresh ends without usable structured output (a nonzero exit with unparseable output, or exit zero with malformed output), no check was executed and the target has no suite manifest. How is that runner-level failure recorded in tracked compatibility evidence without inventing check identities?"
+    blocks: ["KRT-E002"]
+    options:
+      - name: "Stop the refresh before publication"
+        pros:
+          - "Nothing is published that no check produced, and no raw process output can reach a tracked file."
+          - "The previous complete generation stays in place and both raw streams stay in the ignored verification logs."
+        cons:
+          - "The permitted failing-evidence refresh cannot record a crashed harness runner; the refresh has to be repeated once the runner works."
+      - name: "Add a runner-level failure record to the ledger"
+        pros:
+          - "A crashed lane becomes visible in tracked evidence with a bounded classification and a replay command."
+        cons:
+          - "The matrix requires a positive total and a positive failed count for a failed suite, so this needs a ledger and matrix schema change and a Stage 3 contract review under ADR-0081."
+      - name: "Publish the planned checks as failed"
+        pros:
+          - "Needs no schema change."
+        cons:
+          - "Records checks as executed failures although none ran, against the truthful raw states of ADR-0031 and the ticket's rule that no check identity is invented."
+    recommendation: "Stop the refresh before publication"
+    closure: ruling
+    ruler: "Repository owner, as owner of the compatibility ledger contract (ADR-0081)"
+    interim:
+      assumption: "A harness capture without usable structured output stops the compatibility refresh before publication, in the normal and in the permitted failing-evidence mode, with both raw streams retained in ignored verification logs. An interop capture, whose suite manifest establishes the check identities, is published as failed checks with a verification classification and a replay command."
+      applied_by:
+        - "KRT-E002"
+        - "tools/scripts/compatibility-report.ts"
+        - "tools/scripts/lib/conformance-contract.test.ts"
+    status: proposed
+    asked:
+      date: "2026-12-28"
+      in: "EPIC-E"
+    proposed_by: "EPIC-E 9145df31d6f5b9556adecd27a7bcdd98d77285c8"
