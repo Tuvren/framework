@@ -2,7 +2,7 @@ id: H
 name: "Prove stream resume and session conformance from observed traffic"
 kind: product
 capabilities: [CAP-016, CAP-019, CAP-020, CAP-022, CAP-036, CAP-037, CAP-038]
-depends_on: [G]
+depends_on: [G, P]
 priority: 8
 scope:
   paths:
@@ -34,7 +34,7 @@ tickets:
       expected: "Exit 0 for the existing approval and resume scenarios; SPK-KRT-H001 separately records the failing same-turn trace, bounded comparisons and recommendation, not a repaired cursor."
     stop_conditions:
       - "STOP before changing cursor semantics, the published experimental API, the pinned streaming-resume contract or session frames; hold implementation for the owner and Stage 3 to reconcile ADR-0061 with spec/streaming/resume/typespec/main.tsp."
-    description: "Trace one real approval from runtime-core-execution-session.ts and runtime-core-startup.ts through duplex-session-binding.ts and remote-client-session.ts, retaining both starts of the same turn. In typescript/streaming/core/src/lib/stream-resume.ts each start clears the checkpoint anchor and resets the sequence, but stream-resume.test.ts checks that reset on two different turns. Show how identical cursors can replay an old approval or skip events after eviction, independently of call idempotency. Produce only .constitution/spikes/SPK-KRT-H001.md; the owner and Stage 3 must reconcile ADR-0061 with the pinned resume contract before any repair, and this spike changes no code, spec artifact or contract. Source: audit 2026-12-26 finding A-11."
+    description: "KRT-H001 is a measurement before any cursor semantics change. Keep the implementation obligation open after the spike. Trace one real approval from runtime-core-execution-session.ts and runtime-core-startup.ts through duplex-session-binding.ts and remote-client-session.ts, retaining both starts of the same turn. In typescript/streaming/core/src/lib/stream-resume.ts each start clears the checkpoint anchor and resets the sequence, but stream-resume.test.ts checks that reset on two different turns. Show how identical cursors can replay an old approval or skip events after eviction, independently of call idempotency. Produce only .constitution/spikes/SPK-KRT-H001.md; the owner and Stage 3 must reconcile ADR-0061 with the pinned resume contract before any repair, and this spike changes no code, spec artifact or contract. Source: audit 2026-12-26 finding A-11."
     acceptance:
       mode: invariant
       evidence: "SPK-KRT-H001 records the two equal start tokens and their different required suffixes from a real approval through createDuplexSessionBinding and createRemoteClientSession. Enumerate two starts of one turn, an approval and zero or one checkpoint in a bounded queue before eviction, after partial eviction and after full eviction. At every captured position compare replayFrom with the independent arrival log: a retained position owes exactly the later retained frames in order, with identical events and cursors. Check that presenting the resumable SSE ID yields the same replay decision and suffix as WebSocket reconnect. Show the oracle rejects the known collision but accepts the distinct-turn reset; distinguish specified snapshot cases from ambiguous v1 tokens even after the first start leaves the queue. Compare unique position identity across handle generations, per-start reset alternatives and ambiguous-token fallback options, with compatibility consequences and a recommendation for the owner and Stage 3, not a ruling."
@@ -42,6 +42,8 @@ tickets:
     spike: SPK-KRT-H001
     certainty: assumed
     status: planned
+    replaces:
+      - "EPIC-D#follow-up:b0212107ea0f"
   - id: KRT-H002
     title: "Preserve binary file events across live and replayed WebSocket frames"
     type: Chore

@@ -1,0 +1,97 @@
+id: O
+name: "Prove history, client lifecycle and stable APIs from an installed SDK"
+kind: product
+capabilities: [CAP-043, CAP-046, CAP-049, CAP-051, CAP-056, CAP-059, CAP-063, CAP-070]
+depends_on: [F]
+priority: 7
+scope:
+  paths:
+    - "typescript/sdk"
+    - "typescript/runtime"
+    - "typescript/core"
+    - "typescript/host/repl"
+    - "typescript/conformance-adapter"
+    - "typescript/kernel/grpc-client"
+    - "spec/core"
+    - "spec/host"
+    - "spec/conformance"
+    - "tools/scripts"
+    - "tools/conformance"
+    - "docs"
+    - "reports/compatibility"
+    - ".changeset"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/host-runtime.meta.yaml"
+    - ".constitution/tech-spec/data-models/durable-read-cursors.meta.yaml"
+    - ".constitution/tech-spec/data-models/capability-shapes.meta.yaml"
+    - ".constitution/tech-spec/adrs/ADR-0086-sdk-access-and-provider-continuity.md"
+estimated_diff_lines: 10800
+estimate_source: planned
+tickets:
+  - id: KRT-O001
+    title: "Issue a resumable history cursor without materializing the entire walk"
+    type: Feature
+    effort: 5
+    depends_on: []
+    verification:
+      command: "bun run interop-smoke"
+      expected: "Exit 0. Installed and remote consumers can resume a history walk after reopen and see a typed error after an invalidating rewind."
+    description: "Extend the host contract and shared observation for I-01. Preserve lazy iteration. Add an obvious way to retrieve a continuation at the last consumed snapshot. Bind it to the active Thread and Branch. Keep this separate from listing Threads in KRT-F002."
+    acceptance:
+      mode: contract_test
+      evidence: "An installed consumer reads one snapshot, stops, reopens the store and continues with no gaps, duplicates or repeated first page. Appending new history preserves an older anchor. Reject malformed tokens, a wrong Thread or Branch, and an anchor removed by rewind. Repeat in the reference host and across the supported gRPC path."
+    flows: [flow-host-lists-threads-reads-state, flow-reference-host-proves-sdk]
+    certainty: assumed
+    status: planned
+  - id: KRT-O002
+    title: "Expose a narrow client lifecycle through supported imports"
+    type: Feature
+    effort: 5
+    depends_on: []
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. A public host can detach a client and observe unavailability without an extra dispatch or a private import."
+    description: "Design the public lifecycle around the host’s need to register, check availability and detach. Use an installed consumer to choose the interface before freezing it. Keep the default registration path simple, leases and stale-reply handling internal and session packages private. KRT-F008 owns the existing host-supplied example."
+    acceptance:
+      mode: contract_test
+      evidence: "From public imports, register an endpoint, observe availability, dispatch successfully, detach and receive a typed unavailable result without a second dispatch. An old response cannot commit after detach. Test two tools with different fixed routes. A refused tool cannot silently switch execution class. Verify the example with no workspace aliases."
+    flows: [flow-tuvren-client-capability-lease-dispatch, flow-invocation-time-binding-policy-attribution, flow-reference-host-proves-sdk]
+    certainty: assumed
+    status: planned
+  - id: KRT-O003
+    title: "Protect every documented stable entrypoint against incompatible changes"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-O001, KRT-O002]
+    verification:
+      command: "bun run api-freeze:check"
+      expected: "Exit 0. Stable advanced and adapter export mutations are caught, with independent consumer coverage for exposed external types."
+    description: "Complete the ADR-0059 and ADR-0086 inventory using supported public package metadata. Include advanced composition and published host-facing adapters. Exclude internal packages and explicitly experimental exports. Cover dependency-owned types through isolated consumer compilation and qualification on dependency updates."
+    acceptance:
+      mode: contract_test
+      evidence: "Exercise a breaking change reachable only from the advanced SDK, a changed leaf export, an external declaration change affecting an installed consumer, an experimental export change and an unrelated private change. Require the first three to be caught by their declared lanes, preserve the stable baseline, and prove both the uncached and cached checks. Keep CAP-070 dependent on the release-specific evidence of KRT-F007."
+    flows: [flow-reference-host-proves-sdk, flow-authority-packet-driven-conformance]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-A#follow-up:28e49b60bb5f"
+      - "EPIC-A#follow-up:602c92e36d77"
+      - "EPIC-BL#follow-up:8d233e880600"
+  - id: KRT-O004
+    title: "Make reference-host replay reliable for approval and endpoint workflows"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-O001, KRT-O002]
+    verification:
+      command: "bun run nx run host-repl:test"
+      expected: "Exit 0. Legitimate replay identity changes pass while changed command relationships or outputs fail."
+    description: "Separate generated identifiers from the comparison of their relationships. Exercise non-deterministic provider modes with deterministic backend commands and preserve late orchestration events during transcript replay."
+    acceptance:
+      mode: contract_test
+      evidence: "A tool and approval transcript with new runtime identifiers keeps call, Run and resume relationships on replay. A changed backend path or schema still fails comparison. Late events remain associated with the command and incorrect attribution is rejected."
+    flows: [flow-reference-host-headless-transcript, flow-tool-approval-pause-resume, flow-reference-host-proves-sdk]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-D#follow-up:88f3a2345835"
+      - "EPIC-D#follow-up:1b3db3b727b7"

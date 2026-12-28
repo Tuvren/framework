@@ -1,0 +1,137 @@
+id: J
+name: "Keep Turn creation order and transaction ownership consistent across stores"
+kind: product
+capabilities: [CAP-002, CAP-003, CAP-005, CAP-006, CAP-035, CAP-036, CAP-064, CAP-066]
+depends_on: [B, C, E, N]
+priority: 1
+scope:
+  paths:
+    - "spec/kernel"
+    - "spec/conformance/kernel"
+    - "spec/interop"
+    - "docs/KrakenKernelSpecification.md"
+    - "docs/guides/add-a-kernel-backend.md"
+    - "typescript"
+    - "rust/kernel"
+    - "rust/kernel-conformance-adapter"
+    - "go/kernel"
+    - "python/kernel"
+    - "dart/kernel"
+    - "tools/conformance"
+    - "tools/scripts"
+    - "reports/compatibility"
+    - ".changeset"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/kernel-protocol.meta.yaml"
+    - ".constitution/tech-spec/data-models/kernel-records.meta.yaml"
+    - ".constitution/tech-spec/data-models/sqlite-schema.meta.yaml"
+    - ".constitution/tech-spec/data-models/postgres-schema.meta.yaml"
+    - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
+estimated_diff_lines: 13500
+estimate_source: planned
+tickets:
+  - id: KRT-J001
+    title: "Define ordered predecessor eligibility and shared regression cases"
+    type: Chore
+    effort: 3
+    depends_on: []
+    category: Correctness
+    verification:
+      command: "bun run codegen"
+      expected: "Exit 0. Fresh artifacts agree with the packet, and tied-clock cases reject the identifier-order control."
+    stop_conditions:
+      - "Hold implementation if the proposed representation cannot distinguish rolled-back creates from committed order or requires discarding an existing store without an explicit refusal."
+    description: "Apply OD-34 and OD-20 from ADR-0085 to the kernel packet, record grammar and shared plans. Define durable creation order separately from the clock used for record updates. Publish the intended pre-1.0 break explicitly. The owner confirmed there is no deployed history to migrate."
+    acceptance:
+      mode: contract_test
+      evidence: "Exercise the two-turn and three-turn cases in SPK-KRT-C004 and their advancing, fork and stale controls. Include tied timestamps and reversed identifiers. The new cases distinguish a later child from an eligible earlier parent. Invalid updates leave the previous committed state unchanged."
+      prerequisite_paths:
+        - ".constitution/spikes/SPK-KRT-C004.md"
+    flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state, flow-authority-packet-driven-conformance]
+    certainty: assumed
+    status: planned
+  - id: KRT-J002
+    title: "Use committed order in admission, reopen, integrity checking and reclamation"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-J001]
+    category: Correctness
+    verification:
+      command: "bun run verify:kernel"
+      expected: "Exit 0. All three TypeScript backends agree on commit, reopen, integrity checks and reclamation after both successful and aborted writes."
+    description: "Implement the same predecessor rule in TypeScript memory, SQLite and PostgreSQL. Allocate order atomically with creation. Keep backend time authoritative for shared transactions and reject backward updates. Include rollback, reopen and independent Scope coverage."
+    acceptance:
+      mode: contract_test
+      evidence: "Every accepted witness reads back with the same parent after reopen, passes full validation and survives reclamation without changing live lineage. Each rejected witness leaves all earlier records intact. Compare equal clocks and differently ordered IDs. Reopening an incompatible store produces a clear refusal without deleting data."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state, flow-tenant-offboarding-erasure]
+    certainty: assumed
+    status: planned
+  - id: KRT-J003
+    title: "Check the same lineage rule at native port boundaries"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-J001, KRT-J002]
+    category: Correctness
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Each native port records the observed parent and rejection outcomes. Legacy results earn no new profile credit."
+    description: "Exercise the shared vectors through native APIs for Rust, Go, Python and Dart. Keep the Rust creation-order journal consistent on rollback. Coordinate unpromoted bindings with DS, DG, DH and DI without awarding coverage from a legacy plan."
+    acceptance:
+      mode: contract_test
+      evidence: "The same admitted and rejected histories agree at each implemented native boundary. A control that chooses a parent by timestamp and identifier disagrees on the tied-order case. Record any unavailable binding explicitly and withhold a certificate until its promoted proof exists."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+  - id: KRT-J004
+    title: "Require full transaction guards unless a portable host opts out"
+    type: Feature
+    effort: 5
+    depends_on: [KRT-J002]
+    verification:
+      command: "bun run verify"
+      expected: "Exit 0. Native after-suspension guards and the portable import and opt-in cases pass without leaking a pending transaction."
+    description: "Apply the unified OD-29 and OD-30 ruling to memory construction, first-party composition and the backend guide. Keep platform imports outside the portable package path. Existing SQL backends retain full tracking."
+    acceptance:
+      mode: contract_test
+      evidence: "After suspension a nested transaction and unrelated use of a captured handle reject, while an independent transaction queues and succeeds. Test settled handles, both SQL backends, the reference host and the portable import floor. Without tracking, construction must reject unless limited mode was explicitly selected. Show the precise guarantees of that mode without leaving a pending call."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-preemption-idempotent-side-effect, flow-reference-host-proves-sdk]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-DK#follow-up:a331dfdae1df"
+  - id: KRT-J005
+    title: "Prove mutation isolation at both durable backend interfaces"
+    type: Chore
+    effort: 2
+    depends_on: [KRT-J002]
+    category: Correctness
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0. Both durable packages preserve the original bytes after input and returned-value mutations and a reopen."
+    description: "For OD-33, add native mutation coverage for SQLite and PostgreSQL. Link the package tests from the backend-suite obligation map only after both are demonstrated."
+    acceptance:
+      mode: contract_test
+      evidence: "In a disposable store mutate the input bytes after a write, then mutate bytes obtained from a fresh read. A subsequent read and reopened read return the originally committed bytes. Demonstrate that the test detects a retaining fixture. Remove the disposable database or schema."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+  - id: KRT-J006
+    title: "Reduce repeated predecessor searches after proving the corrected rule"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-J002, KRT-J003, KRT-J004, KRT-J005]
+    category: Perf
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0. Doubled histories return matching hits and misses without a predecessor scan per Turn. Abort and maintenance controls stay green."
+    stop_conditions:
+      - "Hold the optimization if any correctness witness remains unexplained or if it would weaken transaction guards or integrity checks."
+    description: "Resume the deferred memory point-read optimization only after the shared predecessor rule and rollback cases pass. Measure candidate visits on growing histories before changing the index. Preserve the same validation, Scope and transaction semantics."
+    acceptance:
+      mode: invariant
+      evidence: "Double the number of Turns repeatedly for one large Thread and for many small Threads in one Scope. Compare store.get hits and misses with the corrected baseline. Preserve bytes or null and count predecessor visits to detect and eliminate the previous full scan per Turn. Test many shared starts as well as advancing histories. Stale or invalid parents still fail. After a draft write aborts, reads, a later valid write and reclamation expose only committed history."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "KRT-C005"

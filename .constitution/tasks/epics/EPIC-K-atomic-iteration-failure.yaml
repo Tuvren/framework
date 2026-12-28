@@ -1,0 +1,123 @@
+id: K
+name: "Restore both history positions atomically on hard failure"
+kind: product
+capabilities: [CAP-002, CAP-004, CAP-005, CAP-006, CAP-008, CAP-016, CAP-035, CAP-036, CAP-068]
+depends_on: [J, DM]
+priority: 2
+scope:
+  paths:
+    - "spec/kernel"
+    - "spec/interop"
+    - "spec/core"
+    - "spec/conformance"
+    - "tools/conformance"
+    - "tools/scripts"
+    - "typescript/kernel"
+    - "typescript/core"
+    - "typescript/runtime"
+    - "typescript/conformance-adapter"
+    - "rust"
+    - "go"
+    - "python"
+    - "dart"
+    - "docs"
+    - "reports/compatibility"
+    - ".constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json"
+    - ".changeset"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/kernel-protocol.meta.yaml"
+    - ".constitution/tech-spec/contracts/kernel-interop.meta.yaml"
+    - ".constitution/tech-spec/contracts/host-runtime.meta.yaml"
+    - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
+estimated_diff_lines: 14800
+estimate_source: planned
+tickets:
+  - id: KRT-K001
+    title: "Specify hard failure and retry as one observed kernel transition"
+    type: Feature
+    effort: 5
+    depends_on: []
+    verification:
+      command: "bun run codegen"
+      expected: "Exit 0. The kernel operation and transport agree on success, conflict and retry, with a plan that rejects a split transition."
+    description: "Under OD-24, update the kernel and framework specifications, packet, operation catalog, shared plans and interop definitions together. Identify the stable target, current owner, expected heads and durable failure outcome. Leave approval policy above the transport. Preserve ordinary explicit rewind and normal checkpoint crash semantics."
+    acceptance:
+      mode: contract_test
+      evidence: "Validate generated bindings, versioned errors and shared observations for clean failure, lost acknowledgement, stale ownership and changed heads. A control with a second transaction exposes a failed position or overwrites a successor. The plan must distinguish both failures without adapter-side verdicts."
+      prerequisite_paths:
+        - ".constitution/spikes/SPK-KRT-DM001.md"
+    flows: [flow-crash-mid-checkpoint-recovery, flow-preemption-idempotent-side-effect, flow-authority-packet-driven-conformance]
+    certainty: assumed
+    status: planned
+  - id: KRT-K002
+    title: "Implement atomic failure across the three TypeScript backends"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-K001]
+    verification:
+      command: "bun run verify:kernel"
+      expected: "Exit 0. All three backends restore both heads together with no observable failed archive or stale write."
+    description: "Implement the specified transition through the kernel transaction boundary on memory, SQLite and PostgreSQL. Resolve pending writes, leases and signals consistently. Exercise the ordinary handoff and first approval-result write failures at the same boundary."
+    acceptance:
+      mode: contract_test
+      evidence: "Read both positions before and after each injected interruption and after reopening. No reader observes a partial Branch or Turn. Keep the failure cause and call identities, omit partial work from archives, and let the next Turn succeed. A replacement committed during the failed owner’s request keeps its own completion."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-preemption-idempotent-side-effect, flow-host-lists-threads-reads-state]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-B#follow-up:96b070e1f8e5"
+  - id: KRT-K003
+    title: "Bring the Rust kernel and gRPC service to the same fenced failure semantics"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-K001]
+    verification:
+      command: "bun run interop-smoke"
+      expected: "Exit 0. Native and gRPC results agree on the failure outcome, fencing token, lease fields and successor preservation."
+    description: "Apply the shared operation to Rust memory and gRPC. Check token rotation and public step-completion lease parity on real Rust execution before relying on fencing in the new operation. Keep adapter capabilities explicit."
+    acceptance:
+      mode: contract_test
+      evidence: "A public gRPC client observes the same committed state, stale-owner rejection, duplicate request outcome and next Turn as the native kernel. Step completion rotates the token as specified and returns exactly the public lease fields. Replaying an old owner request cannot undo the new owner’s work."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-preemption-idempotent-side-effect, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-C#follow-up:3d2d2f3d62a6"
+      - "EPIC-DL#follow-up:c76f00cc3cd8"
+  - id: KRT-K004
+    title: "Verify native failure handling on the remaining kernel ports"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-K001, KRT-K002, KRT-K003]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Observe the specified transition and retry in each remaining native port. List unsupported bindings explicitly."
+    description: "Carry the ordered failure and replay cases through native Go, Python and Dart boundaries before the port-specific promotion epics. Update only the binding and shared authority required for the failure operation. Preserve the transition inventory of OD-19."
+    acceptance:
+      mode: contract_test
+      evidence: "Compare successful rollback, stale positions, a repeated call after lost acknowledgement and readback of the next successful Turn in each port. Require actual native state for each claim. Report a missing profile separately from a passing check."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-preemption-idempotent-side-effect, flow-multi-implementation-conformance-compatibility]
+    certainty: assumed
+    status: planned
+  - id: KRT-K005
+    title: "Use the transition for tool admission and handoff failures"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-K002, KRT-K003, KRT-K004]
+    category: Correctness
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. The engine reports the original admission failure, observes no abandoned message and completes a fresh Turn."
+    description: "Replace split completion and rewind in the framework. Preserve the first fatal error, remove expectations of the incidental secondary mismatch when they cease to be true, and align the documentation coverage inventory with the observed rule. Complete KRT-DM003 through the public host boundary."
+    acceptance:
+      mode: contract_test
+      evidence: "A throwing admission predicate, failed handoff and failed first approved-result write leave neither a failed-iteration message nor a readable abandoned archive. The handle and terminal event retain the initiating error. Verify the next Turn completes on the same Branch, retry cannot overwrite a successor, and the engine plan reads durable state rather than fixtures."
+    flows: [flow-crash-mid-checkpoint-recovery, flow-react-runner-turn-execution, flow-runner-handoff-child-orchestration, flow-tool-approval-pause-resume]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "KRT-DM003"
+      - "EPIC-DM#follow-up:cdb97af76942"
+      - "EPIC-B#follow-up:6070c15a2817"
+      - "EPIC-B#follow-up:c4aacd0b4f6d"
+      - "EPIC-E#follow-up:619659e754ae"

@@ -1,0 +1,100 @@
+id: P
+name: "Reconstruct provider history across storage changes and provider switches"
+kind: product
+capabilities: [CAP-012, CAP-013, CAP-030, CAP-031, CAP-056, CAP-060, CAP-061, CAP-069]
+depends_on: [G, D]
+priority: 8
+scope:
+  paths:
+    - "typescript/providers"
+    - "typescript/runners/react"
+    - "typescript/runtime"
+    - "typescript/core"
+    - "typescript/host/repl"
+    - "typescript/conformance-adapter"
+    - "spec/providers"
+    - "spec/streaming"
+    - "spec/core"
+    - "spec/conformance"
+    - "tools/conformance"
+    - "tools/scripts"
+    - "docs"
+    - "reports/compatibility"
+    - ".changeset"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/providers.meta.yaml"
+    - ".constitution/tech-spec/contracts/core.meta.yaml"
+    - ".constitution/tech-spec/contracts/streaming.meta.yaml"
+    - ".constitution/tech-spec/adrs/ADR-0086-sdk-access-and-provider-continuity.md"
+estimated_diff_lines: 12100
+estimate_source: planned
+tickets:
+  - id: KRT-P001
+    title: "Pin ordered opaque provider blocks in message and stream authority"
+    type: Chore
+    effort: 3
+    depends_on: []
+    verification:
+      command: "bun run codegen"
+      expected: "Exit 0. Generated bindings retain distinct block identities, continuity and redaction. Swapped and lost values fail the controls."
+    description: "Implement the OD-41 representation in provider chunks, message records, generated projections and conformance plans. Keep display text, opaque continuity and redaction distinct. Use block identity to resume interleaved records. Protect payloads under the Scope’s content policy."
+    acceptance:
+      mode: contract_test
+      evidence: "Round-trip textless, ordinary and redacted blocks and an A, B, A stream. The plan detects a swapped token, split resumed block, invented summary or discarded opaque value. No private reasoning or raw provider diagnostics appear in operational telemetry."
+    flows: [flow-react-runner-turn-execution, flow-stream-resume-and-ws-transport, flow-authority-packet-driven-conformance]
+    certainty: assumed
+    status: planned
+  - id: KRT-P002
+    title: "Preserve provider continuity through storage, streaming and recovery"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-P001]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Streamed and generated history agree after reopening and yield the required compatible replay with caching on and off."
+    description: "Carry permitted opaque values intact through the bridge, ReAct and durable history. Keep provider field names inside the bridge. Test generated and streamed execution against the installed adapters with controlled transports and replay from a reopened store."
+    acceptance:
+      mode: contract_test
+      evidence: "Observe the exact next-request items after interleaving, textless continuity and redaction with caches both enabled and disabled. No signed part is merged into a different block. A deliberately missing token must fail the relevant control. Incompatible destinations receive no foreign opaque values."
+    flows: [flow-react-runner-turn-execution, flow-stream-resume-and-ws-transport, flow-crash-mid-checkpoint-recovery]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-D#follow-up:e0432fb64e06"
+      - "EPIC-D#follow-up:f73bdc8e2d73"
+  - id: KRT-P003
+    title: "Reconstruct completed provider observations without remote state"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-P002]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Native, portable and incompatible cases are distinguished on the next emitted request. Stored host edits survive."
+    description: "Apply OD-40 only when building a later request. Keep the original typed result, let the provider own execution and prefer native items only when demonstrated self-contained. Retain the host-filtered output and use the labeled fallback only where valid."
+    acceptance:
+      mode: contract_test
+      evidence: "Capture emitted requests for success, failure, a removed or renamed declaration, a provider switch, disabled storage, changed storage and sanitized output. Demonstrate native reconstruction, a labeled portable fallback and a typed refusal before an incompatible request. A stored client call keeps its own name when a native declaration reuses it."
+    flows: [flow-react-runner-turn-execution, flow-invocation-time-binding-policy-attribution, flow-reference-host-proves-sdk]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-D#follow-up:bcfbea378e03"
+      - "EPIC-D#follow-up:c64021687de8"
+  - id: KRT-P004
+    title: "Keep provider call ordering and argument handling consistent"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-P003]
+    verification:
+      command: "bun run nx run host-repl:test"
+      expected: "Exit 0. The two-start approval case, empty-argument case and server-label cases have the same declared result across modes."
+    description: "Protect the current provider path with the historical parallel-start ordering case. Check a no-argument Google function through both generation modes. Keep the mediated MCP server label distinct from tool identity and preserve the declared allow-list."
+    acceptance:
+      mode: contract_test
+      evidence: "Drive two starts before either completion through the installed OpenAI adapter and both approval scenarios. Assert event order, edited values and successful continuation. A valid empty argument object has the same effect for streamed and generated calls. A distinct server label cannot widen which tool a mediated declaration permits."
+    flows: [flow-react-runner-turn-execution, flow-tool-approval-pause-resume, flow-invocation-time-binding-policy-attribution]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-D#follow-up:75d77f44bbcb"
+      - "EPIC-D#follow-up:140f9d4ab629"

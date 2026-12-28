@@ -1,0 +1,146 @@
+id: L
+name: "Recover pending approvals without losing decisions or replenishing execution limits"
+kind: product
+capabilities: [CAP-004, CAP-005, CAP-006, CAP-008, CAP-013, CAP-016, CAP-017, CAP-018, CAP-019, CAP-026, CAP-027, CAP-054, CAP-068]
+depends_on: [K]
+priority: 3
+scope:
+  paths:
+    - "spec/core"
+    - "spec/host"
+    - "spec/kernel"
+    - "spec/interop"
+    - "spec/conformance"
+    - "typescript/core"
+    - "typescript/runtime"
+    - "typescript/sdk"
+    - "typescript/runners"
+    - "typescript/kernel"
+    - "typescript/conformance-adapter"
+    - "tools/conformance"
+    - "tools/scripts"
+    - "docs"
+    - "reports/compatibility"
+    - ".changeset"
+  tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/host-runtime.meta.yaml"
+    - ".constitution/tech-spec/contracts/core.meta.yaml"
+    - ".constitution/tech-spec/data-models/event-stream.meta.yaml"
+    - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
+estimated_diff_lines: 14500
+estimate_source: planned
+tickets:
+  - id: KRT-L001
+    title: "Specify durable Turn limits, grouped decisions and uncertain completion"
+    type: Feature
+    effort: 3
+    depends_on: []
+    verification:
+      command: "bun run codegen"
+      expected: "Exit 0. Generated contracts distinguish expiry, unavailable confirmation and completion. The shared cases identify stale decisions and renewed deadlines."
+    description: "Extend the framework authority, host surface, durable data pointers and recovery scenarios for OD-46, OD-47 and server admission. Define the logical call identity, decision generation, deadline clock domain, confirmation boundary and separately bounded finalization. Keep host state above kernel transport."
+    acceptance:
+      mode: contract_test
+      evidence: "The contracts distinguish expired execution, bounded cleanup with an unconfirmed commit, and confirmed completion. Generated helpers agree. Plans reject stale decisions, fresh deadlines after takeover and any result attributed to a different call."
+    flows: [flow-bounded-execution-runaway-turn, flow-tool-approval-pause-resume, flow-authority-packet-driven-conformance]
+    certainty: assumed
+    status: planned
+  - id: KRT-L002
+    title: "Retain deadlines and fixed-window admissions across workers"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-L001]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. A replacement inherits expiry and spent admissions. Each original or middleware-added call is charged exactly once."
+    description: "Persist the original deadline and the initiating agent’s current rate window and spent slots. Carry them through replacement and handoff. A genuine approval resume starts a fresh segment without resetting the total call count or deadline. Require one charge per distinct admission, including middleware-added calls."
+    acceptance:
+      mode: contract_test
+      evidence: "Use injected clock and dispatch observations. Before, at and beyond expiry exercise two takeovers, handoff, approval, a grouped middleware call, an edit and a retry. No new dispatch occurs at expiry. A takeover cannot buy capacity. A new segment or elapsed window restores only the permitted slots. A paused batch exceeding its total limit releases the Branch."
+    flows: [flow-bounded-execution-runaway-turn, flow-tool-approval-pause-resume, flow-preemption-idempotent-side-effect]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-B#follow-up:1c4fbe3a4ad3"
+      - "EPIC-B#follow-up:a8c457059c93"
+      - "EPIC-B#follow-up:06c2bbb10009"
+  - id: KRT-L003
+    title: "Recover a grouped decision at every pause and dispatch boundary"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-L001, KRT-L002]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Grouped rejection and edits survive a crash before any result, a second pause and takeover without reordering or duplicate work."
+    description: "Make each accepted approval, edit or rejection durable before any execution depends on it. Preserve original sequential order and honor decisions after another gate. Close the interruption gap between paused and replacement Runs."
+    acceptance:
+      mode: contract_test
+      evidence: "Decide A and C together while B still waits. Inject loss before dispatch, after A, while B waits, after a later gate and during handover. C retains its edit or rejection and cannot run before B. Every unfinished authorized call uses its original identity. A completed result never executes again. The Branch remains recoverable across the paused-to-running transition."
+    flows: [flow-tool-approval-pause-resume, flow-preemption-idempotent-side-effect, flow-context-engineering-steering]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-B#follow-up:f307dbb7353e"
+      - "EPIC-B#follow-up:c2a6cc76ca5d"
+      - "EPIC-B#follow-up:51798a997d55"
+  - id: KRT-L004
+    title: "Keep recovered results and input stable through retries and context edits"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-L003]
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0. The retained batch and input agree with uninterrupted execution through all retry and rewrite cases."
+    description: "Check result ownership against the original batch and its durable decisions, including middleware-added calls. Preserve partially recorded input and the existing results on a later write failure. Distinguish a duplicate from a newly admitted sibling."
+    acceptance:
+      mode: contract_test
+      evidence: "After repeated takeover and retry, compare durable message count and ordering to uninterrupted execution. Exercise parallel duplicate middleware results, a rewritten context with an earlier duplicate or omitted result, an extra approved middleware call, and failure storing a later result. No duplicate side effect, missing committed result, malformed stream or extra message remains."
+    flows: [flow-tool-approval-pause-resume, flow-context-engineering-steering, flow-preemption-idempotent-side-effect]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-B#follow-up:a6127f814bcf"
+      - "EPIC-B#follow-up:0ec4d13797d2"
+      - "EPIC-B#follow-up:0c8199619112"
+      - "EPIC-B#follow-up:5cc0ef241886"
+      - "EPIC-B#follow-up:50e2a449183b"
+  - id: KRT-L005
+    title: "Bound finalization and make cancellation recoverable"
+    type: Chore
+    effort: 5
+    depends_on: [KRT-L002, KRT-L003]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. The host sees a bounded result or explicit uncertainty, with no stale dispatch and a clean next Turn."
+    description: "Separate terminal confirmation from hooks. Reconcile a lost reply against durable state before another worker can act. Close middleware continuation after cancellation. Keep metadata-only finalization independent of unused message bodies under OD-45."
+    acceptance:
+      mode: contract_test
+      evidence: "Hold a hook, drop a status reply before and after commit, and cancel inside middleware, between siblings and after a checkpointed pause. Assert bounded caller settlement, explicit uncertainty until confirmed, no late dispatch or stale write, one terminal event and a usable next Turn. Re-reading erased content still fails at its real consumer."
+    flows: [flow-bounded-execution-runaway-turn, flow-crash-mid-checkpoint-recovery, flow-tool-approval-pause-resume, flow-preemption-idempotent-side-effect]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-B#follow-up:f24a70a0297b"
+      - "EPIC-B#follow-up:d540656375e9"
+      - "EPIC-B#follow-up:24f705a20821"
+      - "EPIC-B#follow-up:149978298c68"
+      - "EPIC-B#follow-up:bab500600652"
+      - "EPIC-B#follow-up:f6a437323bcc"
+  - id: KRT-L006
+    title: "Verify that old and replacement orchestration handles stay independent"
+    type: Chore
+    effort: 3
+    depends_on: [KRT-L003, KRT-L004, KRT-L005]
+    verification:
+      command: "bun run nx run-many -t test"
+      expected: "Exit 0. Cancelled or superseded handles settle independently and replacement event streams retain their own subscribers."
+    description: "Exercise immediate approval, watcher failure, paused child cancellation and superseded streams through the public orchestration surface. Check receiver policy inputs and prototype-backed configuration without losing the original receiver."
+    acceptance:
+      mode: contract_test
+      evidence: "Observe the pending and paused events even when approval arrives before forwarding finishes. A cancelled child settles. A stale result waiter or event iterator cannot follow or consume a replacement generation. Class-backed runner results and inherited configuration keep their receiver during validation and handoff."
+    flows: [flow-runner-handoff-child-orchestration, flow-tool-approval-pause-resume, flow-react-runner-turn-execution]
+    certainty: assumed
+    status: planned
+    replaces:
+      - "EPIC-B#follow-up:48b0dc9e2e34"
+      - "EPIC-B#follow-up:366bd6d27ce6"
