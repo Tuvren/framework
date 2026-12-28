@@ -109,6 +109,9 @@ tickets:
     flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
     status: in_progress
+    deviations:
+      - files: [".changeset/gentle-hoops-beam.md"]
+        justification: "Carrying the result attribution through the published binding's own setup-failure path changes the published @tuvren/backend-testkit, and ADR-0069 requires a changeset for it. The .changeset directory is outside this epic's declared paths and no concurrent epic owns it."
     replaces:
       - "EPIC-DQ#follow-up:8f104a1aebde"
   - id: KRT-E005

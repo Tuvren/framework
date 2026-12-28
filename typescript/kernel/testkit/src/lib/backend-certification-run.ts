@@ -9,7 +9,10 @@ import {
   withCleanup,
 } from "../../../../../tools/conformance/harness/core/check-cleanup.js";
 import type { ScheduledCheck } from "../../../../../tools/conformance/harness/core/check-selection.js";
-import { createCheckResult } from "../../../../../tools/conformance/harness/core/evidence.js";
+import {
+  createCheckResult,
+  planAttribution,
+} from "../../../../../tools/conformance/harness/core/evidence.js";
 import type { ConformanceCheckResult } from "../../../../../tools/conformance/harness/core/evidence.js";
 import { isObservedHostExit } from "../../../../../tools/conformance/harness/core/host-exit.js";
 import { createSerializedInProcessAdapterSession } from "../../../../../tools/conformance/harness/core/in-process-adapter-transport.js";
@@ -500,13 +503,17 @@ export const runBackendCertificationCheck = async (
     );
   } catch (error: unknown) {
     return {
-      ...createCheckResult(checkId, [
-        {
-          assertionId: `${checkId}.setup`,
-          message: readErrorMessage(error),
-          status: "fail",
-        },
-      ]),
+      ...createCheckResult(
+        checkId,
+        [
+          {
+            assertionId: `${checkId}.setup`,
+            message: readErrorMessage(error),
+            status: "fail",
+          },
+        ],
+        planAttribution(manifest.adapterId, plan)
+      ),
       failure: {
         classification:
           primaryError(error) instanceof ProcessStartError ||
