@@ -44,8 +44,12 @@ import {
 } from "../../conformance/certification/certification-manifest.ts";
 import { createMemoryAuthoritySource } from "../../conformance/harness/core/authority-source.ts";
 import { planAttribution } from "../../conformance/harness/core/evidence.ts";
+import type { ConformancePlanCheck } from "../../conformance/harness/core/plan.ts";
 import { readAdapterManifest } from "../../conformance/harness/run-plans.ts";
-import { failureProbeAdapterScript } from "../../conformance/harness/test/run-adapters-fixture.ts";
+import {
+  errorStateAdapterScript,
+  failureProbeAdapterScript,
+} from "../../conformance/harness/test/run-adapters-fixture.ts";
 import { loadConformancePlan } from "../../conformance/plan-compiler/index.ts";
 import {
   checkCompatibilityEvidence,
@@ -1240,6 +1244,77 @@ test("publication boundary: --check rejects a changed kernel support cell withou
   });
 });
 
+test("README rejects the name of a profile with its last certificate withheld", async () => {
+  await scratch(async (directory) => {
+    const at = (file: string) => path.join(directory, file);
+    const profile = "kernel.shared-backend";
+    const fleet = await readCertificationManifest(CERTIFICATION_MANIFEST_PATH);
+    const init = await runCommand(["git", "init", "--quiet"], {
+      cwd: directory,
+      captureOutput: true,
+    });
+    expect(init.code, init.stderr).toBe(0);
+    for (const file of [
+      cli,
+      "tools/scripts/lib",
+      "tools/conformance",
+      "tools/schemas",
+      "spec",
+      reports,
+      ...fleet.inventory.map((entry) => entry.adapter),
+    ]) {
+      await cp(path.join(root, file), at(file), { recursive: true });
+    }
+    const certified = fleet.certified.filter(
+      (entry) => entry.profile !== profile
+    );
+    expect(certified).toHaveLength(fleet.certified.length - 1);
+    await writeFile(
+      at(CERTIFICATION_MANIFEST_PATH),
+      JSON.stringify({ ...fleet, certified })
+    );
+    const matrixPath = at(`${reports}/${matrixFile}`);
+    const matrix: CompatibilityMatrix = await bunFile(matrixPath).json();
+    const remaining = matrix.certificates.filter(
+      (row) => row.profile !== profile
+    );
+    expect(remaining).toHaveLength(matrix.certificates.length - 1);
+    const provenance: typeof import("../../conformance/certification/provenance.js") =
+      await import(at(`${certification}/provenance.ts`));
+    for (const entry of fleet.inventory) {
+      const adapter = await readAdapterManifest(at(entry.adapter));
+      const rows = remaining.filter(
+        (row) => row.implementationId === adapter.implementationId
+      );
+      if (rows.length) {
+        const { verifierAuthority } =
+          await provenance.computeSourceVerifierDigests(
+            adapter.authorityPackets
+          );
+        for (const row of rows) {
+          row.digests.verifierAuthority = verifierAuthority;
+        }
+      }
+    }
+    await writeFile(
+      matrixPath,
+      JSON.stringify({ ...matrix, certificates: remaining })
+    );
+    const readme = (
+      await readFile(path.join(root, "README.md"), "utf8")
+    ).replace(`, \`${profile}\``, "");
+    await writeFile(at("README.md"), readme);
+    const clean = await publication(directory, "check", "--check");
+    expect(clean.code, clean.stderr).toBe(0);
+    await writeFile(at("README.md"), `${readme}\nRust holds ${profile}.\n`);
+    const stale = await publication(directory, "check", "--check");
+    expect(stale.code, stale.stdout + stale.stderr).toBe(1);
+    expect(stale.stderr).toContain(
+      `line ${readme.split("\n").length + 1}: ${profile}`
+    );
+  });
+});
+
 const supportBlock =
   /<!-- BEGIN generated kernel support -->[\s\S]*?<!-- END generated kernel support -->/u;
 
@@ -1409,6 +1484,24 @@ for (const name of [matrixFile, "evidence"]) {
   });
 }
 
+test("publication boundary: cached codegen rejects an empty extra.json directory", async () => {
+  await scratch(async (directory) => {
+    const { base, run } = await cacheableCheck(directory);
+    const clean = await run();
+    expect(clean.code, clean.stdout + clean.stderr).toBe(0);
+    const hit = await run();
+    expect(hit.stdout + hit.stderr).toContain("1/1 hit");
+    await mkdir(path.join(base, "evidence/extra.json"));
+    const direct = await publication(directory, "check", "--check");
+    const message = "extra.json is not referenced by the compatibility matrix";
+    expect(direct.code, direct.stderr).toBe(1);
+    expect(direct.stderr).toContain(message);
+    const blocked = await run();
+    expect(blocked.code, blocked.stdout + blocked.stderr).toBe(1);
+    expect(blocked.stdout + blocked.stderr).toContain(message);
+  });
+});
+
 test("publication boundary: cached codegen cannot replay a clean hit with pending backups", async () => {
   await scratch(async (directory) => {
     const { base, run } = await cacheableCheck(directory);
@@ -1566,6 +1659,51 @@ const writeCorpusCaptures = async (directory: string, base: string) => {
   }
   return before;
 };
+
+for (const refusal of [false, true]) {
+  test(`compatibility refresh retains streams across certificate log pruning (${refusal ? "refused" : "published"})`, async () => {
+    await scratch(async (directory) => {
+      await preparePublication(directory);
+      await writeFile(path.join(directory, "interop.json"), "MARK-INTEROP-OUT");
+      await writeFile(
+        path.join(directory, certification, "compatibility-certificates.ts"),
+        `
+        import { createVerificationLogs } from "../../scripts/lib/verification-logs.ts";
+        export const collectCompatibilityCertificates = async () => {
+          for (let i = 0; i < 21; i++) {
+            const logs = await createVerificationLogs();
+            await logs.create("control");
+            await logs.finish(false);
+          }
+          return [];
+        };
+        export const assertCompatibilityCertificates = async () => {};
+        `
+      );
+      const result = await publication(
+        directory,
+        refusal ? "stage:project:wrong-project" : "capture:interop"
+      );
+      expect(result.code, result.stderr).toBe(refusal ? 1 : 0);
+      if (refusal) {
+        expect(result.stderr).toContain("wrong-project");
+        const pending = result.stderr.match(retainedGeneration)?.[1] ?? "";
+        expect(
+          await bunFile(path.join(pending, "owner.json")).json()
+        ).toHaveProperty("finishedAt");
+      } else {
+        await readArtifacts(directory);
+      }
+      const file = result.stderr.match(retainedLog)?.[1] ?? "";
+      const streams = await readFile(file, "utf8");
+      expect(streams).toContain("MARK-INTEROP-OUT");
+      expect(streams).toContain("MARK-CORPUS-STDERR");
+      expect(
+        await bunFile(path.join(path.dirname(file), "owner.json")).json()
+      ).toHaveProperty("finishedAt");
+    });
+  });
+}
 
 const malformedCapture = (target: string, marker: string) => {
   if (target === "harness") {
@@ -3306,9 +3444,14 @@ const expectPrivateFailure = async (
   return stored.checkResults[0];
 };
 
-const provisioningFailure = async (directory: string, conditional: boolean) => {
+const frameworkFailure = async (
+  directory: string,
+  adapterId: string,
+  capability: string,
+  script: string,
+  check: ConformancePlanCheck
+) => {
   await prepareRefresh(directory);
-  const marker = "MARK-PROVISION-STDERR";
   const adapter = path.join(directory, "adapter.json");
   const packet = path.join(directory, "failure-packet.json");
   const plan = path.join(directory, "failure-plan.json");
@@ -3325,18 +3468,11 @@ const provisioningFailure = async (directory: string, conditional: boolean) => {
   await writeFile(
     adapter,
     JSON.stringify({
-      adapterId: "failure-probe",
+      adapterId,
       authorityPackets: [packet],
       boundary: "framework",
-      capabilities: ["failure"],
-      command: [
-        "bun",
-        "--eval",
-        failureProbeAdapterScript.replace(
-          "storage provisioning failed",
-          `${marker} storage provisioning failed`
-        ),
-      ],
+      capabilities: [capability],
+      command: ["bun", "--eval", script],
       implementationId: "rust-framework",
       language: "rust",
       protocol: {
@@ -3351,24 +3487,8 @@ const provisioningFailure = async (directory: string, conditional: boolean) => {
   await writeFile(
     plan,
     JSON.stringify({
-      applicability: { capabilities: ["failure"] },
-      checks: [
-        {
-          assertions: [
-            {
-              equals: "observed",
-              field: "$.status",
-              kind: "resultField",
-              when: conditional
-                ? { path: "$.result.ready", equals: true }
-                : undefined,
-            },
-          ],
-          checkId: "failure.provisioning",
-          input: { request: "provision" },
-          operation: "provision",
-        },
-      ],
+      applicability: { capabilities: [capability] },
+      checks: [check],
       packetId: "failure",
       planId: "failure",
       planVersion: "0.1.0",
@@ -3393,16 +3513,85 @@ const provisioningFailure = async (directory: string, conditional: boolean) => {
   );
   expect(capture.code, capture.stderr).toBe(1);
   const run: unknown = JSON.parse(await readFile(bundle, "utf8"));
-  assertConformanceEvidence(run, "provisioning failure");
-  expect(run.checkResults[0]?.failure?.stderrTail).toContain(marker);
-  const retained = capture.stderr.match(harnessLog)?.[1];
-  expect(await readFile(retained ?? "", "utf8")).toContain(marker);
+  assertConformanceEvidence(run, "framework failure");
   await copyFile(
     adapter,
     path.join(directory, "rust/conformance-adapter/adapter.json")
   );
+  return { raw: run.checkResults[0], capture };
+};
+
+test("compatibility refresh records a catalog-less framework trace adapter error", async () => {
+  await scratch(async (directory) => {
+    const marker = "MARK-CHECKPOINT-ERROR";
+    const plan = await loadConformancePlan(
+      "spec/conformance/runners/plans/react-runner-callables.json"
+    );
+    const checkpoint = plan.checks.find(
+      ({ check }) => check.checkId === "react-runner-callable.checkpoint"
+    )?.check;
+    if (!checkpoint) {
+      throw new Error("missing checkpoint trace");
+    }
+    const { raw, capture } = await frameworkFailure(
+      directory,
+      "error-state-adapter",
+      "runner.state",
+      errorStateAdapterScript.replace("operation failed", marker),
+      { ...checkpoint, scenario: undefined }
+    );
+    expect(raw.status).toBe("fail");
+    expect(raw.details?.adapterErrors).toEqual({
+      checkpoint: { code: "adapter_failed", message: marker },
+    });
+    const normal = await refresh(directory, false, {
+      ...capture,
+      target: "harness",
+    });
+    expect(normal.code, normal.stderr).toBe(1);
+    expect(normal.stderr).toContain("one or more conformance targets failed");
+    const before = await generationBytes(path.join(directory, reports));
+    const check = await expectPrivateFailure(directory, capture, marker);
+    expect(await generationBytes(path.join(directory, reports))).toEqual(
+      before
+    );
+    expect(check.checkId).toBe(checkpoint.checkId);
+    expect(check.status).toBe("fail");
+    expect(check.details).toEqual(attribution(raw.details ?? {}));
+  });
+});
+
+const provisioningFailure = async (directory: string, conditional: boolean) => {
+  const marker = "MARK-PROVISION-STDERR";
+  const { raw, capture } = await frameworkFailure(
+    directory,
+    "failure-probe",
+    "failure",
+    failureProbeAdapterScript.replace(
+      "storage provisioning failed",
+      `${marker} storage provisioning failed`
+    ),
+    {
+      assertions: [
+        {
+          equals: "observed",
+          field: "$.status",
+          kind: "resultField",
+          when: conditional
+            ? { path: "$.result.ready", equals: true }
+            : undefined,
+        },
+      ],
+      checkId: "failure.provisioning",
+      input: { request: "provision" },
+      operation: "provision",
+    }
+  );
+  expect(raw?.failure?.stderrTail).toContain(marker);
+  const retained = capture.stderr.match(harnessLog)?.[1];
+  expect(await readFile(retained ?? "", "utf8")).toContain(marker);
   const check = await expectPrivateFailure(directory, capture, marker);
-  return { raw: run.checkResults[0], check };
+  return { raw, check };
 };
 
 test("compatibility refresh publishes a conditional assertion that fails before branch resolution", async () => {

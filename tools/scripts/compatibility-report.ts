@@ -2091,20 +2091,36 @@ const compatibilityLogDirectory = async (): Promise<string> => {
 const runnerOutput = (diagnostic: string, result: RunCommandResult): string =>
   `${diagnostic}\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`;
 
-const retainRunnerOutput = async (
-  diagnostic: string,
-  result: RunCommandResult
-): Promise<void> => {
-  const logs = await createVerificationLogs();
-  try {
-    const file = await logs.create(runnerOutput(diagnostic, result));
-    console.error(`${diagnostic}; log: ${file}`);
-  } finally {
-    await logs.finish(false);
-  }
+const createRunnerLogs = async () => {
+  const pending = await createVerificationLogs();
+  let diagnostics: VerificationLogs | undefined;
+  return {
+    pending,
+    retainPending: false,
+    retain: async (diagnostic: string, result: RunCommandResult) => {
+      diagnostics ??= await createVerificationLogs();
+      const file = await diagnostics.create(runnerOutput(diagnostic, result));
+      console.error(`${diagnostic}; log: ${file}`);
+    },
+    async [Symbol.asyncDispose]() {
+      try {
+        await pending.finish(!this.retainPending);
+        if (this.retainPending) {
+          console.error(
+            `Compatibility runner logs retained at ${pending.directory}`
+          );
+        }
+      } finally {
+        await diagnostics?.finish(false);
+      }
+    },
+  };
 };
 
+type RunnerLogs = Awaited<ReturnType<typeof createRunnerLogs>>;
+
 const recordCaptureFailure = async (
+  logs: RunnerLogs,
   runner: ConformanceRunner | InteropRunner,
   command: readonly string[],
   result: RunCommandResult,
@@ -2116,7 +2132,7 @@ const recordCaptureFailure = async (
   };
   const message = `runner exited ${result.code} without usable compatibility evidence`;
   const diagnostic = `${runner.project}: ${failure.classification} failure: ${message}; replay: ${failure.replay}`;
-  await retainRunnerOutput(diagnostic, result);
+  await logs.retain(diagnostic, result);
 
   if (suiteManifest === undefined) {
     throw new Error(
@@ -2275,7 +2291,7 @@ const captureConformanceEvidence = async (
   result: RunCommandResult,
   suiteManifest: ConformanceSuiteManifest | undefined,
   live: LiveConformanceRunner,
-  pendingLogs: VerificationLogs
+  logs: RunnerLogs
 ): Promise<ConformanceEvidence> => {
   const { stdout, stderr } = result;
   const parsed =
@@ -2291,7 +2307,7 @@ const captureConformanceEvidence = async (
       const actual = Reflect.get(parsed, field);
       if (actual !== runner[field]) {
         const message = `${harnessPath(runner)} captured ${field} is ${JSON.stringify(actual)}, expected ${JSON.stringify(runner[field])}`;
-        await retainRunnerOutput(message, result);
+        await logs.retain(message, result);
         throw new Error(message);
       }
     }
@@ -2313,17 +2329,15 @@ const captureConformanceEvidence = async (
       diagnostics.unshift("conformance checks failed");
     }
     if (diagnostics.length > 0) {
-      await retainRunnerOutput(
-        `${runner.project}: ${diagnostics.join("; ")}`,
-        result
-      );
+      await logs.retain(`${runner.project}: ${diagnostics.join("; ")}`, result);
     } else {
-      await pendingLogs.create(runnerOutput(runner.project, result));
+      await logs.pending.create(runnerOutput(runner.project, result));
     }
     return evidence;
   }
 
   const fallback = await recordCaptureFailure(
+    logs,
     runner,
     command,
     result,
@@ -2390,7 +2404,7 @@ const sanitizeEvidenceCommand = (command: readonly string[]): string[] =>
 
 const runConformanceTarget = async (
   evidenceWriteDirectory: string,
-  pendingLogs: VerificationLogs,
+  logs: RunnerLogs,
   runner: ConformanceRunner,
   suiteManifest: ConformanceSuiteManifest | undefined,
   expectedCapabilities: ReadonlySet<string>
@@ -2437,7 +2451,7 @@ const runConformanceTarget = async (
     commandResult,
     suiteManifest,
     live,
-    pendingLogs
+    logs
   );
   const { status } = evidencePayload;
   const reportStatus = classifyConformanceReportStatus(
@@ -2857,7 +2871,7 @@ const readInteropEvidence = (
 
 const runInteropTarget = async (
   evidenceWriteDirectory: string,
-  pendingLogs: VerificationLogs,
+  logs: RunnerLogs,
   runner: InteropRunner,
   suiteManifest: ConformanceSuiteManifest
 ): Promise<{
@@ -2887,17 +2901,23 @@ const runInteropTarget = async (
   );
   const { checkResults } =
     measured ??
-    (await recordCaptureFailure(runner, command, commandResult, suiteManifest));
+    (await recordCaptureFailure(
+      logs,
+      runner,
+      command,
+      commandResult,
+      suiteManifest
+    ));
   const summary = createConformanceEvidenceSummary(checkResults);
   const status = summary.failedChecks > 0 ? "fail" : "pass";
   const reportStatus = status === "pass" ? "full_pass" : "unexpected_fail";
   if (measured && status === "fail") {
-    await retainRunnerOutput(
+    await logs.retain(
       `${runner.project}: interop checks failed`,
       commandResult
     );
   } else if (measured) {
-    await pendingLogs.create(runnerOutput(runner.project, commandResult));
+    await logs.pending.create(runnerOutput(runner.project, commandResult));
   }
   const evidence = {
     boundary: suiteManifest.boundary,
@@ -2934,7 +2954,7 @@ const runInteropTarget = async (
 
 const runAllRunners = async (
   evidenceWriteDirectory: string,
-  pendingLogs: VerificationLogs,
+  logs: RunnerLogs,
   expectedCapabilitiesByRunner: ReadonlyMap<string, ReadonlySet<string>>
 ): Promise<RunnerResults> => {
   const seenSuiteKeys = new Set<string>();
@@ -2960,7 +2980,7 @@ const runAllRunners = async (
 
     const result = await runConformanceTarget(
       evidenceWriteDirectory,
-      pendingLogs,
+      logs,
       runner,
       suiteManifest,
       expectedCapabilities
@@ -3010,7 +3030,7 @@ const runAllRunners = async (
 
     const result = await runInteropTarget(
       evidenceWriteDirectory,
-      pendingLogs,
+      logs,
       runner,
       suiteManifest
     );
@@ -3367,7 +3387,7 @@ const formatGeneratedOutputs = async (
 
 const prepareGeneration = async (
   stage: string,
-  pendingLogs: VerificationLogs
+  logs: RunnerLogs
 ): Promise<boolean> => {
   const evidence = path.join(stage, "evidence");
   const matrixPath = path.join(stage, MATRIX_FILE);
@@ -3390,7 +3410,7 @@ const prepareGeneration = async (
 
   const { hasFailure, implementations, interop, suites } = await runAllRunners(
     evidence,
-    pendingLogs,
+    logs,
     expectedCapabilitiesByRunner
   );
 
@@ -3448,29 +3468,19 @@ const reportPublishedSupport = async ({
 const refresh = async (): Promise<void> => {
   process.env.VERIFY_LOG_DIR = await compatibilityLogDirectory();
   await resetHermeticBuildBoundary();
+  await using logs = await createRunnerLogs();
   const stage = await mkdtemp(`${EVIDENCE_DIRECTORY}.tmp-${process.pid}-`);
   let hasFailure: boolean;
   let generation: CheckedGeneration;
   try {
-    const pendingLogs = await createVerificationLogs();
-    let retain = false;
-    try {
-      hasFailure = await prepareGeneration(stage, pendingLogs);
-      retain = true;
-      generation = await checkCompatibilityEvidence(stage);
-      const { violations } = generation;
-      if (!violations.entries.every(({ kind }) => kind === "recordedOutcome")) {
-        throw evidenceCheckError(violations);
-      }
-      retain = false;
-    } finally {
-      await pendingLogs.finish(!retain);
-      if (retain) {
-        console.error(
-          `Compatibility runner logs retained at ${pendingLogs.directory}`
-        );
-      }
+    hasFailure = await prepareGeneration(stage, logs);
+    logs.retainPending = true;
+    generation = await checkCompatibilityEvidence(stage);
+    const { violations } = generation;
+    if (!violations.entries.every(({ kind }) => kind === "recordedOutcome")) {
+      throw evidenceCheckError(violations);
     }
+    logs.retainPending = false;
     await withPublicationLock(() => publishGeneration(stage));
   } finally {
     await rm(stage, { force: true, recursive: true });

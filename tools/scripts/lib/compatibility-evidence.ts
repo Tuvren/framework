@@ -66,6 +66,7 @@ const hasKnownDetailIdentities = (
   { compiledCheck: { check }, plan }: ScheduledCheck
 ): boolean => {
   const { adapterErrors, traceStepIds, unsupported } = details;
+  const catalog = status === "fail" ? undefined : plan.catalog;
   const steps = new Map((check.steps ?? []).map((step) => [step.stepId, step]));
   if (
     traceStepIds !== undefined &&
@@ -86,9 +87,8 @@ const hasKnownDetailIdentities = (
       if (
         !(step && isRecord(error)) ||
         typeof error.code !== "string" ||
-        plan.catalog?.operations
-          .get(step.operation)
-          ?.errors?.includes(error.code) !== true
+        (catalog !== undefined &&
+          !catalog.operations.get(step.operation)?.errors?.includes(error.code))
       ) {
         return false;
       }
@@ -104,8 +104,9 @@ const hasKnownDetailIdentities = (
     (check.steps ?? []).some(
       (step) =>
         step.action === "armFault" &&
-        plan.catalog?.operations.get(step.operation)?.faultOutcome
-          ?.unsupportedCode === unsupported.code
+        (catalog === undefined ||
+          catalog.operations.get(step.operation)?.faultOutcome
+            ?.unsupportedCode === unsupported.code)
     )
   );
 };

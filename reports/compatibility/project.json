@@ -32,7 +32,7 @@
         "{workspaceRoot}/tsconfig.json",
         "{workspaceRoot}/tsconfig.base.json",
         {
-          "runtime": "bun -e \"import { constants, lstatSync } from 'node:fs'; for (const name of ['compatibility-matrix.json', 'evidence', 'evidence.bak-pending']) { const entry = lstatSync('reports/compatibility/' + name, { throwIfNoEntry: false }); console.log(name, entry ? entry.mode & constants.S_IFMT : 'absent'); }\""
+          "runtime": "bun -e \"import { constants, lstatSync, readdirSync } from 'node:fs'; const record = name => { const entry = lstatSync('reports/compatibility/' + name, { throwIfNoEntry: false }); console.log(JSON.stringify([name, entry ? entry.mode & constants.S_IFMT : 'absent'])); return entry; }; record('compatibility-matrix.json'); record('evidence.bak-pending'); if (record('evidence')?.isDirectory()) for (const file of readdirSync('reports/compatibility/evidence').sort()) record('evidence/' + file);\""
         }
       ],
       "options": {
