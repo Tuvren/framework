@@ -374,6 +374,14 @@ test("process enumeration failures reject startup and still terminate a running 
   if (node === null) {
     throw new Error("node executable is required");
   }
+  const directory = await mkdtemp(path.join(tmpdir(), "tuvren-failing-ps-"));
+  const restorePath = () => {
+    if (originalPath === undefined) {
+      delete process.env.PATH;
+    } else {
+      process.env.PATH = originalPath;
+    }
+  };
   const options = {
     executable: node,
     args: [
@@ -386,17 +394,47 @@ test("process enumeration failures reject startup and still terminate a running 
     planVersion: "0.1.0",
   };
   try {
-    process.env.PATH = "";
-    await expect(ProcessSupervisor.start(options)).rejects.toThrow();
-    process.env.PATH = originalPath;
+    const ps = path.join(directory, "ps");
+    await writeFile(
+      ps,
+      '#!/bin/sh\necho "intentional ps failure" >&2\nexit 42\n'
+    );
+    await chmod(ps, 0o755);
+    let unexpectedSupervisor: ProcessSupervisor | undefined;
+    try {
+      process.env.PATH = directory;
+      await expect(
+        ProcessSupervisor.start(options).then((supervisor) => {
+          unexpectedSupervisor = supervisor;
+          return supervisor;
+        })
+      ).rejects.toThrow("intentional ps failure");
+    } finally {
+      restorePath();
+      await unexpectedSupervisor?.close();
+    }
     for (const method of ["kill", "close"] as const) {
       const supervisor = await ProcessSupervisor.start(options);
-      process.env.PATH = "";
-      await expect(supervisor[method]()).rejects.toThrow();
-      expect(supervisor.current.exit?.signal).toBe("SIGKILL");
-      process.env.PATH = originalPath;
+      const client = supervisor.client;
+      try {
+        process.env.PATH = directory;
+        await expect(supervisor[method]()).rejects.toThrow(
+          "intentional ps failure"
+        );
+        expect(supervisor.current.exit?.signal).toBe("SIGKILL");
+      } finally {
+        restorePath();
+        try {
+          if (supervisor.current.exit === undefined) {
+            await client.terminate("SIGKILL");
+          }
+        } finally {
+          await supervisor.close();
+        }
+      }
     }
   } finally {
-    process.env.PATH = originalPath;
+    restorePath();
+    await rm(directory, { recursive: true, force: true });
   }
 }, 20_000);
