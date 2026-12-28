@@ -426,18 +426,32 @@ const checkInteropVerdict = (
   );
 };
 
+// A recorded outcome is a failing verdict or a measured status that differs from the certification inventory's declared state.
+type EvidenceViolation =
+  | { kind: "integrity"; message: string }
+  | {
+      kind: "recordedOutcome";
+      reason: "failure" | "inventoryMismatch";
+      message: string;
+    };
+
 export class EvidenceViolations {
-  readonly entries: {
-    kind: "integrity" | "recordedFailure";
-    message: string;
-  }[] = [];
+  readonly entries: EvidenceViolation[] = [];
 
   integrity(message: string): void {
     this.entries.push({ kind: "integrity", message });
   }
 
   recordedFailure(message: string): void {
-    this.entries.push({ kind: "recordedFailure", message });
+    this.entries.push({ kind: "recordedOutcome", reason: "failure", message });
+  }
+
+  inventoryMismatch(message: string): void {
+    this.entries.push({
+      kind: "recordedOutcome",
+      reason: "inventoryMismatch",
+      message,
+    });
   }
 
   get messages(): string[] {

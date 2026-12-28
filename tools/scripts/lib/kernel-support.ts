@@ -31,6 +31,7 @@ import type {
   CompatibilityMatrix,
   CONFORMANCE_RUNNERS,
 } from "../compatibility-report.js";
+import type { EvidenceViolations } from "./compatibility-evidence.js";
 
 type ReportRunners = typeof CONFORMANCE_RUNNERS;
 
@@ -59,16 +60,20 @@ const legacyOnly = async (
   return checkIds.every((id) => ids.has(id));
 };
 
-const rawResult = async (
-  adapter: AdapterManifest,
-  result: CompatibilityMatrix["implementations"][number]["results"][number]
-) => {
+type KernelResult =
+  CompatibilityMatrix["implementations"][number]["results"][number];
+
+interface KernelLane {
+  adapter: AdapterManifest;
+  path: string;
+  result: KernelResult;
+  onlyLegacy: boolean;
+}
+
+const rawResult = (result: KernelResult, onlyLegacy: boolean) => {
   const { passedChecks, failedChecks, unsupportedChecks, nonApplicableChecks } =
     result.checkSummary;
-  const scope =
-    passedChecks > 0 && (await legacyOnly(adapter, result.checkIds))
-      ? " (legacy only)"
-      : "";
+  const scope = onlyLegacy ? " (legacy only)" : "";
   const counts = [`${passedChecks} passed${scope}`];
   if (failedChecks) {
     counts.push(`${failedChecks} failed`);
@@ -82,12 +87,13 @@ const rawResult = async (
     : `${result.status}: ${counts.join(", ")}`;
 };
 
-const renderKernelSupport = async (
+export const checkKernelInventory = async (
   matrix: CompatibilityMatrix,
-  runners: ReportRunners
+  runners: ReportRunners,
+  violations: EvidenceViolations
 ) => {
   const fleet = await readCertificationManifest(CERTIFICATION_MANIFEST_PATH);
-  const rows: string[] = [];
+  const lanes: KernelLane[] = [];
   for (const entry of fleet.inventory) {
     const adapter = await readAdapterManifest(entry.adapter);
     if (adapter.boundary !== "kernel") {
@@ -100,44 +106,75 @@ const renderKernelSupport = async (
     );
     const [runner] = matches;
     if (!runner || matches.length !== 1) {
-      throw new Error(
+      violations.integrity(
         `${entry.project}: expected one report runner for ${entry.adapter}, found ${matches.length}`
       );
+      continue;
     }
     const { implementationId, language, suiteId, suiteVersion } = adapter;
     if (
       implementationId !== runner.implementationId ||
       language !== runner.language
     ) {
-      throw new Error(
+      violations.integrity(
         `${entry.project}: ${entry.adapter} declares ${implementationId} (${language}), but the report runner declares ${runner.implementationId} (${runner.language})`
       );
+      continue;
     }
     const result = matrix.implementations
       .find((item) => item.implementationId === implementationId)
       ?.results.find(
         (item) => item.suiteId === suiteId && item.suiteVersion === suiteVersion
       );
-    if (result?.status !== entry.state) {
-      throw new Error(
-        `${entry.project}: expected ${entry.state} for ${implementationId} ${suiteId}@${suiteVersion}, found ${result?.status ?? "no result"}`
-      );
+    const expected = `${entry.project}: expected ${entry.state} for ${implementationId} ${suiteId}@${suiteVersion}`;
+    if (!result) {
+      violations.integrity(`${expected}, found no result`);
+      continue;
     }
+    if (result.status !== "fail" && result.status !== entry.state) {
+      violations.inventoryMismatch(`${expected}, found ${result.status}`);
+    }
+    lanes.push({
+      adapter,
+      path: entry.adapter,
+      result,
+      onlyLegacy:
+        result.checkSummary.passedChecks > 0 &&
+        (await legacyOnly(adapter, result.checkIds)),
+    });
+  }
+  return {
+    lanes,
+    certified: fleet.certified,
+    certificates: matrix.certificates,
+  };
+};
+
+export type KernelInventory = Awaited<ReturnType<typeof checkKernelInventory>>;
+
+export const renderKernelSupport = ({
+  lanes,
+  certified,
+  certificates,
+}: KernelInventory) => {
+  const rows: string[] = [];
+  for (const { adapter, path, result, onlyLegacy } of lanes) {
+    const { implementationId } = adapter;
     const packets = adapter.authorityPackets.map(
       (packet) => packetNames.get(packet) ?? packet
     );
-    const raw = await rawResult(adapter, result);
-    const profiles = matrix.certificates
+    const raw = rawResult(result, onlyLegacy);
+    const profiles = certificates
       .filter((row) => row.implementationId === implementationId)
       .map((row) => row.profile)
       .sort()
       .map((profile) => `\`${profile}\``);
     rows.push(
-      `| [${implementationId}](${entry.adapter}) | ${packets.join(" + ")} | ${raw} | ${profiles.join(", ") || "None"} |`
+      `| [${implementationId}](${path}) | ${packets.join(" + ")} | ${raw} | ${profiles.join(", ") || "None"} |`
     );
   }
   const profileIds = new Set(
-    [...fleet.certified, ...matrix.certificates].map((row) => row.profile)
+    [...certified, ...certificates].map((row) => row.profile)
   );
   return {
     expected: [begin, "", header, "|---|---|---|---|", ...rows, "", end].join(
@@ -224,15 +261,14 @@ const supportProblem = (
   return { tableMismatch: false, problem: navigationProblem(readme) };
 };
 
-export const compareKernelSupport = async (
-  matrix: CompatibilityMatrix,
-  runners: ReportRunners
-) => {
+export const compareKernelSupport = async ({
+  expected,
+  profileIds,
+}: ReturnType<typeof renderKernelSupport>) => {
   const readme = await readFile(
     new URL("../../../README.md", import.meta.url),
     "utf8"
   );
-  const { expected, profileIds } = await renderKernelSupport(matrix, runners);
   const { tableMismatch, problem } = supportProblem(
     readme,
     expected,
@@ -243,15 +279,5 @@ export const compareKernelSupport = async (
       tableMismatch,
       diagnostic: `README.md kernel support is stale: ${problem}. Expected table:\n\n${expected}`,
     };
-  }
-};
-
-export const assertKernelSupport = async (
-  matrix: CompatibilityMatrix,
-  runners: ReportRunners
-) => {
-  const issue = await compareKernelSupport(matrix, runners);
-  if (issue) {
-    throw new Error(issue.diagnostic);
   }
 };
