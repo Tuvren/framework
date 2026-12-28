@@ -207,6 +207,15 @@ test("projection retains composition siblings and enforces oneOf on known values
 test("syscall projection agrees with complete catalog validation for every known input node", async () => {
   const inventory = await collectValidatorInventory();
   const samples = new Map<string, unknown>();
+  const overlongPair = ["x", null, 0];
+  for (const value of [
+    Number.MAX_SAFE_INTEGER + 1,
+    Number.MIN_SAFE_INTEGER - 1,
+    overlongPair,
+    { $map: [overlongPair] },
+  ]) {
+    samples.set(JSON.stringify(value), value);
+  }
   for (const entry of inventory.entries) {
     if (
       !["catalog-input", "projected-input", "encoding-record"].includes(
