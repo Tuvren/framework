@@ -16,6 +16,7 @@
 
 /** Portable cleanup composition semantics: cleanup error types and cleanup-failure result derivation. */
 
+import { diagnosticAssertionIds } from "./assertion-id.js";
 import type { ConformanceCheckResult } from "./evidence.js";
 
 export class CleanupError extends Error {
@@ -108,7 +109,7 @@ export const appendCleanupFailure = (
     assertionResults: [
       ...result.assertionResults,
       {
-        assertionId: `${result.checkId}.cleanup`,
+        assertionId: diagnosticAssertionIds(result.checkId).cleanup,
         message: readErrorMessage(error.cleanupError),
         status: "fail",
       },

@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+import { notAppliedMessage } from "../../conformance/harness/core/assertion-evaluation.js";
 import {
   assertionId,
+  diagnosticAssertionIds,
+  profileApplicabilityAssertionId,
   requiredEvidenceAssertionId,
 } from "../../conformance/harness/core/assertion-id.js";
 import { readPath } from "../../conformance/harness/core/assertion-path.js";
@@ -37,38 +40,34 @@ import type {
 
 export type ExpectedCheck = ScheduledCheck | SuiteCheck | "profile";
 
-const HARNESS_DIAGNOSTICS = [
-  "setup",
-  "cleanup",
-  "faultActivation",
-  "faultSupport",
-  "serverClock",
-  "nativeError",
-];
-const DETAIL_TOKEN = /^[A-Za-z0-9_.:-]{1,256}$/u;
-const MAX_DETAIL_NODES = 256;
-const NATIVE_TYPE = /^\[object [A-Za-z0-9]{1,64}\]$/u;
-const REVIEWED_CAUSES = new Set([
-  "Data read, but end of buffer not reached",
-  "Indefinite length not supported for byte or text strings",
-  "Unexpected end of CBOR data",
-]);
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const cataloguedDiagnostics = (
-  details: Record<string, unknown>,
-  { compiledCheck: { check }, plan }: ScheduledCheck
-): Set<Record<string, unknown>> | undefined => {
-  const steps = check.steps ?? [];
-  const diagnostics = new Set<Record<string, unknown>>();
-  if (details.adapterErrors !== undefined) {
-    if (!isRecord(details.adapterErrors)) {
-      return undefined;
+const hasKnownDetailIdentities = (
+  { details = {}, status }: ConformanceCheckResult,
+  { compiledCheck: { check }, plan }: ScheduledCheck,
+  adapterId: string
+): boolean => {
+  const { adapterErrors, traceStepIds, unsupported } = details;
+  const steps = new Map((check.steps ?? []).map((step) => [step.stepId, step]));
+  if (
+    (details.adapterId !== undefined && details.adapterId !== adapterId) ||
+    (details.planId !== undefined && details.planId !== plan.plan.planId) ||
+    (traceStepIds !== undefined &&
+      !(
+        Array.isArray(traceStepIds) &&
+        new Set(traceStepIds).size === traceStepIds.length &&
+        traceStepIds.every((id) => steps.has(id))
+      ))
+  ) {
+    return false;
+  }
+  if (adapterErrors !== undefined) {
+    if (!isRecord(adapterErrors)) {
+      return false;
     }
-    for (const [id, error] of Object.entries(details.adapterErrors)) {
-      const step = steps.find(({ stepId }) => stepId === id);
+    for (const [id, error] of Object.entries(adapterErrors)) {
+      const step = steps.get(id);
       if (
         !(step && isRecord(error)) ||
         typeof error.code !== "string" ||
@@ -76,84 +75,44 @@ const cataloguedDiagnostics = (
           .get(step.operation)
           ?.errors?.includes(error.code) !== true
       ) {
-        return undefined;
+        return false;
       }
-      diagnostics.add(error);
     }
   }
-  const { unsupported } = details;
-  if (unsupported !== undefined) {
-    if (
-      !isRecord(unsupported) ||
-      typeof unsupported.code !== "string" ||
-      !steps.some(
-        (step) =>
-          step.action === "armFault" &&
-          plan.catalog?.operations.get(step.operation)?.faultOutcome
-            ?.unsupportedCode === unsupported.code
-      )
-    ) {
-      return undefined;
-    }
-    diagnostics.add(unsupported);
+  if (unsupported === undefined) {
+    return status !== "unsupported";
   }
-  return diagnostics;
+  return (
+    status !== "pass" &&
+    isRecord(unsupported) &&
+    typeof unsupported.code === "string" &&
+    (check.steps ?? []).some(
+      (step) =>
+        step.action === "armFault" &&
+        plan.catalog?.operations.get(step.operation)?.faultOutcome
+          ?.unsupportedCode === unsupported.code
+    )
+  );
 };
 
-const hasBoundedDetails = (
-  details: Record<string, unknown>,
-  expected: ScheduledCheck
-): boolean => {
-  const diagnostics = cataloguedDiagnostics(details, expected);
-  if (!diagnostics) {
-    return false;
-  }
-  let remaining = MAX_DETAIL_NODES;
-  const bounded = (
-    value: unknown,
-    key: string,
-    parent?: Record<string, unknown>
-  ): boolean => {
-    remaining -= 1;
-    if (remaining < 0 || !DETAIL_TOKEN.test(key)) {
-      return false;
-    }
-    if (typeof value === "string") {
-      return (
-        DETAIL_TOKEN.test(value) ||
-        (key === "message" &&
-          parent !== undefined &&
-          diagnostics.has(parent) &&
-          value.length <= 256) ||
-        (key === "cause" && REVIEWED_CAUSES.has(value)) ||
-        (key === "decodedType" && NATIVE_TYPE.test(value))
-      );
-    }
-    if (Array.isArray(value)) {
-      return value.every((item) => bounded(item, "item"));
-    }
-    return (
-      !isRecord(value) ||
-      Object.entries(value).every(([name, child]) =>
-        bounded(child, name, value)
-      )
-    );
-  };
-  return bounded(details, "details");
-};
-
-export const isPublishableHarnessCheck = (
+export const hasKnownHarnessIdentities = (
   result: ConformanceCheckResult,
-  expected: ExpectedCheck | undefined
+  expected: ExpectedCheck | undefined,
+  adapterId: string
 ): boolean => {
-  if (expected === undefined || (result.status === "fail" && !result.failure)) {
+  if (
+    expected === undefined ||
+    (result.status === "fail") !== (result.failure !== undefined)
+  ) {
     return false;
   }
   if (expected === "profile") {
     return (
       result.status === "fail" &&
       result.assertionResults.every(
-        ({ assertionId: id }) => id === `${result.checkId}.applicability`
+        ({ assertionId: id, when }) =>
+          id === profileApplicabilityAssertionId(result.checkId) &&
+          when === undefined
       )
     );
   }
@@ -166,7 +125,7 @@ export const isPublishableHarnessCheck = (
     ...requiredEvidence.map((path) =>
       requiredEvidenceAssertionId(check.checkId, path)
     ),
-    ...HARNESS_DIAGNOSTICS.map((suffix) => `${check.checkId}.${suffix}`),
+    ...Object.values(diagnosticAssertionIds(check.checkId)),
   ]);
   const messages = new Map<string, string>();
   for (const section of [...(check.steps ?? []), check]) {
@@ -177,17 +136,18 @@ export const isPublishableHarnessCheck = (
       if (when) {
         messages.set(
           assertionId(check.checkId, index, kind, stepId),
-          `when branch not applied: ${when.path} did not equal ${JSON.stringify(when.equals)}`
+          notAppliedMessage(when)
         );
       }
     }
   }
   return (
     result.assertionResults.every(
-      ({ assertionId: id, message }) =>
-        ids.has(id) && (message === undefined || message === messages.get(id))
-    ) &&
-    (!result.details || hasBoundedDetails(result.details, expected))
+      ({ assertionId: id, message, when }) =>
+        ids.has(id) &&
+        (when === undefined || messages.has(id)) &&
+        (when !== "not_applied" || message === messages.get(id))
+    ) && hasKnownDetailIdentities(result, expected, adapterId)
   );
 };
 
@@ -348,7 +308,7 @@ const compareUnsupportedFault = (
   result: ConformanceCheckResult,
   { compiledCheck: { check }, plan }: ScheduledCheck
 ): string | undefined => {
-  const marker = `${check.checkId}.faultSupport`;
+  const marker = diagnosticAssertionIds(check.checkId).faultSupport;
   const last = result.assertionResults.at(-1);
   if (
     last?.assertionId !== marker ||
@@ -397,7 +357,7 @@ const checkVerdict = (
     return `failed: ${failed.map(({ assertionId }) => assertionId).join(", ")}`;
   }
   if (expected === "profile") {
-    return `profile selection diagnostic ${result.checkId}.applicability must fail`;
+    return `profile selection diagnostic ${profileApplicabilityAssertionId(result.checkId)} must fail`;
   }
   if (result.status === "unsupported") {
     return "compiledCheck" in expected

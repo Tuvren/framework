@@ -28,3 +28,15 @@ export const requiredEvidenceAssertionId = (
   checkId: string,
   path: string
 ): string => `${checkId}.requiredEvidence.${path}`;
+
+export const diagnosticAssertionIds = (checkId: string) => ({
+  setup: `${checkId}.setup`,
+  cleanup: `${checkId}.cleanup`,
+  faultActivation: `${checkId}.faultActivation`,
+  faultSupport: `${checkId}.faultSupport`,
+  serverClock: `${checkId}.serverClock`,
+  nativeError: `${checkId}.nativeError`,
+});
+
+export const profileApplicabilityAssertionId = (checkId: string): string =>
+  `${checkId}.applicability`;

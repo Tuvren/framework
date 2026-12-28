@@ -734,6 +734,7 @@ export const createCheckResult = (
 };
 
 const MAX_DETAIL_CHARS = 256;
+const MAX_DETAIL_NODES = 256;
 const MAX_REPLAY_CHARS = 1024;
 const RUN_ONLY_FIELDS = new Set([
   "adapterError",
@@ -748,7 +749,8 @@ const RUN_ONLY_FIELDS = new Set([
 ]);
 
 const stableDetails = (
-  details: Record<string, unknown>
+  details: Record<string, unknown>,
+  omit: () => string
 ): Record<string, unknown> => {
   const fault = details.fault;
   const aliases = new Map<string, string>();
@@ -763,28 +765,66 @@ const stableDetails = (
       }
     }
   }
+  // Reserve siblings before descending. An overflowing subtree costs one
+  // placeholder, including when the input is too deep to traverse recursively.
+  const unsupported = isRecord(details.unsupported)
+    ? details.unsupported
+    : undefined;
+  let remaining = MAX_DETAIL_NODES - 1;
   const normalize = (value: unknown): unknown => {
     if (typeof value === "string") {
       const text = aliases.get(value) ?? value;
-      return text.length <= MAX_DETAIL_CHARS ? text : "[omitted]";
+      return text.length <= MAX_DETAIL_CHARS ? text : omit();
     }
     if (Array.isArray(value)) {
+      if (value.length > remaining) {
+        return omit();
+      }
+      remaining -= value.length;
       return value.map(normalize);
     }
-    if (isRecord(value)) {
-      return normalizeRecord(value);
+    if (!isRecord(value)) {
+      return value;
     }
-    return value;
-  };
-  const normalizeRecord = (record: Record<string, unknown>) =>
-    Object.fromEntries(
-      Object.entries(record)
-        .filter(
-          ([key]) => key.length <= MAX_DETAIL_CHARS && !RUN_ONLY_FIELDS.has(key)
-        )
-        .map(([key, child]) => [key, normalize(child)])
+    const entries = Object.entries(value).filter(
+      ([key]) => !RUN_ONLY_FIELDS.has(key)
     );
-  return normalizeRecord(details);
+    if (entries.length > remaining) {
+      return omit();
+    }
+    remaining -= entries.length;
+    let sequence = 0;
+    const boundedKey = (key: string) => {
+      if (key.length <= MAX_DETAIL_CHARS) {
+        return key;
+      }
+      const placeholder = omit();
+      let replacement: string;
+      do {
+        sequence += 1;
+        replacement = sequence === 1 ? placeholder : `[omitted:${sequence}]`;
+      } while (Object.hasOwn(value, replacement));
+      return replacement;
+    };
+    return Object.fromEntries(
+      entries.map(([key, child]) => [boundedKey(key), normalize(child)])
+    );
+  };
+  const result = normalize(details);
+  if (!isRecord(result)) {
+    return {
+      [result as string]: true,
+      ...(unsupported ? { unsupported: { code: unsupported.code } } : {}),
+    };
+  }
+  if (unsupported) {
+    // Stored-verdict checks consume the catalogued code, not the diagnostics.
+    if (!isRecord(result.unsupported)) {
+      return { "[omitted]": true, unsupported: { code: unsupported.code } };
+    }
+    result.unsupported.code = unsupported.code;
+  }
+  return result;
 };
 
 /**
@@ -794,23 +834,28 @@ const stableDetails = (
  */
 export const toCheckedInCheckResult = (
   checkResult: ConformanceCheckResult,
-  replayFor: (checkId: string) => string
+  replayFor: (checkId: string) => string,
+  onOmission?: (checkId: string) => void
 ): ConformanceCheckResult => {
   const { assertionResults, checkId, details, failure, status } = checkResult;
+  const omit = () => {
+    onOmission?.(checkId);
+    return "[omitted]";
+  };
   const compact: ConformanceCheckResult = {
     assertionResults: assertionResults.map((assertion) => {
       const { message, ...verdict } = assertion;
-      return status === "pass" &&
-        assertion.when === "not_applied" &&
-        message !== undefined &&
-        message.length <= MAX_DETAIL_CHARS
+      if (status === "fail" || message === undefined) {
+        return verdict;
+      }
+      return message.length <= MAX_DETAIL_CHARS
         ? assertion
-        : verdict;
+        : { ...verdict, message: omit() };
     }),
     checkId,
     ...(details === undefined || status === "fail"
       ? {}
-      : { details: stableDetails(details) }),
+      : { details: stableDetails(details, omit) }),
     status,
   };
   if (failure !== undefined) {
