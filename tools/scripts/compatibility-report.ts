@@ -23,6 +23,7 @@ import {
   readFile,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { devNull } from "node:os";
@@ -275,6 +276,7 @@ const COMPATIBILITY_METADATA = {
 // compatibility codegen path remains a pass/fail gate for verification.
 const ALLOW_FAILING_EVIDENCE_FLAG = "--allow-failing-evidence";
 const CHECK_FLAG = "--check";
+const RECOVER_FLAG = "--recover";
 
 export const CONFORMANCE_RUNNERS: readonly ConformanceRunner[] = [
   {
@@ -1567,8 +1569,6 @@ const checkCompatibilityEvidence = async (): Promise<void> => {
       ].join("\n")
     );
   }
-
-  console.log("compatibility evidence check passed");
 };
 
 const resetHermeticBuildBoundary = async (): Promise<void> => {
@@ -2658,6 +2658,72 @@ const recoverPromotion = async (): Promise<void> => {
   await rm(PENDING, { recursive: true });
 };
 
+const publicationLockBusy = (error: unknown): boolean =>
+  error instanceof Error && "code" in error && error.code === "SQLITE_BUSY";
+
+const withPublicationLock = async (
+  operation: () => Promise<void>
+): Promise<void> => {
+  const cache = path.join(REPO_ROOT, ".cache");
+  await mkdir(cache, { recursive: true });
+  const lock = new Database(path.join(cache, "compatibility-report.lock"));
+  try {
+    try {
+      lock.exec("PRAGMA busy_timeout = 5000; BEGIN EXCLUSIVE");
+    } catch (error) {
+      if (publicationLockBusy(error)) {
+        throw new Error(
+          "another compatibility report invocation is publishing or recovering; retry when it finishes"
+        );
+      }
+      throw error;
+    }
+    // A peer may have stopped mid-promotion while we prepared our stage.
+    await recoverPromotion();
+    await operation();
+  } finally {
+    lock.close();
+  }
+};
+
+const stageOwner = /^evidence\.tmp-(\d+)-/u;
+const abandonedStage = (name: string): boolean => {
+  const owner = stageOwner.exec(name);
+  if (!owner) {
+    // Older, untagged stages were prepared under the same exclusive lock.
+    return true;
+  }
+  try {
+    process.kill(Number(owner[1]), 0);
+    return false;
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "ESRCH";
+  }
+};
+
+const recover = async (): Promise<void> => {
+  const entries = await readdir(REPORT_DIRECTORY, { withFileTypes: true });
+  const stages = entries.filter(
+    (entry) => entry.isDirectory() && entry.name.startsWith("evidence.tmp-")
+  );
+  if (
+    stages.length === 0 &&
+    !entries.some((entry) => entry.name === path.basename(PENDING))
+  ) {
+    return;
+  }
+  await withPublicationLock(async () => {
+    for (const { name } of stages) {
+      if (abandonedStage(name)) {
+        await rm(path.join(REPORT_DIRECTORY, name), {
+          force: true,
+          recursive: true,
+        });
+      }
+    }
+  });
+};
+
 const publishGeneration = async (stage: string): Promise<void> => {
   const existing = await readdir(REPORT_DIRECTORY);
   await rename(stage, PENDING);
@@ -2789,11 +2855,11 @@ const prepareGeneration = async (stage: string): Promise<boolean> => {
 const refresh = async (): Promise<void> => {
   process.env.VERIFY_LOG_DIR = await compatibilityLogDirectory();
   await resetHermeticBuildBoundary();
-  const stage = await mkdtemp(`${EVIDENCE_DIRECTORY}.tmp-`);
+  const stage = await mkdtemp(`${EVIDENCE_DIRECTORY}.tmp-${process.pid}-`);
   let hasFailure: boolean;
   try {
     hasFailure = await prepareGeneration(stage);
-    await publishGeneration(stage);
+    await withPublicationLock(() => publishGeneration(stage));
   } finally {
     await rm(stage, { force: true, recursive: true });
   }
@@ -2802,23 +2868,51 @@ const refresh = async (): Promise<void> => {
   }
 };
 
-const main = async (): Promise<void> => {
-  // An OS-released lock keeps other invocations from recovering a live promotion.
-  const cache = path.join(REPO_ROOT, ".cache");
-  await mkdir(cache, { recursive: true });
-  const lock = new Database(path.join(cache, "compatibility-report.lock"));
-  try {
-    lock.exec("PRAGMA busy_timeout = 5000; BEGIN EXCLUSIVE");
-    await recoverPromotion();
-    await assertConformanceRunnerParity();
-    if (process.argv.includes(CHECK_FLAG)) {
-      await checkCompatibilityEvidence();
-    } else {
-      await refresh();
-    }
-  } finally {
-    lock.close();
+const publishedGeneration = async () => {
+  const entries = await readdir(REPORT_DIRECTORY);
+  const problems = [MATRIX_FILE, "evidence"]
+    .filter((name) => !entries.includes(name))
+    .map((name) => `missing ${name}`);
+  if (entries.includes(path.basename(PENDING))) {
+    problems.unshift(`unfinished promotion at ${PENDING}`);
   }
+  if (problems.length) {
+    throw new Error(
+      `compatibility generation unavailable: ${problems.join("; ")}; run bun tools/scripts/compatibility-report.ts ${RECOVER_FLAG} for pending changes, or bun run compatibility:evidence if no backup remains`
+    );
+  }
+  return Promise.all(
+    [COMPATIBILITY_MATRIX_PATH, EVIDENCE_DIRECTORY].map(async (file) => {
+      const { dev, ino, ctimeNs } = await stat(file, { bigint: true });
+      return { dev, ino, ctimeNs };
+    })
+  );
+};
+
+const main = async (): Promise<void> => {
+  const recoverOnly = process.argv.includes(RECOVER_FLAG);
+  if (process.argv.includes(CHECK_FLAG)) {
+    if (recoverOnly) {
+      throw new Error("--check and --recover are mutually exclusive");
+    }
+    const before = await publishedGeneration();
+    await assertConformanceRunnerParity();
+    await checkCompatibilityEvidence();
+    if (!isDeepStrictEqual(before, await publishedGeneration())) {
+      throw new Error(
+        "compatibility generation changed during --check; retry the check"
+      );
+    }
+    console.log("compatibility evidence check passed");
+    return;
+  }
+  await recover();
+  if (recoverOnly) {
+    await publishedGeneration();
+    return;
+  }
+  await assertConformanceRunnerParity();
+  await refresh();
 };
 
 if (import.meta.main) {
