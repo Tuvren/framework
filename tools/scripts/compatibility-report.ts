@@ -14,17 +14,21 @@
  * limitations under the License.
  */
 
+import { Database } from "bun:sqlite";
 import { existsSync, realpathSync } from "node:fs";
 import {
   mkdir,
+  mkdtemp,
   readdir,
   readFile,
   rename,
   rm,
   writeFile,
 } from "node:fs/promises";
+import { devNull } from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Schema } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -243,24 +247,15 @@ const forEachSequential = async <T>(
 };
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
-const COMPATIBILITY_MATRIX_PATH = path.resolve(
-  REPO_ROOT,
-  "reports/compatibility/compatibility-matrix.json"
+const REPORT_DIRECTORY = path.join(REPO_ROOT, "reports/compatibility");
+const MATRIX_FILE = "compatibility-matrix.json";
+const COMPATIBILITY_MATRIX_PATH = path.join(REPORT_DIRECTORY, MATRIX_FILE);
+const COMPATIBILITY_SCHEMA_PATH = path.join(
+  REPORT_DIRECTORY,
+  "compatibility-matrix.schema.json"
 );
-const COMPATIBILITY_SCHEMA_PATH = path.resolve(
-  REPO_ROOT,
-  "reports/compatibility/compatibility-matrix.schema.json"
-);
-const EVIDENCE_DIRECTORY = path.resolve(
-  REPO_ROOT,
-  "reports/compatibility/evidence"
-);
-// The physical directory runner evidence is written to during a regeneration
-// pass. Defaults to EVIDENCE_DIRECTORY (matches --check's read path and any
-// direct invocation), but main() points it at a scratch directory for the
-// duration of the runner loops so a mid-run crash cannot delete checked-in
-// evidence; see swapEvidenceDirectoryIntoPlace.
-let evidenceWriteDirectory = EVIDENCE_DIRECTORY;
+const EVIDENCE_DIRECTORY = path.join(REPORT_DIRECTORY, "evidence");
+const PENDING = `${EVIDENCE_DIRECTORY}.bak-pending`;
 const HERMETIC_BUILD_OUTPUT_DIRECTORIES = [
   "typescript/kernel/conformance-adapter/dist",
   "typescript/kernel/backends/memory/dist",
@@ -984,7 +979,9 @@ export const readLiveConformanceTopology = async (
 const readLiveConformanceRunner = async (
   runner: ConformanceRunner
 ): Promise<LiveConformanceRunner> =>
-  await readLiveConformanceTopology(runner.adapterManifestPath);
+  await readLiveConformanceTopology(
+    path.resolve(REPO_ROOT, runner.adapterManifestPath)
+  );
 
 const compareEvidenceField = (
   evidencePath: string,
@@ -1947,6 +1944,7 @@ const sanitizeEvidenceCommand = (command: readonly string[]): string[] =>
 const REPLAY_CHECK_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,255}$/u;
 
 const runConformanceTarget = async (
+  evidenceWriteDirectory: string,
   runner: ConformanceRunner,
   suiteManifest: ConformanceSuiteManifest | undefined,
   expectedCapabilities: ReadonlySet<string>
@@ -1987,11 +1985,6 @@ const runConformanceTarget = async (
     cwd: REPO_ROOT,
   });
   const evidenceFileName = `certification-harness.${runner.project}.json`;
-  // Physically written under evidenceWriteDirectory (a scratch directory
-  // during regeneration, EVIDENCE_DIRECTORY otherwise), but the recorded
-  // path always reflects the final EVIDENCE_DIRECTORY location so the
-  // compatibility matrix references where the file will live once
-  // swapEvidenceDirectoryIntoPlace runs.
   const evidenceFilePath = path.resolve(
     evidenceWriteDirectory,
     evidenceFileName
@@ -2493,6 +2486,7 @@ const readInteropEvidence = (
 };
 
 const runInteropTarget = async (
+  evidenceWriteDirectory: string,
   runner: InteropRunner,
   suiteManifest: ConformanceSuiteManifest
 ): Promise<{
@@ -2514,8 +2508,6 @@ const runInteropTarget = async (
     cwd: REPO_ROOT,
   });
   const evidenceFileName = `${suiteManifest.suiteId}.${runner.pairId}.json`;
-  // See runConformanceTarget's evidenceFilePath comment: written under the
-  // scratch write directory, recorded against the final EVIDENCE_DIRECTORY.
   const evidenceFilePath = path.resolve(
     evidenceWriteDirectory,
     evidenceFileName
@@ -2575,6 +2567,7 @@ const runInteropTarget = async (
 };
 
 const runAllRunners = async (
+  evidenceWriteDirectory: string,
   expectedCapabilitiesByRunner: ReadonlyMap<string, ReadonlySet<string>>
 ): Promise<RunnerResults> => {
   const seenSuiteKeys = new Set<string>();
@@ -2599,6 +2592,7 @@ const runAllRunners = async (
     }
 
     const result = await runConformanceTarget(
+      evidenceWriteDirectory,
       runner,
       suiteManifest,
       expectedCapabilities
@@ -2646,7 +2640,11 @@ const runAllRunners = async (
       seenSuiteKeys.add(suiteKey);
     }
 
-    const result = await runInteropTarget(runner, suiteManifest);
+    const result = await runInteropTarget(
+      evidenceWriteDirectory,
+      runner,
+      suiteManifest
+    );
     interop.push(result.matrixResult);
 
     if (result.matrixResult.status === "fail") {
@@ -2657,51 +2655,98 @@ const runAllRunners = async (
   return { hasFailure, implementations, interop, suites };
 };
 
-// Regenerated evidence is built up in a scratch directory
-// (evidenceWriteDirectory) so a crash partway through the runner loop never
-// deletes previously checked-in evidence without replacing it. This swaps
-// that scratch directory into EVIDENCE_DIRECTORY's place: the previous
-// checked-in contents move aside first (so the destination is guaranteed
-// absent, satisfying POSIX rename's "directory target must be empty"
-// requirement), the scratch directory takes EVIDENCE_DIRECTORY's name, and
-// the moved-aside original is deleted only after that second rename
-// succeeds. If the second rename fails, the original is restored on a
-// best-effort basis; only a double fault (the restore rename itself also
-// failing) can leave EVIDENCE_DIRECTORY missing, with the moved-aside
-// .bak-* sibling still holding the original contents for manual recovery.
-const swapEvidenceDirectoryIntoPlace = async (
-  sourceDirectory: string
-): Promise<void> => {
-  const backupDirectory = `${EVIDENCE_DIRECTORY}.bak-${process.pid}-${Date.now()}`;
-  const hadExistingDirectory = existsSync(EVIDENCE_DIRECTORY);
+const pendingMatrix = path.join(PENDING, MATRIX_FILE);
+const pendingEvidence = path.join(PENDING, "evidence");
+const previousMatrix = path.join(PENDING, "previous-matrix");
+const previousEvidence = path.join(PENDING, "previous-evidence");
 
-  if (hadExistingDirectory) {
-    await rename(EVIDENCE_DIRECTORY, backupDirectory);
+// The matrix is withdrawn first and installed last. Until that final rename,
+// the staged matrix marks an uncommitted promotion. Each inverse rename also
+// removes its own rollback obligation, so recovery can itself be interrupted.
+const recoverPromotion = async (): Promise<void> => {
+  if (!(await readdir(REPORT_DIRECTORY)).includes(path.basename(PENDING))) {
+    return;
   }
+  const entries = await readdir(PENDING);
+  if (entries.includes(MATRIX_FILE)) {
+    if (!entries.includes("evidence")) {
+      await rename(EVIDENCE_DIRECTORY, pendingEvidence);
+    }
+    if (entries.includes("previous-evidence")) {
+      await rename(previousEvidence, EVIDENCE_DIRECTORY);
+    }
+    if (entries.includes("previous-matrix")) {
+      await rename(previousMatrix, COMPATIBILITY_MATRIX_PATH);
+    }
+    await rm(pendingMatrix);
+  }
+  await rm(PENDING, { recursive: true });
+};
 
+const publishGeneration = async (stage: string): Promise<void> => {
+  const existing = await readdir(REPORT_DIRECTORY);
+  await rename(stage, PENDING);
   try {
-    await rename(sourceDirectory, EVIDENCE_DIRECTORY);
+    if (existing.includes(MATRIX_FILE)) {
+      await rename(COMPATIBILITY_MATRIX_PATH, previousMatrix);
+    }
+    if (existing.includes("evidence")) {
+      await rename(EVIDENCE_DIRECTORY, previousEvidence);
+    }
+    await rename(pendingEvidence, EVIDENCE_DIRECTORY);
+    await rename(pendingMatrix, COMPATIBILITY_MATRIX_PATH);
   } catch (error) {
-    if (hadExistingDirectory) {
-      await rename(backupDirectory, EVIDENCE_DIRECTORY);
+    try {
+      await recoverPromotion();
+    } catch (rollbackError) {
+      throw new Error(
+        `compatibility rollback incomplete; recovery pending at ${PENDING}`,
+        {
+          cause: new AggregateError(
+            [error, rollbackError],
+            "promotion and rollback failed"
+          ),
+        }
+      );
     }
     throw error;
   }
-
-  if (hadExistingDirectory) {
-    await rm(backupDirectory, { force: true, recursive: true });
+  try {
+    await rm(PENDING, { recursive: true });
+  } catch (error) {
+    console.warn("compatibility generation committed; cleanup pending", error);
   }
 };
 
-const formatGeneratedOutputs = async (): Promise<void> => {
+const readGeneration = async (matrix: string, evidence: string) => {
+  const files = [
+    matrix,
+    ...(await readdir(evidence))
+      .toSorted()
+      .map((name) => path.join(evidence, name)),
+  ];
+  return Promise.all(
+    files.map(async (file) => ({
+      file,
+      value: JSON.parse(await readFile(file, "utf8")) as unknown,
+    }))
+  );
+};
+
+const formatGeneratedOutputs = async (
+  matrix: string,
+  evidence: string
+): Promise<void> => {
+  const before = await readGeneration(matrix, evidence);
   const result = await runCommand(
     [
       "bunx",
       "--bun",
       "oxfmt",
       "--write",
-      COMPATIBILITY_MATRIX_PATH,
-      EVIDENCE_DIRECTORY,
+      // Directory traversal still skips gitignored stages. Name each file.
+      `--ignore-path=${devNull}`,
+      ...before.map(({ file }) => file),
     ],
     {
       captureOutput: true,
@@ -2716,37 +2761,15 @@ const formatGeneratedOutputs = async (): Promise<void> => {
         "formatting generated compatibility outputs failed"
     );
   }
+  if (!isDeepStrictEqual(before, await readGeneration(matrix, evidence))) {
+    throw new Error("formatting changed generated compatibility data");
+  }
 };
 
-const main = async (): Promise<void> => {
-  await assertConformanceRunnerParity();
-  const allowFailingEvidence = process.argv.includes(
-    ALLOW_FAILING_EVIDENCE_FLAG
-  );
-
-  if (process.argv.includes(CHECK_FLAG)) {
-    await checkCompatibilityEvidence();
-    return;
-  }
-
-  // The harness also retains run artifacts before the report swaps evidence.
-  process.env.VERIFY_LOG_DIR = await compatibilityLogDirectory();
-
-  // Compatibility evidence must prove the SQLite lane can rebuild from a clean
-  // checkout instead of inheriting prior local dist residue.
-  await resetHermeticBuildBoundary();
-  // Checked-in evidence must describe only the currently measured suite set,
-  // so codegen regenerates the full authoritative suite-specific artifact
-  // set on every run. Regenerated evidence is written to a scratch directory
-  // first (evidenceWriteDirectory) and only swapped into EVIDENCE_DIRECTORY
-  // once every conformance and interop runner below has finished — wiping
-  // EVIDENCE_DIRECTORY up front would leave a mid-run crash (a hung runner
-  // process, an unhandled throw) with checked-in evidence deleted and no
-  // replacement written.
-  const temporaryEvidenceDirectory = `${EVIDENCE_DIRECTORY}.tmp-${process.pid}-${Date.now()}`;
-  await rm(temporaryEvidenceDirectory, { force: true, recursive: true });
-  await mkdir(temporaryEvidenceDirectory, { recursive: true });
-  evidenceWriteDirectory = temporaryEvidenceDirectory;
+const prepareGeneration = async (stage: string): Promise<boolean> => {
+  const evidence = path.join(stage, "evidence");
+  const matrixPath = path.join(stage, MATRIX_FILE);
+  await mkdir(evidence);
 
   // Derive the expected "full capability set" for each runner from the
   // adapter manifest topology (its `authorityPackets` → packets' plans →
@@ -2763,18 +2786,10 @@ const main = async (): Promise<void> => {
     );
   });
 
-  let runnerResults: RunnerResults;
-  try {
-    runnerResults = await runAllRunners(expectedCapabilitiesByRunner);
-    // Only swap the regenerated evidence into place once every conformance
-    // and interop runner above has finished successfully.
-    await swapEvidenceDirectoryIntoPlace(temporaryEvidenceDirectory);
-    evidenceWriteDirectory = EVIDENCE_DIRECTORY;
-  } finally {
-    await rm(temporaryEvidenceDirectory, { force: true, recursive: true });
-  }
-
-  const { hasFailure, implementations, interop, suites } = runnerResults;
+  const { hasFailure, implementations, interop, suites } = await runAllRunners(
+    evidence,
+    expectedCapabilitiesByRunner
+  );
 
   const matrix: CompatibilityMatrix = {
     // The compatibility ledger is checked in as deterministic evidence. Git
@@ -2791,17 +2806,43 @@ const main = async (): Promise<void> => {
 
   assertCompatibilityMatrix(matrix);
   await assertCompatibilityMatrixSchema(matrix);
-  await writeFile(
-    COMPATIBILITY_MATRIX_PATH,
-    `${JSON.stringify(matrix, null, 2)}\n`
-  );
-  // These generated files are checked in as reviewable evidence, so codegen
-  // must leave them formatter-clean or the verify lane fails after a truthful
-  // regeneration.
-  await formatGeneratedOutputs();
+  await writeFile(matrixPath, `${JSON.stringify(matrix, null, 2)}\n`);
+  await formatGeneratedOutputs(matrixPath, evidence);
+  return hasFailure;
+};
 
-  if (hasFailure && !allowFailingEvidence) {
+const refresh = async (): Promise<void> => {
+  process.env.VERIFY_LOG_DIR = await compatibilityLogDirectory();
+  await resetHermeticBuildBoundary();
+  const stage = await mkdtemp(`${EVIDENCE_DIRECTORY}.tmp-`);
+  let hasFailure: boolean;
+  try {
+    hasFailure = await prepareGeneration(stage);
+    await publishGeneration(stage);
+  } finally {
+    await rm(stage, { force: true, recursive: true });
+  }
+  if (hasFailure && !process.argv.includes(ALLOW_FAILING_EVIDENCE_FLAG)) {
     throw new Error("one or more conformance targets failed");
+  }
+};
+
+const main = async (): Promise<void> => {
+  // An OS-released lock keeps other invocations from recovering a live promotion.
+  const cache = path.join(REPO_ROOT, ".cache");
+  await mkdir(cache, { recursive: true });
+  const lock = new Database(path.join(cache, "compatibility-report.lock"));
+  try {
+    lock.exec("PRAGMA busy_timeout = 5000; BEGIN EXCLUSIVE");
+    await recoverPromotion();
+    await assertConformanceRunnerParity();
+    if (process.argv.includes(CHECK_FLAG)) {
+      await checkCompatibilityEvidence();
+    } else {
+      await refresh();
+    }
+  } finally {
+    lock.close();
   }
 };
 

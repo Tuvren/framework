@@ -83,7 +83,7 @@ tickets:
       evidence: "In a disposable compatibility project, independently fail certificate collection, validation, matrix writing and formatting. The refresh reports failure each time and the prior matrix and entire evidence directory remain byte-for-byte identical. Interrupt promotion and separately fail rollback: recovery must retain the last complete copy, restore those same bytes and never accept a mixed pair. A clean refresh replaces both outputs together; an explicitly permitted structured failure also publishes both, with the failing status intact and normal gating still red."
     flows: ["flow-multi-implementation-conformance-compatibility"]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-E004
     title: "Preserve packet identity and plan version for every plan-backed result"
     type: Chore
