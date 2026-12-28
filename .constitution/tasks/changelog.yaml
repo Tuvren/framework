@@ -1,4 +1,36 @@
 entries:
+  - version: v0.54.3
+    date: 2026-12-28
+    changed:
+      - "EPIC-E records source-level resolutions for 19 earlier obligations (18 delivered, KRT-BN001 retired under OD-04 and ADR-0074) and keeps eleven outstanding with their remaining proof and owner named."
+      - "EPIC-E Make recorded assurance claims independently checkable archived: 9 tickets, 22 points, 38793 diff lines, 1 review round"
+    added:
+      - "Follow-up from EPIC-E: OD-48 needs a ruling by the owner of the compatibility ledger contract (ADR-0081); revisit the capture handling in tools/scripts/compatibility-report.ts and its cases in tools/scripts/lib/conformance-contract.test.ts if a runner-level failure record is chosen."
+      - "Follow-up from EPIC-E: OD-49 needs a ruling by the owner of the certification contract (ADR-0084); revisit the reuse key in tools/conformance/meta-conformance/negative-controls.ts and the exchange in control-invocation.ts if reuse must prove host equality. Accepted under the interim and not detected: a preload Bun discovers in bunfig.toml, and a search-path file rewritten without a metadata change, both between two consumers of one invocation."
+      - "Follow-up from EPIC-E: Compatibility checker owner: before admitting boolean guards through trace paths or captured-object fields into a plan, extend the stored type lookup in tools/scripts/lib/compatibility-evidence.ts and add contradictory-marker rejection cases for those paths. No tracked plan has that shape today."
+      - "Follow-up from EPIC-E: Compatibility tooling owner: expose post-refresh notices through the Nx refresh target and demonstrate the stale README and inventory-mismatch diagnostics on a successful publication. Today only the failing compatibility check prints them."
+      - "Follow-up from EPIC-E: EPIC-DB#follow-up:e4b099d53879 stays outstanding: KRT-E006 validates step arguments against the catalog's closed input schemas at assessment and after resolution for every plan whose packet carries the operation catalog, and rejects undeclared argument names before the positional binding. EPIC-DJ owns the proof that a canonical syscall in a report-mode plan naming another packet cannot reach the binding unchecked."
+      - "Follow-up from EPIC-E: Compatibility tooling owner: provide a write mode that replaces only the marked README support block after a refresh."
+      - "Follow-up from EPIC-E: Certification and verification tooling owners: observe control sharing in one real full verification, where the conformance step is the third consumer, and compare it with one run without sharing at the same revision. KRT-E008 was closed on a real two-contract run compared with a standalone run at an earlier revision that differs only in files the control runner does not load, and on counting cases whose executor is a stand-in."
+      - "Follow-up from EPIC-E: Backend-testkit owner: assert adapterId, packetId, planId and planVersion on successful supervised host and stdio certification results."
+      - "Follow-up from EPIC-E: EPIC-BL#follow-up:fbae36193ded — Repository and release owner: retain evidence of the npm trusted-publisher settings for all 19 original packages and deletion of the NPM_TOKEN repository secret. Local OIDC workflow delivery is established, not those external actions."
+      - "Follow-up from EPIC-E: EPIC-BL#follow-up:b76ec54ebfa9 — Stage 3 toolchain owner: identify or obtain a closed decision or ADR retiring the dual-pin proposal in favor of Bun source checking and the asynchronous TypeScript 7.1 compiler API. The adopted tooling and guideline alone do not supply that ruling."
+      - "Follow-up from EPIC-E: EPIC-BN#follow-up:27f6c2df0fc5 — Repository owner: retain the ordered 0.2.0 release dispatch, installed-consumer verification, tag push, GitHub Release, verify and Bazel branch-protection settings and repository-description evidence. Shipment and the local tag alone are insufficient."
+      - "Follow-up from EPIC-E: EPIC-BO#follow-up:c9f63b77b98d — Provider and REPL owners: retain and adjudicate the post-upgrade standalone OpenAI and provider-matrix approval results against the historical parallel-start failure. Both current cases passed on the inspected tree; the original controlled upgrade comparison and timing of compatibility resolution were not re-established."
+      - "Follow-up from EPIC-E: EPIC-DQ#follow-up:ae6f84a2e73f — Kernel protocol test owner: extend the local kernel-certification-authority error-code guard to checks[].steps[].assertions[] and demonstrate rejection of an invalid step code. Compiler coverage is separate."
+      - "Follow-up from EPIC-E: EPIC-DN#follow-up:b047d6c7b5de — KRT-F007 and release owner: match the exact published release and tarball identities to verified provenance and an isolated installed consumer compiling both entry points and exercising runtime certification and its negative control. The earlier DN006 packed probe is not release-matched."
+      - "Follow-up from EPIC-E: KRT-DM003 — OD-24 decision owner and Stage 3 kernel owner: rule on the atomic failure-and-rewind operation, then define the kernel authority, plans and interop changes before implementation."
+      - "Follow-up from EPIC-E: KRT-DM004 — OD-23 decision owner and Stage 3 validator owner: select the validator and helper contract, align ADR-0083 decision 1 and stack.yaml, and prove registration-time validation including the two-turn schema-id regression."
+      - "Follow-up from EPIC-E: KRT-DM005 — OD-23 decision owner and MCP and AI SDK owners: wait for the approved KRT-DM004 wrapper before migrating tool input and structured output."
+      - "Follow-up from EPIC-E: KRT-DM006 — OD-23 decision owner and schema-helper owner: wait for the approved KRT-DM004 wrapper and synchronous-helper ruling before validating plain schemas; the reverted Ajv route is not delivery."
+    by: reconcile
+    fixed:
+      - "EPIC-E checks stored compatibility verdicts against live rules and plan-backed identities against selected authority, excludes raw runner streams from tracked evidence, stages the matrix and evidence together with recovery for interrupted publication, checks the README kernel support table separately from certification, validates catalog-backed canonical syscall arguments before dispatch, detects stale post-commit recovery on all three TypeScript backends, and permits eligible consumers to reuse complete negative-control reports within one verification invocation."
+    fast_lane_through: 6461498a79fa653f4bcfa84858372e1e74b683d5
+    upstream:
+      product: v0.13.2
+      architecture: v0.16.1
+      tech-spec: v0.51.4
   - version: v0.54.2
     date: 2026-12-28
     changed:

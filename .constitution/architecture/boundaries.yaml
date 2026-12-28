@@ -468,8 +468,13 @@ boundaries:
       - interop smoke results and suite metadata
     outputs: [Compatibility matrices and health reports for maintainers and CI]
     depends_on: [BND-23, BND-24]
-    certainty: assumed
-    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: tools/scripts/lib/conformance-contract.test.ts
+      version: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+      date: 2026-12-28
+      note: "Lines 2824–2989 exercise live and compact packet and plan-version attribution on passing, failing and unsupported results; lines 3319–3596 exercise the stored CLI and shared verdict rules against contradictory harness and interop evidence. All 1,636 tracked plan-backed results resolve to authority, and the eight non-applied branches use supported guard shapes. Boolean guards reached through trace paths or captured-object fields remain a separate checker follow-up; no tracked plan uses that shape."
   - id: BND-26
     legacy_id: Authority Packet Surface
     name: Authority Packet Surface
@@ -536,8 +541,13 @@ boundaries:
       - Per-check pass/fail results
       - captured evidence artifacts and structured run summaries forwarded to the Compatibility Reporting Boundary
     depends_on: [BND-27, BND-28, BND-23]
-    certainty: assumed
-    assumption: "Migrated from architecture/containers.md; the boundary has not been tied to a named code path or conformance check."
+    certainty: settled
+    evidence:
+      kind: repository
+      ref: tools/conformance/harness/test/cross-transport-kernel-memory.test.ts
+      version: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+      date: 2026-12-28
+      note: "Lines 102–184 compare shared-engine stdio and serialized in-process runs for every selected memory check, including verdicts, observation digests and adapter, packet, plan and version. The ten producing process bindings retain those identities across 1,636 tracked results; typescript/kernel/testkit/test/backend-certification.test.ts:276–302,424–465 verifies the published binding's attributed setup failure and passing public certification result. Supervised completion preserves the same result details, and non-plan inventory diagnostics remain unattributed."
 edges:
   - from: BND-01
     to: BND-03

@@ -1310,3 +1310,81 @@ decisions:
       date: 2026-12-27
       in: EPIC-D
     proposed_by: EPIC-D @ 8f0a9b2
+  - id: OD-48
+    question: "When a runner started by the compatibility refresh ends without usable structured output (a nonzero exit with unparseable output, exit zero with malformed output, or a nonzero exit beside output that reports a pass), which checks ran is unknown. A harness target has no suite manifest at all; an interop target has one, but a manifest says what was planned, not what ran. How is such a runner-level failure recorded in tracked compatibility evidence without inventing executed checks?"
+    blocks: [KRT-E002]
+    options:
+      - name: Stop the refresh before publication
+        pros:
+          - "Nothing is published that no check produced, and no raw process output can reach a tracked file."
+          - The previous complete generation stays in place and both raw streams stay in the ignored verification logs.
+        cons:
+          - "The permitted failing-evidence refresh cannot record a crashed harness runner; the refresh has to be repeated once the runner works."
+      - name: Add a runner-level failure record to the ledger
+        pros:
+          - A crashed lane becomes visible in tracked evidence with a bounded classification and a replay command.
+        cons:
+          - "The matrix requires a positive total and a positive failed count for a failed suite, so this needs a ledger and matrix schema change and a Stage 3 contract review under ADR-0081."
+      - name: Publish the planned checks as failed
+        pros: [Needs no schema change.]
+        cons:
+          - "Records checks as executed failures although it is unknown whether any ran, against the truthful raw states of ADR-0031 and the ticket's rule that no check identity is invented."
+    recommendation: Stop the refresh before publication
+    closure: ruling
+    ruler: "Repository owner, as owner of the compatibility ledger contract (ADR-0081)"
+    interim:
+      assumption: "The interim keeps what each kind of capture failure could do before and removes only raw output and partial publication. A harness capture without usable structured output, or with a nonzero exit beside output that reports a pass, stops the compatibility refresh before publication in the normal and in the permitted failing-evidence mode, with both raw streams retained in ignored verification logs; before, that case replaced the evidence directory and then failed on the matrix. An interop capture without usable output is still published as the checks of its suite manifest, each failed with a verification classification and a replay command, because stopping there would narrow what the permitted refresh could record before; the matrix alone does not tell those failures from implementation failures, and that is part of this question."
+      applied_by:
+        - KRT-E002
+        - tools/scripts/compatibility-report.ts
+        - tools/scripts/lib/conformance-contract.test.ts
+    status: proposed
+    asked:
+      date: 2026-12-28
+      in: EPIC-E
+    proposed_by: EPIC-E @ 6461498
+  - id: OD-49
+    question: "Inside one verification invocation, a second consumer may take a negative-control report that an earlier consumer of the same invocation executed instead of executing the same controls again. What must be established as equal between the two consumers before that reuse is allowed?"
+    blocks: [KRT-E008]
+    options:
+      - name: The inputs the certificate binds
+        pros:
+          - "Matches the ticket's wording and ADR-0084 decisions 2 and 3: implementation identity, adapter and mutant manifests, verifier authority, profile and configuration."
+          - "The smallest key; nothing about the host is inspected."
+        cons:
+          - Two consumers that are started with different environments by construction of the plan would share although a control could behave differently under each.
+      - name: "The inputs the certificate binds, by-construction equality of the consumers, and host tripwires"
+        pros:
+          - "Covers every way two consumers of one invocation can differ by construction: the environment the harness children receive and the working directory."
+          - "Tripwires for ordinary host changes (every search-path entry, the content of known launchers, runtime-injection variables) can only cause an extra execution, never a wrong reuse."
+          - "Adds no assumption the certificate does not already make: a standalone run on a host modified during the invocation would bind the same digests."
+        cons:
+          - "Does not prove the host is unchanged. A file rewritten without a metadata change, a startup file a runtime discovers by itself, shared libraries, the kernel and a running database server are outside what is compared."
+          - "Two inventories of the search path per control group, about 50 to 70 ms each on the measured host."
+      - name: No reuse without proven host equality or a hermetic sandbox
+        pros:
+          - No reliance on the host staying unmodified while one invocation runs.
+        cons:
+          - "Holds the optimization of KRT-E008 under its first stop condition: identical control sets keep executing once per consumer."
+          - "Proving host equality by inspection is open-ended; three review rounds each found another channel, and hashing every search-path target twice per group means reading about 2.5 GiB each time."
+    recommendation: "The inputs the certificate binds, by-construction equality of the consumers, and host tripwires"
+    closure: ruling
+    ruler: "Repository owner, as owner of the certification contract (ADR-0084)"
+    interim:
+      assumption: "A control report is reused inside one verification invocation when the inputs its certificate binds are identical and the two consumers cannot differ by construction: the environment the harness children receive is compared, and only consumers at the repository root share. The inventory of every search-path entry, the content hashes of the launchers known to be started and the refusal to share when a runtime-injection variable is set are tripwires that can only force another execution; they do not establish that the host is unchanged. The host is assumed not to be modified while one invocation runs, which is the assumption a certificate from a standalone run makes as well. Every wrong reuse reproduced in review needed the host to be modified between two consumers of one invocation; two of them, a preload that Bun discovers in bunfig.toml and a search-path file rewritten through a shared mapping without a timestamp change, are not detected and are accepted under this interim. Whether the implementation identity a certificate binds should include the runtime that executes an adapter and its startup configuration is routed to the certification specification."
+      applied_by:
+        - KRT-E008
+        - tools/conformance/meta-conformance/negative-controls.ts
+        - tools/conformance/meta-conformance/control-invocation.ts
+        - tools/conformance/certification/control-step.ts
+        - tools/conformance/certification/control-command.ts
+        - tools/conformance/certification/bundle-contract.test.ts
+        - tools/conformance/certification/durable-bundle-contract.test.ts
+        - tools/scripts/verify.ts
+        - tools/scripts/verify-kernel.ts
+        - tools/scripts/conformance.ts
+    status: proposed
+    asked:
+      date: 2026-12-28
+      in: EPIC-E
+    proposed_by: EPIC-E @ 6461498

@@ -1,0 +1,131 @@
+date: 2026-12-28
+commit: "6461498"
+epics: [E]
+commit_mappings:
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.settled[0].evidence.version"
+    from: 979862276ef8a37ba18829ce0327680a5a517c54
+    to: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.settled[1].evidence.version"
+    from: 979862276ef8a37ba18829ce0327680a5a517c54
+    to: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.obligation_resolutions[16].evidence.version"
+    from: 979862276ef8a37ba18829ce0327680a5a517c54
+    to: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.obligation_resolutions[17].evidence.version"
+    from: 979862276ef8a37ba18829ce0327680a5a517c54
+    to: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[0].commit"
+    from: ea691c7c60db29b80c97609ad158d95d2dd8418c
+    to: 82a2e39b01879fd25a39210a8f5f43405254b656
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[1].commit"
+    from: 2ceeb0ba5abdbc750d01f63300227d508e31e697
+    to: 7a09cfd779233e43076344221a5262d2e61d19e6
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[2].commit"
+    from: 600ff8788158bf92600a1e06ee53cc22d8829330
+    to: 79e41d193bc61fd67d7d9efc6c14523e0c514e6d
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[3].commit"
+    from: 186979ad123969d7da89ce69b0fc3e583e22396c
+    to: 7a970b51574f78254dc46c3c214a4881eba02296
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[4].commit"
+    from: 301df9b1b530ae0eee61828391bb4f6cb374b24f
+    to: 11ae75a22a285ed99983198dff00e2a01f28bfaf
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[5].commit"
+    from: 2ceeb0ba5abdbc750d01f63300227d508e31e697
+    to: 7a09cfd779233e43076344221a5262d2e61d19e6
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[6].commit"
+    from: 2ceeb0ba5abdbc750d01f63300227d508e31e697
+    to: 7a09cfd779233e43076344221a5262d2e61d19e6
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[7].commit"
+    from: a824a5566af1f1e5f7397b147704377d28c03f01
+    to: 3abba5fe5d02a6383cac9a88ddf39487d3f70349
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[8].commit"
+    from: 124f6961b3a32506be45b2f298c4758f25484918
+    to: 07c6e5aeee62e72c086d40152de97976e8e40fd8
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[9].commit"
+    from: 8c257711082e7adeb1573456129eb88ce333196a
+    to: 356246d5880aec9e96eac429f993b7cfcf1491ae
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-E-checkable-assurance-claims.yaml closeout.code_decisions[10].commit"
+    from: dd92c657dec91dbaab86d9a8096c2a4b2635b3cc
+    to: 5003ea8fdc0a23fef3a9687c106a214afb479db9
+    method: patch-id
+routed:
+  - stage: tech-spec
+    item: "OD-48 (proposed, interim applied): ADR-0081 does not say how a runner that ends without usable structured output is recorded in tracked compatibility evidence. Interim: a harness capture stops the refresh before publication; an interop capture is published as its suite manifest's checks, each failed with a verification classification."
+    from: E
+  - stage: tech-spec
+    item: "OD-49 (proposed, interim applied): ADR-0084 does not say what must be equal before a second consumer of one verification invocation may take a control report an earlier consumer executed. Interim: the inputs the certificate binds, the environment and working directory of the consumers, and host tripwires that can only force another execution."
+    from: E
+  - stage: tech-spec
+    item: "ADR-0084: the implementation identity a certificate binds does not include the runtime that executes an adapter (Node behind the shebang, ps for the supervisor, psql) or runtime startup configuration (the repository's bunfig.toml, loader variables). Decide whether it should; control reuse makes the same assumption a standalone certificate already makes."
+    from: E
+  - stage: tech-spec
+    item: "ADR-0081: tracked compatibility evidence is not tamper-evident. The stored check compares identities, envelopes and matrix rows with authorities outside the generation and checks verdict consistency; it cannot establish that a measured value inside a result (a native diagnostic, an error code within the operation catalog, a process digest, an exit code, which assertion failed) is what the runner measured. Decide whether that is required and by what mechanism: a content digest bound at refresh and verified by someone other than the editor, regeneration and comparison in a gate, or none."
+    from: E
+  - stage: tech-spec
+    item: "ADR-0081 and the guidelines do not describe the publication protocol the compatibility refresh now follows: a staged generation promoted only when the stored check accepts it or reports recorded outcomes only, a marker protocol with an explicit --recover, a read-only --check, and its limits: recovery recognizes layouts a publication can leave and not their provenance, the early entry-type check is unlocked, the reread is not an atomic snapshot, postconditions detect and cannot reconstruct, atomic rename and cooperating publishers are assumed, power-loss durability is outside the guarantee, and interruption and rename failures were exercised on local Linux only."
+    from: E
+  - stage: tech-spec
+    item: "The README support check renders Markdown with Bun.markdown.render, which Bun 1.4.5 documents as unstable. Record the dependency and regression-test the renderer on Bun upgrades, or choose a pinned renderer."
+    from: E
+  - stage: tech-spec
+    item: "The verifier's harness digest (tools/conformance/certification/provenance.ts) includes the .ts, .js and .json files under tools/scripts. Changes to those inputs alter control-run identity, although tracked compatibility certificate rows omit the harness digest. Decide whether this coupling is intentional."
+    from: E
+  - stage: tasks
+    item: "EPIC-DJ, with KRT-DG011 and KRT-DI011: a report-mode plan that names a packet other than the adapter's canonical one has no operation catalog attached at execution, so a canonical syscall named in such a plan still reaches the positional binding with unchecked arguments. No tracked plan has that shape. EPIC-DB#follow-up:e4b099d53879 stays outstanding for this."
+    from: E
+  - stage: tasks
+    item: "KRT-E009's acceptance text says seven prior deliveries; the rendered view held nine when the epic started and all nine are preserved."
+    from: E
+  - stage: tech-spec
+    item: "code decision (pattern): Stored compatibility evidence is validated with the harness's live verdict rules through one module. Expectations come from the compiled selected plan for harness results and from the suite manifest for interop; stored when-markers must be producible by one value per guarded path. [tools/scripts/lib/compatibility-evidence.ts, tools/scripts/compatibility-report.ts] at 82a2e39b01879fd25a39210a8f5f43405254b656"
+    from: E
+  - stage: tech-spec
+    item: "code decision (contract_shape): The repository projection of a failed harness check, and of an interop capture that ended without usable output, keeps identities, statuses, a classification and a replay command rebuilt from the lane's trusted command, with text bounded to 256 characters and replay to 1,024, and drops process output; a measured interop scenario failure is stored as its failed assertion without a failure block. Process-local fields are stripped at every depth. A captured adapter error code is compared with the operation catalog only where it is published and a catalog exists. Raw streams stay in ignored verification logs that the refresh keeps active until it ends, and an unsafe VERIFY_LOG_DIR falls back to .cache/verification. [tools/scripts/compatibility-report.ts, tools/conformance/harness/core/evidence.ts, tools/scripts/lib/verification-logs.ts] at 7a09cfd779233e43076344221a5262d2e61d19e6"
+    from: E
+  - stage: tech-spec
+    item: "code decision (pattern): A refresh stages a generation, runs the stored check on it and promotes it only when every violation is a recorded outcome: a failing verdict or a kernel status that differs from the certification inventory. Anything else refuses before publication. The README comparison runs after promotion. [tools/scripts/compatibility-report.ts, tools/scripts/lib/kernel-support.ts] at 79e41d193bc61fd67d7d9efc6c14523e0c514e6d"
+    from: E
+  - stage: tech-spec
+    item: "code decision (contract_shape): The stored check is a consistency check with an enumerated contract. A harness capture naming another implementation, language or project is refused before projection; the matrix and evidence envelopes are compared with runner configuration, manifests, inventory, plan selection, the telemetry registry and ledger constants; verdicts, counts and report status follow the harness rules. It does not establish that diagnostics, assertion messages, process evidence, fault evidence or exit codes equal what the runner measured. [tools/scripts/compatibility-report.ts, tools/scripts/lib/compatibility-evidence.ts] at 7a970b51574f78254dc46c3c214a4881eba02296"
+    from: E
+  - stage: tech-spec
+    item: "code decision (convention): The interop smoke reports the nine suite-manifest scenarios as the compatibility result and runs extension and orchestration as a separate host proof; interop telemetry keys are checked against spec/telemetry/artifacts/otel-attributes.json. [tools/scripts/repl-host-interop-smoke.ts, tools/scripts/compatibility-report.ts] at 11ae75a22a285ed99983198dff00e2a01f28bfaf"
+    from: E
+  - stage: tech-spec
+    item: "code decision (pattern): The compatibility matrix and evidence directory are published as one generation through staging and a marker protocol, under an exclusive bun:sqlite lock at .cache/compatibility-report.lock. --check is read-only and refuses a pending publication. A normal refresh first recovers an interrupted promotion; --recover performs recovery without regenerating evidence. Recovery accepts only layouts derived from the publication moves. Publisher, reader and recovery agree on the required entry types, and the Nx cache fingerprint of the codegen target includes the entry kinds of the matrix and a pending publication and the names and kinds of the evidence directory's entries. [tools/scripts/compatibility-report.ts, reports/compatibility/project.json] at 7a09cfd779233e43076344221a5262d2e61d19e6"
+    from: E
+  - stage: tech-spec
+    item: "code decision (convention): The README kernel support table is a projection of the certification inventory, adapter selections and the matrix, checked wherever its marked block appears. The name of every profile the selected kernel authority declares is confined to that block, whether or not a pair holds it today. README.md is an input of the compatibility check and codegen targets. The check renders Markdown with Bun.markdown.render, which Bun documents as unstable. [tools/scripts/lib/kernel-support.ts, README.md, reports/compatibility/project.json] at 7a09cfd779233e43076344221a5262d2e61d19e6"
+    from: E
+  - stage: tech-spec
+    item: "code decision (convention): Nondeprecated canonical syscalls need an explicit argument projection. An action that does not belong to the operation is rejected, projection validators are derived from the catalog's schema nodes, and the structural check runs at plan assessment and again after reference resolution, before dispatch. [tools/conformance/harness/core/certification-rules.ts, tools/conformance/harness/core/control-input.ts, tools/conformance/harness/core/step-execution.ts, tools/conformance/harness/validator-inventory.ts] at 3abba5fe5d02a6383cac9a88ddf39487d3f70349"
+    from: E
+  - stage: tech-spec
+    item: "code decision (contract_shape): Every plan-backed result carries planAttribution with adapter, packet, plan and plan version from step execution through compact evidence, on passing, failing, unsupported and setup-failure results; the stored check compares each field with the compiled selection; a profile diagnostic id may not collide with a scheduled check. The published testkit attributes its own setup failures the same way. [tools/conformance/harness/core/step-execution.ts, tools/conformance/harness/core/evidence.ts, tools/scripts/lib/compatibility-evidence.ts, typescript/kernel/testkit/src/lib/backend-certification-run.ts] at 07c6e5aeee62e72c086d40152de97976e8e40fd8"
+    from: E
+  - stage: tech-spec
+    item: "code decision (contract_shape): Two implementation controls, kernel.rewind-completed-step-on-recovery and kernel.drop-consumed-staged-result-on-recovery, designate assertions 8 and 14 of kernel.syscall.crash-recovery.after_commit_before_ack. kernel.memory has 61 controls (60 implementation, one instrumentation); the Rust diagnostic lists both new ones as unsupported with reasons naming EPIC-DS. [spec/conformance/kernel/negative-controls.json, spec/conformance/kernel/profiles.json, typescript/kernel/testkit/src/lib/kernel-mutants-protocol.ts, tools/conformance/meta-conformance/negative-control-config.ts] at 356246d5880aec9e96eac429f993b7cfcf1491ae"
+    from: E
+  - stage: tech-spec
+    item: "code decision (pattern): Control reports are shared inside one verification invocation through a local exchange that steps marked shareControlReports receive in TUVREN_VERIFICATION_CONTROLS; one constructor builds the control command for all three consumers. The reuse key is the declared digests, the child environment, an inventory of every search-path entry and the content of the known launchers, and reuse is declined when a runtime-injection variable is set. A group is published only after an acknowledged miss, passing gates across the selection, unchanged certificate-bound inputs and identical host tripwires before and after it ran; a changed tripwire prevents publication and never fails the gate. A run without an exchange takes no tripwire. [tools/conformance/meta-conformance/control-invocation.ts, tools/conformance/meta-conformance/negative-controls.ts, tools/conformance/certification/control-command.ts, tools/conformance/certification/control-step.ts, tools/scripts/verify.ts] at 5003ea8fdc0a23fef3a9687c106a214afb479db9"
+    from: E
+proposed_decisions: [OD-48, OD-49]
+candidate_terms:
+  - "compatibility generation (tools/scripts/compatibility-report.ts and its diagnostics: the compatibility matrix together with the evidence directory it points into, published, checked and recovered as one unit., EPIC-E)"
+stale_owners:
+  - ".constitution/evidence/KRT-E007/manifest.yaml: KRT-E007"
+  - ".constitution/evidence/KRT-E008/manifest.yaml: KRT-E008"

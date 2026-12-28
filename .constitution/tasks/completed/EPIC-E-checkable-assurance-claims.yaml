@@ -1,32 +1,30 @@
 id: E
-name: "Make recorded assurance claims independently checkable"
+name: Make recorded assurance claims independently checkable
 kind: product
 capabilities: [CAP-005, CAP-035, CAP-036, CAP-037, CAP-038]
 depends_on: [A, B]
 priority: 5
 scope:
   paths:
-    - "tools/scripts"
-    - "tools/conformance"
-    - "reports/compatibility"
-    - "README.md"
-    - "spec/conformance/kernel"
-    - "typescript/kernel/testkit"
-    - "typescript/kernel/conformance-adapter"
+    - tools/scripts
+    - tools/conformance
+    - reports/compatibility
+    - README.md
+    - spec/conformance/kernel
+    - typescript/kernel/testkit
+    - typescript/kernel/conformance-adapter
   tech_spec_patchable: []
 estimated_diff_lines: 12000
 estimate_source: planned
 tickets:
   - id: KRT-E001
-    title: "Reject contradictory assertions in stored compatibility evidence"
+    title: Reject contradictory assertions in stored compatibility evidence
     type: Chore
     effort: 2
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "tools/scripts"
-        - "tools/conformance/harness"
+      in: [tools/scripts, tools/conformance/harness]
     verification:
       command: "bun run compatibility:check"
       expected: "Exit 0 with compatibility evidence check passed for the unmodified corpus; contradictory copies exit nonzero with the affected evidence path and check."
@@ -37,20 +35,21 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "The stored compatibility checker accepts the original harness and interop records, including the unsupported Rust framework lane and a conditional pass marked not_applied. In disposable copies of each format, flipping only a nested assertion under a green check and summary, flipping only the check or removing a required assertion each identifies the evidence path and offending check. The checker rejects missing step or required-evidence identities and a non-applied marker on an unconditional assertion. It distinguishes non-applicability, unsupported fault points, setup failures and profile-selection diagnostics from executed checks without treating failures as passes."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
   - id: KRT-E002
-    title: "Keep fallback process diagnostics out of tracked compatibility evidence"
+    title: Keep fallback process diagnostics out of tracked compatibility evidence
     type: Security
     effort: 2
     depends_on: []
     category: Security
     scope:
-      in:
-        - "tools/scripts"
+      in: [tools/scripts]
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 with tooling acceptance covering both fallback paths, local log retention and failure classification, and the baseline compatibility check passing."
     stop_conditions:
       - "STOP publication of any fallback containing raw process output or unreviewed diagnostic content; route a missing safe failure representation to Stage 3 under ADR-0081."
@@ -59,20 +58,19 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "In a disposable compatibility refresh, give both harness and interop runners distinct harmless stdout and stderr markers on a nonzero exit and on malformed output with exit zero. Both streams remain available in ignored logs even after a permitted failing-evidence refresh completes; no generated repository artifact contains either marker. Each malformed capture fails rather than passing or becoming unsupported, including a harness target without a suite manifest, which must not invent check identities. Valid structured success stays green and a permitted structured failure stays publishable but fails the normal gate."
-    flows: ["flow-multi-implementation-conformance-compatibility"]
+    flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: done
   - id: KRT-E003
-    title: "Preserve the complete compatibility generation when refresh fails"
+    title: Preserve the complete compatibility generation when refresh fails
     type: Chore
     effort: 3
     depends_on: [KRT-E002]
     category: Correctness
     scope:
-      in:
-        - "tools/scripts"
+      in: [tools/scripts]
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 with tooling acceptance proving byte-for-byte preservation, recovery and complete publication for clean and expressly permitted failing refreshes."
     stop_conditions:
       - "STOP promotion if a supported filesystem cannot preserve or recover the previous complete generation; hold the affected publication path for an owner ruling on the recovery guarantee."
@@ -81,20 +79,17 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "In a disposable compatibility project, independently fail certificate collection, validation, matrix writing and formatting. The refresh reports failure each time and the prior matrix and entire evidence directory remain byte-for-byte identical. Interrupt promotion and separately fail rollback: recovery must retain the last complete copy, restore those same bytes and never accept a mixed pair. A clean refresh replaces both outputs together; an explicitly permitted structured failure also publishes both, with the failing status intact and normal gating still red."
-    flows: ["flow-multi-implementation-conformance-compatibility"]
+    flows: [flow-multi-implementation-conformance-compatibility]
     certainty: assumed
     status: done
   - id: KRT-E004
-    title: "Preserve packet identity and plan version for every plan-backed result"
+    title: Preserve packet identity and plan version for every plan-backed result
     type: Chore
     effort: 3
     depends_on: [KRT-E001]
     category: Correctness
     scope:
-      in:
-        - "tools/conformance/harness"
-        - "tools/scripts"
-        - "reports/compatibility"
+      in: [tools/conformance/harness, tools/scripts, reports/compatibility]
     verification:
       command: "bun run compatibility:check"
       expected: "Exit 0 and compatibility evidence check passed for the regenerated matching corpus; isolated packet and version conflicts each fail with identifiable result attribution."
@@ -106,25 +101,23 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Every plan-backed success, failure and unsupported result retains its adapter, packet, plan and version from harness output through compact reporting and resolves against the matching authority revision. Preserve a revision-bound Go example before legacy selection ends: despite its canonical suite label, the result itself identifies plan tuvren.kernel.protocol.extended from tuvren.kernel.legacy at 0.3.0. Changing only the packet or only the plan version, or omitting either, makes the compatibility checker reject the affected row. The original example passes, aggregate certificate provenance remains verifiable and diagnostics without a selected plan acquire no fabricated identity."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
     deviations:
       - files: [".changeset/gentle-hoops-beam.md"]
         justification: "Carrying the result attribution through the published binding's own setup-failure path changes the published @tuvren/backend-testkit, and ADR-0069 requires a changeset for it. The .changeset directory is outside this epic's declared paths and no concurrent epic owns it."
-    replaces:
-      - "EPIC-DQ#follow-up:8f104a1aebde"
+    replaces: ["EPIC-DQ#follow-up:8f104a1aebde"]
   - id: KRT-E005
-    title: "Report kernel support separately from implementation-matched certification"
+    title: Report kernel support separately from implementation-matched certification
     type: Chore
     effort: 1
     depends_on: []
     category: Docs
     scope:
-      in:
-        - "README.md"
-        - "tools/scripts"
-        - "reports/compatibility/project.json"
+      in: [README.md, tools/scripts, reports/compatibility/project.json]
     verification:
       command: "bun run compatibility:check"
       expected: "Exit 0 with the checked support projection and compatibility evidence in agreement; the withheld-profile fixture exposes a stale or overstated summary."
@@ -135,24 +128,24 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "The README agrees with discovery, selected authority and measured results for every kernel implementation. The audit baseline shows 68 passes and 241 non-applicable checks per legacy-only port, 146 Rust passes without a certificate and 25 TypeScript kernel certificates. Withhold one qualifying profile in a disposable copy while keeping its raw lane green: only its certificate disappears from the public summary, its raw count stays unchanged and another backend's controls cannot restore it. Restoring matching evidence restores the claim. Changing only the README to overstate certification invalidates the freshness check."
-    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
+    flows:
+      - flow-multi-implementation-conformance-compatibility
+      - flow-authority-packet-driven-conformance
     certainty: assumed
     status: done
     deviations:
-      - files: ["AGENTS.md", "docs/guides/how-conformance-works.md"]
+      - files: [AGENTS.md, docs/guides/how-conformance-works.md]
         justification: "A refresh that changes kernel support rows leaves the README support table behind, and only the failing compatibility check prints the regenerated block. One sentence in the repository guidelines and one in the conformance guide say so. Both files are outside this epic's declared paths and no concurrent epic owns them."
   - id: KRT-E006
-    title: "Reject malformed ordinary syscall arguments before adapter dispatch"
+    title: Reject malformed ordinary syscall arguments before adapter dispatch
     type: Chore
     effort: 3
     depends_on: []
     category: Correctness
     scope:
-      in:
-        - "tools/conformance/harness"
-        - "tools/conformance/plan-compiler"
+      in: [tools/conformance/harness, tools/conformance/plan-compiler]
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 with the compiler certification-rule, step-argument, projected-input and portable-validator checks passing, and unchanged valid conformance selections."
     stop_conditions:
       - "STOP if enforcing the envelope would suppress a deliberate native negative case; hold that rule and route the catalog or plan ambiguity to Stage 3."
@@ -162,26 +155,27 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "The plan compiler rejects a misspelled mediaType beside a valid blob on ordinary and started kernel.store.put steps, naming the plan, step, operation and parameter. The harness also rejects an argument that becomes structurally invalid only after reference resolution, with no dispatch of the malformed call. Valid calls with and without mediaType reach the adapter, and a structurally valid negative-domain fixture reaches native registration and returns its catalogued error, not a harness or adapter rejection. The canonical corpus keeps its outcomes, control and handle behavior and fresh portable validators; reconcile any compatibility delta before acceptance."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DB#follow-up:e4b099d53879"
+    replaces: ["EPIC-DB#follow-up:e4b099d53879"]
   - id: KRT-E007
-    title: "Detect stale post-commit recovery despite a valid fault receipt"
+    title: Detect stale post-commit recovery despite a valid fault receipt
     type: Chore
     effort: 3
     depends_on: []
     category: Tech-Debt
     scope:
       in:
-        - "spec/conformance/kernel"
-        - "typescript/kernel/testkit"
-        - "typescript/kernel/conformance-adapter"
-        - "tools/conformance/meta-conformance"
-        - "tools/conformance/harness/test"
-        - "tools/conformance/harness/generated/authority"
-        - "reports/compatibility"
+        - spec/conformance/kernel
+        - typescript/kernel/testkit
+        - typescript/kernel/conformance-adapter
+        - tools/conformance/meta-conformance
+        - tools/conformance/harness/test
+        - tools/conformance/harness/generated/authority
+        - reports/compatibility
     verification:
       command: "bun run verify:kernel"
       expected: "Exit 0 with memory controls and certificate contracts passing, both designated behavioral failures observed against each applicable certified configuration, and compatibility evidence current."
@@ -193,29 +187,31 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "For each TypeScript configuration claiming kernel.memory, the unchanged kernel.syscall.crash-recovery.after_commit_before_ack plan check passes before and after each mutation. With activation confirmed and the fault receipt passing, returning only a stale lastCompletedStepId fails assertion .8.resultField; changing only consumedStagedResults fails .14.resultField. Neither defect gets credit for a missing receipt. Missing activation remains a separate instrumentation rejection, and the grouped reopen pending-state and count assertions remain independently sensitive. Each refreshed certificate links its own configuration and control run; the Rust diagnostic lists explicit unsupported reasons for both new defects and earns no certificate."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility", "flow-crash-mid-checkpoint-recovery"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
+      - flow-crash-mid-checkpoint-recovery
     certainty: assumed
     status: done
     deviations:
       - files: [".changeset/epic-e-checkable-assurance-claims.md"]
         justification: "The two new mutants change the published @tuvren/backend-testkit, and ADR-0069 requires a changeset for it. The .changeset directory is outside this epic's declared paths and no concurrent epic owns it."
-    replaces:
-      - "EPIC-DE#follow-up:4b4401b00671"
+    replaces: ["EPIC-DE#follow-up:4b4401b00671"]
   - id: KRT-E008
-    title: "Reuse identical negative-control evidence within one verification run"
+    title: Reuse identical negative-control evidence within one verification run
     type: Chore
     effort: 3
     depends_on: [KRT-E007]
     category: Perf
     scope:
       in:
-        - "tools/conformance/certification"
-        - "tools/conformance/meta-conformance"
-        - "tools/scripts/verify-kernel.ts"
-        - "tools/scripts/verify.ts"
-        - "tools/scripts/conformance.ts"
+        - tools/conformance/certification
+        - tools/conformance/meta-conformance
+        - tools/scripts/verify-kernel.ts
+        - tools/scripts/verify.ts
+        - tools/scripts/conformance.ts
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 across both bundle contracts and the full conformance phase with equivalent complete evidence, no cross-implementation reuse and no duplicate execution of identical eligible control sets."
     stop_conditions:
       - "STOP if complete configuration membership, implementation identity or verifier-input equality cannot be established; retain independent runs and route the evidence gap to Stage 3."
@@ -225,19 +221,20 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "For independent kernel and full verification runs, compare execution traces and bundle reports with and without reuse on the same revision, including the expanded recovery inventory. Each complete identical input set executes once per invocation; selected profiles, configurations, controls, activation, designated failures, both unmutated baselines, verifier inputs and certificate digests match, including durable-only selections. Changing implementation, configuration, adapter or mutant manifest, source or verifier authority forces fresh execution or rejects stale proof. Corrupting one destructive example leaves other consumers and the original report unchanged. Record cold and repeat observations under comparable load and coverage with the required adapter built; equivalence, not a speed threshold, determines acceptance."
-    flows: ["flow-multi-implementation-conformance-compatibility", "flow-authority-packet-driven-conformance"]
+    flows:
+      - flow-multi-implementation-conformance-compatibility
+      - flow-authority-packet-driven-conformance
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DT#follow-up:aec4021b9b71"
+    replaces: ["EPIC-DT#follow-up:aec4021b9b71"]
   - id: KRT-E009
-    title: "Record source-level resolutions for proven and superseded obligations"
+    title: Record source-level resolutions for proven and superseded obligations
     type: Chore
     effort: 2
     depends_on: []
     category: Tech-Debt
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0 corroborates the clock, tooling, profile and certification behavior only. Independent constitution validation and rendering must confirm the closeout records and derived obligation view."
     stop_conditions:
       - "STOP if proof is missing, partial or conflicting, or retirement lacks a supporting ruling; withhold that resolution, list the source in follow_ups and route it to its owner."
@@ -247,13 +244,16 @@ tickets:
     acceptance:
       mode: invariant
       evidence: "Compare the constitution validator and rendered obligation view before and after closeout: no TSK-020, unchanged replacement owners, seven prior deliveries preserved and no unrelated changes. A done replacement alone stays outstanding; only source-specific proof resolves it. Check the three DP sources in order against server-clock-verification.test.ts for a fresh post-restart bracket and missing-list rejection, generated-prerequisites.test.ts and the root lint failure control for parity, and durable-control-mutants.test.ts for both narrowed assertion values with clean tooling typechecks. Check DF against both missing and extra profile claims; DQ against each codec and sibling-scope detector; DQ and DR against publish-registry.ts preflight, closed OD-28 and its three reasons; DT against actual memory, SQLite and PostgreSQL control runs, not register size. Distinguish BO003 upgrade delivery from the OD-04 and ADR-0074 supersession of the BN route. Check BL dual-pin supersession against typecheck-project.ts and api-freeze-extractor.ts, DE against Cargo.lock and stack pins, and ruling-only lint sources against closed OD-08, OD-09 and ADR-0070. A changed pin alone cannot retire a source. Without separate proof, keep registry settings and credential deletion, the BN release checklist, both BO approval outcomes, the DQ local step guard and release-matched installed-consumer and provenance claims outstanding."
-    flows: ["flow-authority-packet-driven-conformance", "flow-multi-implementation-conformance-compatibility", "flow-reference-host-proves-sdk"]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
+      - flow-reference-host-proves-sdk
     certainty: assumed
     status: done
     replaces:
       - "EPIC-BL#follow-up:fbae36193ded"
       - "EPIC-BL#follow-up:b76ec54ebfa9"
-      - "KRT-BN001"
+      - KRT-BN001
       - "EPIC-BN#follow-up:ba7ba8829e28"
       - "EPIC-BP#follow-up:4d1d61a80e44"
       - "EPIC-BU#follow-up:ce338d4e1ac8"
@@ -266,86 +266,6 @@ tickets:
       - "EPIC-DQ#follow-up:b91458a83d76"
       - "EPIC-DR#follow-up:b9c125c73e57"
       - "EPIC-DT#follow-up:128a4bcd3bc4"
-decisions:
-  - id: OD-48
-    question: "When a runner started by the compatibility refresh ends without usable structured output (a nonzero exit with unparseable output, exit zero with malformed output, or a nonzero exit beside output that reports a pass), which checks ran is unknown. A harness target has no suite manifest at all; an interop target has one, but a manifest says what was planned, not what ran. How is such a runner-level failure recorded in tracked compatibility evidence without inventing executed checks?"
-    blocks: ["KRT-E002"]
-    options:
-      - name: "Stop the refresh before publication"
-        pros:
-          - "Nothing is published that no check produced, and no raw process output can reach a tracked file."
-          - "The previous complete generation stays in place and both raw streams stay in the ignored verification logs."
-        cons:
-          - "The permitted failing-evidence refresh cannot record a crashed harness runner; the refresh has to be repeated once the runner works."
-      - name: "Add a runner-level failure record to the ledger"
-        pros:
-          - "A crashed lane becomes visible in tracked evidence with a bounded classification and a replay command."
-        cons:
-          - "The matrix requires a positive total and a positive failed count for a failed suite, so this needs a ledger and matrix schema change and a Stage 3 contract review under ADR-0081."
-      - name: "Publish the planned checks as failed"
-        pros:
-          - "Needs no schema change."
-        cons:
-          - "Records checks as executed failures although it is unknown whether any ran, against the truthful raw states of ADR-0031 and the ticket's rule that no check identity is invented."
-    recommendation: "Stop the refresh before publication"
-    closure: ruling
-    ruler: "Repository owner, as owner of the compatibility ledger contract (ADR-0081)"
-    interim:
-      assumption: "The interim keeps what each kind of capture failure could do before and removes only raw output and partial publication. A harness capture without usable structured output, or with a nonzero exit beside output that reports a pass, stops the compatibility refresh before publication in the normal and in the permitted failing-evidence mode, with both raw streams retained in ignored verification logs; before, that case replaced the evidence directory and then failed on the matrix. An interop capture without usable output is still published as the checks of its suite manifest, each failed with a verification classification and a replay command, because stopping there would narrow what the permitted refresh could record before; the matrix alone does not tell those failures from implementation failures, and that is part of this question."
-      applied_by:
-        - "KRT-E002"
-        - "tools/scripts/compatibility-report.ts"
-        - "tools/scripts/lib/conformance-contract.test.ts"
-    status: proposed
-    asked:
-      date: "2026-12-28"
-      in: "EPIC-E"
-    proposed_by: "EPIC-E 9145df31d6f5b9556adecd27a7bcdd98d77285c8"
-  - id: OD-49
-    question: "Inside one verification invocation, a second consumer may take a negative-control report that an earlier consumer of the same invocation executed instead of executing the same controls again. What must be established as equal between the two consumers before that reuse is allowed?"
-    blocks: ["KRT-E008"]
-    options:
-      - name: "The inputs the certificate binds"
-        pros:
-          - "Matches the ticket's wording and ADR-0084 decisions 2 and 3: implementation identity, adapter and mutant manifests, verifier authority, profile and configuration."
-          - "The smallest key; nothing about the host is inspected."
-        cons:
-          - "Two consumers that are started with different environments by construction of the plan would share although a control could behave differently under each."
-      - name: "The inputs the certificate binds, by-construction equality of the consumers, and host tripwires"
-        pros:
-          - "Covers every way two consumers of one invocation can differ by construction: the environment the harness children receive and the working directory."
-          - "Tripwires for ordinary host changes (every search-path entry, the content of known launchers, runtime-injection variables) can only cause an extra execution, never a wrong reuse."
-          - "Adds no assumption the certificate does not already make: a standalone run on a host modified during the invocation would bind the same digests."
-        cons:
-          - "Does not prove the host is unchanged. A file rewritten without a metadata change, a startup file a runtime discovers by itself, shared libraries, the kernel and a running database server are outside what is compared."
-          - "Two inventories of the search path per control group, about 50 to 70 ms each on the measured host."
-      - name: "No reuse without proven host equality or a hermetic sandbox"
-        pros:
-          - "No reliance on the host staying unmodified while one invocation runs."
-        cons:
-          - "Holds the optimization of KRT-E008 under its first stop condition: identical control sets keep executing once per consumer."
-          - "Proving host equality by inspection is open-ended; three review rounds each found another channel, and hashing every search-path target twice per group means reading about 2.5 GiB each time."
-    recommendation: "The inputs the certificate binds, by-construction equality of the consumers, and host tripwires"
-    closure: ruling
-    ruler: "Repository owner, as owner of the certification contract (ADR-0084)"
-    interim:
-      assumption: "A control report is reused inside one verification invocation when the inputs its certificate binds are identical and the two consumers cannot differ by construction: the environment the harness children receive is compared, and only consumers at the repository root share. The inventory of every search-path entry, the content hashes of the launchers known to be started and the refusal to share when a runtime-injection variable is set are tripwires that can only force another execution; they do not establish that the host is unchanged. The host is assumed not to be modified while one invocation runs, which is the assumption a certificate from a standalone run makes as well. Every wrong reuse reproduced in review needed the host to be modified between two consumers of one invocation; two of them, a preload that Bun discovers in bunfig.toml and a search-path file rewritten through a shared mapping without a timestamp change, are not detected and are accepted under this interim. Whether the implementation identity a certificate binds should include the runtime that executes an adapter and its startup configuration is routed to the certification specification."
-      applied_by:
-        - "KRT-E008"
-        - "tools/conformance/meta-conformance/negative-controls.ts"
-        - "tools/conformance/meta-conformance/control-invocation.ts"
-        - "tools/conformance/certification/control-step.ts"
-        - "tools/conformance/certification/control-command.ts"
-        - "tools/conformance/certification/bundle-contract.test.ts"
-        - "tools/conformance/certification/durable-bundle-contract.test.ts"
-        - "tools/scripts/verify.ts"
-        - "tools/scripts/verify-kernel.ts"
-        - "tools/scripts/conformance.ts"
-    status: proposed
-    asked:
-      date: "2026-12-28"
-      in: "EPIC-E"
-    proposed_by: "EPIC-E 52aca9a7c74d67a3fc09b126ac18f0d67423e993"
 closeout:
   tickets_completed:
     - KRT-E001
@@ -368,7 +288,7 @@ closeout:
       type: changed
       text: "EPIC-E records source-level resolutions for 19 earlier obligations (18 delivered, KRT-BN001 retired under OD-04 and ADR-0074) and keeps eleven outstanding with their remaining proof and owner named."
   candidate_terms:
-    - term: "compatibility generation"
+    - term: compatibility generation
       where: "tools/scripts/compatibility-report.ts and its diagnostics: the compatibility matrix together with the evidence directory it points into, published, checked and recovered as one unit."
   routed_upstream:
     - stage: tech-spec
@@ -414,153 +334,153 @@ closeout:
       evidence:
         kind: repository
         ref: tools/conformance/harness/test/server-clock-verification.test.ts
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 283–387 exercise a fresh post-restart observation, reject the shifted reopened clock and fail verification when reopenedThreads is removed. core/step-execution.ts:908–935,970–985 resets verification and requires the current epoch. Execution recorded at af182b9587cfa22d2be512fd92c47a7e599ca255."
     - source: "EPIC-DP#follow-up:14104e81e6e5"
       outcome: delivered
       evidence:
         kind: repository
         ref: tools/scripts/generated-prerequisites.test.ts
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 931–967 assert exactly one workspace lint step, parity with verify and dispatch. check.ts:51–54,149 registers it. Commit 48e47a7e3d249fd19a964cd2809aecbd03cb2508 records the seeded tools finding, exit 1 at workspace lint and restored exit 0."
     - source: "EPIC-DP#follow-up:4410843dc7cf"
       outcome: delivered
       evidence:
         kind: repository
         ref: tools/conformance/harness/test/durable-control-mutants.test.ts
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 496–520 narrow committedHead and observedHead to strings before comparison. Clean tools project checks recorded at af182b9587cfa22d2be512fd92c47a7e599ca255 and 1f525ba369ce892bbec89f3588cca8ef2d156d0a; unfiltered tools check at bbc5cb956d968e37a0b218d9e7650fe7563a1445."
-    - source: "KRT-BN001"
+    - source: KRT-BN001
       outcome: retired
       reason: "Closed OD-04 allowed independent release work on the retained toolchain. ADR-0074 decisions 1–5 superseded the blocked BN route with a coordinated refresh, Weaver migration and memory-backend repair. BO003 subsequently delivered the Bun upgrade; the stopped BN execution is not represented as passing."
       evidence:
         kind: repository
-        ref: .constitution/tech-spec/adrs/ADR-0074-devenv-refresh-lands-with-the-weaver-manifest-migration-and-bun-1-4.md
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/tech-spec/adrs/ADR-0074-devenv-refresh-lands-with-the-weaver-manifest-migration-and-bun-1-4.md"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "ADR-0074:14–21 and open-decisions.yaml:99–109 establish supersession. KRT-BO002/README.md:5 records PostgreSQL 17.11 and Bun 1.4.2. .constitution/evidence/KRT-BO003/README.md:3–5 records the actual upgrade, two frozen installs and passing verification; EPIC-BO-bun-refresh.yaml:199–205 settles the pin."
     - source: "EPIC-BN#follow-up:ba7ba8829e28"
       outcome: delivered
       evidence:
         kind: repository
-        ref: .constitution/reports/open-decisions.yaml
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/reports/open-decisions.yaml"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 69–109 close OD-04 with the owner's ruling permitting independent release work on the retained toolchain and routing the upgrade to the next toolchain epic. ADR-0074 records the subsequent route."
     - source: "EPIC-BP#follow-up:4d1d61a80e44"
       outcome: delivered
       evidence:
         kind: repository
-        ref: .constitution/tech-spec/adrs/ADR-0070-oxc-replaces-biome-for-typescript-lint-and-format.md
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/tech-spec/adrs/ADR-0070-oxc-replaces-biome-for-typescript-lint-and-format.md"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Closed OD-08 at open-decisions.yaml:207–242 selects verbatim root spread. ADR-0070:16–19,30,39 adopts the measured loader wording and rejects extends without weakening the shipped preset."
     - source: "EPIC-BU#follow-up:ce338d4e1ac8"
       outcome: delivered
       evidence:
         kind: repository
-        ref: .constitution/reports/open-decisions.yaml
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/reports/open-decisions.yaml"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 243–283 close BU's original OD-09. The October 19 Stage 3 interview:13–17,74 and ADR-0070 decision 9 preserve supported contracts while permitting internal preset-required normalization."
     - source: "EPIC-BY#follow-up:141092c43154"
       outcome: delivered
       evidence:
         kind: repository
-        ref: .constitution/reports/open-decisions.yaml
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/reports/open-decisions.yaml"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 274–283,390–399 close OD-09 and BY's OD-12 copy with the same supported-contract ruling. The October 19 Stage 3 interview:75 identifies KRT-BY004 as the evidence owner; ADR-0070 decision 9 records the boundary."
     - source: "EPIC-CV#follow-up:141092c43154"
       outcome: delivered
       evidence:
         kind: repository
-        ref: .constitution/reports/open-decisions.yaml
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/reports/open-decisions.yaml"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 274–283,436–445 close OD-09 and the CV-proposed OD-13 copy. The October 19 Stage 3 interview:76 explains the preserved BY question provenance; ADR-0070 decision 9 records the approved boundary."
     - source: "EPIC-CW#follow-up:141092c43154"
       outcome: delivered
       evidence:
         kind: repository
-        ref: .constitution/reports/open-decisions.yaml
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/reports/open-decisions.yaml"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 274–283,477–486 close OD-09 and the CW-proposed OD-14 copy. The October 19 Stage 3 interview:76 explains the preserved BY question provenance; ADR-0070 decision 9 records the approved boundary."
     - source: "EPIC-DE#follow-up:87a775dd2bbc"
       outcome: delivered
       evidence:
         kind: repository
-        ref: .constitution/tech-spec/changelog.yaml
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        ref: ".constitution/tech-spec/changelog.yaml"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 315–317 and 82–119 record derive updates. Cargo.lock:1174–1175,1332–1333, stack.yaml:460–471,483–494 and guidelines.md:1029 agree on Serde 1.0.229 and Tokio 1.54.1. Post-DE commit 5121c1136abaaf73a30081142a4ca8d47a948a8b corrects both stale guideline versions."
     - source: "EPIC-DF#follow-up:a98f82e2c3a4"
       outcome: delivered
       evidence:
         kind: repository
         ref: tools/conformance/harness/test/durable-claims.test.ts
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 59–97 accept the intact durable inventory and reject both an added orphan and removal of pending_state. The named test passed with three expectations. core/profile.ts:510–555 computes both differences; run.ts:742 invokes the check."
     - source: "EPIC-DQ#follow-up:b089e3410a88"
       outcome: delivered
       evidence:
         kind: repository
         ref: spec/conformance/kernel/negative-controls.json
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 18–184,393–405 designate the 13 missing decode claims; 776–888 designate 18 schema, 18 turn-node and one turn-tree identity; 1057–1069 designate sibling enumeration through otherList. Actual kills recorded respectively at f6c2c1aec17bc26ba69a986423f20f5974faf6f9, b35eec8cb7cabd943638facd0587ba0822875cd8 and 24f6d7ed177126ffa6efbdffd061eebf0d9bab80, and again on all three TypeScript backends in evidence/KRT-E007. Current profile, claim-coverage and decode-selection tests passed."
     - source: "EPIC-DQ#follow-up:b91458a83d76"
       outcome: delivered
       evidence:
         kind: repository
         ref: tools/scripts/publish-registry.ts
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 695–789,812–821,849–855,950–961 enforce the register, closed-ruling and profile-coverage gates before publication. All four tests in tools/conformance/certification/testkit-undetected-claims.test.ts passed, including real inventory and missing, unknown and open-ruling controls."
     - source: "EPIC-DR#follow-up:b9c125c73e57"
       outcome: delivered
       evidence:
         kind: repository
         ref: tools/conformance/certification/testkit-undetected-claims.test.ts
-        version: "625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d"
-        date: "2026-12-28"
+        version: 625e95f973f9e03e1a6e89b14bb4e9a75ddfa05d
+        date: 2026-12-28
         note: "Lines 64–117 passed against the actual register and decision file. publish-registry.ts:779–789 reads open-decisions.yaml, whose lines 923–953 close OD-28. kernel-memory-undetected.json:2–4 retains the lateral-head, busy-branch and cross-thread reasons; none is claimed as detected."
     - source: "EPIC-DT#follow-up:128a4bcd3bc4"
       outcome: delivered
       evidence:
         kind: measurement
         ref: evidence/KRT-E007
-        version: "becb33e32bf34d13eec7a604491b43d9d05db592"
-        date: "2026-12-28"
+        version: becb33e32bf34d13eec7a604491b43d9d05db592
+        date: 2026-12-28
         note: "kernel-memory-control-summary.json, taken from the complete control report of the evidence refresh: the memory, SQLite and PostgreSQL configurations each ran their own enforcing, counted kernel.memory control run between passing baselines and each activated and killed all 61 selected controls, with no finding and none unsupported or not run. That includes the 12 noncanonical decode detectors and the canonical map detector, the schema-record and turn-node hash detectors at 18 designated assertions each, the turn-tree hash detector and the sibling-scope enumeration detector at kernel.syscall.scope-isolation.own_enumeration.otherList.1.resultField. Each control run names its own adapter manifest. The measurement is archived under .constitution/evidence/KRT-E007 by this epic's evidence commit; version identifies the measured checkout."
     - source: "EPIC-DE#follow-up:4b4401b00671"
       outcome: delivered
       evidence:
         kind: repository
         ref: tools/conformance/harness/test/durable-control-mutants.test.ts
-        version: "979862276ef8a37ba18829ce0327680a5a517c54"
-        date: "2026-12-28"
+        version: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+        date: 2026-12-28
         note: "Lines 312–411 run memory, SQLite and PostgreSQL through runCheck: with the fault receipt passing, kernel.rewind-completed-step-on-recovery fails only kernel.syscall.crash-recovery.after_commit_before_ack.8.resultField and kernel.drop-consumed-staged-result-on-recovery only .14.resultField, between passing unmutated checks. spec/conformance/kernel/negative-controls.json:430–457 designates both; evidence/KRT-E007 records both killed on all three backends in the refresh. Of the three claims the source names, this covers kernel.syscall.crash-recovery.after_commit_before_ack. kernel.syscall.controls.before_commit and kernel.syscall.controls.after_commit_before_ack are claims about fault activation itself and stay on the instrumentation control, whose runner rejection ADR-0079 decision 3 defines as their kill and audit finding D-13 found appropriate; they have no behavioral mutant."
     - source: "EPIC-DQ#follow-up:8f104a1aebde"
       outcome: delivered
       evidence:
         kind: repository
         ref: tools/scripts/lib/conformance-contract.test.ts
-        version: "979862276ef8a37ba18829ce0327680a5a517c54"
-        date: "2026-12-28"
+        version: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+        date: 2026-12-28
         note: "Lines 1849–1899 verify that the Go selection at the preserved revision resolves against the selected plan and not its suite, and reject suite substitutions. Lines 2824–2989 reject a wrong or missing packetId and planVersion on passing, failing and unsupported results through the compatibility CLI. reports/compatibility/evidence/certification-harness.kernel-go-certification.json, the Python file and the Dart file each record at $.checkResults[7].details the respective adapter, packet tuvren.kernel.legacy, plan tuvren.kernel.protocol.extended and version 0.3.0 beneath the retained suite label; all 68 results in each language resolve to their authority plans."
     - source: "EPIC-DT#follow-up:aec4021b9b71"
       outcome: delivered
       evidence:
         kind: measurement
         ref: evidence/KRT-E008
-        version: "3b3291d8b652e32fb5ca4001cf061ca8926f7c06"
-        date: "2026-12-28"
+        version: 3b3291d8b652e32fb5ca4001cf061ca8926f7c06
+        date: 2026-12-28
         note: "contract-run-summary.json: both bundle contracts passed in one verification invocation. The first selected and executed 19 configurations across six profiles. The durable contract selected 26 configurations across ten profiles, reused the 19 identical reports and executed the seven additional configurations. All 26 outcomes agree with the standalone refresh at becb33e32bf34d13eec7a604491b43d9d05db592, a revision that differs only in files the control runner does not load. The measured execution count was 26 against 45 independently selected configurations; no wall-clock saving is claimed. The measurement is archived under .constitution/evidence/KRT-E008 by this epic's evidence commit; version identifies the measured checkout."
   code_decisions:
     - summary: "Stored compatibility evidence is validated with the harness's live verdict rules through one module. Expectations come from the compiled selected plan for harness results and from the suite manifest for interop; stored when-markers must be producible by one value per guarded path."
@@ -568,45 +488,45 @@ closeout:
       paths:
         - tools/scripts/lib/compatibility-evidence.ts
         - tools/scripts/compatibility-report.ts
-      commit: ea691c7c60db29b80c97609ad158d95d2dd8418c
+      commit: 82a2e39b01879fd25a39210a8f5f43405254b656
     - summary: "The repository projection of a failed harness check, and of an interop capture that ended without usable output, keeps identities, statuses, a classification and a replay command rebuilt from the lane's trusted command, with text bounded to 256 characters and replay to 1,024, and drops process output; a measured interop scenario failure is stored as its failed assertion without a failure block. Process-local fields are stripped at every depth. A captured adapter error code is compared with the operation catalog only where it is published and a catalog exists. Raw streams stay in ignored verification logs that the refresh keeps active until it ends, and an unsafe VERIFY_LOG_DIR falls back to .cache/verification."
       kind: contract_shape
       paths:
         - tools/scripts/compatibility-report.ts
         - tools/conformance/harness/core/evidence.ts
         - tools/scripts/lib/verification-logs.ts
-      commit: 2ceeb0ba5abdbc750d01f63300227d508e31e697
+      commit: 7a09cfd779233e43076344221a5262d2e61d19e6
     - summary: "A refresh stages a generation, runs the stored check on it and promotes it only when every violation is a recorded outcome: a failing verdict or a kernel status that differs from the certification inventory. Anything else refuses before publication. The README comparison runs after promotion."
       kind: pattern
       paths:
         - tools/scripts/compatibility-report.ts
         - tools/scripts/lib/kernel-support.ts
-      commit: 600ff8788158bf92600a1e06ee53cc22d8829330
+      commit: 79e41d193bc61fd67d7d9efc6c14523e0c514e6d
     - summary: "The stored check is a consistency check with an enumerated contract. A harness capture naming another implementation, language or project is refused before projection; the matrix and evidence envelopes are compared with runner configuration, manifests, inventory, plan selection, the telemetry registry and ledger constants; verdicts, counts and report status follow the harness rules. It does not establish that diagnostics, assertion messages, process evidence, fault evidence or exit codes equal what the runner measured."
       kind: contract_shape
       paths:
         - tools/scripts/compatibility-report.ts
         - tools/scripts/lib/compatibility-evidence.ts
-      commit: 186979ad123969d7da89ce69b0fc3e583e22396c
+      commit: 7a970b51574f78254dc46c3c214a4881eba02296
     - summary: "The interop smoke reports the nine suite-manifest scenarios as the compatibility result and runs extension and orchestration as a separate host proof; interop telemetry keys are checked against spec/telemetry/artifacts/otel-attributes.json."
       kind: convention
       paths:
         - tools/scripts/repl-host-interop-smoke.ts
         - tools/scripts/compatibility-report.ts
-      commit: 301df9b1b530ae0eee61828391bb4f6cb374b24f
+      commit: 11ae75a22a285ed99983198dff00e2a01f28bfaf
     - summary: "The compatibility matrix and evidence directory are published as one generation through staging and a marker protocol, under an exclusive bun:sqlite lock at .cache/compatibility-report.lock. --check is read-only and refuses a pending publication. A normal refresh first recovers an interrupted promotion; --recover performs recovery without regenerating evidence. Recovery accepts only layouts derived from the publication moves. Publisher, reader and recovery agree on the required entry types, and the Nx cache fingerprint of the codegen target includes the entry kinds of the matrix and a pending publication and the names and kinds of the evidence directory's entries."
       kind: pattern
       paths:
         - tools/scripts/compatibility-report.ts
         - reports/compatibility/project.json
-      commit: 2ceeb0ba5abdbc750d01f63300227d508e31e697
+      commit: 7a09cfd779233e43076344221a5262d2e61d19e6
     - summary: "The README kernel support table is a projection of the certification inventory, adapter selections and the matrix, checked wherever its marked block appears. The name of every profile the selected kernel authority declares is confined to that block, whether or not a pair holds it today. README.md is an input of the compatibility check and codegen targets. The check renders Markdown with Bun.markdown.render, which Bun documents as unstable."
       kind: convention
       paths:
         - tools/scripts/lib/kernel-support.ts
         - README.md
         - reports/compatibility/project.json
-      commit: 2ceeb0ba5abdbc750d01f63300227d508e31e697
+      commit: 7a09cfd779233e43076344221a5262d2e61d19e6
     - summary: "Nondeprecated canonical syscalls need an explicit argument projection. An action that does not belong to the operation is rejected, projection validators are derived from the catalog's schema nodes, and the structural check runs at plan assessment and again after reference resolution, before dispatch."
       kind: convention
       paths:
@@ -614,7 +534,7 @@ closeout:
         - tools/conformance/harness/core/control-input.ts
         - tools/conformance/harness/core/step-execution.ts
         - tools/conformance/harness/validator-inventory.ts
-      commit: a824a5566af1f1e5f7397b147704377d28c03f01
+      commit: 3abba5fe5d02a6383cac9a88ddf39487d3f70349
     - summary: "Every plan-backed result carries planAttribution with adapter, packet, plan and plan version from step execution through compact evidence, on passing, failing, unsupported and setup-failure results; the stored check compares each field with the compiled selection; a profile diagnostic id may not collide with a scheduled check. The published testkit attributes its own setup failures the same way."
       kind: contract_shape
       paths:
@@ -622,7 +542,7 @@ closeout:
         - tools/conformance/harness/core/evidence.ts
         - tools/scripts/lib/compatibility-evidence.ts
         - typescript/kernel/testkit/src/lib/backend-certification-run.ts
-      commit: 124f6961b3a32506be45b2f298c4758f25484918
+      commit: 07c6e5aeee62e72c086d40152de97976e8e40fd8
     - summary: "Two implementation controls, kernel.rewind-completed-step-on-recovery and kernel.drop-consumed-staged-result-on-recovery, designate assertions 8 and 14 of kernel.syscall.crash-recovery.after_commit_before_ack. kernel.memory has 61 controls (60 implementation, one instrumentation); the Rust diagnostic lists both new ones as unsupported with reasons naming EPIC-DS."
       kind: contract_shape
       paths:
@@ -630,7 +550,7 @@ closeout:
         - spec/conformance/kernel/profiles.json
         - typescript/kernel/testkit/src/lib/kernel-mutants-protocol.ts
         - tools/conformance/meta-conformance/negative-control-config.ts
-      commit: 8c257711082e7adeb1573456129eb88ce333196a
+      commit: 356246d5880aec9e96eac429f993b7cfcf1491ae
     - summary: "Control reports are shared inside one verification invocation through a local exchange that steps marked shareControlReports receive in TUVREN_VERIFICATION_CONTROLS; one constructor builds the control command for all three consumers. The reuse key is the declared digests, the child environment, an inventory of every search-path entry and the content of the known launchers, and reuse is declined when a runtime-injection variable is set. A group is published only after an acknowledged miss, passing gates across the selection, unchanged certificate-bound inputs and identical host tripwires before and after it ran; a changed tripwire prevents publication and never fails the gate. A run without an exchange takes no tripwire."
       kind: pattern
       paths:
@@ -639,19 +559,63 @@ closeout:
         - tools/conformance/certification/control-command.ts
         - tools/conformance/certification/control-step.ts
         - tools/scripts/verify.ts
-      commit: dd92c657dec91dbaab86d9a8096c2a4b2635b3cc
+      commit: 5003ea8fdc0a23fef3a9687c106a214afb479db9
   settled:
     - record: "architecture/boundaries.yaml#BND-25"
       evidence:
         kind: repository
         ref: tools/scripts/lib/conformance-contract.test.ts
-        version: "979862276ef8a37ba18829ce0327680a5a517c54"
-        date: "2026-12-28"
+        version: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+        date: 2026-12-28
         note: "Lines 2824–2989 exercise live and compact packet and plan-version attribution on passing, failing and unsupported results; lines 3319–3596 exercise the stored CLI and shared verdict rules against contradictory harness and interop evidence. All 1,636 tracked plan-backed results resolve to authority, and the eight non-applied branches use supported guard shapes. Boolean guards reached through trace paths or captured-object fields remain a separate checker follow-up; no tracked plan uses that shape."
     - record: "architecture/boundaries.yaml#BND-29"
       evidence:
         kind: repository
         ref: tools/conformance/harness/test/cross-transport-kernel-memory.test.ts
-        version: "979862276ef8a37ba18829ce0327680a5a517c54"
-        date: "2026-12-28"
+        version: 46dfe266ad1b5a506da08563be61a3ffd2d493c3
+        date: 2026-12-28
         note: "Lines 102–184 compare shared-engine stdio and serialized in-process runs for every selected memory check, including verdicts, observation digests and adapter, packet, plan and version. The ten producing process bindings retain those identities across 1,636 tracked results; typescript/kernel/testkit/test/backend-certification.test.ts:276–302,424–465 verifies the published binding's attributed setup failure and passing public certification result. Supervised completion preserves the same result details, and non-plan inventory diagnostics remain unattributed."
+  actuals:
+    diff_lines: 38793
+    files_touched: 61
+    milestones: 38
+    review_rounds: 1
+    per_ticket:
+      - id: KRT-E001
+        diff_lines: 1240
+        review_rounds: 0
+      - id: KRT-E002
+        diff_lines: 7156
+        review_rounds: 0
+      - id: KRT-E003
+        diff_lines: 1708
+        review_rounds: 0
+      - id: KRT-E004
+        diff_lines: 941
+        review_rounds: 0
+      - id: KRT-E005
+        diff_lines: 1013
+        review_rounds: 0
+      - id: KRT-E006
+        diff_lines: 20857
+        review_rounds: 0
+      - id: KRT-E007
+        diff_lines: 3281
+        review_rounds: 0
+      - id: KRT-E008
+        diff_lines: 2147
+        review_rounds: 0
+      - id: KRT-E009
+        diff_lines: 0
+        review_rounds: 0
+    shared_commits:
+      - commit: 6461498a79fa653f4bcfa84858372e1e74b683d5
+        tickets: [KRT-E002, KRT-E005]
+        diff_lines: 38
+        review: false
+      - commit: 7a09cfd779233e43076344221a5262d2e61d19e6
+        tickets: [KRT-E002, KRT-E003, KRT-E005]
+        diff_lines: 412
+        review: true
+    merged_commit: "6461498"
+    measured_at: 2026-12-28
