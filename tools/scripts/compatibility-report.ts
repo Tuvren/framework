@@ -2694,18 +2694,27 @@ const promotionMoves = (existing: string[]) => {
   return moves;
 };
 
+const matrixEntry = { [MATRIX_FILE]: "file" };
+const evidenceEntry = { evidence: "directory" };
+const completeGeneration = { ...matrixEntry, ...evidenceEntry };
+
 const recoverableLayouts = () => {
-  const matrix = { [MATRIX_FILE]: "file" };
-  const evidence = { evidence: "directory" };
-  const pair = { ...matrix, ...evidence };
   // The four commit snapshots also cover every subset of backups left by cleanup.
-  const starts: Record<string, string>[] = [{}, matrix, evidence, pair];
+  const starts: Record<string, string>[] = [
+    {},
+    matrixEntry,
+    evidenceEntry,
+    completeGeneration,
+  ];
   return starts.flatMap((start) => {
     const final = new Map(Object.entries(start));
-    const pending = new Map(Object.entries(pair));
+    const pending = new Map(Object.entries(completeGeneration));
     const snapshot = () => ({
-      final: Object.fromEntries(final),
-      pending: Object.fromEntries(pending),
+      layout: {
+        final: Object.fromEntries(final),
+        pending: Object.fromEntries(pending),
+      },
+      result: pending.has(MATRIX_FILE) ? start : completeGeneration,
     });
     const layouts = [snapshot()];
     for (const [from, to] of promotionMoves(Object.keys(start))) {
@@ -2722,8 +2731,8 @@ const recoverableLayouts = () => {
     }
     // Rollback retraces the renames, then removes the staged matrix first.
     layouts.push(
-      { final: start, pending: evidence },
-      { final: start, pending: {} }
+      { layout: { final: start, pending: evidenceEntry }, result: start },
+      { layout: { final: start, pending: {} }, result: start }
     );
     return layouts;
   });
@@ -2739,43 +2748,74 @@ const publicationEntries = async (directory: string) => {
       if (entry.isDirectory()) {
         return [entry.name, "directory"];
       }
-      return [entry.name, entry.isSymbolicLink() ? "symlink" : "other"];
+      if (entry.isSymbolicLink()) {
+        return [entry.name, "symlink"];
+      }
+      if (entry.isFIFO()) {
+        return [entry.name, "FIFO"];
+      }
+      if (entry.isSocket()) {
+        return [entry.name, "socket"];
+      }
+      if (entry.isBlockDevice()) {
+        return [entry.name, "block device"];
+      }
+      return [
+        entry.name,
+        entry.isCharacterDevice() ? "character device" : "special entry",
+      ];
     })
   );
 };
 
-const readPromotion = async () => {
-  const entries = await publicationEntries(REPORT_DIRECTORY);
+const finalEntries = (entries: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(entries).filter(([name]) =>
+      Object.hasOwn(completeGeneration, name)
+    )
+  );
+
+const presentGeneration = (entries: Record<string, string>) => {
+  for (const [name, expected] of Object.entries(completeGeneration)) {
+    const kind = entries[name];
+    if (kind && kind !== expected) {
+      throw new Error(
+        `compatibility generation unavailable: ${name} is a ${kind}; expected a ${expected}; inspect manually`
+      );
+    }
+  }
+  return Object.keys(finalEntries(entries));
+};
+
+const readPromotion = async (listing?: Record<string, string>) => {
+  const entries = listing ?? (await publicationEntries(REPORT_DIRECTORY));
   const kind = entries[path.basename(PENDING)];
   if (!kind) {
     return;
   }
-  const final = Object.fromEntries(
-    Object.entries(entries).filter(
-      ([name]) => name === MATRIX_FILE || name === "evidence"
-    )
-  );
   const pending =
     kind === "directory" ? await publicationEntries(PENDING) : kind;
-  const found = { final, pending };
-  if (
-    !recoverableLayouts().some((layout) => isDeepStrictEqual(layout, found))
-  ) {
+  const found = { final: finalEntries(entries), pending };
+  const promotion = recoverableLayouts().find(({ layout }) =>
+    isDeepStrictEqual(layout, found)
+  );
+  if (!promotion) {
     throw new Error(
       `${PENDING}: not a layout left by an interrupted publication; inspect manually; found ${JSON.stringify(found)}`
     );
   }
-  return Object.keys(pending);
+  return promotion;
 };
 
 // The matrix is withdrawn first and installed last. Until that final rename,
 // the staged matrix marks an uncommitted promotion. Each inverse rename also
 // removes its own rollback obligation, so recovery can itself be interrupted.
-const recoverPromotion = async (): Promise<void> => {
-  const entries = await readPromotion();
-  if (!entries) {
-    return;
+const recoverPromotion = async (): Promise<boolean> => {
+  const promotion = await readPromotion();
+  if (!promotion) {
+    return false;
   }
+  const entries = Object.keys(promotion.layout.pending);
   if (entries.includes(MATRIX_FILE)) {
     if (!entries.includes("evidence")) {
       await rename(EVIDENCE_DIRECTORY, pendingEvidence);
@@ -2789,6 +2829,13 @@ const recoverPromotion = async (): Promise<void> => {
     await rm(pendingMatrix);
   }
   await rm(PENDING, { recursive: true });
+  const restored = finalEntries(await publicationEntries(REPORT_DIRECTORY));
+  if (!isDeepStrictEqual(restored, promotion.result)) {
+    throw new Error(
+      `compatibility recovery expected ${JSON.stringify(promotion.result)}; found ${JSON.stringify(restored)}; inspect manually`
+    );
+  }
+  return true;
 };
 
 const publicationLockBusy = (error: unknown): boolean =>
@@ -2796,7 +2843,7 @@ const publicationLockBusy = (error: unknown): boolean =>
 
 const withPublicationLock = async (
   operation: () => Promise<void>
-): Promise<void> => {
+): Promise<boolean> => {
   const cache = path.join(REPO_ROOT, ".cache");
   const lockPath = path.join(cache, "compatibility-report.lock");
   if (!existsSync(lockPath)) {
@@ -2817,8 +2864,9 @@ const withPublicationLock = async (
       throw error;
     }
     // A peer may have stopped mid-promotion while we prepared our stage.
-    await recoverPromotion();
+    const recovered = await recoverPromotion();
     await operation();
+    return recovered;
   } finally {
     lock.close();
   }
@@ -2844,13 +2892,13 @@ const recover = async (): Promise<boolean> => {
   const stages = entries.filter(
     (entry) => entry.isDirectory() && entry.name.startsWith("evidence.tmp-")
   );
-  const hadPending = entries.some(
-    (entry) => entry.name === path.basename(PENDING)
-  );
-  if (stages.length === 0 && !hadPending) {
+  if (
+    stages.length === 0 &&
+    !entries.some((entry) => entry.name === path.basename(PENDING))
+  ) {
     return false;
   }
-  await withPublicationLock(async () => {
+  return withPublicationLock(async () => {
     for (const { name } of stages) {
       if (abandonedStage(name)) {
         await rm(path.join(REPORT_DIRECTORY, name), {
@@ -2860,11 +2908,12 @@ const recover = async (): Promise<boolean> => {
       }
     }
   });
-  return hadPending;
 };
 
 const publishGeneration = async (stage: string): Promise<void> => {
-  const existing = await readdir(REPORT_DIRECTORY);
+  const existing = presentGeneration(
+    await publicationEntries(REPORT_DIRECTORY)
+  );
   await rename(stage, PENDING);
   try {
     await forEachSequential(promotionMoves(existing), ([from, to]) =>
@@ -3043,11 +3092,13 @@ const refresh = async (): Promise<void> => {
 };
 
 const publishedGeneration = async () => {
-  const entries = await readdir(REPORT_DIRECTORY);
-  const problems = [MATRIX_FILE, "evidence"]
-    .filter((name) => !entries.includes(name))
+  const entries = await publicationEntries(REPORT_DIRECTORY);
+  const promotion = await readPromotion(entries);
+  const present = presentGeneration(entries);
+  const problems = Object.keys(completeGeneration)
+    .filter((name) => !present.includes(name))
     .map((name) => `missing ${name}`);
-  if (entries.includes(path.basename(PENDING))) {
+  if (promotion) {
     problems.unshift(`unfinished promotion at ${PENDING}`);
   }
   if (problems.length) {
@@ -3086,10 +3137,9 @@ const main = async (): Promise<void> => {
     console.log("compatibility evidence check passed");
     return;
   }
-  const hadPending = await recover();
+  const recovered = await recover();
   if (recoverOnly) {
-    // Rolling back a first or partial publication need not leave a complete pair.
-    if (!hadPending) {
+    if (!recovered) {
       await publishedGeneration();
     }
     return;
