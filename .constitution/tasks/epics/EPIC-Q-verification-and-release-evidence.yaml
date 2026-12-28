@@ -10,6 +10,7 @@ scope:
     - "tools/scripts"
     - "tools/conformance"
     - "spec/conformance"
+    - "typescript/kernel/protocol"
     - "typescript/kernel/testkit"
     - "typescript/kernel/conformance-adapter"
     - "rust/kernel/project.json"
@@ -34,7 +35,7 @@ tickets:
     depends_on: []
     verification:
       command: "bun run check"
-      expected: "Exit 0. No unusable harness or interop capture replaces prior evidence. Genuine measured failure remains recordable."
+      expected: "Exit 0. Separately run the disposable checkout probes to show that unusable captures cannot replace prior evidence and genuine measured failure remains recordable."
     description: "Implement OD-48 in the interop and harness paths. Keep measured failures eligible for intentional refresh. Do not add a new provenance gate while OD-50 is unresolved."
     acceptance:
       mode: contract_test
@@ -50,8 +51,8 @@ tickets:
     effort: 3
     depends_on: [KRT-Q001]
     verification:
-      command: "bun run conformance"
-      expected: "Exit 0. Supervised attribution survives and all three deliberate mismatches fail before they can be credited."
+      command: "bun run verify"
+      expected: "Exit 0. The kernel protocol and conformance contract tests and live conformance cover supervised attribution and the deliberate mismatches."
     description: "Cover successful supervised-host and standard-I/O attribution, nested step error assertions and guard typing. Take over the cross-packet regression previously assigned to EPIC-DJ. A canonical syscall in a report-mode plan naming another packet must never reach a native binding with unchecked arguments. Keep legacy plan retirement in EPIC-DJ and native checks in EPIC-DG and EPIC-DI."
     acceptance:
       mode: contract_test
@@ -73,7 +74,7 @@ tickets:
     depends_on: [KRT-Q001]
     verification:
       command: "bun run compatibility:check"
-      expected: "Exit 0. An intentional table refresh changes only the marked block and both notices reach the wrapper caller."
+      expected: "Exit 0. Separately probe the intentional table refresh and wrapper notices to show that only the marked block changes and both notices reach the caller."
     description: "Exercise refresh notices through the normal task runner. Offer a deliberate update path for only the generated support block. Preserve the ordinary read-only check."
     acceptance:
       mode: contract_test
