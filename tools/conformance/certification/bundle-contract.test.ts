@@ -26,7 +26,10 @@ import {
   profileSemanticAssertions,
 } from "../meta-conformance/claim-coverage.ts";
 import { finishCertificate } from "./bundle.ts";
-import { controlReportCommand } from "./control-command.ts";
+import {
+  controlReportCommand,
+  controlReportEnvironment,
+} from "./control-command.ts";
 import {
   controlOutcomes,
   controlRunId,
@@ -241,10 +244,12 @@ const string = (value: unknown): string => {
   return value;
 };
 const run = async (
-  args: string[]
+  args: string[],
+  env = process.env
 ): Promise<{ code: number; stdout: string; stderr: string }> => {
   const child = spawn(["bun", ...args], {
     cwd: root,
+    env,
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -1097,7 +1102,10 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
   const directory = await mkdtemp(path.join(tmpdir(), "de006-bundle-"));
   try {
     const reportPath = path.join(directory, "controls.json");
-    const controls = await run(controlReportCommand("bundle", reportPath));
+    const controls = await run(
+      controlReportCommand("bundle", reportPath),
+      controlReportEnvironment()
+    );
     expect(controls.code, controls.stderr + controls.stdout).toBe(0);
     const report: unknown = JSON.parse(await readFile(reportPath, "utf8"));
     const controlManifest: unknown = JSON.parse(

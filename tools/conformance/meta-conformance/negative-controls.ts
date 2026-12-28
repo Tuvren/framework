@@ -18,16 +18,21 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  access,
+  constants,
   mkdir,
   mkdtemp,
   readdir,
   readFile,
+  realpath,
   rm,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import process from "node:process";
+
+import { which } from "bun";
 
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
 import type { ConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
@@ -989,6 +994,60 @@ const parseCli = (
   return parsed;
 };
 
+const nodeLauncher = Buffer.from("#!/usr/bin/env node\n");
+
+export const digestControlRuntime = async (
+  commands: Set<string>
+): Promise<string | undefined> => {
+  const { PATH } = process.env;
+  if (
+    process.cwd() !== REPO_ROOT ||
+    !PATH ||
+    PATH.split(nodePath.delimiter).some((dir) => !nodePath.isAbsolute(dir))
+  ) {
+    return undefined;
+  }
+  // The exchange address is stripped before spawn; VERIFY_LOG_DIR only
+  // selects diagnostic destinations and is replaced for each mutant run.
+  const environment = Object.keys(process.env)
+    .filter((key) => key !== CONTROL_INVOCATION && key !== "VERIFY_LOG_DIR")
+    .toSorted()
+    .map((key) => [key, process.env[key]]);
+  const hash = createHash("sha256").update(JSON.stringify(environment));
+  const executables = new Set(commands);
+  try {
+    for (const command of executables) {
+      const file = command.includes("/")
+        ? fromRoot(command)
+        : which(command, { PATH });
+      if (!file) {
+        return undefined;
+      }
+      await access(file, constants.X_OK);
+      const resolved = await realpath(file);
+      const bytes = await readFile(resolved);
+      if (bytes.subarray(0, nodeLauncher.length).equals(nodeLauncher)) {
+        executables.add("/usr/bin/env");
+        executables.add("node");
+      } else if (bytes.subarray(0, 2).toString() === "#!") {
+        // A wrapper with an unknown interpreter chain cannot establish equality.
+        return undefined;
+      }
+      hash.update(
+        JSON.stringify([
+          command,
+          file,
+          resolved,
+          createHash("sha256").update(bytes).digest("hex"),
+        ])
+      );
+    }
+  } catch {
+    return undefined;
+  }
+  return hash.digest("hex");
+};
+
 const snapshotControls = async (
   configs: readonly NegativeControlPortConfig[]
 ) => {
@@ -1000,6 +1059,15 @@ const snapshotControls = async (
     throw new Error("control profile spans multiple authority packets");
   }
   const verifierDigests = await computeVerifierDigests([packet]);
+  const commands = new Set([process.execPath, "bun", "git"]);
+  const inspectAdapter = async (adapter: string) => {
+    const manifest = await readValidatedAdapterManifest(adapter);
+    commands.add(manifest.executable ?? manifest.command[0]);
+    if (manifest.storage === "postgres-database") {
+      commands.add("psql");
+    }
+    return manifest;
+  };
   let rustSources: string | undefined;
   const adapterPaths = configs.flatMap((config) =>
     [config.controlAdapter, ...(config.branchAdapters ?? [])].map(
@@ -1009,7 +1077,7 @@ const snapshotControls = async (
   const adapters = await inSequence(
     adapterPaths,
     async ({ adapter, packet: adapterPacket }) => {
-      const manifest = await readValidatedAdapterManifest(adapter);
+      const manifest = await inspectAdapter(adapter);
       if (manifest.language === "rust") {
         rustSources ??= await digestRustControlSources();
       }
@@ -1026,11 +1094,18 @@ const snapshotControls = async (
       };
     }
   );
-  const mutantManifests = await inSequence(configs, async (config) => ({
-    adapter: display(config.controlAdapter),
-    digest: await digestAdapterManifest(config.mutantAdapter),
-  }));
-  return { verifierDigests, adapters, mutantManifests, rustSources };
+  const mutantManifests = await inSequence(configs, async (config) => {
+    await inspectAdapter(config.mutantAdapter);
+    return {
+      adapter: display(config.controlAdapter),
+      digest: await digestAdapterManifest(config.mutantAdapter),
+    };
+  });
+  const runtime =
+    process.env[CONTROL_INVOCATION] === undefined
+      ? undefined
+      : await digestControlRuntime(commands);
+  return { verifierDigests, adapters, mutantManifests, rustSources, runtime };
 };
 
 const assertRegisterGate = async (
@@ -1232,6 +1307,9 @@ export const runControlSelection = async (
   const pending = new Map<string, string>();
   if (address !== undefined) {
     for (const [index, inputs] of snapshots.entries()) {
+      if (inputs.runtime === undefined) {
+        continue;
+      }
       const group = groups[index];
       const key = createHash("sha256")
         .update(
@@ -1240,10 +1318,6 @@ export const runControlSelection = async (
             inputs,
             concurrency: options.concurrency ?? 4,
             timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-            postgres: Object.keys(process.env)
-              .filter((name) => name.startsWith("PG"))
-              .toSorted()
-              .map((name) => [name, process.env[name]]),
           })
         )
         .digest("hex");

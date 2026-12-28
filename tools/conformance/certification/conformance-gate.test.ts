@@ -17,11 +17,15 @@ import {
   runVerificationPhases,
 } from "../../scripts/verify.ts";
 import {
+  CONTROL_INVOCATION,
   exchangeControlReports,
   startControlInvocation,
 } from "../meta-conformance/control-invocation.ts";
 import { NEGATIVE_CONTROL_PORTS } from "../meta-conformance/negative-control-config.ts";
-import { selectControlConfigs } from "../meta-conformance/negative-controls.ts";
+import {
+  digestControlRuntime,
+  selectControlConfigs,
+} from "../meta-conformance/negative-controls.ts";
 import { controlReportCommand } from "./control-command.ts";
 
 const fixture = path.join(import.meta.dirname, "fixtures/control-trace.ts");
@@ -132,6 +136,9 @@ esac
       );
       for (const shared of [await run(true), await run(true)]) {
         expect(shared.map(({ selected }) => selected)).toEqual(selections);
+        expect(shared.map(({ executed }) => executed.length)).toEqual(
+          lane === "full" ? [19, 7, 0] : [19, 7]
+        );
         expect(shared.flatMap(({ executed }) => executed).toSorted()).toEqual(
           all.toSorted()
         );
@@ -164,27 +171,70 @@ test("control reuse invalidates changed inputs and isolates destructive examples
     expect(results[0].code).toBe(0);
     const traces = await readTrace(file);
     expect(traces.map(({ executed }) => executed.length)).toEqual([
-      4, 4, 4, 4, 4, 4, 4, 4, 0, 4, 4, 0,
+      4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0, 4, 4, 0,
     ]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
+test("the runtime snapshot follows the adapter shebang, psql and child configuration", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "control-runtime-"));
+  const adapter = path.join(directory, "host.mjs");
+  const node = path.join(directory, "node");
+  const psql = path.join(directory, "psql");
+  const snapshot = () => digestControlRuntime(new Set([adapter, "psql"]));
+  const original = { ...process.env };
+  try {
+    process.env.PATH = directory;
+    await writeFile(adapter, "#!/usr/bin/env node\n", { mode: 0o755 });
+    await writeFile(psql, "database client", { mode: 0o755 });
+    expect(await snapshot()).toBeUndefined();
+    await writeFile(node, "runtime", { mode: 0o755 });
+    const first = await snapshot();
+    expect(first).toBeDefined();
+    process.env.VERIFY_LOG_DIR = directory;
+    expect(await snapshot()).toBe(first);
+    await writeFile(node, "changed runtime");
+    const second = await snapshot();
+    expect(second).not.toBe(first);
+    await writeFile(psql, "changed client");
+    const third = await snapshot();
+    expect(third).not.toBe(second);
+    process.env.CBOR_NATIVE_ACCELERATION_DISABLED = "changed";
+    expect(await snapshot()).not.toBe(third);
+    await chmod(node, 0o644);
+    expect(await snapshot()).toBeUndefined();
+    await writeFile(adapter, "#!/bin/sh\n");
+    expect(await snapshot()).toBeUndefined();
+  } finally {
+    for (const name of [
+      "PATH",
+      "VERIFY_LOG_DIR",
+      "CBOR_NATIVE_ACCELERATION_DISABLED",
+    ]) {
+      if (original[name] === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = original[name];
+      }
+    }
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("a closed invocation cannot seed its successor or overwrite published bytes", async () => {
-  const first = startControlInvocation();
+  const first = await startControlInvocation();
   try {
     await exchangeControlReports(first.address, "group", "original");
-    await expect(
-      exchangeControlReports(first.address, "group", "altered")
-    ).rejects.toThrow("409");
+    await exchangeControlReports(first.address, "group", "altered");
     expect(await exchangeControlReports(first.address, "group")).toBe(
       "original"
     );
   } finally {
-    await first.close();
+    first.close();
   }
-  const second = startControlInvocation();
+  const second = await startControlInvocation();
   try {
     await expect(
       exchangeControlReports(first.address, "group")
@@ -193,7 +243,107 @@ test("a closed invocation cannot seed its successor or overwrite published bytes
       await exchangeControlReports(second.address, "group")
     ).toBeUndefined();
   } finally {
-    await second.close();
+    second.close();
+  }
+});
+
+test("concurrent publishers both finish without replacing the winner", async () => {
+  const invocation = await startControlInvocation();
+  try {
+    const publish = (text: string) =>
+      exchangeControlReports(invocation.address, "group", text);
+    await Promise.all([publish("first"), publish("second")]);
+    const winner = await exchangeControlReports(invocation.address, "group");
+    expect(winner === "first" || winner === "second").toBe(true);
+  } finally {
+    invocation.close();
+  }
+});
+
+const credential = /[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/iu;
+for (const bypass of [false, true]) {
+  test(`control publication and lookup stay local with proxy bypass ${bypass}`, () => {
+    const proxy = "http://127.0.0.1:1";
+    const module = new URL(
+      "../meta-conformance/control-invocation.ts",
+      import.meta.url
+    );
+    const child = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `
+      import { exchangeControlReports, startControlInvocation } from ${JSON.stringify(module.href)};
+      const invocation = await startControlInvocation();
+      try {
+        const exchange = (text) => exchangeControlReports(invocation.address, "group", text);
+        if (await exchange() !== undefined) throw Error("expected miss");
+        await exchange("published");
+        if (await exchange() !== "published") throw Error("expected hit");
+      } finally { await invocation.close(); }
+    `,
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          BUN_CONFIG_VERBOSE_FETCH: "curl",
+          HTTP_PROXY: proxy,
+          http_proxy: proxy,
+          HTTPS_PROXY: proxy,
+          ALL_PROXY: proxy,
+          NO_PROXY: bypass ? "127.0.0.1" : undefined,
+          no_proxy: undefined,
+        },
+      }
+    );
+    expect(child.status).toBe(0);
+    expect(credential.test(child.stdout + child.stderr)).toBe(false);
+  });
+}
+
+test("a marked multi-suite step hides the exchange from unrelated tests and their children", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "control-suites-"));
+  try {
+    const command = path.join(import.meta.dirname, "control-command.ts");
+    const consumer = path.join(directory, "consumer.test.ts");
+    await writeFile(
+      consumer,
+      `import { test } from "bun:test";
+      import { controlReportEnvironment } from ${JSON.stringify(command)};
+      test("consumer", () => {
+        const child = Bun.spawnSync([process.execPath, "-e", "if (!process.env.${CONTROL_INVOCATION}) process.exit(1)"], {env: controlReportEnvironment()});
+        if (child.exitCode !== 0) throw Error("control child missed the exchange");
+      });`
+    );
+    const file = path.join(directory, "unrelated.test.ts");
+    await writeFile(
+      file,
+      `import { test } from "bun:test";
+      test("unrelated", () => {
+        if (process.env.${CONTROL_INVOCATION}) throw Error("visible to test");
+        const child = Bun.spawnSync([process.execPath, "-e", "if (process.env.${CONTROL_INVOCATION}) process.exit(1)"]);
+        if (child.exitCode !== 0) throw Error("visible to child");
+      });`
+    );
+    const [result] = await runVerificationPhases(
+      [
+        {
+          id: "suite",
+          steps: [
+            {
+              id: "unrelated",
+              shareControlReports: true,
+              command: [process.execPath, "test", consumer, file],
+            },
+          ],
+        },
+      ],
+      { compact: true, logDirectory: directory }
+    );
+    expect(result.code).toBe(0);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
@@ -301,22 +451,33 @@ test("the conformance lane propagates a required profile harness failure", async
       fakeBun,
       `#!/bin/sh
 case "$1" in
-  tools/conformance/harness/run.ts) exit 27 ;;
-  *) exit 0 ;;
+  tools/conformance/meta-conformance/negative-controls.ts) test -n "$${CONTROL_INVOCATION}" || exit 92 ;;
+  tools/conformance/harness/run.ts) test -z "$${CONTROL_INVOCATION}" || exit 93; exit 27 ;;
+  *) test -z "$${CONTROL_INVOCATION}" || exit 94 ;;
 esac
 `
     );
     await chmod(fakeBun, 0o755);
-    const result = spawnSync(
-      process.execPath,
-      [path.resolve(import.meta.dirname, "../../scripts/conformance.ts")],
-      {
-        cwd: directory,
-        env: { ...process.env, PATH: `${directory}:${process.env.PATH ?? ""}` },
-        encoding: "utf8",
-      }
+    const [result] = await runVerificationPhases(
+      [
+        {
+          id: "conformance",
+          steps: [
+            {
+              id: "certificate",
+              shareControlReports: true,
+              command: [
+                process.execPath,
+                "-e",
+                `process.chdir(${JSON.stringify(directory)}); process.env.PATH = process.cwd() + ':' + process.env.PATH; await import(${JSON.stringify(conformance)})`,
+              ],
+            },
+          ],
+        },
+      ],
+      { compact: true, logDirectory: directory }
     );
-    expect(result.status).toBe(27);
+    expect(result.code).toBe(27);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

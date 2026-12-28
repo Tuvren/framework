@@ -1,45 +1,75 @@
 import { randomUUID } from "node:crypto";
-
-import { serve } from "bun";
+import { once } from "node:events";
+import { connect, createServer, type Socket } from "node:net";
 
 export const CONTROL_INVOCATION = "TUVREN_VERIFICATION_CONTROLS";
+export const CONTROL_DRIVER =
+  "tools/conformance/meta-conformance/negative-controls.ts";
+const host = "127.0.0.1";
+const invocationAddress = /^(\d+):([\da-f-]+)$/u;
 
-// The serial consumers exchange only immutable bytes. Nothing on disk, including
-// a retained verification log, can seed a new invocation.
-export const startControlInvocation = () => {
+// One newline-delimited request per direct TCP connection. No URL, HTTP
+// proxy resolution, redirect handling or fetch diagnostics on either side.
+export const startControlInvocation = async () => {
   const token = randomUUID();
   const reports = new Map<string, string>();
-  const server = serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(request) {
-      if (request.headers.get("authorization") !== token) {
-        return new Response(null, { status: 403 });
+  const exchange = (line: string): string | undefined => {
+    const request: unknown = JSON.parse(line);
+    if (
+      !Array.isArray(request) ||
+      request[0] !== token ||
+      typeof request[1] !== "string"
+    ) {
+      throw new Error("invalid control request");
+    }
+    const [, key, body] = request;
+    if (request.length === 2) {
+      return reports.get(key);
+    }
+    if (typeof body !== "string") {
+      throw new Error("invalid control publication");
+    }
+    if (!reports.has(key)) {
+      reports.set(key, body);
+    }
+    return undefined;
+  };
+  const clients = new Set<Socket>();
+  const server = createServer((socket) => {
+    clients.add(socket);
+    socket.once("close", () => clients.delete(socket));
+    socket.on("error", () => socket.destroy());
+    let line = "";
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => {
+      line += chunk;
+      if (!line.endsWith("\n")) {
+        return;
       }
-      const key = new URL(request.url).pathname;
-      if (request.method === "GET") {
-        return new Response(reports.get(key), {
-          status: reports.has(key) ? 200 : 204,
-        });
+      try {
+        socket.end(JSON.stringify(exchange(line) ?? null));
+      } catch {
+        socket.destroy();
       }
-      if (request.method !== "PUT") {
-        return new Response(null, { status: 405 });
-      }
-      const text = await request.text();
-      if (reports.has(key)) {
-        return new Response(null, { status: 409 });
-      }
-      reports.set(key, text);
-      return new Response(null, { status: 201 });
-    },
+    });
   });
+  server.listen(0, host);
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") {
+    server.close();
+    throw new Error("missing control invocation port");
+  }
   return {
-    address: `${server.port}:${token}`,
-    close: () => server.stop(true),
+    address: `${address.port}:${token}`,
+    close() {
+      server.close();
+      for (const socket of clients) {
+        socket.destroy();
+      }
+    },
   };
 };
-
-const invocationAddress = /^(\d+):([\da-f-]+)$/u;
 
 export const exchangeControlReports = async (
   address: string,
@@ -50,17 +80,25 @@ export const exchangeControlReports = async (
   if (!match) {
     throw new Error("invalid control invocation");
   }
-  const response = await fetch(`http://127.0.0.1:${match[1]}/${key}`, {
-    method: body === undefined ? "GET" : "PUT",
-    headers: { authorization: match[2] },
-    redirect: "error",
-    body,
-  });
-  if (body === undefined && response.status === 200) {
-    return await response.text();
+  const socket = connect({ host, port: Number(match[1]) });
+  try {
+    const request =
+      body === undefined ? [match[2], key] : [match[2], key, body];
+    socket.write(`${JSON.stringify(request)}\n`);
+    let text = "";
+    socket.setEncoding("utf8");
+    for await (const chunk of socket) {
+      text += chunk;
+    }
+    const response: unknown = JSON.parse(text);
+    if (response === null) {
+      return undefined;
+    }
+    if (typeof response !== "string" || body !== undefined) {
+      throw new Error("invalid control response");
+    }
+    return response;
+  } finally {
+    socket.destroy();
   }
-  if (response.status !== (body === undefined ? 204 : 201)) {
-    throw new Error(`control invocation rejected exchange: ${response.status}`);
-  }
-  return undefined;
 };

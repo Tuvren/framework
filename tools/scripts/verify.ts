@@ -20,6 +20,7 @@ import path from "node:path";
 import process from "node:process";
 
 import {
+  CONTROL_DRIVER,
   CONTROL_INVOCATION,
   startControlInvocation,
 } from "../conformance/meta-conformance/control-invocation.js";
@@ -746,7 +747,8 @@ const CORE_VERIFICATION_PHASES: readonly VerificationPhase[] = [
         id: "transition-line targeted tests",
       },
       {
-        command: ["bun", "run", "conformance"],
+        // Use the same PATH and lifecycle environment as the bundle consumers.
+        command: ["bun", "tools/scripts/conformance.ts"],
         id: "boundary-owned conformance suites",
         shareControlReports: true,
       },
@@ -988,12 +990,22 @@ const runLoggedCommand = async (
     if (step.shareControlReports) {
       options.controls ??= startControlInvocation();
     }
-    const { code, stderr } = await runCommand(step.command, {
-      env: {
-        [CONTROL_INVOCATION]: step.shareControlReports
-          ? options.controls?.address
-          : undefined,
-      },
+    const controls = step.shareControlReports
+      ? await options.controls
+      : undefined;
+    const command =
+      controls && step.command[1] !== CONTROL_DRIVER
+        ? [
+            process.execPath,
+            path.resolve(
+              import.meta.dirname,
+              "../conformance/certification/control-step.ts"
+            ),
+            ...step.command,
+          ]
+        : step.command;
+    const { code, stderr } = await runCommand(command, {
+      env: { [CONTROL_INVOCATION]: controls?.address },
       outputFile: logFile,
       signal: options.signal,
     });
@@ -1252,7 +1264,8 @@ export const runVerificationPhases = async (
     return results;
   } finally {
     try {
-      await runOptions.controls?.close();
+      // Startup errors were captured by runLoggedCommand; still finalize logs.
+      (await runOptions.controls?.catch(() => undefined))?.close();
       const { logs } = runOptions;
       if (logs !== undefined) {
         await logs.finish(success);
