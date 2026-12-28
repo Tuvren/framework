@@ -1,13 +1,16 @@
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmod,
   mkdir,
   mkdtemp,
   readFile,
+  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -27,6 +30,7 @@ import {
   selectControlConfigs,
 } from "../meta-conformance/negative-controls.ts";
 import { controlReportCommand } from "./control-command.ts";
+import { listRepositoryVerifierAuthorityIds } from "./repository-authority-files.ts";
 
 const fixture = path.join(import.meta.dirname, "fixtures/control-trace.ts");
 const conformance = path.resolve(
@@ -222,6 +226,196 @@ test("the runtime snapshot follows the adapter shebang, psql and child configura
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("the runtime snapshot tracks every PATH entry, even an unknown name", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "control-path-"));
+  const bin = path.join(directory, "bin");
+  const file = path.join(bin, "unknown");
+  const original = process.env.PATH;
+  const snapshot = () => digestControlRuntime(new Set());
+  try {
+    process.env.PATH = bin;
+    const absent = await snapshot();
+    await mkdir(bin);
+    const empty = await snapshot();
+    await writeFile(file, "one", { mode: 0o755 });
+    const added = await snapshot();
+    expect(await snapshot()).toBe(added);
+    const replacement = path.join(directory, "replacement");
+    await writeFile(replacement, "two", { mode: 0o755 });
+    await rename(replacement, file);
+    const replaced = await snapshot();
+    await chmod(file, 0o644);
+    const disabled = await snapshot();
+    await rm(file);
+    expect(await snapshot()).toBe(empty);
+    expect(
+      new Set([absent, empty, added, replaced, disabled, undefined]).size
+    ).toBe(6);
+  } finally {
+    process.env.PATH = original;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  "NODE_OPTIONS",
+  "BUN_OPTIONS",
+  "NODE_PATH",
+  "LD_PRELOAD",
+  "LD_AUDIT",
+  "DYLD_INSERT_LIBRARIES",
+])(
+  "%s prevents lookup and publication even when unchanged",
+  async (variable) => {
+    const original = process.env[variable];
+    try {
+      process.env[variable] = "external-module";
+      expect(await digestControlRuntime(new Set())).toBeUndefined();
+    } finally {
+      if (original === undefined) {
+        delete process.env[variable];
+      } else {
+        process.env[variable] = original;
+      }
+    }
+  }
+);
+
+test("the authority inventory does not disclose the invocation to Git", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "control-git-"));
+  const original = { ...process.env };
+  try {
+    await writeFile(
+      path.join(directory, "git"),
+      `#!/bin/sh
+if test -n "$${CONTROL_INVOCATION}"; then printf visible; else printf hidden; fi
+`,
+      { mode: 0o755 }
+    );
+    process.env.PATH = directory;
+    process.env[CONTROL_INVOCATION] = "marker";
+    expect(await listRepositoryVerifierAuthorityIds(directory)).toEqual([
+      "hidden",
+    ]);
+  } finally {
+    process.env.PATH = original.PATH;
+    if (original[CONTROL_INVOCATION] === undefined) {
+      delete process.env[CONTROL_INVOCATION];
+    } else {
+      process.env[CONTROL_INVOCATION] = original[CONTROL_INVOCATION];
+    }
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test.each(["SIGTERM", "SIGKILL"])(
+  "a marked child's %s matches the unmarked status",
+  async (signal) => {
+    const directory = await mkdtemp(path.join(tmpdir(), "control-signal-"));
+    try {
+      const codes: number[] = [];
+      for (const marked of [false, true]) {
+        const [result] = await runVerificationPhases(
+          [
+            {
+              id: "signal",
+              steps: [
+                {
+                  id: "self-signal",
+                  command: [
+                    process.execPath,
+                    "-e",
+                    `process.kill(process.pid, '${signal}')`,
+                  ],
+                  shareControlReports: marked ? true : undefined,
+                },
+              ],
+            },
+          ],
+          { compact: true, logDirectory: directory }
+        );
+        codes.push(result.code);
+      }
+      expect(codes).toEqual([1, 1]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+);
+
+const shortExchange = { maxBytes: 256, idleMs: 100, deadlineMs: 400 };
+const loopback = "127.0.0.1";
+
+test.each(["oversized", "stalled"])(
+  "the %s request is closed without publishing",
+  async (kind) => {
+    const invocation = await startControlInvocation(shortExchange);
+    const [port, token] = invocation.address.split(":");
+    const socket = connect(Number(port), loopback);
+    try {
+      const closed = once(socket, "close", {
+        signal: AbortSignal.timeout(1500),
+      });
+      const request = JSON.stringify([
+        token,
+        "group",
+        "é".repeat(kind === "oversized" ? 150 : 5),
+      ]);
+      socket.resume();
+      socket.write(kind === "oversized" ? `${request}\n` : request);
+      await closed;
+      expect(
+        await exchangeControlReports(invocation.address, "group")
+      ).toBeUndefined();
+    } finally {
+      socket.destroy();
+      invocation.close();
+    }
+  }
+);
+
+test.each(["stalled", "trickling", "oversized"])(
+  "the %s response declines the exchange without returning partial bytes",
+  async (kind) => {
+    let forcedClose = false;
+    const server = createServer((socket) => {
+      socket.resume();
+      socket.on("error", () => socket.destroy());
+      const watchdog = setTimeout(() => {
+        forcedClose = true;
+        socket.destroy();
+      }, 1500);
+      socket.once("close", () => clearTimeout(watchdog));
+      socket.write('"partial');
+      if (kind === "trickling") {
+        const timer = setInterval(() => socket.write("a"), 20);
+        socket.once("close", () => clearInterval(timer));
+      } else if (kind === "oversized") {
+        socket.end(`${"é".repeat(150)}"\n`);
+      }
+    });
+    server.listen(0, loopback);
+    try {
+      await once(server, "listening");
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        throw new Error("missing port");
+      }
+      expect(
+        await exchangeControlReports(
+          `${address.port}:abc`,
+          "group",
+          undefined,
+          shortExchange
+        )
+      ).toBeNull();
+      expect(forcedClose).toBe(false);
+    } finally {
+      server.close();
+    }
+  }
+);
 
 test("a closed invocation cannot seed its successor or overwrite published bytes", async () => {
   const first = await startControlInvocation();
