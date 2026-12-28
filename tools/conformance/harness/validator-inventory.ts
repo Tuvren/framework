@@ -981,19 +981,22 @@ export async function collectValidatorInventory(
     }
     visited.add(schema);
     const node = projectionNode(schema, encoding);
-    if (node.alternatives !== undefined) {
-      for (const branch of node.alternatives) {
+    const label = `node:${visited.size}`;
+    for (const { branches } of node.groups) {
+      for (const branch of branches) {
         addProjection(branch, samples);
       }
+    }
+    if (node.shape === true) {
       return;
     }
     builder.add(
       "projected-input",
-      `node:${visited.size}`,
+      label,
       node.shape,
       [
         ...samples.map((value, index) => ({
-          label: `node:${visited.size}:${index}`,
+          label: `${label}:${index}`,
           value,
         })),
         ...probeCases(),

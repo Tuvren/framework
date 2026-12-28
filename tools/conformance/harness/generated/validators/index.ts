@@ -69,10 +69,10 @@ export const generatedValidatorInventory = {
     "conformance-plan": 54,
     "encoding-record": 1,
     "fixture-manifest": 5,
-    "projected-input": 208,
+    "projected-input": 214,
     schemaValid: 6,
   },
-  validatorCount: 318,
+  validatorCount: 319,
 };
 
 export const certificationRegistryValidators: Readonly<
@@ -1004,123 +1004,124 @@ export const controlInputValidatorEntries: readonly GeneratedValidatorEntry[] =
       '{"additionalProperties":false,"properties":{"byteLength":true,"bytes":true,"createdAtMs":true,"hash":true,"mediaType":true},"required":["byteLength","bytes","createdAtMs","hash","mediaType"],"type":"object"}',
       gen_control_input_ts.v149,
     ],
+    ['{"minimum":0}', gen_control_input_ts.v150],
     [
       '{"additionalProperties":false,"properties":{"schemaId":true,"transactionHandle":true},"required":["transactionHandle","schemaId"],"type":"object"}',
-      gen_control_input_ts.v150,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"createdAtMs":true,"schemaCbor":true,"schemaId":true},"required":["createdAtMs","schemaCbor","schemaId"],"type":"object"}',
       gen_control_input_ts.v151,
     ],
     [
-      '{"additionalProperties":false,"properties":{"createdAtMs":true,"hash":true,"manifestCbor":true,"schemaId":true},"required":["createdAtMs","hash","manifestCbor","schemaId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"createdAtMs":true,"schemaCbor":true,"schemaId":true},"required":["createdAtMs","schemaCbor","schemaId"],"type":"object"}',
       gen_control_input_ts.v152,
     ],
     [
-      '{"additionalProperties":false,"properties":{"path":true,"transactionHandle":true,"turnTreeHash":true},"required":["transactionHandle","turnTreeHash","path"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"createdAtMs":true,"hash":true,"manifestCbor":true,"schemaId":true},"required":["createdAtMs","hash","manifestCbor","schemaId"],"type":"object"}',
       gen_control_input_ts.v153,
     ],
     [
-      '{"additionalProperties":false,"properties":{"transactionHandle":true,"turnTreeHash":true},"required":["transactionHandle","turnTreeHash"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"path":true,"transactionHandle":true,"turnTreeHash":true},"required":["transactionHandle","turnTreeHash","path"],"type":"object"}',
       gen_control_input_ts.v154,
     ],
     [
-      '{"additionalProperties":false,"properties":{"records":true,"transactionHandle":true},"required":["transactionHandle","records"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"transactionHandle":true,"turnTreeHash":true},"required":["transactionHandle","turnTreeHash"],"type":"object"}',
       gen_control_input_ts.v155,
     ],
     [
-      '{"additionalProperties":false,"properties":{"collectionKind":true,"path":true,"singleHash":true,"turnTreeHash":true},"required":["path","turnTreeHash","collectionKind","singleHash"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"records":true,"transactionHandle":true},"required":["transactionHandle","records"],"type":"object"}',
       gen_control_input_ts.v156,
     ],
-    ['{"const":"single"}', gen_control_input_ts.v157],
+    [
+      '{"additionalProperties":false,"properties":{"collectionKind":true,"path":true,"singleHash":true,"turnTreeHash":true},"required":["path","turnTreeHash","collectionKind","singleHash"],"type":"object"}',
+      gen_control_input_ts.v157,
+    ],
+    ['{"const":"single"}', gen_control_input_ts.v158],
     [
       '{"additionalProperties":false,"properties":{"collectionKind":true,"orderedCount":true,"orderedEncoding":true,"orderedInlineCbor":true,"path":true,"turnTreeHash":true},"required":["path","turnTreeHash","collectionKind","orderedEncoding","orderedCount","orderedInlineCbor"],"type":"object"}',
-      gen_control_input_ts.v158,
+      gen_control_input_ts.v159,
     ],
-    ['{"const":"ordered"}', gen_control_input_ts.v159],
-    ['{"const":"flat"}', gen_control_input_ts.v160],
+    ['{"const":"ordered"}', gen_control_input_ts.v160],
+    ['{"const":"flat"}', gen_control_input_ts.v161],
     [
       '{"additionalProperties":false,"properties":{"collectionKind":true,"orderedChunkListCbor":true,"orderedCount":true,"orderedEncoding":true,"path":true,"turnTreeHash":true},"required":["path","turnTreeHash","collectionKind","orderedEncoding","orderedCount","orderedChunkListCbor"],"type":"object"}',
-      gen_control_input_ts.v161,
+      gen_control_input_ts.v162,
     ],
-    ['{"const":"chunked"}', gen_control_input_ts.v162],
+    ['{"const":"chunked"}', gen_control_input_ts.v163],
     [
       '{"additionalProperties":false,"properties":{"chunkHash":true,"transactionHandle":true},"required":["transactionHandle","chunkHash"],"type":"object"}',
-      gen_control_input_ts.v163,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"chunkHash":true,"createdAtMs":true,"itemCount":true,"itemsCbor":true},"required":["chunkHash","createdAtMs","itemCount","itemsCbor"],"type":"object"}',
       gen_control_input_ts.v164,
     ],
     [
-      '{"additionalProperties":false,"properties":{"consumedStagedResultsCbor":true,"createdAtMs":true,"eventHash":true,"hash":true,"previousTurnNodeHash":true,"schemaId":true,"turnTreeHash":true},"required":["consumedStagedResultsCbor","createdAtMs","eventHash","hash","previousTurnNodeHash","schemaId","turnTreeHash"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"chunkHash":true,"createdAtMs":true,"itemCount":true,"itemsCbor":true},"required":["chunkHash","createdAtMs","itemCount","itemsCbor"],"type":"object"}',
       gen_control_input_ts.v165,
     ],
     [
-      '{"additionalProperties":false,"properties":{"runId":true,"transactionHandle":true},"required":["transactionHandle","runId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"consumedStagedResultsCbor":true,"createdAtMs":true,"eventHash":true,"hash":true,"previousTurnNodeHash":true,"schemaId":true,"turnTreeHash":true},"required":["consumedStagedResultsCbor","createdAtMs","eventHash","hash","previousTurnNodeHash","schemaId","turnTreeHash"],"type":"object"}',
       gen_control_input_ts.v166,
     ],
     [
-      '{"additionalProperties":false,"properties":{"annotationCbor":true,"annotationHash":true,"createdAtMs":true,"runId":true,"turnNodeHash":true},"required":["annotationCbor","annotationHash","createdAtMs","runId","turnNodeHash"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"runId":true,"transactionHandle":true},"required":["transactionHandle","runId"],"type":"object"}',
       gen_control_input_ts.v167,
     ],
     [
-      '{"additionalProperties":false,"properties":{"threadId":true,"transactionHandle":true},"required":["transactionHandle","threadId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"annotationCbor":true,"annotationHash":true,"createdAtMs":true,"runId":true,"turnNodeHash":true},"required":["annotationCbor","annotationHash","createdAtMs","runId","turnNodeHash"],"type":"object"}',
       gen_control_input_ts.v168,
     ],
     [
-      '{"additionalProperties":false,"properties":{"options":true,"transactionHandle":true},"required":["transactionHandle"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"threadId":true,"transactionHandle":true},"required":["transactionHandle","threadId"],"type":"object"}',
       gen_control_input_ts.v169,
     ],
     [
-      '{"additionalProperties":false,"properties":{"filter":true,"kind":true,"lastCreatedAtMs":true,"lastThreadId":true,"v":true},"required":["kind","lastCreatedAtMs","lastThreadId","v"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"options":true,"transactionHandle":true},"required":["transactionHandle"],"type":"object"}',
       gen_control_input_ts.v170,
     ],
-    ['{"const":"list-threads"}', gen_control_input_ts.v171],
-    ['{"const":1}', gen_control_input_ts.v172],
+    [
+      '{"additionalProperties":false,"properties":{"filter":true,"kind":true,"lastCreatedAtMs":true,"lastThreadId":true,"v":true},"required":["kind","lastCreatedAtMs","lastThreadId","v"],"type":"object"}',
+      gen_control_input_ts.v171,
+    ],
+    ['{"const":"list-threads"}', gen_control_input_ts.v172],
+    ['{"const":1}', gen_control_input_ts.v173],
     [
       '{"additionalProperties":false,"properties":{"createdAtMs":true,"rootTurnNodeHash":true,"schemaId":true,"threadId":true},"required":["createdAtMs","rootTurnNodeHash","schemaId","threadId"],"type":"object"}',
-      gen_control_input_ts.v173,
-    ],
-    [
-      '{"additionalProperties":false,"properties":{"branchId":true,"transactionHandle":true},"required":["transactionHandle","branchId"],"type":"object"}',
       gen_control_input_ts.v174,
     ],
     [
-      '{"additionalProperties":false,"properties":{"archivedFromBranchId":true,"branchId":true,"createdAtMs":true,"headTurnNodeHash":true,"threadId":true,"updatedAtMs":true},"required":["branchId","createdAtMs","headTurnNodeHash","threadId","updatedAtMs"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"branchId":true,"transactionHandle":true},"required":["transactionHandle","branchId"],"type":"object"}',
       gen_control_input_ts.v175,
     ],
     [
-      '{"additionalProperties":false,"properties":{"transactionHandle":true,"turnId":true},"required":["transactionHandle","turnId"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"archivedFromBranchId":true,"branchId":true,"createdAtMs":true,"headTurnNodeHash":true,"threadId":true,"updatedAtMs":true},"required":["branchId","createdAtMs","headTurnNodeHash","threadId","updatedAtMs"],"type":"object"}',
       gen_control_input_ts.v176,
     ],
     [
-      '{"additionalProperties":false,"properties":{"branchId":true,"createdAtMs":true,"headTurnNodeHash":true,"parentTurnId":true,"startTurnNodeHash":true,"threadId":true,"turnId":true,"updatedAtMs":true},"required":["branchId","createdAtMs","headTurnNodeHash","parentTurnId","startTurnNodeHash","threadId","turnId","updatedAtMs"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"transactionHandle":true,"turnId":true},"required":["transactionHandle","turnId"],"type":"object"}',
       gen_control_input_ts.v177,
     ],
     [
-      '{"additionalProperties":false,"properties":{"nowMs":true,"transactionHandle":true},"required":["transactionHandle","nowMs"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"branchId":true,"createdAtMs":true,"headTurnNodeHash":true,"parentTurnId":true,"startTurnNodeHash":true,"threadId":true,"turnId":true,"updatedAtMs":true},"required":["branchId","createdAtMs","headTurnNodeHash","parentTurnId","startTurnNodeHash","threadId","turnId","updatedAtMs"],"type":"object"}',
       gen_control_input_ts.v178,
     ],
     [
-      '{"additionalProperties":false,"properties":{"branchId":true,"createdAtMs":true,"createdTurnNodesCbor":true,"currentStepIndex":true,"executionOwnerId":true,"fencingToken":true,"leaseExpiresAtMs":true,"pendingSignalsCbor":true,"preemptionReason":true,"runId":true,"schemaId":true,"startTurnNodeHash":true,"status":true,"stepSequenceCbor":true,"turnId":true,"updatedAtMs":true},"required":["branchId","createdAtMs","createdTurnNodesCbor","currentStepIndex","runId","schemaId","startTurnNodeHash","status","stepSequenceCbor","turnId","updatedAtMs"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"nowMs":true,"transactionHandle":true},"required":["transactionHandle","nowMs"],"type":"object"}',
       gen_control_input_ts.v179,
     ],
     [
-      '{"enum":["running","paused","completed","failed"]}',
+      '{"additionalProperties":false,"properties":{"branchId":true,"createdAtMs":true,"createdTurnNodesCbor":true,"currentStepIndex":true,"executionOwnerId":true,"fencingToken":true,"leaseExpiresAtMs":true,"pendingSignalsCbor":true,"preemptionReason":true,"runId":true,"schemaId":true,"startTurnNodeHash":true,"status":true,"stepSequenceCbor":true,"turnId":true,"updatedAtMs":true},"required":["branchId","createdAtMs","createdTurnNodesCbor","currentStepIndex","runId","schemaId","startTurnNodeHash","status","stepSequenceCbor","turnId","updatedAtMs"],"type":"object"}',
       gen_control_input_ts.v180,
     ],
     [
-      '{"additionalProperties":false,"properties":{"runId":true,"taskId":true,"transactionHandle":true},"required":["transactionHandle","runId","taskId"],"type":"object"}',
+      '{"enum":["running","paused","completed","failed"]}',
       gen_control_input_ts.v181,
     ],
     [
-      '{"additionalProperties":false,"properties":{"createdAtMs":true,"objectHash":true,"objectType":true,"runId":true,"status":true,"taskId":true},"required":["createdAtMs","objectHash","objectType","runId","taskId","status"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"runId":true,"taskId":true,"transactionHandle":true},"required":["transactionHandle","runId","taskId"],"type":"object"}',
       gen_control_input_ts.v182,
     ],
     [
-      '{"additionalProperties":false,"properties":{"createdAtMs":true,"interruptPayloadCbor":true,"objectHash":true,"objectType":true,"runId":true,"status":true,"taskId":true},"required":["createdAtMs","objectHash","objectType","runId","taskId","interruptPayloadCbor","status"],"type":"object"}',
+      '{"additionalProperties":false,"properties":{"createdAtMs":true,"objectHash":true,"objectType":true,"runId":true,"status":true,"taskId":true},"required":["createdAtMs","objectHash","objectType","runId","taskId","status"],"type":"object"}',
       gen_control_input_ts.v183,
+    ],
+    [
+      '{"additionalProperties":false,"properties":{"createdAtMs":true,"interruptPayloadCbor":true,"objectHash":true,"objectType":true,"runId":true,"status":true,"taskId":true},"required":["createdAtMs","objectHash","objectType","runId","taskId","interruptPayloadCbor","status"],"type":"object"}',
+      gen_control_input_ts.v184,
     ],
   ];
 

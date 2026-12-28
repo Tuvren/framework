@@ -62,14 +62,16 @@ export interface ControlInputSchemaCompiler {
 const isSchema = (value: unknown): value is JsonSchema =>
   typeof value === "boolean" || isRecord(value);
 
-/** A fixed validator per container, independent of which children are references. */
-export const projectionNode = (
-  schema: JsonSchema,
+interface ProjectionGroup {
+  keyword: "allOf" | "anyOf" | "oneOf";
+  branches: JsonSchema[];
+}
+
+const projectionGroups = (
+  schema: Record<string, unknown>,
   encoding: Record<string, unknown>
-) => {
-  if (!isRecord(schema)) {
-    return { shape: schema };
-  }
+): ProjectionGroup[] => {
+  const groups: ProjectionGroup[] = [];
   if (typeof schema.$ref === "string") {
     const [base, name] = schema.$ref.split("#/$defs/");
     const target =
@@ -81,13 +83,27 @@ export const projectionNode = (
     if (!isSchema(target)) {
       throw new Error(`unknown projected input schema ${schema.$ref}`);
     }
-    return { alternatives: [target] };
+    groups.push({ keyword: "allOf", branches: [target] });
   }
-  const alternatives = schema.anyOf ?? schema.oneOf;
-  if (Array.isArray(alternatives)) {
-    return { alternatives: alternatives.filter(isSchema) };
+  for (const keyword of ["allOf", "anyOf", "oneOf"] as const) {
+    const branches = schema[keyword];
+    if (Array.isArray(branches)) {
+      groups.push({ keyword, branches: branches.filter(isSchema) });
+    }
   }
-  const shape = { ...schema };
+  return groups;
+};
+
+/** A fixed validator per container, independent of which children are references. */
+export const projectionNode = (
+  schema: JsonSchema,
+  encoding: Record<string, unknown>
+) => {
+  if (!isRecord(schema)) {
+    return { shape: schema, groups: [] };
+  }
+  const { $ref, allOf, anyOf, oneOf, ...shape } = schema;
+  const groups = projectionGroups({ $ref, allOf, anyOf, oneOf }, encoding);
   const properties = new Map<string, JsonSchema>();
   if (isRecord(schema.properties)) {
     for (const [name, field] of Object.entries(schema.properties)) {
@@ -109,8 +125,23 @@ export const projectionNode = (
   if (items !== undefined) {
     shape.items = true;
   }
-  return { shape, properties, prefix, items };
+  return {
+    shape: Object.keys(shape).length === 0 ? true : shape,
+    groups,
+    properties,
+    prefix,
+    items,
+  };
 };
+
+const containsReference = (
+  value: unknown,
+  references: ReadonlySet<unknown>
+): boolean =>
+  references.has(value) ||
+  (typeof value === "object" &&
+    value !== null &&
+    Object.values(value).some((child) => containsReference(child, references)));
 
 const isCanonicalSyscall = (
   operation: CatalogOperation | undefined
@@ -204,13 +235,28 @@ export const createControlInputValidationWithCompiler = (
       return undefined;
     }
     const node = projectionNode(schema, encoding);
-    if (node.alternatives !== undefined) {
-      return validateAlternatives(node.alternatives, value, references, path);
+    for (const group of node.groups) {
+      const issue = validateGroup(group, value, references, path);
+      if (issue !== undefined) {
+        return issue;
+      }
+    }
+    if (node.shape === true) {
+      return undefined;
     }
     const problem = validateValue(node.shape, value, path);
     if (problem !== undefined || typeof value !== "object" || value === null) {
       return problem;
     }
+    return validateChildren(node, value, references, path);
+  };
+
+  const validateChildren = (
+    node: ReturnType<typeof projectionNode>,
+    value: object,
+    references: ReadonlySet<unknown>,
+    path: string
+  ): string | undefined => {
     for (const [key, child] of Object.entries(value)) {
       const field = Array.isArray(value)
         ? (node.prefix?.[Number(key)] ?? node.items)
@@ -230,9 +276,8 @@ export const createControlInputValidationWithCompiler = (
     return undefined;
   };
 
-  // Resolution can disambiguate a oneOf; at least one branch must still be possible.
-  const validateAlternatives = (
-    branches: readonly JsonSchema[],
+  const validateGroup = (
+    { keyword, branches }: ProjectionGroup,
     value: unknown,
     references: ReadonlySet<unknown>,
     path: string
@@ -240,12 +285,24 @@ export const createControlInputValidationWithCompiler = (
     const problems: string[] = [];
     for (const branch of branches) {
       const problem = validateProjection(branch, value, references, path);
-      if (problem === undefined) {
+      if (problem !== undefined) {
+        problems.push(problem);
+      } else if (keyword === "anyOf") {
         return undefined;
       }
-      problems.push(problem);
     }
-    return problems.join(", ");
+    if (keyword === "allOf") {
+      return problems[0];
+    }
+    const matches = branches.length - problems.length;
+    if (matches === 0) {
+      return problems.join(", ");
+    }
+    // Only a reference inside this value can still disambiguate oneOf.
+    if (matches > 1 && !containsReference(value, references)) {
+      return `data${path} must match exactly one schema in oneOf`;
+    }
+    return undefined;
   };
 
   const operationInputProblem = (
