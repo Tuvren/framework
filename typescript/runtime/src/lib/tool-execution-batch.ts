@@ -91,22 +91,27 @@ const buildToolBatchOutcome = (
  * model order, emitting each call's `tool.start`/`tool.result` pair before
  * moving on. The first call that requires approval — whether from resolution
  * (declarative policy, risk-based policy gate) or from an `aroundTool` pause —
- * stops the batch; later calls are not resolved or executed and are left for
- * the resume path (framework spec §8.6 sequential execution).
+ * stops admission (§8.6). On resume, finish the entire decided prefix before
+ * exposing any renewed gates; undecided siblings still wait.
  */
 const runSequentialToolBatch = async (
   totalCalls: number,
   environment: ToolBatchEnvironment,
-  resolveStep: ToolBatchStepResolver
+  resolveStep: ToolBatchStepResolver,
+  decidedCount: number
 ): Promise<ToolBatchOutcome> => {
   const orderedResults = Array.from(
     { length: totalCalls },
     (): StagedToolResult[] => []
   );
-  const pendingToolCalls: PendingToolCall[] = [];
+  const pending = new Map<string, PendingToolCall>();
   const updates: ExtensionStateUpdate[] = [];
   const runCallAtIndex = async (index: number): Promise<void> => {
-    if (index >= totalCalls || environment.deadline?.sample()) {
+    if (
+      index >= totalCalls ||
+      (pending.size > 0 && index >= decidedCount) ||
+      environment.deadline?.sample()
+    ) {
       return;
     }
     const resolved = await resolveStep(index);
@@ -117,7 +122,7 @@ const runSequentialToolBatch = async (
     }
 
     if ("pendingToolCall" in resolved) {
-      pendingToolCalls.push(resolved.pendingToolCall);
+      pending.set(resolved.pendingToolCall.callId, resolved.pendingToolCall);
       return;
     }
 
@@ -142,9 +147,14 @@ const runSequentialToolBatch = async (
     orderedResults[index].push(...outcome.stagedResults);
     updates.push(...outcome.updates);
 
-    if (outcome.approval !== undefined) {
-      pendingToolCalls.push(...outcome.approval.toolCalls);
-      return;
+    for (const call of outcome.approval?.toolCalls ?? []) {
+      // Overlapping requests must retain each gate's own validated input.
+      if (
+        call.callId === resolved.executable.toolCall.callId ||
+        !pending.has(call.callId)
+      ) {
+        pending.set(call.callId, call);
+      }
     }
 
     await runCallAtIndex(index + 1);
@@ -152,7 +162,7 @@ const runSequentialToolBatch = async (
 
   await runCallAtIndex(0);
 
-  return buildToolBatchOutcome(orderedResults, pendingToolCalls, updates);
+  return buildToolBatchOutcome(orderedResults, [...pending.values()], updates);
 };
 
 /**
@@ -387,10 +397,16 @@ export const runToolBatch = async (
   totalCalls: number,
   environment: ToolBatchEnvironment,
   mode: ToolExecutionMode,
-  resolveStep: ToolBatchStepResolver
+  resolveStep: ToolBatchStepResolver,
+  decidedCount = 0
 ): Promise<ToolBatchOutcome> => {
   if (mode === "sequential") {
-    return await runSequentialToolBatch(totalCalls, environment, resolveStep);
+    return await runSequentialToolBatch(
+      totalCalls,
+      environment,
+      resolveStep,
+      decidedCount
+    );
   }
 
   const resolvedSteps = await resolveToolBatchSteps(totalCalls, resolveStep);

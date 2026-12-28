@@ -8,12 +8,8 @@
 import { expect, test } from "bun:test";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
-import { assertKernelRecord, DEFAULT_SCOPE } from "@tuvren/core";
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
-import type {
-  AgentConfig,
-  ContextEngineeringPlan,
-} from "@tuvren/core/execution";
+import type { AgentConfig } from "@tuvren/core/execution";
 import { IDENTITY_PAYLOAD_CODEC } from "@tuvren/core/lifecycle";
 import type { TuvrenMessage } from "@tuvren/core/messages";
 import type { RuntimeRunner } from "@tuvren/core/runner";
@@ -21,19 +17,16 @@ import type {
   ApprovalDecision,
   TuvrenToolDefinition,
 } from "@tuvren/core/tools";
-import { encodeDeterministicKernelRecord } from "@tuvren/kernel-protocol";
-import type { RuntimeKernel } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
-import {
-  createRunnerRegistry as createBaseRunnerRegistry,
-  createTuvrenRuntime,
-  DEFAULT_AGENT_SCHEMA,
-} from "../src/index.ts";
-import { encryptMessageRecord } from "../src/lib/payload-codec-seam.ts";
+import { createRunnerRegistry, createTuvrenRuntime } from "../src/index.ts";
 import { readRecoveredRuntimeStatus } from "../src/lib/runtime-core-head-state.ts";
-import { createFakeKernelHarness } from "./fake-kernel.ts";
-import { createFakeRunLivenessKernelHarness } from "./fake-run-liveness-kernel.ts";
+import {
+  installBatchRewrite,
+  interruptAfter,
+  lookupResult,
+  prepareExpiredToolBatch,
+} from "./runtime-core-cold-recovery-test-helpers.ts";
 import {
   assistantText,
   assistantToolCalls,
@@ -44,113 +37,27 @@ import {
   toKrakenMessages,
 } from "./runtime-core-test-helpers.ts";
 
-const createRunnerRegistry = (runners: RuntimeRunner[] = []) =>
-  createBaseRunnerRegistry(runners);
+const lookup = (callId: string) => ({ callId, input: {}, name: "lookup" });
 
-const forEachSequentially = async <T>(
-  values: readonly T[],
-  operation: (value: T, index: number) => Promise<void>,
-  index = 0
-): Promise<void> => {
-  if (index < values.length) {
-    const value = values[index];
-    if (value === undefined) {
-      throw new Error(`missing sequential value at index ${index.toString()}`);
-    }
-    await operation(value, index);
-    await forEachSequentially(values, operation, index + 1);
-  }
-};
-
-const stageMessage = async (
-  kernel: RuntimeKernel,
-  runId: string,
-  taskId: string,
-  message: TuvrenMessage
-): Promise<void> => {
-  assertKernelRecord(message, "recovery repair staged message");
-  await kernel.staging.stage(
-    runId,
-    await encryptMessageRecord(
-      { codec: IDENTITY_PAYLOAD_CODEC, scope: DEFAULT_SCOPE },
-      encodeDeterministicKernelRecord(message)
-    ),
-    taskId,
-    "message",
-    "completed"
-  );
-};
 test("recovery dispatches missing calls before any context-engineering run", async () => {
-  const harness = createFakeKernelHarness();
-  const liveness = createFakeRunLivenessKernelHarness(harness);
-  const thread = await liveness.kernel.thread.create(
-    "thread_order_repair_window",
-    DEFAULT_AGENT_SCHEMA.schemaId,
-    "branch_order_repair_window"
+  const { kernel, thread } = await prepareExpiredToolBatch(
+    "order_repair_window",
+    "recover batch",
+    [
+      assistantToolCalls([
+        lookup("first"),
+        lookup("second"),
+        lookup("missing-third"),
+      ]),
+      lookupResult("second", {}),
+      lookupResult("first", {}),
+    ]
   );
-  const turn = await liveness.kernel.turn.create(
-    "turn_order_repair_window",
-    thread.threadId,
-    thread.branchId,
-    null,
-    thread.rootTurnNodeHash
-  );
-  const inputRun = "run_order_repair_window_input";
-  await liveness.kernel.run.create(
-    inputRun,
-    turn.turnId,
-    thread.branchId,
-    DEFAULT_AGENT_SCHEMA.schemaId,
-    thread.rootTurnNodeHash,
-    [{ deterministic: false, id: "incorporate_input", sideEffects: true }]
-  );
-  await liveness.kernel.run.beginStep(inputRun, "incorporate_input");
-  await stageMessage(liveness.kernel, inputRun, "user", {
-    parts: [{ text: "recover batch", type: "text" }],
-    role: "user",
-  });
-  const inputCheckpoint = await liveness.kernel.run.completeStep(
-    inputRun,
-    "incorporate_input"
-  );
-  if (inputCheckpoint.turnNodeHash === undefined) {
-    throw new Error("expected input checkpoint");
-  }
-  await liveness.kernel.run.complete(inputRun, "completed");
-  await liveness.kernel.turn.updateHead(
-    turn.turnId,
-    inputCheckpoint.turnNodeHash
-  );
-
-  const staleRun = "run_order_repair_window_stale";
-  await liveness.kernel.runLiveness.createLeasedRun({
-    branchId: thread.branchId,
-    executionOwnerId: "crashed-owner",
-    leaseExpiresAtMs: 20,
-    runId: staleRun,
-    schemaId: DEFAULT_AGENT_SCHEMA.schemaId,
-    startTurnNodeHash: inputCheckpoint.turnNodeHash,
-    steps: [{ deterministic: false, id: "iterate", sideEffects: true }],
-    turnId: turn.turnId,
-  });
-  await liveness.kernel.run.beginStep(staleRun, "iterate");
-  const assistant = assistantToolCalls([
-    { callId: "first", input: {}, name: "lookup" },
-    { callId: "second", input: {}, name: "lookup" },
-    { callId: "missing-third", input: {}, name: "lookup" },
-  ]);
-  await stageMessage(liveness.kernel, staleRun, "assistant", assistant);
-  await forEachSequentially(["second", "first"], async (callId, index) => {
-    await stageMessage(liveness.kernel, staleRun, `result_${index}`, {
-      parts: [{ callId, name: "lookup", output: {}, type: "tool_result" }],
-      role: "tool",
-    });
-  });
 
   let contextEngineeringRuns = 0;
   const dispatched: string[] = [];
-  const beginStep = liveness.kernel.run.beginStep.bind(liveness.kernel.run);
-  liveness.kernel.run.beginStep = async (...args) => {
+  const beginStep = kernel.run.beginStep.bind(kernel.run);
+  kernel.run.beginStep = async (...args) => {
     if (args[1] === "context_engineering") {
       contextEngineeringRuns += 1;
     }
@@ -165,7 +72,7 @@ test("recovery dispatches missing calls before any context-engineering run", asy
   };
   const runtime = createTuvrenRuntime({
     defaultRunnerId: "fake",
-    kernel: liveness.kernel,
+    kernel,
     now: () => 21,
     payloadCodec: IDENTITY_PAYLOAD_CODEC,
     runLiveness: {
@@ -199,8 +106,6 @@ test("recovery dispatches missing calls before any context-engineering run", asy
   expect(dispatched).toEqual(["missing-third"]);
   expect(contextEngineeringRuns).toBe(0);
 });
-
-const lookup = (callId: string) => ({ callId, input: {}, name: "lookup" });
 
 const createBatchTakeover = async (
   gate?: string,
@@ -377,6 +282,7 @@ const createBatchTakeover = async (
     return events;
   };
   return {
+    assistant,
     checks,
     config,
     dispatches,
@@ -535,48 +441,6 @@ test.each(["before", "after"])(
   }
 );
 
-const interruptAfter = (
-  batch: Awaited<ReturnType<typeof createBatchTakeover>>,
-  point: string
-) => {
-  const { kernel, interrupt } = batch;
-  const { createLeasedRun } = kernel.runLiveness;
-  const { beginStep, completeStep } = kernel.run;
-  const { stage } = kernel.staging;
-  kernel.runLiveness.createLeasedRun = async (input) => {
-    const run = await createLeasedRun(input);
-    if (point !== `create:${input.steps[0]?.id}`) {
-      return run;
-    }
-    kernel.runLiveness.createLeasedRun = createLeasedRun;
-    return await interrupt();
-  };
-  kernel.run.beginStep = async (...args) => {
-    const step = await beginStep(...args);
-    if (point !== `begin:${args[1]}`) {
-      return step;
-    }
-    kernel.run.beginStep = beginStep;
-    return await interrupt();
-  };
-  kernel.staging.stage = async (...args) => {
-    const result = await stage(...args);
-    if (point !== args[2]) {
-      return result;
-    }
-    kernel.staging.stage = stage;
-    return await interrupt();
-  };
-  kernel.run.completeStep = async (...args) => {
-    const step = await completeStep(...args);
-    if (point !== `checkpoint:${args[1]}`) {
-      return step;
-    }
-    kernel.run.completeStep = completeStep;
-    return await interrupt();
-  };
-};
-
 const continuationPaths = [
   ["sequential", "ordinary"],
   ["sequential", "recovered"],
@@ -619,6 +483,12 @@ const replaceAfterApproval = async (
   return await batch.replace(collectEvents(stale.events()));
 };
 
+const review = (id: string) => ({
+  ...lookup(id),
+  decisions: ["approve", "edit", "reject"],
+  message: "Review",
+});
+
 const groupedBatch = async (mode: "sequential" | "parallel", gate?: string) => {
   const batch = await createBatchTakeover(gate, false, mode, ["a", "b", "c"]);
   batch.config.extensions = [
@@ -633,11 +503,7 @@ const groupedBatch = async (mode: "sequential" | "parallel", gate?: string) => {
           verdict: "pause",
           approval: {
             completedResults: [],
-            toolCalls: pending.map((id) => ({
-              ...lookup(id),
-              decisions: ["approve", "edit", "reject"],
-              message: "Review",
-            })),
+            toolCalls: pending.map(review),
           },
         };
       },
@@ -750,8 +616,127 @@ for (const type of ["approve", "edit", "reject"] as const) {
   );
 }
 
+const edit = (callId: string): ApprovalDecision => ({
+  callId,
+  type: "edit",
+  editedInput: { reviewed: callId },
+});
+
+for (const c of ["reject", "edit"] as const) {
+  test.each([
+    ["approve", "resume"],
+    ["reject", "resume"],
+    ["repeat", "resume"],
+    ["approve", "takeover"],
+    ["reject", "takeover"],
+    ["repeat", "takeover"],
+    ...(c === "edit" ? [["both", "resume"] as const] : []),
+  ] as const)(
+    `renewed gate keeps grouped ${c} C: %s A, %s`,
+    async (action, path) => {
+      const batch = await groupedBatch("sequential");
+      const both = action === "both";
+      let repeat = action === "repeat";
+      batch.config.extensions?.push({
+        name: "supervisor",
+        async aroundTool({ callId, approvalDecision }, next) {
+          if (
+            approvalDecision &&
+            (callId === "a" || both) &&
+            (approvalDecision.type === "edit" || repeat)
+          ) {
+            if (approvalDecision.type === "approve") {
+              repeat = false;
+            }
+            const toolCalls = both ? [review("a"), review("c")] : [];
+            return {
+              verdict: "pause",
+              approval: { toolCalls, completedResults: [] },
+            };
+          }
+          return await next();
+        },
+      });
+      const { current, events } = await pausedBatch(batch, "ordinary");
+      const sibling = c === "edit" ? edit("c") : { callId: "c", type: c };
+      const decisions = [edit("a"), sibling];
+      let paused = current.resolveApproval({ decisions });
+      events.push(...(await collectEvents(paused.events())));
+      const stored = both ? [] : [["c", c === "reject"]];
+      expect(resultsOf(await batch.history())).toEqual(stored);
+      expect(batch.checks).toEqual(["a"]);
+      const requested = both ? ["a", "c"] : ["a"];
+      expect(
+        paused.status().approval?.toolCalls.map(({ callId }) => callId)
+      ).toEqual(requested);
+      const replacement =
+        path === "takeover"
+          ? await replaceAfterApproval(batch, paused)
+          : undefined;
+      if (replacement) {
+        events.push(...replacement.events);
+        const { approval } = replacement.current.status();
+        expect(approval?.toolCalls.map(({ callId }) => callId)).toEqual(["a"]);
+        paused = replacement.current.resolveApproval({
+          decisions: [edit("a")],
+        });
+        events.push(...(await collectEvents(paused.events())));
+      }
+      const type = action === "reject" ? "reject" : "approve";
+      const resolve = () =>
+        paused.resolveApproval({
+          decisions: requested.map((callId) => ({ callId, type })),
+        });
+      if (repeat) {
+        paused = resolve();
+        events.push(...(await collectEvents(paused.events())));
+        expect(resultsOf(await batch.history())).toEqual(stored);
+      }
+      const last = resolve();
+      events.push(...(await collectEvents(last.events())));
+      const results = both ? ["a", "c", "b"] : ["c", "a", "b"];
+      const starts = results.filter(
+        (id) =>
+          !(
+            (id === "c" && c === "reject") ||
+            (id === "a" && action === "reject")
+          )
+      );
+      expect(events.at(-1)).toMatchObject(completed);
+      expect(toolEvents(events, "tool.result")).toEqual(results);
+      expect(toolEvents(events, "tool.start")).toEqual(starts);
+      expect(batch.toolInputs).toEqual(
+        starts.map((id) => (id === "b" ? {} : { reviewed: id }))
+      );
+      const history = toKrakenMessages(await batch.history());
+      expect(history[1]).toEqual(batch.assistant);
+      expect(resultsOf(history.slice(2))).toEqual([
+        ["a", action === "reject"],
+        ["b", false],
+        ["c", c === "reject"],
+      ]);
+      expect(last.status().manifest).toMatchObject({
+        toolCalls: { total: 3 },
+        toolResults: { total: 3 },
+      });
+      expect(batch.inputs[1]).toEqual(history.slice(0, -1));
+      const followUp = replacement?.followUp ?? batch.start;
+      expect(await followUp().awaitResult()).toMatchObject({
+        status: "completed",
+      });
+      expect(batch.dispatches).toEqual(starts);
+    }
+  );
+}
+
 for (const mode of ["sequential", "parallel"] as const) {
   test.each([
+    ["compact", 2],
+    ["compact then summary", 2],
+    ["identical", 2],
+    ["duplicate", 2],
+    ["hook marker", 2],
+    ["policy marker", 2],
     ["summary", 2],
     ["append", 2],
     ["keep", 2],
@@ -762,66 +747,80 @@ for (const mode of ["sequential", "parallel"] as const) {
   ] as const)(
     `${mode}: takeover applies %s to a partial batch (maxIterations %i)`,
     async (action, maxIterations) => {
-      const batch = await createBatchTakeover(undefined, false, mode);
+      const gated = action.endsWith("marker");
+      const batch = await createBatchTakeover(
+        gated ? "c" : undefined,
+        false,
+        mode,
+        gated ? ["a", "b", "c"] : ["a", "b"]
+      );
       batch.config.maxParallelToolCalls = 1;
+      if (action === "identical") {
+        await batch.start().awaitResult();
+        batch.inputs.length = 0;
+      }
+      const prior = toKrakenMessages(await batch.history());
+      const partial = resultsOf(prior).length + 1;
       batch.config.maxIterations = maxIterations;
       interruptAfter(batch, "tool_result_0_a");
-      const marker = assistantText(action);
-      const plans: number[] = [];
-      const evaluations: number[][] = [];
-      const plan: ContextEngineeringPlan = {
-        action,
-        execute({ messageHashes, helpers, manifest }) {
-          plans.push(manifest.toolResults.total);
-          if (action === "keep") {
-            return messageHashes;
-          }
-          const hash = helpers.storeMessage(marker);
-          if (action === "append") {
-            return [...messageHashes, hash];
-          }
-          if (action === "summary") {
-            return [hash];
-          }
-          return [hash, messageHashes[action === "drop result" ? 1 : 2]];
-        },
-      };
-      batch.config.extensions = [
-        {
-          name: "rewrite",
-          beforeIteration({ manifest }) {
-            return action === "append" && manifest.toolResults.total === 1
-              ? { cePlan: plan }
-              : undefined;
-          },
-        },
-      ];
-      batch.config.contextPolicy = {
-        evaluate(manifest) {
-          evaluations.push([manifest.messageCount, manifest.toolResults.total]);
-          return action !== "append" && manifest.toolResults.total === 1
-            ? plan
-            : { action: "none" };
-        },
-      };
-      const { events, followUp } = await batch.replace(
+      const rewrite = installBatchRewrite(batch.config, action, partial);
+      const { compact, hook, marker, plans, evaluations } = rewrite;
+      const { current, events, followUp } = await batch.replace(
         collectEvents(batch.start().events())
       );
+      const last = gated
+        ? current.resolveApproval({
+            decisions: [{ callId: "c", type: "approve" }],
+          })
+        : current;
+      if (gated) {
+        events.push(...(await collectEvents(last.events())));
+        expect(
+          current
+            .status()
+            .approval?.completedResults.map(({ callId }) => callId)
+        ).toEqual(["a", "b"]);
+      }
       expect(events.at(-1)).toMatchObject(completed);
-      expect(plans).toEqual([1]);
-      expect(evaluations[1]).toEqual([action === "append" ? 4 : 3, 1]);
-      const history = toKrakenMessages(await batch.history());
-      const start =
-        action === "append" || action === "keep" ? batch.inputs[0][0] : marker;
-      expect(history[0]).toEqual(start);
-      expect(history[1]).toEqual(
-        assistantToolCalls([lookup("a"), lookup("b")])
-      );
-      expect(resultsOf(history)).toEqual([
-        ["a", false],
-        ["b", false],
+      expect(plans).toEqual([partial]);
+      expect(evaluations[1]).toEqual([
+        prior.length +
+          (action === "append" || action === "hook marker" ? 4 : 3),
+        partial,
       ]);
-      if (action === "append") {
+      const history = toKrakenMessages(await batch.history());
+      const ids = gated ? ["a", "b", "c"] : ["a", "b"];
+      const dispatches = prior.length ? [...ids, ...ids] : ids;
+      const total = dispatches.length;
+      expect(batch.dispatches).toEqual(dispatches);
+      expect(batch.toolInputs).toEqual(dispatches.map(() => ({})));
+      expect(toolEvents(events, "tool.start")).toEqual(ids.slice(1));
+      expect(toolEvents(events, "tool.result")).toEqual(ids.slice(1));
+      expect(last.status().manifest).toMatchObject({
+        toolCalls: { total },
+        toolResults: { total },
+      });
+      if (hook) {
+        expect(last.status().manifest?.extensions.rewrite).toEqual({
+          applied: true,
+        });
+      }
+      if (maxIterations === 2) {
+        expect(rewrite.hooks[2]).toBe(total);
+        expect(evaluations[2]?.[1]).toBe(total);
+      }
+      expect(history.slice(0, prior.length)).toEqual(prior);
+      expect(history[prior.length]).toEqual(
+        action.endsWith("summary") ? marker : batch.inputs[0][prior.length]
+      );
+      expect(history[prior.length + 1]).toEqual(batch.assistant);
+      expect(resultsOf(history.slice(prior.length + 2))).toEqual(
+        ids.map((id) => [id, false])
+      );
+      if (action.startsWith("compact")) {
+        expect(history[2]).toEqual(compact);
+      }
+      if (action === "append" || gated) {
         expect(history[3]).toEqual(marker);
       }
       expect(batch.inputs).toHaveLength(maxIterations);
@@ -832,7 +831,7 @@ for (const mode of ["sequential", "parallel"] as const) {
           ? [...history, batch.inputs[0][0]]
           : history.slice(0, -1)
       );
-      expect(batch.dispatches).toEqual(["a", "b"]);
+      expect(batch.dispatches).toEqual(dispatches);
     }
   );
 }

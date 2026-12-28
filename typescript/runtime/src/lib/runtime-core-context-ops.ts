@@ -35,6 +35,7 @@ import type { ExtensionStateUpdate } from "./extension-runtime.js";
 import type { HelperBundle } from "./runtime-core-context.js";
 import { loadTurnContent } from "./runtime-core-finalization.js";
 import type { HeadState, LoopState } from "./runtime-core-loop.js";
+import { latestBatchIndexes } from "./runtime-core-tool-batch-finalization.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 
 /**
@@ -165,7 +166,9 @@ const completeRunStep = async (
 };
 
 const preserveOpenBatch = (
+  previous: HashString[],
   hashes: HashString[],
+  helpers: ContextEngineeringContext["helpers"],
   recovery: LoopState["interruptedIterationPlan"]
 ): HashString[] => {
   if (
@@ -174,24 +177,51 @@ const preserveOpenBatch = (
   ) {
     return hashes;
   }
-  const batch = new Set([
-    recovery.assistantMessageHash,
-    ...recovery.completedToolResultHashes,
-  ]);
-  const retained = new Map<HashString, number>();
-  for (const [index, hash] of hashes.entries()) {
-    if (batch.has(hash)) {
-      retained.set(hash, index);
+  const anchor = recovery.assistantMessageHash;
+  const occurrences = (list: HashString[]) =>
+    list.filter((hash) => hash === anchor).length;
+  const count = occurrences(previous);
+  const last = hashes.lastIndexOf(anchor);
+  const removed = count === 1 && last === -1;
+  if (!removed && occurrences(hashes) !== count) {
+    return previous;
+  }
+  const callIds = new Set(
+    recovery.originalToolCalls.map((call) => call.callId)
+  );
+  const pending = new Map(
+    recovery.completedToolResults.map(({ callId }, index) => [callId, index])
+  );
+  const results = [...recovery.completedToolResults];
+  const resultHashes = [...recovery.completedToolResultHashes];
+  for (const hash of hashes.slice(last + 1)) {
+    const message = helpers.loadMessage(hash);
+    if (message?.role !== "tool") {
+      continue;
+    }
+    for (const part of message.parts) {
+      if (!callIds.has(part.callId)) {
+        continue;
+      }
+      const index = pending.get(part.callId);
+      if (removed || index === undefined) {
+        return previous;
+      }
+      pending.delete(part.callId);
+      results[index] = part;
+      resultHashes[index] = hash;
     }
   }
-  if (retained.size === batch.size) {
-    return hashes;
+  if (removed) {
+    const batch = latestBatchIndexes(previous, [anchor, ...resultHashes]);
+    return [...hashes, ...previous.filter((_, index) => batch.has(index))];
   }
-  // Earlier turns can have identical content; move only the latest occurrence.
-  return [
-    ...hashes.filter((hash, index) => retained.get(hash) !== index),
-    ...batch,
-  ];
+  if (pending.size > 0) {
+    return previous;
+  }
+  recovery.completedToolResults = results;
+  recovery.completedToolResultHashes = resultHashes;
+  return hashes;
 };
 
 /**
@@ -240,13 +270,15 @@ export const applyContextEngineeringPlan = async (
   const context: ContextEngineeringContext = {
     helpers: helperBundle.helpers,
     manifest: createContextManifest(messages, headState.manifest.extensions),
-    messageHashes,
+    messageHashes: [...messageHashes],
     messages,
   };
   const nextMessageHashes = plan.execute(context);
   await helperBundle.flush();
   const resolvedMessageHashes = preserveOpenBatch(
+    messageHashes,
     helperBundle.resolveHashes(nextMessageHashes),
+    helperBundle.helpers,
     loopState.interruptedIterationPlan
   );
   const nextMessages = host.materializeContextMessages(

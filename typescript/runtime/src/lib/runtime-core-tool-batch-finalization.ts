@@ -35,16 +35,39 @@ export interface FinalizedToolBatchProjection {
 export const withCompletedToolResults = (
   resolution: RuntimeResolution,
   completedResults: ToolResultPart[]
-): RuntimeResolution =>
-  resolution.type === "pause"
-    ? { ...resolution, approval: { ...resolution.approval, completedResults } }
-    : resolution;
+): RuntimeResolution => {
+  if (resolution.type !== "pause") {
+    return resolution;
+  }
+  const completed = new Set(completedResults.map(({ callId }) => callId));
+  const toolCalls = resolution.approval.toolCalls.filter(
+    ({ callId }) => !completed.has(callId)
+  );
+  return { ...resolution, approval: { toolCalls, completedResults } };
+};
 
 interface BatchResultMatches {
   resultByCallId: Map<string, ToolResultPart>;
   resultHashByCallId: Map<string, HashString>;
   resultIndexes: Set<number>;
 }
+
+// Earlier turns can have byte-identical assistant messages and results.
+export const latestBatchIndexes = (
+  hashes: HashString[],
+  batchHashes: HashString[]
+): Set<number> => {
+  const batch = new Set(batchHashes);
+  const latest = new Map<HashString, number>();
+  if (batch.size > 0) {
+    for (const [index, hash] of hashes.entries()) {
+      if (batch.has(hash)) {
+        latest.set(hash, index);
+      }
+    }
+  }
+  return new Set(latest.values());
+};
 
 export const collectBatchResults = (
   hashes: HashString[],
@@ -60,22 +83,8 @@ export const collectBatchResults = (
     resultIndexes: new Set(),
   };
 
-  // Only the latest occurrence of a staged hash belongs to this Run. An
-  // earlier Turn can have byte-identical results and assistant messages.
-  const staged = new Set(stagedHashes);
-  const stagedIndexes = new Map<HashString, number>();
-  if (staged.size > 0) {
-    for (const [index, hash] of hashes.entries()) {
-      if (staged.has(hash)) {
-        stagedIndexes.set(hash, index);
-      }
-    }
-  }
-  const indexes = new Set(stagedIndexes.values());
+  const indexes = latestBatchIndexes(hashes, stagedHashes);
   for (let index = assistantIndex + 1; index < hashes.length; index += 1) {
-    if (messagesByHash.get(hashes[index])?.role === "assistant") {
-      break;
-    }
     indexes.add(index);
   }
   for (const index of indexes) {
@@ -159,18 +168,24 @@ export const finalizeToolBatchProjection = (
     return hash === undefined ? [] : [hash];
   });
   const uniqueResultHashes = [...new Set(orderedResultHashes)];
-  const withoutResults: HashString[] = [];
+  // Preserve intervening messages. Only results staged before their assistant need new slots.
+  const projectedHashes: HashString[] = [];
+  let nextResult = 0;
   for (const [index, hash] of hashes.entries()) {
-    if (index === assistantIndex) {
-      withoutResults.push(hash, ...uniqueResultHashes);
-      continue;
-    }
-    if (!batchResults.resultIndexes.has(index)) {
-      withoutResults.push(hash);
+    if (batchResults.resultIndexes.has(index)) {
+      if (index > assistantIndex) {
+        projectedHashes.push(uniqueResultHashes[nextResult]);
+      }
+      nextResult += 1;
+    } else {
+      projectedHashes.push(hash);
+      if (index === assistantIndex) {
+        projectedHashes.push(...uniqueResultHashes.slice(0, nextResult));
+      }
     }
   }
 
-  const messages = withoutResults.flatMap((hash) => {
+  const messages = projectedHashes.flatMap((hash) => {
     const message = messagesByHash.get(hash);
     return message === undefined ? [] : [message];
   });
@@ -182,7 +197,7 @@ export const finalizeToolBatchProjection = (
   return {
     headState: {
       ...headState,
-      messageHashes: withoutResults,
+      messageHashes: projectedHashes,
       messages,
     },
     toolResults,

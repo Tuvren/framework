@@ -455,6 +455,7 @@ export const resumeToolBatch = async (
       return decision === undefined
         ? undefined
         : resolveResumeDecision(pendingToolCall, decision, environment);
-    }
+    },
+    request.toolCalls.length
   );
 };
