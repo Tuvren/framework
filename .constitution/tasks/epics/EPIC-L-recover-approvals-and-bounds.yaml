@@ -1,7 +1,7 @@
 id: L
-name: "Recover pending approvals without losing decisions or replenishing execution limits"
+name: "Recover execution and prove Scope offboarding through the host"
 kind: product
-capabilities: [CAP-004, CAP-005, CAP-006, CAP-008, CAP-013, CAP-016, CAP-017, CAP-018, CAP-019, CAP-026, CAP-027, CAP-054, CAP-068]
+capabilities: [CAP-004, CAP-005, CAP-006, CAP-008, CAP-013, CAP-016, CAP-017, CAP-018, CAP-019, CAP-026, CAP-027, CAP-054, CAP-064, CAP-065, CAP-066, CAP-067, CAP-068]
 depends_on: [K]
 priority: 3
 scope:
@@ -27,7 +27,7 @@ scope:
     - ".constitution/tech-spec/contracts/core.meta.yaml"
     - ".constitution/tech-spec/data-models/event-stream.meta.yaml"
     - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
-estimated_diff_lines: 14500
+estimated_diff_lines: 16500
 estimate_source: planned
 tickets:
   - id: KRT-L001
@@ -144,3 +144,21 @@ tickets:
     replaces:
       - "EPIC-B#follow-up:48b0dc9e2e34"
       - "EPIC-B#follow-up:366bd6d27ce6"
+  - id: KRT-L007
+    title: "Prove Scope offboarding through the public host surface"
+    type: Feature
+    effort: 5
+    depends_on: [KRT-L005]
+    verification:
+      command: "bun run conformance"
+      expected: "Exit 0. Offboarding through the public SDK proves bounded closure, erasure and recovery without reopening a retired Scope."
+    description: "Use the portable lifecycle delivered by KRT-J007 to coordinate closure and Scope-level erasure through the public SDK. The host selects bounded draining or cancellation, holds the keys and owns retention and finer-grained erasure policies."
+    acceptance:
+      mode: contract_test
+      evidence: "Close a Scope with active work through the public SDK. Test both bounded draining and cancellation, including concurrent and stale writes at the cutoff. Confirm that only maintenance can continue. Drop closure and key destruction confirmations and interrupt the operation. Recovery must report uncertainty until confirmed and must never reopen the Scope. Destroy the host’s keys and prove sensitive payloads unreadable while the structure of committed history remains verifiable. After purge and store reopen, attempted reuse fails and another Scope remains unaffected. Retain durable observations for failure and recovery beyond the existing sequential purge test."
+      prerequisite_paths:
+        - ".constitution/reports/2026-08-19-interview-realign.md"
+        - ".constitution/architecture/flows/flow-tenant-offboarding-erasure.md"
+    flows: [flow-tenant-offboarding-erasure, flow-crash-mid-checkpoint-recovery, flow-reference-host-proves-sdk]
+    certainty: assumed
+    status: planned

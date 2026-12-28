@@ -12,6 +12,8 @@ entries:
       - "EPIC-O proves public history, client lifecycle and stable exports. EPIC-P handles ordered provider history and request reconstruction. EPIC-Q owns truthful capture, verification and a checked route for future reconciliation."
       - "EPIC-R records the completed owner review outside implementation waves. It leaves past closeouts intact and supplies explicit proof or retirement for thirteen earlier follow-ups, including both EPIC-D integration checks on the same tree."
     changed:
+      - "Assign the remaining EPIC-DB and EPIC-DQ checks to KRT-Q002, including the cross-packet regression previously assigned to EPIC-DJ. EPIC-DJ still owns legacy retirement. EPIC-DG and EPIC-DI retain the native checks."
+      - "Schedule the August Scope lifecycle ruling and OD-03 before the next SDK wave. KRT-J007 covers durable retirement and KRT-L007 proves offboarding through the public SDK. The estimates include both tickets."
       - "KRT-J006 replaces KRT-C005 only after the correctness witnesses pass. KRT-K005 replaces KRT-DM003. KRT-M003, KRT-M004 and KRT-M005 replace KRT-DM004, KRT-DM005 and KRT-DM006 respectively. Replacement assigns responsibility without certifying delivery."
       - "Apply the owner’s deterministic Thread ID tie order and explicit invalid-limit ruling to KRT-F001 through KRT-F003. Keep Thread pagination distinct from creation order for Turn lineage."
       - "Order the work that shares kernel authority, package inputs, verifier assets and tracked evidence. Retain F before O, G before P, H before Q and all three native port prerequisites before legacy retirement."
