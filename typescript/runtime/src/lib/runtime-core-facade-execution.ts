@@ -25,11 +25,7 @@ import type {
   InputSignal,
   RuntimeResolution,
 } from "@tuvren/core/execution";
-import type {
-  ToolCallPart,
-  ToolResultPart,
-  TuvrenMessage,
-} from "@tuvren/core/messages";
+import type { ToolResultPart, TuvrenMessage } from "@tuvren/core/messages";
 import type { TuvrenModelResponse } from "@tuvren/core/provider";
 import type {
   RunnerExecutionContext,
@@ -68,6 +64,7 @@ import type {
   LoopOutcome,
 } from "./runtime-core-recovery.js";
 import { executeRunner as executeRuntimeRunner } from "./runtime-core-runner-support.js";
+import type { RequestedToolBatchInput } from "./runtime-core-runner.js";
 import {
   createExecutionLoopState as createRuntimeExecutionLoopState,
   createExecutionTurnIfNeeded as createRuntimeExecutionTurnIfNeeded,
@@ -80,10 +77,7 @@ import { failActiveRunIfNeeded as failRuntimeActiveRunIfNeeded } from "./runtime
 import { failTrackedRunWithoutBranchAdvance as failRuntimeTrackedRunWithoutBranchAdvance } from "./runtime-core-turn-progress.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { PauseContext, ResumeContext } from "./runtime-execution-types.js";
-import type {
-  ToolBatchEnvironment,
-  ToolExecutionMode,
-} from "./tool-execution.js";
+import type { ToolBatchEnvironment } from "./tool-execution.js";
 
 /**
  * Resolves the branch head hash the execution starts from, using the branch
@@ -411,19 +405,7 @@ export const stageRuntimeCoreRunnerMessages = async (
  */
 export const applyRuntimeCoreRequestedToolBatchIfNeeded = async (
   hosts: RuntimeCoreFacadeHosts,
-  input: {
-    handle: RuntimeExecutionHandle;
-    headState: HeadState;
-    iterationCount: number;
-    loopState: LoopState;
-    requestedToolCalls: ToolCallPart[];
-    resolution: RuntimeResolution;
-    runId: string;
-    stagedMessageHashes: HashString[];
-    stagedMessages: TuvrenMessage[];
-    toolExecutionMode: ToolExecutionMode;
-    toolResults: ToolResultPart[];
-  }
+  input: RequestedToolBatchInput
 ): Promise<LoopOutcome | RuntimeResolution> =>
   await applyRuntimeRequestedToolBatchIfNeededFacade(hosts.runner, input);
 

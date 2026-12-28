@@ -445,7 +445,9 @@ const stageSingleToolOutcome = async (
       stagedResults: await stageAndEmitResults(
         environment,
         outcome.approval.completedResults.filter(
-          ({ callId }) => environment.closedCalls?.has(callId) !== true
+          ({ callId }) =>
+            environment.recoveredCallIds?.has(callId) !== false &&
+            environment.closedCalls?.has(callId) !== true
         ),
         orderIndex,
         startBarrier,

@@ -367,6 +367,21 @@ export const stageRunnerMessages = async (
   return await stageNextMessage();
 };
 
+export interface RequestedToolBatchInput {
+  handle: RuntimeExecutionHandle;
+  headState: HeadState;
+  iterationCount: number;
+  loopState: LoopState;
+  recoveredCallIds?: ReadonlySet<string>;
+  requestedToolCalls: ToolCallPart[];
+  resolution: RuntimeResolution;
+  runId: string;
+  stagedMessageHashes: HashString[];
+  stagedMessages: TuvrenMessage[];
+  toolExecutionMode: ToolExecutionMode;
+  toolResults: ToolResultPart[];
+}
+
 /**
  * Runs the tool batch inside the host-built environment, converting a thrown
  * error into a hard-fail outcome after failing the tracked run without a
@@ -374,16 +389,7 @@ export const stageRunnerMessages = async (
  */
 const executeRequestedToolBatch = async (
   host: RuntimeCoreRunnerHost,
-  input: {
-    handle: RuntimeExecutionHandle;
-    headState: HeadState;
-    iterationCount: number;
-    loopState: LoopState;
-    requestedToolCalls: ToolCallPart[];
-    runId: string;
-    toolExecutionMode: ToolExecutionMode;
-    toolResults: ToolResultPart[];
-  }
+  input: RequestedToolBatchInput
 ): Promise<ToolBatchOutcome | { outcome: LoopOutcome }> => {
   try {
     const environment = host.createToolBatchEnvironment(
@@ -394,6 +400,7 @@ const executeRequestedToolBatch = async (
       input.runId
     );
     environment.closedCalls = createClosedCalls(input.toolResults);
+    environment.recoveredCallIds = input.recoveredCallIds;
     return await executeToolBatch(
       input.requestedToolCalls,
       environment,
@@ -431,19 +438,7 @@ const executeRequestedToolBatch = async (
  */
 export const applyRequestedToolBatchIfNeeded = async (
   host: RuntimeCoreRunnerHost,
-  input: {
-    handle: RuntimeExecutionHandle;
-    headState: HeadState;
-    iterationCount: number;
-    loopState: LoopState;
-    requestedToolCalls: ToolCallPart[];
-    resolution: RuntimeResolution;
-    runId: string;
-    stagedMessageHashes: HashString[];
-    stagedMessages: TuvrenMessage[];
-    toolExecutionMode: ToolExecutionMode;
-    toolResults: ToolResultPart[];
-  }
+  input: RequestedToolBatchInput
 ): Promise<LoopOutcome | RuntimeResolution> => {
   if (
     input.resolution.type !== "continue_iteration" ||

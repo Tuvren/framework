@@ -93,7 +93,7 @@ export interface ExecutedIterationResult {
    * already producing assistant output messages.
    */
   partial: boolean;
-  recovered?: boolean;
+  recoveredCallIds?: ReadonlySet<string>;
   /** Tool calls extracted from the runner's durable assistant messages. */
   requestedToolCalls: ToolCallPart[];
   /**
@@ -168,6 +168,7 @@ export interface RuntimeCoreIterationHost {
       enteredIterationLoop: boolean;
       interruptedIterationPlan?: InterruptedIterationRecoveryPlan;
     };
+    recoveredCallIds?: ReadonlySet<string>;
     requestedToolCalls: ToolCallPart[];
     resolution: RuntimeResolution;
     runId: string;
@@ -327,7 +328,6 @@ interface PreparedIteration {
   toolCallsToExecute: ToolCallPart[];
   toolExecutionMode: "parallel" | "sequential";
   toolResults: ToolResultPart[];
-  localResultStart: number;
 }
 
 /**
@@ -573,6 +573,11 @@ const completePreparedIteration = async (
     durableBatchManifest = descriptorManifest;
   }
 
+  const recoveredCallIds =
+    prepared.recoveryPlan === undefined
+      ? undefined
+      : new Set(prepared.requestedToolCalls.map(({ callId }) => callId));
+  const localResultStart = prepared.toolResults.length;
   const toolBatchResult = await host.applyRequestedToolBatchIfNeeded({
     handle: input.handle,
     headState: {
@@ -581,6 +586,7 @@ const completePreparedIteration = async (
     },
     iterationCount: input.iterationCount,
     loopState: input.loopState,
+    recoveredCallIds,
     requestedToolCalls: prepared.toolCallsToExecute,
     resolution,
     runId: iterationRunId,
@@ -601,7 +607,6 @@ const completePreparedIteration = async (
 
   resolution = createCancelledResolution(input.handle) ?? resolution;
 
-  const localResults = prepared.toolResults.slice(prepared.localResultStart);
   const finalizedProjection =
     prepared.recoveryPlan === undefined ||
     prepared.recoveryPlan.disposition === "re_infer"
@@ -611,14 +616,16 @@ const completePreparedIteration = async (
           prepared.recoveryPlan.assistantMessageHash,
           prepared.stagedMessageHashes,
           prepared.stagedMessages,
-          localResults,
+          prepared.toolResults,
           true,
           prepared.recoveryPlan.completedToolResultHashes
         );
   const checkpointHeadState = finalizedProjection?.headState ?? input.headState;
   const checkpointAppendedHashes =
     finalizedProjection === undefined ? prepared.stagedMessageHashes : [];
-  const finalizedToolResults = finalizedProjection?.toolResults ?? localResults;
+  const finalizedToolResults =
+    finalizedProjection?.toolResults ??
+    prepared.toolResults.slice(localResultStart);
   if (finalizedProjection !== undefined) {
     resolution = withCompletedToolResults(resolution, finalizedToolResults);
   }
@@ -693,7 +700,7 @@ const completePreparedIteration = async (
     result: {
       iterationRunId,
       partial: prepared.partial,
-      recovered: finalizedProjection !== undefined,
+      recoveredCallIds,
       requestedToolCalls: prepared.requestedToolCalls,
       resolution,
       runnerResponse: prepared.runnerResponse,
@@ -738,7 +745,6 @@ const executeRecoveredIterationPhase = async (
 
   const iterationRunId = await beginTrackedIteration(host, input);
   const resolution: RuntimeResolution = { type: "continue_iteration" };
-  const additional = recoveryPlan.additionalResults ?? [];
   const recoveredRunnerResult: Pick<
     RunnerExecutionResult,
     "assistantEventReconciliation"
@@ -765,8 +771,7 @@ const executeRecoveredIterationPhase = async (
         ? recoveryPlan.missingToolCalls
         : [],
     toolExecutionMode: recoveryPlan.descriptor?.toolExecutionMode ?? "parallel",
-    toolResults: [...additional, ...recoveryPlan.completedToolResults],
-    localResultStart: additional.length,
+    toolResults: [...recoveryPlan.completedToolResults],
   });
 };
 
@@ -992,6 +997,5 @@ export const executeIterationPhase = async (
     toolCallsToExecute: requestedToolCalls,
     toolExecutionMode,
     toolResults,
-    localResultStart: toolResults.length,
   });
 };

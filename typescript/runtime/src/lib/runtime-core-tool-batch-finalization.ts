@@ -55,7 +55,6 @@ export const withCompletedToolResults = (
 };
 
 interface BatchResultMatches {
-  additionalResults: ToolResultPart[];
   resultByCallId: Map<string, ToolResultPart>;
   resultHashByCallId: Map<string, HashString>;
   resultIndexes: Set<number>;
@@ -88,7 +87,6 @@ export const collectBatchResults = (
 ): BatchResultMatches => {
   const callIds = new Set(originalCalls.map((call) => call.callId));
   const matches: BatchResultMatches = {
-    additionalResults: [],
     resultByCallId: new Map(),
     resultHashByCallId: new Map(),
     resultIndexes: new Set(),
@@ -109,11 +107,10 @@ export const collectBatchResults = (
     }
 
     for (const part of message.parts) {
-      if (!callIds.has(part.callId)) {
-        matches.additionalResults.push(part);
-        continue;
-      }
-      if (matches.resultHashByCallId.has(part.callId)) {
+      if (
+        !callIds.has(part.callId) ||
+        matches.resultHashByCallId.has(part.callId)
+      ) {
         continue;
       }
       matches.resultHashByCallId.set(part.callId, hash);

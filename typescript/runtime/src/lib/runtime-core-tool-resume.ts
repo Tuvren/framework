@@ -247,6 +247,7 @@ const createToolBatchEnvironment = (
     branchId: handle.request.branchId,
     capabilityPolicyEngine: policyEngine ?? undefined,
     closedCalls: createClosedCalls(pauseContext.pausedIteration.toolResults),
+    recoveredCallIds: pauseContext.pausedIteration.recoveredCallIds,
     deadline: loopState.deadline,
     extensions: loopState.activeConfig.extensions ?? [],
     iterationCount: pauseContext.pausedIteration.iterationCount,
@@ -493,7 +494,7 @@ export const resumePausedToolExecution = async (
     toolBatch.resultHashes,
     resumedMessages,
     storedResults,
-    pausedIteration.recovered === true
+    pausedIteration.recoveredCallIds !== undefined
   );
   const finalizedHeadState = finalizedProjection.headState;
   const manifest = updateContextManifest(

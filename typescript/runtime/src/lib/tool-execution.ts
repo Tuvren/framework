@@ -74,6 +74,8 @@ export interface ToolBatchEnvironment {
   activeAgent: string;
   /** Closed to middleware by a stored result or a decision in this response. */
   closedCalls?: Map<string, ClosedCall>;
+  /** Recovery can establish result ownership only for the assistant's calls. */
+  recoveredCallIds?: ReadonlySet<string>;
   /** Kernel branch that owns the batch's durable writes. */
   branchId: string;
   /**

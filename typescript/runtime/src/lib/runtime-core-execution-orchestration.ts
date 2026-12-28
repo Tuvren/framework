@@ -27,11 +27,7 @@ import type {
   InputSignal,
   RuntimeResolution,
 } from "@tuvren/core/execution";
-import type {
-  ToolCallPart,
-  ToolResultPart,
-  TuvrenMessage,
-} from "@tuvren/core/messages";
+import type { ToolResultPart, TuvrenMessage } from "@tuvren/core/messages";
 import type { TuvrenModelResponse } from "@tuvren/core/provider";
 import type {
   RunnerExecutionContext,
@@ -76,7 +72,10 @@ import {
   createRunnerExecutionContext as createRuntimeRunnerExecutionContext,
   stageRunnerMessages as stageRuntimeRunnerMessages,
 } from "./runtime-core-runner.js";
-import type { RuntimeCoreRunnerHost } from "./runtime-core-runner.js";
+import type {
+  RequestedToolBatchInput,
+  RuntimeCoreRunnerHost,
+} from "./runtime-core-runner.js";
 import {
   commitPendingExtensionStateUpdates as commitRuntimePendingExtensionStateUpdates,
   incorporateInput as incorporateRuntimeInput,
@@ -92,7 +91,6 @@ import {
 import type { RuntimeCoreTurnProgressHost } from "./runtime-core-turn-progress.js";
 import type { RuntimeExecutionHandle } from "./runtime-execution-handle.js";
 import type { ResumeContext } from "./runtime-execution-types.js";
-import type { ToolExecutionMode } from "./tool-execution.js";
 
 /**
  * Late-bound dependency bag adapted into the execution loop's host seam by
@@ -183,19 +181,9 @@ interface RuntimeIterationPhaseDependencies {
     stagedMessages: TuvrenMessage[],
     manifest: ContextManifest
   ) => Promise<RuntimeResolution>;
-  applyRequestedToolBatchIfNeeded: (input: {
-    handle: RuntimeExecutionHandle;
-    headState: HeadState;
-    iterationCount: number;
-    loopState: LoopState;
-    requestedToolCalls: ToolCallPart[];
-    resolution: RuntimeResolution;
-    runId: string;
-    stagedMessageHashes: HashString[];
-    stagedMessages: TuvrenMessage[];
-    toolExecutionMode: ToolExecutionMode;
-    toolResults: ToolResultPart[];
-  }) => Promise<LoopOutcome | RuntimeResolution>;
+  applyRequestedToolBatchIfNeeded: (
+    input: RequestedToolBatchInput
+  ) => Promise<LoopOutcome | RuntimeResolution>;
   beginIterationStep: (runId: string, stepId: string) => Promise<void>;
   completeIterationArtifacts: (
     handle: RuntimeExecutionHandle,
@@ -558,19 +546,7 @@ export const stageRuntimeRunnerMessagesFacade = async (
  */
 export const applyRuntimeRequestedToolBatchIfNeededFacade = async (
   host: RuntimeCoreRunnerHost,
-  input: {
-    handle: RuntimeExecutionHandle;
-    headState: HeadState;
-    iterationCount: number;
-    loopState: LoopState;
-    requestedToolCalls: ToolCallPart[];
-    resolution: RuntimeResolution;
-    runId: string;
-    stagedMessageHashes: HashString[];
-    stagedMessages: TuvrenMessage[];
-    toolExecutionMode: ToolExecutionMode;
-    toolResults: ToolResultPart[];
-  }
+  input: RequestedToolBatchInput
 ): Promise<LoopOutcome | RuntimeResolution> =>
   await applyRuntimeRequestedToolBatchIfNeeded(host, input);
 
