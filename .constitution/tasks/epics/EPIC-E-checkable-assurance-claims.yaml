@@ -298,3 +298,45 @@ decisions:
       date: "2026-12-28"
       in: "EPIC-E"
     proposed_by: "EPIC-E 9145df31d6f5b9556adecd27a7bcdd98d77285c8"
+  - id: OD-49
+    question: "Inside one verification invocation, a second consumer may take a negative-control report that an earlier consumer of the same invocation executed instead of executing the same controls again. What must be established as equal between the two consumers before that reuse is allowed?"
+    blocks: ["KRT-E008"]
+    options:
+      - name: "The inputs the certificate binds"
+        pros:
+          - "Matches the ticket's wording and ADR-0084 decisions 2 and 3: implementation identity, adapter and mutant manifests, verifier authority, profile and configuration."
+          - "The smallest key; nothing about the host is inspected."
+        cons:
+          - "Two consumers that are started with different environments by construction of the plan would share although a control could behave differently under each."
+      - name: "The inputs the certificate binds, by-construction equality of the consumers, and host tripwires"
+        pros:
+          - "Covers every way two consumers of one invocation can differ by construction: the environment the harness children receive and the working directory."
+          - "Tripwires for ordinary host changes (every search-path entry, the content of known launchers, runtime-injection variables) can only cause an extra execution, never a wrong reuse."
+          - "Adds no assumption the certificate does not already make: a standalone run on a host modified during the invocation would bind the same digests."
+        cons:
+          - "Does not prove the host is unchanged. A file rewritten without a metadata change, a startup file a runtime discovers by itself, shared libraries, the kernel and a running database server are outside what is compared."
+          - "Two inventories of the search path per control group, about 50 to 70 ms each on the measured host."
+      - name: "No reuse without proven host equality or a hermetic sandbox"
+        pros:
+          - "No reliance on the host staying unmodified while one invocation runs."
+        cons:
+          - "Holds the optimization of KRT-E008 under its first stop condition: identical control sets keep executing once per consumer."
+          - "Proving host equality by inspection is open-ended; three review rounds each found another channel, and hashing every search-path target twice per group means reading about 2.5 GiB each time."
+    recommendation: "The inputs the certificate binds, by-construction equality of the consumers, and host tripwires"
+    closure: ruling
+    ruler: "Repository owner, as owner of the certification contract (ADR-0084)"
+    interim:
+      assumption: "A control report is reused inside one verification invocation when the inputs its certificate binds are identical and the two consumers cannot differ by construction: the environment the harness children receive is compared, and only consumers at the repository root share. The inventory of every search-path entry, the content hashes of the launchers known to be started and the refusal to share when a runtime-injection variable is set are tripwires that can only force another execution; they do not establish that the host is unchanged. The host is assumed not to be modified while one invocation runs, which is the assumption a certificate from a standalone run makes as well. Every wrong reuse reproduced in review needed the host to be modified between two consumers of one invocation; two of them, a preload that Bun discovers in bunfig.toml and a search-path file rewritten through a shared mapping without a timestamp change, are not detected and are accepted under this interim. Whether the implementation identity a certificate binds should include the runtime that executes an adapter and its startup configuration is routed to the certification specification."
+      applied_by:
+        - "KRT-E008"
+        - "tools/conformance/meta-conformance/negative-controls.ts"
+        - "tools/conformance/meta-conformance/control-invocation.ts"
+        - "tools/conformance/certification/control-step.ts"
+        - "tools/conformance/certification/control-command.ts"
+        - "tools/scripts/verify.ts"
+        - "tools/scripts/conformance.ts"
+    status: proposed
+    asked:
+      date: "2026-12-28"
+      in: "EPIC-E"
+    proposed_by: "EPIC-E 52aca9a7c74d67a3fc09b126ac18f0d67423e993"
