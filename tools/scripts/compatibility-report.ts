@@ -56,6 +56,7 @@ import {
 import { runCommand, type RunCommandResult } from "./lib/command-runner.js";
 import {
   checkStoredVerdicts,
+  EvidenceViolations,
   type ExpectedCheck,
   hasKnownHarnessIdentities,
 } from "./lib/compatibility-evidence.js";
@@ -73,7 +74,10 @@ import type {
   ConformanceSuiteManifest,
 } from "./lib/conformance-contract.js";
 import { readConformanceSuiteManifest } from "./lib/conformance-suite-manifest.js";
-import { createVerificationLogs } from "./lib/verification-logs.js";
+import {
+  createVerificationLogs,
+  type VerificationLogs,
+} from "./lib/verification-logs.js";
 
 export interface CompatibilityMatrix {
   certificates: CompatibilityCertificate[];
@@ -878,7 +882,7 @@ const readLiveCompatibilitySuites = async (): Promise<CompatibilitySuite[]> => {
 
 const checkLiveSuiteTopology = async (
   matrixSuites: readonly CompatibilitySuite[],
-  failures: string[]
+  failures: EvidenceViolations
 ): Promise<void> => {
   const liveSuites = await readLiveCompatibilitySuites();
   const liveSuiteKeys = new Set(
@@ -902,7 +906,7 @@ const checkLiveSuiteTopology = async (
         )
       )
     ) {
-      failures.push(
+      failures.integrity(
         `compatibility matrix is missing live suite ${liveSuite.suiteId}@${liveSuite.suiteVersion}`
       );
     }
@@ -918,7 +922,7 @@ const checkLiveSuiteTopology = async (
         )
       )
     ) {
-      failures.push(
+      failures.integrity(
         `compatibility matrix suite ${matrixSuite.suiteId}@${matrixSuite.suiteVersion} is not present in live runner topology`
       );
     }
@@ -993,10 +997,10 @@ const compareEvidenceField = (
   fieldName: string,
   actual: unknown,
   expected: string,
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   if (actual !== expected) {
-    failures.push(
+    failures.integrity(
       `${evidencePath} ${fieldName} is ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`
     );
   }
@@ -1019,7 +1023,7 @@ const compareLiveConformanceResult = (
   implementationId: string,
   liveRunner: LiveConformanceRunner,
   result: CompatibilityImplementationResult,
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   compareEvidenceField(
     `compatibility matrix ${implementationId}`,
@@ -1037,7 +1041,7 @@ const compareLiveConformanceResult = (
   );
 
   if (!hasSameStringSet(result.checkIds, liveRunner.applicableCheckIds)) {
-    failures.push(
+    failures.integrity(
       `compatibility matrix ${implementationId} checkIds do not match live conformance plan topology`
     );
   }
@@ -1047,10 +1051,10 @@ const compareCheckIds = (
   evidencePath: string,
   checkResults: unknown,
   expectedCheckIds: readonly string[],
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   if (!Array.isArray(checkResults)) {
-    failures.push(`${evidencePath} checkResults must be an array`);
+    failures.integrity(`${evidencePath} checkResults must be an array`);
     return;
   }
 
@@ -1059,7 +1063,9 @@ const compareCheckIds = (
   );
 
   if (JSON.stringify(actualCheckIds) !== JSON.stringify(expectedCheckIds)) {
-    failures.push(`${evidencePath} checkResults do not match matrix checkIds`);
+    failures.integrity(
+      `${evidencePath} checkResults do not match matrix checkIds`
+    );
   }
 };
 
@@ -1067,10 +1073,10 @@ const compareCheckSummary = (
   evidencePath: string,
   summary: unknown,
   expectedSummary: CompatibilityCheckSummary,
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   if (!isRecord(summary)) {
-    failures.push(`${evidencePath} summary must be an object`);
+    failures.integrity(`${evidencePath} summary must be an object`);
     return;
   }
 
@@ -1083,7 +1089,7 @@ const compareCheckSummary = (
     "unsupportedChecks",
   ] as const) {
     if (summary[fieldName] !== expectedSummary[fieldName]) {
-      failures.push(
+      failures.integrity(
         `${evidencePath} summary.${fieldName} is ${JSON.stringify(summary[fieldName])}, expected ${JSON.stringify(expectedSummary[fieldName])}`
       );
     }
@@ -1094,13 +1100,13 @@ const compareNonApplicableCheckIds = (
   evidencePath: string,
   actualValue: unknown,
   expectedCheckIds: readonly string[],
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   const actualCheckIds =
     actualValue === undefined ? [] : readStringArray(actualValue);
 
   if (!hasSameStringSet(actualCheckIds, expectedCheckIds)) {
-    failures.push(
+    failures.integrity(
       `${evidencePath} nonApplicableCheckIds do not match live suite topology`
     );
   }
@@ -1111,39 +1117,61 @@ const compareStringSet = (
   fieldName: string,
   actualValue: unknown,
   expectedValues: readonly string[],
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   const actualValues = readStringArray(actualValue);
 
   if (!hasSameStringSet(actualValues, expectedValues)) {
-    failures.push(
+    failures.integrity(
       `${evidencePath} ${fieldName} does not match expected values`
     );
   }
 };
 
-const checkImplementationEvidenceFile = async (
+const checkRunFailure = (
+  label: string,
+  { status, reportStatus }: { status?: unknown; reportStatus?: unknown },
+  failures: EvidenceViolations
+): void => {
+  const message = `${label} records ${String(reportStatus ?? status)}`;
+  if (status === "fail") {
+    failures.recordedFailure(message);
+  } else if (reportStatus === "unexpected_fail") {
+    failures.integrity(message);
+  }
+};
+
+const readStoredEvidence = async (
+  directory: string,
   evidencePath: string,
+  failures: EvidenceViolations
+) => {
+  const relative = path.relative(
+    REPORT_DIRECTORY,
+    path.resolve(REPO_ROOT, evidencePath)
+  );
+  const evidence: unknown = JSON.parse(
+    await readFile(path.resolve(directory, relative), "utf-8")
+  );
+  if (!isRecord(evidence)) {
+    failures.integrity(`${evidencePath} must contain a JSON object`);
+    return undefined;
+  }
+  checkRunFailure(evidencePath, evidence, failures);
+  return evidence;
+};
+
+const checkImplementationEvidenceFile = async (
+  directory: string,
   implementation: CompatibilityImplementation,
   result: CompatibilityImplementationResult,
   liveRunner: LiveConformanceRunner,
-  failures: string[]
+  failures: EvidenceViolations
 ): Promise<void> => {
-  const absolutePath = path.resolve(REPO_ROOT, evidencePath);
-  const evidence: unknown = JSON.parse(await readFile(absolutePath, "utf-8"));
-
-  if (!isRecord(evidence)) {
-    failures.push(`${evidencePath} must contain a JSON object`);
+  const { evidencePath } = result;
+  const evidence = await readStoredEvidence(directory, evidencePath, failures);
+  if (!evidence) {
     return;
-  }
-
-  if (
-    evidence.status === "fail" ||
-    evidence.reportStatus === "unexpected_fail"
-  ) {
-    failures.push(
-      `${evidencePath} records ${String(evidence.reportStatus ?? evidence.status)}`
-    );
   }
 
   compareEvidenceField(
@@ -1230,9 +1258,10 @@ const checkImplementationEvidenceFile = async (
 };
 
 const checkImplementationEvidence = async (
+  directory: string,
   implementations: readonly CompatibilityImplementation[],
   matrixEvidencePaths: Set<string>,
-  failures: string[]
+  failures: EvidenceViolations
 ): Promise<void> => {
   const liveEntries = await Promise.all(
     CONFORMANCE_RUNNERS.map(async (runner) => ({
@@ -1252,7 +1281,7 @@ const checkImplementationEvidence = async (
       );
 
       if (liveEntry === undefined) {
-        failures.push(
+        failures.integrity(
           `compatibility matrix implementation ${implementation.implementationId} ${result.suiteId}@${result.suiteVersion} is not present in live runner topology`
         );
         return;
@@ -1266,17 +1295,13 @@ const checkImplementationEvidence = async (
         failures
       );
 
-      if (
-        result.status === "fail" ||
-        result.reportStatus === "unexpected_fail"
-      ) {
-        failures.push(
-          `${implementation.implementationId} ${result.suiteId} records ${result.reportStatus}`
-        );
-      }
-
+      checkRunFailure(
+        `${implementation.implementationId} ${result.suiteId}`,
+        result,
+        failures
+      );
       await checkImplementationEvidenceFile(
-        result.evidencePath,
+        directory,
         implementation,
         result,
         liveEntry.liveRunner,
@@ -1298,7 +1323,7 @@ const checkConformanceRunnerInventory = (
     runner: ConformanceRunner;
     liveRunner: LiveConformanceRunner;
   }[],
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   const matrixRunnerKeys = new Set(
     implementations.flatMap((implementation) =>
@@ -1320,7 +1345,7 @@ const checkConformanceRunnerInventory = (
     );
 
     if (!matrixRunnerKeys.has(runnerKey)) {
-      failures.push(
+      failures.integrity(
         `compatibility matrix is missing live implementation ${runner.implementationId} for ${liveRunner.suite.suiteId}@${liveRunner.suite.suiteVersion}`
       );
     }
@@ -1329,13 +1354,13 @@ const checkConformanceRunnerInventory = (
 
 const checkInteropRunnerInventory = (
   interopResults: readonly CompatibilityInteropResult[],
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   const matrixPairIds = new Set(interopResults.map((result) => result.pairId));
 
   for (const runner of INTEROP_RUNNERS) {
     if (!matrixPairIds.has(runner.pairId)) {
-      failures.push(
+      failures.integrity(
         `compatibility matrix is missing live interop pair ${runner.pairId}`
       );
     }
@@ -1376,7 +1401,7 @@ const readLiveInteropRunners = async (): Promise<
 const compareLiveInteropResult = (
   liveRunner: LiveInteropRunner,
   result: CompatibilityInteropResult,
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
   compareEvidenceField(
     `compatibility matrix ${result.pairId}`,
@@ -1394,33 +1419,22 @@ const compareLiveInteropResult = (
   );
 
   if (!hasSameStringSet(result.checkIds, liveRunner.checkIds)) {
-    failures.push(
+    failures.integrity(
       `compatibility matrix ${result.pairId} checkIds do not match live interop suite topology`
     );
   }
 };
 
 const checkInteropEvidenceFile = async (
-  evidencePath: string,
+  directory: string,
   result: CompatibilityInteropResult,
   liveRunner: LiveInteropRunner,
-  failures: string[]
+  failures: EvidenceViolations
 ): Promise<void> => {
-  const absolutePath = path.resolve(REPO_ROOT, evidencePath);
-  const evidence: unknown = JSON.parse(await readFile(absolutePath, "utf-8"));
-
-  if (!isRecord(evidence)) {
-    failures.push(`${evidencePath} must contain a JSON object`);
+  const { evidencePath } = result;
+  const evidence = await readStoredEvidence(directory, evidencePath, failures);
+  if (!evidence) {
     return;
-  }
-
-  if (
-    evidence.status === "fail" ||
-    evidence.reportStatus === "unexpected_fail"
-  ) {
-    failures.push(
-      `${evidencePath} records ${String(evidence.reportStatus ?? evidence.status)}`
-    );
   }
 
   compareEvidenceField(
@@ -1492,19 +1506,27 @@ const checkInteropEvidenceFile = async (
   );
 };
 
-const checkCompatibilityEvidence = async (): Promise<void> => {
+interface CheckedGeneration {
+  matrix: CompatibilityMatrix;
+  violations: EvidenceViolations;
+}
+
+const checkCompatibilityEvidence = async (
+  directory: string
+): Promise<CheckedGeneration> => {
   const parsedMatrix: unknown = JSON.parse(
-    await readFile(COMPATIBILITY_MATRIX_PATH, "utf-8")
+    await readFile(path.join(directory, MATRIX_FILE), "utf-8")
   );
   const matrix = await assertCompatibilityMatrixSchema(parsedMatrix);
   assertCompatibilityMatrix(matrix);
   await assertCompatibilityCertificates(matrix.certificates);
 
   const matrixEvidencePaths = new Set<string>();
-  const failures: string[] = [];
+  const failures = new EvidenceViolations();
 
   await checkLiveSuiteTopology(matrix.suites, failures);
   await checkImplementationEvidence(
+    directory,
     matrix.implementations,
     matrixEvidencePaths,
     failures
@@ -1519,7 +1541,7 @@ const checkCompatibilityEvidence = async (): Promise<void> => {
     );
 
     if (liveEntry === undefined) {
-      failures.push(
+      failures.integrity(
         `compatibility matrix interop pair ${result.pairId} is not present in live runner topology`
       );
       return;
@@ -1528,21 +1550,16 @@ const checkCompatibilityEvidence = async (): Promise<void> => {
     matrixEvidencePaths.add(result.evidencePath);
     compareLiveInteropResult(liveEntry.liveRunner, result, failures);
 
-    if (result.status === "fail" || result.reportStatus === "unexpected_fail") {
-      failures.push(
-        `${result.pairId} ${result.suiteId} records ${result.reportStatus}`
-      );
-    }
-
+    checkRunFailure(`${result.pairId} ${result.suiteId}`, result, failures);
     await checkInteropEvidenceFile(
-      result.evidencePath,
+      directory,
       result,
       liveEntry.liveRunner,
       failures
     );
   });
 
-  const evidenceEntries = await readdir(EVIDENCE_DIRECTORY);
+  const evidenceEntries = await readdir(path.join(directory, "evidence"));
 
   for (const entry of evidenceEntries) {
     if (!entry.endsWith(".json")) {
@@ -1555,24 +1572,22 @@ const checkCompatibilityEvidence = async (): Promise<void> => {
     );
 
     if (!matrixEvidencePaths.has(evidencePath)) {
-      failures.push(
+      failures.integrity(
         `${evidencePath} is not referenced by the compatibility matrix`
       );
     }
   }
 
-  if (failures.length > 0) {
-    throw new Error(
-      [
-        "compatibility evidence check failed:",
-        ...failures.map((failure) => `- ${failure}`),
-      ].join("\n")
-    );
-  }
-
-  const { assertKernelSupport } = await import("./lib/kernel-support.js");
-  await assertKernelSupport(matrix, CONFORMANCE_RUNNERS);
+  return { matrix, violations: failures };
 };
+
+const evidenceCheckError = (failures: EvidenceViolations): Error =>
+  new Error(
+    [
+      "compatibility evidence check failed:",
+      ...failures.messages.map((failure) => `- ${failure}`),
+    ].join("\n")
+  );
 
 const resetHermeticBuildBoundary = async (): Promise<void> => {
   await Promise.all(
@@ -1721,15 +1736,16 @@ const compatibilityLogDirectory = async (): Promise<string> => {
   return logDirectory;
 };
 
+const runnerOutput = (diagnostic: string, result: RunCommandResult): string =>
+  `${diagnostic}\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`;
+
 const retainRunnerOutput = async (
   diagnostic: string,
   result: RunCommandResult
 ): Promise<void> => {
   const logs = await createVerificationLogs();
   try {
-    const file = await logs.create(
-      `${diagnostic}\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`
-    );
+    const file = await logs.create(runnerOutput(diagnostic, result));
     console.error(`${diagnostic}; log: ${file}`);
   } finally {
     await logs.finish(false);
@@ -1910,7 +1926,8 @@ const captureConformanceEvidence = async (
   command: readonly string[],
   result: RunCommandResult,
   suiteManifest: ConformanceSuiteManifest | undefined,
-  live: LiveConformanceRunner
+  live: LiveConformanceRunner,
+  pendingLogs: VerificationLogs
 ): Promise<ConformanceEvidence> => {
   const { stdout, stderr } = result;
   const parsed =
@@ -1939,6 +1956,8 @@ const captureConformanceEvidence = async (
         `${runner.project}: ${diagnostics.join("; ")}`,
         result
       );
+    } else {
+      await pendingLogs.create(runnerOutput(runner.project, result));
     }
     return evidence;
   }
@@ -2010,6 +2029,7 @@ const sanitizeEvidenceCommand = (command: readonly string[]): string[] =>
 
 const runConformanceTarget = async (
   evidenceWriteDirectory: string,
+  pendingLogs: VerificationLogs,
   runner: ConformanceRunner,
   suiteManifest: ConformanceSuiteManifest | undefined,
   expectedCapabilities: ReadonlySet<string>
@@ -2064,7 +2084,8 @@ const runConformanceTarget = async (
     command,
     commandResult,
     suiteManifest,
-    live
+    live,
+    pendingLogs
   );
   const { status } = evidencePayload;
   const reportStatus = classifyConformanceReportStatus(
@@ -2481,6 +2502,7 @@ const readInteropEvidence = (
 
 const runInteropTarget = async (
   evidenceWriteDirectory: string,
+  pendingLogs: VerificationLogs,
   runner: InteropRunner,
   suiteManifest: ConformanceSuiteManifest
 ): Promise<{
@@ -2526,6 +2548,8 @@ const runInteropTarget = async (
       `${runner.project}: interop checks failed`,
       commandResult
     );
+  } else if (measured) {
+    await pendingLogs.create(runnerOutput(runner.project, commandResult));
   }
   const evidence = {
     boundary: suiteManifest.boundary,
@@ -2562,6 +2586,7 @@ const runInteropTarget = async (
 
 const runAllRunners = async (
   evidenceWriteDirectory: string,
+  pendingLogs: VerificationLogs,
   expectedCapabilitiesByRunner: ReadonlyMap<string, ReadonlySet<string>>
 ): Promise<RunnerResults> => {
   const seenSuiteKeys = new Set<string>();
@@ -2587,6 +2612,7 @@ const runAllRunners = async (
 
     const result = await runConformanceTarget(
       evidenceWriteDirectory,
+      pendingLogs,
       runner,
       suiteManifest,
       expectedCapabilities
@@ -2636,6 +2662,7 @@ const runAllRunners = async (
 
     const result = await runInteropTarget(
       evidenceWriteDirectory,
+      pendingLogs,
       runner,
       suiteManifest
     );
@@ -2914,7 +2941,10 @@ const formatGeneratedOutputs = async (
   }
 };
 
-const prepareGeneration = async (stage: string): Promise<boolean> => {
+const prepareGeneration = async (
+  stage: string,
+  pendingLogs: VerificationLogs
+): Promise<boolean> => {
   const evidence = path.join(stage, "evidence");
   const matrixPath = path.join(stage, MATRIX_FILE);
   await mkdir(evidence);
@@ -2936,6 +2966,7 @@ const prepareGeneration = async (stage: string): Promise<boolean> => {
 
   const { hasFailure, implementations, interop, suites } = await runAllRunners(
     evidence,
+    pendingLogs,
     expectedCapabilitiesByRunner
   );
 
@@ -2952,11 +2983,25 @@ const prepareGeneration = async (stage: string): Promise<boolean> => {
     suites,
   };
 
-  assertCompatibilityMatrix(matrix);
-  await assertCompatibilityMatrixSchema(matrix);
   await writeFile(matrixPath, `${JSON.stringify(matrix, null, 2)}\n`);
   await formatGeneratedOutputs(matrixPath, evidence);
   return hasFailure;
+};
+
+const reportPublishedSupport = async (matrix: CompatibilityMatrix) => {
+  try {
+    const { compareKernelSupport } = await import("./lib/kernel-support.js");
+    const issue = await compareKernelSupport(matrix, CONFORMANCE_RUNNERS);
+    if (issue?.tableMismatch) {
+      console.error(
+        `Compatibility generation published. The README.md kernel support block no longer matches it. Replace the marked block with the table below. --check will fail until then.\n${issue.diagnostic}`
+      );
+    }
+  } catch (error) {
+    console.error(
+      `Compatibility generation published. Could not compare the README.md kernel support block. Run --check for details: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
 };
 
 const refresh = async (): Promise<void> => {
@@ -2964,14 +3009,36 @@ const refresh = async (): Promise<void> => {
   await resetHermeticBuildBoundary();
   const stage = await mkdtemp(`${EVIDENCE_DIRECTORY}.tmp-${process.pid}-`);
   let hasFailure: boolean;
+  let generation: CheckedGeneration;
   try {
-    hasFailure = await prepareGeneration(stage);
+    const pendingLogs = await createVerificationLogs();
+    let retain = false;
+    try {
+      hasFailure = await prepareGeneration(stage, pendingLogs);
+      retain = true;
+      generation = await checkCompatibilityEvidence(stage);
+      const { violations } = generation;
+      if (!violations.entries.every(({ kind }) => kind === "recordedFailure")) {
+        throw evidenceCheckError(violations);
+      }
+      retain = false;
+    } finally {
+      await pendingLogs.finish(!retain);
+      if (retain) {
+        console.error(
+          `Compatibility runner logs retained at ${pendingLogs.directory}`
+        );
+      }
+    }
     await withPublicationLock(() => publishGeneration(stage));
   } finally {
     await rm(stage, { force: true, recursive: true });
   }
   if (hasFailure && !process.argv.includes(ALLOW_FAILING_EVIDENCE_FLAG)) {
     throw new Error("one or more conformance targets failed");
+  }
+  if (generation.violations.entries.length === 0) {
+    await reportPublishedSupport(generation.matrix);
   }
 };
 
@@ -3004,7 +3071,13 @@ const main = async (): Promise<void> => {
     }
     const before = await publishedGeneration();
     await assertConformanceRunnerParity();
-    await checkCompatibilityEvidence();
+    const { matrix, violations } =
+      await checkCompatibilityEvidence(REPORT_DIRECTORY);
+    if (violations.entries.length) {
+      throw evidenceCheckError(violations);
+    }
+    const { assertKernelSupport } = await import("./lib/kernel-support.js");
+    await assertKernelSupport(matrix, CONFORMANCE_RUNNERS);
     if (!isDeepStrictEqual(before, await publishedGeneration())) {
       throw new Error(
         "compatibility generation changed during --check; retry the check"

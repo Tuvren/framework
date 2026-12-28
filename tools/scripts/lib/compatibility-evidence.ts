@@ -343,19 +343,10 @@ const compareUnsupportedFault = (
   return unsupportedMismatch;
 };
 
-const checkVerdict = (
+const checkNonFailingVerdict = (
   result: ConformanceCheckResult,
-  expected: ExpectedCheck | undefined
+  expected: ExpectedCheck
 ): string | undefined => {
-  if (expected === undefined) {
-    return "check was not selected";
-  }
-  if (result.status === "fail") {
-    const failed = result.assertionResults.filter(
-      ({ status }) => status === "fail"
-    );
-    return `failed: ${failed.map(({ assertionId }) => assertionId).join(", ")}`;
-  }
   if (expected === "profile") {
     return `profile selection diagnostic ${profileApplicabilityAssertionId(result.checkId)} must fail`;
   }
@@ -420,19 +411,66 @@ const checkInteropVerdict = (
   );
 };
 
+export class EvidenceViolations {
+  readonly entries: {
+    kind: "integrity" | "recordedFailure";
+    message: string;
+  }[] = [];
+
+  integrity(message: string): void {
+    this.entries.push({ kind: "integrity", message });
+  }
+
+  recordedFailure(message: string): void {
+    this.entries.push({ kind: "recordedFailure", message });
+  }
+
+  get messages(): string[] {
+    return this.entries.map(({ message }) => message);
+  }
+}
+
+const checkVerdict = (
+  label: string,
+  result: ConformanceCheckResult,
+  expected: ExpectedCheck | undefined,
+  failures: EvidenceViolations
+): void => {
+  if (expected === undefined) {
+    failures.integrity(`${label} check was not selected`);
+    return;
+  }
+  if (result.status === "fail") {
+    const failed = result.assertionResults.filter(
+      ({ status }) => status === "fail"
+    );
+    failures.recordedFailure(
+      `${label} failed: ${failed.map(({ assertionId }) => assertionId).join(", ")}`
+    );
+    return;
+  }
+  const issue = checkNonFailingVerdict(result, expected);
+  if (issue !== undefined) {
+    failures.integrity(`${label} ${issue}`);
+  }
+};
+
 export const checkStoredVerdicts = (
   path: string,
   evidence: Record<string, unknown>,
   checks: ReadonlyMap<string, ExpectedCheck>,
   format: "harness" | "interop",
-  failures: string[]
+  failures: EvidenceViolations
 ): void => {
-  if (evidence.exitCode !== undefined && evidence.exitCode !== 0) {
-    failures.push(
-      `${path} records nonzero exitCode ${String(evidence.exitCode)}`
-    );
-  }
   const { status, reportStatus, nonApplicableCheckIds, summary } = evidence;
+  if (evidence.exitCode !== undefined && evidence.exitCode !== 0) {
+    const message = `${path} records nonzero exitCode ${String(evidence.exitCode)}`;
+    if (status === "fail") {
+      failures.recordedFailure(message);
+    } else {
+      failures.integrity(message);
+    }
+  }
   if (
     reportStatus !== undefined &&
     status !== "fail" &&
@@ -441,15 +479,13 @@ export const checkStoredVerdicts = (
         reportStatus !== "capability_subset_pass"
       : reportStatus !== status)
   ) {
-    failures.push(
+    failures.integrity(
       `${path} reportStatus ${String(reportStatus)} contradicts status ${String(status)}`
     );
   }
-  failures.push(
-    ...findCheckedInFailureViolations(evidence.checkResults).map(
-      (issue) => `${path} ${issue}`
-    )
-  );
+  for (const issue of findCheckedInFailureViolations(evidence.checkResults)) {
+    failures.integrity(`${path} ${issue}`);
+  }
   try {
     const results = readConformanceCheckResults(
       evidence.checkResults,
@@ -458,13 +494,15 @@ export const checkStoredVerdicts = (
     const missing = new Set(checks.keys());
     for (const result of results) {
       missing.delete(result.checkId);
-      const issue = checkVerdict(result, checks.get(result.checkId));
-      if (issue !== undefined) {
-        failures.push(`${path} ${result.checkId} ${issue}`);
-      }
+      checkVerdict(
+        `${path} ${result.checkId}`,
+        result,
+        checks.get(result.checkId),
+        failures
+      );
     }
     for (const checkId of missing) {
-      failures.push(`${path} missing selected check ${checkId}`);
+      failures.integrity(`${path} missing selected check ${checkId}`);
     }
     // Interop stores only the base counts; every manifest-selected check is applicable.
     const counts =
@@ -481,6 +519,6 @@ export const checkStoredVerdicts = (
       path
     );
   } catch (error) {
-    failures.push(error instanceof Error ? error.message : String(error));
+    failures.integrity(error instanceof Error ? error.message : String(error));
   }
 };
