@@ -17,6 +17,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
+import { CONTROL_INVOCATION } from "../meta-conformance/control-invocation.js";
+
 const run = promisify(execFile);
 
 /** The existing certificate's repository-wide source authority inventory. */
@@ -37,7 +39,11 @@ export const listRepositoryVerifierAuthorityIds = async (
       "tools/conformance/adapter-protocol/*.schema.json",
       "tools/conformance/certification/certified-projects.json",
     ],
-    { cwd: root, maxBuffer: 16 * 1024 * 1024 }
+    {
+      cwd: root,
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, [CONTROL_INVOCATION]: undefined },
+    }
   );
   return stdout.split("\0").filter(Boolean);
 };

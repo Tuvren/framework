@@ -16,7 +16,15 @@
  */
 
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, type Hash } from "node:crypto";
+import {
+  accessSync,
+  type BigIntStats,
+  lstatSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import {
   access,
   constants,
@@ -995,15 +1003,66 @@ const parseCli = (
 };
 
 const nodeLauncher = Buffer.from("#!/usr/bin/env node\n");
+const runtimeInjection = [
+  "NODE_OPTIONS",
+  "BUN_OPTIONS",
+  "NODE_PATH",
+  "LD_PRELOAD",
+  "LD_AUDIT",
+  "DYLD_INSERT_LIBRARIES",
+];
 
+const fileIdentity = (file: BigIntStats) =>
+  [file.dev, file.ino, file.size, file.mode, file.mtimeNs, file.ctimeNs].map(
+    String
+  );
+
+const inventoryPath = (hash: Hash, directories: readonly string[]) => {
+  for (const directory of directories) {
+    // A missing search directory resolves nothing. Distinguish it from an
+    // empty directory and fail closed on errors other than absence.
+    if (!statSync(directory, { throwIfNoEntry: false })) {
+      hash.update(JSON.stringify([directory, null]));
+      continue;
+    }
+    accessSync(directory, constants.X_OK);
+    hash.update(JSON.stringify([directory, realpathSync.native(directory)]));
+    for (const name of readdirSync(directory).sort()) {
+      const path = `${directory}/${name}`;
+      const real = realpathSync.native(path);
+      if (path.includes("\uFFFD") || real.includes("\uFFFD")) {
+        throw new Error("ambiguous PATH entry");
+      }
+      const entry = lstatSync(path, { bigint: true });
+      const target = entry.isSymbolicLink()
+        ? statSync(path, { bigint: true })
+        : entry;
+      hash.update(
+        JSON.stringify([
+          name,
+          real,
+          fileIdentity(target),
+          entry.isSymbolicLink() ? fileIdentity(entry) : null,
+        ])
+      );
+    }
+  }
+};
+
+// Reuse compares declared inputs, child environment, PATH inventory and
+// launcher bytes, and declines runtime injection. Within one invocation we
+// assume the remaining host state (shared libraries, kernel, live database
+// and files referenced only by other files) stays stable.
 export const digestControlRuntime = async (
   commands: Set<string>
 ): Promise<string | undefined> => {
   const { PATH } = process.env;
+  const directories = PATH?.split(nodePath.delimiter);
   if (
     process.cwd() !== REPO_ROOT ||
-    !PATH ||
-    PATH.split(nodePath.delimiter).some((dir) => !nodePath.isAbsolute(dir))
+    !directories ||
+    runtimeInjection.some((name) => process.env[name]) ||
+    directories.some((dir) => !nodePath.isAbsolute(dir))
   ) {
     return undefined;
   }
@@ -1016,6 +1075,7 @@ export const digestControlRuntime = async (
   const hash = createHash("sha256").update(JSON.stringify(environment));
   const executables = new Set(commands);
   try {
+    inventoryPath(hash, directories);
     for (const command of executables) {
       const file = command.includes("/")
         ? fromRoot(command)
@@ -1059,7 +1119,7 @@ const snapshotControls = async (
     throw new Error("control profile spans multiple authority packets");
   }
   const verifierDigests = await computeVerifierDigests([packet]);
-  const commands = new Set([process.execPath, "bun", "git"]);
+  const commands = new Set([process.execPath, "bun", "git", "ps"]);
   const inspectAdapter = async (adapter: string) => {
     const manifest = await readValidatedAdapterManifest(adapter);
     commands.add(manifest.executable ?? manifest.command[0]);
@@ -1322,6 +1382,9 @@ export const runControlSelection = async (
         )
         .digest("hex");
       const text = await exchangeControlReports(address, key);
+      if (text === null) {
+        continue;
+      }
       if (text === undefined) {
         pending.set(group.profile, key);
         continue;

@@ -23,7 +23,8 @@ if (import.meta.main) {
     stdout: "inherit",
     stderr: "inherit",
   });
-  process.exit(await child.exited);
+  const code = await child.exited;
+  process.exit(child.signalCode ? 1 : code);
 } else {
   process.env[CONTROL_INVOCATION] = readFileSync(0, "utf8");
   await import("./control-command.ts");

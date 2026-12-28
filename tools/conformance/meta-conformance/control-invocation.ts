@@ -7,14 +7,55 @@ export const CONTROL_DRIVER =
   "tools/conformance/meta-conformance/negative-controls.ts";
 const host = "127.0.0.1";
 const invocationAddress = /^(\d+):([\da-f-]+)$/u;
+const exchangeLimits = {
+  maxBytes: 16 * 1024 * 1024,
+  idleMs: 5000,
+  deadlineMs: 15_000,
+};
 
-// One newline-delimited request per direct TCP connection. No URL, HTTP
-// proxy resolution, redirect handling or fetch diagnostics on either side.
-export const startControlInvocation = async () => {
+// One newline-delimited frame in each direction on numeric loopback. Bound
+// the socket lifetime too, including connect and a blocked response write.
+const receive = (
+  socket: Socket,
+  limits: typeof exchangeLimits,
+  complete: (value: unknown) => void
+) => {
+  const abort = () => socket.destroy();
+  const deadline = setTimeout(abort, limits.deadlineMs);
+  socket.setTimeout(limits.idleMs, abort);
+  socket.once("close", () => clearTimeout(deadline));
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let bytes = 0;
+  let text = "";
+  const read = (chunk: Buffer) => {
+    bytes += chunk.length;
+    if (bytes > limits.maxBytes || socket.destroyed) {
+      abort();
+      return;
+    }
+    try {
+      const newline = chunk.indexOf(10);
+      if (newline === -1) {
+        text += decoder.decode(chunk, { stream: true });
+        return;
+      }
+      socket.off("data", read);
+      if (newline !== chunk.length - 1) {
+        abort();
+        return;
+      }
+      complete(JSON.parse(text + decoder.decode(chunk)));
+    } catch {
+      abort();
+    }
+  };
+  socket.on("data", read);
+};
+
+export const startControlInvocation = async (limits = exchangeLimits) => {
   const token = randomUUID();
   const reports = new Map<string, string>();
-  const exchange = (line: string): string | undefined => {
-    const request: unknown = JSON.parse(line);
+  const exchange = (request: unknown): string | undefined => {
     if (
       !Array.isArray(request) ||
       request[0] !== token ||
@@ -26,7 +67,7 @@ export const startControlInvocation = async () => {
     if (request.length === 2) {
       return reports.get(key);
     }
-    if (typeof body !== "string") {
+    if (request.length !== 3 || typeof body !== "string") {
       throw new Error("invalid control publication");
     }
     if (!reports.has(key)) {
@@ -39,18 +80,8 @@ export const startControlInvocation = async () => {
     clients.add(socket);
     socket.once("close", () => clients.delete(socket));
     socket.on("error", () => socket.destroy());
-    let line = "";
-    socket.setEncoding("utf8");
-    socket.on("data", (chunk: string) => {
-      line += chunk;
-      if (!line.endsWith("\n")) {
-        return;
-      }
-      try {
-        socket.end(JSON.stringify(exchange(line) ?? null));
-      } catch {
-        socket.destroy();
-      }
+    receive(socket, limits, (request) => {
+      socket.end(`${JSON.stringify(exchange(request) ?? null)}\n`);
     });
   });
   server.listen(0, host);
@@ -71,34 +102,44 @@ export const startControlInvocation = async () => {
   };
 };
 
+// Only an acknowledged miss (undefined) is eligible for publication. A
+// declined exchange (null) leaves the consumer entirely independent.
 export const exchangeControlReports = async (
   address: string,
   key: string,
-  body?: string
-): Promise<string | undefined> => {
+  body?: string,
+  limits = exchangeLimits
+): Promise<string | undefined | null> => {
   const match = invocationAddress.exec(address);
   if (!match) {
     throw new Error("invalid control invocation");
   }
-  const socket = connect({ host, port: Number(match[1]) });
-  try {
-    const request =
-      body === undefined ? [match[2], key] : [match[2], key, body];
-    socket.write(`${JSON.stringify(request)}\n`);
-    let text = "";
-    socket.setEncoding("utf8");
-    for await (const chunk of socket) {
-      text += chunk;
-    }
-    const response: unknown = JSON.parse(text);
-    if (response === null) {
-      return undefined;
-    }
-    if (typeof response !== "string" || body !== undefined) {
-      throw new Error("invalid control response");
-    }
-    return response;
-  } finally {
-    socket.destroy();
+  const request = body === undefined ? [match[2], key] : [match[2], key, body];
+  const frame = `${JSON.stringify(request)}\n`;
+  if (Buffer.byteLength(frame) > limits.maxBytes) {
+    return null;
   }
+  return await new Promise((resolve, reject) => {
+    const socket = connect({ host, port: Number(match[1]) });
+    let connected = false;
+    socket.once("connect", () => {
+      connected = true;
+      socket.write(frame);
+    });
+    socket.once("error", (error: NodeJS.ErrnoException) => {
+      if (!connected && error.code !== "ETIMEDOUT") {
+        reject(error);
+      }
+      socket.destroy();
+    });
+    socket.once("close", () => resolve(null));
+    receive(socket, limits, (response) => {
+      if (response === null) {
+        resolve(undefined);
+      } else if (typeof response === "string" && body === undefined) {
+        resolve(response);
+      }
+      socket.destroy();
+    });
+  });
 };
