@@ -320,7 +320,7 @@ decisions:
       - name: Carry out the decided calls first
         pros:
           - "Matches master, and a decision never outlives the segment in which the host gave it."
-          - "A rejection or an edit is durable before the next gate, so a takeover cannot run a rejected call or lose an edit."
+          - "A rejection or an edit is durable before the next pause, so a takeover at that pause cannot run a rejected call or lose an edit."
         cons:
           - "With calls A, B and C and one request for A and C, C runs before B, although the batch is sequential."
       - name: Keep the assistant's order throughout
@@ -373,6 +373,9 @@ closeout:
     - "OD-46 needs a ruling by the owner of ADR-0043; CAP-054 is not claimed as settled until a takeover cannot renew the deadline without limit."
     - "The head check before a restoration and the restoration itself are two steps, so a successor that finishes between them can still be rolled back (runtime-core-head-state.ts). Same on master; closing it needs the atomic rewind of OD-24."
     - "When storing the first result after an approval fails, the run closes as failed, but the branch then refuses the next turn. Same on master (OD-24). A failure on a later result of a resumed approval keeps the earlier results and leaves the branch usable."
+    - "A crash while the calls of one grouped decision are being carried out loses the decisions that have no stored result yet, so a replacement runtime admits those calls afresh: a rejected call can run and an edit is lost. Same on master; closing it needs the durable decision record of OD-47."
+    - "When a second gate pauses a call the host has already edited and the runtime is lost before that call runs, the replacement asks for approval again with the original input; the host must repeat its edit. Keeping it needs the durable decision record of OD-47."
+    - "During a takeover, a context rewrite that puts an extra copy of a stored result before its assistant message leaves that extra copy in history. Same on master."
     - "When a replacement runtime recovers a batch without an approval and storing a later result fails, a result it had just stored is lost. Same on master."
     - "A call that another call's middleware puts into its approval request is not charged against the server rate limit. Same on master; AX003 does not cover grouped requests."
     - "Exceeding maxToolCalls with a batch that is already checkpointed as paused leaves its run active, and the next turn fails with kernel_runtime_branch_already_active. Same on master."
@@ -425,7 +428,7 @@ closeout:
         kind: repository
         ref: typescript/runtime/test/runtime-core.tool-batching.test.ts
         date: 2026-12-27
-        note: "A completed prefix, an edited call, a second gate and the remaining calls continue exactly once through repeated pauses and takeover by a replacement runtime."
+        note: "A completed prefix, an edited call, a second gate and the remaining calls continue exactly once through repeated pauses and through takeover at a pause or between calls. A crash inside a grouped decision is excluded and listed as a follow-up."
     - record: architecture/boundaries.yaml#BND-16
       evidence:
         kind: repository

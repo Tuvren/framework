@@ -12,5 +12,5 @@ Turns now stay within their wall-clock limit from their first hook until an outc
 - A fresh `turn.start` no longer has an own `resumedFrom` property. A resumed one carries the pause checkpoint, live and over SSE.
 - The first late `events()` pull on a finished orchestration handle ends instead of waiting, and `allEvents()` keeps delivering a descendant's events until its whole subtree has finished.
 - Finishing a turn no longer reads message bodies that nothing consumes. Unless an `afterTurn` hook needs the content, a body lost or erased after the last iteration therefore fails the next turn that needs it, not the turn that is finishing.
-- When another runtime takes over an open tool batch, a context policy or a `beforeIteration` plan can no longer remove the messages of that batch.
+- When another runtime takes over an open tool batch, a context policy or a `beforeIteration` plan can no longer lose its calls or results. Replacing a result with a shorter one still works; a rewrite that would break up the batch is not applied.
 - A turn that notices it has lost its branch to another runtime stops before hooks, policies or the runner see the other turn's context, and does not restore its own earlier state over it.
