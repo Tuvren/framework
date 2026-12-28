@@ -670,7 +670,7 @@
   ],
   "packetId": "tuvren.shared.core",
   "planId": "tuvren.framework.runtime-api.orchestration",
-  "planVersion": "1.0.0",
+  "planVersion": "0.4.0",
   "scenarios": {
     "runtime-api-scenarios": "../scenarios/runtime-api-scenarios.json"
   }

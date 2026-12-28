@@ -120,6 +120,40 @@ const isAuthorityPacketManifest = (
   Array.isArray(value.authoritativeSources) &&
   Array.isArray(value.forbiddenAuthoritySources);
 
+const AUTHORITY_VERSIONS = [
+  ["packetId", "version"],
+  ["catalogId", "catalogVersion"],
+  ["planId", "planVersion"],
+  ["suiteId", "suiteVersion"],
+  ["recipeId", "recipeVersion"],
+  ["fixtureSetId", "fixtureVersion"],
+] as const;
+const STABILIZATION_VERSION = /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
+
+const checkAuthorityVersions = (
+  documents: ReadonlyMap<string, unknown>
+): GuardrailFailure[] => {
+  const failures: GuardrailFailure[] = [];
+  for (const [label, document] of documents) {
+    if (!isRecord(document)) {
+      continue;
+    }
+    for (const [id, field] of AUTHORITY_VERSIONS) {
+      if (typeof document[id] !== "string" || !Object.hasOwn(document, field)) {
+        continue;
+      }
+      const version = document[field];
+      if (typeof version !== "string" || !STABILIZATION_VERSION.test(version)) {
+        failures.push({
+          check: "authority-version",
+          message: `${label}: ${field} must remain 0.y.z until the owner explicitly approves 1.0 (OD-27)`,
+        });
+      }
+    }
+  }
+  return failures;
+};
+
 const loadAuthorityPackets = (
   documents: ReadonlyMap<string, unknown>,
   failures: GuardrailFailure[]
@@ -544,6 +578,21 @@ const checkForbiddenVocabulary = async (
 const runFixtureSelfTests = async (): Promise<GuardrailFailure[]> => {
   const failures: GuardrailFailure[] = [];
 
+  for (const [id, field] of AUTHORITY_VERSIONS) {
+    const fixture = (version: string) =>
+      new Map([["fixture.json", { [id]: "tuvren.fixture", [field]: version }]]);
+    if (
+      checkAuthorityVersions(fixture("0.12.3")).length !== 0 ||
+      checkAuthorityVersions(fixture("1.0.0")).length !== 1 ||
+      checkAuthorityVersions(fixture("2.1.0")).length !== 1
+    ) {
+      failures.push({
+        check: "guardrail-fixture",
+        message: `stabilization guard failed for ${field}`,
+      });
+    }
+  }
+
   const freshnessFixture: unknown = JSON.parse(
     await readFile(
       resolve(FIXTURE_ROOT, "freshness-drift/authority-packet.json"),
@@ -918,6 +967,7 @@ const main = async (args: readonly string[]): Promise<void> => {
   const specPaths = await findFiles(SPEC_ROOT, IMPLEMENTATION_DIRECTORIES);
   const failures: GuardrailFailure[] = [];
   const documents = await checkSpecPlacement(specPaths, failures);
+  failures.push(...checkAuthorityVersions(documents));
   const manifests = loadAuthorityPackets(documents, failures);
   if (args.length === 0) {
     const { checkFreshnessDrift } = await import("./freshness.js");
