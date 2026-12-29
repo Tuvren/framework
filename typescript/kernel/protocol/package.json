@@ -22,7 +22,7 @@
     }
   },
   "dependencies": {
-    "cbor-x": "1.6.9"
+    "cbor-x": "1.6.12"
   },
   "peerDependencies": {
     "@tuvren/core": "workspace:~"
