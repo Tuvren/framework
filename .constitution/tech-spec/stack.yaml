@@ -505,16 +505,16 @@ bill_of_materials:
       date: 2026-09-03
   - name: bun
     role: runtime
-    version: "1.4.5"
+    version: "1.5.0"
     ecosystem: nix
-    justification: Local runtime and package manager. The devenv shell uses verified upstream Bun 1.4.5 binaries until the rolling input carries the security release.
+    justification: Local runtime and package manager. The development shell overrides pkgs.bun independently of the rolling nixpkgs input.
     radar: adopt
     certainty: settled
     evidence:
       kind: repository
-      ref: devenv.lock
-      date: 2026-09-30
-      note: "devenv.nix verifies the upstream binaries by platform-specific hashes. The binary version, packageManager and Bun type declarations agree."
+      ref: devenv.nix
+      date: 2026-12-30
+      note: "The upstream archive hashes cover all three supported platforms. The version matches packageManager and @types/bun in package.json and bun-types in bun.lock."
   - name: buf
     role: tooling
     version: 958ba64a6f8820ccb96a433a2e28bfd5f5e91fd7
@@ -625,7 +625,7 @@ bill_of_materials:
     certainty: assumed
     assumption: "Migrated from the repository lockfile; no separate design ruling was recorded."
 compatibility_policy:
-  pinning: "Use native lockfiles and pinned development toolchains. Bun 1.4.5 is pinned in devenv.nix and package.json. devenv.lock pins Buf, protobuf, Weaver, Node, Go, Python, Dart, uv and PostgreSQL 17. bun.lock aligns the Protobuf-ES binding generator with the generated bindings runtime. rust-toolchain.toml and MODULE.bazel align the development Rust toolchain. Keep consumer support ranges independent of current tooling and lockfile resolutions."
+  pinning: "Use native lockfiles and pinned development toolchains. Upgrade the Bun 1.5.0 override and archive hashes in devenv.nix together with packageManager and @types/bun in package.json and the matching resolutions in bun.lock. devenv.lock pins Buf, protobuf, Weaver, Node, Go, Python, Dart, uv and PostgreSQL 17. bun.lock aligns the Protobuf-ES binding generator with the generated bindings runtime. rust-toolchain.toml and MODULE.bazel align the development Rust toolchain. Keep consumer support ranges independent of current tooling and lockfile resolutions."
   lockfiles:
     - bun.lock
     - Cargo.lock
