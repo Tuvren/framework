@@ -1795,7 +1795,7 @@
       },
       "CreateTuvrenOptions": {
         "kind": "type",
-        "reachable": "20add4cc35b39953ba231e8252362fc797d8ad794fc51bb00419afd2f21263f2",
+        "reachable": "1f2f83aa795fc6ef9ca82c2659b599fa4428a02b4e0d52c506830b3c6c56881c",
         "signature": "export interface CreateTuvrenOptions { backend: RuntimeBackend; bounds?: ExecutionBounds; extensions?: TuvrenExtension[]; kernel?: RuntimeKernel; payloadCodec?: PayloadCodec; provider?: TuvrenProvider; runner: RuntimeRunnerFactory; runtimeOptions?: Omit<RuntimeCoreOptions, \"defaultRunnerId\" | \"runnerRegistry\" | \"kernel\">; telemetry?: TelemetryRouting; tools?: Array<McpToolSource | TuvrenToolDefinition>; }",
         "stability": "stable"
       },
@@ -1999,8 +1999,8 @@
       },
       "RuntimeBackend": {
         "kind": "type",
-        "reachable": "1d4aa1592a95c4856afdeaac867c3f3376cc1d6e282d28bbe470126bf21fe07a",
-        "signature": "export interface RuntimeBackend { capabilities: () => BackendCapability; health: () => Promise<{ ok: true; } | { ok: false; reason: string; }>; purgeScope?: () => Promise<void>; reclaim?: (options?: ReclamationOptions) => Promise<ReclamationSummary>; transact: <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => Promise<T>; }",
+        "reachable": "d3f2387a7491731dec0f3a2f3f1434a48d0d05f17a03fc10b1c551bbabf2626d",
+        "signature": "export interface RuntimeBackend { capabilities: () => BackendCapability; health: () => Promise<{ ok: true; } | { ok: false; reason: string; }>; getScopeState?: () => Promise<ScopeState>; beginScopeClosure?: () => Promise<ScopeState>; retireScope?: () => Promise<ScopeState>; purgeScope?: () => Promise<void>; reclaim?: (options?: ReclamationOptions) => Promise<ReclamationSummary>; transact: <T>(work: (tx: RuntimeBackendTx) => Promise<T>) => Promise<T>; }",
         "stability": "stable"
       },
       "RuntimeKernel": {
@@ -2383,7 +2383,7 @@
       },
       "createTuvren": {
         "kind": "value",
-        "reachable": "53f56c2732beadd586ffd5dfe2e3497800b804e80e7fe2f708038ba972804f47",
+        "reachable": "721e86df1425c901e7ed1592f143278b0174f3ea668344dc9c938664f202270a",
         "signature": "call (options: CreateTuvrenOptions): Promise<TuvrenInstance>",
         "stability": "stable"
       },
@@ -2505,6 +2505,15 @@
         "@tuvren/core/execution#ExecutionResult: stable-signature-changed"
       ],
       "recordedAt": "2026-10-30T00:13:32.413Z"
+    },
+    {
+      "bump": "minor",
+      "changes": [
+        "@tuvren/sdk#CreateTuvrenOptions: stable-signature-changed",
+        "@tuvren/sdk#RuntimeBackend: stable-signature-changed",
+        "@tuvren/sdk#createTuvren: stable-signature-changed"
+      ],
+      "recordedAt": "2026-12-30T20:34:39.625Z"
     }
   ]
 }
