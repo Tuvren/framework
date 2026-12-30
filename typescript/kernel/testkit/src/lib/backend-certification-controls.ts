@@ -10,6 +10,7 @@ import {
 } from "../../../../../tools/conformance/harness/core/control-link.js";
 import type { ControlRunIdentity } from "../../../../../tools/conformance/harness/core/control-link.js";
 import {
+  checksForControl,
   readNegativeControlManifestFromAuthority,
   selectProfileControls,
 } from "../../../../../tools/conformance/harness/core/control-manifest.js";
@@ -27,10 +28,7 @@ import {
   recordPostBaseline,
   requiresEveryDesignatedFailure,
 } from "../../../../../tools/conformance/harness/core/negative-controls.js";
-import type {
-  ControlEntry,
-  NegativeControlReport,
-} from "../../../../../tools/conformance/harness/core/negative-controls.js";
+import type { NegativeControlReport } from "../../../../../tools/conformance/harness/core/negative-controls.js";
 import { readUndetectedRegister } from "../../../../../tools/conformance/harness/core/profile.js";
 import type { BackendControlObservations } from "./backend-certification-run.js";
 import type { BackendControlRunContext } from "./backend-certification.js";
@@ -69,20 +67,6 @@ const assertionsFor = ({
     )
   );
 };
-
-const checksForControl = (
-  control: ControlEntry,
-  checks: ReturnType<typeof assertionsFor>
-): string[] =>
-  checks
-    .filter(({ assertions }) =>
-      assertions.some(({ assertionId, claimIds }) =>
-        control.kind === "implementation"
-          ? control.designatedAssertions?.includes(assertionId) === true
-          : claimIds.some((id) => control.claimIds.includes(id))
-      )
-    )
-    .map(({ checkId }) => checkId);
 
 export const runBackendCertificationControls = async (
   context: BackendControlRunContext

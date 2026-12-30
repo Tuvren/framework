@@ -1,4 +1,5 @@
 import type { CertificationAuthorityInput } from "./certification-schemas.js";
+import type { claimAssertions } from "./claim-coverage.js";
 import type { ControlEntry } from "./negative-controls.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -11,6 +12,24 @@ const readStrings = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === "string")
     : [];
+
+/** Keep each control's complete detection surface, including step assertions. */
+export const checksForControl = (
+  control: ControlEntry,
+  checks: readonly {
+    checkId: string;
+    assertions: ReturnType<typeof claimAssertions>;
+  }[]
+): string[] =>
+  checks
+    .filter(({ assertions }) =>
+      assertions.some(({ assertionId, claimIds }) =>
+        control.kind === "implementation"
+          ? control.designatedAssertions?.includes(assertionId) === true
+          : claimIds.some((id) => control.claimIds.includes(id))
+      )
+    )
+    .map(({ checkId }) => checkId);
 
 const readControlEntries = (value: unknown): ControlEntry[] =>
   (Array.isArray(value) ? value : []).filter(isRecord).map((control) => ({

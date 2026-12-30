@@ -20,6 +20,7 @@ import {
   profileConditionalAssertions,
 } from "./claim-coverage.ts";
 import type { CoverageControl } from "./claim-coverage.ts";
+import { selectControlChecks } from "./control-runner.ts";
 import { NEGATIVE_CONTROL_PORTS } from "./negative-control-config.ts";
 import {
   checkFleetGate,
@@ -98,6 +99,81 @@ const assertDiagnosticFleetIsolation = async (
     );
   }
 };
+
+test("each mutant runs its applicable detection checks between the same baselines", () => {
+  const check = (checkId: string, claim: string) => ({
+    checkId,
+    assertions: [
+      {
+        assertionId: `${checkId}.step.1.resultField`,
+        claimIds: [claim],
+        conditional: false,
+        detecting: true,
+      },
+    ],
+  });
+  const controls = [
+    {
+      mutantId: "implementation",
+      kind: "implementation",
+      activation: { signal: "entered" },
+      claimIds: ["shared"],
+      profiles: ["test"],
+      designatedAssertions: [
+        "first.step.1.resultField",
+        "last.step.1.resultField",
+        "inapplicable.step.1.resultField",
+      ],
+    },
+    {
+      mutantId: "instrumentation",
+      kind: "instrumentation",
+      activation: { signal: "observed" },
+      claimIds: ["rejection"],
+      profiles: ["test"],
+      expectedRejection: "missing",
+    },
+  ];
+  const obligations = {
+    checks: [
+      check("first", "shared"),
+      check("first.extra", "shared"),
+      check("rejected", "rejection"),
+      check("last", "shared"),
+      check("conditional", "other"),
+      check("inapplicable", "rejection"),
+    ],
+    applicable: new Set([
+      "first",
+      "first.extra",
+      "rejected",
+      "last",
+      "conditional",
+    ]),
+    branchChecks: ["conditional", "inapplicable"],
+  };
+  const { byMutant, baselineChecks } = selectControlChecks(
+    obligations,
+    controls
+  );
+  expect(byMutant.get("implementation")).toEqual(["first", "last"]);
+  expect(byMutant.get("instrumentation")).toEqual(["rejected"]);
+  expect(baselineChecks?.toSorted()).toEqual([
+    "conditional",
+    "first",
+    "last",
+    "rejected",
+  ]);
+  expect(
+    selectControlChecks(undefined, controls).baselineChecks
+  ).toBeUndefined();
+  const empty = selectControlChecks(
+    { ...obligations, applicable: new Set<string>() },
+    controls
+  );
+  expect(empty.byMutant.get("implementation")).toEqual([]);
+  expect(empty.baselineChecks).toEqual([]);
+});
 
 test("requires each profile claim to have a designated detector or a recorded reason", () => {
   const controls = [
