@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -370,7 +371,7 @@ def test_reconcile_reserves_pending_turn_after_reclamation(after_branch, distinc
     assert backend.has_object(staged["objectHash"])
     assert backend.get_run("parent") == pending
     assert kernel.turn.get("parent")["headTurnNodeHash"] == old
-    assert kernel.staging.current("parent") == [staged["stagedResult"]]
+    assert kernel.staging.current("parent") == ([] if after_branch else [staged["stagedResult"]])
     assert kernel.run.reconcile("parent")["pendingMessageCommitted"]
     assert not kernel.run.reconcile("parent")["reconciled"]
     assert kernel.turn.get("parent")["headTurnNodeHash"] == head
@@ -495,3 +496,78 @@ def test_interrupted_turn_publication(scenario):
         assert kernel.turn.get("parent")["headTurnNodeHash"] == head
         assert kernel.branch.get("main")["headTurnNodeHash"] == expected_head
     kernel.turn.create("child", thread, "main", "parent", head)
+
+
+def test_clock_cannot_invalidate_live_checkpoint():
+    armed = False
+    attempted = False
+
+    def clock():
+        nonlocal attempted
+        if armed and not attempted and kernel.backend.get_run("parent")["pendingCheckpoint"]:
+            attempted = True
+            with pytest.raises(KernelRuntimeError) as error:
+                kernel.turn.create("child", INPUT["threadId"], "main", "parent", root)
+            assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
+            with pytest.raises(KernelRuntimeError) as error:
+                kernel.turn.update_head("parent", root)
+            assert error.value.code == "kernel_runtime_run_pending_checkpoint"
+        return 10
+
+    kernel, root = setup_kernel(clock)
+    parent = kernel.turn.create("parent", INPUT["threadId"], "main", None, root)
+    start(kernel, parent)
+    armed = True
+    head = kernel.run.complete_step("parent", "step")["turnNodeHash"]
+    assert attempted
+    assert kernel.turn.get("child") is None
+    assert kernel.turn.get("parent")["headTurnNodeHash"] == head
+    kernel.turn.create("child", INPUT["threadId"], "main", "parent", head)
+
+
+def test_staging_and_head_are_published_together():
+    class ObservedBackend(InMemoryBackend):
+        def publish_checkpoint(self, branch_id, node, tree):
+            assert kernel.branch.get(branch_id)["headTurnNodeHash"] == root
+            assert kernel.staging.current("parent") == [staged]
+            assert super().publish_checkpoint(branch_id, node, tree)
+
+            def observe():
+                assert kernel.branch.get(branch_id)["headTurnNodeHash"] == node["hash"]
+                assert kernel.staging.current("parent") == []
+                assert kernel.run.recover("parent")["uncommittedStagedResults"] == []
+                assert kernel.node.get(node["hash"])["consumedStagedResults"] == [staged]
+
+            reader.submit(observe).result(timeout=5)
+            return True
+
+    backend = ObservedBackend(now=lambda: 10)
+    kernel, root = setup_kernel(backend.now, backend)
+    parent = kernel.turn.create("parent", INPUT["threadId"], "main", None, root)
+    start(kernel, parent)
+    staged = kernel.staging.stage("parent", b"one", "task", "message", "completed")["stagedResult"]
+    with ThreadPoolExecutor(max_workers=1) as reader:
+        kernel.run.complete_step("parent", "step")
+
+
+def test_clock_child_before_admission_prevents_checkpoint():
+    armed = False
+
+    def clock():
+        nonlocal armed
+        if armed:
+            armed = False
+            kernel.turn.create("child", INPUT["threadId"], "main", "parent", root)
+        return 10
+
+    kernel, root = setup_kernel(clock)
+    parent = kernel.turn.create("parent", INPUT["threadId"], "main", None, root)
+    start(kernel, parent)
+    armed = True
+    with pytest.raises(KernelRuntimeError) as error:
+        kernel.run.complete_step("parent", "step")
+    assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
+    assert kernel.turn.get("child")["parentTurnId"] == "parent"
+    assert kernel.turn.get("parent") == parent
+    assert kernel.branch.get("main")["headTurnNodeHash"] == root
+    assert kernel.backend.get_run("parent")["pendingCheckpoint"] is None

@@ -222,7 +222,7 @@ func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
 		return newKernelError(ErrRunNotPreemptable, "run %q is not a stale running run as of %d", runID, nowMs)
 	}
 
-	staged := k.Backend.DrainStagedResults(runID)
+	staged, drained := k.checkpointStaging(runID)
 
 	eventBytes, err := EncodeCanonical(preemptionEventRecord(runID))
 	if err != nil {
@@ -232,7 +232,7 @@ func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
 
 	hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindPreempt, eventBytes)
 	if err != nil {
-		if hash == "" {
+		if drained && hash == "" {
 			// The checkpoint never became durable: nothing consumed
 			// committed anywhere, so restage it rather than silently
 			// losing it, mirroring CompleteStep/CompleteRun's identical
@@ -244,7 +244,7 @@ func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
 			}
 		}
 		// A durable node leaves recovery responsible for interrupted writes.
-		// On a definite CAS loss, checkpointRun already restored staging.
+		// Tracked staging stays intact until the head moves.
 		return err
 	}
 	run = updatedRun

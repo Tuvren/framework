@@ -187,7 +187,7 @@ extension KernelLeaseOps on Kernel {
       );
     }
 
-    final staged = backend.drainStagedResults(runId);
+    final (staged, drained) = _checkpointStaging(runId);
 
     final eventBytes = encodeCanonical(_preemptionEventRecord(runId));
     final eventHash = hashBytesToHex(eventBytes);
@@ -210,7 +210,7 @@ extension KernelLeaseOps on Kernel {
       );
       current = updatedRun;
     } on _CheckpointFault catch (fault) {
-      if (fault.hash.isEmpty) {
+      if (drained && fault.hash.isEmpty) {
         for (final result in staged) {
           backend.stageResult(runId, result);
         }

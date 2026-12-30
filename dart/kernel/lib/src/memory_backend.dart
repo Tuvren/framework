@@ -290,6 +290,16 @@ class InMemoryBackend
     }
     if (tree != null) _putTree(tree, updatedAtMs);
     if (node != null) _putNode(node, updatedAtMs);
+    // A sibling or recovery swap may commit the same pending checkpoint.
+    for (final run in st.runs.values) {
+      if (run.branchId == branchId &&
+          run.pendingCheckpointHash == newHead &&
+          run.pendingTurnUpdatedAtMs != null) {
+        final staged = st.stagedByRun[run.runId];
+        if (staged != null) st.turns.consumeStaging(run.runId, staged);
+        break;
+      }
+    }
     branch.headTurnNodeHash = newHead;
     branch.updatedAtMs = updatedAtMs;
     return true;
@@ -323,15 +333,11 @@ class InMemoryBackend
     final lost =
         folding &&
         run.createdTurnNodes.lastOrNull != existing.pendingCheckpointHash;
-    if (lost) {
-      // Retire a losing marker and restore drained work before later staging.
-      final pending =
-          st.turns.publishing[run.runId] ??
-          st.nodes[existing.pendingCheckpointHash]!;
-      st.stagedByRun[run.runId] = [
-        ...pending.consumedStagedResults,
-        ...?st.stagedByRun[run.runId],
-      ];
+    if (recording && run.pendingTurnUpdatedAtMs != null) {
+      final draft = st.turns.publishing[run.runId]!;
+      st.turns.reserveStaging(run.runId, draft.consumedStagedResults.length);
+    } else if (folding) {
+      st.turns.reserveStaging(run.runId, 0);
     }
     final updatedAtMs =
         folding
@@ -389,6 +395,10 @@ class InMemoryBackend
   void stageResult(String runId, StagedResult result) {
     (_state.stagedByRun[runId] ??= []).add(result);
   }
+
+  @override
+  List<StagedResult> peekStagedResults(String runId) =>
+      List.of(_state.stagedByRun[runId] ?? const []);
 
   @override
   List<StagedResult> drainStagedResults(String runId) {

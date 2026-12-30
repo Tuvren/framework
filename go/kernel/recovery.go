@@ -76,6 +76,13 @@ func (k *Kernel) ReconcileRun(runID string) error {
 	if run.PendingCheckpointHash != "" {
 		pendingHash := run.PendingCheckpointHash
 		pendingNode, ok := k.Backend.GetTurnNode(pendingHash)
+		if !ok && tracked != nil {
+			// Publication stopped after admission and before any node write.
+			run.PendingCheckpointHash = ""
+			run.PendingCheckpointKind = ""
+			journal.updateRunAt(run, run.UpdatedAtMs, 0)
+			return nil
+		}
 		if !ok {
 			return newKernelError("kernel_runtime_turn_node_not_found", "run %q's pending checkpoint turn node %q not found", runID, pendingHash)
 		}
@@ -166,18 +173,18 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			run.PendingCheckpointKind = ""
 			if tracked != nil {
 				// Fold the marker into its Run without changing its activity time.
-				journal.updateRunAt(run, run.UpdatedAtMs, nil)
+				journal.updateRunAt(run, run.UpdatedAtMs, 0)
 			} else {
 				k.Backend.UpdateRun(run)
 			}
 			return nil
 		}
-		// A foreign winner leaves this checkpoint off-lineage. Return its
-		// drained work to the tracked Run before the node becomes reclaimable.
+		// A foreign winner leaves this checkpoint off-lineage. Release
+		// the marker while keeping all staged work in its original order.
 		run.PendingCheckpointHash = ""
 		run.PendingCheckpointKind = ""
 		if tracked != nil {
-			journal.updateRunAt(run, run.UpdatedAtMs, pendingNode.ConsumedStagedResults)
+			journal.updateRunAt(run, run.UpdatedAtMs, 0)
 		} else {
 			k.Backend.UpdateRun(run)
 		}

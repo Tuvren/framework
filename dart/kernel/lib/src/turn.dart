@@ -14,6 +14,7 @@
 
 import 'backend.dart';
 import 'errors.dart';
+import 'validate.dart';
 
 /// Immutable native Turn. The storage journal owns the creation order.
 typedef Turn =
@@ -53,10 +54,17 @@ bool _validParent(Iterable<Turn> earlier, Turn subject) {
   return named || (!matched && subject.parentTurnId == null);
 }
 
+final class _TrackedRun {
+  _TrackedRun(this.turnId);
+
+  final String turnId;
+  int reserved = 0;
+}
+
 /// Scoped storage. All operations are synchronous within the owning isolate.
 final class TurnJournal {
   final List<Turn> _entries = [];
-  final Map<String, String> _trackedRuns = {};
+  final Map<String, _TrackedRun> _trackedRuns = {};
 
   // Only live calls own drafts. Interrupted operations use durable markers.
   final Map<String, TurnNode?> publishing = {};
@@ -70,13 +78,25 @@ final class TurnJournal {
     }
   }
 
-  void track(String runId, String turnId) => _trackedRuns[runId] = turnId;
+  void track(String runId, String turnId) =>
+      _trackedRuns[runId] = _TrackedRun(turnId);
+
+  void reserveStaging(String runId, int count) {
+    _trackedRuns[runId]?.reserved = count;
+  }
+
+  void consumeStaging(String runId, List<StagedResult> staged) {
+    final tracked = _trackedRuns[runId];
+    if (tracked == null || tracked.reserved == 0) return;
+    staged.removeRange(0, tracked.reserved);
+    tracked.reserved = 0;
+  }
 
   void retainRuns(Map<String, Run> runs) =>
       _trackedRuns.removeWhere((id, _) => !runs.containsKey(id));
 
   Turn? trackedTurn(String runId) {
-    final id = _trackedRuns[runId];
+    final id = _trackedRuns[runId]?.turnId;
     if (id == null) return null;
     return get(id) ??
         (throw KernelException(
@@ -126,18 +146,24 @@ final class TurnJournal {
   }) {
     for (final entry in _trackedRuns.entries) {
       if (entry.key == recovering) continue;
-      final run = backend.getRun(entry.key);
-      if (run == null || run.pendingCheckpointHash.isEmpty) continue;
-      final node = backend.getTurnNode(run.pendingCheckpointHash);
+      final draft = publishing[entry.key];
+      final pending = backend.getRun(entry.key)?.pendingCheckpointHash;
+      final node =
+          draft ??
+          (pending == null || pending.isEmpty
+              ? null
+              : backend.getTurnNode(pending));
       if (node == null) continue;
       // A sibling can be archived before reconciliation, restoring the base.
-      if (entry.value == changedId) {
+      if (entry.value.turnId == changedId) {
         throw KernelException(
           errRunPendingCheckpoint,
           'Turn has a pending checkpoint',
         );
       }
-      final index = turns.indexWhere((turn) => turn.turnId == entry.value);
+      final index = turns.indexWhere(
+        (turn) => turn.turnId == entry.value.turnId,
+      );
       _draftMove(turns, index, node.hash, turns[index].updatedAtMs);
     }
   }
@@ -194,9 +220,11 @@ final class TurnJournal {
   }
 }
 
-/// Optional storage extension. The head comparison and both draft writes
-/// share one publication boundary.
+/// Optional storage extension. Publish the drafts, conditional Branch move
+/// and consumption of the matching Run's staged prefix together.
 abstract interface class CheckpointPublisher {
+  List<StagedResult> peekStagedResults(String runId);
+
   bool publishCheckpoint(
     String branchId,
     TurnNode node,

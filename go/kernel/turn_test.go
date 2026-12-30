@@ -330,7 +330,7 @@ func (b *siblingBeforeSwap) PublishCheckpoint(branch string, node kernel.TurnNod
 }
 
 func TestInterruptedTurnPublication(t *testing.T) {
-	for _, scenario := range []string{"publication race", "shared draft", "published same", "published successor", "early", "late", "same hash", "lost CAS to same hash", "rewind", "rewind during CAS", "sibling", "descendant", "already published"} {
+	for _, scenario := range []string{"publication race", "shared draft", "published same", "published successor", "early", "late", "later staging", "same hash", "lost CAS to same hash", "rewind", "rewind during CAS", "sibling", "descendant", "already published"} {
 		t.Run(scenario, func(t *testing.T) {
 			clock := kernel.NewManualClock(10)
 			backend := kernel.NewInMemoryBackend(clock)
@@ -489,7 +489,23 @@ func TestInterruptedTurnPublication(t *testing.T) {
 			node, _ := backend.GetTurnNode(head)
 			clock.SetMs(25)
 			wantHead := head
+			var later []kernel.StagedResult
 			switch scenario {
+			case "later staging", "already published":
+				// Identical later work must survive reconciliation and replay.
+				later = []kernel.StagedResult{staged, second}
+				for _, result := range later {
+					must(k.StageResult("run", result))
+				}
+				state, err := k.RecoveryState("run")
+				must(err)
+				expected := later
+				if scenario == "later staging" {
+					expected = append([]kernel.StagedResult{staged, second}, later...)
+				}
+				if !reflect.DeepEqual(state.UncommittedStagedResults, expected) {
+					t.Fatalf("unexpected staging before recovery: %+v", state)
+				}
 			case "descendant":
 				_, err := k.CommitSiblingCheckpoint("main", root, node)
 				must(err)
@@ -511,7 +527,7 @@ func TestInterruptedTurnPublication(t *testing.T) {
 				state, err := k.RecoveryState("run")
 				must(err)
 				if branch.HeadTurnNodeHash != root || branch.UpdatedAtMs != 25 || !reflect.DeepEqual(run, pending) ||
-					turn.HeadTurnNodeHash != root || turn.UpdatedAtMs != 10 || len(state.UncommittedStagedResults) != 0 {
+					turn.HeadTurnNodeHash != root || turn.UpdatedAtMs != 10 || !reflect.DeepEqual(state.UncommittedStagedResults, []kernel.StagedResult{staged, second}) {
 					t.Fatal("intervening rewind changed pending state")
 				}
 			case "same hash", "lost CAS to same hash":
@@ -613,7 +629,7 @@ func TestInterruptedTurnPublication(t *testing.T) {
 			}
 			if turn.HeadTurnNodeHash != head || turn.UpdatedAtMs != 20 || branch.HeadTurnNodeHash != wantHead ||
 				run.PendingCheckpointHash != "" || run.CurrentStepIndex != 1 || !slices.Equal(run.CreatedTurnNodes, []string{head}) ||
-				!reflect.DeepEqual(state.ConsumedStagedResults, []kernel.StagedResult{staged, second}) || len(state.UncommittedStagedResults) != 0 {
+				!reflect.DeepEqual(state.ConsumedStagedResults, []kernel.StagedResult{staged, second}) || !reflect.DeepEqual(state.UncommittedStagedResults, later) {
 				t.Fatalf("inconsistent checkpoint: %+v %+v", turn, run)
 			}
 			if scenario == "descendant" {
@@ -629,5 +645,115 @@ func TestInterruptedTurnPublication(t *testing.T) {
 			}
 			must(k.CreateTurn("child", "thread", "main", "turn", head))
 		})
+	}
+}
+
+type observedPublisher struct {
+	*kernel.InMemoryBackend
+	before func(kernel.TurnNode, *kernel.TurnTree) error
+	after  func(string)
+}
+
+func (b *observedPublisher) PublishCheckpoint(branch string, node kernel.TurnNode, tree *kernel.TurnTree, now int64) (bool, error) {
+	if err := b.before(node, tree); err != nil {
+		return false, err
+	}
+	ok, err := b.InMemoryBackend.PublishCheckpoint(branch, node, tree, now)
+	if ok {
+		b.after(node.Hash)
+	}
+	return ok, err
+}
+
+func TestCheckpointStagingPublication(t *testing.T) {
+	for _, scenario := range []string{"retry", "shared node", "foreign winner"} {
+		t.Run(scenario, func(t *testing.T) { checkCheckpointStaging(t, scenario) })
+	}
+}
+
+func checkCheckpointStaging(t *testing.T, scenario string) {
+	clock := kernel.NewManualClock(10)
+	backend := &observedPublisher{InMemoryBackend: kernel.NewInMemoryBackend(clock)}
+	k := kernel.NewKernel("scope", clock, backend)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(k.RegisterSchema(canonicalSchema()))
+	thread, err := k.CreateThread("thread", "schema_main", "main")
+	must(err)
+	root := thread.RootTurnNodeHash
+	must(k.CreateTurn("turn", "thread", "main", "", root))
+	must(k.CreateRun("run", "turn", "main", "schema_main", root, []kernel.StepDeclaration{{ID: "step"}}))
+	staged := kernel.StagedResult{TaskID: "task", ObjectType: "message", ObjectHash: k.PutObject("text/plain", []byte{1}), Timestamp: 10, Status: kernel.StagedResultCompleted}
+	must(k.StageResult("run", staged))
+	check := func(head string, want ...kernel.StagedResult) {
+		t.Helper()
+		branch, _ := backend.GetBranch("main")
+		state, err := k.RecoveryState("run")
+		must(err)
+		if branch.HeadTurnNodeHash != head || !reflect.DeepEqual(state.UncommittedStagedResults, want) {
+			t.Errorf("unexpected publication state: %+v %+v", branch, state)
+		}
+	}
+	before, _ := backend.GetRun("run")
+	clock.SetMs(20)
+	backend.before = func(kernel.TurnNode, *kernel.TurnTree) error {
+		check(root, staged)
+		return os.ErrPermission
+	}
+	if _, err := k.CompleteStep("run", "step", "", ""); err != os.ErrPermission {
+		t.Fatalf("publisher error: %v", err)
+	}
+	check(root, staged)
+	if run, _ := backend.GetRun("run"); !reflect.DeepEqual(before, run) {
+		t.Errorf("publisher failure changed run: %+v", run)
+	}
+	must(k.ReconcileRun("run"))
+	later := staged
+	later.TaskID = "later"
+	if scenario != "retry" {
+		sibling := kernel.NewKernel("scope", clock, backend.InMemoryBackend)
+		must(sibling.CreateBranch("other", "thread", root))
+		var shared, winner string
+		backend.before = func(node kernel.TurnNode, tree *kernel.TurnTree) error {
+			backend.PutTurnTree(*tree)
+			shared, err = sibling.CommitSiblingCheckpoint("other", root, node)
+			must(err)
+			check(root, staged)
+			must(k.StageResult("run", later))
+			if scenario == "foreign winner" {
+				base, _ := backend.GetTurnNode(root)
+				winner, err = sibling.CommitSiblingCheckpoint("main", root, base)
+				must(err)
+			}
+			return os.ErrPermission
+		}
+		if _, err := k.CompleteStep("run", "step", "", ""); err != os.ErrPermission {
+			t.Fatalf("publisher error: %v", err)
+		}
+		must(k.ReconcileRun("run"))
+		must(k.ReconcileRun("run"))
+		if scenario == "foreign winner" {
+			check(winner, staged, later)
+		} else {
+			check(shared, later)
+		}
+		return
+	}
+	backend.before = func(kernel.TurnNode, *kernel.TurnTree) error {
+		check(root, staged)
+		return k.StageResult("run", later)
+	}
+	backend.after = func(head string) { check(head, later) }
+	head, err := k.CompleteStep("run", "step", "", "")
+	must(err)
+	must(k.ReconcileRun("run"))
+	check(head, later)
+	node, _ := backend.GetTurnNode(head)
+	if !reflect.DeepEqual(node.ConsumedStagedResults, []kernel.StagedResult{staged}) {
+		t.Fatalf("unexpected consumed staging: %+v", node)
 	}
 }

@@ -14,7 +14,17 @@
 
 package kernel
 
-import "sync"
+import (
+	"slices"
+	"sync"
+)
+
+// A tracked marker reserves only the prefix read for that checkpoint.
+// Later appends survive publication, even when byte-identical to the prefix.
+type stagingPool struct {
+	results  []StagedResult
+	reserved int
+}
 
 // scopeState is everything InMemoryBackend used to hold directly: one
 // Scope's independent, mutex-guarded partition of durable storage. Moving
@@ -50,7 +60,7 @@ type scopeState struct {
 	// the owning run's own PendingCheckpointHash instead.
 	childrenByPrevious map[string][]string
 
-	stagedByRun map[string][]StagedResult
+	stagedByRun map[string]stagingPool
 }
 
 func newScopeState() *scopeState {
@@ -64,9 +74,10 @@ func newScopeState() *scopeState {
 		runs:               make(map[string]Run),
 		rootOwners:         make(map[string]string),
 		childrenByPrevious: make(map[string][]string),
-		stagedByRun:        make(map[string][]StagedResult),
+		stagedByRun:        make(map[string]stagingPool),
 	}
 	st.turns.updateRunAt = st.updateRunAt
+	st.turns.peekStaged = st.peekStaged
 	return st
 }
 
@@ -413,6 +424,22 @@ func (b *InMemoryBackend) swapHead(branchID, expectedHead, newHead string, updat
 	if node != nil {
 		st.putNode(*node, updatedAtMs)
 	}
+	// The same hash may win through a sibling or a recovery CAS. Match
+	// the pending Run on this Branch and consume its reservation once.
+	for id, run := range st.runs {
+		if run.BranchID == branchID && run.PendingCheckpointHash == newHead {
+			pool := st.stagedByRun[id]
+			if pool.reserved > 0 {
+				pool.results = slices.Delete(pool.results, 0, pool.reserved)
+				if len(pool.results) == 0 {
+					pool.results = nil
+				}
+				pool.reserved = 0
+				st.stagedByRun[id] = pool
+			}
+			break
+		}
+	}
 	branch.HeadTurnNodeHash = newHead
 	branch.UpdatedAtMs = updatedAtMs
 	st.branches[branchID] = branch
@@ -460,21 +487,21 @@ func (b *InMemoryBackend) GetRun(runID string) (Run, bool) {
 }
 
 func (b *InMemoryBackend) UpdateRun(run Run) bool {
-	return b.state().updateRunAt(run, b.clock.NowMs(), nil)
+	return b.state().updateRunAt(run, b.clock.NowMs(), 0)
 }
 
 // A tracked checkpoint can finish an admitted write without resampling the clock.
-func (st *scopeState) updateRunAt(run Run, now int64, restore []StagedResult) bool {
+func (st *scopeState) updateRunAt(run Run, now int64, reserve int) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	existing, exists := st.runs[run.RunID]
 	if !exists {
 		return false
 	}
-	// Restore a losing checkpoint before later work in the same critical
-	// section that retires its marker.
-	if len(restore) != 0 {
-		st.stagedByRun[run.RunID] = append(restore, st.stagedByRun[run.RunID]...)
+	if existing.PendingCheckpointHash != run.PendingCheckpointHash {
+		pool := st.stagedByRun[run.RunID]
+		pool.reserved = reserve
+		st.stagedByRun[run.RunID] = pool
 	}
 	run.CreatedAtMs = existing.CreatedAtMs
 	run.UpdatedAtMs = now
@@ -510,7 +537,15 @@ func (b *InMemoryBackend) StageResult(runID string, result StagedResult) {
 	st := b.state()
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.stagedByRun[runID] = append(st.stagedByRun[runID], result)
+	pool := st.stagedByRun[runID]
+	pool.results = append(pool.results, result)
+	st.stagedByRun[runID] = pool
+}
+
+func (st *scopeState) peekStaged(runID string) []StagedResult {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return slices.Clone(st.stagedByRun[runID].results)
 }
 
 func (b *InMemoryBackend) DrainStagedResults(runID string) []StagedResult {
@@ -519,7 +554,7 @@ func (b *InMemoryBackend) DrainStagedResults(runID string) []StagedResult {
 	defer st.mu.Unlock()
 	drained := st.stagedByRun[runID]
 	delete(st.stagedByRun, runID)
-	return drained
+	return drained.results
 }
 
 var _ Backend = (*InMemoryBackend)(nil)

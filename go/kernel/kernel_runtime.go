@@ -912,19 +912,21 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	pendingMarker.PendingCheckpointKind = kind
 	if tracked {
 		journal.trackedRuns[run.RunID].checkpointAtMs = now
-		journal.updateRunAt(pendingMarker, now, nil)
+		journal.updateRunAt(pendingMarker, now, len(consumed))
 	} else {
 		k.Backend.UpdateRun(pendingMarker)
 	}
 
 	// As in recovery, a sibling can publish this node and then advance again.
-	// Restore staging only if the winning lineage excludes this checkpoint.
+	// A definite loss releases the reservation without touching staging.
 	if tracked {
 		swapped, err := publishCheckpoint(k.Backend, run.BranchID, newNode, tree, now)
 		if err != nil {
-			if rejection, ok := err.(*KernelError); ok && (rejection.Code == "branch_updated_at_regressed" || rejection.Code == ErrCapabilityUnsupported) {
+			_, durable := k.Backend.GetTurnNode(hash)
+			rejection, typed := err.(*KernelError)
+			if !durable || (typed && (rejection.Code == "branch_updated_at_regressed" || rejection.Code == ErrCapabilityUnsupported)) {
 				journal.trackedRuns[run.RunID].checkpointAtMs = 0
-				journal.updateRunAt(run, run.UpdatedAtMs, consumed)
+				journal.updateRunAt(run, run.UpdatedAtMs, 0)
 			}
 			return hash, run, err
 		}
@@ -932,7 +934,7 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 			branch, ok := k.Backend.GetBranch(run.BranchID)
 			if !ok || (branch.HeadTurnNodeHash != hash && !k.isStrictAncestor(branch.HeadTurnNodeHash, hash)) {
 				journal.trackedRuns[run.RunID].checkpointAtMs = 0
-				journal.updateRunAt(run, run.UpdatedAtMs, consumed)
+				journal.updateRunAt(run, run.UpdatedAtMs, 0)
 				return hash, run, newKernelError(ErrCheckpointLateralConflict, "branch %q moved before checkpoint publication", run.BranchID)
 			}
 		}
@@ -1013,10 +1015,10 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 		}
 	}
 
-	consumed := k.Backend.DrainStagedResults(runID)
+	consumed, drained := k.checkpointStaging(runID)
 	hash, run, err := k.checkpointRun(run, eventHash, treeHash, consumed, PendingCheckpointKindStep, nil)
 	if err != nil {
-		if hash == "" {
+		if drained && hash == "" {
 			// The checkpoint never became durable (a "before-commit" fault
 			// or an equivalent failure before the turn node was written):
 			// nothing consumed committed anywhere, so restage it rather than
@@ -1027,7 +1029,7 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 			}
 		}
 		// A durable node leaves recovery responsible for interrupted writes.
-		// On a definite CAS loss, checkpointRun already restored staging.
+		// Tracked staging stays intact until the head moves.
 		return "", err
 	}
 
@@ -1098,11 +1100,11 @@ func (k *Kernel) CompleteRun(runID, eventHash string) error {
 		return newKernelError(ErrRunPendingCheckpoint, "run %q has an unreconciled pending checkpoint %q (kind %q); call ReconcileRun before attempting a new checkpoint", run.RunID, run.PendingCheckpointHash, run.PendingCheckpointKind)
 	}
 
-	staged := k.Backend.DrainStagedResults(runID)
+	staged, drained := k.checkpointStaging(runID)
 	if len(staged) > 0 || eventHash != "" {
 		hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindComplete, nil)
 		if err != nil {
-			if hash == "" {
+			if drained && hash == "" {
 				// The checkpoint never became durable (a "before-commit"
 				// fault or equivalent failure before the turn node was
 				// written): nothing consumed committed anywhere, so
@@ -1113,7 +1115,7 @@ func (k *Kernel) CompleteRun(runID, eventHash string) error {
 				}
 			}
 			// A durable node leaves recovery responsible for interrupted writes.
-			// On a definite CAS loss, checkpointRun already restored staging.
+			// Tracked staging stays intact until the head moves.
 			return err
 		}
 		run = updatedRun
@@ -1168,9 +1170,26 @@ func (k *Kernel) RecoveryState(runID string) (RecoveryState, error) {
 	return state, nil
 }
 
+// A tracked Run reads a snapshot and reserves its length at marker admission.
+// Legacy writers still drain and restage on a pre-commit failure.
+func (k *Kernel) checkpointStaging(runID string) ([]StagedResult, bool) {
+	if journal := journalFor(k.Backend); journal != nil {
+		journal.Lock()
+		tracked := journal.trackedRuns[runID] != nil
+		journal.Unlock()
+		if tracked {
+			return journal.peekStaged(runID), false
+		}
+	}
+	return k.Backend.DrainStagedResults(runID), true
+}
+
 // peekStagedResults reads a run's uncommitted staging pool without
 // draining it (RecoveryState is a read-only query).
 func peekStagedResults(backend Backend, runID string) []StagedResult {
+	if journal := journalFor(backend); journal != nil {
+		return journal.peekStaged(runID)
+	}
 	drained := backend.DrainStagedResults(runID)
 	for _, result := range drained {
 		backend.StageResult(runID, result)

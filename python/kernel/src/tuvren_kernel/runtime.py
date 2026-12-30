@@ -610,6 +610,7 @@ class TurnOps:
             raise KernelRuntimeError("invalid_turn_id", "turn ID must not be empty")
         if parent_turn_id == "":
             raise KernelRuntimeError("invalid_parent_turn_id", "parent ID must not be empty")
+        now = self._kernel.backend.now()
         if self._kernel.backend.get_turn(turn_id) is not None:
             raise KernelRuntimeError("kernel_runtime_turn_exists", f"turnId exists: {turn_id}")
 
@@ -644,7 +645,6 @@ class TurnOps:
             )
             raise KernelRuntimeError(code, f"invalid predecessor for turn {turn_id}")
         self._check_pending_moves([*turns, record], turn_id)
-        now = self._kernel.backend.now()
         self._kernel.backend.put_turn(turn_id, {**record, "createdAtMs": now, "updatedAtMs": now})
         return record
 
@@ -672,6 +672,8 @@ class TurnOps:
         recovering: str | None = None,
         admitted_at: int | None = None,
     ) -> dict[str, Any]:
+        # The injected clock may reenter the kernel. Validate the resulting snapshot.
+        now = self._kernel.backend.now() if admitted_at is None else admitted_at
         turns = self._kernel.backend.list_turns()
         index = next((i for i, t in enumerate(turns) if t["turnId"] == turn_id), None)
         if index is None:
@@ -681,7 +683,6 @@ class TurnOps:
             lineage, turn["startTurnNodeHash"]
         ):
             raise KernelRuntimeError("turn_head_not_descendant", f"head outside turn {turn_id}")
-        now = self._kernel.backend.now() if admitted_at is None else admitted_at
         if now < turn["updatedAtMs"]:
             raise KernelRuntimeError("turn_updated_at_regressed", "turn update time regressed")
         old = turn["headTurnNodeHash"]
@@ -693,16 +694,13 @@ class TurnOps:
     def _check_pending_moves(
         self, turns: list[dict[str, Any]], changed_id: str, recovering: str | None = None
     ) -> None:
-        """Every durable checkpoint must still be able to roll forward independently."""
+        """Reserve the move from marker admission through publication and recovery."""
         backend = self._kernel.backend
         for run in backend.list_all_runs():
             pending = run.get("pendingCheckpoint")
             if pending is None or run["runId"] == recovering:
                 continue
             head = pending["nodeHash"]
-            node = backend.get_node(head)
-            if node is None:
-                continue
             # A sibling can be archived before reconciliation, restoring the base.
             if run["turnId"] == changed_id:
                 _reject_pending_checkpoint(run)
@@ -738,7 +736,7 @@ class StagingOps:
     def __init__(self, kernel: RuntimeKernel) -> None:
         self._kernel = kernel
 
-    @_serialize_turns
+    @_serialize_run_write
     def stage(
         self,
         run_id: str,
@@ -983,23 +981,9 @@ class RunOps:
         records the preemption (matching the TypeScript reference and the
         Go port).
 
-        Unlike `RunOps.complete`, this routes the checkpoint through the
-        exact same durable `pendingCheckpoint` discipline `complete_step`
-        uses (`begin_checkpoint` computes and durably records the
-        checkpoint's identity *before* `commit_checkpoint`'s three
-        sequential writes run), not the bare `RuntimeKernel.checkpoint`
-        convenience wrapper: a preemption's checkpoint sequence is exactly
-        as tearable as a step's (the process can die between the head CAS
-        and `clear_staged`), and without a durable marker a retried
-        preemption would re-incorporate the same still-staged results a
-        second time onto the already-advanced head with no way for
-        `run.reconcile` to detect or repair the tear. This method refuses a
-        retry outright (`kernel_runtime_run_pending_checkpoint`) while a
-        prior attempt's `pendingCheckpoint` marker is still unreconciled;
-        `run.reconcile` recognizes a `pendingCheckpoint` of
-        `kind: "preempt"` and finishes the interrupted preemption (failing
-        the run, clearing its lease) rather than treating it as an
-        interrupted step completion.
+        A pending marker protects the transition through publication and
+        Run finalization. A retry must reconcile the marker first. A committed
+        preemption finishes by failing the Run and clearing its lease.
 
         Event bytes are intentionally port-local (a simple
         `tuvren.kernel.preemption:...` marker blob rather than the
@@ -1059,13 +1043,8 @@ class RunOps:
         # eventHash alone) and the Go port (PreemptStaleRun unconditionally
         # mints an event and checkpoints).
         #
-        # This routes through the exact same durable pendingCheckpoint
-        # discipline `complete_step` uses (`begin_checkpoint` computes the
-        # identity and records it as `pendingCheckpoint` *before* publication, so a crash
-        # between the head CAS and `clear_staged` -- or anywhere else in the
-        # sequence -- leaves a durable marker `run.reconcile` can inspect and
-        # finish deterministically instead of a retry blindly re-
-        # incorporating the same staged pool a second time).
+        # Record the pending move before writing the event. Its injected
+        # clock may call back into Turn admission.
         event = f"tuvren.kernel.preemption:{run_id}:stale_running_recovery".encode()
         event_hash = identity.hash_raw_bytes(event)
         branch = self._kernel.require_branch(run["branchId"])
@@ -1081,7 +1060,6 @@ class RunOps:
         turn = self._kernel.turn._prepare_head(
             run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
         )
-        self._kernel.backend.put_object(event)
         run["pendingCheckpoint"] = {
             "kind": "preempt",
             "stepId": None,
@@ -1089,7 +1067,7 @@ class RunOps:
             "nodeIdentity": node_identity,
             "turnUpdatedAtMs": turn["updatedAtMs"],
         }
-        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn, draft)
+        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn, draft, event)
 
         run["createdTurnNodes"].append(node_hash)
         run["status"] = "failed"
@@ -1287,8 +1265,6 @@ class RunOps:
         # Publication may have stopped after either head write.
         if turn is not None:
             self._kernel.backend.put_turn(run["turnId"], turn)
-        if self._kernel.backend.list_staged(run_id):
-            self._kernel.backend.clear_staged(run_id)
 
         if node_hash not in run["createdTurnNodes"]:
             run["createdTurnNodes"].append(node_hash)
@@ -1340,26 +1316,9 @@ class RunOps:
     def complete(self, run_id: str, status: str, event_hash: str | None = None) -> dict[str, Any]:
         """Section 5.6 terminal-status completion.
 
-        Like `preempt_stale` and `complete_step`, this routes its reactive
-        checkpoint (when one is needed) through the durable
-        `begin_checkpoint` -> `pendingCheckpoint` marker (`kind: "complete"`,
-        carrying the target `status`) -> `commit_checkpoint` -> final
-        run-record bookkeeping discipline, rather than the bare
-        `RuntimeKernel.checkpoint` convenience wrapper: a completion's
-        checkpoint sequence is exactly as tearable as a step's or a
-        preemption's (a crash between the head CAS and `clear_staged` --
-        or anywhere else in `commit_checkpoint`'s three sequential writes --
-        leaves the head advanced and staging cleared but the run record
-        still `"running"` with its lease intact, and without a durable
-        marker `run.reconcile` would have no way to detect or repair the
-        tear). Refuses a retry outright
-        (`kernel_runtime_run_pending_checkpoint`) while a prior attempt's
-        `pendingCheckpoint` marker is still unreconciled, exactly like
-        `preempt_stale`; `run.reconcile` recognizes a `pendingCheckpoint` of
-        `kind: "complete"` and finishes the interrupted completion (writing
-        the recorded target status, clearing the lease and preemption
-        reason exactly as a non-torn `complete` would) rather than treating
-        it as an interrupted step or preemption.
+        A reactive checkpoint records the target status on its pending
+        marker. If publication is interrupted, reconciliation finishes the
+        committed transition and clears the lease before any retry.
         """
 
         run = self._kernel.require_run(run_id)
@@ -2037,14 +1996,16 @@ class RuntimeKernel:
         node_identity: dict[str, Any],
         turn: dict[str, Any] | None,
         tree: dict[str, Any] | None = None,
+        preemption_event: bytes | None = None,
     ) -> None:
         pending = run.get("pendingCheckpoint")
         node = {**node_identity, "hash": node_hash}
         if isinstance(self.backend, CheckpointPublisher):
             if pending is not None:
-                marker = dict(run)
-                self.touch_run(marker)
+                marker = {**run, "updatedAtMs": pending["turnUpdatedAtMs"]}
                 self.backend.put_run(run["runId"], marker)
+                if preemption_event is not None:
+                    self.backend.put_object(preemption_event)
             published = self.backend.publish_checkpoint(branch["branchId"], node, tree)
         elif turn is not None or pending is not None:
             raise KernelRuntimeError(
@@ -2070,7 +2031,10 @@ class RuntimeKernel:
             )
         if turn is not None:
             self.backend.put_turn(run["turnId"], turn)
-        self.backend.clear_staged(run["runId"])
+        if pending is None:
+            self.backend.clear_staged(run["runId"])
+        elif after_commit := getattr(self.backend, "after_commit_before_ack", None):
+            after_commit()
 
     def checkpoint(
         self,
