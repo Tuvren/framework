@@ -9,6 +9,7 @@ scope:
     - "spec/kernel"
     - "spec/conformance/kernel"
     - "spec/interop"
+    - "README.md"
     - "docs/KrakenKernelSpecification.md"
     - "docs/guides/add-a-kernel-backend.md"
     - "typescript"
@@ -23,11 +24,19 @@ scope:
     - "reports/compatibility"
     - ".changeset"
   tech_spec_patchable:
+    - ".constitution/tech-spec/contracts/README.md"
+    - ".constitution/tech-spec/contracts/conformance-certification.md"
     - ".constitution/tech-spec/contracts/kernel-protocol.meta.yaml"
+    - ".constitution/tech-spec/data-models/README.md"
     - ".constitution/tech-spec/data-models/kernel-records.meta.yaml"
     - ".constitution/tech-spec/data-models/sqlite-schema.meta.yaml"
     - ".constitution/tech-spec/data-models/postgres-schema.meta.yaml"
     - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
+  patches:
+    - stage: tasks
+      path: tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml
+      approved_by: wave_lead
+      decision: "Include the generated README support table in the delivery scope and authorize corrections to the three technical companions that describe Turn storage, transaction ownership and Scope removal."
 estimated_diff_lines: 16500
 estimate_source: planned
 tickets:
