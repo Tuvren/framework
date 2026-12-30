@@ -29,10 +29,10 @@ Epic AD generated the normative claim inventory, coverage matrix, deferred-surfa
 
 | Classification | Count |
 | --- | ---: |
-| authority-backed-conformance-covered | 237 |
+| authority-backed-conformance-covered | 244 |
 | explicitly-deferred | 13 |
 | implementation-defined | 20 |
-| missing-conformance-follow-up | 11 |
+| missing-conformance-follow-up | 4 |
 
 ## Generated Artifacts
 

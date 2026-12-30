@@ -6,40 +6,40 @@ Framework deferred-surface decisions are recorded from the docs-to-authority mat
 
 | Surface | Independent Claims | Classifications | Follow-up | Blocks future implementation line? |
 | --- | ---: | --- | --- | --- |
-| approval and cancellation control | 27 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |
-| approval resume semantics | 1 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |
-| aroundModel live/durable reconciliation | 2 | authority-backed-conformance-covered | KRT-AF003 | No, if kept local/deferred |
-| backend-authoritative lease clock | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| capability orchestration | 9 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| conversation-state ownership | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| approval and cancellation control | 27 | authority-backed-conformance-covered | KRT-AF004 | No |
+| approval resume semantics | 1 | authority-backed-conformance-covered | KRT-AF004 | No |
+| aroundModel live/durable reconciliation | 2 | authority-backed-conformance-covered | KRT-AF003 | No |
+| backend-authoritative lease clock | 1 | authority-backed-conformance-covered | N/A | No |
+| capability orchestration | 9 | authority-backed-conformance-covered | N/A | No |
+| conversation-state ownership | 1 | authority-backed-conformance-covered | N/A | No |
 | extension contracts | 5 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
 | extension state and prompt contracts | 4 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
-| framework event stream | 7 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| framework execution bounds | 7 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| framework event stream | 7 | authority-backed-conformance-covered | N/A | No |
+| framework execution bounds | 7 | authority-backed-conformance-covered | N/A | No |
 | framework runner framing | 2 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
-| framework state schema | 3 | authority-backed-conformance-covered | KRT-AF001 if portability is selected | No, if kept local/deferred |
+| framework state schema | 3 | authority-backed-conformance-covered | KRT-AF001 if portability is selected | No |
 | future framework runners | 1 | explicitly-deferred | Future TechSpec/Tasks revision after TypeScript freeze closure | No, if kept local/deferred |
-| handoff and context engineering | 6 | authority-backed-conformance-covered | KRT-AF005 | No, if kept local/deferred |
-| host execution handle | 4 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| handoff and context engineering | 6 | authority-backed-conformance-covered | KRT-AF005 | No |
+| host execution handle | 4 | authority-backed-conformance-covered | N/A | No |
 | orchestration optional worker modes | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
 | orchestration out-of-core boundaries | 8 | explicitly-deferred | Future TechSpec/Tasks revision after TypeScript freeze closure | No, if kept local/deferred |
 | orchestration static config and extension scoping | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
-| provider API bridge | 3 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| ReAct and extension hooks | 9 | authority-backed-conformance-covered | KRT-AF003 | No, if kept local/deferred |
-| runner contract | 14 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| runtime and ReAct execution | 9 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| runtime lifecycle recovery | 10 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| runtime loop policy | 1 | authority-backed-conformance-covered | KRT-AF003 | No, if kept local/deferred |
-| runtime orchestration | 16 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| runtime resolution and errors | 2 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| provider API bridge | 3 | authority-backed-conformance-covered | N/A | No |
+| ReAct and extension hooks | 9 | authority-backed-conformance-covered | KRT-AF003 | No |
+| runner contract | 14 | authority-backed-conformance-covered | N/A | No |
+| runtime and ReAct execution | 9 | authority-backed-conformance-covered | N/A | No |
+| runtime lifecycle recovery | 10 | authority-backed-conformance-covered | N/A | No |
+| runtime loop policy | 1 | authority-backed-conformance-covered | KRT-AF003 | No |
+| runtime orchestration | 16 | authority-backed-conformance-covered | N/A | No |
+| runtime resolution and errors | 2 | authority-backed-conformance-covered | N/A | No |
 | saas-readiness target authority status | 1 | explicitly-deferred | Future TechSpec/Tasks revision after TypeScript freeze closure | No, if kept local/deferred |
-| shared framework type shapes | 10 | authority-backed-conformance-covered | KRT-AF001 | No, if kept local/deferred |
-| side-effect-once under preemption | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| shared framework type shapes | 10 | authority-backed-conformance-covered | KRT-AF001 | No |
+| side-effect-once under preemption | 1 | authority-backed-conformance-covered | N/A | No |
 | stream adapter package topology | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
-| structured output contract | 7 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |
-| tool and approval contracts | 7 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |
-| tool parallelism and event ordering | 2 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |
-| worker subtree event forwarding | 1 | authority-backed-conformance-covered | KRT-AF005 | No, if kept local/deferred |
+| structured output contract | 7 | authority-backed-conformance-covered | KRT-AF004 | No |
+| tool and approval contracts | 7 | authority-backed-conformance-covered | KRT-AF004 | No |
+| tool parallelism and event ordering | 2 | authority-backed-conformance-covered | KRT-AF004 | No |
+| worker subtree event forwarding | 1 | authority-backed-conformance-covered | KRT-AF005 | No |
 
 ## Freeze Decisions
 

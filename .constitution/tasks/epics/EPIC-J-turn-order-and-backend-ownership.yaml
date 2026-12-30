@@ -71,6 +71,8 @@ tickets:
           - .constitution/reports/epic-af-conformance-gap-plan.json
           - .constitution/reports/epic-af-conformance-gap-plan.md
         justification: "The documentation and gap-plan generators track claims in the kernel specification. Refresh their inventories when the ordered predecessor rules change."
+      - files: [.constitution/reports/epic-ad-framework-deferred-surface-decisions.md]
+        justification: "The shared coverage table now shows that fully covered claims do not block another implementation. Regenerate the framework view with the same label. Its classifications and follow-ups are unchanged."
   - id: KRT-J002
     title: "Use committed order in admission, reopen, integrity checking and reclamation"
     type: Chore

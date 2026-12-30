@@ -1319,14 +1319,9 @@ const classifyKernelTurnOrder = (
 ): ClassificationDecision | null => {
   if (section === "scope-retirement") {
     return {
-      ...missingConformanceDecision(
-        "kernel Scope retirement",
-        EVIDENCE.scopeRetirement,
-        "KRT-J007",
-        "Pending refreshed compatibility evidence for the optional backend SPI. Shared checks sample stale writes, retirement and non-reuse."
-      ),
+      ...authorityDecision("kernel Scope retirement", EVIDENCE.scopeRetirement),
       implementationEvidence:
-        "Native tests must separately verify serialization, rollback, lost confirmations, reattachment and every mutation family.",
+        "Shared scope-cutoff and scope-retirement checks on TypeScript memory, SQLite and PostgreSQL sample stale Object write rejection, committed readback, lifecycle retries and non-reuse after purge and reattachment. Native tests in typescript/kernel/backends/shared/test/scope-lifecycle.ts exercise both serialization orders, every mutation family, rollback before commit and recovery after lost confirmations through each store’s purge-scope tests.",
     };
   }
   if (
@@ -1336,14 +1331,9 @@ const classifyKernelTurnOrder = (
     (section === "turn-lifecycle" && text.includes("ordered predecessor"))
   ) {
     return {
-      ...missingConformanceDecision(
-        "kernel Turn creation order",
-        EVIDENCE.turnOrder,
-        "KRT-J001",
-        "Implementation and conformance evidence are pending. The linked compatibility reports predate these checks. Shared certification will observe representative syscall admission, rejection and Turn readback, plus ordered lists where the backend SPI is supported."
-      ),
+      ...authorityDecision("kernel Turn creation order", EVIDENCE.turnOrder),
       implementationEvidence:
-        "KRT-J002 and KRT-J003 must verify all 25 native histories at every prefix and in final creation order. Backend tests must also verify incompatible storage refusal, rollback, reopen, integrity and reclamation where applicable.",
+        "Eight shared syscall scenarios sample lineage admission, rejection and Turn readback on TypeScript memory, SQLite, PostgreSQL and Rust. Only the three TypeScript stores also pass the shared turns-by-thread ordered list check. Native tests exercise all 25 histories at every prefix and in final order using typescript/kernel/runtime/test/turn-order-histories.ts, rust/kernel/src/memory/turn_order.rs, go/kernel/turn_test.go, python/kernel/tests/test_turn_order.py and dart/kernel/test/turn_order_test.dart. Native TypeScript tests also check integrity and reclamation. The *.turn-order.test.ts suites under typescript/kernel/backends check ordinals and rollback, with incompatible storage refusal and reopen on SQLite and PostgreSQL.",
     };
   }
   return null;
@@ -1577,6 +1567,14 @@ const renderSurfaceTable = (
     ]
       .filter((value) => value !== "N/A")
       .join(", ");
+    const nonBlockingText =
+      independentEntries.length > 0 &&
+      independentEntries.every(
+        (entry) =>
+          entry.classification === "authority-backed-conformance-covered"
+      )
+        ? "No"
+        : "No, if kept local/deferred";
     const blocks = independentEntries.some((entry) =>
       [
         "implementation-local-evidence",
@@ -1585,7 +1583,7 @@ const renderSurfaceTable = (
       ].includes(entry.classification)
     )
       ? "Yes, until AF/docs evidence resolves it"
-      : "No, if kept local/deferred";
+      : nonBlockingText;
 
     lines.push(
       `| ${escapeTableCell(surface)} | ${independentEntries.length} | ${escapeTableCell(classifications)} | ${escapeTableCell(followUps || "N/A")} | ${blocks} |`
