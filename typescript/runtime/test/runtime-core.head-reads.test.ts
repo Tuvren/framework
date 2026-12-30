@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { assertKernelRecord, TuvrenPersistenceError } from "@tuvren/core";
@@ -47,7 +48,9 @@ import {
 } from "./runtime-core-test-helpers.ts";
 
 const runGrowingTurn = async (size: number, withHook: boolean) => {
-  const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+  const kernel = createRuntimeKernel({
+    backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+  });
   type Phase =
     | "startup"
     | "policy"
@@ -202,7 +205,9 @@ const runGrowingTurn = async (size: number, withHook: boolean) => {
 };
 
 test("a same-turn checkpoint during beforeIteration refreshes policy metadata before runner hydration", async () => {
-  const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+  const kernel = createRuntimeKernel({
+    backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+  });
   const { get } = kernel.store;
   const reads: HashString[] = [];
   const manifests: ContextManifest[] = [];
@@ -295,7 +300,9 @@ test.each([
 ])(
   "a foreign turn winning during %s keeps its head and is not consumed by the losing turn",
   async (hook) => {
-    const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const kernel = createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    });
     const prelude = hook === "input checkpoint";
     const before =
       prelude || hook === "beforeTurn" || hook === "beforeIteration";
@@ -504,7 +511,9 @@ const createMemoryRuntime = (
   });
 
 test("a failed tool batch does not rewind a winner after the failed run closes", async () => {
-  const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+  const kernel = createRuntimeKernel({
+    backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+  });
   const winner = createMemoryRuntime(kernel, []);
   const branch = await winner.createThread({});
   const call = { callId: "call-fault", input: {}, name: "missing" };
@@ -567,7 +576,9 @@ test("a failed tool batch does not rewind a winner after the failed run closes",
 test.each(["starts", "finishes"])(
   "a successor %s before the finalized handle settles",
   async (schedule) => {
-    const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const kernel = createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    });
     const inputs: TuvrenMessage[][] = [];
     const first = createMemoryRuntime(kernel, inputs);
     const next = createMemoryRuntime(kernel, inputs);
@@ -767,7 +778,9 @@ for (const code of [
   ])(
     `%s: unreadable content preserves the branch (${code})`,
     async (consumer) => {
-      const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+      const kernel = createRuntimeKernel({
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+      });
       const beforeRunner = consumer === "runner" || consumer === "rewrite";
       const nextTurn = consumer === "fresh input" || consumer === deferred;
       const calls: string[] = [];

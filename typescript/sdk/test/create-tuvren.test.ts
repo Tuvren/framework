@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { TuvrenValidationError } from "@tuvren/core";
@@ -44,7 +45,7 @@ const makeMockBackend = (): {
   backend: RuntimeBackend & { close: () => Promise<void> };
   closed: { count: number };
 } => {
-  const inner = createMemoryBackend();
+  const inner = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   const closed = { count: 0 };
   /* oxlint-disable typescript/promise-function-async -- Test doubles return exact Promise instances so disposal identity and rejection timing stay observable. */
   const backend = Object.assign(inner, {
@@ -59,7 +60,7 @@ const makeMockBackend = (): {
 const makeThrowingBackend = (): RuntimeBackend & {
   close: () => Promise<void>;
 } => {
-  const inner = createMemoryBackend();
+  const inner = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   return Object.assign(inner, {
     close(): Promise<void> {
       return Promise.reject(new Error("backend close error"));
@@ -124,7 +125,7 @@ const makeMinimalTool = (name = "test-tool"): TuvrenToolDefinition => ({
 const baseOptions = (
   overrides?: Partial<CreateTuvrenOptions>
 ): CreateTuvrenOptions => ({
-  backend: createMemoryBackend(),
+  backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
   runner: makeMinimalRunnerFactory(),
   ...overrides,
 });
@@ -184,7 +185,9 @@ describe("createTuvren", () => {
     });
 
     test("pre-built kernel is used — threads created via the runtime appear in the kernel", async () => {
-      const backend = createMemoryBackend();
+      const backend = createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
+      });
       const kernel = createRuntimeKernel({ backend });
 
       const instance = await createTuvren(
@@ -201,7 +204,9 @@ describe("createTuvren", () => {
     });
 
     test("provided kernel is exposed on the TuvrenInstance", async () => {
-      const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+      const kernel = createRuntimeKernel({
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+      });
       const instance = await createTuvren(baseOptions({ kernel }));
       expect(instance.kernel).toBe(kernel);
       await instance[Symbol.asyncDispose]();
@@ -209,7 +214,9 @@ describe("createTuvren", () => {
 
     test("backend close() is not called when kernel is provided", async () => {
       const { backend, closed } = makeMockBackend();
-      const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+      const kernel = createRuntimeKernel({
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+      });
 
       // Pass the mock as the backend AND separately provide a kernel. The factory
       // skips backend construction/ownership → close() is never called.

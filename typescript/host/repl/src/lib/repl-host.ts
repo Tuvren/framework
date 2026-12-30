@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { createPostgresBackend } from "@tuvren/backend-postgres";
 import { createSqliteBackend } from "@tuvren/backend-sqlite";
@@ -39,14 +41,17 @@ import type {
   ReplThreadSummary,
 } from "./repl-types.js";
 
-const createBackend = (config: ReplConfig): RuntimeBackend => {
+export const createReplBackend = (config: ReplConfig): RuntimeBackend => {
   // The host binds every durable backend to its Scope (ADR-0048/0049, KRT-BE008),
   // so a `--scope` REPL session isolates durable state by construction; an
   // unset Scope falls through to the single-tenant default each backend applies.
   const scopeOption = config.scope === undefined ? {} : { scope: config.scope };
 
   if (config.backend === "memory") {
-    return createMemoryBackend(scopeOption);
+    return createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      ...scopeOption,
+    });
   }
 
   if (config.backend === "postgres") {
@@ -91,7 +96,7 @@ const createKernel = (config: ReplConfig) => {
     });
   }
 
-  const backend = createBackend(config);
+  const backend = createReplBackend(config);
   return createRuntimeKernel({ backend });
 };
 
@@ -221,7 +226,7 @@ export const createReplHostUsingCreateTuvren = async (
     scenario: config.scenario,
   });
   const instance = await createTuvren({
-    backend: createBackend(config),
+    backend: createReplBackend(config),
     ...(config.kernelMode === "rust-grpc"
       ? { kernel: createKernel(config) }
       : {}),
@@ -230,7 +235,7 @@ export const createReplHostUsingCreateTuvren = async (
       providerCallMode: "stream",
     }),
     // Bind operational telemetry to the host's Scope (ADR-0048, KRT-BE008); the
-    // durable backend is bound to the same Scope via createBackend.
+    // durable backend is bound to the same Scope via createReplBackend.
     ...(config.scope === undefined
       ? {}
       : { runtimeOptions: { scope: config.scope } }),

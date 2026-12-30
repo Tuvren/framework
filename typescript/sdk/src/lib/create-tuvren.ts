@@ -87,7 +87,7 @@ export interface CreateTuvrenOptions {
   /**
    * Pre-built durable backend instance (ADR-0057: instances only — no
    * `"memory"`/`"sqlite"`/`"postgres"` string shorthand). Construct it from the
-   * leaf package you chose — `createMemoryBackend()`, `createSqliteBackend({
+   * leaf package you chose — `createMemoryBackend({ asyncContext: new AsyncLocalStorage() })`, `createSqliteBackend({
    * databasePath })`, `createPostgresBackend({ ... })` — and pass the instance.
    * `createTuvren` takes ownership: `[Symbol.asyncDispose]` calls `close()` on
    * it. Do not share a backend across multiple `TuvrenInstance` objects unless
@@ -320,11 +320,12 @@ const collectTools = (
  * @example
  * ```ts
  * import { createTuvren } from "@tuvren/sdk";
+ * import { AsyncLocalStorage } from "node:async_hooks";
  * import { createMemoryBackend } from "@tuvren/backend-memory";
  * import { createReActRunner } from "@tuvren/runner-react";
  *
  * await using tuvren = await createTuvren({
- *   backend: createMemoryBackend(),
+ *   backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
  *   runner: createReActRunner(),
  *   provider: myProvider, // a TuvrenProvider instance
  * });

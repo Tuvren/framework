@@ -2038,6 +2038,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -2049,6 +2050,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -2060,6 +2062,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -2083,6 +2086,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -2100,6 +2104,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2117,6 +2122,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2136,6 +2142,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2145,6 +2152,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2226,6 +2234,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -2237,6 +2246,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -2248,6 +2258,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -2271,6 +2282,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -2288,6 +2300,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2305,6 +2318,7 @@
         },
         {
           "stepId": "run0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run0",
@@ -2327,6 +2341,7 @@
         },
         {
           "stepId": "P",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run0",
@@ -2341,6 +2356,7 @@
         },
         {
           "stepId": "finish0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run0",
@@ -2349,6 +2365,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2368,6 +2385,7 @@
         },
         {
           "stepId": "create2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2387,6 +2405,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2396,6 +2415,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2405,6 +2425,7 @@
         },
         {
           "stepId": "read2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2520,6 +2541,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -2531,6 +2553,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -2542,6 +2565,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -2565,6 +2589,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -2582,6 +2607,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2599,6 +2625,7 @@
         },
         {
           "stepId": "run0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run0",
@@ -2621,6 +2648,7 @@
         },
         {
           "stepId": "P",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run0",
@@ -2635,6 +2663,7 @@
         },
         {
           "stepId": "finish0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run0",
@@ -2643,6 +2672,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2662,6 +2692,7 @@
         },
         {
           "stepId": "reject",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2688,6 +2719,7 @@
         },
         {
           "stepId": "absent",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2697,6 +2729,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2706,6 +2739,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -2802,6 +2836,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -2813,6 +2848,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -2824,6 +2860,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -2847,6 +2884,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -2864,6 +2902,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2881,6 +2920,7 @@
         },
         {
           "stepId": "run0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run0",
@@ -2903,6 +2943,7 @@
         },
         {
           "stepId": "P",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run0",
@@ -2917,6 +2958,7 @@
         },
         {
           "stepId": "finish0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run0",
@@ -2925,6 +2967,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2944,6 +2987,7 @@
         },
         {
           "stepId": "fork",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.branch.create",
           "arguments": {
             "branchId": "fork",
@@ -2957,6 +3001,7 @@
         },
         {
           "stepId": "create2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2976,6 +3021,7 @@
         },
         {
           "stepId": "create3",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -2995,6 +3041,7 @@
         },
         {
           "stepId": "reject",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -3021,6 +3068,7 @@
         },
         {
           "stepId": "absent",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3030,6 +3078,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3039,6 +3088,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3048,6 +3098,7 @@
         },
         {
           "stepId": "read2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3057,6 +3108,7 @@
         },
         {
           "stepId": "read3",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3215,6 +3267,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -3226,6 +3279,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -3237,6 +3291,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -3260,6 +3315,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -3277,6 +3333,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -3294,6 +3351,7 @@
         },
         {
           "stepId": "backend1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -3305,6 +3363,7 @@
         },
         {
           "stepId": "worker1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -3316,6 +3375,7 @@
         },
         {
           "stepId": "run0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run0",
@@ -3338,6 +3398,7 @@
         },
         {
           "stepId": "P",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run0",
@@ -3352,6 +3413,7 @@
         },
         {
           "stepId": "finish0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run0",
@@ -3360,6 +3422,7 @@
         },
         {
           "stepId": "backend2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -3371,6 +3434,7 @@
         },
         {
           "stepId": "worker2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -3382,6 +3446,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -3401,6 +3466,7 @@
         },
         {
           "stepId": "backend3",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -3412,6 +3478,7 @@
         },
         {
           "stepId": "worker3",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -3423,6 +3490,7 @@
         },
         {
           "stepId": "run1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run1",
@@ -3445,6 +3513,7 @@
         },
         {
           "stepId": "Q",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run1",
@@ -3459,6 +3528,7 @@
         },
         {
           "stepId": "finish1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run1",
@@ -3467,6 +3537,7 @@
         },
         {
           "stepId": "backend4",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -3478,6 +3549,7 @@
         },
         {
           "stepId": "worker4",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -3489,6 +3561,7 @@
         },
         {
           "stepId": "reject",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.updateHead",
           "arguments": {
             "turnId": {
@@ -3508,6 +3581,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3517,6 +3591,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3607,6 +3682,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -3618,6 +3694,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -3629,6 +3706,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -3652,6 +3730,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -3669,6 +3748,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -3686,6 +3766,7 @@
         },
         {
           "stepId": "run0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run0",
@@ -3708,6 +3789,7 @@
         },
         {
           "stepId": "P",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run0",
@@ -3722,6 +3804,7 @@
         },
         {
           "stepId": "finish0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run0",
@@ -3730,6 +3813,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -3749,6 +3833,7 @@
         },
         {
           "stepId": "run1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run1",
@@ -3771,6 +3856,7 @@
         },
         {
           "stepId": "Q",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run1",
@@ -3785,6 +3871,7 @@
         },
         {
           "stepId": "finish1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run1",
@@ -3793,6 +3880,7 @@
         },
         {
           "stepId": "create2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -3812,6 +3900,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3821,6 +3910,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3830,6 +3920,7 @@
         },
         {
           "stepId": "read2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -3945,6 +4036,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -3956,6 +4048,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -3967,6 +4060,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -3990,6 +4084,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -4007,6 +4102,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -4024,6 +4120,7 @@
         },
         {
           "stepId": "run0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run0",
@@ -4046,6 +4143,7 @@
         },
         {
           "stepId": "P",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run0",
@@ -4060,6 +4158,7 @@
         },
         {
           "stepId": "finish0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run0",
@@ -4068,6 +4167,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -4085,6 +4185,7 @@
         },
         {
           "stepId": "create2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -4104,6 +4205,7 @@
         },
         {
           "stepId": "reject",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.updateHead",
           "arguments": {
             "turnId": {
@@ -4123,6 +4225,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -4132,6 +4235,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -4141,6 +4245,7 @@
         },
         {
           "stepId": "read2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -4262,6 +4367,7 @@
       "steps": [
         {
           "stepId": "backend0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "backend",
@@ -4273,6 +4379,7 @@
         },
         {
           "stepId": "worker0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.clock.set",
           "arguments": {
             "domain": "worker",
@@ -4284,6 +4391,7 @@
         },
         {
           "stepId": "schema",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.schema.register",
           "arguments": {
             "schema": {
@@ -4307,6 +4415,7 @@
         },
         {
           "stepId": "thread",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.thread.create",
           "arguments": {
             "threadId": {
@@ -4324,6 +4433,7 @@
         },
         {
           "stepId": "create0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -4341,6 +4451,7 @@
         },
         {
           "stepId": "run0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.create",
           "arguments": {
             "runId": "run0",
@@ -4363,6 +4474,7 @@
         },
         {
           "stepId": "P",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.completeStep",
           "arguments": {
             "runId": "run0",
@@ -4377,6 +4489,7 @@
         },
         {
           "stepId": "finish0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
           "arguments": {
             "runId": "run0",
@@ -4385,6 +4498,7 @@
         },
         {
           "stepId": "create1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -4404,6 +4518,7 @@
         },
         {
           "stepId": "create2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.create",
           "arguments": {
             "turnId": {
@@ -4423,6 +4538,7 @@
         },
         {
           "stepId": "read0",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -4432,6 +4548,7 @@
         },
         {
           "stepId": "read1",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {
@@ -4441,6 +4558,7 @@
         },
         {
           "stepId": "read2",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.turn.get",
           "arguments": {
             "turnId": {

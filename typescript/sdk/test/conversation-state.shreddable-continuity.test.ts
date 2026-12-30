@@ -30,6 +30,7 @@
 // structure stays byte-identical, and the durable read is a typed total result.
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
@@ -78,7 +79,10 @@ const buildRuntime = (options: {
   kernel: ReturnType<typeof createRuntimeKernel>;
 } => {
   const kernel = createRuntimeKernel({
-    backend: createMemoryBackend({ scope: SCOPE }),
+    backend: createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: SCOPE,
+    }),
   });
   const framework = createTuvrenRuntime({
     defaultRunnerId: "fake",

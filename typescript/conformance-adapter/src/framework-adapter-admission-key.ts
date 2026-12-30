@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
@@ -234,7 +235,10 @@ const runInitialInputRecoveryScenario = async (
     "initialInputRecovery.retryKey"
   );
   let nowMs = 1;
-  const backend = createMemoryBackend({ now: () => nowMs });
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    now: () => nowMs,
+  });
   const baseKernel = createRuntimeKernel({ backend, now: () => nowMs });
   const setupRuntime = createTuvrenRuntime({
     defaultRunnerId: RUNNER_ID,
@@ -347,7 +351,9 @@ const runKeylessIdentityScenario = async (
   );
   const runtime = createTuvrenRuntime({
     defaultRunnerId: RUNNER_ID,
-    kernel: createRuntimeKernel({ backend: createMemoryBackend() }),
+    kernel: createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    }),
     runnerRegistry: createRunnerRegistry([
       {
         execute: fromSynchronousWithoutArguments((): RunnerExecutionResult => ({
@@ -445,7 +451,9 @@ const runProviderExclusionScenario = async (
   };
   const runtime = createTuvrenRuntime({
     defaultRunnerId: REACT_RUNNER_ID,
-    kernel: createRuntimeKernel({ backend: createMemoryBackend() }),
+    kernel: createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    }),
     runnerRegistry: createRunnerRegistry([
       createReActRunner({ providerCallMode: "generate" }),
     ]),

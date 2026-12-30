@@ -47,7 +47,11 @@ export const createReferenceMemoryConfig = (): BackendCertificationConfig => {
           throw new Error("reference memory storage was not provisioned");
         }
         return await Promise.resolve({
-          backend: Object.freeze(createMemoryBackend({ ...options, store })),
+          // This private diagnostic runs in the portable graph, independently
+          // of the host-supplied substrate under certification.
+          backend: Object.freeze(
+            createMemoryBackend({ ...options, store, asyncContext: "limited" })
+          ),
         });
       },
       provision: async () => {

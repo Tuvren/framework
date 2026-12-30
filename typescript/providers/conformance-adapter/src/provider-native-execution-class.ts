@@ -23,6 +23,8 @@
  * that imply semantic verdicts. Raw observational data only.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
@@ -36,7 +38,9 @@ import { createAiSdkProviderBridge } from "../../bridge-ai-sdk/src/index.ts";
 // ---------------------------------------------------------------------------
 
 const createKernel = () => {
-  const backend = createMemoryBackend();
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
   return createRuntimeKernel({ backend });
 };
 

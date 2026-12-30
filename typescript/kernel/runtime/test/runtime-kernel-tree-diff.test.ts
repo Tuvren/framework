@@ -15,13 +15,16 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 describe("tree.diff canonical changedPaths", () => {
   test("returns unique paths in unsigned UTF-8 order across BMP and supplementary characters", async () => {
-    const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const kernel = createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    });
     const paths = [
       "\u{10000}",
       "\uE000",

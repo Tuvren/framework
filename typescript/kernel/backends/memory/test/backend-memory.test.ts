@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import {
   createMemoryBackend,
@@ -58,7 +59,9 @@ import {
 } from "./backend-memory-test-helpers.js";
 
 test("escaped repository handles throw before returning a promise", async () => {
-  const backend = createMemoryBackend();
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
   let escaped: KrakenBackendTx | undefined;
 
   await backend.transact(async (tx) => {
@@ -168,7 +171,9 @@ test("committed Turn positions cover exactly the Turns and are safe and unique p
   if (!turn) {
     throw new Error("Missing seed Turn");
   }
-  const validate = () => validateCommittedState(state, state);
+  const validate = () => {
+    validateCommittedState(state, state);
+  };
   validate();
   state.turnOrdinals.set("extra", 2);
   expect(validate).toThrow(/exactly/u);
@@ -211,7 +216,10 @@ test("reclaim preserves maintenance diagnostics while commit uses the SPI code",
   state.threads.set(thread.threadId, { ...thread, schemaId: otherSchemaId });
   const store = createMemoryScopeStore();
   store.setState(DEFAULT_SCOPE, state);
-  const backend = createMemoryBackend({ store });
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    store,
+  });
 
   if (backend.reclaim === undefined) {
     throw new Error("expected reclamation support");
@@ -237,7 +245,10 @@ test("a rejected write keeps its canonical reference code and rolls back", async
   const { runId, state } = await buildCommittedStateWithRun();
   const store = createMemoryScopeStore();
   store.setState(DEFAULT_SCOPE, state);
-  const backend = createMemoryBackend({ store });
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    store,
+  });
   const missingHash = createHashFromIndex(900);
 
   const error = await rejectionOf(
@@ -283,7 +294,10 @@ test("reclaim retains the terminal-run maintenance diagnostic", async () => {
   );
   const store = createMemoryScopeStore();
   store.setState(DEFAULT_SCOPE, state);
-  const backend = createMemoryBackend({ store });
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    store,
+  });
 
   if (backend.reclaim === undefined) {
     throw new Error("expected reclamation support");
@@ -306,15 +320,19 @@ describe("@tuvren/backend-memory capabilities", () => {
     // The in-process reference backend has no cross-owner contention, so it keeps
     // the in-process clock rather than serving as an authoritative shared lease
     // clock (ADR-0050, kernel spec §5.2).
-    expect(createMemoryBackend().capabilities()["shared-lease-clock"]).toBe(
-      false
-    );
+    expect(
+      createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
+      }).capabilities()["shared-lease-clock"]
+    ).toBe(false);
   });
 });
 
 describe("@tuvren/backend-memory", () => {
   test("clones stored bytes defensively", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const objectRecord = await createStoredObject(new Uint8Array([1, 2, 3]), 1);
 
     await backend.transact(async (tx) => {
@@ -340,7 +358,9 @@ describe("@tuvren/backend-memory", () => {
   });
 
   test("serializes concurrent transactions and rejects nested transactions", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const order: string[] = [];
 
     const firstTransaction = backend.transact(async () => {
@@ -372,7 +392,9 @@ describe("@tuvren/backend-memory", () => {
   });
 
   test("rejects repository handle use after the transaction ends", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const objectRecord = await createStoredObject(new Uint8Array([1]), 1);
     const escapedTransactions: KrakenBackendTx[] = [];
 
@@ -397,7 +419,10 @@ describe("@tuvren/backend-memory", () => {
   });
 
   test("stores schemas, turn trees, and path rows while promoting large ordered paths to chunked storage", async () => {
-    const backend = createMemoryBackend({ now: createNowClock(10) });
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      now: createNowClock(10),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 10);
     const largeOrderedHashes = createHashSequence(33, 500);
@@ -475,7 +500,10 @@ describe("@tuvren/backend-memory", () => {
   });
 
   test("reuses ordered-path chunks across turn trees with the same chunk content", async () => {
-    const backend = createMemoryBackend({ now: createNowClock(200) });
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      now: createNowClock(200),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 200);
     const orderedHashes = createHashSequence(33, 900);
@@ -548,7 +576,10 @@ describe("@tuvren/backend-memory", () => {
   });
 
   test("orders runs with the same creation time by ID within their branch", async () => {
-    const backend = createMemoryBackend({ now: createNowClock(300) });
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      now: createNowClock(300),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 300);
     const turnTree = await createStoredTurnTree(

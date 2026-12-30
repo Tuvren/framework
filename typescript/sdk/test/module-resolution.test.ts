@@ -22,6 +22,7 @@
 // test imports — rather than mere specifier resolution.
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { TuvrenRuntimeError } from "@tuvren/core";
@@ -54,9 +55,11 @@ const capturePurgeScopeRejection = async (
 
 describe("sdk module resolution", () => {
   test("the composed SDK runtime throws the TuvrenRuntimeError constructor @tuvren/core exports", async () => {
-    const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const kernel = createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    });
     await using instance = await createTuvren({
-      backend: createMemoryBackend(),
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
       kernel,
       runner: moduleResolutionRunnerFactory(),
     });
@@ -88,7 +91,9 @@ describe("sdk module resolution", () => {
   test("the runtime package shares that same TuvrenRuntimeError constructor", async () => {
     const runtime = createTuvrenRuntime({
       defaultRunnerId: "module-resolution-runner",
-      kernel: createRuntimeKernel({ backend: createMemoryBackend() }),
+      kernel: createRuntimeKernel({
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+      }),
       runnerRegistry: createRunnerRegistry([]),
     });
 

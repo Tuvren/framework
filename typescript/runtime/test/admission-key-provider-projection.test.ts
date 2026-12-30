@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { InputSignal } from "@tuvren/core/execution";
@@ -92,7 +93,9 @@ describe("KRT-CS008 provider request admission-key exclusion", () => {
     const recordingProvider = createRecordingProvider();
     const runtime = createTuvrenRuntime({
       defaultRunnerId: REACT_RUNNER_ID,
-      kernel: createRuntimeKernel({ backend: createMemoryBackend() }),
+      kernel: createRuntimeKernel({
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+      }),
       runnerRegistry: createRunnerRegistry([
         createReActRunner({ providerCallMode: "generate" }),
       ]),

@@ -6,6 +6,7 @@
  */
 
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { TuvrenStreamEvent } from "@tuvren/core/events";
@@ -53,7 +54,10 @@ const batch = async (
   let clock = 1000;
   const now = () => clock;
   const kernel = createRuntimeKernel({
-    backend: createMemoryBackend({ now }),
+    backend: createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      now,
+    }),
     now,
   });
   const dispatches: string[] = [];

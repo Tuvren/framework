@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { isHashString } from "@tuvren/core";
 import type { HashString as CoreHashString } from "@tuvren/core";
@@ -121,7 +123,10 @@ const readMessagesFromManifest = async (
 export const createConformanceKernelHarness = (options?: {
   now?: () => number;
 }): ConformanceKernelHarness => {
-  const backend = createMemoryBackend({ now: options?.now });
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    now: options?.now,
+  });
   const kernel = createRuntimeKernel({
     backend,
     now: options?.now,

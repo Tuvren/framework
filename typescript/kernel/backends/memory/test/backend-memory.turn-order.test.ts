@@ -15,6 +15,7 @@
  */
 
 import { test, expect } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { selectKernelMutant } from "@tuvren/backend-testkit";
 
@@ -32,7 +33,12 @@ const now = () => 1000;
 const fresh = () => {
   const options = { store: createMemoryScopeStore() };
   return (clock: () => number, scope?: string) =>
-    createMemoryBackend({ ...options, now: clock, scope });
+    createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      ...options,
+      now: clock,
+      scope,
+    });
 };
 for (const { history, variant } of turnCases) {
   test(`Turn order ${history} ${variant}`, async () => {

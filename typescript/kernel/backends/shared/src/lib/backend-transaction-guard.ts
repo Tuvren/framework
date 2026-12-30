@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-/** Structural async-context port backends may receive from their host. */
+/** Host port that isolates callers and propagates the store across suspension. */
 export interface BackendTransactionAsyncContext {
   readonly getStore: () => unknown;
   readonly run: <R>(store: object, callback: () => R) => R;
 }
 
 /**
- * Transaction reentrancy guard shared by kernel backends. Without an async
- * context the portable floor is the synchronous prefix of `work`; supplying a
+ * Transaction reentrancy guard shared by kernel backends. In explicit limited
+ * mode the portable floor is the synchronous prefix of `work`; supplying a
  * causal async context extends the same marker across asynchronous continuations.
  */
 export interface BackendTransactionGuard {
@@ -49,10 +49,37 @@ const readActiveMarkers = (
   return isMarkerSet(markers) ? markers : undefined;
 };
 
+// A synchronous constructor can verify store installation and restoration.
+// The host must also propagate the store across asynchronous continuations.
+const validateContext = (context: BackendTransactionAsyncContext): void => {
+  if (
+    typeof context?.getStore === "function" &&
+    typeof context.run === "function"
+  ) {
+    const previous = context.getStore();
+    const probe = {};
+    const token = {};
+    const result = context.run(probe, () =>
+      context.getStore() === probe ? token : null
+    );
+    if (result === token && Object.is(context.getStore(), previous)) {
+      return;
+    }
+  }
+  throw new TypeError(
+    'Supply a working asyncContext or explicitly select "limited" on portable hosts'
+  );
+};
+
 export const createBackendTransactionGuard = (
-  asyncContext?: BackendTransactionAsyncContext
+  asyncContext: BackendTransactionAsyncContext | "limited"
 ): BackendTransactionGuard => {
-  const marker = {};
+  if (asyncContext !== "limited") {
+    validateContext(asyncContext);
+  }
+  // A detached descendant can retain its store after settlement. Each run
+  // needs its own identity so that store cannot authorize a later handle.
+  const active = new Set<object>();
   let depth = 0;
   const invoke = async <T>(work: () => Promise<T>): Promise<T> => {
     depth += 1;
@@ -66,22 +93,35 @@ export const createBackendTransactionGuard = (
     depth -= 1;
     return await result;
   };
-  const isMarked = (context: BackendTransactionAsyncContext): boolean =>
-    readActiveMarkers(context)?.has(marker) === true;
+  const isMarked = (context: BackendTransactionAsyncContext): boolean => {
+    const markers = readActiveMarkers(context);
+    for (const marker of active) {
+      if (markers?.has(marker) === true) {
+        return true;
+      }
+    }
+    return false;
+  };
   return {
     isReentrant: () =>
-      depth > 0 || (asyncContext !== undefined && isMarked(asyncContext)),
+      depth > 0 || (asyncContext !== "limited" && isMarked(asyncContext)),
     isWithinTransactionContext: () =>
-      asyncContext === undefined || isMarked(asyncContext),
+      asyncContext === "limited" || isMarked(asyncContext),
     runWork: async (work) => {
-      if (asyncContext === undefined) {
+      if (asyncContext === "limited") {
         return await invoke(work);
       }
+      const marker = {};
       const store = {};
       Object.defineProperty(store, GUARD_MARKERS_KEY, {
         value: new Set([...(readActiveMarkers(asyncContext) ?? []), marker]),
       });
-      return await asyncContext.run(store, async () => await invoke(work));
+      active.add(marker);
+      try {
+        return await asyncContext.run(store, async () => await invoke(work));
+      } finally {
+        active.delete(marker);
+      }
     },
   };
 };

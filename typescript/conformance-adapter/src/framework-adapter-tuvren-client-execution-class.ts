@@ -24,6 +24,8 @@
  * field names that imply semantic verdicts. Raw observational data only.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type {
   AttachedClientEndpoint,
@@ -632,7 +634,9 @@ export const runTuvrenClientNetworkReconnectRedelivery =
 
 export const runTuvrenClientResultDurability =
   async (): Promise<AdapterProjection> => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const writerKernel = createRuntimeKernel({ backend });
     const runner = makeSingleCallRunner(RESULT_DURABILITY_CAP);
     const writerRuntime = createTuvrenRuntimeCore({

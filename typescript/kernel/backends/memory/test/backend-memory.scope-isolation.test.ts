@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import {
   createMemoryBackend,
@@ -151,8 +152,16 @@ const seedThread = async (
 describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
   test("content stored under one scope is not retrievable or existence-checkable through another scope sharing a store", async () => {
     const store = createMemoryScopeStore();
-    const scopeA = createMemoryBackend({ scope: "tenant-a", store });
-    const scopeB = createMemoryBackend({ scope: "tenant-b", store });
+    const scopeA = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-a",
+      store,
+    });
+    const scopeB = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-b",
+      store,
+    });
 
     const record = await createStoredObjectRecord(new Uint8Array([1, 2, 3]), 1);
 
@@ -175,8 +184,16 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
 
   test("enumeration is scope-confined: another scope cannot list this scope's threads", async () => {
     const store = createMemoryScopeStore();
-    const scopeA = createMemoryBackend({ scope: "tenant-a", store });
-    const scopeB = createMemoryBackend({ scope: "tenant-b", store });
+    const scopeA = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-a",
+      store,
+    });
+    const scopeB = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-b",
+      store,
+    });
 
     const threadId = await seedThread(scopeA, "thread_a", 100);
 
@@ -200,8 +217,16 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
 
   test("identical content under two scopes is two independent durable objects (no cross-scope dedup)", async () => {
     const store = createMemoryScopeStore();
-    const scopeA = createMemoryBackend({ scope: "tenant-a", store });
-    const scopeB = createMemoryBackend({ scope: "tenant-b", store });
+    const scopeA = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-a",
+      store,
+    });
+    const scopeB = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-b",
+      store,
+    });
 
     const recordA = await createStoredObjectRecord(new Uint8Array([7, 7]), 1);
     const recordB = await createStoredObjectRecord(new Uint8Array([7, 7]), 1);
@@ -221,8 +246,16 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
 
   test("two backends bound to the same scope and store share that scope's durable state", async () => {
     const store = createMemoryScopeStore();
-    const first = createMemoryBackend({ scope: "tenant-x", store });
-    const second = createMemoryBackend({ scope: "tenant-x", store });
+    const first = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-x",
+      store,
+    });
+    const second = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-x",
+      store,
+    });
 
     const record = await createStoredObjectRecord(new Uint8Array([9]), 1);
 
@@ -237,8 +270,16 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
 
   test("serializes transactions across separate backend instances sharing a scope and store", async () => {
     const store = createMemoryScopeStore();
-    const first = createMemoryBackend({ scope: "tenant-x", store });
-    const second = createMemoryBackend({ scope: "tenant-x", store });
+    const first = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-x",
+      store,
+    });
+    const second = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-x",
+      store,
+    });
     const order: string[] = [];
 
     const firstTransaction = first.transact(async () => {
@@ -264,8 +305,16 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
 
   test("transactions for distinct scopes sharing a store run concurrently (no cross-scope lock contention)", async () => {
     const store = createMemoryScopeStore();
-    const scopeA = createMemoryBackend({ scope: "tenant-a", store });
-    const scopeB = createMemoryBackend({ scope: "tenant-b", store });
+    const scopeA = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-a",
+      store,
+    });
+    const scopeB = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-b",
+      store,
+    });
     const order: string[] = [];
 
     const aTransaction = scopeA.transact(async () => {
@@ -284,8 +333,12 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
   });
 
   test("default unscoped backends each own a private isolated substrate", async () => {
-    const first = createMemoryBackend();
-    const second = createMemoryBackend();
+    const first = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
+    const second = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
 
     const record = await createStoredObjectRecord(new Uint8Array([5]), 1);
 
@@ -303,7 +356,10 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
   });
 
   test("a scoped backend with a private store round-trips its own content", async () => {
-    const backend = createMemoryBackend({ scope: "solo" });
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "solo",
+    });
     const record = await createStoredObjectRecord(new Uint8Array([4, 2]), 1);
 
     await backend.transact(async (tx) => {
@@ -316,8 +372,16 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
 
   test("every durable-identity record the Durable-Read Surface reads is scope-confined (KRT-BE006)", async () => {
     const store = createMemoryScopeStore();
-    const scopeA = createMemoryBackend({ scope: "tenant-a", store });
-    const scopeB = createMemoryBackend({ scope: "tenant-b", store });
+    const scopeA = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-a",
+      store,
+    });
+    const scopeB = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-b",
+      store,
+    });
 
     const seeded = await seedBranchWithMessage(
       scopeA,
@@ -365,6 +429,8 @@ describe("@tuvren/backend-memory scope isolation (KRT-BE003)", () => {
   });
 
   test("rejects an empty scope binding at construction", () => {
-    expect(() => createMemoryBackend({ scope: "" })).toThrow(TypeError);
+    expect(() =>
+      createMemoryBackend({ asyncContext: new AsyncLocalStorage(), scope: "" })
+    ).toThrow(TypeError);
   });
 });

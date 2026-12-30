@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { hashKernelRecord } from "@tuvren/kernel-protocol";
@@ -45,7 +46,9 @@ const seededHashes = async (
 
 describe("toStoredTurnTreePathChunkAware fallback parity with toStoredTurnTreePath", () => {
   test("single-collection paths always delegate, regardless of priorTurnTreeHash", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const treeHash = await hashKernelRecord("chunk-aware-unit-single-tree");
     const unknownPriorHash = await hashKernelRecord(
       "chunk-aware-unit-unknown-prior"
@@ -71,7 +74,9 @@ describe("toStoredTurnTreePathChunkAware fallback parity with toStoredTurnTreePa
   });
 
   test("priorTurnTreeHash undefined always delegates to the flat encoding", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const treeHash = await hashKernelRecord(
       "chunk-aware-unit-undefined-prior-tree"
     );
@@ -101,7 +106,9 @@ describe("toStoredTurnTreePathChunkAware fallback parity with toStoredTurnTreePa
   });
 
   test("collections at or below the threshold always delegate to the flat encoding", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const treeHash = await hashKernelRecord(
       "chunk-aware-unit-below-threshold-tree"
     );
@@ -134,7 +141,9 @@ describe("toStoredTurnTreePathChunkAware fallback parity with toStoredTurnTreePa
   });
 
   test("no prior record at priorTurnTreeHash+path falls back to the flat encoding", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const treeHash = await hashKernelRecord(
       "chunk-aware-unit-no-prior-record-tree"
     );
@@ -165,7 +174,9 @@ describe("toStoredTurnTreePathChunkAware fallback parity with toStoredTurnTreePa
   });
 
   test("a prior record whose collectionKind is not ordered falls back to the flat encoding", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const kernel = createRuntimeKernel({ backend, now: () => 1 });
     const schemaId = await kernel.schema.register(TEST_SCHEMA);
     const thread = await kernel.thread.create(
@@ -198,7 +209,9 @@ describe("toStoredTurnTreePathChunkAware fallback parity with toStoredTurnTreePa
   });
 
   test("a prior record that is ordered but still flat falls back to the flat encoding", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const kernel = createRuntimeKernel({ backend, now: () => 1 });
     const schemaId = await kernel.schema.register(TEST_SCHEMA);
     const thread = await kernel.thread.create(
@@ -232,7 +245,9 @@ describe("toStoredTurnTreePathChunkAware fallback parity with toStoredTurnTreePa
   });
 
   test("a shrinking or non-growing value against a chunked prior falls back to the flat encoding", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const kernel = createRuntimeKernel({ backend, now: () => 1 });
     const schemaId = await kernel.schema.register(TEST_SCHEMA);
     const thread = await kernel.thread.create(

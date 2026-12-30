@@ -1,4 +1,5 @@
 import { deepStrictEqual, rejects, strictEqual } from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { test } from "node:test";
 
 import {
@@ -14,7 +15,9 @@ void test("public memory construction exposes no commit-hook installation path",
     "createMemoryBackend",
     "createMemoryScopeStore",
   ]);
-  const backend = publicApi.createMemoryBackend();
+  const backend = publicApi.createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
   const installed: string[] = [];
   let calls = 0;
   const hooks = {
@@ -50,7 +53,10 @@ void test("public memory construction exposes no commit-hook installation path",
 for (const point of ["before-commit", "after-commit-before-ack"] as const) {
   void test(`memory test seam injects ${point} without affecting the public backend`, async () => {
     const store = publicApi.createMemoryScopeStore();
-    const backend = publicApi.createMemoryBackend({ store });
+    const backend = publicApi.createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      store,
+    });
     const control = createDurableFaultControl(backend, async () => {
       await Promise.resolve();
     });
@@ -68,7 +74,10 @@ for (const point of ["before-commit", "after-commit-before-ack"] as const) {
       }),
       { code: "kernel_persistence_fault_injected", details: { point, token } }
     );
-    const recovered = publicApi.createMemoryBackend({ store });
+    const recovered = publicApi.createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      store,
+    });
     deepStrictEqual(
       await recovered.transact(async (tx) => await tx.objects.get(record.hash)),
       point === "after-commit-before-ack" ? record : null

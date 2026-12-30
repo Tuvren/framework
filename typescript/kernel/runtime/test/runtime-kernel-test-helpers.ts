@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type {
   RuntimeBackend,
@@ -49,7 +51,9 @@ export const createThreadFixture = async (
     threadId?: string;
   } = {}
 ): Promise<RuntimeKernelFixture> => {
-  const backend = input.backend ?? createMemoryBackend();
+  const backend =
+    input.backend ??
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   const kernel = createRuntimeKernel({
     backend,
     now: input.now,

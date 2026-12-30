@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import {
@@ -41,7 +42,9 @@ import {
 
 describe("@tuvren/backend-memory run lineage", () => {
   test("rejects conflicting object metadata for the same byte hash", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const objectRecord = await createStoredObject(new Uint8Array([4, 5, 6]), 1);
     const sameBytesDifferentMediaType = {
       ...objectRecord,
@@ -63,7 +66,9 @@ describe("@tuvren/backend-memory run lineage", () => {
   });
 
   test("rejects turns whose start or head lineage is illegal", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -167,7 +172,9 @@ describe("@tuvren/backend-memory run lineage", () => {
   });
 
   test("rejects runs whose start turn node falls outside the referenced turn span", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -265,7 +272,9 @@ describe("@tuvren/backend-memory run lineage", () => {
   });
 
   test("rejects runs whose created turn node list references missing nodes", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -344,7 +353,9 @@ describe("@tuvren/backend-memory run lineage", () => {
   });
 
   test("rejects runs whose created turn nodes cross thread lineage", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const baseTree = await createStoredTurnTree(
@@ -450,7 +461,9 @@ describe("@tuvren/backend-memory run lineage", () => {
   });
 
   test("rejects runs whose created turn nodes move beyond the turn head", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -547,7 +560,9 @@ describe("@tuvren/backend-memory run lineage", () => {
   });
 
   test("keeps historical completed runs valid after branch head advances", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(

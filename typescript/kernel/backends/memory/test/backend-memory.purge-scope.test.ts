@@ -20,6 +20,7 @@
 // the cross-scope isolation Epic BE established, exercised through offboarding.
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import {
   createMemoryBackend,
@@ -30,8 +31,16 @@ import { createStoredObjectRecord } from "@tuvren/backend-testkit";
 describe("@tuvren/backend-memory purgeScope (KRT-BF006)", () => {
   test("dropping one scope's partition leaves a co-tenant scope sharing the store intact", async () => {
     const store = createMemoryScopeStore();
-    const scopeA = createMemoryBackend({ scope: "tenant-a", store });
-    const scopeB = createMemoryBackend({ scope: "tenant-b", store });
+    const scopeA = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-a",
+      store,
+    });
+    const scopeB = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-b",
+      store,
+    });
 
     const recordA = await createStoredObjectRecord(
       new Uint8Array([1, 1, 1]),
@@ -65,14 +74,21 @@ describe("@tuvren/backend-memory purgeScope (KRT-BF006)", () => {
     // A second backend bound to the dropped Scope and the same store also sees
     // an empty partition — the drop cleared the shared substrate entry, not just
     // one instance's view.
-    const scopeARebound = createMemoryBackend({ scope: "tenant-a", store });
+    const scopeARebound = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-a",
+      store,
+    });
     await scopeARebound.transact(async (tx) => {
       expect(await tx.objects.has(recordA.hash)).toBe(false);
     });
   });
 
   test("purgeScope is a safe no-op on an already empty scope partition", async () => {
-    const backend = createMemoryBackend({ scope: "tenant-empty" });
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      scope: "tenant-empty",
+    });
     expect(backend.purgeScope).toBeDefined();
     await backend.purgeScope?.();
 

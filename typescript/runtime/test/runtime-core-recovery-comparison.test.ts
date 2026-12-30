@@ -32,6 +32,7 @@
 // nested JSON signal data.
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { assertKernelRecord } from "@tuvren/core";
@@ -287,7 +288,10 @@ const executeKeyedRecovery = async (retryKey: string) => {
 
 const executeKeyedRecoveryAfterEmptyInputPreemption = async () => {
   let nowMs = 1;
-  const backend = createMemoryBackend({ now: () => nowMs });
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    now: () => nowMs,
+  });
   const kernel = createRuntimeKernel({
     backend,
   });
@@ -608,7 +612,10 @@ describe("framework-runtime-core", () => {
   test("reincorporates a keyed retry when the recovered turn has no initial input", async () => {
     let nowMs = 1;
     const kernel = createRuntimeKernel({
-      backend: createMemoryBackend({ now: () => nowMs }),
+      backend: createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
+        now: () => nowMs,
+      }),
     });
     const runner = {
       execute: fromSynchronousVariadicAwaited(() => ({
@@ -691,7 +698,10 @@ describe("framework-runtime-core", () => {
   test("does not treat a first keyed steer as the recovered turn initial input", async () => {
     let nowMs = 1;
     const kernel = createRuntimeKernel({
-      backend: createMemoryBackend({ now: () => nowMs }),
+      backend: createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
+        now: () => nowMs,
+      }),
     });
     const runner = {
       execute: fromSynchronousVariadicAwaited(() => ({

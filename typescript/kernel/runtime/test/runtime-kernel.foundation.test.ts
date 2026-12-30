@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
@@ -27,7 +28,9 @@ import {
 
 describe("createRuntimeKernel foundation", () => {
   test("schema.register rejects duplicate schema ids even for identical payloads", async () => {
-    const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const kernel = createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    });
 
     expect(await kernel.schema.register(TEST_SCHEMA)).toBe(
       TEST_SCHEMA.schemaId

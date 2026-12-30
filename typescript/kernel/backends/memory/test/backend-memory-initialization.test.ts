@@ -15,6 +15,7 @@
  */
 
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
 
 import { TuvrenPersistenceError } from "@tuvren/core";
@@ -174,7 +175,9 @@ if (firstModule === undefined) {
     }
     expect(Object.keys(validationError.details)).toEqual(["label", "threadId"]);
 
-    const backend = publicApi.createMemoryBackend();
+    const backend = publicApi.createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     expect(await backend.health()).toEqual({ ok: true });
     expect(
       await backend.transact(async () => await Promise.resolve("committed"))

@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   mkdtemp,
   readFile,
@@ -62,7 +63,9 @@ const keyedSignal = (text: string, admissionKey: string): InputSignal => ({
 const createOrchestrationFixture = (options?: {
   delayChildBinding?: boolean;
 }) => {
-  const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+  const kernel = createRuntimeKernel({
+    backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+  });
   const runner = createStaticRunner(async (context) => {
     const steeringSeen = context.messages.some(
       (message) =>
@@ -446,7 +449,9 @@ describe("KRT-CS002 admission-key persistence", () => {
         return;
       }
 
-      const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+      const kernel = createRuntimeKernel({
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+      });
       const firstIterationReady = Promise.withResolvers<null>();
       const releaseFirstIteration = Promise.withResolvers<null>();
       const runner = createStaticRunner(async (context) => {
@@ -516,7 +521,9 @@ describe("KRT-CS002 admission-key persistence", () => {
 
   test("stores the keyless initial message under its pre-change hash", async () => {
     const fixture = await readAdmissionKeylessFixture();
-    const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+    const kernel = createRuntimeKernel({
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    });
     const runtime = createTuvrenRuntime({
       defaultRunnerId: "fake",
       kernel,
@@ -584,7 +591,10 @@ describe("KRT-CS002 admission-key persistence", () => {
 
   test("keeps a keyed staged steering message atomic through stale-run preemption", async () => {
     let nowMs = 1;
-    const backend = createMemoryBackend({ now: () => nowMs });
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      now: () => nowMs,
+    });
     const kernel = createRuntimeKernel({ backend });
     const runtime = createTuvrenRuntime({
       defaultRunnerId: "unused",
@@ -652,7 +662,10 @@ describe("KRT-CS002 admission-key persistence", () => {
 
   test("leaves no message or key when stale-run preemption happens before staging", async () => {
     let nowMs = 1;
-    const backend = createMemoryBackend({ now: () => nowMs });
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      now: () => nowMs,
+    });
     const kernel = createRuntimeKernel({ backend });
     const runtime = createTuvrenRuntime({
       defaultRunnerId: "unused",

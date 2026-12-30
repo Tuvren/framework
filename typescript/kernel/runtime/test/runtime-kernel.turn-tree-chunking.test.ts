@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { hashKernelRecord } from "@tuvren/kernel-protocol";
@@ -125,7 +126,7 @@ const withCountingOrderedPathChunkPuts = (
 describe("createRuntimeKernel chunk-aware TurnTree caller writes", () => {
   test("checkpoints preserve supplied trees, interleaved path order and earlier chunks across batches", async () => {
     const { backend, putCount } = withCountingOrderedPathChunkPuts(
-      createMemoryBackend()
+      createMemoryBackend({ asyncContext: new AsyncLocalStorage() })
     );
     const kernel = createRuntimeKernel({ backend, now: () => 1 });
     const schemaId = await kernel.schema.register({
@@ -358,7 +359,7 @@ describe("createRuntimeKernel chunk-aware TurnTree caller writes", () => {
 
   test("single-item appends past the threshold trigger exactly one new orderedPathChunks.put, not a full re-chunk", async () => {
     const { backend, putCount } = withCountingOrderedPathChunkPuts(
-      createMemoryBackend()
+      createMemoryBackend({ asyncContext: new AsyncLocalStorage() })
     );
     const fixture = await createThreadFixture({ backend });
     const rootTurnTreeHash = await rootTurnTreeHashOf(

@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import {
@@ -39,7 +40,9 @@ import {
 
 describe("@tuvren/backend-memory rollback", () => {
   test("allows replacement runs to be created before a paused run is failed within one transaction", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -154,7 +157,9 @@ describe("@tuvren/backend-memory rollback", () => {
   });
 
   test("rejects child turns written before their parent in the same transaction", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -255,7 +260,9 @@ describe("@tuvren/backend-memory rollback", () => {
   });
 
   test("allows archive branches to be written after the source branch rewind in the same transaction", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -344,7 +351,9 @@ describe("@tuvren/backend-memory rollback", () => {
   });
 
   test("rejects backward rollback transactions that leave a newly created active run on the archived segment", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -457,7 +466,9 @@ describe("@tuvren/backend-memory rollback", () => {
   });
 
   test("rejects threads that reuse another thread's root turn node", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -501,7 +512,9 @@ describe("@tuvren/backend-memory rollback", () => {
   });
 
   test("rejects runs whose created turn nodes are not lineage ordered", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -599,7 +612,9 @@ describe("@tuvren/backend-memory rollback", () => {
   });
 
   test("rejects runs whose created turn nodes repeat hashes", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -688,7 +703,9 @@ describe("@tuvren/backend-memory rollback", () => {
   });
 
   test("rejects runs whose created turn node ledger skips intermediate nodes", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
