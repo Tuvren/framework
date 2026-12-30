@@ -81,7 +81,6 @@ import {
 } from "./control-runner.ts";
 import type { NegativeControlRunOptions } from "./control-runner.ts";
 import {
-  controlPartition,
   LIVE_CONTROL_PARTITIONS,
   liveControlPartition,
   NEGATIVE_CONTROL_PORTS,
@@ -577,10 +576,7 @@ export const selectControlInvocation = async (args: readonly string[]) => {
     return selectControlConfigs(args);
   }
   const partition = args[1];
-  if (
-    partition !== "durable" &&
-    !LIVE_CONTROL_PARTITIONS.some((id) => id === partition)
-  ) {
+  if (!LIVE_CONTROL_PARTITIONS.some((id) => id === partition)) {
     throw new Error("Unknown control partition");
   }
   const paths = new Set(
@@ -589,11 +585,9 @@ export const selectControlInvocation = async (args: readonly string[]) => {
   const selected = new Set<string>();
   const peers = new Set<string>();
   for (const path of paths) {
-    const adapter = await readValidatedAdapterManifest(path);
-    const owner =
-      partition === "durable"
-        ? controlPartition(adapter)
-        : liveControlPartition(adapter);
+    const owner = liveControlPartition(
+      await readValidatedAdapterManifest(path)
+    );
     if (owner === partition) {
       selected.add(path);
     } else if (partition !== "memory" && owner !== "memory") {

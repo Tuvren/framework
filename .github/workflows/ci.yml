@@ -116,7 +116,8 @@ jobs:
       fail-fast: false
       matrix:
         group:
-          - durable-certificates
+          - durable-shared-certificates
+          - durable-local-certificates
           - durable-shared-controls
           - durable-local-controls
           - memory-certificates

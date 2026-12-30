@@ -8,7 +8,8 @@ import {
 import type { VerificationPhase, VerificationStep } from "./verify.js";
 
 export const CI_GROUPS = [
-  "durable-certificates",
+  "durable-shared-certificates",
+  "durable-local-certificates",
   "durable-shared-controls",
   "durable-local-controls",
   "memory-certificates",
@@ -32,14 +33,14 @@ const needsRustAdapter = new Set<Group>([
   "memory-controls",
 ]);
 
-const bundleTests = new Map<string, Group>([
+const bundleTests = new Map<string, readonly Group[]>([
   [
     "tools/conformance/certification/bundle-contract.test.ts",
-    "memory-certificates",
+    ["memory-certificates"],
   ],
   [
     "tools/conformance/certification/durable-bundle-contract.test.ts",
-    "durable-certificates",
+    ["durable-local-certificates", "durable-shared-certificates"],
   ],
 ]);
 
@@ -83,21 +84,23 @@ const selectStep = (
     case "Rust kernel certification":
       return rustSteps(group, step);
     case "certificate artifact prerequisites":
-      return ["quality", "tools", "harness", "compatibility"].includes(group)
+      return ["packages", "adapters", "conformance"].includes(group)
+        ? []
+        : [step];
+    case TOOLING_ACCEPTANCE_STEP.id:
+      return selectTests(step, group, (file) => toolingGroup(file) === group);
+    case "transition-line targeted builds":
+      // Certificate jobs already built the kernel graph above.
+      return ["quality", "packages", "adapters", "conformance"].includes(group)
         ? [step]
         : [];
-    case TOOLING_ACCEPTANCE_STEP.id:
-      return selectTests(step, group, toolingGroup);
-    case "transition-line targeted builds":
     case REBUILD_KERNEL_ADAPTER_STEP.id:
       return ["tools", "harness", "compatibility"].includes(group)
         ? []
         : [step];
     case "built-adapter tooling acceptance suites":
-      return selectTests(
-        step,
-        group,
-        (file) => bundleTests.get(file) ?? "adapters"
+      return selectTests(step, group, (file) =>
+        (bundleTests.get(file) ?? ["adapters"]).includes(group)
       );
     case "transition-line targeted tests":
       return group === "packages" ? [step] : [];
@@ -134,13 +137,13 @@ const toolingGroup = (file: string): Group => {
 const selectTests = (
   step: VerificationStep,
   group: Group,
-  owner: (file: string) => Group
+  include: (file: string) => boolean
 ): VerificationStep[] => {
   const [runner, action, ...files] = step.command;
   if (runner !== "bun" || action !== "test" || files.length === 0) {
     throw new Error(`Cannot partition ${step.id}`);
   }
-  const selected = files.filter((file) => owner(file) === group);
+  const selected = files.filter(include);
   if (selected.length === 0) {
     return [];
   }

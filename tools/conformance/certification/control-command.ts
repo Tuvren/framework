@@ -2,6 +2,7 @@ import {
   CONTROL_DRIVER,
   CONTROL_INVOCATION,
 } from "../meta-conformance/control-invocation.js";
+import { LIVE_CONTROL_PARTITIONS } from "../meta-conformance/negative-control-config.js";
 import type { ControlPartition } from "../meta-conformance/negative-control-config.js";
 
 // Preloaded before any marked Bun test file, and imported before discovery.
@@ -32,23 +33,20 @@ const durableProfiles = [
   "kernel.backend-spi.persistent-reopen",
 ];
 
-const testPartition = (consumer: string): ControlPartition | undefined => {
-  if (
-    consumer === "bundle" &&
-    process.env.VERIFY_GROUP === "memory-certificates"
-  ) {
-    return "memory";
-  }
-  if (
-    consumer === "durable" &&
-    process.env.VERIFY_GROUP === "durable-certificates"
-  ) {
-    return "durable";
-  }
-};
+type Consumer = "bundle" | "durable" | "conformance";
+
+export const testPartition = (
+  consumer: Consumer,
+  group = process.env.VERIFY_GROUP
+): ControlPartition | undefined =>
+  LIVE_CONTROL_PARTITIONS.find(
+    (id) =>
+      group === `${id}-certificates` &&
+      consumer === (id === "memory" ? "bundle" : "durable")
+  );
 
 export const controlReportCommand = (
-  consumer: "bundle" | "durable" | "conformance",
+  consumer: Consumer,
   report: string,
   partition = testPartition(consumer)
 ): string[] => [

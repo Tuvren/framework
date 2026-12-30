@@ -2,7 +2,7 @@
 
 Positive certification runs the full applicable suite. For each profile, the negative-control runner selects the checks containing each implementation mutant's designated assertions. For observation and instrumentation controls it follows the declared claims. The same unmutated checks run before and after the batch, including the profile's conditional assertions. Each mutant runs in a fresh harness process. Its collateral failures describe only the selected checks. The report includes the replay command for that selection.
 
-CI assigns each adapter to one live certification job using its persistence and shared lease clock capabilities. Each job runs all of the adapter's profiles, checks the complementary conditional branches on a local peer when required, and produces its own control report. The durable bundle contract also exercises both storage models together. No job consumes a certificate or control report from a different runner.
+CI assigns adapters to jobs using their persistence and shared lease clock capabilities. Each job runs all of the adapter's profiles, checks the complementary conditional branches on a local peer when required, and produces its own control report. The durable bundle contract runs once per storage model in CI and exercises both together locally. No job consumes a certificate or control report from a different runner.
 
 Run these commands from the repository root with the worktree environment loaded. The build targets produce the kernel backends, the TypeScript kernel adapter bundle, and the Rust adapter executable.
 

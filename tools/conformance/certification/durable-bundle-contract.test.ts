@@ -9,10 +9,12 @@ import { spawn } from "bun";
 import { PINNED_CERTIFICATION_EVIDENCE } from "../../scripts/conformance/certification-schema-examples.ts";
 import { assertConformanceEvidence } from "../../scripts/lib/conformance-contract.ts";
 import { readAdapterManifest } from "../harness/run-plans.ts";
+import { liveControlPartition } from "../meta-conformance/negative-control-config.ts";
 import { finishCertificate } from "./bundle.ts";
 import {
   controlReportCommand,
   controlReportEnvironment,
+  testPartition,
 } from "./control-command.ts";
 import {
   assertCertificateUndetectedClaims,
@@ -481,6 +483,8 @@ test("durable certificates share a run and link to matching profile control gate
         }
       }
     }
+    const partition = testPartition("durable");
+    const verified: string[] = [];
     for (const [backend, adapter, profiles] of [
       [
         "sqlite",
@@ -498,6 +502,10 @@ test("durable certificates share a run and link to matching profile control gate
         ],
       ],
     ] as const) {
+      const manifest = await readAdapterManifest(adapter);
+      if (partition && liveControlPartition(manifest) !== partition) {
+        continue;
+      }
       const output = path.join(directory, backend);
       await mkdir(output);
       const result = await run([
@@ -529,7 +537,6 @@ test("durable certificates share a run and link to matching profile control gate
             status: "certified",
             complete: true,
           });
-          const manifest = await readAdapterManifest(adapter);
           const claimed = [
             ...(await readProfileAuthority(manifest.authorityPackets)).values(),
           ]
@@ -596,7 +603,9 @@ test("durable certificates share a run and link to matching profile control gate
         expect(bundle.runId).toBe(bundles[0]?.runId);
         expect(bundle.digests).toEqual(bundles[0]?.digests);
       }
+      verified.push(adapter);
     }
+    expect(verified).toHaveLength(partition ? 1 : 2);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
