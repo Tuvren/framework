@@ -165,19 +165,26 @@ func (b *InMemoryBackend) state() *scopeState { return b.store.state(b.scope) }
 func (b *InMemoryBackend) Clock() Clock { return b.clock }
 
 func (b *InMemoryBackend) PutObject(mediaType string, data []byte) StoredObject {
-	st := b.state()
+	hash := HashBytesToHex(data)
+	if existing, ok := b.GetObject(hash); ok {
+		return existing
+	}
+	// Snapshot the bytes before the clock can call back into the caller.
+	return b.state().putObjectAt(hash, mediaType, append([]byte(nil), data...), b.clock.NowMs())
+}
+
+func (st *scopeState) putObjectAt(hash, mediaType string, data []byte, now int64) StoredObject {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 
-	hash := HashBytesToHex(data)
 	if existing, ok := st.objects[hash]; ok {
 		return existing
 	}
 	stored := StoredObject{
 		Hash:        hash,
 		MediaType:   mediaType,
-		Bytes:       append([]byte(nil), data...),
-		CreatedAtMs: b.clock.NowMs(),
+		Bytes:       data,
+		CreatedAtMs: now,
 	}
 	st.objects[hash] = stored
 	return stored
@@ -452,13 +459,15 @@ func (b *InMemoryBackend) swapHead(branchID, expectedHead, newHead string, updat
 }
 
 func (b *InMemoryBackend) PutRun(run Run) bool {
-	st := b.state()
+	return b.state().putRunAt(run, b.clock.NowMs())
+}
+
+func (st *scopeState) putRunAt(run Run, now int64) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if _, exists := st.runs[run.RunID]; exists {
 		return false
 	}
-	now := b.clock.NowMs()
 	run.CreatedAtMs = now
 	run.UpdatedAtMs = now
 	st.runs[run.RunID] = run
@@ -516,6 +525,7 @@ func (st *scopeState) storeRun(run Run, now int64, pending *checkpointReservatio
 		// Archival rollback terminates this Run and its reservation together.
 		run.PendingCheckpointHash = ""
 		run.PendingCheckpointKind = ""
+		pending = nil
 	}
 	if existing.PendingCheckpointHash != run.PendingCheckpointHash {
 		pool.pending = pending

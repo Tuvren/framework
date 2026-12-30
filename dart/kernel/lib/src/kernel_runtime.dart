@@ -592,7 +592,7 @@ class Kernel {
       newHead,
     );
 
-    final affected =
+    List<Run> affectedRuns() =>
         backend
             .listRunsByBranch(branchId)
             .where(
@@ -602,9 +602,20 @@ class Kernel {
                   _runTouchesSegment(run, abandoned),
             )
             .toList();
-    for (final run in affected) {
+    for (final run in affectedRuns()) {
       journalFor(backend)?.requireIdle(run.runId);
     }
+    // Sampling the clock can reconcile a published checkpoint. Select fresh
+    // Run records only after the callback and never archive a displaced head.
+    final now = clock.nowMs();
+    if (backend.getBranch(branchId)?.headTurnNodeHash !=
+        branch.headTurnNodeHash) {
+      throw KernelException(
+        errCheckpointLateralConflict,
+        'branch "$branchId" moved before archival rollback',
+      );
+    }
+    final affected = affectedRuns();
     var archiveOrdinal = 1;
     for (final candidate in backend.listBranchesByThread(branch.threadId)) {
       if (candidate.archivedFromBranchId == branchId) archiveOrdinal++;
@@ -615,7 +626,6 @@ class Kernel {
       archiveOrdinal,
     );
 
-    final now = clock.nowMs();
     final publishTurns = <void Function()>[];
     for (final run in affected) {
       if (journalFor(backend)?.published(run.runId) ?? false) {
@@ -656,7 +666,7 @@ class Kernel {
         run.pendingCheckpointKind = null;
         run.pendingTurnUpdatedAtMs = null;
       }
-      backend.updateRun(run);
+      _writeRun(run.runId, () => backend.updateRun(run));
     }
 
     backend.updateBranchHead(branchId, newHead, now);

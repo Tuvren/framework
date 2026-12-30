@@ -21,6 +21,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	kernel "github.com/tuvren/framework/go/kernel"
 )
@@ -336,7 +337,7 @@ func TestInterruptedTurnPublication(t *testing.T) {
 		"rewind", "rewind during CAS", "sibling", "descendant", "already published", "rewound publication", "rewound publication with sibling",
 	} {
 		t.Run(scenario, func(t *testing.T) {
-			clock := kernel.NewManualClock(10)
+			clock := &archivalClock{ManualClock: kernel.NewManualClock(10)}
 			backend := kernel.NewInMemoryBackend(clock)
 			k := kernel.NewKernel("scope", clock, backend)
 			must := func(err error) {
@@ -637,7 +638,19 @@ func TestInterruptedTurnPublication(t *testing.T) {
 			if scenario == "early" {
 				clock.SetMs(9)
 			}
-			must(k.ReconcileRun("run"))
+			if scenario == "rewind" {
+				var observed bool
+				clock.observe = func() {
+					turn, ok := k.GetTurn("turn")
+					observed = ok && turn.HeadTurnNodeHash == root
+				}
+				must(writeWithClockCallback(t, func() error { return k.ReconcileRun("run") }))
+				if !observed {
+					t.Fatal("fresh recovery clock did not observe the previous Turn")
+				}
+			} else {
+				must(k.ReconcileRun("run"))
+			}
 			if race, ok := k.Backend.(*siblingBeforeSwap); ok && race.publish != nil {
 				t.Fatal("recovery skipped the expected CAS")
 			}
@@ -842,8 +855,34 @@ func checkCheckpointStaging(t *testing.T, scenario string) {
 	}
 }
 
+type archivalClock struct {
+	*kernel.ManualClock
+	observe func()
+}
+
+func (clock *archivalClock) NowMs() int64 {
+	if observe := clock.observe; observe != nil {
+		clock.observe = nil
+		observe()
+	}
+	return clock.ManualClock.NowMs()
+}
+
+func writeWithClockCallback(t *testing.T, write func() error) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- write() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(2 * time.Second):
+		t.Fatal("writer deadlocked during clock callback")
+		return nil
+	}
+}
+
 func TestRewindReleasesTrackedCheckpoint(t *testing.T) {
-	for _, operation := range []string{"draft", "step", "sibling", "complete", "preempt"} {
+	for _, operation := range []string{"draft", "step", "sibling", "complete", "preempt", "checkpoint clock", "archive clock"} {
 		t.Run(operation, func(t *testing.T) { checkArchivedCheckpoint(t, operation) })
 	}
 }
@@ -855,7 +894,7 @@ func checkArchivedCheckpoint(t *testing.T, operation string) {
 			t.Fatal(err)
 		}
 	}
-	clock := kernel.NewManualClock(10)
+	clock := &archivalClock{ManualClock: kernel.NewManualClock(10)}
 	backend := kernel.NewInMemoryBackend(clock)
 	k := kernel.NewKernel("scope", clock, backend)
 	must(k.RegisterSchema(canonicalSchema()))
@@ -902,7 +941,7 @@ func checkArchivedCheckpoint(t *testing.T, operation string) {
 		switch operation {
 		case "complete":
 			last = "c"
-		case "step", "sibling":
+		case "step", "sibling", "checkpoint clock", "archive clock":
 			last = "b"
 		}
 	}
@@ -922,7 +961,48 @@ func checkArchivedCheckpoint(t *testing.T, operation string) {
 		checkProgress()
 	}
 	clock.SetMs(30)
-	must(k.SetBranchHead("main", root))
+	if operation == "checkpoint clock" || operation == "archive clock" {
+		other := kernel.NewKernel("scope", clock, backend)
+		otherThread, err := other.CreateThread("other", "schema_main", "other")
+		must(err)
+		otherRoot := otherThread.RootTurnNodeHash
+		must(other.CreateTurn("other", "other", "other", "", otherRoot))
+		must(other.CreateRun("other", "other", "other", "schema_main", otherRoot, steps))
+		rewind := func() error { return k.SetBranchHead("main", root) }
+		complete := func() error {
+			_, err := other.CompleteStep("other", "a", "", "")
+			return err
+		}
+		var nested error
+		called := false
+		outer := complete
+		clock.observe = func() {
+			called = true
+			nested = rewind()
+		}
+		if operation == "archive clock" {
+			outer = rewind
+			// The archive samples the Branch clock first and the Run clock second.
+			clock.observe = func() {
+				clock.observe = func() {
+					called = true
+					nested = complete()
+				}
+			}
+		}
+		must(writeWithClockCallback(t, outer))
+		must(nested)
+		state, err := other.RecoveryState("other")
+		must(err)
+		otherTurn, _ := other.GetTurn("other")
+		otherBranch, _ := backend.GetBranch("other")
+		if !called || state.LastCompletedStepID != "a" || state.LastTurnNodeHash == otherRoot ||
+			otherTurn.HeadTurnNodeHash != state.LastTurnNodeHash || otherBranch.HeadTurnNodeHash != state.LastTurnNodeHash {
+			t.Fatalf("independent checkpoint did not publish: %+v", state)
+		}
+	} else {
+		must(k.SetBranchHead("main", root))
+	}
 	checkProgress()
 	branch, _ := backend.GetBranch("main")
 	branches := backend.ListBranchesByThread("thread")

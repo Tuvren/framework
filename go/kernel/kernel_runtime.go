@@ -558,6 +558,8 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 		return err
 	}
 
+	journal := journalFor(k.Backend)
+	runTimes := make(map[string]int64)
 	for _, run := range k.Backend.ListRunsByBranch(branchID) {
 		if !isActiveRunStatus(run.Status) || !runTouchesSegment(run, abandoned) {
 			continue
@@ -567,6 +569,18 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 			return err
 		}
 		defer release()
+		if journal != nil {
+			runTimes[run.RunID] = 0
+		}
+	}
+	// Both clocks can invoke another writer. Keep the Run claims but sample
+	// outside the journal, then validate the Branch and refresh the Runs.
+	now := k.Clock.NowMs()
+	for id := range runTimes {
+		runTimes[id] = k.Backend.Clock().NowMs()
+	}
+	if current, ok := k.Backend.GetBranch(branchID); !ok || current.HeadTurnNodeHash != branch.HeadTurnNodeHash {
+		return newKernelError(ErrCheckpointLateralConflict, "branch %q moved before archival rollback", branchID)
 	}
 	archiveOrdinal := 1
 	for _, candidate := range k.Backend.ListBranchesByThread(branch.ThreadID) {
@@ -576,13 +590,14 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 	}
 	archiveBranchID := k.allocateArchiveBranchID(branchID, branch.HeadTurnNodeHash, archiveOrdinal)
 
-	now := k.Clock.NowMs()
 	var affected []Run
 	var publishTurns []func()
-	journal := journalFor(k.Backend)
 	for _, run := range k.Backend.ListRunsByBranch(branchID) {
 		if !isActiveRunStatus(run.Status) || !runTouchesSegment(run, abandoned) {
 			continue
+		}
+		if _, claimed := runTimes[run.RunID]; journal != nil && !claimed {
+			return newKernelError(ErrRunPendingCheckpoint, "run %q changed during archival rollback", run.RunID)
 		}
 		if journal != nil && journal.published(run.RunID) {
 			if len(publishTurns) == 0 {
@@ -616,7 +631,11 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 	for _, run := range affected {
 		k.Backend.DrainStagedResults(run.RunID)
 		run.Status = RunStatusFailed
-		k.Backend.UpdateRun(run)
+		if journal != nil {
+			journal.updateRunAt(run, runTimes[run.RunID], 0)
+		} else {
+			k.Backend.UpdateRun(run)
+		}
 	}
 
 	if _, err := k.Backend.UpdateBranchHead(branchID, newHead, now); err != nil {
@@ -700,7 +719,10 @@ func requireUniqueStepIDs(steps []StepDeclaration) error {
 func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash string, stepSequence []StepDeclaration) error {
 	journal := journalFor(k.Backend)
 	turnIndex := -1
+	putRun := k.Backend.PutRun
 	if journal != nil {
+		now := k.Backend.Clock().NowMs()
+		putRun = func(run Run) bool { return journal.putRunAt(run, now) }
 		journal.Lock()
 		defer journal.Unlock()
 		turnIndex = journal.index(turnID)
@@ -737,7 +759,7 @@ func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash 
 		StepSequence:      stepSequence,
 		ThreadID:          branch.ThreadID,
 	}
-	if !k.Backend.PutRun(run) {
+	if !putRun(run) {
 		return newKernelError("kernel_runtime_run_already_exists", "run %q already exists", runID)
 	}
 	if turnIndex >= 0 {
@@ -888,12 +910,16 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		return "", run, err
 	}
 	newNode.Hash = hash
+	now := k.Clock.NowMs()
 	journal := journalFor(k.Backend)
+	eventTime := now
 	if journal != nil {
+		if preemptionEvent != nil && !k.Backend.HasObject(eventHash) {
+			eventTime = k.Backend.Clock().NowMs()
+		}
 		journal.Lock()
 		defer journal.Unlock()
 	}
-	now := k.Clock.NowMs()
 	tracked := journal != nil && journal.trackedRuns[run.RunID] != nil
 	if tracked {
 		branch, ok := k.Backend.GetBranch(run.BranchID)
@@ -909,7 +935,11 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		return "", run, err
 	}
 	if preemptionEvent != nil {
-		k.Backend.PutObject(preemptionEventMediaType, preemptionEvent)
+		if journal != nil {
+			journal.putObjectAt(eventHash, preemptionEventMediaType, preemptionEvent, eventTime)
+		} else {
+			k.Backend.PutObject(preemptionEventMediaType, preemptionEvent)
+		}
 	}
 	var tree *TurnTree
 	if treeHash == "" && len(consumed) != 0 {

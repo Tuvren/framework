@@ -83,10 +83,16 @@ func (k *Kernel) ReconcileRun(runID string) error {
 	journal := journalFor(k.Backend)
 	if journal != nil {
 		journal.Lock()
-		defer journal.Unlock()
 		tracked = journal.trackedRuns[runID]
 	}
 	run, ok := k.Backend.GetRun(runID)
+	if journal != nil {
+		if tracked == nil {
+			journal.Unlock()
+		} else {
+			defer journal.Unlock()
+		}
+	}
 	if !ok {
 		return newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
 	}
@@ -119,6 +125,19 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			}
 			return branch.HeadTurnNodeHash == pendingHash
 		}
+		var now int64
+		if tracked != nil {
+			now = tracked.checkpointAtMs
+			if branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash && !published() && branch.UpdatedAtMs > now {
+				// A newer rewind needs a fresh Branch timestamp. The Run stays
+				// claimed, but a callback can change the Branch or another Turn.
+				now = journal.sampleUnlocked(k.Clock)
+				branch, ok = k.Backend.GetBranch(run.BranchID)
+				if !ok {
+					return newKernelError("kernel_runtime_branch_not_found", "branch %q not found", run.BranchID)
+				}
+			}
+		}
 		var publishTurn func()
 		if tracked != nil && (branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash || published()) {
 			var err error
@@ -135,12 +154,7 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			// now, CAS'd from exactly the head the pending node was
 			// minted against — never a blind unconditional write — so a
 			// concurrent reconcile/retry racing this one is still safe.
-			var now int64
-			if tracked != nil && branch.UpdatedAtMs <= tracked.checkpointAtMs {
-				now = tracked.checkpointAtMs
-			} else {
-				// An archival rewind can restore the base with a newer stamp.
-				// Moving that Branch again is a new write.
+			if tracked == nil {
 				now = k.Clock.NowMs()
 			}
 			swapped, err := k.Backend.CompareAndSwapBranchHead(run.BranchID, pendingNode.PreviousTurnNodeHash, pendingHash, now)
