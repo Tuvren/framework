@@ -851,7 +851,7 @@ class PostgresBackend implements KrakenBackend {
   private readonly now: () => number;
   private readonly injectedNow: (() => number) | undefined;
   private readonly scopeLockKey: bigint;
-  private readonly endpoint: string;
+  private readonly endpoint: ScopeOwner["endpoint"];
   private readonly postureNow: () => number;
   private postureValidatedAtMs: number | undefined;
   private readonly schemaNameWasDefaulted: boolean;

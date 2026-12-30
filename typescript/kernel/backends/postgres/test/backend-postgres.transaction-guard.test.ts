@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -12,6 +12,7 @@ import { createPostgresBackend } from "../src/index.ts";
 import { createPostgresClient } from "../src/lib/postgres-backend-persistence.ts";
 import {
   checkScopeAncestors,
+  sameEndpoint,
   scopeEndpoint,
   scopeOwners,
 } from "../src/lib/postgres-scope-owner.ts";
@@ -92,10 +93,11 @@ test("equivalent endpoints reject nested closure before a pool can serve another
   const directory = mkdtempSync(path.join(tmpdir(), "pg-"));
   try {
     const hosts = [];
+    const late = path.join(directory, "late");
     if (host.includes("/")) {
       const link = path.join(directory, "s");
       symlinkSync(path.resolve(host), link);
-      hosts.push(`${host}/.`, `${host}/`, link);
+      hosts.push(`${host}/.`, `${host}/`, link, path.join(late, "s"));
     } else {
       hosts.push(`${host},${host}`);
     }
@@ -109,6 +111,10 @@ test("equivalent endpoints reject nested closure before a pool can serve another
       ),
     ];
     try {
+      if (host.includes("/")) {
+        mkdirSync(late);
+        symlinkSync(path.resolve(host), path.join(late, "s"));
+      }
       const result = await owner.transact(async () => {
         const attempts = Promise.all(
           aliases.map(
@@ -189,14 +195,31 @@ test("an offline socket keeps its directory identity before the server starts", 
   const directory = mkdtempSync(path.join(tmpdir(), "pg-"));
   const link = path.join(directory, "alias");
   try {
-    symlinkSync(directory, link);
     const clients = [directory, link, path.join(directory, "missing")].map(
       (host) => createPostgresClient({ host })
     );
     try {
       const [direct, alias, missing] = clients.map(scopeEndpoint);
-      expect(alias).toBe(direct);
-      expect(missing).not.toBe(direct);
+      if (
+        direct === undefined ||
+        alias === undefined ||
+        missing === undefined
+      ) {
+        throw new Error("expected three socket endpoints");
+      }
+      symlinkSync(directory, link);
+      expect(sameEndpoint(direct, missing)).toBe(false);
+      // No server is listening here. A probe through either route would fail.
+      const owner = { key: 1n, endpoint: alias, holder: "active" };
+      const code = await scopeOwners.run(
+        [owner],
+        async () =>
+          await captureErrorCode(
+            async () =>
+              await checkScopeAncestors(owner.key, direct, { host: directory })
+          )
+      );
+      expect(code).toBe("postgres_backend_nested_transaction");
     } finally {
       await Promise.all(
         clients.map(async (client) => {

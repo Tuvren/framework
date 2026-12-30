@@ -28,9 +28,13 @@ import {
 import type { PostgresBackendPersistenceOptions } from "./postgres-backend-persistence.js";
 import { persistenceError } from "./postgres-errors.js";
 
+type ScopeEndpoint =
+  | string
+  | { readonly database: string | null; readonly socket: string };
+
 export interface ScopeOwner {
   readonly key: bigint;
-  readonly endpoint: string;
+  readonly endpoint: ScopeEndpoint;
   holder: string | undefined;
 }
 
@@ -58,9 +62,9 @@ const socketEndpoint = (filename: string): string => {
 
 // Compare only resolved routing fields. A URI and discrete settings can
 // describe the same socket, even when their authentication options differ.
-export const scopeEndpoint = ({ options }: Sql): string => {
+export const scopeEndpoint = ({ options }: Sql): ScopeEndpoint => {
   if (options.path !== false) {
-    return JSON.stringify([options.database, socketEndpoint(options.path)]);
+    return { database: options.database, socket: options.path };
   }
   const targets = options.host.map((host, index) => ({
     host: host.toLowerCase(),
@@ -71,6 +75,21 @@ export const scopeEndpoint = ({ options }: Sql): string => {
     (target) => target.host === first?.host && target.port === first?.port
   );
   return JSON.stringify([options.database, identical ? [first] : targets]);
+};
+
+// Either socket directory may have appeared since the clients were created.
+export const sameEndpoint = (
+  left: ScopeEndpoint,
+  right: ScopeEndpoint
+): boolean => {
+  if (typeof left === "string" || typeof right === "string") {
+    return left === right;
+  }
+  return (
+    left.database === right.database &&
+    (left.socket === right.socket ||
+      socketEndpoint(left.socket) === socketEndpoint(right.socket))
+  );
 };
 
 const nestedScope = () =>
@@ -86,7 +105,7 @@ export const SERVER_START =
 
 export const checkScopeAncestors = async (
   key: bigint,
-  endpoint: string,
+  endpoint: ScopeEndpoint,
   options: PostgresBackendPersistenceOptions
 ): Promise<readonly ScopeOwner[]> => {
   const ancestors = (scopeOwners.getStore() ?? []).filter(
@@ -96,7 +115,7 @@ export const checkScopeAncestors = async (
   if (candidates.length === 0) {
     return ancestors;
   }
-  if (candidates.some((owner) => owner.endpoint === endpoint)) {
+  if (candidates.some((owner) => sameEndpoint(owner.endpoint, endpoint))) {
     throw nestedScope();
   }
 
