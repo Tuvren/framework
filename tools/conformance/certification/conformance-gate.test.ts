@@ -87,6 +87,9 @@ test("CI covers every control configuration once per consumer without splitting 
     const selected = await selectControlInvocation(
       controlReportCommand("conformance", "unused", partition).slice(1)
     );
+    if (partition === "durable-shared") {
+      expect(selected.options.concurrency).toBe(2);
+    }
     for (const config of selected.configs) {
       expect(owners.get(config.controlAdapter) ?? partition).toBe(partition);
       owners.set(config.controlAdapter, partition);
@@ -102,6 +105,9 @@ test("CI covers every control configuration once per consumer without splitting 
     const contract = await selectControlInvocation(
       controlReportCommand(consumer, "unused", selected).slice(1)
     );
+    if (partition === "durable-shared") {
+      expect(contract.options.concurrency).toBe(2);
+    }
     for (const config of contract.configs) {
       expect(owners.get(config.controlAdapter)).toBe(partition);
       contracts.push(identity(config));

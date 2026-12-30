@@ -52,6 +52,9 @@ export const controlReportCommand = (
 ): string[] => [
   CONTROL_DRIVER,
   ...(partition ? ["--ci-partition", partition] : []),
+  // Four profile batches can provision databases at once. Bound connection
+  // bursts on the shared storage runner to two checks per batch.
+  ...(partition === "durable-shared" ? ["--concurrency", "2"] : []),
   ...(consumer === "conformance"
     ? []
     : [
