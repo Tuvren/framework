@@ -90,7 +90,7 @@ closeout:
   changelog_entries:
     - directory: tasks
       type: changed
-      text: "EPIC-N aligns the development shell, package manager and installed declarations on Bun 1.5.0. Verification and publication preflight reject mismatches. Source checks account for the running Bun version, and asynchronous tests wait for their assertions before inspecting state or cleaning up."
+      text: "EPIC-N aligns the development shell, package manager and installed declarations on Bun 1.5.0. Verification and publication preflight check both the running executable and the Bun version selected by PATH. Source checks account for the running Bun version, and asynchronous tests wait for their assertions before inspecting state or cleaning up."
   candidate_terms: []
   routed_upstream: []
   follow_ups: []
