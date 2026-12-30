@@ -15,7 +15,6 @@
  */
 
 import {
-  createBackendInvariantIntegrityAssertions,
   createBackendInvariantTurnNodeLineage,
   createTurnNodeLineageIndex,
 } from "@tuvren/backend-shared";
@@ -471,14 +470,6 @@ export const assertActiveRunHeadAlignment = (
     );
   }
 };
-
-// oxlint-disable-next-line typescript/unbound-method -- The factory returns a standalone assertion.
-export const { assertTurnParentLink } =
-  createBackendInvariantIntegrityAssertions({
-    canonicalRejections: true,
-    errorPrefix: "memory",
-    getRunActiveTurnNodeHash,
-  });
 
 /**
  * Asserts a backward branch-head move (rewind) preserved history: the same

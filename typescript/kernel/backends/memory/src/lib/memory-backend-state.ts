@@ -15,7 +15,7 @@
  */
 
 import {
-  assertTurnOrdinals,
+  createTurnParentValidator,
   createTurnNodeLineageIndex,
 } from "@tuvren/backend-shared";
 import type { TurnNodeLineageIndex } from "@tuvren/backend-shared";
@@ -28,7 +28,6 @@ import {
   assertRunStartTurnNodeWithinTurnSpan,
   assertTurnNodeBelongsToThreadIndexed,
   assertTurnNodeDescendsFromIndexed,
-  assertTurnParentLink,
   classifyTurnNodeRelationship,
   decodeRunCreatedTurnNodeHashes,
   decodeTurnNodeConsumedStagedResultObjectHashes,
@@ -285,6 +284,10 @@ const validateTurnInvariants = (
   state: BackendState,
   lineageIndex: TurnNodeLineageIndex
 ): void => {
+  const assertTurnParent = createTurnParentValidator(state, {
+    canonicalRejections: true,
+    errorPrefix: "memory",
+  });
   for (const turn of state.turns.values()) {
     const thread = ensureThreadExists(state, turn.threadId, "turn.threadId");
     const branch = ensureBranchExists(state, turn.branchId, "turn.branchId");
@@ -324,7 +327,7 @@ const validateTurnInvariants = (
       lineageIndex
     );
 
-    assertTurnParentLink(state, turn, "turn.parentTurnId");
+    assertTurnParent(turn, "turn.parentTurnId");
   }
 };
 
@@ -528,7 +531,6 @@ export const validateCommittedState = (
   validateThreadInvariants(state);
   validateBranchInvariants(state, baseState, lineageIndex);
   validateTurnNodeInvariants(state);
-  assertTurnOrdinals(state);
   validateTurnInvariants(state, lineageIndex);
   validateRunInvariants(state, lineageIndex);
   validateTurnTreePathInvariants(state);

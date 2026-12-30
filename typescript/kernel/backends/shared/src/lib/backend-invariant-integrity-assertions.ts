@@ -238,30 +238,24 @@ export const listTurnsByThread = (
   return turns;
 };
 
-/** Fixed item capacity of every non-final ordered path chunk. */
-export const ORDERED_PATH_CHUNK_SIZE = 32;
+const earlierHeadsAtStart = (
+  state: BackendState,
+  turn: StoredTurn
+): StoredTurn[] => {
+  const ordinal = turnOrdinal(state, turn.turnId);
+  return listTurnsByThread(state, turn.threadId, turn.turnId).filter(
+    (candidateTurn) =>
+      candidateTurn.headTurnNodeHash === turn.startTurnNodeHash &&
+      turnOrdinal(state, candidateTurn.turnId) < ordinal
+  );
+};
 
-/**
- * Builds the integrity-assertion invariant surface shared by the SQLite and
- * PostgreSQL backends: turn-parent-link legality, backward-branch-move
- * archival, chunked ordered-path-chunk layout, and the generic
- * idempotent-rewrite guard for immutable content-addressed records. The only
- * backend-specific behavior is the error-code prefix (delegated to the
- * record-utils factory built from the same config) and the injected
- * `getRunActiveTurnNodeHash` dependency.
- */
-export const createBackendInvariantIntegrityAssertions = (
-  config: BackendInvariantIntegrityAssertionsConfig
-): BackendInvariantIntegrityAssertions => {
-  // oxlint-disable-next-line typescript/unbound-method -- Compatibility: preserve method-signature variance; the injected implementation is a standalone function.
-  const { ensureImmutableRecordMatch, ensureTurnExists, persistenceError } =
-    createBackendInvariantRecordUtils(config);
-
-  const code = (suffix: string): string =>
-    `${config.errorPrefix}_backend_${suffix}`;
-
-  // Indexed lookups can supply these facts directly. Only rejection details need every ID.
-  const assertParentChoice = (
+const createParentChoiceAssertion =
+  (
+    errorPrefix: string,
+    persistenceError: BackendInvariantRecordUtils["persistenceError"]
+  ) =>
+  (
     turn: StoredTurn,
     parentTurn: StoredTurn | null,
     label: string,
@@ -291,7 +285,7 @@ export const createBackendInvariantIntegrityAssertions = (
     if (parentTurn.threadId !== turn.threadId) {
       throw persistenceError(
         "stored turns must reference a parent turn on the same thread",
-        code("turn_parent_thread_mismatch"),
+        errorCode(errorPrefix, "turn_parent_thread_mismatch"),
         {
           parentThreadId: parentTurn.threadId,
           threadId: turn.threadId,
@@ -320,7 +314,7 @@ export const createBackendInvariantIntegrityAssertions = (
     ) {
       throw persistenceError(
         `${label} must reference the immediately previous semantic turn at record.startTurnNodeHash`,
-        code("turn_parent_not_immediate_predecessor"),
+        errorCode(errorPrefix, "turn_parent_not_immediate_predecessor"),
         {
           candidateParentTurnIds: matches.candidateIds(turn.branchId),
           expectedParentTurnId: matches.latestSameBranchId,
@@ -330,6 +324,104 @@ export const createBackendInvariantIntegrityAssertions = (
       );
     }
   };
+
+type LatestTurnByBranch = Map<string, string>;
+type HeadsByNode = Map<string, LatestTurnByBranch>;
+
+interface EarlierHeads {
+  hasAny: boolean;
+  latestSameBranchId: string | null;
+}
+
+/**
+ * Check order once and prepare parent checks for one immutable Scope snapshot.
+ * Capture the earlier matches before adding each head. Defer errors to the
+ * caller's validation order and enumerate candidate IDs only on rejection.
+ */
+export const createTurnParentValidator = (
+  state: BackendState,
+  config: BackendInvariantRecordUtilsConfig
+): ((turn: StoredTurn, label: string) => void) => {
+  assertTurnOrdinals(state);
+  const utils = createBackendInvariantRecordUtils(config);
+  const assertParentChoice = createParentChoiceAssertion(
+    config.errorPrefix,
+    // oxlint-disable-next-line typescript/unbound-method -- The factory returns a standalone error constructor.
+    utils.persistenceError
+  );
+  const earlier = new Map<StoredTurn, EarlierHeads>();
+  const threads = new Map<string, HeadsByNode>();
+  const ordered = [...state.turnOrdinals].toSorted(
+    ([, left], [, right]) => left - right
+  );
+  for (const [id] of ordered) {
+    const turn = utils.ensureTurnExists(state, id, "turn.turnId");
+    const heads =
+      threads.get(turn.threadId) ?? new Map<string, LatestTurnByBranch>();
+    const matches = heads.get(turn.startTurnNodeHash);
+    earlier.set(turn, {
+      hasAny: matches !== undefined,
+      latestSameBranchId: matches?.get(turn.branchId) ?? null,
+    });
+    const branches =
+      heads.get(turn.headTurnNodeHash) ?? new Map<string, string>();
+    branches.set(turn.branchId, id);
+    heads.set(turn.headTurnNodeHash, branches);
+    threads.set(turn.threadId, heads);
+  }
+
+  return (turn, label) => {
+    const matches = earlier.get(turn);
+    if (!matches) {
+      throw new Error("Turn does not belong to this validation pass");
+    }
+    const parent =
+      turn.parentTurnId === null
+        ? null
+        : utils.ensureTurnExists(state, turn.parentTurnId, label);
+    assertParentChoice(turn, parent, label, {
+      ...matches,
+      // assertParentChoice checks Thread and head equality before eligibility.
+      parentEligible:
+        parent !== null &&
+        turnOrdinal(state, parent.turnId) < turnOrdinal(state, turn.turnId),
+      candidateIds: (branchId) =>
+        earlierHeadsAtStart(state, turn)
+          .filter(
+            (candidate) =>
+              branchId === undefined || candidate.branchId === branchId
+          )
+          .map((candidate) => candidate.turnId),
+    });
+  };
+};
+
+/** Fixed item capacity of every non-final ordered path chunk. */
+export const ORDERED_PATH_CHUNK_SIZE = 32;
+
+/**
+ * Builds the integrity-assertion invariant surface shared by the SQLite and
+ * PostgreSQL backends: turn-parent-link legality, backward-branch-move
+ * archival, chunked ordered-path-chunk layout, and the generic
+ * idempotent-rewrite guard for immutable content-addressed records. The only
+ * backend-specific behavior is the error-code prefix (delegated to the
+ * record-utils factory built from the same config) and the injected
+ * `getRunActiveTurnNodeHash` dependency.
+ */
+export const createBackendInvariantIntegrityAssertions = (
+  config: BackendInvariantIntegrityAssertionsConfig
+): BackendInvariantIntegrityAssertions => {
+  // oxlint-disable-next-line typescript/unbound-method -- Compatibility: preserve method-signature variance; the injected implementation is a standalone function.
+  const { ensureImmutableRecordMatch, ensureTurnExists, persistenceError } =
+    createBackendInvariantRecordUtils(config);
+
+  const code = (suffix: string): string =>
+    `${config.errorPrefix}_backend_${suffix}`;
+
+  const assertParentChoice = createParentChoiceAssertion(
+    config.errorPrefix,
+    persistenceError
+  );
 
   const assertLoadedTurnParent = (
     turn: StoredTurn,
@@ -372,16 +464,7 @@ export const createBackendInvariantIntegrityAssertions = (
     turn: StoredTurn,
     label: string
   ): void => {
-    const ordinal = turnOrdinal(state, turn.turnId);
-    const candidateTurnsAtStart = listTurnsByThread(
-      state,
-      turn.threadId,
-      turn.turnId
-    ).filter(
-      (candidateTurn) =>
-        candidateTurn.headTurnNodeHash === turn.startTurnNodeHash &&
-        turnOrdinal(state, candidateTurn.turnId) < ordinal
-    );
+    const candidateTurnsAtStart = earlierHeadsAtStart(state, turn);
     const parentTurn =
       turn.parentTurnId === null
         ? null

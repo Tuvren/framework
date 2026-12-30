@@ -45,6 +45,7 @@ export type {
 } from "./lib/backend-invariant-integrity-assertions.js";
 export {
   assertTurnOrdinals,
+  createTurnParentValidator,
   createBackendInvariantIntegrityAssertions,
   listTurnsByThread,
   ORDERED_PATH_CHUNK_SIZE,
