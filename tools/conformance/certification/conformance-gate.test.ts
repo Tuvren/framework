@@ -19,6 +19,7 @@ import {
   createVerificationPhases,
   runVerificationPhases,
 } from "../../scripts/verify.ts";
+import { runControlBatches } from "../meta-conformance/control-batches.ts";
 import {
   CONTROL_INVOCATION,
   exchangeControlReports,
@@ -51,6 +52,27 @@ const readTrace = async (file: string): Promise<Trace[]> =>
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
+
+test("the longest control queues start first without reordering reports", async () => {
+  const profiles = ["short", "medium", "long", "small", "longest"];
+  const started: string[] = [];
+  const reports = await runControlBatches(
+    profiles.map((profile) => ({ profile, controlAdapter: "adapter" })),
+    ({ profile }) => {
+      started.push(profile);
+      return Promise.resolve(profile);
+    },
+    new Map([
+      ["longest", 12],
+      ["long", 8],
+      ["medium", 5],
+      ["small", 2],
+      ["short", 1],
+    ])
+  );
+  expect(started).toEqual(["longest", "long", "medium", "small", "short"]);
+  expect(reports).toEqual(profiles);
+});
 
 test("CI covers every control configuration once per consumer without splitting a backend", async () => {
   const identity = (config: (typeof NEGATIVE_CONTROL_PORTS)[number]) =>

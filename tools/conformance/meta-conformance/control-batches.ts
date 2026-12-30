@@ -16,7 +16,8 @@ const CONTROL_BATCH_CONCURRENCY = 4;
 
 export const runControlBatches = async <T extends ControlBatch, R>(
   configs: readonly T[],
-  run: (config: T) => Promise<R>
+  run: (config: T) => Promise<R>,
+  profileSizes: ReadonlyMap<string, number> = new Map()
 ): Promise<R[]> => {
   const byStream = new Map<string, IndexedBatch<T>[]>();
   for (const [index, config] of configs.entries()) {
@@ -29,6 +30,11 @@ export const runControlBatches = async <T extends ControlBatch, R>(
     byStream.set(key, group);
   }
   const groups = [...byStream.values()];
+  // Start the largest queues first. A stream stays serial, and results
+  // below still use the original manifest order.
+  const weight = (group: IndexedBatch<T>[]) =>
+    profileSizes.get(group[0].config.profile) ?? 0;
+  groups.sort((a, b) => weight(b) - weight(a));
   const results: R[] = [];
   let nextGroup = 0;
   const worker = async (): Promise<void> => {
