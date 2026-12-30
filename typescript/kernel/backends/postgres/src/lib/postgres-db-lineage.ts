@@ -364,7 +364,7 @@ export const assertTurnNodeBelongsToThreadInDatabase = async (
 };
 
 /**
- * Loads every other turn on the same thread whose head sits at `turn`'s start
+ * Loads each earlier turn on the same thread whose head sits at `turn`'s start
  * node, ordered oldest-first — the candidate set
  * {@link assertTurnParentLinkInDatabase} checks `turn.parentTurnId` against.
  */
@@ -382,8 +382,8 @@ const selectCandidateParentTurns = async (
       WHERE scope = $1
         AND thread_id = $2
         AND head_turn_node_hash = $3
-        AND turn_id <> $4
-      ORDER BY created_at_ms, turn_id
+        AND creation_ordinal < (SELECT creation_ordinal FROM ${table} WHERE scope = $1 AND turn_id = $4)
+      ORDER BY creation_ordinal
     `,
     [scope, turn.threadId, turn.startTurnNodeHash, turn.turnId]
   );
@@ -391,12 +391,9 @@ const selectCandidateParentTurns = async (
 };
 
 /**
- * Asserts a turn's semantic-parent link is canonical: a turn whose start node
- * is another turn's head must name a parent (`null` is only legal for a turn
- * with no predecessor at its start node); the parent must live on the same
- * thread and chain contiguously (parent head === child start); and when the
- * parent shares the branch it must be the immediately previous semantic turn,
- * not an earlier one.
+ * Checks the named parent against earlier heads at the start node.
+ * The latest same-Branch match wins. Any matching source is eligible
+ * for a fork with no same-Branch match. Null requires no match.
  *
  * @throws {TuvrenPersistenceError} The injected persistence error with code
  *   `turn_parent_required`,
@@ -473,13 +470,12 @@ export const assertTurnParentLinkInDatabase = async (
     );
   }
 
-  if (parentTurn.branchId !== turn.branchId) {
-    return;
-  }
-
   if (
-    immediatelyPreviousSameBranchTurn === undefined ||
-    immediatelyPreviousSameBranchTurn.turnId !== parentTurn.turnId
+    !candidateTurnsAtStart.some(
+      (candidate) => candidate.turnId === parentTurn.turnId
+    ) ||
+    (immediatelyPreviousSameBranchTurn !== undefined &&
+      immediatelyPreviousSameBranchTurn.turnId !== parentTurn.turnId)
   ) {
     throw persistenceError(
       `${label} must reference the immediately previous semantic turn at record.startTurnNodeHash`,

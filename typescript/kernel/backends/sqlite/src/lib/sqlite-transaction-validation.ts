@@ -57,7 +57,7 @@ import {
   selectThread,
   selectTurn,
   selectTurnNode,
-  selectTurnsByParentTurnId,
+  selectTurnsAffectedByHeadMove,
   selectTurnTree,
   selectTurnTreePathsByTurnTree,
 } from "./sqlite-lookups.js";
@@ -502,7 +502,7 @@ const validateTurnDependentsInDatabase = (
   db: Database.Database,
   turnId: string
 ): void => {
-  for (const dependentTurn of selectTurnsByParentTurnId(db, turnId)) {
+  for (const dependentTurn of selectTurnsAffectedByHeadMove(db, turnId)) {
     validateTurnInDatabase(db, dependentTurn.turnId);
   }
 

@@ -21,10 +21,7 @@ import type {
   StoredTurn,
 } from "@tuvren/kernel-protocol";
 
-import {
-  compareStoredTurn,
-  createBackendInvariantRecordUtils,
-} from "./backend-invariant-record-utils.js";
+import { createBackendInvariantRecordUtils } from "./backend-invariant-record-utils.js";
 import type {
   BackendInvariantRecordUtils,
   BackendInvariantRecordUtilsConfig,
@@ -184,13 +181,15 @@ export interface BackendInvariantIntegrityAssertions {
   /* oxlint-enable typescript/method-signature-style */
 }
 
-/**
- * Lists a thread's turns in deterministic order (`createdAtMs`, then
- * `turnId`), optionally excluding one turn — used when validating a turn's
- * parent link against its predecessors. Pure and backend-independent (no
- * error codes to raise), so it is exported directly rather than only through
- * {@link createBackendInvariantIntegrityAssertions}.
- */
+const turnOrdinal = (state: BackendState, id: string): number => {
+  const ordinal = state.turnOrdinals.get(id);
+  if (ordinal === undefined || !Number.isSafeInteger(ordinal) || ordinal < 1) {
+    throw new Error("Invalid stored Turn creation ordinal");
+  }
+  return ordinal;
+};
+
+/** Lists a Thread's Turns by recorded creation order, optionally omitting one Turn. */
 export const listTurnsByThread = (
   state: BackendState,
   threadId: string,
@@ -206,7 +205,10 @@ export const listTurnsByThread = (
     turns.push(turn);
   }
 
-  turns.sort(compareStoredTurn);
+  turns.sort(
+    (left, right) =>
+      turnOrdinal(state, left.turnId) - turnOrdinal(state, right.turnId)
+  );
   return turns;
 };
 
@@ -233,12 +235,9 @@ export const createBackendInvariantIntegrityAssertions = (
     `${config.errorPrefix}_backend_${suffix}`;
 
   /**
-   * Asserts a turn's semantic-parent link is canonical: a turn whose start
-   * node is another turn's head must name a parent (`null` is only legal for
-   * a turn with no predecessor at its start node); the parent must live on
-   * the same thread and chain contiguously (parent head === child start);
-   * and when the parent shares the branch it must be the immediately
-   * previous semantic turn, not an earlier one.
+   * Checks the named parent against earlier heads at the start node.
+   * The latest same-Branch match wins. Any matching source is eligible
+   * for a fork with no same-Branch match. Null requires no match.
    *
    * @throws {TuvrenPersistenceError} The injected persistence error with code
    *   `turn_parent_required`,
@@ -251,13 +250,15 @@ export const createBackendInvariantIntegrityAssertions = (
     turn: StoredTurn,
     label: string
   ): void => {
+    const ordinal = turnOrdinal(state, turn.turnId);
     const candidateTurnsAtStart = listTurnsByThread(
       state,
       turn.threadId,
       turn.turnId
     ).filter(
       (candidateTurn) =>
-        candidateTurn.headTurnNodeHash === turn.startTurnNodeHash
+        candidateTurn.headTurnNodeHash === turn.startTurnNodeHash &&
+        turnOrdinal(state, candidateTurn.turnId) < ordinal
     );
     const sameBranchCandidateTurns = candidateTurnsAtStart.filter(
       (candidateTurn) => candidateTurn.branchId === turn.branchId
@@ -309,13 +310,12 @@ export const createBackendInvariantIntegrityAssertions = (
       );
     }
 
-    if (parentTurn.branchId !== turn.branchId) {
-      return;
-    }
-
     if (
-      immediatelyPreviousSameBranchTurn === undefined ||
-      immediatelyPreviousSameBranchTurn.turnId !== parentTurn.turnId
+      !candidateTurnsAtStart.some(
+        (candidate) => candidate.turnId === parentTurn.turnId
+      ) ||
+      (immediatelyPreviousSameBranchTurn !== undefined &&
+        immediatelyPreviousSameBranchTurn.turnId !== parentTurn.turnId)
     ) {
       throw persistenceError(
         `${label} must reference the immediately previous semantic turn at record.startTurnNodeHash`,

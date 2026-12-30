@@ -14,20 +14,9 @@
  * limitations under the License.
  */
 
-// Issue #110 / ADR-0067 coverage gaps closed here:
-//
-// 1. The scope-isolation suite's blob-migration test seeds only a single
-//    `objects` row, so it never proves the open-time migration explodes every
-//    record family (and specifically the observe-annotation duplicate-count
-//    suffix path, ASCII-unit-separator record keys) faithfully. This file
-//    builds a realistic multi-family `BackendState` through a real kernel
-//    over a real backend, encodes it with the legacy blob wire format, seeds
-//    a fresh schema with that legacy shape, and proves the relational
-//    migration reproduces it exactly.
-// 2. The live (non-migration) write path for duplicate-identity observe
-//    annotations — two annotations sharing (runId, createdAtMs,
-//    annotationHash, turnNodeHash) — is exercised directly through
-//    `backend.transact`/`tx.observeAnnotations.set`.
+// A full-family relational history must survive reopen. Its legacy blob
+// representation lacks Turn order and must remain untouched on refusal.
+// No-Turn snapshots still exercise the multi-Scope migration path.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
@@ -315,7 +304,7 @@ describe("@tuvren/backend-postgres blob->row migration full-family coverage (ADR
   // Keep the complete end-to-end fixture and its ordered assertions together;
   // splitting the scenario would obscure the one migrated state it validates.
   // oxlint-disable-next-line complexity
-  test("migrates a legacy blob snapshot spanning every record family, including duplicate observe-annotation identity and chunked ordered paths, without data loss", async () => {
+  test("refuses an unordered full-family blob atomically and reopens the original relational history", async () => {
     // --- Build a realistic multi-family scope through a real kernel over a
     // real backend, touching every persisted record family. ---
     const sourceOptions = createPostgresTestBackendOptions();
@@ -484,71 +473,58 @@ describe("@tuvren/backend-postgres blob->row migration full-family coverage (ADR
 
     const snapshotBytes = encodeLegacySnapshotForTest(state);
 
-    // --- Seed a fresh schema with the pre-relational (blob-per-scope) shape,
-    // then open the relational backend over it, forcing the open-time
-    // migration to explode the blob into every family table. ---
-    const targetOptions = createPostgresTestBackendOptions();
-    const targetSchemaName = targetOptions.schemaName ?? "public";
-    const qSchema = quoteIdentifier(targetSchemaName);
-    const snapshotsTable = qualifyIdentifier(
-      targetSchemaName,
-      "backend_postgres_snapshots"
-    );
-    const migrationsTable = qualifyIdentifier(
-      targetSchemaName,
-      "backend_postgres_migrations"
-    );
-
-    const seedAdmin = createAdminClient(targetOptions);
+    const legacy = createPostgresTestBackendOptions();
+    const prior = createEmptyState();
+    prior.objects = state.objects;
+    const priorBytes = encodeLegacySnapshotForTest(prior);
+    await seedLegacySnapshotSchema(legacy, [
+      {
+        scope: "alpha",
+        schemaVersion: CURRENT_SNAPSHOT_VERSION,
+        snapshotCbor: priorBytes,
+      },
+      {
+        scope: "beta",
+        schemaVersion: CURRENT_SNAPSHOT_VERSION,
+        snapshotCbor: snapshotBytes,
+      },
+    ]);
+    const incompatible = createPostgresBackend(legacy);
+    const reader = createAdminClient(legacy);
     try {
-      await seedAdmin.unsafe(`CREATE SCHEMA IF NOT EXISTS ${qSchema}`);
-      await seedAdmin.unsafe(
-        `CREATE TABLE ${migrationsTable} (
-           name TEXT PRIMARY KEY,
-           applied_at_ms BIGINT NOT NULL
-         )`
+      await expect(
+        incompatible.transact(async (tx) => await tx.turns.get("missing"))
+      ).rejects.toMatchObject({
+        code: "postgres_backend_turn_order_incompatible",
+        details: { scope: "beta" },
+      });
+      const schema = legacy.schemaName ?? "public";
+      const snapshots = qualifyIdentifier(schema, "backend_postgres_snapshots");
+      const blobs = await reader.unsafe<{ snapshot_cbor: Uint8Array }[]>(
+        `SELECT snapshot_cbor FROM ${snapshots} ORDER BY scope`
       );
-      await seedAdmin.unsafe(
-        `CREATE TABLE ${snapshotsTable} (
-           snapshot_id SMALLINT NOT NULL,
-           scope TEXT NOT NULL,
-           schema_version INTEGER NOT NULL,
-           snapshot_cbor BYTEA NOT NULL,
-           updated_at_ms BIGINT NOT NULL,
-           PRIMARY KEY (snapshot_id, scope)
-         )`
+      expect(blobs.map((row) => Uint8Array.from(row.snapshot_cbor))).toEqual([
+        Uint8Array.from(priorBytes),
+        Uint8Array.from(snapshotBytes),
+      ]);
+      const tables = await reader.unsafe<{ table_name: string }[]>(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY table_name",
+        [schema]
       );
-      await seedAdmin.unsafe(
-        `INSERT INTO ${migrationsTable} (name, applied_at_ms)
-         VALUES ('0001_initial_schema.sql', $1), ('0002_scope_partition.sql', $1)`,
-        [Date.now()]
-      );
-      await seedAdmin.unsafe(
-        `INSERT INTO ${snapshotsTable} (
-           snapshot_id, scope, schema_version, snapshot_cbor, updated_at_ms
-         ) VALUES (1, $1, 1, $2, $3)`,
-        [DEFAULT_SCOPE, snapshotBytes, Date.now()]
-      );
+      expect(tables.map((row) => row.table_name)).toEqual([
+        "backend_postgres_migrations",
+        "backend_postgres_snapshots",
+      ]);
     } finally {
-      await seedAdmin.end({ timeout: 0 });
+      await reader.end({ timeout: 0 });
+      await incompatible.close();
     }
 
-    const migrated = createPostgresBackend(targetOptions);
-    const fsckResult = await migrated.fsck();
-    expect(fsckResult).toEqual({ ok: true });
-
-    const verify = createAdminClient(targetOptions);
+    const targetSchemaName = sourceSchemaName;
+    const reopened = createPostgresBackend(sourceOptions);
+    const verify = createAdminClient(sourceOptions);
     try {
-      // The legacy blob table is retired after migration.
-      const snapshotTables = await verify.unsafe<{ table_name: string }[]>(
-        `SELECT table_name
-           FROM information_schema.tables
-          WHERE table_schema = $1
-            AND table_name = 'backend_postgres_snapshots'`,
-        [targetSchemaName]
-      );
-      expect(snapshotTables.length).toBe(0);
-
+      expect(await reopened.fsck()).toEqual({ ok: true });
       // Per-family row counts match the seeded state exactly.
       const simpleFamilyCounts: [RelationalTableName, number][] = [
         ["objects", state.objects.size],
@@ -798,9 +774,8 @@ describe("@tuvren/backend-postgres blob->row migration full-family coverage (ADR
       }
     } finally {
       await verify.end({ timeout: 0 });
+      await reopened.close();
     }
-
-    await migrated.destroy();
   }, 30_000);
 });
 
@@ -825,17 +800,10 @@ describe("@tuvren/backend-postgres blob->row migration multi-scope coverage", ()
       now: createMonotonicClock(2_000_000_000_000),
     });
     const schemaIdAlpha = await kernelAlpha.schema.register(TEST_SCHEMA);
-    const threadAlpha = await kernelAlpha.thread.create(
+    await kernelAlpha.thread.create(
       "thread_multi_alpha",
       schemaIdAlpha,
       "branch_multi_alpha"
-    );
-    await kernelAlpha.turn.create(
-      "turn_multi_alpha",
-      "thread_multi_alpha",
-      "branch_multi_alpha",
-      null,
-      threadAlpha.rootTurnNodeHash
     );
 
     const backendBeta = createPostgresBackend({
@@ -847,17 +815,10 @@ describe("@tuvren/backend-postgres blob->row migration multi-scope coverage", ()
       now: createMonotonicClock(2_100_000_000_000),
     });
     const schemaIdBeta = await kernelBeta.schema.register(TEST_SCHEMA);
-    const threadBeta = await kernelBeta.thread.create(
+    await kernelBeta.thread.create(
       "thread_multi_beta",
       schemaIdBeta,
       "branch_multi_beta"
-    );
-    await kernelBeta.turn.create(
-      "turn_multi_beta",
-      "thread_multi_beta",
-      "branch_multi_beta",
-      null,
-      threadBeta.rootTurnNodeHash
     );
 
     const sourceSchemaName = sourceOptions.schemaName ?? "public";

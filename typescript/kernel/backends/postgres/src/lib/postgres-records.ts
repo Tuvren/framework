@@ -67,6 +67,7 @@ export interface BackendState {
   stagedResults: Map<string, Map<string, StoredStagedResult>>;
   threads: Map<string, StoredThread>;
   turnNodes: Map<string, StoredTurnNode>;
+  turnOrdinals: Map<string, number>;
   turns: Map<string, StoredTurn>;
   turnTreePaths: Map<string, Map<string, StoredTurnTreePath>>;
   turnTrees: Map<string, StoredTurnTree>;
@@ -182,6 +183,7 @@ export interface PostgresBranchRow {
 
 /** Raw `turns` table row. */
 export interface PostgresTurnRow {
+  creation_ordinal: PgInt;
   branch_id: string;
   created_at_ms: PgInt;
   head_turn_node_hash: string;
@@ -246,6 +248,7 @@ export const createEmptyState = (): BackendState => ({
   turnNodes: new Map(),
   turnTreePaths: new Map(),
   turnTrees: new Map(),
+  turnOrdinals: new Map(),
   turns: new Map(),
 });
 
@@ -530,6 +533,14 @@ export const decodeBranchRow = (row: PostgresBranchRow): StoredBranch => {
 
 /** Decodes and shape-asserts a `turns` row into a `StoredTurn`. */
 export const decodeTurnRow = (row: PostgresTurnRow): StoredTurn => {
+  const ordinal = toSafeInteger(row.creation_ordinal, "creation_ordinal");
+  if (!Number.isSafeInteger(ordinal) || ordinal < 1) {
+    throw persistenceError(
+      "Invalid stored Turn order",
+      "postgres_backend_invalid_turn_row",
+      {}
+    );
+  }
   const record: StoredTurn = {
     branchId: row.branch_id,
     createdAtMs: toSafeInteger(row.created_at_ms, "created_at_ms"),
@@ -577,6 +588,7 @@ export const decodeUnknownTurnRow = (row: unknown): StoredTurn => {
   }
 
   return decodeTurnRow({
+    creation_ordinal: readPostgresNumberColumn(row, "creation_ordinal", label),
     branch_id: readPostgresStringColumn(row, "branch_id", label),
     created_at_ms: readPostgresNumberColumn(row, "created_at_ms", label),
     head_turn_node_hash: readPostgresStringColumn(
@@ -965,6 +977,10 @@ export const loadState = async (
 
   for (const row of await selectAll<PostgresTurnRow>("turns")) {
     const record = decodeTurnRow(row);
+    state.turnOrdinals.set(
+      record.turnId,
+      toSafeInteger(row.creation_ordinal, "creation_ordinal")
+    );
     setUniqueLoadedRecord(state.turns, record.turnId, record, "turn", {
       turnId: record.turnId,
     });

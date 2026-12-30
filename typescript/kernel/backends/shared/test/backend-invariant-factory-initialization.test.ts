@@ -105,6 +105,7 @@ if (firstModule === undefined) {
       turnNodes: new Map(),
       turnTreePaths: new Map(),
       turnTrees: new Map(),
+      turnOrdinals: new Map(),
       turns: new Map(),
     };
     try {

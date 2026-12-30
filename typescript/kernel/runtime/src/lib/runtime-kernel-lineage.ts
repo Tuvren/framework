@@ -455,18 +455,46 @@ export const assertTurnHeadRewritePreservesDependents = async (
     }
   }
 
-  const turnsInThread = await tx.turns.listByThread(turn.threadId);
+  await assertTurnLinksAfterHeadMove(tx, turn, nextHeadTurnNodeHash);
+};
 
-  for (const dependentTurn of turnsInThread) {
+// A departure can strand a named child. An arrival can invalidate a null
+// parent or displace a same-Branch predecessor until another head supersedes it.
+const assertTurnLinksAfterHeadMove = async (
+  tx: RuntimeBackendTx,
+  turn: TurnRecord,
+  nextHeadTurnNodeHash: HashString
+): Promise<void> => {
+  if (turn.headTurnNodeHash === nextHeadTurnNodeHash) {
+    return;
+  }
+  let arrived = false;
+  let latestOnBranch = false;
+  for (const dependentTurn of await tx.turns.listByThread(turn.threadId)) {
+    if (dependentTurn.turnId === turn.turnId) {
+      arrived = true;
+      latestOnBranch = true;
+      continue;
+    }
+    if (!arrived) {
+      continue;
+    }
     if (
-      dependentTurn.turnId !== turn.turnId &&
-      dependentTurn.parentTurnId === turn.turnId &&
-      dependentTurn.startTurnNodeHash !== nextHeadTurnNodeHash
+      dependentTurn.parentTurnId === turn.turnId ||
+      (dependentTurn.startTurnNodeHash === nextHeadTurnNodeHash &&
+        (dependentTurn.parentTurnId === null ||
+          (latestOnBranch && dependentTurn.branchId === turn.branchId)))
     ) {
       throw new TuvrenLineageError(
         `turn "${turn.turnId}" cannot rewrite head past dependent turn "${dependentTurn.turnId}"`,
         { code: "kernel_runtime_turn_head_has_dependent_turns" }
       );
+    }
+    if (
+      dependentTurn.branchId === turn.branchId &&
+      dependentTurn.headTurnNodeHash === nextHeadTurnNodeHash
+    ) {
+      latestOnBranch = false;
     }
   }
 };
@@ -996,8 +1024,10 @@ export const checkpointRun = async (
     headTurnNodeHash: turnNodeHash,
     updatedAtMs: input.now(),
   });
+  const turn = await requireStoredTurn(tx, input.run.turnId);
+  await assertTurnLinksAfterHeadMove(tx, turn, turnNodeHash);
   await tx.turns.set({
-    ...(await requireStoredTurn(tx, input.run.turnId)),
+    ...turn,
     headTurnNodeHash: turnNodeHash,
     updatedAtMs: input.now(),
   });

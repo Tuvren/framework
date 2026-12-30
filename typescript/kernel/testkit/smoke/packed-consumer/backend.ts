@@ -33,6 +33,7 @@ const emptySnapshot = (): BackendState => ({
   stagedResults: new Map(),
   threads: new Map(),
   turnNodes: new Map(),
+  turnOrdinals: new Map(),
   turns: new Map(),
   turnTreePaths: new Map(),
   turnTrees: new Map(),
@@ -46,6 +47,17 @@ const load = async (file: string): Promise<BackendState> => {
     // This private snapshot is written and read only by this fixture. The draft
     // is validated against the backend invariants before it can be persisted.
     const stored: unknown = deserialize(await readFile(file));
+    if (
+      typeof stored !== "object" ||
+      stored === null ||
+      !("turnOrdinals" in stored) ||
+      !(stored.turnOrdinals instanceof Map)
+    ) {
+      throw persistenceError(
+        "Snapshot has no recorded Turn order",
+        "snapshot_turn_order_incompatible"
+      );
+    }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Deserialize our own isolated fixture's snapshot format.
     return stored as BackendState;
   } catch (error: unknown) {

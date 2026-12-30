@@ -116,7 +116,6 @@ interface CoreRepositoryHelpers {
   cloneStoredTurnTreePath: (record: StoredTurnTreePath) => StoredTurnTreePath;
   compareStoredBranch: (left: StoredBranch, right: StoredBranch) => number;
   compareStoredRun: (left: StoredRun, right: StoredRun) => number;
-  compareStoredTurn: (left: StoredTurn, right: StoredTurn) => number;
   ensureBranchExistsInDatabase: (
     db: Database.Database,
     branchId: string,
@@ -680,7 +679,6 @@ export const createCoreRepositories = (
       listByThread(threadId) {
         assertTransactionActive();
         const turns = helpers.selectTurnsByThread(db, threadId);
-        turns.sort(helpers.compareStoredTurn);
         return Promise.resolve(turns.map(helpers.cloneStoredTurn));
       },
       set(record) {
@@ -764,8 +762,12 @@ export const createCoreRepositories = (
               start_turn_node_hash,
               head_turn_node_hash,
               created_at_ms,
-              updated_at_ms
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+              updated_at_ms,
+              creation_ordinal
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(
+              (SELECT creation_ordinal FROM turns WHERE turn_id = ?),
+              (SELECT COALESCE(MAX(creation_ordinal), 0) + 1 FROM turns WHERE thread_id = ?)
+            ))
             ON CONFLICT(turn_id) DO UPDATE SET
               head_turn_node_hash = excluded.head_turn_node_hash,
               updated_at_ms = excluded.updated_at_ms
@@ -778,7 +780,9 @@ export const createCoreRepositories = (
           record.startTurnNodeHash,
           record.headTurnNodeHash,
           record.createdAtMs,
-          record.updatedAtMs
+          record.updatedAtMs,
+          record.turnId,
+          record.threadId
         );
         writeTracker.recordTurnSet(existingTurn, record);
 

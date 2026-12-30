@@ -282,7 +282,7 @@ export const selectTurn = async (
   return row === undefined ? null : decodeTurnRow(row);
 };
 
-/** Lists a thread's turns ordered by `created_at_ms`, then `turn_id`. */
+/** Lists a thread's turns in recorded creation order. */
 export const selectTurnsByThread = async (
   sql: DbSql,
   schemaName: string,
@@ -292,7 +292,7 @@ export const selectTurnsByThread = async (
   const table = qualifyIdentifier(schemaName, "turns");
   const rows = await selectMany<PostgresTurnRow>(
     sql,
-    `SELECT * FROM ${table} WHERE scope = $1 AND thread_id = $2 ORDER BY created_at_ms, turn_id`,
+    `SELECT * FROM ${table} WHERE scope = $1 AND thread_id = $2 ORDER BY creation_ordinal`,
     [scope, threadId]
   );
   return rows.map(decodeTurnRow);
@@ -397,23 +397,28 @@ export const selectExpiredRuns = async (
   return rows.map(decodeRunRow);
 };
 
-/** Lists the turns naming `parentTurnId` as their semantic parent. */
-export const selectTurnsByParentTurnId = async (
+/** Recheck named children on departure and all later starts at the new head. */
+export const selectTurnsAffectedByHeadMove = async (
   sql: DbSql,
   schemaName: string,
   scope: string,
-  parentTurnId: string
+  turnId: string
 ): Promise<StoredTurn[]> => {
   const table = qualifyIdentifier(schemaName, "turns");
   const rows = await selectMany<PostgresTurnRow>(
     sql,
     `
-        SELECT *
-        FROM ${table}
-        WHERE scope = $1 AND parent_turn_id = $2
-        ORDER BY created_at_ms, turn_id
+        SELECT child.*
+        FROM ${table} AS moved
+        JOIN ${table} AS child
+          ON child.scope = moved.scope AND child.thread_id = moved.thread_id
+          AND child.creation_ordinal > moved.creation_ordinal
+          AND (child.parent_turn_id = moved.turn_id
+               OR child.start_turn_node_hash = moved.head_turn_node_hash)
+        WHERE moved.scope = $1 AND moved.turn_id = $2
+        ORDER BY child.creation_ordinal
       `,
-    [scope, parentTurnId]
+    [scope, turnId]
   );
   return rows.map(decodeTurnRow);
 };

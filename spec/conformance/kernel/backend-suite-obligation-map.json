@@ -701,6 +701,14 @@
           "testName": "clones stored bytes defensively"
         },
         {
+          "path": "typescript/kernel/backends/sqlite/test/backend-sqlite.byte-ownership.test.ts",
+          "testName": "isolates input and returned object bytes through reopen"
+        },
+        {
+          "path": "typescript/kernel/backends/postgres/test/backend-postgres.byte-ownership.test.ts",
+          "testName": "isolates input and returned object bytes through reopen"
+        },
+        {
           "path": "typescript/kernel/backends/shared/test/backend-invariant-factory-initialization.test.ts",
           "testName": "keeps canonical factories, durable clones, and first validation failure"
         }

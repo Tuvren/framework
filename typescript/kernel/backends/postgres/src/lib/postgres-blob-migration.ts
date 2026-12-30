@@ -130,18 +130,11 @@ export const explodeLegacyBlobSnapshots = async (
         assertScope(row.scope);
         await insertBackendStateRows(tx, schemaName, row.scope, state);
       } catch (error: unknown) {
-        // A NUL-bearing text value is diagnosed with its own typed code
-        // (postgres_backend_unstorable_text) by insertRowsInBatches. Pass it
-        // through unchanged — the same TuvrenPersistenceError pass-through
-        // normalizeBackendError relies on — so that code survives to the
-        // caller instead of being buried as error.cause.code under the
-        // generic wrapper below. The scope being migrated is still
-        // derivable from the row content: it is the `row.scope` in this
-        // loop iteration and is not attached here because TuvrenError's
-        // `details` is immutable after construction.
+        // Preserve actionable incompatibility and text diagnostics across migration.
         if (
           error instanceof TuvrenPersistenceError &&
-          error.code === "postgres_backend_unstorable_text"
+          (error.code === "postgres_backend_unstorable_text" ||
+            error.code === "postgres_backend_turn_order_incompatible")
         ) {
           throw error;
         }

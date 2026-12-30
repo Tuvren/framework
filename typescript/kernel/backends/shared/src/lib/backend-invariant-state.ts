@@ -48,6 +48,7 @@ export interface BackendState {
   stagedResults: Map<string, Map<string, StoredStagedResult>>;
   threads: Map<string, StoredThread>;
   turnNodes: Map<string, StoredTurnNode>;
+  turnOrdinals: Map<string, number>;
   turns: Map<string, StoredTurn>;
   turnTreePaths: Map<string, Map<string, StoredTurnTreePath>>;
   turnTrees: Map<string, StoredTurnTree>;

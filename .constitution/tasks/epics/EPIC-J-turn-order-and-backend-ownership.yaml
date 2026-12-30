@@ -77,7 +77,7 @@ tickets:
       evidence: "Every accepted witness reads back with the same parent after reopen, passes full validation and survives reclamation without changing live lineage. Each rejected witness leaves all earlier records intact. Compare equal clocks and differently ordered IDs. Reopening an incompatible store produces a clear refusal without deleting data."
     flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state, flow-tenant-offboarding-erasure]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-J003
     title: "Check the same lineage rule at native port boundaries"
     type: Chore
@@ -126,7 +126,7 @@ tickets:
       evidence: "In a disposable store mutate the input bytes after a write, then mutate bytes obtained from a fresh read. A subsequent read and reopened read return the originally committed bytes. Demonstrate that the test detects a retaining fixture. Remove the disposable database or schema."
     flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-J006
     title: "Reduce repeated predecessor searches after proving the corrected rule"
     type: Chore

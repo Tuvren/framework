@@ -210,6 +210,13 @@ export const insertBackendStateRows = async (
   scope: Scope,
   state: BackendState
 ): Promise<void> => {
+  if (state.turns.size > 0) {
+    throw persistenceError(
+      "Incompatible PostgreSQL snapshot without recorded Turn order. Use a fresh schema.",
+      "postgres_backend_turn_order_incompatible",
+      { schemaName, scope }
+    );
+  }
   const insertFamily = async (
     table: RelationalTableName,
     columns: readonly string[],
@@ -352,32 +359,6 @@ export const insertBackendStateRows = async (
       record.threadId,
       record.headTurnNodeHash,
       record.archivedFromBranchId ?? null,
-      record.createdAtMs,
-      record.updatedAtMs,
-    ])
-  );
-
-  await insertFamily(
-    "turns",
-    [
-      "scope",
-      "turn_id",
-      "thread_id",
-      "branch_id",
-      "parent_turn_id",
-      "start_turn_node_hash",
-      "head_turn_node_hash",
-      "created_at_ms",
-      "updated_at_ms",
-    ],
-    Array.from(state.turns.values(), (record) => [
-      scope,
-      record.turnId,
-      record.threadId,
-      record.branchId,
-      record.parentTurnId,
-      record.startTurnNodeHash,
-      record.headTurnNodeHash,
       record.createdAtMs,
       record.updatedAtMs,
     ])

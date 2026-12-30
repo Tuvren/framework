@@ -576,6 +576,26 @@ export const ensurePostgresRelationalSchemaInitialized = async (
       schemaName
     );
 
+    if (
+      schemaExistedBeforeInit &&
+      (await tableExists(tx, schemaName, "turns"))
+    ) {
+      const columns = await tx.unsafe(
+        `SELECT 1 FROM information_schema.columns
+          WHERE table_schema = $1 AND table_name = 'turns'
+            AND column_name = 'creation_ordinal'
+            AND data_type = 'bigint' AND is_nullable = 'NO'`,
+        [schemaName]
+      );
+      if (columns.length === 0) {
+        throw persistenceError(
+          "Incompatible PostgreSQL store without recorded Turn order. Use a fresh schema.",
+          "postgres_backend_turn_order_incompatible",
+          { schemaName }
+        );
+      }
+    }
+
     if (schemaNameWasDefaulted && !schemaExistedBeforeInit) {
       await assertNoLegacyBlobSnapshotsTableElsewhere(tx, schemaName);
     }

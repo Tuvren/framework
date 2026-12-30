@@ -40,10 +40,7 @@ import type {
   TurnTreeSchema,
 } from "@tuvren/kernel-protocol";
 
-import {
-  compareStoredTurn,
-  createBackendInvariantRecordUtils,
-} from "./backend-invariant-record-utils.js";
+import { createBackendInvariantRecordUtils } from "./backend-invariant-record-utils.js";
 import type {
   BackendInvariantRecordUtils,
   BackendInvariantRecordUtilsConfig,
@@ -658,27 +655,6 @@ const areManifestPathValuesEqual = (
   }
 
   return true;
-};
-
-// Unused; retained only as documented dead code pending removal (superseded
-// by listTurnsByThread in backend-invariant-integrity-assertions.js).
-const _listTurnsByThread = (
-  state: BackendState,
-  threadId: string,
-  excludedTurnId?: string
-): StoredTurn[] => {
-  const turns: StoredTurn[] = [];
-
-  for (const turn of state.turns.values()) {
-    if (turn.threadId !== threadId || turn.turnId === excludedTurnId) {
-      continue;
-    }
-
-    turns.push(turn);
-  }
-
-  turns.sort(compareStoredTurn);
-  return turns;
 };
 
 /**
