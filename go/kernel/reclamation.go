@@ -177,7 +177,7 @@ func seedLiveRoots(st *scopeState, turnNodeStack *[]string, keepObjects map[stri
 		if run.PendingCheckpointHash != "" {
 			*turnNodeStack = append(*turnNodeStack, run.PendingCheckpointHash)
 		}
-		for _, staged := range st.stagedByRun[run.RunID] {
+		for _, staged := range st.stagedByRun[run.RunID].results {
 			keepObjects[staged.ObjectHash] = true
 		}
 	}

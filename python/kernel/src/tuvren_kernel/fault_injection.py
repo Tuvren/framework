@@ -26,7 +26,7 @@ prefix to simulate an interruption during publication.
   the head advances or staging clears. This leaves genuinely partial backend
   state -- the TurnNode object exists, but the branch head has not advanced
   and staging has not cleared -- for `RunOps.reconcile` to roll forward.
-- `afterCommitBeforeAck` fires after `clear_staged` completes, i.e. after all
+- `afterCommitBeforeAck` fires after checkpoint publication completes, i.e. after all
   three checkpoint writes are durable: backend state is already fully
   committed: only the caller's acknowledgment (returning from
   `RunOps.complete_step`, and `RunOps` finishing its own run-record
@@ -246,6 +246,9 @@ class FaultInjectingBackend:
 
     def clear_staged(self, run_id: str) -> None:
         self._inner.clear_staged(run_id)
+        self.after_commit_before_ack()
+
+    def after_commit_before_ack(self) -> None:
         self._maybe_fire("afterCommitBeforeAck")
 
     def capabilities(self) -> dict[str, bool]:

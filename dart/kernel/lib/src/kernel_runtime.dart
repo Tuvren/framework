@@ -71,7 +71,7 @@ const int _maxLineageWalkDepth = 100000;
 /// boundary: [hash] is `''` when the checkpoint's turn node never became
 /// durable (so the caller must restage `consumed`), or the real minted
 /// hash when the node is durable. Recovery owns interrupted writes.
-/// A definite CAS loss has already restored staging. Mirrors the
+/// Tracked staging stays intact until publication. Mirrors the
 /// `(hash string, run Run, err error)` triple `go/kernel/kernel_runtime.go`'s
 /// `checkpointRun` returns.
 ///
@@ -755,6 +755,7 @@ class Kernel {
       journalFor(backend)?.list(threadId) ?? [];
 
   void updateTurnHead(String id, String head) {
+    final now = clock.nowMs();
     final turn = getTurn(id);
     if (turn == null) {
       throw KernelException('kernel_runtime_missing_turn', 'unknown turn');
@@ -765,7 +766,7 @@ class Kernel {
         'head is outside the turn',
       );
     }
-    journalFor(backend)!.prepare(backend, turn, head, clock.nowMs())();
+    journalFor(backend)!.prepare(backend, turn, head, now)();
   }
 
   void Function()? _prepareCheckpointTurn(
@@ -986,9 +987,8 @@ class Kernel {
   /// [reconcileRun] can fold a torn commit's pending node back in as the
   /// right kind of transition.
   ///
-  /// An empty [_CheckpointFault] hash tells the caller to restage [consumed].
-  /// A nonempty hash means either recovery owns an interruption or a clean
-  /// loss already restored staging while retiring its marker.
+  /// Only legacy writers restage drained results on an empty fault hash.
+  /// Tracked writers consume staging at the conditional Branch move.
   ///
   /// Refuses with [errRunPendingCheckpoint] before doing anything else
   /// when [run] already has a durably-recorded `pendingCheckpointHash`: a
@@ -1082,6 +1082,7 @@ class Kernel {
         }
       }
       publishTurn = _prepareCheckpointTurn(run, activeHash, hash, now);
+      journalFor(backend)?.publishing[run.runId] = newNode;
       if (preemptionEvent != null) {
         backend.putObject(_preemptionEventMediaType, preemptionEvent);
       }
@@ -1095,8 +1096,6 @@ class Kernel {
       throw _CheckpointFault('', e);
     }
 
-    final journal = journalFor(backend);
-    journal?.publishing[run.runId] = newNode;
     final pendingMarker =
         run.clone()
           ..pendingCheckpointHash = hash
@@ -1122,8 +1121,6 @@ class Kernel {
           final winner = backend.getBranch(run.branchId)?.headTurnNodeHash;
           if (winner == null ||
               (winner != hash && !_isStrictAncestor(winner, hash))) {
-            // Retiring a losing marker also restores its drained work.
-            backend.updateRun(run);
             throw KernelException(
               errCheckpointLateralConflict,
               'branch "${run.branchId}" moved before checkpoint publication',
@@ -1134,9 +1131,11 @@ class Kernel {
       }
     } catch (e) {
       if (publishTurn != null &&
-          e is KernelException &&
-          (e.code == 'branch_updated_at_regressed' ||
-              e.code == errCapabilityUnsupported)) {
+          (backend.getTurnNode(hash) == null ||
+              (e is KernelException &&
+                  (e.code == 'branch_updated_at_regressed' ||
+                      e.code == errCapabilityUnsupported ||
+                      e.code == errCheckpointLateralConflict)))) {
         backend.updateRun(run);
       }
       throw _CheckpointFault(hash, e);
@@ -1214,7 +1213,7 @@ class Kernel {
       }
     }
 
-    final consumed = backend.drainStagedResults(runId);
+    final (consumed, drained) = _checkpointStaging(runId);
     try {
       final (hash, updatedRun) = _checkpointRun(
         run,
@@ -1227,7 +1226,7 @@ class Kernel {
       backend.updateRun(updatedRun);
       return hash;
     } on _CheckpointFault catch (fault) {
-      if (fault.hash.isEmpty) {
+      if (drained && fault.hash.isEmpty) {
         for (final result in consumed) {
           backend.stageResult(runId, result);
         }
@@ -1279,7 +1278,7 @@ class Kernel {
     }
 
     var current = run;
-    final staged = backend.drainStagedResults(runId);
+    final (staged, drained) = _checkpointStaging(runId);
     if (staged.isNotEmpty || eventHash.isNotEmpty) {
       try {
         final (_, updatedRun) = _checkpointRun(
@@ -1291,7 +1290,7 @@ class Kernel {
         );
         current = updatedRun;
       } on _CheckpointFault catch (fault) {
-        if (fault.hash.isEmpty) {
+        if (drained && fault.hash.isEmpty) {
           for (final result in staged) {
             backend.stageResult(runId, result);
           }
@@ -1350,9 +1349,25 @@ class Kernel {
     );
   }
 
+  (List<StagedResult>, bool) _checkpointStaging(String runId) {
+    if (journalFor(backend)?.trackedTurn(runId) != null) {
+      return (_peekStagedResults(runId), false);
+    }
+    return (backend.drainStagedResults(runId), true);
+  }
+
   /// Reads a run's uncommitted staging pool without draining it
   /// ([recoveryState] is a read-only query).
   List<StagedResult> _peekStagedResults(String runId) {
+    if (journalFor(backend) != null) {
+      if (backend case CheckpointPublisher publisher) {
+        return publisher.peekStagedResults(runId);
+      }
+      throw KernelException(
+        errCapabilityUnsupported,
+        'backend cannot read tracked staging',
+      );
+    }
     final drained = backend.drainStagedResults(runId);
     for (final result in drained) {
       backend.stageResult(runId, result);
@@ -1449,6 +1464,14 @@ class Kernel {
     if (run.pendingCheckpointHash.isNotEmpty) {
       final pendingHash = run.pendingCheckpointHash;
       final pendingNode = backend.getTurnNode(pendingHash);
+      if (pendingNode == null && run.pendingTurnUpdatedAtMs != null) {
+        // An interrupted admission never wrote a node. Staging is intact.
+        run.pendingCheckpointHash = '';
+        run.pendingCheckpointKind = null;
+        run.pendingTurnUpdatedAtMs = null;
+        backend.updateRun(run);
+        return;
+      }
       if (pendingNode == null) {
         throw KernelException(
           _errTurnNodeNotFound,

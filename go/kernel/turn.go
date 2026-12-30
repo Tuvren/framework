@@ -40,7 +40,8 @@ type turnJournal struct {
 	writers     sync.Map // Run IDs currently owned by a native writer.
 	entries     []Turn
 	trackedRuns map[string]*trackedTurn
-	updateRunAt func(Run, int64, []StagedResult) bool
+	updateRunAt func(Run, int64, int) bool
+	peekStaged  func(string) []StagedResult
 }
 
 func (b *InMemoryBackend) turnJournal() *turnJournal       { return &b.state().turns }
@@ -261,7 +262,8 @@ func (k *Kernel) claimRun(runID string) (func(), error) {
 }
 
 // checkpointPublisher extends Turn storage without changing legacy Backend
-// implementations. A failed comparison must leave both drafts private.
+// implementations. The swap consumes the matching pending staging prefix.
+// A failed comparison must leave both drafts private and staging intact.
 type checkpointPublisher interface {
 	PublishCheckpoint(branchID string, node TurnNode, tree *TurnTree, updatedAtMs int64) (bool, error)
 }

@@ -268,6 +268,17 @@ final class FaultInjectingBackend
       inner.stageResult(runId, result);
 
   @override
+  List<StagedResult> peekStagedResults(String runId) {
+    if (inner case CheckpointPublisher publisher) {
+      return publisher.peekStagedResults(runId);
+    }
+    throw KernelException(
+      errCapabilityUnsupported,
+      'backend cannot read tracked staging',
+    );
+  }
+
+  @override
   List<StagedResult> drainStagedResults(String runId) =>
       inner.drainStagedResults(runId);
 }

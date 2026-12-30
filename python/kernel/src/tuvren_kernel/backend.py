@@ -169,7 +169,7 @@ class RuntimeBackend(Protocol):
 
 @runtime_checkable
 class CheckpointPublisher(Protocol):
-    """Tracked publishers own the Run through finalization and commit drafts at CAS."""
+    """Publish drafts and consume the pending Run's staged prefix at the head swap."""
 
     def run_write(self, run_id: str) -> AbstractContextManager[None]: ...
     def publish_checkpoint(
@@ -209,6 +209,8 @@ class _SharedTables:
     turn_order: list[str] = field(default_factory=list)
     writing_runs: set[str] = field(default_factory=set)
     lock: threading.RLock = field(default_factory=threading.RLock)
+    # Readers need only the storage write, never the surrounding Run callback.
+    publication_lock: threading.RLock = field(default_factory=threading.RLock)
 
 
 @dataclass
@@ -284,8 +286,9 @@ class InMemoryBackend:
 
     # --- TurnTrees -----------------------------------------------------------
     def put_tree(self, tree_hash: str, record: dict[str, Any]) -> None:
-        with self._shared.lock:
-            self._put_tree(tree_hash, record, self.now())
+        now = self.now()
+        with self.turn_lock(), self._shared.publication_lock:
+            self._put_tree(tree_hash, record, now)
 
     def _put_tree(self, tree_hash: str, record: dict[str, Any], now: int) -> None:
         key = self._key(tree_hash)
@@ -294,15 +297,17 @@ class InMemoryBackend:
             self._shared.trees_created_at[key] = now
 
     def get_tree(self, tree_hash: str) -> dict[str, Any] | None:
-        with self._shared.lock:
+        with self._shared.publication_lock:
             return copy.deepcopy(self._shared.trees.get(self._key(tree_hash)))
 
     def get_tree_created_at(self, tree_hash: str) -> int | None:
-        return self._shared.trees_created_at.get(self._key(tree_hash))
+        with self._shared.publication_lock:
+            return self._shared.trees_created_at.get(self._key(tree_hash))
 
     def list_tree_hashes(self) -> list[str]:
-        prefix = self._scope_prefix()
-        return [key[len(prefix) :] for key in self._shared.trees if key.startswith(prefix)]
+        with self._shared.publication_lock:
+            prefix = self._scope_prefix()
+            return [key[len(prefix) :] for key in self._shared.trees if key.startswith(prefix)]
 
     def delete_tree(self, tree_hash: str) -> None:
         key = self._key(tree_hash)
@@ -311,8 +316,9 @@ class InMemoryBackend:
 
     # --- TurnNodes -----------------------------------------------------------
     def put_node(self, node_hash: str, record: dict[str, Any]) -> None:
-        with self._shared.lock:
-            self._put_node(node_hash, record, self.now())
+        now = self.now()
+        with self.turn_lock(), self._shared.publication_lock:
+            self._put_node(node_hash, record, now)
 
     def _put_node(self, node_hash: str, record: dict[str, Any], now: int) -> None:
         key = self._key(node_hash)
@@ -321,15 +327,17 @@ class InMemoryBackend:
             self._shared.nodes_created_at[key] = now
 
     def get_node(self, node_hash: str) -> dict[str, Any] | None:
-        with self._shared.lock:
+        with self._shared.publication_lock:
             return copy.deepcopy(self._shared.nodes.get(self._key(node_hash)))
 
     def get_node_created_at(self, node_hash: str) -> int | None:
-        return self._shared.nodes_created_at.get(self._key(node_hash))
+        with self._shared.publication_lock:
+            return self._shared.nodes_created_at.get(self._key(node_hash))
 
     def list_node_hashes(self) -> list[str]:
-        prefix = self._scope_prefix()
-        return [key[len(prefix) :] for key in self._shared.nodes if key.startswith(prefix)]
+        with self._shared.publication_lock:
+            prefix = self._scope_prefix()
+            return [key[len(prefix) :] for key in self._shared.nodes if key.startswith(prefix)]
 
     def delete_node(self, node_hash: str) -> None:
         key = self._key(node_hash)
@@ -351,19 +359,24 @@ class InMemoryBackend:
         self._shared.branches[self._key(branch_id)] = copy.deepcopy(record)
 
     def get_branch(self, branch_id: str) -> dict[str, Any] | None:
-        return copy.deepcopy(self._shared.branches.get(self._key(branch_id)))
+        with self._shared.publication_lock:
+            return copy.deepcopy(self._shared.branches.get(self._key(branch_id)))
 
     def list_branches(self, thread_id: str) -> list[dict[str, Any]]:
-        return copy.deepcopy(
-            [
-                value
-                for _, value in self._own_scope_items(self._shared.branches)
-                if value["threadId"] == thread_id
-            ]
-        )
+        with self._shared.publication_lock:
+            return copy.deepcopy(
+                [
+                    value
+                    for _, value in self._own_scope_items(self._shared.branches)
+                    if value["threadId"] == thread_id
+                ]
+            )
 
     def list_all_branches(self) -> list[dict[str, Any]]:
-        return copy.deepcopy([value for _, value in self._own_scope_items(self._shared.branches)])
+        with self._shared.publication_lock:
+            return copy.deepcopy(
+                [value for _, value in self._own_scope_items(self._shared.branches)]
+            )
 
     def delete_branch(self, branch_id: str) -> None:
         self._shared.branches.pop(self._key(branch_id), None)
@@ -388,7 +401,7 @@ class InMemoryBackend:
     ) -> bool:
         key = self._key(branch_id)
         now = self.now() if node is not None else 0
-        with self._shared.lock:
+        with self.turn_lock(), self._shared.publication_lock:
             current = self._shared.branches.get(key)
             if current is None or current["headTurnNodeHash"] != expected_head:
                 return False
@@ -396,6 +409,16 @@ class InMemoryBackend:
                 if tree is not None:
                     self._put_tree(node["turnTreeHash"], tree, now)
                 self._put_node(new_head, node, now)
+            # A sibling or recovery CAS can publish the very same checkpoint.
+            # Only the pending Run on this Branch owns the consumed prefix.
+            for run_key, run in self._own_scope_items(self._shared.runs):
+                pending = run.get("pendingCheckpoint")
+                if run["branchId"] == branch_id and pending and pending["nodeHash"] == new_head:
+                    consumed = pending["nodeIdentity"]["consumedStagedResults"]
+                    staged = self._shared.staged.get(run_key)
+                    if staged and consumed:
+                        del staged[: len(consumed)]
+                    break
             self._shared.branches[key] = {**current, "headTurnNodeHash": new_head}
             return True
 
@@ -495,7 +518,8 @@ class InMemoryBackend:
         self._shared.staged.setdefault(self._key(run_id), []).append(copy.deepcopy(staged_result))
 
     def list_staged(self, run_id: str) -> list[dict[str, Any]]:
-        return copy.deepcopy(self._shared.staged.get(self._key(run_id), []))
+        with self._shared.publication_lock:
+            return copy.deepcopy(self._shared.staged.get(self._key(run_id), []))
 
     def clear_staged(self, run_id: str) -> None:
         self._shared.staged[self._key(run_id)] = []
