@@ -207,8 +207,15 @@ func (b *InMemoryBackend) PutTurnTree(tree TurnTree) {
 	st := b.state()
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	tree.CreatedAtMs = b.clock.NowMs()
-	st.trees[tree.Hash] = tree
+	st.putTree(tree, b.clock.NowMs())
+}
+
+func (st *scopeState) putTree(tree TurnTree, now int64) {
+	if _, exists := st.trees[tree.Hash]; exists {
+		return
+	}
+	tree.CreatedAtMs = now
+	st.trees[tree.Hash] = cloneTurnTree(tree)
 }
 
 func (b *InMemoryBackend) GetTurnTree(hash string) (TurnTree, bool) {
@@ -243,10 +250,17 @@ func (b *InMemoryBackend) PutTurnNode(node TurnNode) error {
 	st := b.state()
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	node.CreatedAtMs = b.clock.NowMs()
+	st.putNode(node, b.clock.NowMs())
+	return nil
+}
+
+func (st *scopeState) putNode(node TurnNode, now int64) {
+	if _, exists := st.nodes[node.Hash]; exists {
+		return
+	}
+	node.CreatedAtMs = now
 	st.nodes[node.Hash] = cloneTurnNode(node)
 	st.childrenByPrevious[node.PreviousTurnNodeHash] = append(st.childrenByPrevious[node.PreviousTurnNodeHash], node.Hash)
-	return nil
 }
 
 func (b *InMemoryBackend) ListChildTurnNodes(previousHash string) []TurnNode {
@@ -371,7 +385,15 @@ func (b *InMemoryBackend) UpdateBranchHead(branchID, headTurnNodeHash string, up
 	return true, nil
 }
 
+func (b *InMemoryBackend) PublishCheckpoint(branchID string, node TurnNode, tree *TurnTree, now int64) (bool, error) {
+	return b.swapHead(branchID, node.PreviousTurnNodeHash, node.Hash, now, &node, tree)
+}
+
 func (b *InMemoryBackend) CompareAndSwapBranchHead(branchID, expectedHead, newHead string, updatedAtMs int64) (bool, error) {
+	return b.swapHead(branchID, expectedHead, newHead, updatedAtMs, nil, nil)
+}
+
+func (b *InMemoryBackend) swapHead(branchID, expectedHead, newHead string, updatedAtMs int64, node *TurnNode, tree *TurnTree) (bool, error) {
 	st := b.state()
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -384,6 +406,12 @@ func (b *InMemoryBackend) CompareAndSwapBranchHead(branchID, expectedHead, newHe
 	}
 	if updatedAtMs < branch.UpdatedAtMs {
 		return false, newKernelError("branch_updated_at_regressed", "branch update time regressed")
+	}
+	if tree != nil {
+		st.putTree(*tree, updatedAtMs)
+	}
+	if node != nil {
+		st.putNode(*node, updatedAtMs)
 	}
 	branch.HeadTurnNodeHash = newHead
 	branch.UpdatedAtMs = updatedAtMs

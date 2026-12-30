@@ -131,11 +131,33 @@ func injectedFaultError(point FaultPoint) *KernelError {
 // PutTurnNode is the checkpoint-commit sequence's first durable write: a
 // FaultPointBeforeCommit plan fires here, before inner ever sees the write.
 func (f *FaultInjectingBackend) PutTurnNode(node TurnNode) error {
+	if err := f.beforeCheckpoint(); err != nil {
+		return err
+	}
+	return f.Backend.PutTurnNode(node)
+}
+
+func (f *FaultInjectingBackend) beforeCheckpoint() error {
 	if f.plan.Point == FaultPointBeforeCommit && f.shouldFire() {
 		f.markConsumed()
 		return injectedFaultError(FaultPointBeforeCommit)
 	}
-	return f.Backend.PutTurnNode(node)
+	return nil
+}
+
+// Only a simulated interruption exposes the immutable prefix without its head.
+func (f *FaultInjectingBackend) PublishCheckpoint(branchID string, node TurnNode, tree *TurnTree, now int64) (bool, error) {
+	if f.plan.Point == FaultPointMidCommit && f.shouldFire() {
+		if tree != nil {
+			f.Backend.PutTurnTree(*tree)
+		}
+		if err := f.Backend.PutTurnNode(node); err != nil {
+			return false, err
+		}
+		f.markConsumed()
+		return false, injectedFaultError(FaultPointMidCommit)
+	}
+	return publishCheckpoint(f.Backend, branchID, node, tree, now)
 }
 
 // UpdateBranchHead is the checkpoint-commit sequence's second durable

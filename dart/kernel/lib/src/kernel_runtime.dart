@@ -592,6 +592,19 @@ class Kernel {
       newHead,
     );
 
+    final affected =
+        backend
+            .listRunsByBranch(branchId)
+            .where(
+              (run) =>
+                  (run.status == RunStatus.running ||
+                      run.status == RunStatus.paused) &&
+                  _runTouchesSegment(run, abandoned),
+            )
+            .toList();
+    for (final run in affected) {
+      journalFor(backend)?.requireIdle(run.runId);
+    }
     var archiveOrdinal = 1;
     for (final candidate in backend.listBranchesByThread(branch.threadId)) {
       if (candidate.archivedFromBranchId == branchId) archiveOrdinal++;
@@ -619,13 +632,10 @@ class Kernel {
       );
     }
 
-    for (final run in backend.listRunsByBranch(branchId)) {
-      if ((run.status == RunStatus.running || run.status == RunStatus.paused) &&
-          _runTouchesSegment(run, abandoned)) {
-        backend.drainStagedResults(run.runId);
-        run.status = RunStatus.failed;
-        backend.updateRun(run);
-      }
+    for (final run in affected) {
+      backend.drainStagedResults(run.runId);
+      run.status = RunStatus.failed;
+      backend.updateRun(run);
     }
 
     backend.updateBranchHead(branchId, newHead, now);
@@ -952,6 +962,20 @@ class Kernel {
     return _buildTurnTree(schema.schemaId, changes, base: baseTreeHash);
   }
 
+  // Keep the Run reserved through the caller's final update. A thrown fault
+  // releases the live reservation so recovery can claim the durable marker.
+  T _writeRun<T>(String runId, T Function() write) {
+    final journal = journalFor(backend);
+    if (journal == null) return write();
+    journal.requireIdle(runId);
+    journal.publishing[runId] = null;
+    try {
+      return write();
+    } finally {
+      journal.publishing.remove(runId);
+    }
+  }
+
   /// Mints a new turn node chained onto [run]'s active turn node, advances
   /// [run]'s branch head to it, and appends it to [run]'s
   /// `createdTurnNodes` (returned, not yet persisted via `updateRun`).
@@ -962,13 +986,9 @@ class Kernel {
   /// [reconcileRun] can fold a torn commit's pending node back in as the
   /// right kind of transition.
   ///
-  /// Throws [_CheckpointFault] on every failure path: `fault.hash` is
-  /// `''` when the checkpoint's turn node never became durable (the
-  /// caller must restage [consumed]), or the real minted hash when the
-  /// durable writes already succeeded and only the branch-head move or
-  /// after-commit hook failed (the caller must NOT restage --
-  /// [reconcileRun] owns recovering that state from the durable
-  /// `pendingCheckpointHash` marker written below).
+  /// An empty [_CheckpointFault] hash tells the caller to restage [consumed].
+  /// A nonempty hash means either recovery owns an interruption or a clean
+  /// loss already restored staging while retiring its marker.
   ///
   /// Refuses with [errRunPendingCheckpoint] before doing anything else
   /// when [run] already has a durably-recorded `pendingCheckpointHash`: a
@@ -998,6 +1018,7 @@ class Kernel {
 
     final String hash;
     final TurnNode newNode;
+    final TurnTree? draftTree;
     final String activeHash;
     final void Function()? publishTurn;
     final int now;
@@ -1013,7 +1034,7 @@ class Kernel {
         );
       }
 
-      final draftTree =
+      draftTree =
           treeHash.isEmpty
               ? _incorporateStagedResults(
                 schema,
@@ -1064,20 +1085,18 @@ class Kernel {
       if (preemptionEvent != null) {
         backend.putObject(_preemptionEventMediaType, preemptionEvent);
       }
-      if (draftTree != null) backend.putTurnTree(draftTree);
-      // The checkpoint commit sequence's first durable write. A
-      // FaultInjectingBackend's "before-commit" fault point fires here:
-      // the write never happens, run.createdTurnNodes is never extended,
-      // and the branch head never moves.
-      backend.putTurnNode(newNode);
+      if (publishTurn == null) {
+        if (draftTree != null) backend.putTurnTree(draftTree);
+        backend.putTurnNode(newNode);
+      } else if (backend case BeforeCheckpointHook hook) {
+        hook.beforeCheckpoint();
+      }
     } catch (e) {
       throw _CheckpointFault('', e);
     }
 
-    // Durably record the pending checkpoint's node hash on the run
-    // itself, now that the node is durable but before either the
-    // branch-head move below or the after-commit-before-ack hook is
-    // attempted. reconcileRun reconciles from exactly this field.
+    final journal = journalFor(backend);
+    journal?.publishing[run.runId] = newNode;
     final pendingMarker =
         run.clone()
           ..pendingCheckpointHash = hash
@@ -1088,19 +1107,15 @@ class Kernel {
     final updatedRun = run.clone();
     updatedRun.createdTurnNodes = [...updatedRun.createdTurnNodes, hash];
 
-    // The checkpoint commit sequence's second durable write. A
-    // FaultInjectingBackend's "mid-commit" fault point fires here without
-    // performing the move at all: the turn node written just above is
-    // already durable, but the branch head is left exactly where it was,
-    // modeling a genuine torn checkpoint.
     try {
       if (publishTurn == null) {
         backend.updateBranchHead(run.branchId, hash, now);
       } else {
-        if (!backend.compareAndSwapBranchHead(
+        if (!publishCheckpointOn(
+          backend,
           run.branchId,
-          activeHash,
-          hash,
+          newNode,
+          draftTree,
           now,
         )) {
           // A sibling can publish this node and then advance again.
@@ -1118,6 +1133,12 @@ class Kernel {
         publishTurn();
       }
     } catch (e) {
+      if (publishTurn != null &&
+          e is KernelException &&
+          (e.code == 'branch_updated_at_regressed' ||
+              e.code == errCapabilityUnsupported)) {
+        backend.updateRun(run);
+      }
       throw _CheckpointFault(hash, e);
     }
 
@@ -1152,6 +1173,14 @@ class Kernel {
   /// run's schemaId ([errMissingTree] / [errTreeSchemaMismatch]
   /// otherwise).
   String completeStep(
+    String runId,
+    String stepId,
+    String eventHash,
+    String treeHash,
+  ) =>
+      _writeRun(runId, () => _completeStep(runId, stepId, eventHash, treeHash));
+
+  String _completeStep(
     String runId,
     String stepId,
     String eventHash,
@@ -1214,7 +1243,10 @@ class Kernel {
   /// [completeStep]'s checkpoint, and marks the run completed. A run with
   /// nothing staged and no eventHash completes without minting an extra
   /// turn node.
-  void completeRun(String runId, String eventHash) {
+  void completeRun(String runId, String eventHash) =>
+      _writeRun(runId, () => _completeRun(runId, eventHash));
+
+  void _completeRun(String runId, String eventHash) {
     final run = backend.getRun(runId);
     if (run == null) {
       throw KernelException(_errRunNotFound, 'run "$runId" not found');
@@ -1396,7 +1428,10 @@ class Kernel {
   /// `pendingCheckpointHash` rather than rediscovering a pending node by
   /// structure. A no-op when the run has no pending checkpoint and the
   /// branch head already matches the run's active turn node.
-  void reconcileRun(String runId) {
+  void reconcileRun(String runId) =>
+      _writeRun(runId, () => _reconcileRun(runId));
+
+  void _reconcileRun(String runId) {
     final run = backend.getRun(runId);
     if (run == null) {
       throw KernelException(_errRunNotFound, 'run "$runId" not found');
@@ -1605,16 +1640,13 @@ class Kernel {
       consumedStagedResults: node.consumedStagedResults,
     );
 
-    backend.putTurnNode(stamped);
+    if (backend case BeforeCheckpointHook hook) hook.beforeCheckpoint();
 
-    // Move the head atomically: compareAndSwapBranchHead only succeeds if
-    // branchId's head still equals expectedHead at the moment of the
-    // write, closing the read/write race window a get-then-update pair
-    // would otherwise leave open.
-    final swapped = backend.compareAndSwapBranchHead(
+    final swapped = publishCheckpointOn(
+      backend,
       branchId,
-      expectedHead,
-      hash,
+      stamped,
+      null,
       clock.nowMs(),
     );
     if (!swapped) {

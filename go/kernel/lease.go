@@ -41,6 +41,11 @@ import (
 // caller opts in), so the common sequence is CreateRun then AcquireLease.
 // Returns the minted lease token and its absolute expiry (epoch ms).
 func (k *Kernel) AcquireLease(runID, ownerID string, ttlMs int64) (token string, expiresAtMs int64, err error) {
+	release, claimErr := k.claimRun(runID)
+	if claimErr != nil {
+		return "", 0, claimErr
+	}
+	defer release()
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return "", 0, newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
@@ -76,6 +81,11 @@ func (k *Kernel) AcquireLease(runID, ownerID string, ttlMs int64) (token string,
 // unpinned cross-port divergence); the caller-supplied token stays valid for
 // the next renewal. Returns the lease's new absolute expiry (epoch ms).
 func (k *Kernel) RenewLease(runID, ownerID, token string, ttlMs int64) (renewedExpiresAtMs int64, err error) {
+	release, claimErr := k.claimRun(runID)
+	if claimErr != nil {
+		return 0, claimErr
+	}
+	defer release()
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return 0, newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
@@ -117,6 +127,11 @@ func (k *Kernel) RenewLease(runID, ownerID, token string, ttlMs int64) (renewedE
 // would pin the reclamation grace horizon on a run nothing will ever
 // resume.
 func (k *Kernel) PauseRun(runID string) error {
+	release, claimErr := k.claimRun(runID)
+	if claimErr != nil {
+		return claimErr
+	}
+	defer release()
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
@@ -194,6 +209,11 @@ func preemptionEventRecord(runID string) RecordMap {
 // it, and RecoveryState afterward reports zero uncommitted staged results
 // and a last turn node that matches the branch head.
 func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
+	release, claimErr := k.claimRun(runID)
+	if claimErr != nil {
+		return claimErr
+	}
+	defer release()
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)

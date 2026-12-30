@@ -58,6 +58,18 @@ final class TurnJournal {
   final List<Turn> _entries = [];
   final Map<String, String> _trackedRuns = {};
 
+  // Only live calls own drafts. Interrupted operations use durable markers.
+  final Map<String, TurnNode?> publishing = {};
+
+  void requireIdle(String runId) {
+    if (publishing.containsKey(runId)) {
+      throw KernelException(
+        errRunPendingCheckpoint,
+        'retry after publication of run "$runId"',
+      );
+    }
+  }
+
   void track(String runId, String turnId) => _trackedRuns[runId] = turnId;
 
   void retainRuns(Map<String, Run> runs) =>
@@ -180,4 +192,45 @@ final class TurnJournal {
       _entries[index] = draft[index];
     };
   }
+}
+
+/// Optional storage extension. The head comparison and both draft writes
+/// share one publication boundary.
+abstract interface class CheckpointPublisher {
+  bool publishCheckpoint(
+    String branchId,
+    TurnNode node,
+    TurnTree? tree,
+    int now,
+  );
+}
+
+abstract interface class BeforeCheckpointHook {
+  void beforeCheckpoint();
+}
+
+bool publishCheckpointOn(
+  Backend backend,
+  String branchId,
+  TurnNode node,
+  TurnTree? tree,
+  int now,
+) {
+  if (backend case CheckpointPublisher publisher) {
+    return publisher.publishCheckpoint(branchId, node, tree, now);
+  }
+  if (journalFor(backend) != null || tree != null) {
+    throw KernelException(
+      errCapabilityUnsupported,
+      'backend cannot publish tracked checkpoints',
+    );
+  }
+  // Legacy sibling writers have no tracked Turn or draft tree.
+  backend.putTurnNode(node);
+  return backend.compareAndSwapBranchHead(
+    branchId,
+    node.previousTurnNodeHash,
+    node.hash,
+    now,
+  );
 }

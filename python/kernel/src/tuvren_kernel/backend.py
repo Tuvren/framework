@@ -62,9 +62,10 @@ from __future__ import annotations
 
 import copy
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 DEFAULT_SCOPE = "tuvren.scope.default"
 
@@ -166,6 +167,16 @@ class RuntimeBackend(Protocol):
     def clear_staged(self, run_id: str) -> None: ...
 
 
+@runtime_checkable
+class CheckpointPublisher(Protocol):
+    """Tracked publishers own the Run through finalization and commit drafts at CAS."""
+
+    def run_write(self, run_id: str) -> AbstractContextManager[None]: ...
+    def publish_checkpoint(
+        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None
+    ) -> bool: ...
+
+
 @dataclass
 class _SharedTables:
     """The physical substrate one or more `InMemoryBackend` handles bind to.
@@ -196,6 +207,7 @@ class _SharedTables:
     runs: dict[str, dict[str, Any]] = field(default_factory=dict)
     staged: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     turn_order: list[str] = field(default_factory=list)
+    writing_runs: set[str] = field(default_factory=set)
     lock: threading.RLock = field(default_factory=threading.RLock)
 
 
@@ -272,13 +284,18 @@ class InMemoryBackend:
 
     # --- TurnTrees -----------------------------------------------------------
     def put_tree(self, tree_hash: str, record: dict[str, Any]) -> None:
+        with self._shared.lock:
+            self._put_tree(tree_hash, record, self.now())
+
+    def _put_tree(self, tree_hash: str, record: dict[str, Any], now: int) -> None:
         key = self._key(tree_hash)
         if key not in self._shared.trees:
             self._shared.trees[key] = copy.deepcopy(record)
-            self._shared.trees_created_at[key] = self.now()
+            self._shared.trees_created_at[key] = now
 
     def get_tree(self, tree_hash: str) -> dict[str, Any] | None:
-        return copy.deepcopy(self._shared.trees.get(self._key(tree_hash)))
+        with self._shared.lock:
+            return copy.deepcopy(self._shared.trees.get(self._key(tree_hash)))
 
     def get_tree_created_at(self, tree_hash: str) -> int | None:
         return self._shared.trees_created_at.get(self._key(tree_hash))
@@ -294,13 +311,18 @@ class InMemoryBackend:
 
     # --- TurnNodes -----------------------------------------------------------
     def put_node(self, node_hash: str, record: dict[str, Any]) -> None:
+        with self._shared.lock:
+            self._put_node(node_hash, record, self.now())
+
+    def _put_node(self, node_hash: str, record: dict[str, Any], now: int) -> None:
         key = self._key(node_hash)
         if key not in self._shared.nodes:
             self._shared.nodes[key] = copy.deepcopy(record)
-            self._shared.nodes_created_at[key] = self.now()
+            self._shared.nodes_created_at[key] = now
 
     def get_node(self, node_hash: str) -> dict[str, Any] | None:
-        return copy.deepcopy(self._shared.nodes.get(self._key(node_hash)))
+        with self._shared.lock:
+            return copy.deepcopy(self._shared.nodes.get(self._key(node_hash)))
 
     def get_node_created_at(self, node_hash: str) -> int | None:
         return self._shared.nodes_created_at.get(self._key(node_hash))
@@ -349,26 +371,54 @@ class InMemoryBackend:
     def compare_and_swap_branch_head(
         self, branch_id: str, expected_head: str, new_head: str
     ) -> bool:
-        """Atomically move `branch_id`'s head iff it is still `expected_head`.
+        return self._swap_head(branch_id, expected_head, new_head, None, None)
 
-        The single primitive `RuntimeKernel.commit_checkpoint` uses in place
-        of its old read-then-compare-then-`put_branch` sequence: the read,
-        the comparison, and the write all happen inside one critical
-        section, so no other writer's checkpoint can land between this
-        method's read and write.
-        """
+    def publish_checkpoint(
+        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None
+    ) -> bool:
+        return self._swap_head(branch_id, node["previousTurnNodeHash"], node["hash"], node, tree)
 
+    def _swap_head(
+        self,
+        branch_id: str,
+        expected_head: str,
+        new_head: str,
+        node: dict[str, Any] | None,
+        tree: dict[str, Any] | None,
+    ) -> bool:
         key = self._key(branch_id)
+        now = self.now() if node is not None else 0
         with self._shared.lock:
             current = self._shared.branches.get(key)
             if current is None or current["headTurnNodeHash"] != expected_head:
                 return False
+            if node is not None:
+                if tree is not None:
+                    self._put_tree(node["turnTreeHash"], tree, now)
+                self._put_node(new_head, node, now)
             self._shared.branches[key] = {**current, "headTurnNodeHash": new_head}
             return True
 
     # --- Turns -----------------------------------------------------------------
     def turn_lock(self) -> threading.RLock:
         return self._shared.lock
+
+    @contextmanager
+    def run_write(self, run_id: str) -> Iterator[None]:
+        """Reject same-Run callbacks while the outer writer still owns its marker."""
+        from tuvren_kernel.errors import KernelRuntimeError
+
+        key = self._key(run_id)
+        with self.turn_lock():
+            if key in self._shared.writing_runs:
+                raise KernelRuntimeError(
+                    "kernel_runtime_run_pending_checkpoint", f"retry after run {run_id} publication"
+                )
+            self._shared.writing_runs.add(key)
+            try:
+                yield
+            finally:
+                self._shared.writing_runs.remove(key)
 
     def list_turns(self) -> list[dict[str, Any]]:
         prefix = self._scope_prefix()

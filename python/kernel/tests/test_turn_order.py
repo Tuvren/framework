@@ -203,11 +203,11 @@ class InterruptedTurnBackend(InMemoryBackend):
     interrupt = False
     publish = None
 
-    def compare_and_swap_branch_head(self, branch_id, expected_head, new_head):
+    def publish_checkpoint(self, branch_id, node, tree):
         publish, self.publish = self.publish, None
         if publish is not None:
-            publish()
-        return super().compare_and_swap_branch_head(branch_id, expected_head, new_head)
+            publish(node, tree)
+        return super().publish_checkpoint(branch_id, node, tree)
 
     def put_turn(self, turn_id, record):
         if self.interrupt:
@@ -216,7 +216,7 @@ class InterruptedTurnBackend(InMemoryBackend):
         super().put_turn(turn_id, record)
 
 
-@pytest.mark.parametrize("winner_kind", ["sibling", "same", "successor"])
+@pytest.mark.parametrize("winner_kind", ["sibling", "shared", "same", "successor"])
 def test_checkpoint_publication_race(winner_kind):
     now = 10
     backend = InterruptedTurnBackend(now=lambda: now)
@@ -229,22 +229,36 @@ def test_checkpoint_publication_race(winner_kind):
         for task in ("first", "second")
     ]
     before = backend.get_run("parent")
-    now = 20
+    now = 11
     winner = None
+    pending = None
 
-    def publish():
-        nonlocal winner
+    def publish(node, tree):
+        nonlocal winner, pending
+        pending = backend.get_run("parent")["pendingCheckpoint"]
+        with pytest.raises(KernelRuntimeError) as renewal:
+            kernel.run.renew_lease("parent", "owner:parent", before["lease"]["token"], 100)
+        assert renewal.value.code == "kernel_runtime_run_pending_checkpoint"
+        with pytest.raises(KernelRuntimeError) as recovery:
+            kernel.run.reconcile("parent")
+        assert recovery.value.code == "kernel_runtime_run_pending_checkpoint"
+        assert kernel.node.get(pending["nodeHash"]) is None
+        assert backend.get_tree(node["turnTreeHash"]) is None
         if winner_kind != "sibling":
-            pending = backend.get_run("parent")["pendingCheckpoint"]["nodeHash"]
-            node = backend.get_node(pending)
+            branch = (
+                kernel.branch.create("other", thread, root)
+                if winner_kind == "shared"
+                else kernel.branch.get("main")
+            )
+            backend.put_tree(node["turnTreeHash"], tree)
             winner = kernel.checkpoint(
                 {"runId": "other", "schemaId": "schema"},
-                kernel.branch.get("main"),
+                branch,
                 node["turnTreeHash"],
                 node["eventHash"],
                 node["consumedStagedResults"],
             )
-            assert winner == pending
+            assert winner == pending["nodeHash"]
             if winner_kind == "same":
                 return
         winner = kernel.checkpoint(
@@ -256,7 +270,7 @@ def test_checkpoint_publication_race(winner_kind):
         )
 
     backend.publish = publish
-    if winner_kind != "sibling":
+    if winner_kind in ("same", "successor"):
         head = kernel.run.complete_step("parent", "step")["turnNodeHash"]
         assert not kernel.run.reconcile("parent")["reconciled"]
         run = backend.get_run("parent")
@@ -267,6 +281,9 @@ def test_checkpoint_publication_race(winner_kind):
         assert kernel.turn.get("parent")["headTurnNodeHash"] == head
         assert kernel.staging.current("parent") == []
         assert backend.get_node(head)["consumedStagedResults"] == staged
+        assert run["lease"] == before["lease"]
+        renewed = kernel.run.renew_lease("parent", "owner:parent", before["lease"]["token"], 100)
+        assert renewed["expiresAtMs"] == 111
         return
     for attempt in (
         lambda: kernel.run.complete_step("parent", "step"),
@@ -277,6 +294,17 @@ def test_checkpoint_publication_race(winner_kind):
         assert error.value.code == "kernel_runtime_checkpoint_lateral_conflict"
         assert not kernel.run.reconcile("parent")["reconciled"]
         assert backend.get_run("parent") == before
+        now = 20
+        if winner_kind == "shared":
+            assert kernel.branch.get("other")["headTurnNodeHash"] == pending["nodeHash"]
+            assert kernel.node.get(pending["nodeHash"])["consumedStagedResults"] == staged
+            assert backend.get_tree(pending["nodeIdentity"]["turnTreeHash"]) is not None
+        else:
+            with pytest.raises(KernelRuntimeError) as missing:
+                kernel.branch.create("lost", thread, pending["nodeHash"])
+            assert missing.value.code == "kernel_runtime_missing_turn_node"
+            assert kernel.node.get(pending["nodeHash"]) is None
+            assert backend.get_tree(pending["nodeIdentity"]["turnTreeHash"]) is None
         assert kernel.branch.get("main")["headTurnNodeHash"] == winner
         assert kernel.turn.get("parent") == turn
         assert kernel.staging.current("parent") == staged

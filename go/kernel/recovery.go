@@ -50,6 +50,11 @@ package kernel
 // active turn node — the common case, since only a fault-interrupted
 // checkpoint ever leaves them disagreeing in the first place.
 func (k *Kernel) ReconcileRun(runID string) error {
+	release, claimErr := k.claimRun(runID)
+	if claimErr != nil {
+		return claimErr
+	}
+	defer release()
 	var tracked *trackedTurn
 	journal := journalFor(k.Backend)
 	if journal != nil {
@@ -263,16 +268,12 @@ func (k *Kernel) CommitSiblingCheckpoint(branchID, expectedHead string, node Tur
 	}
 	node.Hash = hash
 
-	if err := k.Backend.PutTurnNode(node); err != nil {
-		return "", err
+	if hook, ok := k.Backend.(interface{ beforeCheckpoint() error }); ok {
+		if err := hook.beforeCheckpoint(); err != nil {
+			return "", err
+		}
 	}
-
-	// Move the head atomically: CompareAndSwapBranchHead only succeeds if
-	// branchID's head still equals expectedHead at the moment of the
-	// write, closing the read/write race window a
-	// GetBranch-then-UpdateBranchHead pair would otherwise leave open
-	// between this call's initial read above and its own write.
-	swapped, err := k.Backend.CompareAndSwapBranchHead(branchID, expectedHead, hash, k.Clock.NowMs())
+	swapped, err := publishCheckpoint(k.Backend, branchID, node, nil, k.Clock.NowMs())
 	if err != nil {
 		return hash, err
 	}
