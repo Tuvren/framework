@@ -188,3 +188,88 @@ tickets:
           - .constitution/reports/epic-ad-normative-docs-claim-inventory.json
           - .constitution/reports/epic-ad-typescript-freeze-gate-report.md
         justification: "Regenerate the tracked claims and coverage diagnostics for the new Scope lifecycle section of the kernel specification."
+closeout:
+  tickets_completed: [KRT-J001, KRT-J002, KRT-J003, KRT-J004, KRT-J005, KRT-J006, KRT-J007]
+  tickets_deferred: []
+  points_completed: 28
+  spec_patches:
+    - path: .constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md
+      summary: "Record the physical application of ordered Turn history, conditional native publication, transaction ownership and Scope retirement."
+      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    - path: .constitution/tech-spec/contracts/README.md
+      summary: "Document required tracking, the explicit portable option, constructed SDK inputs and the optional Scope lifecycle."
+      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    - path: .constitution/tech-spec/contracts/conformance-certification.md
+      summary: "Separate shared Turn and Scope observations from native history, fault and concurrency checks."
+      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    - path: .constitution/tech-spec/contracts/kernel-protocol.meta.yaml
+      summary: "Recognize the boundary-owned order rule while retaining the atomic failure and recovery proof for EPIC-K."
+      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    - path: .constitution/tech-spec/data-models/README.md
+      summary: "Point to the recorded creation ordinal, SQL format checks, legacy snapshot restrictions and persistent Scope lifecycle migrations."
+      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    - path: .constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md
+      summary: "Distinguish pending markers in Go, Dart and Python from the enclosing transaction in TypeScript."
+      commit: 23b998058a1c3251ed91c2136c4c4bf9df8a017a
+    - path: .constitution/tech-spec/contracts/README.md
+      summary: "Clarify how recording and replay share backend construction while using different REPL host factories."
+      commit: 23b998058a1c3251ed91c2136c4c4bf9df8a017a
+  patches:
+    - stage: tasks
+      path: tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml
+      summary: "Confirm the README support table and three technical companions in scope and record both views produced by the shared coverage generator."
+      commit: e577acdd5af0175c37730c5abda22e0ed3973e0b
+  changelog_entries:
+    - directory: tasks
+      type: changed
+      text: "EPIC-J defines committed Turn creation order within each Scope and Thread. Memory, SQLite and PostgreSQL apply the same rule on writes and maintenance. Both SQL stores refuse incompatible history without discarding data. The memory backend builds a temporary lookup for validation. Hosts supply causal tracking or select limited portable mode explicitly."
+    - directory: tasks
+      type: changed
+      text: "All seven kernel implementations exercise 25 native Turn histories. The TypeScript stores and Rust also run eight shared syscall cases, including identity and predecessor checks for every checkpoint. Rust implementation-matched controls belong to EPIC-DS. Go, Python and Dart lack promoted Turn syscall bindings. EPIC-DG, EPIC-DH and EPIC-DI own those bindings respectively. Their legacy checks confer no profile certificates."
+    - directory: tasks
+      type: changed
+      text: "The optional storage profile now requires inspection, closure, retirement and content removal on the bound Scope. Memory, SQLite and PostgreSQL preserve the write cutoff across repeated removal. KRT-L007 owns SDK offboarding, drain and cancellation policy, and key handling."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  obligation_resolutions:
+    - source: KRT-C005
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: typescript/kernel/backends/memory/test/backend-memory.point-read.test.ts
+        version: 254f29efb3cc249c25475f956944edd0916b3477
+        date: 2026-12-30
+        note: "Across shared and advancing starts in one or many Threads, each point read over 128 Turns traversed the Turn map once after indexing, down from 129 times. Validation sorts the ordinals once per pass. Point reads return the same bytes or null without rescanning every Turn per subject. Controls cover stale and invalid parents, aborted writes, later writes and reclamation."
+    - source: "EPIC-DK#follow-up:a331dfdae1df"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: typescript/kernel/backends/memory/test/backend-memory.transaction-guard.test.ts
+        version: dc9f8fd8e9232a390793b3d586fbe0e227a7fc75
+        date: 2026-12-30
+        note: "ADR-0085 resolves OD-29 and OD-30 together. Construction requires a causal context or explicit limited mode. Tests cover suspension, queued independent work, unrelated handle access and settlement. The reference host installs tracking and both SQL backends retain it."
+    - source: "EPIC-DL#follow-up:c3137867cb27"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: typescript/kernel/runtime/test/turn-order-histories.ts
+        version: b9f67adaf7009e3632907875df644b8b34ddee8d
+        date: 2026-12-30
+        note: "The shared-head histories now agree at admission, readback, durable reopen, integrity checking and reclamation. Both archive invariants still reject invalid commits. When one transaction violates both, the catalog does not prescribe which of its two codes appears first."
+  code_decisions: []
+  settled:
+    - record: tech-spec/data-models/sqlite-schema.meta.yaml
+      evidence:
+        kind: repository
+        ref: typescript/kernel/backends/sqlite/test/backend-sqlite.purge-scope.test.ts
+        version: 31b61c7e0a863d1fcb0c1d6a4e2d52dae9f03813
+        date: 2026-12-30
+        note: "The package applies the SQLite migrations to a disposable store. Closure fences competing attachments and the retirement record survives content removal and reopen while a sibling Scope remains usable."
+    - record: tech-spec/data-models/postgres-schema.meta.yaml
+      evidence:
+        kind: repository
+        ref: typescript/kernel/backends/postgres/test/backend-postgres.purge-scope.test.ts
+        version: 31b61c7e0a863d1fcb0c1d6a4e2d52dae9f03813
+        date: 2026-12-30
+        note: "The package applies the relational and lifecycle migrations in a disposable schema. Closure serializes with writes, content removal retains the retirement record across reattachment and another Scope retains its rows."
