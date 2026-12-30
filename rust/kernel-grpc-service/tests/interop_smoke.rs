@@ -163,6 +163,38 @@ async fn interop_smoke_exercises_unary_and_node_walk_back_stream() {
         })
         .await
         .expect("run completes");
+    let successor = proto::TurnCreateRequest {
+        branch_id: "branch_main".into(),
+        parent_turn_id: Some("turn_main".into()),
+        start_turn_node_hash: checkpoint_hash.clone(),
+        thread_id: "thread_main".into(),
+        turn_id: "child".into(),
+    };
+    turn_client.turn_create(successor.clone()).await.unwrap();
+    let stale = turn_client
+        .turn_create(proto::TurnCreateRequest {
+            turn_id: "stale".into(),
+            ..successor
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(stale.code(), tonic::Code::FailedPrecondition);
+    assert_eq!(
+        decode_kernel_error_payload(&stale).code,
+        "kernel_runtime_turn_parent_not_immediate_predecessor"
+    );
+    let invalid = turn_client
+        .turn_update_head(proto::TurnUpdateHeadRequest {
+            turn_id: "turn_main".into(),
+            head_turn_node_hash: thread.root_turn_node_hash.clone(),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(invalid.code(), tonic::Code::FailedPrecondition);
+    assert_eq!(
+        decode_kernel_error_payload(&invalid).code,
+        "kernel_runtime_turn_head_has_dependent_turns"
+    );
     let mut stream = node_client
         .node_walk_back(proto::NodeWalkBackRequest {
             from_hash: checkpoint_hash,

@@ -50,5 +50,6 @@ export 'src/kernel_runtime.dart';
 export 'src/memory_backend.dart';
 export 'src/reclamation.dart';
 export 'src/record.dart';
+export 'src/turn.dart' show Turn;
 export 'src/validate.dart';
 export 'src/verdict.dart';

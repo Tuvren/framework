@@ -25,7 +25,8 @@ import "sync"
 // kernel.scope-isolation), while two handles bound to the *same* Scope and
 // store share that Scope's committed state.
 type scopeState struct {
-	mu sync.Mutex
+	turns turnJournal
+	mu    sync.Mutex
 
 	objects  map[string]StoredObject
 	schemas  map[string]TurnTreeSchema

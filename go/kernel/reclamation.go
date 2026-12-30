@@ -95,6 +95,8 @@ func isExpiredLeaselessRunningRun(run Run, nowMs int64) bool {
 // scoped handles.
 func (b *InMemoryBackend) Reclaim(nowMs int64) ReclamationSummary {
 	st := b.state()
+	st.turns.Lock()
+	defer st.turns.Unlock()
 	st.mu.Lock()
 	defer st.mu.Unlock()
 
@@ -281,6 +283,15 @@ func sweepBackend(st *scopeState, keepObjects, keepTurnNodes, keepTurnTrees map[
 			releasedArchivedBranches++
 		}
 	}
+
+	retainedTurns := st.turns.entries[:0]
+	for _, turn := range st.turns.entries {
+		if keepTurnNodes[turn.HeadTurnNodeHash] {
+			retainedTurns = append(retainedTurns, turn)
+		}
+	}
+	clear(st.turns.entries[len(retainedTurns):])
+	st.turns.entries = retainedTurns
 
 	releasedRuns := 0
 	for runID, run := range st.runs {

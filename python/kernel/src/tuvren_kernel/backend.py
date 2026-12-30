@@ -147,6 +147,9 @@ class RuntimeBackend(Protocol):
     ) -> bool: ...
 
     # --- Turns (Section 5.3) ----------------------------------------------
+    def turn_lock(self) -> threading.RLock: ...
+    def list_turns(self) -> list[dict[str, Any]]: ...
+    def retain_turns(self, keep_nodes: set[str]) -> None: ...
     def put_turn(self, turn_id: str, record: dict[str, Any]) -> None: ...
     def get_turn(self, turn_id: str) -> dict[str, Any] | None: ...
 
@@ -175,12 +178,9 @@ class _SharedTables:
     Scope-prefixed (see `InMemoryBackend._key`), so the sharing is purely
     physical; logically the two handles observe disjoint state.
 
-    `lock` backs `compare_and_swap_branch_head`'s atomicity: one
-    `threading.Lock` per substrate, held only for the single
-    read-compare-write critical section, so a compare-and-swap on this
-    substrate is never interleaved with another compare-and-swap on the same
-    substrate even though every conformance scenario today is single
-    threaded.
+    The substrate lock serializes Turn admission, updates, checkpoints and
+    reclamation across handles. A checkpoint reenters the same lock while
+    comparing and swapping the Branch head.
     """
 
     objects: dict[str, bytes] = field(default_factory=dict)
@@ -195,7 +195,8 @@ class _SharedTables:
     turns: dict[str, dict[str, Any]] = field(default_factory=dict)
     runs: dict[str, dict[str, Any]] = field(default_factory=dict)
     staged: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
-    lock: threading.Lock = field(default_factory=threading.Lock)
+    turn_order: list[str] = field(default_factory=list)
+    lock: threading.RLock = field(default_factory=threading.RLock)
 
 
 @dataclass
@@ -365,11 +366,42 @@ class InMemoryBackend:
             return True
 
     # --- Turns -----------------------------------------------------------------
+    def turn_lock(self) -> threading.RLock:
+        return self._shared.lock
+
+    def list_turns(self) -> list[dict[str, Any]]:
+        prefix = self._scope_prefix()
+        with self.turn_lock():
+            return [
+                copy.deepcopy(self._shared.turns[key])
+                for key in self._shared.turn_order
+                if key.startswith(prefix)
+            ]
+
+    def retain_turns(self, keep_nodes: set[str]) -> None:
+        prefix = self._scope_prefix()
+        with self.turn_lock():
+            for key in self._shared.turn_order:
+                if (
+                    key.startswith(prefix)
+                    and self._shared.turns[key]["headTurnNodeHash"] not in keep_nodes
+                ):
+                    del self._shared.turns[key]
+            self._shared.turn_order = [
+                key for key in self._shared.turn_order if key in self._shared.turns
+            ]
+
     def put_turn(self, turn_id: str, record: dict[str, Any]) -> None:
-        self._shared.turns[self._key(turn_id)] = copy.deepcopy(record)
+        key = self._key(turn_id)
+        with self.turn_lock():
+            stored = copy.deepcopy(record)
+            if key not in self._shared.turns:
+                self._shared.turn_order.append(key)
+            self._shared.turns[key] = stored
 
     def get_turn(self, turn_id: str) -> dict[str, Any] | None:
-        return copy.deepcopy(self._shared.turns.get(self._key(turn_id)))
+        with self.turn_lock():
+            return copy.deepcopy(self._shared.turns.get(self._key(turn_id)))
 
     # --- Runs --------------------------------------------------------------------
     def put_run(self, run_id: str, record: dict[str, Any]) -> None:

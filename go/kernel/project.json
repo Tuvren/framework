@@ -24,7 +24,11 @@
     },
     "test": {
       "executor": "nx:run-commands",
-      "inputs": ["default", "{workspaceRoot}/go.work"],
+      "inputs": [
+        "default",
+        "{workspaceRoot}/go.work",
+        "{workspaceRoot}/spec/conformance/kernel/fixtures/lineage/turn-order.json"
+      ],
       "options": {
         "cwd": "go/kernel",
         "command": "go test ./..."

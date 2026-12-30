@@ -1106,7 +1106,10 @@ fn turn_create_requires_immediate_same_branch_parent() {
         )
         .expect_err("later same-branch turn must name the immediate parent");
 
-    assert_eq!(error.payload.code, "turn_parent_not_immediate");
+    assert_eq!(
+        error.payload.code,
+        "kernel_runtime_turn_parent_not_immediate_predecessor"
+    );
 }
 
 #[test]

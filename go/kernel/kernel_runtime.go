@@ -106,20 +106,29 @@ func (k *Kernel) getSchema(schemaID string) (TurnTreeSchema, error) {
 // path keys replaced, giving the two trees structural sharing at the value
 // level.
 func (k *Kernel) CreateTurnTree(schemaID string, changes map[string]PathValue, base *string) (string, error) {
-	schema, err := k.getSchema(schemaID)
+	tree, err := k.buildTurnTree(schemaID, changes, base)
 	if err != nil {
 		return "", err
 	}
+	k.Backend.PutTurnTree(tree)
+	return tree.Hash, nil
+}
+
+func (k *Kernel) buildTurnTree(schemaID string, changes map[string]PathValue, base *string) (TurnTree, error) {
+	schema, err := k.getSchema(schemaID)
+	if err != nil {
+		return TurnTree{}, err
+	}
 
 	if err := validateTurnTreeChangeSet(schema, changes); err != nil {
-		return "", err
+		return TurnTree{}, err
 	}
 
 	var manifest map[string]PathValue
 	if base == nil {
 		for _, path := range schema.Paths {
 			if _, ok := changes[path.Path]; !ok {
-				return "", newKernelError(ErrMissingRequiredTreePath, "turn tree create for schema %q is missing required path %q", schemaID, path.Path)
+				return TurnTree{}, newKernelError(ErrMissingRequiredTreePath, "turn tree create for schema %q is missing required path %q", schemaID, path.Path)
 			}
 		}
 		manifest = make(map[string]PathValue, len(changes))
@@ -129,10 +138,10 @@ func (k *Kernel) CreateTurnTree(schemaID string, changes map[string]PathValue, b
 	} else {
 		baseTree, ok := k.Backend.GetTurnTree(*base)
 		if !ok {
-			return "", newKernelError("kernel_runtime_tree_not_found", "base turn tree %q not found", *base)
+			return TurnTree{}, newKernelError("kernel_runtime_tree_not_found", "base turn tree %q not found", *base)
 		}
 		if baseTree.SchemaID != schemaID {
-			return "", newKernelError(ErrTreeSchemaMismatch, "base turn tree %q has schema %q, expected %q", *base, baseTree.SchemaID, schemaID)
+			return TurnTree{}, newKernelError(ErrTreeSchemaMismatch, "base turn tree %q has schema %q, expected %q", *base, baseTree.SchemaID, schemaID)
 		}
 		manifest = make(map[string]PathValue, len(baseTree.Manifest)+len(changes))
 		for path, value := range baseTree.Manifest {
@@ -145,10 +154,9 @@ func (k *Kernel) CreateTurnTree(schemaID string, changes map[string]PathValue, b
 
 	hash, err := HashRecord(turnTreeIdentityRecord(schemaID, manifest))
 	if err != nil {
-		return "", err
+		return TurnTree{}, err
 	}
-	k.Backend.PutTurnTree(TurnTree{Hash: hash, SchemaID: schemaID, Manifest: manifest})
-	return hash, nil
+	return TurnTree{Hash: hash, SchemaID: schemaID, Manifest: manifest}, nil
 }
 
 // validateTurnTreeChangeSet validates a caller-supplied changes map against
@@ -664,6 +672,9 @@ func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash 
 	if branch.HeadTurnNodeHash != startTurnNodeHash {
 		return newKernelError(ErrRunBranchHeadMismatch, "run start turn node %q does not match branch %q's current head %q", startTurnNodeHash, branchID, branch.HeadTurnNodeHash)
 	}
+	if turn, ok := k.GetTurn(turnID); ok && (turn.BranchID != branchID || !k.turnNodeBelongsToThread(startTurnNodeHash, turn.StartTurnNodeHash)) {
+		return newKernelError("kernel_runtime_run_turn_mismatch", "run is outside turn %q", turnID)
+	}
 	if err := requireUniqueStepIDs(stepSequence); err != nil {
 		return err
 	}
@@ -715,17 +726,16 @@ func (k *Kernel) activeTurnNodeHash(run Run) string {
 // incorporateStagedResults derives a new turn tree from baseTreeHash by
 // applying consumed onto it per schema's incorporation rules (kernel spec
 // §5.5): an ordered target path appends the staged result's object hash, a
-// single target path replaces the value outright. Returns baseTreeHash
-// unchanged when consumed is empty. Mirrors the TypeScript runtime kernel's
-// applyStagedResultsToManifest + createIncorporatedTree.
-func (k *Kernel) incorporateStagedResults(schema TurnTreeSchema, baseTreeHash string, consumed []StagedResult) (string, error) {
+// single target path replaces the value outright. The caller publishes
+// the tree only after Turn validation.
+func (k *Kernel) incorporateStagedResults(schema TurnTreeSchema, baseTreeHash string, consumed []StagedResult) (TurnTree, error) {
 	if len(consumed) == 0 {
-		return baseTreeHash, nil
+		return TurnTree{Hash: baseTreeHash}, nil
 	}
 
 	baseTree, ok := k.Backend.GetTurnTree(baseTreeHash)
 	if !ok {
-		return "", newKernelError("kernel_runtime_tree_not_found", "turn tree %q not found", baseTreeHash)
+		return TurnTree{}, newKernelError("kernel_runtime_tree_not_found", "turn tree %q not found", baseTreeHash)
 	}
 
 	rulesByObjectType := make(map[string]IncorporationRule, len(schema.IncorporationRules))
@@ -741,7 +751,7 @@ func (k *Kernel) incorporateStagedResults(schema TurnTreeSchema, baseTreeHash st
 	for _, result := range consumed {
 		rule, ok := rulesByObjectType[result.ObjectType]
 		if !ok {
-			return "", newKernelError(ErrUnmatchedIncorporationRule, "no incorporation rule for objectType %q in schema %q", result.ObjectType, schema.SchemaID)
+			return TurnTree{}, newKernelError(ErrUnmatchedIncorporationRule, "no incorporation rule for objectType %q in schema %q", result.ObjectType, schema.SchemaID)
 		}
 
 		if pathsByName[rule.TargetPath].Collection == PathCollectionOrdered {
@@ -760,7 +770,7 @@ func (k *Kernel) incorporateStagedResults(schema TurnTreeSchema, baseTreeHash st
 		}
 	}
 
-	return k.CreateTurnTree(schema.SchemaID, changes, &baseTreeHash)
+	return k.buildTurnTree(schema.SchemaID, changes, &baseTreeHash)
 }
 
 // checkpointRun mints a new turn node chained onto run's active turn node,
@@ -791,7 +801,7 @@ func (k *Kernel) incorporateStagedResults(schema TurnTreeSchema, baseTreeHash st
 // caller's own restaging behavior on a "" hash return (CompleteStep /
 // CompleteRun / PreemptStaleRun) puts back whatever the caller had already
 // drained from staging before calling in.
-func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []StagedResult, kind PendingCheckpointKind) (string, Run, error) {
+func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []StagedResult, kind PendingCheckpointKind, preemptionEvent []byte) (string, Run, error) {
 	if run.PendingCheckpointHash != "" {
 		return "", run, newKernelError(ErrRunPendingCheckpoint, "run %q has an unreconciled pending checkpoint %q (kind %q); call ReconcileRun before attempting a new checkpoint", run.RunID, run.PendingCheckpointHash, run.PendingCheckpointKind)
 	}
@@ -807,9 +817,11 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		return "", run, newKernelError("kernel_runtime_turn_node_not_found", "run %q's active turn node %q not found", run.RunID, activeHash)
 	}
 
+	var draftTree TurnTree
 	newTreeHash := treeHash
 	if newTreeHash == "" {
-		newTreeHash, err = k.incorporateStagedResults(schema, activeNode.TurnTreeHash, consumed)
+		draftTree, err = k.incorporateStagedResults(schema, activeNode.TurnTreeHash, consumed)
+		newTreeHash = draftTree.Hash
 		if err != nil {
 			return "", run, err
 		}
@@ -827,6 +839,22 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		return "", run, err
 	}
 	newNode.Hash = hash
+	journal := journalFor(k.Backend)
+	if journal != nil {
+		journal.Lock()
+		defer journal.Unlock()
+	}
+	now := k.Clock.NowMs()
+	publishTurn, err := k.prepareCheckpointTurn(journal, run, activeHash, hash, now)
+	if err != nil {
+		return "", run, err
+	}
+	if preemptionEvent != nil {
+		k.Backend.PutObject(preemptionEventMediaType, preemptionEvent)
+	}
+	if treeHash == "" && len(consumed) != 0 {
+		k.Backend.PutTurnTree(draftTree)
+	}
 
 	// PutTurnNode is the checkpoint commit sequence's first durable write.
 	// A FaultInjectingBackend's "before-commit" fault point fires here: the
@@ -885,9 +913,10 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	// node — via the run's own durably-recorded PendingCheckpointHash,
 	// written just above — and rolls both the branch head and the run
 	// record forward to it.
-	if _, err := k.Backend.UpdateBranchHead(run.BranchID, hash, k.Clock.NowMs()); err != nil {
+	if _, err := k.Backend.UpdateBranchHead(run.BranchID, hash, now); err != nil {
 		return hash, run, err
 	}
+	publishTurn()
 
 	// afterCommitBeforeAckHook, if the backend exposes one (see
 	// fault_injecting_backend.go), fires after both durable writes above
@@ -956,7 +985,7 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 	}
 
 	consumed := k.Backend.DrainStagedResults(runID)
-	hash, run, err := k.checkpointRun(run, eventHash, treeHash, consumed, PendingCheckpointKindStep)
+	hash, run, err := k.checkpointRun(run, eventHash, treeHash, consumed, PendingCheckpointKindStep, nil)
 	if err != nil {
 		if hash == "" {
 			// The checkpoint never became durable (a "before-commit" fault
@@ -1040,7 +1069,7 @@ func (k *Kernel) CompleteRun(runID, eventHash string) error {
 
 	staged := k.Backend.DrainStagedResults(runID)
 	if len(staged) > 0 || eventHash != "" {
-		hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindComplete)
+		hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindComplete, nil)
 		if err != nil {
 			if hash == "" {
 				// The checkpoint never became durable (a "before-commit"

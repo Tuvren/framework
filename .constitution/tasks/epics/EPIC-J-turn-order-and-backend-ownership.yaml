@@ -50,7 +50,7 @@ tickets:
         - ".constitution/spikes/SPK-KRT-C004.md"
     flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state, flow-authority-packet-driven-conformance]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files:
           - .constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json
@@ -93,7 +93,7 @@ tickets:
       evidence: "The same admitted and rejected histories agree at each implemented native boundary. A control that chooses a parent by timestamp and identifier disagrees on the tied-order case. Record any unavailable binding explicitly and withhold a certificate until its promoted proof exists."
     flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-J004
     title: "Require full transaction guards unless a portable host opts out"
     type: Feature

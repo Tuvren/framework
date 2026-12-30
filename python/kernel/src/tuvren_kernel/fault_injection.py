@@ -45,6 +45,7 @@ unmodified.
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Literal
 
 from tuvren_kernel.backend import RuntimeBackend
@@ -194,6 +195,15 @@ class FaultInjectingBackend:
         return self._inner.compare_and_swap_branch_head(branch_id, expected_head, new_head)
 
     # --- Turns -----------------------------------------------------------------
+    def turn_lock(self) -> threading.RLock:
+        return self._inner.turn_lock()
+
+    def list_turns(self) -> list[dict[str, Any]]:
+        return self._inner.list_turns()
+
+    def retain_turns(self, keep_nodes: set[str]) -> None:
+        self._inner.retain_turns(keep_nodes)
+
     def put_turn(self, turn_id: str, record: dict[str, Any]) -> None:
         self._inner.put_turn(turn_id, record)
 

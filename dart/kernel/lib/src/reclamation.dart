@@ -315,6 +315,7 @@ ReclamationSummary _sweep(
 /// storage maps (mutating them directly), mirroring
 /// `go/kernel/reclamation.go`'s `InMemoryBackend.Reclaim`.
 ReclamationSummary reclaimScope({
+  void Function(Set<String>)? retainTurns,
   required Map<String, Run> runs,
   required Map<String, TurnNode> nodes,
   required Map<String, TurnTree> trees,
@@ -358,6 +359,7 @@ ReclamationSummary reclaimScope({
   );
   _closeTurnTreeReachability(trees, keepTurnTrees, keepObjects, turnTreeStack);
 
+  retainTurns?.call(keepTurnNodes);
   return _sweep(
     branches,
     runs,

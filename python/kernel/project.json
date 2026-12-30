@@ -35,7 +35,8 @@
       "inputs": [
         "default",
         "{workspaceRoot}/pyproject.toml",
-        "{workspaceRoot}/uv.lock"
+        "{workspaceRoot}/uv.lock",
+        "{workspaceRoot}/spec/conformance/kernel/fixtures/lineage/turn-order.json"
       ],
       "options": {
         "cwd": ".",

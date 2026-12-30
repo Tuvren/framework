@@ -41,6 +41,7 @@ mod conformance;
 pub use conformance::SharedSubstrate;
 mod journal;
 mod transaction;
+mod turn_order;
 
 use journal::JournalMap;
 
@@ -135,6 +136,9 @@ struct KernelState {
     thread_created_at: JournalMap<EpochMs>,
     turn_nodes: JournalMap<TurnNode>,
     turn_order: Vec<String>,
+    // Only a sweep edits the existing prefix. Retain it lazily for rollback.
+    order_before_sweep: Option<Vec<String>>,
+    turn_updated_at: JournalMap<EpochMs>,
     turns: JournalMap<TurnRecord>,
     turn_trees: JournalMap<StoredTurnTree>,
 }
@@ -836,7 +840,7 @@ impl InMemoryKernel {
                 && parent_turn_id != &immediate_parent.turn_id
             {
                 return Err(KernelError::new(
-                    "turn_parent_not_immediate",
+                    "kernel_runtime_turn_parent_not_immediate_predecessor",
                     "turn parent must be the immediately previous turn on the branch",
                     None,
                 ));
@@ -871,6 +875,9 @@ impl InMemoryKernel {
         state.turns.insert(turn_id.to_string(), turn.clone());
         // Creation order is the only deterministic way to define "immediate"
         // when multiple semantic turns share the same branch and start node.
+        state
+            .turn_updated_at
+            .insert(turn_id.to_string(), self.worker_now());
         state.turn_order.push(turn_id.to_string());
         Ok(turn)
     }
@@ -899,10 +906,9 @@ impl InMemoryKernel {
 
         validate_id(turn_id, "invalid_turn_id", "turn id must not be empty")?;
         let mut state = self.lock_state()?;
-        let mut turn = state
+        let turn = state
             .turns
             .get(turn_id)
-            .cloned()
             .ok_or_else(|| missing("turn_not_found", "turn does not exist"))?;
         ensure_node_belongs_to_thread(&state, head_turn_node_hash, &turn.thread_id)?;
         if !is_ancestor(&state, &turn.start_turn_node_hash, head_turn_node_hash)? {
@@ -912,9 +918,7 @@ impl InMemoryKernel {
                 None,
             ));
         }
-        turn.head_turn_node_hash = head_turn_node_hash.to_string();
-        state.turns.insert(turn_id.to_string(), turn);
-        Ok(())
+        turn_order::move_head(&mut state, turn_id, head_turn_node_hash, self.worker_now())
     }
 
     pub fn staging_stage(
@@ -1325,7 +1329,7 @@ impl InMemoryKernel {
         node.hash = hash_turn_node_identity(&node)?;
         put_turn_node(&mut state, &node);
         run.created_turn_nodes.push(node.hash.clone());
-        set_run_head_refs(&mut state, &run, &node.hash)?;
+        set_run_head_refs(&mut state, &run, &node.hash, self.worker_now())?;
         state.staged_results.remove(run_id);
 
         run.execution_owner_id = None;
@@ -1559,7 +1563,7 @@ impl InMemoryKernel {
         put_turn_node(&mut state, &node);
         run.created_turn_nodes.push(node.hash.clone());
         run.current_step_index += 1;
-        set_run_head_refs(&mut state, &run, &node.hash)?;
+        set_run_head_refs(&mut state, &run, &node.hash, now_ms)?;
         // Staged results are cleared only after the checkpoint node and head
         // refs commit, preserving retry/recovery state on validation failures.
         state.staged_results.remove(run_id);
@@ -1632,7 +1636,7 @@ impl InMemoryKernel {
             node.hash = hash_turn_node_identity(&node)?;
             put_turn_node(&mut state, &node);
             run.created_turn_nodes.push(node.hash.clone());
-            set_run_head_refs(&mut state, &run, &node.hash)?;
+            set_run_head_refs(&mut state, &run, &node.hash, now_ms)?;
             // Terminal checkpointing consumes unanchored staged work before the
             // run halts, keeping recovery and branch head state coherent.
             state.staged_results.remove(run_id);
@@ -1870,7 +1874,7 @@ fn reactively_checkpoint_active_runs_on_branch(
             .get(&run_id)
             .cloned()
             .ok_or_else(|| missing("run_not_found", "run does not exist"))?;
-        set_run_head_refs(state, &run, &node.hash)?;
+        set_run_head_refs(state, &run, &node.hash, now_ms)?;
         archive_head = node.hash;
     }
 
@@ -1881,17 +1885,14 @@ fn set_run_head_refs(
     state: &mut KernelState,
     run: &RunRecord,
     head_turn_node_hash: &str,
+    updated_at: EpochMs,
 ) -> KernelResult<()> {
+    turn_order::move_head(state, &run.turn_id, head_turn_node_hash, updated_at)?;
     let branch = state
         .branches
         .get_mut(&run.branch_id)
         .ok_or_else(|| missing("branch_not_found", "run branch does not exist"))?;
     branch.head_turn_node_hash = head_turn_node_hash.to_string();
-    let turn = state
-        .turns
-        .get_mut(&run.turn_id)
-        .ok_or_else(|| missing("turn_not_found", "run turn does not exist"))?;
-    turn.head_turn_node_hash = head_turn_node_hash.to_string();
     Ok(())
 }
 
@@ -2298,8 +2299,15 @@ fn sweep_turns(state: &mut KernelState, keep_turn_ids: &HashSet<String>) -> usiz
     for turn_id in turn_ids {
         if !keep_turn_ids.contains(&turn_id) {
             state.turns.remove(&turn_id);
+            state.turn_updated_at.remove(&turn_id);
             released += 1;
         }
+    }
+    if released != 0 {
+        state
+            .order_before_sweep
+            .get_or_insert_with(|| state.turn_order.clone());
+        state.turn_order.retain(|id| keep_turn_ids.contains(id));
     }
     released
 }

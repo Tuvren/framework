@@ -1,0 +1,241 @@
+// Copyright 2026 Oscar Yáñez Cisterna (@SkrOYC)
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:tuvren_kernel/tuvren_kernel.dart';
+
+import 'support/kernel_fixtures.dart';
+
+const steps = [
+  StepDeclaration(id: 'step', deterministic: false, sideEffects: false),
+];
+
+typedef Json = Map<String, dynamic>;
+
+void main() {
+  final fixture =
+      jsonDecode(
+            File(
+              '../../spec/conformance/kernel/fixtures/lineage/turn-order.json',
+            ).readAsStringSync(),
+          )
+          as Json;
+  final input = fixture['input'] as Json;
+  final thread = input['threadId'] as String;
+  var count = 0;
+  for (final entry in (input['matrix'] as Json).entries) {
+    final name = entry.key;
+    for (final variant in (entry.value as List).cast<String>()) {
+      count++;
+      test('$name/$variant', () {
+        final clock = ManualClock(0);
+        final kernel = Kernel('scope', clock, InMemoryBackend(clock));
+        kernel.registerSchema(canonicalSchema());
+        final root =
+            kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+        final nodes = {'R': root};
+        final data = input['variants'][variant] as Json;
+        final ids = (data['ids'] as List).cast<String>();
+        final expected = <Turn>[];
+        for (final action in (input['histories'][name] as List).cast<Json>()) {
+          final now =
+              (data['tied'] == true ? input['tieMs'] : action['atMs']) as int;
+          clock.setMs(now);
+          final slot = action['slot'] as int? ?? 0;
+          final id = ids[slot];
+          final label = action['node'] as String;
+          void apply() {
+            switch (action['action']) {
+              case 'create':
+                final branch = action['branch'] as String;
+                final parent =
+                    action['parent'] == null
+                        ? null
+                        : ids[action['parent'] as int];
+                final node = nodes[label]!;
+                if (name == 'archived' &&
+                    variant == 'descending' &&
+                    slot == 2) {
+                  final ranked = List.of(expected)..sort(
+                    (a, b) =>
+                        a.createdAtMs == b.createdAtMs
+                            ? a.turnId.compareTo(b.turnId)
+                            : a.createdAtMs.compareTo(b.createdAtMs),
+                  );
+                  expect(ranked.last.turnId, isNot(parent));
+                  expectKernelError(
+                    () => kernel.createTurn(
+                      id,
+                      thread,
+                      branch,
+                      ranked.last.turnId,
+                      node,
+                    ),
+                    'kernel_runtime_turn_parent_not_immediate_predecessor',
+                  );
+                  expect(kernel.getTurn(id), isNull);
+                }
+                kernel.createTurn(id, thread, branch, parent, node);
+                expected.add((
+                  turnId: id,
+                  threadId: thread,
+                  branchId: branch,
+                  parentTurnId: parent,
+                  startTurnNodeHash: node,
+                  headTurnNodeHash: node,
+                  createdAtMs: now,
+                  updatedAtMs: now,
+                ));
+              case 'fork':
+                kernel.createBranch('fork', thread, nodes[label]!);
+              case 'checkpoint':
+                final turn = expected[slot];
+                kernel.createRun(
+                  id,
+                  id,
+                  turn.branchId,
+                  'schema_main',
+                  turn.headTurnNodeHash,
+                  steps,
+                );
+                final hash = kernel.completeStep(id, 'step', '', '');
+                kernel.completeRun(id, '');
+                nodes[label] = hash;
+                expected[slot] = (
+                  turnId: id,
+                  threadId: thread,
+                  branchId: turn.branchId,
+                  parentTurnId: turn.parentTurnId,
+                  startTurnNodeHash: turn.startTurnNodeHash,
+                  headTurnNodeHash: hash,
+                  createdAtMs: turn.createdAtMs,
+                  updatedAtMs: now,
+                );
+              case 'updateHead':
+                kernel.updateTurnHead(id, nodes[label]!);
+              default:
+                fail('unexpected action $action');
+            }
+          }
+
+          if (action['error'] case String code) {
+            expectKernelError(apply, code);
+          } else {
+            apply();
+          }
+          expect(kernel.listTurnsByThread(thread), expected);
+          for (final (i, key) in ids.indexed) {
+            expect(
+              kernel.getTurn(key),
+              i < expected.length ? expected[i] : null,
+            );
+          }
+        }
+        expect(
+          kernel
+              .listTurnsByThread(thread)
+              .map((turn) => ids.indexOf(turn.turnId)),
+          fixture['expected']['committedSlots'][name],
+        );
+      });
+    }
+  }
+  test('all histories run', () => expect(count, 25));
+  test('checkpoint rejection leaves stored state intact across handles', () {
+    final clock = ManualClock(10);
+    final store = MemoryScopeStore();
+    Kernel open(String scope) =>
+        Kernel(scope, clock, InMemoryBackend.scoped(clock, store, scope));
+    final kernel = open('one');
+    final other = open('one');
+    kernel.registerSchema(canonicalSchema());
+    final root =
+        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+    final parent = kernel.createTurn('parent', thread, 'main', null, root);
+    final child = other.createTurn('child', thread, 'main', 'parent', root);
+    expect(open('two').getTurn('parent'), isNull);
+    kernel.createRun('run', 'parent', 'main', 'schema_main', root, steps);
+    final staged = StagedResult(
+      taskId: 'task',
+      objectHash: kernel.putObject('text/plain', [1]),
+      objectType: 'message',
+      timestamp: 10,
+      status: StagedResultStatus.completed,
+    );
+    kernel.stageResult('run', staged);
+    expectKernelError(
+      () => kernel.completeStep('run', 'step', '', ''),
+      'kernel_runtime_turn_head_has_dependent_turns',
+    );
+    final run = kernel.backend.getRun('run')!;
+    expect(kernel.recoveryState('run').uncommittedStagedResults, [staged]);
+    expect(run.currentStepIndex, 0);
+    expect(run.pendingCheckpointHash, isEmpty);
+    expect(run.createdTurnNodes, isEmpty);
+    expect(kernel.backend.getBranch('main')!.headTurnNodeHash, root);
+    expect(kernel.backend.listChildTurnNodes(root), isEmpty);
+    expect(other.getTurn('parent'), parent);
+    clock.setMs(9);
+    expectKernelError(
+      () => kernel.updateTurnHead('child', root),
+      'turn_updated_at_regressed',
+    );
+    expect(other.getTurn('child'), child);
+    clock.setMs(11);
+    kernel.updateTurnHead('child', root);
+    expect(other.getTurn('child')!.updatedAtMs, 11);
+  });
+  for (final blocked in [true, false]) {
+    test('reconciliation revalidates the Turn when blocked is $blocked', () {
+      final clock = ManualClock(10);
+      final kernel = Kernel('scope', clock, InMemoryBackend(clock));
+      kernel.registerSchema(canonicalSchema());
+      final root =
+          kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+      kernel.createTurn('parent', thread, 'main', null, root);
+      kernel.createRun('run', 'parent', 'main', 'schema_main', root, steps);
+      kernel.backend = FaultInjectingBackend(
+        kernel.backend,
+        const FaultPlan(point: FaultPoint.midCommit, policy: FaultPolicy.once),
+      );
+      expectKernelError(
+        () => kernel.completeStep('run', 'step', '', ''),
+        errPersistenceFaultInjected,
+      );
+      final pending = kernel.backend.getRun('run')!.pendingCheckpointHash;
+      expect(pending, isNotEmpty);
+      if (blocked) {
+        kernel.createTurn('child', thread, 'main', 'parent', root);
+        expectKernelError(
+          () => kernel.reconcileRun('run'),
+          'kernel_runtime_turn_head_has_dependent_turns',
+        );
+        expect(kernel.backend.getRun('run')!.pendingCheckpointHash, pending);
+      } else {
+        kernel.reconcileRun('run');
+      }
+      expect(
+        kernel.getTurn('parent')!.headTurnNodeHash,
+        blocked ? root : pending,
+      );
+      expect(
+        kernel.backend.getBranch('main')!.headTurnNodeHash,
+        blocked ? root : pending,
+      );
+    });
+  }
+}

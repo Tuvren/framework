@@ -68,17 +68,28 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			return newKernelError("kernel_runtime_turn_node_not_found", "run %q's pending checkpoint turn node %q not found", runID, pendingHash)
 		}
 
-		if branch.HeadTurnNodeHash != pendingHash {
+		if branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash {
 			// Genuine torn checkpoint (FaultPointMidCommit): the pending
 			// node is durable, but the head move never happened. Move it
 			// now, CAS'd from exactly the head the pending node was
 			// minted against — never a blind unconditional write — so a
 			// concurrent reconcile/retry racing this one is still safe.
-			swapped, err := k.Backend.CompareAndSwapBranchHead(run.BranchID, pendingNode.PreviousTurnNodeHash, pendingHash, k.Clock.NowMs())
+			journal := journalFor(k.Backend)
+			if journal != nil {
+				journal.Lock()
+				defer journal.Unlock()
+			}
+			now := k.Clock.NowMs()
+			publishTurn, err := k.prepareCheckpointTurn(journal, run, pendingNode.PreviousTurnNodeHash, pendingHash, now)
+			if err != nil {
+				return err
+			}
+			swapped, err := k.Backend.CompareAndSwapBranchHead(run.BranchID, pendingNode.PreviousTurnNodeHash, pendingHash, now)
 			if err != nil {
 				return err
 			}
 			if swapped {
+				publishTurn()
 				branch.HeadTurnNodeHash = pendingHash
 			} else {
 				branch, ok = k.Backend.GetBranch(run.BranchID)

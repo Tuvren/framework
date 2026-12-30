@@ -25,6 +25,7 @@ import 'backend.dart';
 import 'clock.dart';
 import 'identity.dart';
 import 'reclamation.dart';
+import 'turn.dart';
 import 'validate.dart';
 
 /// One scope's independent partition of durable storage. Moving this into
@@ -35,6 +36,7 @@ import 'validate.dart';
 /// while two handles bound to the *same* scope and store share that
 /// scope's committed state.
 class _ScopeState {
+  final TurnJournal turns = TurnJournal();
   final Map<String, StoredObject> objects = {};
   final Map<String, TurnTreeSchema> schemas = {};
   final Map<String, TurnTree> trees = {};
@@ -77,7 +79,10 @@ const String defaultScope = 'tuvren.scope.default';
 
 /// The M2 in-memory [Backend] implementation: a handle bound to one
 /// scope's partition of a [MemoryScopeStore].
-class InMemoryBackend implements Backend, Reclaimer {
+class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
+  @override
+  TurnJournal get turnJournal => _state.turns;
+
   /// Constructs an empty in-memory backend, bound to its own private
   /// single-scope store, using [clock] for every timestamp it records.
   InMemoryBackend([Clock? clock])
@@ -331,6 +336,7 @@ class InMemoryBackend implements Backend, Reclaimer {
   ReclamationSummary reclaim(int nowMs) {
     final st = _state;
     return reclaimScope(
+      retainTurns: st.turns.retain,
       runs: st.runs,
       nodes: st.nodes,
       trees: st.trees,

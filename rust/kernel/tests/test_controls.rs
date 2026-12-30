@@ -103,6 +103,31 @@ fn worker_clock_controls_embedded_lease_expiry_and_record_time() {
 }
 
 #[test]
+fn embedded_turn_clock_rejects_regression_even_if_backend_time_advances() {
+    let (kernel, controls) = initialized();
+    schema(&kernel);
+    controls.set_clock(ClockDomain::Worker, 50).unwrap();
+    let thread = kernel.thread_create("t", "s", "b").unwrap();
+    kernel
+        .turn_create("turn", "t", "b", None, &thread.root_turn_node_hash)
+        .unwrap();
+    controls.set_clock(ClockDomain::Backend, 100).unwrap();
+    controls.set_clock(ClockDomain::Worker, 49).unwrap();
+    assert_eq!(
+        kernel
+            .turn_update_head("turn", &thread.root_turn_node_hash)
+            .unwrap_err()
+            .payload
+            .code,
+        "turn_updated_at_regressed"
+    );
+    controls.set_clock(ClockDomain::Worker, 50).unwrap();
+    kernel
+        .turn_update_head("turn", &thread.root_turn_node_hash)
+        .unwrap();
+}
+
+#[test]
 fn occurrence_matches_logical_transactions_once_and_respects_both_selectors() {
     for point in [FaultPoint::BeforeCommit, FaultPoint::AfterCommitBeforeAck] {
         let (kernel, controls) = initialized();

@@ -104,6 +104,7 @@ impl KernelState {
         self.thread_created_at.begin();
         self.turn_nodes.begin();
         self.turns.begin();
+        self.turn_updated_at.begin();
         self.turn_trees.begin();
         Snapshot {
             archive_counter: self.archive_counter,
@@ -125,12 +126,17 @@ impl KernelState {
             + self.thread_created_at.finish(commit)
             + self.turn_nodes.finish(commit)
             + self.turns.finish(commit)
+            + self.turn_updated_at.finish(commit)
             + self.turn_trees.finish(commit);
         #[cfg(feature = "conformance")]
         {
             self.journal_entry_count += u64::try_from(_entries).expect("journal fits u64");
         }
+        let prior_order = self.order_before_sweep.take();
         if !commit {
+            if let Some(order) = prior_order {
+                self.turn_order = order;
+            }
             self.archive_counter = snapshot.archive_counter;
             self.fencing_token_counter = snapshot.fencing_token_counter;
             self.turn_order.truncate(snapshot.turn_order_len);
