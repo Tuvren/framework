@@ -30,6 +30,14 @@ import {
 } from "@tuvren/kernel-protocol";
 import Ajv2020 from "ajv/dist/2020.js";
 
+import {
+  expected as spiRecords,
+  input as spiInput,
+} from "../../../../spec/conformance/kernel/fixtures/backend-spi/records.json";
+import {
+  input as turnOrder,
+  expected as orderExpected,
+} from "../../../../spec/conformance/kernel/fixtures/lineage/turn-order.json";
 import type {
   FaultInjectingBackendFactory,
   KernelMutantCodec,
@@ -150,6 +158,7 @@ const EXPECTED_MUTANTS = [
     "omit-indexed-paths",
     "omit-observe-annotations",
     "omit-thread-turns",
+    "rank-turns-by-time-and-id",
     "read-archivally-failed-run-as-active",
     "reclaim-reachable-objects",
     "report-healthy-backend-offline",
@@ -846,6 +855,103 @@ const transactionWithRuns = (
   },
   turnTrees: { get: unreachable, put: unreachable },
   turns: { get: unreachable, listByThread: unreachable, set: unreachable },
+});
+
+test("the Turn histories preserve the complete clock and identifier matrix", () => {
+  const { histories, matrix, variants } = turnOrder;
+  const ordinary = ["increasing", "ascending", "descending"];
+  expect(matrix).toEqual({
+    root: ordinary,
+    archived: [...ordinary, "mixed"],
+    advancing: ordinary,
+    fork: ordinary,
+    staleFork: ordinary,
+    olderMain: ordinary,
+    invalidUpdate: ordinary,
+    invalidArrival: ordinary,
+  });
+  expect(variants.increasing.tied).toBe(false);
+  expect(variants.ascending).toEqual({
+    ids: ["a", "b", "c", "d", "e"],
+    tied: true,
+  });
+  expect(variants.descending).toEqual({
+    ids: variants.ascending.ids.toReversed(),
+    tied: true,
+  });
+  expect(variants.mixed).toEqual({ ids: ["b", "c", "a"], tied: true });
+  expect(variants.increasing.ids).toEqual(variants.ascending.ids);
+  expect(turnOrder.tieMs).toBe(1000);
+
+  for (const [name, history] of Object.entries(histories)) {
+    const committed: number[] = [];
+    let previousTime = 0;
+    for (const action of history) {
+      expect(action.atMs).toBeGreaterThan(previousTime);
+      previousTime = action.atMs;
+      if (
+        action.action === "create" &&
+        typeof action.slot === "number" &&
+        action.parent !== undefined
+      ) {
+        expect(action.slot).toBe(committed.length);
+        if (action.parent !== null) {
+          expect(committed).toContain(action.parent);
+        }
+        if (!("error" in action)) {
+          committed.push(action.slot);
+        }
+      }
+    }
+    expect(orderExpected.committedSlots).toHaveProperty(name, committed);
+  }
+});
+
+test("identifier ranking reverses the tied SPI history and selects the older main parent", async () => {
+  const tx = transactionWithRuns({
+    get: unreachable,
+    listByBranch: unreachable,
+    listExpired: unreachable,
+    set: unreachable,
+  });
+  const records = [spiInput.turn, spiInput.tiedChild];
+  const backend: RuntimeBackend = {
+    ...fakeBackend,
+    transact: async (work) =>
+      await work({
+        ...tx,
+        turns: {
+          ...tx.turns,
+          listByThread: async () => await Promise.resolve(records),
+        },
+      }),
+  };
+  const mutant = selectKernelMutant(
+    "kernel.backend-spi.rank-turns-by-time-and-id"
+  );
+  const { threadId } = spiInput.turn;
+  const read = async (store: RuntimeBackend) =>
+    await store.transact(
+      async (draft) => await draft.turns.listByThread(threadId)
+    );
+  expect(await read(backend)).toEqual(spiRecords.turns);
+  const ranked = await read(mutant.wrapBackend(backend));
+  expect(mutant.readActivation().activated).toBe(true);
+  expect(ranked).toEqual(spiRecords.turns.toReversed());
+  expect(ranked).not.toEqual(spiRecords.turns);
+  const newest = ranked.at(-1);
+  expect(newest?.parentTurnId).toBeNull();
+  expect(spiRecords.turns.at(-1)?.parentTurnId).toBe(newest?.turnId);
+  const chosenSlot = records.findIndex(
+    (record) => record.turnId === newest?.turnId
+  );
+  expect(chosenSlot).not.toBe(turnOrder.histories.archived.at(-1)?.parent);
+  expect(turnOrder.histories.olderMain.at(-1)?.parent).toBe(chosenSlot);
+  expect(turnOrder.histories.archived.at(-1)?.parent).toBe(1);
+  expect(turnOrder.histories.olderMain.at(-1)?.parent).toBe(0);
+  expect(turnOrder.histories.olderMain.at(-1)?.error).toBe(
+    "kernel_runtime_turn_parent_not_immediate_predecessor"
+  );
 });
 
 test.each([

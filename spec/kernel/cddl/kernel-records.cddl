@@ -257,6 +257,18 @@ stored-branch = {
   updatedAtMs: epoch-ms,
 }
 
+; Exactly one companion per stored-turn within its Scope, keyed by turnId.
+; On first insert, the backend atomically assigns a strictly increasing
+; ordinal unique within threadId. Updates preserve it. Abort rolls it back.
+; Ordered journals may encode the ordinal by explicit journal position.
+; Never reconstruct it from timestamps, identifiers or collection traversal.
+turn-creation-ordinal = 1..9007199254740991
+stored-turn-order = {
+  threadId: non-empty-tstr,
+  turnId: non-empty-tstr,
+  creationOrdinal: turn-creation-ordinal,
+}
+
 stored-turn = {
   turnId: non-empty-tstr,
   threadId: non-empty-tstr,

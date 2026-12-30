@@ -431,6 +431,24 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
       },
     },
   })),
+  transactionMutant("rank-turns-by-time-and-id", (tx, activate) => ({
+    ...tx,
+    turns: {
+      ...tx.turns,
+      listByThread: async (id) => {
+        const records = await tx.turns.listByThread(id);
+        const ranked = records.toSorted(
+          (left, right) =>
+            left.createdAtMs - right.createdAtMs ||
+            left.turnId.localeCompare(right.turnId)
+        );
+        if (ranked.some((record, index) => record !== records[index])) {
+          activate();
+        }
+        return ranked;
+      },
+    },
+  })),
   transactionMutant("omit-thread-turns", (tx, activate) => ({
     ...tx,
     turns: {

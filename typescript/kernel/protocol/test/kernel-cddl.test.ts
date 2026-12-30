@@ -47,6 +47,9 @@ const REQUIRED_CDDL_ASSIGNMENTS = [
   "stored-object",
   "stored-turn-tree",
   "stored-turn-node",
+  "stored-turn",
+  "stored-turn-order",
+  "turn-creation-ordinal",
   "stored-run",
   "stored-staged-result",
 ] as const;
@@ -245,6 +248,8 @@ const NON_EMPTY_GROUP_FIELDS = [
   { fieldName: "branchId", groupName: "stored-branch" },
   { fieldName: "threadId", groupName: "stored-branch" },
   { fieldName: "archivedFromBranchId", groupName: "stored-branch" },
+  { fieldName: "turnId", groupName: "stored-turn-order" },
+  { fieldName: "threadId", groupName: "stored-turn-order" },
   { fieldName: "turnId", groupName: "stored-turn" },
   { fieldName: "threadId", groupName: "stored-turn" },
   { fieldName: "branchId", groupName: "stored-turn" },
@@ -381,6 +386,18 @@ describe("kernel CDDL grammar", () => {
       "non-negative-safe-int",
       0,
       MAX_SAFE_INTEGER
+    );
+    expectVariableRange(
+      assignments,
+      "turn-creation-ordinal",
+      1,
+      MAX_SAFE_INTEGER
+    );
+    expectGroupFieldReferences(
+      assignments,
+      "stored-turn-order",
+      "creationOrdinal",
+      "turn-creation-ordinal"
     );
     expectVariableReferences(assignments, "epoch-ms", "js-safe-int");
     expectVariableReferences(assignments, "kernel-record", "js-safe-int");

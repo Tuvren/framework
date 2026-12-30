@@ -1,0 +1,344 @@
+{
+  "input": {
+    "threadId": "thread",
+    "tieMs": 1000,
+    "variants": {
+      "increasing": {
+        "ids": ["a", "b", "c", "d", "e"],
+        "tied": false
+      },
+      "ascending": {
+        "ids": ["a", "b", "c", "d", "e"],
+        "tied": true
+      },
+      "descending": {
+        "ids": ["e", "d", "c", "b", "a"],
+        "tied": true
+      },
+      "mixed": {
+        "ids": ["b", "c", "a"],
+        "tied": true
+      }
+    },
+    "histories": {
+      "root": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "create",
+          "atMs": 1010,
+          "slot": 1,
+          "parent": 0,
+          "node": "R",
+          "branch": "main"
+        }
+      ],
+      "archived": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1013,
+          "slot": 0,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1020,
+          "slot": 1,
+          "parent": 0,
+          "node": "P",
+          "branch": "main"
+        },
+        {
+          "action": "create",
+          "atMs": 1027,
+          "slot": 2,
+          "parent": 1,
+          "node": "P",
+          "branch": "main"
+        }
+      ],
+      "advancing": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1013,
+          "slot": 0,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1020,
+          "slot": 1,
+          "parent": 0,
+          "node": "P",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1030,
+          "slot": 1,
+          "node": "Q"
+        },
+        {
+          "action": "create",
+          "atMs": 1037,
+          "slot": 2,
+          "parent": 1,
+          "node": "Q",
+          "branch": "main"
+        }
+      ],
+      "fork": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1013,
+          "slot": 0,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1020,
+          "slot": 1,
+          "parent": 0,
+          "node": "P",
+          "branch": "main"
+        },
+        {
+          "action": "fork",
+          "atMs": 1021,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1028,
+          "slot": 2,
+          "parent": 1,
+          "node": "P",
+          "branch": "fork"
+        },
+        {
+          "action": "create",
+          "atMs": 1035,
+          "slot": 3,
+          "parent": 2,
+          "node": "P",
+          "branch": "fork"
+        }
+      ],
+      "staleFork": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1013,
+          "slot": 0,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1020,
+          "slot": 1,
+          "parent": 0,
+          "node": "P",
+          "branch": "main"
+        },
+        {
+          "action": "fork",
+          "atMs": 1021,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1028,
+          "slot": 2,
+          "parent": 1,
+          "node": "P",
+          "branch": "fork"
+        },
+        {
+          "action": "create",
+          "atMs": 1035,
+          "slot": 3,
+          "parent": 2,
+          "node": "P",
+          "branch": "fork"
+        },
+        {
+          "action": "create",
+          "atMs": 1042,
+          "slot": 4,
+          "parent": 1,
+          "node": "P",
+          "branch": "fork",
+          "error": "kernel_runtime_turn_parent_not_immediate_predecessor"
+        }
+      ],
+      "olderMain": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1013,
+          "slot": 0,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1020,
+          "slot": 1,
+          "parent": 0,
+          "node": "P",
+          "branch": "main"
+        },
+        {
+          "action": "create",
+          "atMs": 1027,
+          "slot": 2,
+          "parent": 0,
+          "node": "P",
+          "branch": "main",
+          "error": "kernel_runtime_turn_parent_not_immediate_predecessor"
+        }
+      ],
+      "invalidUpdate": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1013,
+          "slot": 0,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1020,
+          "slot": 1,
+          "parent": 0,
+          "node": "P",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1030,
+          "slot": 1,
+          "node": "Q"
+        },
+        {
+          "action": "updateHead",
+          "atMs": 1037,
+          "slot": 0,
+          "node": "Q",
+          "error": "kernel_runtime_turn_head_has_dependent_turns"
+        }
+      ],
+      "invalidArrival": [
+        {
+          "action": "create",
+          "atMs": 1003,
+          "slot": 0,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "checkpoint",
+          "atMs": 1013,
+          "slot": 0,
+          "node": "P"
+        },
+        {
+          "action": "create",
+          "atMs": 1020,
+          "slot": 1,
+          "parent": null,
+          "node": "R",
+          "branch": "main"
+        },
+        {
+          "action": "create",
+          "atMs": 1027,
+          "slot": 2,
+          "parent": 0,
+          "node": "P",
+          "branch": "main"
+        },
+        {
+          "action": "updateHead",
+          "atMs": 1034,
+          "slot": 1,
+          "node": "P",
+          "error": "kernel_runtime_turn_head_has_dependent_turns"
+        }
+      ]
+    },
+    "matrix": {
+      "root": ["increasing", "ascending", "descending"],
+      "archived": ["increasing", "ascending", "descending", "mixed"],
+      "advancing": ["increasing", "ascending", "descending"],
+      "fork": ["increasing", "ascending", "descending"],
+      "staleFork": ["increasing", "ascending", "descending"],
+      "olderMain": ["increasing", "ascending", "descending"],
+      "invalidUpdate": ["increasing", "ascending", "descending"],
+      "invalidArrival": ["increasing", "ascending", "descending"]
+    }
+  },
+  "expected": {
+    "committedSlots": {
+      "root": [0, 1],
+      "archived": [0, 1, 2],
+      "advancing": [0, 1, 2],
+      "fork": [0, 1, 2, 3],
+      "staleFork": [0, 1, 2, 3],
+      "olderMain": [0, 1],
+      "invalidUpdate": [0, 1],
+      "invalidArrival": [0, 1, 2]
+    }
+  }
+}

@@ -822,6 +822,7 @@ export interface BranchRepository {
  */
 export interface TurnRepository {
   get: (turnId: string) => Promise<StoredTurn | null>;
+  /** Ascending backend-assigned creation order, including earlier draft inserts. */
   listByThread: (threadId: string) => Promise<StoredTurn[]>;
   set: (record: StoredTurn) => Promise<void>;
 }

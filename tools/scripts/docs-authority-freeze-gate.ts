@@ -248,6 +248,19 @@ const EVIDENCE = {
     fixture: "spec/conformance/engine/scenarios/runtime-api-scenarios.json",
     generatedArtifact: "spec/core/artifacts/json-schema",
   },
+  turnOrder: {
+    adapterCapability:
+      "kernel.syscall; kernel.logical; kernel.protocol; kernel.backend-spi",
+    authorityPacket: "spec/kernel/authority-packet.json",
+    compatibilityEvidence:
+      "reports/compatibility/evidence/certification-harness.kernel-typescript-certification.json; reports/compatibility/evidence/certification-harness.kernel-typescript-sqlite-certification.json; reports/compatibility/evidence/certification-harness.kernel-typescript-postgres-certification.json; reports/compatibility/evidence/certification-harness.kernel-rust-certification.json",
+    conformancePlan:
+      "spec/conformance/kernel/plans/kernel-protocol-core-syscall.json; spec/conformance/kernel/plans/kernel-backend-spi.json",
+    fixture:
+      "spec/conformance/kernel/fixtures/lineage/turn-order.json; spec/conformance/kernel/fixtures/backend-spi/records.json",
+    generatedArtifact:
+      "tools/conformance/harness/generated/authority/data-kernel-plans.ts",
+  },
   kernelProtocol: {
     adapterCapability: "kernel.protocol; kernel.logical",
     authorityPacket: "spec/kernel/authority-packet.json",
@@ -1290,6 +1303,25 @@ const classifyKernelRunLivenessSection = (
   return null;
 };
 
+const classifyKernelTurnOrder = (
+  section: string,
+  text: string
+): ClassificationDecision | null => {
+  if (
+    section === "durable-creation-order" ||
+    section === "turn-operations" ||
+    (section === "turn-update-legality" && text.includes("ordered parent")) ||
+    (section === "turn-lifecycle" && text.includes("ordered predecessor"))
+  ) {
+    return {
+      ...authorityDecision("kernel Turn creation order", EVIDENCE.turnOrder),
+      implementationEvidence:
+        "Shared checks observe syscall admission, parent and head readback, and ordered SPI lists where supported. Native backend checks separately cover durable storage format refusal, rollback, reopen, integrity and reclamation.",
+    };
+  }
+  return null;
+};
+
 const classifyKernelAppendixSection = (
   section: string
 ): ClassificationDecision | null => {
@@ -2156,6 +2188,7 @@ const classifyKernelClaim = (claim: NormativeClaim): ClassificationDecision => {
     classifyKernelFramingSection,
     classifyKernelBackendSection,
     classifyKernelRunLivenessSection,
+    classifyKernelTurnOrder,
     classifyKernelAppendixSection,
     classifyKernelCoreSection,
   ]) {

@@ -1,7 +1,7 @@
 {
   "generatedBy": "bun tools/scripts/epic-af-conformance-gap-plan.ts",
   "matrixPath": ".constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json",
-  "promoteNowClaims": 105,
+  "promoteNowClaims": 103,
   "surfaces": [
     {
       "adapterOperation": "runtime.approval-resolve; runtime.cancel-execution",
@@ -224,7 +224,6 @@
       "claimIds": [
         "KER-1C9229916315",
         "KER-36BDA9C8EAD8",
-        "KER-3B60173B3983",
         "KER-41407CFFA30B",
         "KER-425485715489",
         "KER-432CDAF5BECD",
@@ -238,9 +237,8 @@
         "KER-A8645FB7B391",
         "KER-ACCA4D458DED",
         "KER-BFDDF853237E",
+        "KER-C5D4DCC93B15",
         "KER-C6D3E87F842E",
-        "KER-C79A21671F76",
-        "KER-D955F623F729",
         "KER-F3BF91436E20"
       ],
       "classifications": ["authority-backed-conformance-covered"],

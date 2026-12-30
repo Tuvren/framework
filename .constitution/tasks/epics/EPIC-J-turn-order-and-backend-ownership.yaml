@@ -50,7 +50,18 @@ tickets:
         - ".constitution/spikes/SPK-KRT-C004.md"
     flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state, flow-authority-packet-driven-conformance]
     certainty: assumed
-    status: planned
+    status: in_progress
+    deviations:
+      - files:
+          - .constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json
+          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md
+          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md
+          - .constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md
+          - .constitution/reports/epic-ad-normative-docs-claim-inventory.json
+          - .constitution/reports/epic-ad-typescript-freeze-gate-report.md
+          - .constitution/reports/epic-af-conformance-gap-plan.json
+          - .constitution/reports/epic-af-conformance-gap-plan.md
+        justification: "The documentation and gap-plan generators track claims in the kernel specification. Refresh their inventories when the ordered predecessor rules change."
   - id: KRT-J002
     title: "Use committed order in admission, reopen, integrity checking and reclamation"
     type: Chore
