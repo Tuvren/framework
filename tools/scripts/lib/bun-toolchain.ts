@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import { version } from "bun";
@@ -16,6 +17,9 @@ export const assertBunToolchain = (): void => {
   const declarations = import.meta.resolve("bun-types/package.json", types);
   const pins = {
     packageManager: manifest.packageManager,
+    "Bun on PATH": execFileSync("bun", ["--version"], {
+      encoding: "utf8",
+    }).trim(),
     "@types/bun": manifest.devDependencies["@types/bun"],
     "installed @types/bun": installedVersion(types),
     "installed bun-types": installedVersion(declarations),
