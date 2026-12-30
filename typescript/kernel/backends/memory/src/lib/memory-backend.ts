@@ -16,6 +16,7 @@
 
 import {
   createBackendTransactionGuard,
+  listTurnsByThread,
   restoreBackendMaintenanceError,
 } from "@tuvren/backend-shared";
 import type {
@@ -116,7 +117,6 @@ import {
   cloneState,
   getSchemaForSchemaId,
   getSchemaForTurnTree,
-  listTurnsByThread,
   normalizeStoredTurnTreePath,
 } from "./memory-backend-turn-tree.js";
 import type { BackendState } from "./memory-backend-types.js";
@@ -899,7 +899,28 @@ const createRepositories = (
         }
 
         const existingTurn = state.turns.get(record.turnId);
-        if (existingTurn !== undefined) {
+        if (existingTurn === undefined) {
+          let last = 0;
+          for (const turn of state.turns.values()) {
+            if (turn.threadId === record.threadId) {
+              const ordinal = state.turnOrdinals.get(turn.turnId);
+              if (ordinal === undefined) {
+                throw persistenceError(
+                  "Missing stored Turn order",
+                  "turn_order_missing"
+                );
+              }
+              last = Math.max(last, ordinal);
+            }
+          }
+          if (last === Number.MAX_SAFE_INTEGER) {
+            throw persistenceError(
+              "Turn creation order exhausted",
+              "turn_order_exhausted"
+            );
+          }
+          state.turnOrdinals.set(record.turnId, last + 1);
+        } else {
           assertImmutableField(
             existingTurn.branchId,
             record.branchId,

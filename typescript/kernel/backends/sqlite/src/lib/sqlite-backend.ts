@@ -143,7 +143,6 @@ import {
   compareStoredObserveAnnotation,
   compareStoredRun,
   compareStoredStagedResult,
-  compareStoredTurn,
   nextObserveAnnotationRecordKey,
 } from "./sqlite-state-utils.js";
 import {
@@ -351,8 +350,26 @@ const openConfiguredDatabase = (
     const db = new Database(scopedDatabasePath, {
       timeout: SQLITE_BUSY_TIMEOUT_MS,
     });
-    configureDatabase(db);
-    return db;
+    try {
+      // WAL changes the file header. Refuse old layouts before setting it.
+      const columns = db
+        .prepare<[], { name: string }>("PRAGMA table_info(turns)")
+        .all();
+      if (
+        columns.length > 0 &&
+        !columns.some(({ name }) => name === "creation_ordinal")
+      ) {
+        throw persistenceError(
+          "Incompatible SQLite store without recorded Turn order. Use a fresh database.",
+          "sqlite_backend_turn_order_incompatible"
+        );
+      }
+      configureDatabase(db);
+      return db;
+    } catch (error) {
+      db.close();
+      throw error;
+    }
   } catch (error: unknown) {
     throw normalizeBackendError(error);
   }
@@ -892,7 +909,6 @@ const createRepositories = (
         cloneStoredTurnTreePath,
         compareStoredBranch,
         compareStoredRun,
-        compareStoredTurn,
         ensureBranchExistsInDatabase,
         ensureImmutableRecordMatch,
         ensureObjectExistsInDatabase,

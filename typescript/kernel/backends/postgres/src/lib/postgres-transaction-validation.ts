@@ -56,7 +56,7 @@ import {
   selectThread,
   selectTurn,
   selectTurnNode,
-  selectTurnsByParentTurnId,
+  selectTurnsAffectedByHeadMove,
   selectTurnTree,
   selectTurnTreePathsByTurnTree,
 } from "./postgres-lookups.js";
@@ -614,7 +614,7 @@ const validateTurnDependentsInDatabase = async (
   turnId: string
 ): Promise<void> => {
   /* oxlint-disable no-await-in-loop -- Revalidate dependent turns and runs serially so database reads and first-failure ordering remain stable. */
-  for (const dependentTurn of await selectTurnsByParentTurnId(
+  for (const dependentTurn of await selectTurnsAffectedByHeadMove(
     sql,
     schemaName,
     scope,

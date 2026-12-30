@@ -62,6 +62,7 @@ const makeEmptyState = (): BackendState => ({
   turnNodes: new Map(),
   turnTreePaths: new Map(),
   turnTrees: new Map(),
+  turnOrdinals: new Map(),
   turns: new Map(),
 });
 
@@ -239,6 +240,7 @@ describe("@tuvren/backend-shared reclaimBackendState leaseless-run horizon exclu
     state.branches.set(branch.branchId, branch);
     state.turnNodes.set(liveNode.hash, liveNode);
     state.turnNodes.set(annotatedNode.hash, annotatedNode);
+    state.turnOrdinals.set(turn.turnId, 1);
     state.turns.set(turn.turnId, turn);
     state.runs.set(run.runId, run);
     state.observeAnnotations.set(run.runId, [annotation]);
@@ -347,6 +349,7 @@ describe("@tuvren/backend-shared reclaimBackendState leaseless-run horizon exclu
     // into the keep closure) for sweepRuns to retain the run record — this
     // mirrors a real turn/run pairing rather than testing sweepRuns in
     // isolation.
+    state.turnOrdinals.set("turn_1", 1);
     state.turns.set(
       "turn_1",
       makeTurn({

@@ -156,6 +156,7 @@ const buildCommittedStateWithRun = async (): Promise<{
   state.turnNodes.set(rootNode.hash, rootNode);
   state.threads.set(thread.threadId, thread);
   state.branches.set(branch.branchId, branch);
+  state.turnOrdinals.set(turn.turnId, 1);
   state.turns.set(turn.turnId, turn);
   state.runs.set(run.runId, run);
   return { runId: run.runId, state };

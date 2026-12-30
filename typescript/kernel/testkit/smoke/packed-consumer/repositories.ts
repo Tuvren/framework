@@ -30,6 +30,7 @@ import type {
 import {
   belongsTo,
   listTurnsByThread,
+  ordinal,
   normalizePath,
   checkRunSpan,
   checkRunUpdate,
@@ -100,6 +101,18 @@ const checkTurn = (state: BackendState, row: StoredTurn): void => {
   }
   const previous = state.turns.get(row.turnId);
   if (previous !== undefined) {
+    if (
+      previous.threadId !== row.threadId ||
+      previous.branchId !== row.branchId ||
+      previous.parentTurnId !== row.parentTurnId ||
+      previous.startTurnNodeHash !== row.startTurnNodeHash ||
+      previous.createdAtMs !== row.createdAtMs
+    ) {
+      throw persistenceError(
+        "Cannot change Turn identity or ancestry",
+        "turn_immutable_fields"
+      );
+    }
     ensureMonotonic(
       previous.updatedAtMs,
       row.updatedAtMs,
@@ -425,6 +438,17 @@ export const createRepositories = (
         assertActive();
         assertStoredTurn(row, "turn");
         checkTurn(state, row);
+        if (!state.turns.has(row.turnId)) {
+          const last = listTurnsByThread(state, row.threadId).at(-1);
+          const position = last === undefined ? 1 : ordinal(state, last) + 1;
+          if (!Number.isSafeInteger(position)) {
+            throw persistenceError(
+              "Turn creation order exhausted",
+              "turn_order_exhausted"
+            );
+          }
+          state.turnOrdinals.set(row.turnId, position);
+        }
         state.turns.set(row.turnId, structuredClone(row));
       },
     },

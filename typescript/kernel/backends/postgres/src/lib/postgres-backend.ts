@@ -153,7 +153,6 @@ import {
   compareStoredObserveAnnotation,
   compareStoredRun,
   compareStoredStagedResult,
-  compareStoredTurn,
   nextObserveAnnotationRecordKey,
 } from "./postgres-state-utils.js";
 import {
@@ -767,7 +766,6 @@ const createRepositories = (
         cloneStoredTurnTreePath,
         compareStoredBranch,
         compareStoredRun,
-        compareStoredTurn,
         ensureBranchExistsInDatabase,
         ensureImmutableRecordMatch,
         ensureObjectExistsInDatabase,

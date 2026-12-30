@@ -64,6 +64,7 @@ export interface BackendState {
   stagedResults: Map<string, Map<string, StoredStagedResult>>;
   threads: Map<string, StoredThread>;
   turnNodes: Map<string, StoredTurnNode>;
+  turnOrdinals: Map<string, number>;
   turns: Map<string, StoredTurn>;
   turnTreePaths: Map<string, Map<string, StoredTurnTreePath>>;
   turnTrees: Map<string, StoredTurnTree>;
@@ -174,6 +175,7 @@ export interface SqliteBranchRow {
 
 /** Raw `turns` table row. */
 export interface SqliteTurnRow {
+  creation_ordinal: number;
   branch_id: string;
   created_at_ms: number;
   head_turn_node_hash: string;
@@ -239,6 +241,7 @@ export const createEmptyState = (): BackendState => ({
   turnNodes: new Map(),
   turnTreePaths: new Map(),
   turnTrees: new Map(),
+  turnOrdinals: new Map(),
   turns: new Map(),
 });
 
@@ -498,6 +501,14 @@ export const decodeBranchRow = (row: SqliteBranchRow): StoredBranch => {
 
 /** Decodes and shape-asserts a `turns` row into a `StoredTurn`. */
 export const decodeTurnRow = (row: SqliteTurnRow): StoredTurn => {
+  const ordinal = row.creation_ordinal;
+  if (!Number.isSafeInteger(ordinal) || ordinal < 1) {
+    throw persistenceError(
+      "Invalid stored Turn order",
+      "sqlite_backend_invalid_turn_row",
+      {}
+    );
+  }
   const record: StoredTurn = {
     branchId: row.branch_id,
     createdAtMs: row.created_at_ms,
@@ -776,6 +787,7 @@ export const loadState = (db: Database.Database): BackendState => {
     .prepare<[], SqliteTurnRow>("SELECT * FROM turns")
     .all()) {
     const record = decodeTurnRow(row);
+    state.turnOrdinals.set(record.turnId, row.creation_ordinal);
     setUniqueLoadedRecord(state.turns, record.turnId, record, "turn", {
       turnId: record.turnId,
     });
@@ -920,6 +932,7 @@ export const decodeUnknownTurnRow = (row: unknown): StoredTurn => {
   }
 
   return decodeTurnRow({
+    creation_ordinal: readSqliteNumberColumn(row, "creation_ordinal", label),
     branch_id: readSqliteStringColumn(row, "branch_id", label),
     created_at_ms: readSqliteNumberColumn(row, "created_at_ms", label),
     head_turn_node_hash: readSqliteStringColumn(

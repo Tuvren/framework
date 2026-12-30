@@ -153,7 +153,7 @@ describe("@tuvren/backend-memory rollback", () => {
     });
   });
 
-  test("allows child turns to be written before their parent in the same transaction", async () => {
+  test("rejects child turns written before their parent in the same transaction", async () => {
     const backend = createMemoryBackend();
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
@@ -231,8 +231,21 @@ describe("@tuvren/backend-memory rollback", () => {
       await tx.turnNodes.put(nodeB);
       await tx.threads.put(thread);
       await tx.branches.set(branch);
-      await tx.turns.set(childTurn);
+    });
+    await expect(
+      backend.transact(async (tx) => {
+        await tx.turns.set(childTurn);
+        await tx.turns.set(parentTurn);
+      })
+    ).rejects.toMatchObject({
+      code: "memory_backend_turn_parent_not_immediate_predecessor",
+    });
+
+    await backend.transact(async (tx) => {
+      expect(await tx.turns.get(parentTurn.turnId)).toBeNull();
+      expect(await tx.turns.get(childTurn.turnId)).toBeNull();
       await tx.turns.set(parentTurn);
+      await tx.turns.set(childTurn);
     });
 
     await backend.transact(async (tx) => {

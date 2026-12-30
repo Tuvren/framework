@@ -225,14 +225,14 @@ export const selectTurn = (
   return row === undefined ? null : decodeTurnRow(row);
 };
 
-/** Lists a thread's turns ordered by `created_at_ms`, then `turn_id`. */
+/** Lists a thread's turns in recorded creation order. */
 export const selectTurnsByThread = (
   db: Database.Database,
   threadId: string
 ): StoredTurn[] => {
   const rows = db
     .prepare<[string], SqliteTurnRow>(
-      "SELECT * FROM turns WHERE thread_id = ? ORDER BY created_at_ms, turn_id"
+      "SELECT * FROM turns WHERE thread_id = ? ORDER BY creation_ordinal"
     )
     .all(threadId);
   return rows.map(decodeTurnRow);
@@ -319,21 +319,26 @@ export const selectExpiredRuns = (
   return rows.map(decodeRunRow);
 };
 
-/** Lists the turns naming `parentTurnId` as their semantic parent. */
-export const selectTurnsByParentTurnId = (
+/** Recheck named children on departure and all later starts at the new head. */
+export const selectTurnsAffectedByHeadMove = (
   db: Database.Database,
-  parentTurnId: string
+  turnId: string
 ): StoredTurn[] => {
   const rows = db
     .prepare<[string], SqliteTurnRow>(
       `
-        SELECT *
-        FROM turns
-        WHERE parent_turn_id = ?
-        ORDER BY created_at_ms, turn_id
+        SELECT child.*
+        FROM turns AS moved
+        JOIN turns AS child
+          ON child.thread_id = moved.thread_id
+          AND child.creation_ordinal > moved.creation_ordinal
+          AND (child.parent_turn_id = moved.turn_id
+               OR child.start_turn_node_hash = moved.head_turn_node_hash)
+        WHERE moved.turn_id = ?
+        ORDER BY child.creation_ordinal
       `
     )
-    .all(parentTurnId);
+    .all(turnId);
   return rows.map(decodeTurnRow);
 };
 

@@ -400,6 +400,7 @@ const sweepTurns = (state: BackendState, keepTurnIds: Set<string>): number => {
   for (const turnId of state.turns.keys()) {
     if (!keepTurnIds.has(turnId)) {
       state.turns.delete(turnId);
+      state.turnOrdinals.delete(turnId);
       released += 1;
     }
   }

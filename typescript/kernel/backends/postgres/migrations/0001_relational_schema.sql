@@ -7,7 +7,7 @@
 --     byte-wise, matching SQLite's BINARY collation instead of the database's
 --     locale-dependent default. Most repository list surfaces already agree
 --     across backends on their own: turnTreePaths.listByTurnTree re-sorts via
---     localeCompare, and observeAnnotations/stagedResults/branches/runs/turns
+--     localeCompare, and observeAnnotations/stagedResults/branches/runs
 --     re-sort via comparator helpers, all in JS and independent of SQL
 --     collation. COLLATE "C" is load-bearing specifically for SQL-only
 --     ordered surfaces such as thread.list's ORDER BY created_at_ms,
@@ -143,6 +143,7 @@ CREATE INDEX idx_branches_scope_archived_from_branch_id
   ON branches(scope, archived_from_branch_id);
 
 CREATE TABLE turns (
+  creation_ordinal BIGINT NOT NULL,
   scope TEXT COLLATE "C" NOT NULL,
   turn_id TEXT COLLATE "C" NOT NULL,
   thread_id TEXT COLLATE "C" NOT NULL,
@@ -153,6 +154,7 @@ CREATE TABLE turns (
   created_at_ms BIGINT NOT NULL,
   updated_at_ms BIGINT NOT NULL,
   PRIMARY KEY (scope, turn_id),
+  CHECK (creation_ordinal BETWEEN 1 AND 9007199254740991),
   FOREIGN KEY (scope, thread_id) REFERENCES threads(scope, thread_id)
     DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (scope, branch_id) REFERENCES branches(scope, branch_id)
@@ -164,6 +166,7 @@ CREATE TABLE turns (
   FOREIGN KEY (scope, head_turn_node_hash) REFERENCES turn_nodes(scope, hash)
     DEFERRABLE INITIALLY DEFERRED
 );
+CREATE UNIQUE INDEX idx_turns_scope_thread_ordinal ON turns(scope, thread_id, creation_ordinal);
 CREATE INDEX idx_turns_scope_thread_id ON turns(scope, thread_id);
 CREATE INDEX idx_turns_scope_branch_id ON turns(scope, branch_id);
 CREATE INDEX idx_turns_scope_parent_turn_id ON turns(scope, parent_turn_id);

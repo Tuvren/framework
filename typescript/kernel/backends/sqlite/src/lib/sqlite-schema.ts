@@ -61,6 +61,7 @@ export const INITIAL_SCHEMA_REQUIRED_INDEXES = [
   "idx_turn_nodes_turn_tree_hash",
   "idx_branches_thread_id",
   "idx_branches_head_turn_node_hash",
+  "idx_turns_thread_ordinal",
   "idx_turns_thread_id",
   "idx_turns_branch_id",
   "idx_turns_parent_turn_id",
@@ -570,6 +571,12 @@ export const INITIAL_SCHEMA_TABLE_DEFINITIONS = {
   },
   turns: {
     columns: [
+      {
+        name: "creation_ordinal",
+        notNull: true,
+        primaryKeyOrder: 0,
+        type: "INTEGER",
+      },
       { name: "turn_id", notNull: false, primaryKeyOrder: 1, type: "TEXT" },
       { name: "thread_id", notNull: true, primaryKeyOrder: 0, type: "TEXT" },
       { name: "branch_id", notNull: true, primaryKeyOrder: 0, type: "TEXT" },
@@ -752,6 +759,11 @@ export const INITIAL_SCHEMA_INDEX_DEFINITIONS = {
     columns: ["parent_turn_id"],
     tableName: "turns",
     unique: false,
+  },
+  idx_turns_thread_ordinal: {
+    columns: ["thread_id", "creation_ordinal"],
+    tableName: "turns",
+    unique: true,
   },
   idx_turns_thread_id: {
     columns: ["thread_id"],

@@ -124,7 +124,6 @@ interface CoreRepositoryHelpers {
   cloneStoredTurnTreePath: (record: StoredTurnTreePath) => StoredTurnTreePath;
   compareStoredBranch: (left: StoredBranch, right: StoredBranch) => number;
   compareStoredRun: (left: StoredRun, right: StoredRun) => number;
-  compareStoredTurn: (left: StoredTurn, right: StoredTurn) => number;
   ensureBranchExistsInDatabase: (
     sql: DbSql,
     schemaName: string,
@@ -914,7 +913,6 @@ export const createCoreRepositories = (
           scope,
           threadId
         );
-        turns.sort(helpers.compareStoredTurn);
         return turns.map(helpers.cloneStoredTurn);
       },
       async set(record) {
@@ -1021,8 +1019,12 @@ export const createCoreRepositories = (
               start_turn_node_hash,
               head_turn_node_hash,
               created_at_ms,
-              updated_at_ms
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+              updated_at_ms,
+              creation_ordinal
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE(
+              (SELECT creation_ordinal FROM ${table} WHERE scope = $1 AND turn_id = $2),
+              (SELECT COALESCE(MAX(creation_ordinal), 0) + 1 FROM ${table} WHERE scope = $1 AND thread_id = $3)
+            ))
             ON CONFLICT (scope, turn_id) DO UPDATE SET
               head_turn_node_hash = EXCLUDED.head_turn_node_hash,
               updated_at_ms = EXCLUDED.updated_at_ms

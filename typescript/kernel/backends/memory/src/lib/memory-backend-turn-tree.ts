@@ -24,7 +24,6 @@ import {
 } from "@tuvren/kernel-protocol";
 import type {
   StoredOrderedPathChunk,
-  StoredTurn,
   StoredTurnTree,
   StoredTurnTreePath,
   TurnTreeSchema,
@@ -50,35 +49,6 @@ import type { BackendState } from "./memory-backend-types.js";
 const ORDERED_PATH_CHUNK_THRESHOLD = 32;
 /** Fixed item capacity of every non-final ordered path chunk. */
 export const ORDERED_PATH_CHUNK_SIZE = 32;
-
-/**
- * Lists a thread's turns in deterministic order (`createdAtMs`, then
- * `turnId`), optionally excluding one turn — used when validating a turn's
- * parent link against its predecessors.
- */
-export const listTurnsByThread = (
-  state: BackendState,
-  threadId: string,
-  excludedTurnId?: string
-): StoredTurn[] => {
-  const turns: StoredTurn[] = [];
-
-  for (const turn of state.turns.values()) {
-    if (turn.threadId !== threadId || turn.turnId === excludedTurnId) {
-      continue;
-    }
-
-    turns.push(turn);
-  }
-
-  return turns.toSorted((left, right) => {
-    if (left.createdAtMs !== right.createdAtMs) {
-      return left.createdAtMs - right.createdAtMs;
-    }
-
-    return left.turnId.localeCompare(right.turnId);
-  });
-};
 
 /**
  * Clones a Scope's state for copy-on-write transactions. Containers are
@@ -114,6 +84,7 @@ export const cloneState = (state: BackendState): BackendState => ({
     ])
   ),
   turnTrees: new Map(state.turnTrees),
+  turnOrdinals: new Map(state.turnOrdinals),
   turns: new Map(state.turns),
 });
 

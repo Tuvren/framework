@@ -32,6 +32,7 @@ export interface BackendState {
   stagedResults: Map<string, Map<string, StoredStagedResult>>;
   threads: Map<string, StoredThread>;
   turnNodes: Map<string, StoredTurnNode>;
+  turnOrdinals: Map<string, number>;
   turns: Map<string, StoredTurn>;
   turnTreePaths: Map<string, Map<string, StoredTurnTreePath>>;
   turnTrees: Map<string, StoredTurnTree>;
@@ -65,13 +66,26 @@ export const compare = (
   keyB: string
 ): number => a.createdAtMs - b.createdAtMs || keyA.localeCompare(keyB);
 
+export const ordinal = (state: BackendState, turn: StoredTurn): number => {
+  const position = requireRow(
+    state.turnOrdinals,
+    turn.turnId,
+    "snapshot_turn_order_incompatible"
+  );
+  requireInvariant(
+    Number.isSafeInteger(position) && position > 0,
+    "snapshot_turn_order_invalid"
+  );
+  return position;
+};
+
 export const listTurnsByThread = (
   state: BackendState,
   threadId: string
 ): StoredTurn[] =>
   [...state.turns.values()]
     .filter((turn) => turn.threadId === threadId)
-    .toSorted((a, b) => compare(a, b, a.turnId, b.turnId));
+    .toSorted((a, b) => ordinal(state, a) - ordinal(state, b));
 
 const decode = (bytes: Uint8Array): unknown =>
   decodeDeterministicKernelRecord(Uint8Array.from(bytes));
@@ -284,9 +298,10 @@ const validateTurns = (state: BackendState): void => {
       turn.parentTurnId === null
         ? undefined
         : requireRow(state.turns, turn.parentTurnId, "missing_turn_reference");
+    const position = ordinal(state, turn);
     const candidateParents = listTurnsByThread(state, turn.threadId).filter(
       (candidate) =>
-        candidate.turnId !== turn.turnId &&
+        ordinal(state, candidate) < position &&
         candidate.headTurnNodeHash === turn.startTurnNodeHash
     );
     requireInvariant(
@@ -299,14 +314,14 @@ const validateTurns = (state: BackendState): void => {
           parent.headTurnNodeHash === turn.startTurnNodeHash,
         "turn_parent_start_turn_node_mismatch"
       );
-      if (parent.branchId === turn.branchId) {
-        requireInvariant(
-          candidateParents.findLast(
-            (candidate) => candidate.branchId === turn.branchId
-          )?.turnId === parent.turnId,
-          "turn_parent_not_immediate_predecessor"
-        );
-      }
+      const latest = candidateParents.findLast(
+        (candidate) => candidate.branchId === turn.branchId
+      );
+      requireInvariant(
+        ordinal(state, parent) < position &&
+          (latest === undefined || latest.turnId === parent.turnId),
+        "turn_parent_not_immediate_predecessor"
+      );
     }
   }
 };

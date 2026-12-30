@@ -166,6 +166,10 @@ export const sweep = (state: BackendState, now: number): ReclamationSummary => {
   prune(state.observeAnnotations, (id) => retainedRuns.has(id));
   prune(state.stagedResults, (id) => retainedRuns.has(id));
   prune(state.turnTreePaths, (hash) => trees.has(hash));
+  const releasedTurnCount = prune(state.turns, (_, turn) =>
+    nodes.has(turn.headTurnNodeHash)
+  );
+  prune(state.turnOrdinals, (id) => state.turns.has(id));
   return {
     releasedRunCount,
     releasedArchivedBranchCount: prune(state.branches, (_, branch) =>
@@ -178,9 +182,7 @@ export const sweep = (state: BackendState, now: number): ReclamationSummary => {
     releasedOrderedPathChunkCount: prune(state.orderedPathChunks, (hash) =>
       chunks.has(hash)
     ),
-    releasedTurnCount: prune(state.turns, (_, turn) =>
-      nodes.has(turn.headTurnNodeHash)
-    ),
+    releasedTurnCount,
     releasedTurnNodeCount: prune(state.turnNodes, (hash) => nodes.has(hash)),
     releasedTurnTreeCount: prune(state.turnTrees, (hash) => trees.has(hash)),
     retainedObjectCount: state.objects.size,

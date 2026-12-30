@@ -15,6 +15,7 @@
  */
 
 import {
+  createBackendInvariantIntegrityAssertions,
   createBackendInvariantTurnNodeLineage,
   createTurnNodeLineageIndex,
 } from "@tuvren/backend-shared";
@@ -29,15 +30,11 @@ import type {
 
 import { decodeDetachedKernelRecord } from "./memory-backend-buffer-isolation.js";
 import {
-  ensureTurnExists,
   ensureTurnNodeExists,
   persistenceError,
   validateHashString,
 } from "./memory-backend-record-utils.js";
-import {
-  decodeHashStringArray,
-  listTurnsByThread,
-} from "./memory-backend-turn-tree.js";
+import { decodeHashStringArray } from "./memory-backend-turn-tree.js";
 import type { BackendState } from "./memory-backend-types.js";
 
 // Issue #108 M2: the ancestor walk `assertTurnNodeBelongsToThread` and
@@ -475,103 +472,13 @@ export const assertActiveRunHeadAlignment = (
   }
 };
 
-/**
- * Asserts a turn's semantic-parent link is canonical: a turn whose start node
- * is another turn's head must name a parent (`null` is only legal for a turn
- * with no predecessor at its start node); the parent must live on the same
- * thread and chain contiguously (parent head === child start); and when the
- * parent shares the branch it must be the immediately previous semantic turn,
- * not an earlier one.
- *
- * @throws {TuvrenPersistenceError} `turn_parent_required`,
- *   `memory_backend_turn_parent_thread_mismatch`,
- *   `turn_parent_start_turn_node_mismatch`, or
- *   `memory_backend_turn_parent_not_immediate_predecessor`.
- */
-export const assertTurnParentLink = (
-  state: BackendState,
-  turn: StoredTurn,
-  label: string
-): void => {
-  const candidateTurnsAtStart = listTurnsByThread(
-    state,
-    turn.threadId,
-    turn.turnId
-  ).filter(
-    (candidateTurn) => candidateTurn.headTurnNodeHash === turn.startTurnNodeHash
-  );
-  const sameBranchCandidateTurns = candidateTurnsAtStart.filter(
-    (candidateTurn) => candidateTurn.branchId === turn.branchId
-  );
-  const immediatelyPreviousSameBranchTurn = sameBranchCandidateTurns.at(-1);
-
-  if (turn.parentTurnId === null) {
-    if (candidateTurnsAtStart.length === 0) {
-      return;
-    }
-
-    throw persistenceError(
-      `${label} must reference the previous semantic turn when one exists`,
-      "turn_parent_required",
-      {
-        candidateParentTurnIds: candidateTurnsAtStart.map(
-          (candidateTurn) => candidateTurn.turnId
-        ),
-        startTurnNodeHash: turn.startTurnNodeHash,
-        turnId: turn.turnId,
-      }
-    );
-  }
-
-  const parentTurn = ensureTurnExists(state, turn.parentTurnId, label);
-
-  if (parentTurn.threadId !== turn.threadId) {
-    throw persistenceError(
-      "stored turns must reference a parent turn on the same thread",
-      "memory_backend_turn_parent_thread_mismatch",
-      {
-        parentThreadId: parentTurn.threadId,
-        threadId: turn.threadId,
-        turnId: turn.turnId,
-      }
-    );
-  }
-
-  if (parentTurn.headTurnNodeHash !== turn.startTurnNodeHash) {
-    throw persistenceError(
-      `${label} must chain contiguously into record.startTurnNodeHash`,
-      "turn_parent_start_turn_node_mismatch",
-      {
-        parentTurnHeadTurnNodeHash: parentTurn.headTurnNodeHash,
-        parentTurnId: parentTurn.turnId,
-        startTurnNodeHash: turn.startTurnNodeHash,
-        turnId: turn.turnId,
-      }
-    );
-  }
-
-  if (parentTurn.branchId !== turn.branchId) {
-    return;
-  }
-
-  if (
-    immediatelyPreviousSameBranchTurn === undefined ||
-    immediatelyPreviousSameBranchTurn.turnId !== parentTurn.turnId
-  ) {
-    throw persistenceError(
-      `${label} must reference the immediately previous semantic turn at record.startTurnNodeHash`,
-      "memory_backend_turn_parent_not_immediate_predecessor",
-      {
-        candidateParentTurnIds: sameBranchCandidateTurns.map(
-          (candidateTurn) => candidateTurn.turnId
-        ),
-        expectedParentTurnId: immediatelyPreviousSameBranchTurn?.turnId ?? null,
-        parentTurnId: parentTurn.turnId,
-        turnId: turn.turnId,
-      }
-    );
-  }
-};
+// oxlint-disable-next-line typescript/unbound-method -- The factory returns a standalone assertion.
+export const { assertTurnParentLink } =
+  createBackendInvariantIntegrityAssertions({
+    canonicalRejections: true,
+    errorPrefix: "memory",
+    getRunActiveTurnNodeHash,
+  });
 
 /**
  * Asserts a backward branch-head move (rewind) preserved history: the same

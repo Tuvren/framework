@@ -54,6 +54,7 @@ const createEmptyState = (): BackendState => ({
   turnNodes: new Map(),
   turnTreePaths: new Map(),
   turnTrees: new Map(),
+  turnOrdinals: new Map(),
   turns: new Map(),
 });
 
@@ -152,6 +153,9 @@ if (firstModule === undefined) {
       parentTurnId: null,
       turnId: "turn_a",
     };
+    orderedTurnsState.turnOrdinals.set("turn_a", 1);
+    orderedTurnsState.turnOrdinals.set("turn_c", 2);
+    orderedTurnsState.turnOrdinals.set("turn_b", 3);
     orderedTurnsState.turns.set(laterTurn.turnId, laterTurn);
     orderedTurnsState.turns.set(sameTimeLaterId.turnId, sameTimeLaterId);
     orderedTurnsState.turns.set(firstTurn.turnId, firstTurn);

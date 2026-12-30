@@ -84,6 +84,7 @@ CREATE INDEX idx_branches_thread_id ON branches(thread_id);
 CREATE INDEX idx_branches_head_turn_node_hash ON branches(head_turn_node_hash);
 
 CREATE TABLE turns (
+  creation_ordinal INTEGER NOT NULL CHECK (typeof(creation_ordinal) = 'integer' AND creation_ordinal BETWEEN 1 AND 9007199254740991),
   turn_id TEXT PRIMARY KEY,
   thread_id TEXT NOT NULL,
   branch_id TEXT NOT NULL,
@@ -98,6 +99,7 @@ CREATE TABLE turns (
   FOREIGN KEY (start_turn_node_hash) REFERENCES turn_nodes(hash),
   FOREIGN KEY (head_turn_node_hash) REFERENCES turn_nodes(hash)
 );
+CREATE UNIQUE INDEX idx_turns_thread_ordinal ON turns(thread_id, creation_ordinal);
 CREATE INDEX idx_turns_thread_id ON turns(thread_id);
 CREATE INDEX idx_turns_branch_id ON turns(branch_id);
 CREATE INDEX idx_turns_parent_turn_id ON turns(parent_turn_id);
