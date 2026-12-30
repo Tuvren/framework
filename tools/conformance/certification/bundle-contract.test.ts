@@ -35,6 +35,11 @@ import {
   controlRunId,
   matchesControlRun,
 } from "./control-link.ts";
+import {
+  checkDesignatedFailures,
+  record,
+  string,
+} from "./designated-failures.test-helper.ts";
 import { finalizeProfileBundles } from "./profile-bundles.ts";
 import {
   readClaimedProfiles,
@@ -231,18 +236,6 @@ const verifierFields = [
   "verifierAuthority",
 ] as const;
 
-const record = (value: unknown): Record<string, unknown> => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError("expected an object");
-  }
-  return Object.fromEntries(Object.entries(value));
-};
-const string = (value: unknown): string => {
-  if (typeof value !== "string") {
-    throw new TypeError("expected a string");
-  }
-  return value;
-};
 const run = async (
   args: string[],
   env = process.env
@@ -1044,60 +1037,6 @@ test("a survived tagged control leaves the certificate uncertified", async () =>
   }
 }, 120_000);
 
-const checkDesignatedFailures = (
-  report: unknown,
-  manifest: unknown,
-  applicableAssertions: ReadonlySet<string>,
-  profileClaims: ReadonlySet<string>,
-  profileAssertions: ReadonlySet<string>
-): void => {
-  const reports = record(report).reports;
-  const controls = record(manifest).controls;
-  if (!(Array.isArray(reports) && Array.isArray(controls))) {
-    throw new TypeError("missing control results");
-  }
-  for (const value of reports) {
-    const port = record(value);
-    const adapter = string(record(port.control).adapter);
-    if (!Array.isArray(port.mutants)) {
-      throw new TypeError("missing mutant results");
-    }
-    for (const value of port.mutants) {
-      const mutant = record(value);
-      if (mutant.outcome !== "killed" || mutant.kind !== "implementation") {
-        continue;
-      }
-      const control = controls
-        .map(record)
-        .find((entry) => entry.mutantId === mutant.mutantId);
-      if (
-        control === undefined ||
-        !Array.isArray(control.designatedAssertions) ||
-        !Array.isArray(control.claimIds) ||
-        !Array.isArray(mutant.designatedFailures)
-      ) {
-        throw new TypeError("missing designated assertion evidence");
-      }
-      expect(mutant.designatedFailures.length).toBeGreaterThan(0);
-      if (adapter === adapters[0]) {
-        const scoped = control.claimIds.some((claim) =>
-          profileClaims.has(string(claim))
-        );
-        const applicable = control.designatedAssertions.filter(
-          (assertion) =>
-            typeof assertion === "string" &&
-            applicableAssertions.has(assertion) &&
-            (!scoped || profileAssertions.has(assertion))
-        );
-        expect(applicable.length).toBeGreaterThan(0);
-        for (const assertion of mutant.designatedFailures) {
-          expect(applicable).toContain(assertion);
-        }
-      }
-    }
-  }
-};
-
 test("real fleet controls certify TypeScript and reject Rust and changed verifier inputs", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "de006-bundle-"));
   try {
@@ -1206,21 +1145,12 @@ test("real fleet controls certify TypeScript and reject Rust and changed verifie
     }
     const negativeControls = profile.negativeControls.map(string);
     const claims = profile.claimIds.map(string);
-    const reports = record(report).reports;
-    if (!Array.isArray(reports)) {
-      throw new TypeError("missing control reports");
-    }
-    checkDesignatedFailures(
-      {
-        reports: reports.filter(
-          (entry) => record(entry).profile === "kernel.memory"
-        ),
-      },
-      controlManifest,
-      applicable,
-      new Set(claims),
-      new Set(profileSemanticAssertions(claims, plans))
-    );
+    checkDesignatedFailures(report, controlManifest, {
+      adapter: adapters[0],
+      applicableAssertions: applicable,
+      profileClaims: new Set(claims),
+      profileAssertions: new Set(profileSemanticAssertions(claims, plans)),
+    });
     const legacyIds = await legacyPlanCheckIds();
     expect(legacyIds.size).toBeGreaterThan(0);
     const assertionIds = new Set(

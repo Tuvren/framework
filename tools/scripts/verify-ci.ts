@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+
+import { changesetWorkflowCommands } from "./lib/changeset-workflow.js";
+import { CI_GROUPS } from "./lib/ci-groups.js";
 import { REBUILD_KERNEL_ADAPTER_STEP } from "./lib/generated-prerequisites.js";
 import {
   CERTIFICATION_TOOLING_ACCEPTANCE_TESTS,
@@ -6,22 +10,6 @@ import {
   TOOLING_ACCEPTANCE_STEP,
 } from "./verify.js";
 import type { VerificationPhase, VerificationStep } from "./verify.js";
-
-export const CI_GROUPS = [
-  "durable-shared-certificates",
-  "durable-local-certificates",
-  "durable-shared-controls",
-  "durable-local-controls",
-  "memory-certificates",
-  "memory-controls",
-  "quality",
-  "tools",
-  "harness",
-  "compatibility",
-  "packages",
-  "adapters",
-  "conformance",
-] as const;
 
 type Group = (typeof CI_GROUPS)[number];
 
@@ -186,6 +174,8 @@ if (import.meta.main) {
       `Expected one verification group from ${CI_GROUPS.join(", ")}`
     );
   }
+  // Every surviving group must detect a missing matrix leg.
+  changesetWorkflowCommands(readFileSync(".github/workflows/ci.yml", "utf-8"));
   process.env.VERIFY_GROUP = group;
   await runVerificationMain(createCiPhases(group));
 }

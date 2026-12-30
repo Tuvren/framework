@@ -1,4 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { parse } from "yaml";
+
+import { CI_GROUPS } from "./ci-groups.js";
 
 export const CHANGESET_SUITE = "tools/scripts/changeset-check.test.ts";
 const BASE_SHA = /^\$\{\{ github\.event\.pull_request\.base\.sha \}\}$/u;
@@ -42,14 +46,9 @@ const verifySteps = (source: string): Record<string, unknown>[] => {
     );
   }
   const matrix = isRecord(checks.strategy) && checks.strategy.matrix;
-  if (
-    !isRecord(matrix) ||
-    Object.keys(matrix).length !== 1 ||
-    !Array.isArray(matrix.group) ||
-    !matrix.group.includes("packages")
-  ) {
+  if (!isDeepStrictEqual(matrix, { group: CI_GROUPS })) {
     throw new Error(
-      "ci.yml must run the packages group in its verification matrix"
+      "ci.yml verification matrix must contain exactly the groups in CI_GROUPS"
     );
   }
   return checks.steps.filter(isRecord).filter((step) => "run" in step);

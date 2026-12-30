@@ -40,7 +40,8 @@ import type { CertificationAuthorityInput } from "../certification/schema-valida
 import { loadCertificationAuthorityInput } from "../certification/schema-validation.ts";
 import { selectChecks } from "../harness/core/check-selection.js";
 import {
-  checksForControl,
+  conditionalCheckIds,
+  planControlChecks,
   readNegativeControlManifestFromAuthority,
   selectProfileControls,
 } from "../harness/core/control-manifest.js";
@@ -200,12 +201,6 @@ export const readProfileObligations = async (
     profile.claimIds,
     plans
   );
-  const required = new Set(conditionalAssertions);
-  const branchChecks = checks.flatMap(({ checkId, assertions }) =>
-    assertions.some(({ assertionId }) => required.has(assertionId))
-      ? [checkId]
-      : []
-  );
   const { applicable } = selectChecks(plans, adapter, {
     capabilities: config.capabilities ?? [],
     checks: [],
@@ -220,7 +215,7 @@ export const readProfileObligations = async (
     controls: declared,
     checks,
     conditionalAssertions,
-    branchChecks,
+    branchChecks: conditionalCheckIds(checks, conditionalAssertions),
     semanticAssertions: profileSemanticAssertions(profile.claimIds, plans),
     everyDesignatedMustFail: requiresEveryDesignatedFailure(profile),
   };
@@ -703,7 +698,7 @@ export const selectControlChecks = (
   obligations:
     | Pick<
         NonNullable<Awaited<ReturnType<typeof readProfileObligations>>>,
-        "applicable" | "checks" | "branchChecks"
+        "applicable" | "checks" | "conditionalAssertions"
       >
     | undefined,
   selected: readonly ControlEntry[]
@@ -718,17 +713,15 @@ export const selectControlChecks = (
   const targets = obligations.checks.filter(({ checkId }) =>
     applicable.has(checkId)
   );
-  const baseline = new Set(
-    obligations.branchChecks.filter((id) => applicable.has(id))
+  const { mutants, baselineChecks } = planControlChecks(
+    selected,
+    targets,
+    obligations.conditionalAssertions
   );
-  for (const control of selected) {
-    const ids = checksForControl(control, targets);
-    byMutant.set(control.mutantId, ids);
-    for (const id of ids) {
-      baseline.add(id);
-    }
+  for (const { control, checkIds } of mutants) {
+    byMutant.set(control.mutantId, checkIds);
   }
-  return { byMutant, baselineChecks: [...baseline] };
+  return { byMutant, baselineChecks };
 };
 
 export const runNegativeControls = async (

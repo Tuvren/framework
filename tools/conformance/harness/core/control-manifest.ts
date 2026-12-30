@@ -13,13 +13,27 @@ const readStrings = (value: unknown): string[] =>
     ? value.filter((entry): entry is string => typeof entry === "string")
     : [];
 
+interface ControlCheck {
+  checkId: string;
+  assertions: ReturnType<typeof claimAssertions>;
+}
+
+export const conditionalCheckIds = (
+  checks: readonly ControlCheck[],
+  conditionalAssertions: readonly string[]
+): string[] => {
+  const required = new Set(conditionalAssertions);
+  return checks.flatMap(({ checkId, assertions }) =>
+    assertions.some(({ assertionId }) => required.has(assertionId))
+      ? [checkId]
+      : []
+  );
+};
+
 /** Keep each control's complete detection surface, including step assertions. */
 export const checksForControl = (
   control: ControlEntry,
-  checks: readonly {
-    checkId: string;
-    assertions: ReturnType<typeof claimAssertions>;
-  }[]
+  checks: readonly ControlCheck[]
 ): string[] =>
   checks
     .filter(({ assertions }) =>
@@ -30,6 +44,25 @@ export const checksForControl = (
       )
     )
     .map(({ checkId }) => checkId);
+
+/** Baselines cover conditional branches first, then each mutant's detection checks in order. */
+export const planControlChecks = (
+  controls: readonly ControlEntry[],
+  applicableChecks: readonly ControlCheck[],
+  conditionalAssertions: readonly string[]
+) => {
+  const baseline = new Set(
+    conditionalCheckIds(applicableChecks, conditionalAssertions)
+  );
+  const mutants = controls.map((control) => {
+    const checkIds = checksForControl(control, applicableChecks);
+    for (const id of checkIds) {
+      baseline.add(id);
+    }
+    return { control, checkIds };
+  });
+  return { mutants, baselineChecks: [...baseline] };
+};
 
 const readControlEntries = (value: unknown): ControlEntry[] =>
   (Array.isArray(value) ? value : []).filter(isRecord).map((control) => ({

@@ -1,13 +1,17 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { isNode, isScalar, parseDocument, visit } from "yaml";
 import type { Document, Scalar } from "yaml";
 
-import { CI_GROUPS, createCiPhases } from "../verify-ci.js";
+import { createCiPhases } from "../verify-ci.js";
 import { createVerificationPhases } from "../verify.js";
 import type { VerificationStep } from "../verify.js";
+import { changesetWorkflowCommands } from "./changeset-workflow.js";
+import { CI_GROUPS } from "./ci-groups.js";
 import { reviewedActions } from "./reviewed-actions.js";
 
 const CI = ".github/workflows/ci.yml";
@@ -126,7 +130,7 @@ const field = (doc: Document, location: string): unknown => {
   return isNode(node) ? node.toJS(doc) : undefined;
 };
 
-test("CI retains both required checks, full semantic history and separate caches", () => {
+test("CI retains both check names, full semantic history and separate caches", () => {
   const ci = definition(CI);
   expect(field(ci, "jobs.verify.name")).toBe(
     "verify (primary semantic gate — bun run verify)"
@@ -151,7 +155,72 @@ test("CI retains both required checks, full semantic history and separate caches
 
 const expression = (name: string) => `\${{ ${name} }}`;
 
-test("the required check fails unless every CI group succeeds", () => {
+test("CI rejects missing, duplicate, unknown or filtered verification groups", () => {
+  const ci = definition(CI);
+  const matrix = ["jobs", "checks", "strategy", "matrix"];
+  const group = field(ci, "jobs.checks.strategy.matrix.group");
+  expect(group).toEqual(CI_GROUPS);
+  for (const replacement of [
+    ...CI_GROUPS.map((id) => ({
+      group: CI_GROUPS.filter((item) => item !== id),
+    })),
+    { group: [...CI_GROUPS, "tools"] },
+    { group: [...CI_GROUPS, "unknown"] },
+    { group, include: [{ group: "tools" }] },
+    { group, exclude: [{ group: "tools" }] },
+  ]) {
+    ci.setIn(matrix, replacement);
+    expect(() => changesetWorkflowCommands(ci.toString())).toThrow(
+      "verification matrix"
+    );
+  }
+});
+
+test("the Cargo cache follows the setup action's Rust selection", () => {
+  const ci = definition(CI);
+  const setup = definition(SETUP);
+  expect(field(ci, "jobs.checks.steps.1.id")).toBe("toolchain");
+  expect(field(ci, "jobs.checks.steps.3.if")).toBe(
+    "steps.toolchain.outputs.rust == 'true'"
+  );
+  expect(field(setup, "outputs.rust.value")).toBe(
+    expression("steps.languages.outputs.rust")
+  );
+  expect(field(setup, "runs.steps.2.id")).toBe("languages");
+  const script = field(setup, "runs.steps.2.run");
+  if (typeof script !== "string") {
+    throw new TypeError("Missing toolchain selection script");
+  }
+  for (const [group, rust] of [
+    ["tools", false],
+    ["harness", true],
+    ["", true],
+  ] as const) {
+    const cwd = mkdtempSync(path.join(tmpdir(), "ci-toolchain-"));
+    try {
+      const output = path.join(cwd, "output");
+      execFileSync("bash", ["-eo", "pipefail", "-c", script], {
+        cwd,
+        env: { ...process.env, VERIFY_GROUP: group, GITHUB_OUTPUT: output },
+      });
+      expect(readFileSync(output, "utf-8")).toBe(`rust=${rust}\n`);
+      const config = path.join(cwd, "devenv.local.nix");
+      if (group === "") {
+        expect(existsSync(config)).toBe(false);
+      } else {
+        expect(
+          readFileSync(config, "utf-8").includes(
+            "languages.rust.enable = lib.mkForce false;"
+          )
+        ).toBe(!rust);
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  }
+});
+
+test("the verify aggregate fails unless every CI group succeeds", () => {
   const ci = definition(CI);
   expect(field(ci, "jobs.verify.needs")).toBe("checks");
   expect(field(ci, "jobs.verify.if")).toBe("always()");
@@ -159,7 +228,6 @@ test("the required check fails unless every CI group succeeds", () => {
     expression("needs.checks.result")
   );
   expect(field(ci, "jobs.verify.steps.0.run")).toBe('test "$RESULT" = success');
-  expect(field(ci, "jobs.checks.strategy.matrix.group")).toEqual(CI_GROUPS);
   expect(field(ci, "jobs.checks.env.VERIFY_GROUP")).toBe(
     expression("matrix.group")
   );

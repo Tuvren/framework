@@ -10,7 +10,7 @@ import {
 } from "../../../../../tools/conformance/harness/core/control-link.js";
 import type { ControlRunIdentity } from "../../../../../tools/conformance/harness/core/control-link.js";
 import {
-  checksForControl,
+  planControlChecks,
   readNegativeControlManifestFromAuthority,
   selectProfileControls,
 } from "../../../../../tools/conformance/harness/core/control-manifest.js";
@@ -95,12 +95,10 @@ export const runBackendCertificationControls = async (
     profile.claimIds,
     authority.plans
   );
-  const postChecks = new Set(
-    checks
-      .filter(({ assertions }) =>
-        assertions.some(({ assertionId }) => conditional.includes(assertionId))
-      )
-      .map(({ checkId }) => checkId)
+  const { mutants, baselineChecks } = planControlChecks(
+    selected,
+    checks,
+    conditional
   );
   const report: NegativeControlReport = {
     control: {
@@ -132,11 +130,7 @@ export const runBackendCertificationControls = async (
       unsupported: 0,
     },
   };
-  for (const control of selected) {
-    const checkIds = checksForControl(control, checks);
-    for (const checkId of checkIds) {
-      postChecks.add(checkId);
-    }
+  for (const { control, checkIds } of mutants) {
     const observations: BackendControlObservations = {
       activations: [],
       unanswered: [],
@@ -154,7 +148,7 @@ export const runBackendCertificationControls = async (
       )
     );
   }
-  const postBaseline = evidenceFor(manifest, await runChecks([...postChecks]));
+  const postBaseline = evidenceFor(manifest, await runChecks(baselineChecks));
   recordPostBaseline(
     report,
     { activations: [], evidence: postBaseline, unanswered: [] },

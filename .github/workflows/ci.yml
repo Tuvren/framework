@@ -41,9 +41,8 @@
 # carry no BUILD.bazel target and stay Nx-driven (invariant §10.5's
 # sanctioned exception: devenv-managed Postgres is not idempotent, so it
 # cannot join a hermetic Bazel graph as-is). `bun run verify:kernel`
-# includes PostgreSQL conformance, so the "verify" job below provisions
-# Postgres via `devenv processes` (through `bun run services:up`) before
-# running `bun run verify`.
+# includes PostgreSQL conformance. Each checks job starts Postgres via
+# `bun run services:up` before running its verification group.
 #
 # ── Toolchain provisioning ───────────────────────────────────────────────—
 # This repo's tools (bun, cargo/rustc, bazel via bazelisk, buf, protoc,
@@ -143,6 +142,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Nix and devenv
+        id: toolchain
         uses: ./.github/actions/setup-toolchain
 
       - name: Cache bun install cache
@@ -153,7 +153,7 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
 
       - name: Cache cargo registry and build artifacts
-        if: matrix.group != 'tools' && matrix.group != 'compatibility' && matrix.group != 'packages' && !startsWith(matrix.group, 'durable-')
+        if: steps.toolchain.outputs.rust == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
