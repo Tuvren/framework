@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { setImmediate } from "node:timers/promises";
 
 import {
   captureErrorCode,
@@ -72,5 +73,53 @@ test("postgres nested transact, reclaim, and purgeScope inside an active transac
     ]);
   } finally {
     await backend.close();
+  }
+});
+
+test("a connection string alias rejects before a pool can serve another query", async () => {
+  const options = createPostgresTestBackendOptions();
+  const owner = createPostgresBackend(options);
+  const alias = createPostgresBackend({
+    connectionString: `postgres:///${options.database}?host=${encodeURIComponent(String(options.host))}&port=${options.port}`,
+    schemaName: options.schemaName,
+  });
+  try {
+    const result = await owner.transact(async () => {
+      const attempt = captureErrorCode(
+        async () => await alias.beginScopeClosure?.()
+      );
+      return {
+        attempt,
+        immediate: await Promise.race([attempt, setImmediate(null)]),
+      };
+    });
+    await result.attempt;
+    expect(result.immediate).toBe("postgres_backend_nested_transaction");
+    expect(await alias.getScopeState?.()).toBe("open");
+  } finally {
+    await Promise.all([owner.close(), alias.close()]);
+  }
+});
+
+test("different routes to the same database confirm the live PostgreSQL lock holder", async () => {
+  const options = createPostgresTestBackendOptions();
+  const host = String(options.host);
+  const owner = createPostgresBackend(options);
+  // Use an equivalent socket directory or a failover list with the same target.
+  const alias = createPostgresBackend({
+    ...options,
+    host: host.includes("/") ? `${host}/.` : `${host},${host}`,
+  });
+  try {
+    expect(await alias.getScopeState?.()).toBe("open");
+    await owner.transact(async () => {
+      expect(
+        await captureErrorCode(async () => await alias.beginScopeClosure?.())
+      ).toBe("postgres_backend_nested_transaction");
+    });
+    expect(await alias.beginScopeClosure?.()).toBe("closing");
+    expect(await owner.getScopeState?.()).toBe("closing");
+  } finally {
+    await Promise.all([owner.close(), alias.close()]);
   }
 });
