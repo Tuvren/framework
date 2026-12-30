@@ -23,6 +23,7 @@ library;
 
 import 'backend.dart';
 import 'clock.dart';
+import 'errors.dart';
 import 'identity.dart';
 import 'reclamation.dart';
 import 'turn.dart';
@@ -251,6 +252,12 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
     final branch = st.branches[branchId];
     if (branch == null) return false;
     if (branch.headTurnNodeHash != expectedHead) return false;
+    if (updatedAtMs < branch.updatedAtMs) {
+      throw KernelException(
+        'branch_updated_at_regressed',
+        'branch update time regressed',
+      );
+    }
     branch.headTurnNodeHash = newHead;
     branch.updatedAtMs = updatedAtMs;
     return true;
@@ -280,8 +287,16 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
         run.pendingCheckpointHash.isNotEmpty;
     final folding =
         existing.pendingTurnUpdatedAtMs != null &&
-        run.pendingCheckpointHash.isEmpty &&
-        run.createdTurnNodes.lastOrNull == existing.pendingCheckpointHash;
+        run.pendingCheckpointHash.isEmpty;
+    if (folding &&
+        run.createdTurnNodes.lastOrNull != existing.pendingCheckpointHash) {
+      // Retire a losing marker and restore drained work before later staging.
+      final pending = st.nodes[existing.pendingCheckpointHash]!;
+      st.stagedByRun[run.runId] = [
+        ...pending.consumedStagedResults,
+        ...?st.stagedByRun[run.runId],
+      ];
+    }
     final updatedAtMs =
         folding
             ? existing.updatedAtMs

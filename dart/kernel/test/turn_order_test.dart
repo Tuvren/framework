@@ -365,6 +365,8 @@ void main() {
     'same hash',
     'lost CAS to same hash',
     'rewind',
+    'rewind during CAS',
+    'descendant',
     'sibling',
     'already published',
   ]) {
@@ -386,6 +388,14 @@ void main() {
         status: StagedResultStatus.completed,
       );
       kernel.stageResult('run', staged);
+      final second = StagedResult(
+        taskId: 'second',
+        objectHash: kernel.putObject('text/plain', [2]),
+        objectType: 'message',
+        timestamp: 20,
+        status: StagedResultStatus.completed,
+      );
+      kernel.stageResult('run', second);
       kernel.backend = FaultInjectingBackend(
         backend,
         FaultPlan(
@@ -405,7 +415,35 @@ void main() {
       final head = backend.getRun('run')!.pendingCheckpointHash;
       final node = backend.getTurnNode(head)!;
       clock.setMs(25);
-      if (scenario == 'same hash') {
+      var wantHead = head;
+      final foreign = TurnNode(
+        hash: '',
+        schemaId: node.schemaId,
+        turnTreeHash: backend.getTurnNode(root)!.turnTreeHash,
+      );
+      if (scenario == 'descendant') {
+        expect(recovered.commitSiblingCheckpoint('main', root, node), head);
+        wantHead = recovered.commitSiblingCheckpoint('main', head, foreign);
+      } else if (scenario == 'rewind during CAS') {
+        backend.publish = () {
+          recovered.commitSiblingCheckpoint('main', root, foreign);
+          recovered.setBranchHead('main', root);
+        };
+        expectKernelError(
+          () => recovered.reconcileRun('run'),
+          'branch_updated_at_regressed',
+        );
+        expect(backend.getBranch('main')!.headTurnNodeHash, root);
+        expect(backend.getBranch('main')!.updatedAtMs, 25);
+        expect(backend.getRun('run')!.pendingCheckpointHash, head);
+        expect(backend.getRun('run')!.updatedAtMs, 20);
+        expect(recovered.getTurn('turn')!.headTurnNodeHash, root);
+        expect(recovered.getTurn('turn')!.updatedAtMs, 10);
+        expect(
+          recovered.recoveryState('run').uncommittedStagedResults,
+          isEmpty,
+        );
+      } else if (scenario == 'same hash') {
         expect(recovered.commitSiblingCheckpoint('main', root, node), head);
       } else if (scenario == 'lost CAS to same hash') {
         backend.publish = () {
@@ -415,11 +453,7 @@ void main() {
         final sibling = recovered.commitSiblingCheckpoint(
           'main',
           root,
-          TurnNode(
-            hash: '',
-            schemaId: node.schemaId,
-            turnTreeHash: node.turnTreeHash,
-          ),
+          foreign,
         );
         expectKernelError(
           () => recovered.createTurn('child', thread, 'main', 'turn', root),
@@ -431,8 +465,33 @@ void main() {
         );
         recovered.createTurn('independent', thread, 'main', null, sibling);
         if (scenario == 'sibling') {
+          final later = StagedResult(
+            taskId: 'later',
+            objectHash: recovered.putObject('text/plain', [3]),
+            objectType: 'message',
+            timestamp: 25,
+            status: StagedResultStatus.completed,
+          );
+          recovered.stageResult('run', later);
+          void check() {
+            final state = recovered.recoveryState('run');
+            expect(state.lastTurnNodeHash, root);
+            expect(state.consumedStagedResults, isEmpty);
+            expect(state.uncommittedStagedResults, [staged, second, later]);
+          }
+
+          recovered.reconcileRun('run');
+          check();
+          clock.setMs(leaselessRunExpiryMs + 5000);
+          recovered.reclaim();
+          expect(backend.getTurnNode(head), isNull);
+          for (final result in [staged, second, later]) {
+            expect(recovered.hasObject(result.objectHash), isTrue);
+          }
+          check();
           recovered.reconcileRun('run');
           recovered.reconcileRun('run');
+          check();
           final run = backend.getRun('run')!;
           expect(run.pendingCheckpointHash, isEmpty);
           expect(run.currentStepIndex, 0);
@@ -462,10 +521,10 @@ void main() {
       recovered.reconcileRun('run');
       expect(recovered.getTurn('turn')!.headTurnNodeHash, head);
       expect(recovered.getTurn('turn')!.updatedAtMs, 20);
-      expect(backend.getBranch('main')!.headTurnNodeHash, head);
+      expect(backend.getBranch('main')!.headTurnNodeHash, wantHead);
       final branchTime = switch (scenario) {
-        'same hash' => 25,
-        'lost CAS to same hash' || 'rewind' => 27,
+        'same hash' || 'descendant' => 25,
+        'lost CAS to same hash' || 'rewind' || 'rewind during CAS' => 27,
         _ => 20,
       };
       expect(backend.getBranch('main')!.updatedAtMs, branchTime);
@@ -475,7 +534,7 @@ void main() {
       expect(run.currentStepIndex, 1);
       expect(run.createdTurnNodes, [head]);
       final state = recovered.recoveryState('run');
-      expect(state.consumedStagedResults, [staged]);
+      expect(state.consumedStagedResults, [staged, second]);
       expect(state.uncommittedStagedResults, isEmpty);
       recovered.createTurn('child', thread, 'main', 'turn', head);
     });

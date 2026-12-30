@@ -39,7 +39,7 @@ type turnJournal struct {
 	sync.Mutex
 	entries     []Turn
 	trackedRuns map[string]*trackedTurn
-	updateRunAt func(Run, int64) bool
+	updateRunAt func(Run, int64, []StagedResult) bool
 }
 
 func (b *InMemoryBackend) turnJournal() *turnJournal       { return &b.state().turns }
