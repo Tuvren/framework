@@ -7,7 +7,7 @@ Kernel, backend, provider, and tool surfaces are separated from cross-language a
 | Surface | Independent Claims | Classifications | Follow-up | Blocks future implementation line? |
 | --- | ---: | --- | --- | --- |
 | backend-authoritative lease clock | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| kernel appendix validation matrix | 20 | authority-backed-conformance-covered | KRT-AF006 | No, if kept local/deferred |
+| kernel appendix validation matrix | 18 | authority-backed-conformance-covered | KRT-AF006 | No, if kept local/deferred |
 | kernel backend acceleration indexes | 2 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
 | kernel backend physical storage | 2 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
 | kernel boundary framing | 3 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
@@ -22,6 +22,7 @@ Kernel, backend, provider, and tool surfaces are separated from cross-language a
 | kernel run liveness | 10 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
 | kernel scope-resolved identity | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
 | kernel storage structural sharing | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
+| kernel Turn creation order | 5 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
 | provider API bridge | 3 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
 | saas-readiness target authority status | 2 | explicitly-deferred | Future TechSpec/Tasks revision after TypeScript freeze closure | No, if kept local/deferred |
 | tool and approval contracts | 7 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |

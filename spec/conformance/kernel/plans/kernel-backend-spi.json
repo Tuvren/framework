@@ -1,6 +1,6 @@
 {
   "planId": "tuvren.kernel.backend-spi",
-  "planVersion": "0.1.0",
+  "planVersion": "0.2.0",
   "packetId": "tuvren.kernel.protocol",
   "certificationRules": "enforcing",
   "applicability": {
@@ -5675,6 +5675,18 @@
             },
             "record": {
               "$ref": "fixture.input.turn"
+            }
+          }
+        },
+        {
+          "stepId": "writeTiedChild",
+          "operation": "kernel.backend.turns.set",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.setup"
+            },
+            "record": {
+              "$ref": "fixture.input.tiedChild"
             }
           }
         },

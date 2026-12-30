@@ -1,6 +1,6 @@
 {
   "catalogId": "tuvren.kernel.operations",
-  "catalogVersion": "0.7.0",
+  "catalogVersion": "0.8.0",
   "packetId": "tuvren.kernel.protocol",
   "operations": [
     {
@@ -2065,7 +2065,8 @@
       },
       "errors": [
         "turn_node_thread_mismatch",
-        "kernel_persistence_fault_injected"
+        "kernel_persistence_fault_injected",
+        "kernel_runtime_turn_parent_not_immediate_predecessor"
       ],
       "handles": {
         "consumes": ["instance"]
@@ -2167,7 +2168,8 @@
       },
       "errors": [
         "turn_node_thread_mismatch",
-        "kernel_persistence_fault_injected"
+        "kernel_persistence_fault_injected",
+        "kernel_runtime_turn_head_has_dependent_turns"
       ],
       "handles": {
         "consumes": ["instance"]
@@ -6298,7 +6300,8 @@
               "turnId",
               "updatedAtMs"
             ]
-          }
+          },
+          "description": "All Turns in this Thread and Scope in ascending backend-assigned creation order, including earlier writes in this transaction."
         }
       },
       "errors": [],

@@ -1399,6 +1399,20 @@
       ]
     },
     {
+      "mutantId": "kernel.backend-spi.rank-turns-by-time-and-id",
+      "kind": "implementation",
+      "rule": "docs/KrakenKernelSpecification.md#53-turn",
+      "claimIds": ["kernel.backend-spi.turns-by-thread"],
+      "activation": {
+        "signal": "mutant.backend-spi.rank-turns-by-time-and-id.entered",
+        "precondition": "Sorting native Turn records by timestamp then identifier changes the list returned for a Thread."
+      },
+      "profiles": ["kernel.backend-spi"],
+      "designatedAssertions": [
+        "kernel.backend-spi.turns-by-thread.1.resultField"
+      ]
+    },
+    {
       "mutantId": "kernel.backend-spi.clear-unrelated-run-staging",
       "kind": "implementation",
       "rule": "ADR-0082",
@@ -2067,7 +2081,10 @@
       "mutantId": "kernel.round-trip.invent-parent-turn",
       "kind": "implementation",
       "rule": "ADR-0082",
-      "claimIds": ["kernel.syscall.round-trip.same-instance.turn"],
+      "claimIds": [
+        "kernel.syscall.round-trip.same-instance.turn",
+        "kernel.syscall.lineage.ordered_turn_parent"
+      ],
       "activation": {
         "precondition": "reading a turn swaps its parent link: a parentless turn reports itself as its parent and a parented turn reports none",
         "signal": "mutant.round-trip.invent-parent-turn.entered"
@@ -2075,7 +2092,8 @@
       "profiles": ["kernel.memory"],
       "designatedAssertions": [
         "kernel.syscall.round-trip.same-instance.turn.4.resultField",
-        "kernel.syscall.round-trip.same-instance.turn.5.resultField"
+        "kernel.syscall.round-trip.same-instance.turn.5.resultField",
+        "kernel.syscall.turn_order.root.7.resultField"
       ]
     },
     {

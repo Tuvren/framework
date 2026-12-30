@@ -1,6 +1,6 @@
 {
   "planId": "tuvren.kernel.protocol.core.syscall",
-  "planVersion": "0.1.0",
+  "planVersion": "0.2.0",
   "packetId": "tuvren.kernel.protocol",
   "certificationRules": "enforcing",
   "applicability": {
@@ -9,7 +9,8 @@
   "fixtures": {
     "kernel-protocol-deterministic": "../fixtures/kernel-protocol-deterministic.bytes.json",
     "kernel-protocol-logical": "../fixtures/kernel-protocol-logical.bytes.json",
-    "kernel-protocol-turn-tree": "../fixtures/kernel-protocol-turn-tree.bytes.json"
+    "kernel-protocol-turn-tree": "../fixtures/kernel-protocol-turn-tree.bytes.json",
+    "order": "../fixtures/lineage/turn-order.json"
   },
   "checks": [
     {
@@ -1669,13 +1670,19 @@
             {
               "kind": "resultField",
               "field": "$.stagedResult.timestamp",
-              "when": { "path": "$.capture.sharedLeaseClock", "equals": true },
+              "when": {
+                "path": "$.capture.sharedLeaseClock",
+                "equals": true
+              },
               "equals": 100
             },
             {
               "kind": "resultField",
               "field": "$.stagedResult.timestamp",
-              "when": { "path": "$.capture.sharedLeaseClock", "equals": false },
+              "when": {
+                "path": "$.capture.sharedLeaseClock",
+                "equals": false
+              },
               "equals": 200
             }
           ]
@@ -1960,13 +1967,19 @@
             {
               "kind": "resultField",
               "field": "$.stagedResult.timestamp",
-              "when": { "path": "$.capture.sharedLeaseClock", "equals": true },
+              "when": {
+                "path": "$.capture.sharedLeaseClock",
+                "equals": true
+              },
               "equals": 100
             },
             {
               "kind": "resultField",
               "field": "$.stagedResult.timestamp",
-              "when": { "path": "$.capture.sharedLeaseClock", "equals": false },
+              "when": {
+                "path": "$.capture.sharedLeaseClock",
+                "equals": false
+              },
               "equals": 200
             }
           ]
@@ -2017,6 +2030,2524 @@
       ],
       "evidence": ["trace.backendCapabilities.result", "trace.consumed.result"],
       "capabilities": ["kernel.fault-injection", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.root",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": ["trace.read0.result", "trace.read1.result"],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.archived",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run0",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run0",
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "P",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run0",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "P",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish0",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run0",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "create2",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.2"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            }
+          }
+        },
+        {
+          "stepId": "read2",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.2"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "e"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": "e"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "d"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.parentTurnId",
+          "equals": "d"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.turnId",
+          "equals": "c"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": [
+        "trace.read0.result",
+        "trace.read1.result",
+        "trace.read2.result"
+      ],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.olderMain",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run0",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run0",
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "P",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run0",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "P",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish0",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run0",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "reject",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.2"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "stateField",
+              "field": "$.adapterError.code",
+              "equals": "kernel_runtime_turn_parent_not_immediate_predecessor"
+            }
+          ]
+        },
+        {
+          "stepId": "absent",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.2"
+            }
+          }
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "stateField",
+          "field": "$.trace.reject.state.adapterError.code",
+          "equals": "kernel_runtime_turn_parent_not_immediate_predecessor"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.absent.result",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "e"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": "e"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "d"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": [
+        "trace.reject.state.adapterError",
+        "trace.absent.result",
+        "trace.read0.result",
+        "trace.read1.result"
+      ],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.staleFork",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run0",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run0",
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "P",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run0",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "P",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish0",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run0",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "fork",
+          "operation": "kernel.branch.create",
+          "arguments": {
+            "branchId": "fork",
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "fromTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "create2",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.2"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "fork",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "create3",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.3"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "fork",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.ascending.ids.2"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "reject",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.4"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "fork",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "stateField",
+              "field": "$.adapterError.code",
+              "equals": "kernel_runtime_turn_parent_not_immediate_predecessor"
+            }
+          ]
+        },
+        {
+          "stepId": "absent",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.4"
+            }
+          }
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            }
+          }
+        },
+        {
+          "stepId": "read2",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.2"
+            }
+          }
+        },
+        {
+          "stepId": "read3",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.3"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "stateField",
+          "field": "$.trace.reject.state.adapterError.code",
+          "equals": "kernel_runtime_turn_parent_not_immediate_predecessor"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.absent.result",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.parentTurnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.turnId",
+          "equals": "c"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.branchId",
+          "equals": "fork"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read3.result.parentTurnId",
+          "equals": "c"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read3.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read3.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read3.result.turnId",
+          "equals": "d"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read3.result.branchId",
+          "equals": "fork"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read3.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": [
+        "trace.reject.state.adapterError",
+        "trace.absent.result",
+        "trace.read0.result",
+        "trace.read1.result",
+        "trace.read2.result",
+        "trace.read3.result"
+      ],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.invalidUpdate",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.0.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.0.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.increasing.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "backend1",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.1.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker1",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.1.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "run0",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run0",
+            "turnId": {
+              "$ref": "fixture.input.variants.increasing.ids.0"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "P",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run0",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "P",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish0",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run0",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "backend2",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.2.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker2",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.2.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.increasing.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.increasing.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "backend3",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.3.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker3",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.3.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "run1",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run1",
+            "turnId": {
+              "$ref": "fixture.input.variants.increasing.ids.1"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "Q",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run1",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "Q",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish1",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run1",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "backend4",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.4.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker4",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.histories.invalidUpdate.4.atMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "reject",
+          "operation": "kernel.turn.updateHead",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.increasing.ids.0"
+            },
+            "headTurnNodeHash": {
+              "$ref": "capture.Q.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "stateField",
+              "field": "$.adapterError.code",
+              "equals": "kernel_runtime_turn_head_has_dependent_turns"
+            }
+          ]
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.increasing.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.increasing.ids.1"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "stateField",
+          "field": "$.trace.reject.state.adapterError.code",
+          "equals": "kernel_runtime_turn_head_has_dependent_turns"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.Q.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": [
+        "trace.reject.state.adapterError",
+        "trace.read0.result",
+        "trace.read1.result"
+      ],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.advancing",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run0",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run0",
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "P",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run0",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "P",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish0",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run0",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run1",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run1",
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "Q",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run1",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "Q",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish1",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run1",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "create2",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.2"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.Q.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.1"
+            }
+          }
+        },
+        {
+          "stepId": "read2",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.ascending.ids.2"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.Q.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.parentTurnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.Q.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.Q.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.turnId",
+          "equals": "c"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": [
+        "trace.read0.result",
+        "trace.read1.result",
+        "trace.read2.result"
+      ],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.invalidArrival",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run0",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run0",
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "P",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run0",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "P",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish0",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run0",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "create2",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.2"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "reject",
+          "operation": "kernel.turn.updateHead",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            },
+            "headTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "stateField",
+              "field": "$.adapterError.code",
+              "equals": "kernel_runtime_turn_head_has_dependent_turns"
+            }
+          ]
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.1"
+            }
+          }
+        },
+        {
+          "stepId": "read2",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.descending.ids.2"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "stateField",
+          "field": "$.trace.reject.state.adapterError.code",
+          "equals": "kernel_runtime_turn_head_has_dependent_turns"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "e"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "d"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.parentTurnId",
+          "equals": "e"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.turnId",
+          "equals": "c"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": [
+        "trace.reject.state.adapterError",
+        "trace.read0.result",
+        "trace.read1.result",
+        "trace.read2.result"
+      ],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
+    },
+    {
+      "checkId": "kernel.syscall.turn_order.archivedMixed",
+      "operation": "kernel.turn.create",
+      "fixture": "order",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": {
+              "$ref": "fixture.input.tieMs"
+            }
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "schema",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "initialBranchId": "main",
+            "schemaId": "schema"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "create0",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.mixed.ids.0"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run0",
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run0",
+            "turnId": {
+              "$ref": "fixture.input.variants.mixed.ids.0"
+            },
+            "branchId": "main",
+            "schemaId": "schema",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "advance",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "P",
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run0",
+            "stepId": "advance"
+          },
+          "capture": [
+            {
+              "name": "P",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish0",
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run0",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "create1",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.mixed.ids.1"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.mixed.ids.0"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "create2",
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.mixed.ids.2"
+            },
+            "threadId": {
+              "$ref": "fixture.input.threadId"
+            },
+            "branchId": "main",
+            "parentTurnId": {
+              "$ref": "fixture.input.variants.mixed.ids.1"
+            },
+            "startTurnNodeHash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "read0",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.mixed.ids.0"
+            }
+          }
+        },
+        {
+          "stepId": "read1",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.mixed.ids.1"
+            }
+          }
+        },
+        {
+          "stepId": "read2",
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": {
+              "$ref": "fixture.input.variants.mixed.ids.2"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.turnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read0.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.parentTurnId",
+          "equals": "b"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.turnId",
+          "equals": "c"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read1.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.parentTurnId",
+          "equals": "c"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.P.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.turnId",
+          "equals": "a"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.branchId",
+          "equals": "main"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.read2.result.threadId",
+          "equals": "thread"
+        }
+      ],
+      "evidence": [
+        "trace.read0.result",
+        "trace.read1.result",
+        "trace.read2.result"
+      ],
+      "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+      "capabilities": ["kernel.logical", "kernel.protocol"]
     }
   ]
 }

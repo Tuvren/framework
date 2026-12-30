@@ -285,6 +285,16 @@
       "previousTurnNodeHash": null,
       "schemaId": "schema_main",
       "turnTreeHash": "09db4db1da2f6f506f8480b42bb9207d3e02eab4e8cbad48606b42751221d768"
+    },
+    "tiedChild": {
+      "branchId": "branch_spi",
+      "createdAtMs": 107,
+      "headTurnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
+      "parentTurnId": "turn_spi",
+      "startTurnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
+      "threadId": "thread_spi",
+      "turnId": "child_spi",
+      "updatedAtMs": 107
     }
   },
   "expected": {
@@ -444,6 +454,16 @@
         "startTurnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
         "threadId": "thread_spi",
         "turnId": "turn_spi",
+        "updatedAtMs": 107
+      },
+      {
+        "branchId": "branch_spi",
+        "createdAtMs": 107,
+        "headTurnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
+        "parentTurnId": "turn_spi",
+        "startTurnNodeHash": "fcbbee0ff1484339c70d278c6351b04eccaeeff01e5b00f891688e29102a117b",
+        "threadId": "thread_spi",
+        "turnId": "child_spi",
         "updatedAtMs": 107
       }
     ],

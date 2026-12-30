@@ -1,13 +1,14 @@
 {
   "packetId": "tuvren.kernel.protocol",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "boundary": "kernel",
   "surface": "protocol",
   "humanAuthorityRefs": [
     "docs/KrakenKernelSpecification.md",
     "docs/KrakenKernelSpecification.md#23-hash",
     "docs/KrakenKernelSpecification.md#94-maintenancereclamation-capability-v012",
-    "docs/KrakenKernelSpecification.md#run-execution-leases"
+    "docs/KrakenKernelSpecification.md#run-execution-leases",
+    "docs/KrakenKernelSpecification.md#53-turn"
   ],
   "authoritativeSources": [
     {
@@ -97,12 +98,16 @@
     {
       "path": "spec/conformance/kernel/plans/kernel-persisted-round-trip-reopen-spi.json",
       "format": "conformance-plan"
+    },
+    {
+      "path": "spec/conformance/kernel/fixtures/lineage/turn-order.json",
+      "format": "fixture-set"
     }
   ],
   "conformancePlans": [
     {
       "planId": "tuvren.kernel.protocol.core.syscall",
-      "planVersion": "0.1.0",
+      "planVersion": "0.2.0",
       "path": "spec/conformance/kernel/plans/kernel-protocol-core-syscall.json"
     },
     {
@@ -162,7 +167,7 @@
     },
     {
       "planId": "tuvren.kernel.backend-spi",
-      "planVersion": "0.1.0",
+      "planVersion": "0.2.0",
       "path": "spec/conformance/kernel/plans/kernel-backend-spi.json"
     },
     {
@@ -227,6 +232,9 @@
     },
     "run-liveness": {
       "description": "Backend-authoritative execution-lease clock (kernel spec §5.2 Run Execution Leases, docs/KrakenKernelSpecification.md#run-execution-leases; ADR-0050) composed with side-effect-once under preemption (framework spec \"Running Lease Ownership\", v0.21; ADR-0052). When a backend is the shared rendezvous for more than one execution owner, lease-expiry stamping and the expiry comparison are evaluated in that backend's own clock within the same transaction as the lease write or preemption check, and the renewal margin is measured in backend time so an owner relinquishes execution authority before the backend deems its lease preemptable; the BackendCapability descriptor (§9.1) advertises shared-lease-clock support, while single-writer embedded backends advertise non-support and keep the in-process clock because no cross-owner contention exists. Side-effect-once layers an idempotency envelope on top of fencing: side-effecting invocations carry an idempotency identity derived from (runId, callId, fencingToken) on the Tuvren-server tool dispatch path and the Client Endpoint Boundary dispatch envelope so an external system or client environment can deduplicate a retried effect; on loss of execution authority an in-flight nonRetryable invocation is not retried under the dead owner (completed, durably-staged results are still recovered by callId); and a client-reported result is a proposal that becomes durable state only through a runtime commit under a valid run fencing token, so a stale or late client report can never mutate committed history. The canonical contract is spec/conformance/kernel/plans/kernel-run-liveness-syscall.json, requiring kernel.run-liveness. The legacy composite contract remains in the temporary legacy packet at spec/conformance/kernel/plans/kernel-run-liveness.json until transitional adapters migrate. KRT-BG001 declares the surface and the conformance-plan reference; KRT-BG002 realizes the backend-time lease clock and the shared-lease-clock capability bit across the memory, SQLite, and PostgreSQL backends; KRT-BG003 and KRT-BG004 realize the idempotency envelope, the no-retry-on-authority-loss guarantee, and the client-result-as-proposal invariant; KRT-BG005 promotes the plan to runnable, registered, evidence-backed conformance by exercising preemption under simulated worker clock skew against the PostgreSQL backend (the side effect occurs at most once via the idempotency identity, no stale client report is committed, and per-run evidence is recorded)."
+    },
+    "turn-order": {
+      "description": "For each stored Turn the backend owns exactly one stored-turn-order record in the same Scope and Thread. Allocate its immutable ordinal on first insert, strictly above earlier ordinals, in the same transaction. An explicit ordered journal may encode the position. Abort discards draft allocations. Reject exhaustion without partial writes. Preserve this order across updates, recovery, integrity checks and reclamation. Refuse incompatible history without modifying it. Never infer order from timestamps, identifiers or incidental traversal. turns.listByThread returns ascending creation order including earlier draft inserts. Only earlier Turns in this Scope and Thread whose current head is the subject’s start qualify. Require the last same-Branch match if present, otherwise any qualifying fork source. Require null exactly when none qualify. Recheck every affected link when a head leaves or enters a node. Reject invalid changes atomically. Stamp kernel writes from the shared lease clock’s transaction time when available, otherwise from the injected kernel clock. Reject regressing updates without clamping. In fixtures/lineage/turn-order.json run each history with each matrix variant from fresh storage. Slots index the variant identifiers from zero. R denotes the root, P and Q successive checkpoint results. Set both clocks to tieMs for tied variants or the action’s atMs otherwise. Each create starts and ends at its node. A checkpoint changes only that Turn’s head and update time. An error requires rejection and unchanged prior records. Read every prefix and verify final order against committedSlots."
     }
   },
   "forbiddenAuthoritySources": [

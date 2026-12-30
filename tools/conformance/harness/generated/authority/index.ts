@@ -133,7 +133,7 @@ export const canonicalAuthorityDigests: Readonly<Record<string, string>> =
 /** Generated authority inventory metadata for freshness and equality evidence. */
 export const generatedAuthorityInventory = {
   encodingSchema: "tools/schemas/conformance-observation-encoding.schema.json",
-  fileCount: 517,
+  fileCount: 518,
   identityRecipes: "spec/conformance/kernel/identity-recipes.json",
   kernelAuthorityPacket: "spec/kernel/authority-packet.json",
   kernelCertificationProfiles: "spec/conformance/kernel/profiles.json",
@@ -183,6 +183,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/fixtures/kernel-protocol-with-event-hash.bytes.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-with-prev-turn.bytes.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-zero-turn-tree-hash.bytes.json",
+    "spec/conformance/kernel/fixtures/lineage/turn-order.json",
     "spec/conformance/kernel/fixtures/persisted-round-trip/spi.json",
     "spec/conformance/kernel/fixtures/persisted-round-trip/syscall.json",
     "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
@@ -232,6 +233,7 @@ export const generatedAuthorityInventory = {
       "spec/conformance/kernel/fixtures/kernel-protocol-with-event-hash.bytes.json",
       "spec/conformance/kernel/fixtures/kernel-protocol-with-prev-turn.bytes.json",
       "spec/conformance/kernel/fixtures/kernel-protocol-zero-turn-tree-hash.bytes.json",
+      "spec/conformance/kernel/fixtures/lineage/turn-order.json",
       "spec/conformance/kernel/fixtures/persisted-round-trip/spi.json",
       "spec/conformance/kernel/fixtures/persisted-round-trip/syscall.json",
       "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
@@ -312,7 +314,7 @@ export const generatedAuthorityInventory = {
     "spec/kernel/legacy/authority-packet.json",
   ],
   portableHarnessDigest:
-    "edca3929f6fe28ceb39cfff8df79fa0356c751a6718bd7c24647662b22cd1ebf",
+    "395ec5aa75ec227eaf473b579021898dd6b2e717548d89a82ef306ade7878f8f",
   verifierAuthorityIds: [
     "spec/conformance/engine/README.md",
     "spec/conformance/engine/fixtures/admission-keyless-user-message.json",
@@ -389,6 +391,7 @@ export const generatedAuthorityInventory = {
     "spec/conformance/kernel/fixtures/kernel-protocol-with-prev-turn.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-zero-turn-tree-hash.bytes.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-zero-turn-tree-hash.json",
+    "spec/conformance/kernel/fixtures/lineage/turn-order.json",
     "spec/conformance/kernel/fixtures/persisted-round-trip/spi.json",
     "spec/conformance/kernel/fixtures/persisted-round-trip/syscall.json",
     "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",
@@ -832,7 +835,7 @@ export const generatedAuthorityInventory = {
     "tools/schemas/conformance-plan.schema.json",
     "tools/schemas/negative-control-manifest.schema.json",
   ],
-  totalBytes: 3435984,
+  totalBytes: 3518842,
 };
 
 export const kernelAuthorityPacket: GeneratedAuthorityDocument =
@@ -895,6 +898,7 @@ export const kernelAuthorityFixtures: readonly GeneratedAuthorityDocument[] =
     "spec/conformance/kernel/fixtures/kernel-protocol-with-event-hash.bytes.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-with-prev-turn.bytes.json",
     "spec/conformance/kernel/fixtures/kernel-protocol-zero-turn-tree-hash.bytes.json",
+    "spec/conformance/kernel/fixtures/lineage/turn-order.json",
     "spec/conformance/kernel/fixtures/persisted-round-trip/spi.json",
     "spec/conformance/kernel/fixtures/persisted-round-trip/syscall.json",
     "spec/conformance/kernel/fixtures/process-crash/pending-turn-node.json",

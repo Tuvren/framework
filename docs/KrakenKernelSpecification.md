@@ -440,6 +440,14 @@ Turn
 
 A Turn may be served by multiple Runs if execution pauses and resumes.
 
+#### Durable creation order
+
+Within each Scope and Thread the backend records a strictly increasing, unique positive safe integer for each newly created Turn. The [order record](../spec/kernel/cddl/kernel-records.cddl) and Turn commit together. A transaction sees its earlier inserts in allocation order. Abort discards their allocations. Updates preserve order. An explicit ordered journal can represent these positions. At exhaustion reject the insert atomically. Opening incompatible history without trustworthy order must fail without rewriting or deleting it. Never derive ancestry from identifiers, timestamps or incidental collection order.
+
+To validate a Turn, consider only earlier Turns in its Thread and Scope whose current head equals its start node. If any match its Branch, its parent must be the last such match in creation order. Otherwise a fork may name any matching source Turn. A null parent is legal exactly when there are no matches. The named parent must itself be earlier. The same rule applies at admission, on reopen, during integrity checks and during reclamation. A later child sharing its parent’s head cannot displace an earlier link.
+
+For kernel timestamps within a transaction use the backend transaction clock when it provides the shared lease clock, otherwise the injected kernel clock. Equal timestamps are legal. Reject a regressing update atomically without clamping. Thread enumeration keeps its separate display order.
+
 #### Turn Operations
 
 ```
@@ -448,7 +456,7 @@ turn.get(id) → Turn | null
 turn.updateHead(id, headTurnNodeHash) → void
 ```
 
-`turn.updateHead` validates that the new head is a descendant of `startTurnNodeHash` by lineage walk.
+`turn.updateHead` validates that the new head is a descendant of `startTurnNodeHash` by lineage walk. Every head change, including a checkpoint, must preserve the parent rule for all affected Turns. Check both departures from the old node and arrivals at the new node. Reject an invalid change without publishing any part of the transaction.
 
 ### 5.4 Events
 
@@ -823,7 +831,7 @@ Backend choice is an implementation concern. Correctness semantics are not.
 
 ### Turn Update Legality
 
-`turn.updateHead` succeeds only if `headTurnNodeHash` is a descendant of `startTurnNodeHash` by lineage walk.
+`turn.updateHead` requires descent from `startTurnNodeHash` by lineage walk and preservation of the ordered parent relationships in §5.3.
 
 ---
 
@@ -903,11 +911,11 @@ Backend choice is an implementation concern. Correctness semantics are not.
 
 ### Turn Lifecycle
 
-**`turn.create(id, threadId, branchId, parentTurnId?, startTurnNodeHash)`** — `id` unique. `threadId` exists. `branchId` exists and belongs to the same Thread. If `parentTurnId`: must exist, belong to the same Thread, and chain contiguously into `startTurnNodeHash`; forked Branches may reference the source Branch head Turn as their first semantic parent. `startTurnNodeHash` must exist and belong to Thread by lineage walk.
+**`turn.create(id, threadId, branchId, parentTurnId?, startTurnNodeHash)`** — `id` unique. `threadId` exists. `branchId` exists and belongs to the same Thread. The parent must satisfy the ordered predecessor rule in §5.3, including its fork and null-parent conditions. `startTurnNodeHash` must exist and belong to Thread by lineage walk.
 
 **`turn.get(id)`** — Returns Turn or null.
 
-**`turn.updateHead(id, headTurnNodeHash)`** — Turn must exist. `headTurnNodeHash` must exist and be a descendant of `startTurnNodeHash`.
+**`turn.updateHead(id, headTurnNodeHash)`** — Turn and `headTurnNodeHash` must exist. Apply Turn Update Legality in Appendix A.
 
 ---
 
