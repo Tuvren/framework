@@ -15,10 +15,14 @@
  */
 
 import { nextScopeState } from "@tuvren/backend-shared";
-import type { ScopeOperation } from "@tuvren/backend-shared";
+import type {
+  BackendTransactionGuard,
+  ScopeOperation,
+} from "@tuvren/backend-shared";
 import type { Scope } from "@tuvren/core";
 import type { ScopeState } from "@tuvren/kernel-protocol";
 
+import { persistenceError } from "./memory-backend-record-utils.js";
 import { createEmptyState } from "./memory-backend-state.js";
 import type { BackendState } from "./memory-backend-types.js";
 
@@ -38,6 +42,7 @@ import type { BackendState } from "./memory-backend-types.js";
 export class MemoryScopeStore {
   private readonly lifecycle = new Map<Scope, ScopeState>();
   private readonly states = new Map<Scope, BackendState>();
+  private readonly owners = new Map<Scope, BackendTransactionGuard>();
   private readonly scopeQueues = new Map<Scope, Promise<void>>();
 
   /**
@@ -88,7 +93,19 @@ export class MemoryScopeStore {
    * for that Scope across every backend instance sharing this store. Distinct
    * Scopes never contend with one another.
    */
-  async runExclusive<T>(scope: Scope, work: () => Promise<T>): Promise<T> {
+  async runExclusive<T>(
+    scope: Scope,
+    work: () => Promise<T>,
+    owner?: BackendTransactionGuard
+  ): Promise<T> {
+    // Consult the current holder even if independent callers have joined
+    // the queue or an alias supplies a different async context.
+    if (this.owners.get(scope)?.isReentrant() === true) {
+      throw persistenceError(
+        "memory backend cannot queue nested work on the same Scope",
+        "memory_backend_nested_transaction"
+      );
+    }
     const priorTransaction = this.scopeQueues.get(scope) ?? Promise.resolve();
     const { promise: gate, resolve: releaseQueue } =
       Promise.withResolvers<undefined>();
@@ -101,9 +118,13 @@ export class MemoryScopeStore {
 
     await priorTransaction;
 
+    if (owner !== undefined) {
+      this.owners.set(scope, owner);
+    }
     try {
       return await work();
     } finally {
+      this.owners.delete(scope);
       // oxlint-disable-next-line unicorn/no-useless-undefined -- Promise.withResolvers<undefined> requires an explicit completion value in declaration builds.
       releaseQueue(undefined);
 

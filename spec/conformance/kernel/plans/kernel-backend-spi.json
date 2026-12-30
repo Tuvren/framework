@@ -7368,7 +7368,7 @@
           "stepId": "late",
           "operation": "kernel.backend.transaction.open",
           "arguments": {},
-          "instance": "owner",
+          "instance": "writer",
           "capture": [
             {
               "name": "late",
@@ -7387,7 +7387,7 @@
               "$ref": "fixture.input.unreachable"
             }
           },
-          "instance": "owner"
+          "instance": "writer"
         },
         {
           "stepId": "lateEnd",
@@ -7397,7 +7397,7 @@
               "$ref": "capture.late"
             }
           },
-          "instance": "owner"
+          "instance": "writer"
         },
         {
           "stepId": "miss",
@@ -7511,6 +7511,24 @@
           "kind": "resultField",
           "field": "$.trace.status.result",
           "equals": "closing"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.lateCall.result.outcome",
+          "equals": "rejected",
+          "when": {
+            "path": "$.result.trace.lateEnd.result.outcome",
+            "equals": "rolledBack"
+          }
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.lateCall.result.error.code",
+          "equals": "scope_write_closed",
+          "when": {
+            "path": "$.result.trace.lateEnd.result.outcome",
+            "equals": "rolledBack"
+          }
         }
       ],
       "capabilities": ["kernel.backend-spi.scope-removal"],

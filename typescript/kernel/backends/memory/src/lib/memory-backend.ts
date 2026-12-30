@@ -1033,21 +1033,25 @@ class MemoryBackend implements KrakenBackend {
     // referential invariants of the result, then swap it in atomically.
     return await this.transactionGuard.runWork(
       async () =>
-        await this.store.runExclusive(this.scope, async () => {
-          const baseState = this.store.getState(this.scope);
-          const draftState = cloneState(baseState);
-          const summary = reclaimBackendState(
-            draftState,
-            options?.nowMs ?? this.now()
-          );
-          try {
-            validateCommittedState(draftState, baseState);
-          } catch (error: unknown) {
-            throw restoreBackendMaintenanceError(error, "memory");
-          }
-          this.store.setState(this.scope, draftState);
-          return await Promise.resolve(summary);
-        })
+        await this.store.runExclusive(
+          this.scope,
+          async () => {
+            const baseState = this.store.getState(this.scope);
+            const draftState = cloneState(baseState);
+            const summary = reclaimBackendState(
+              draftState,
+              options?.nowMs ?? this.now()
+            );
+            try {
+              validateCommittedState(draftState, baseState);
+            } catch (error: unknown) {
+              throw restoreBackendMaintenanceError(error, "memory");
+            }
+            this.store.setState(this.scope, draftState);
+            return await Promise.resolve(summary);
+          },
+          this.transactionGuard
+        )
     );
   }
 
@@ -1081,7 +1085,8 @@ class MemoryBackend implements KrakenBackend {
           async () =>
             await Promise.resolve(
               this.store.applyScopeOperation(this.scope, operation)
-            )
+            ),
+          this.transactionGuard
         )
     );
   }
@@ -1111,21 +1116,25 @@ class MemoryBackend implements KrakenBackend {
     // Per-Scope serialization lives in the store, so every transaction for this
     // Scope is serialized across all backend instances sharing the store while
     // distinct Scopes never contend (ADR-0049 scope-keyed substrate).
-    return await this.store.runExclusive(this.scope, async () => {
-      const baseState = this.store.getState(this.scope);
-      const draftState = cloneState(baseState);
-      const result = await runScopedTransaction(
-        "memory",
-        this.transactionGuard,
-        this.store.getScopeState(this.scope),
-        (assertActive) =>
-          createRepositories(draftState, this.now, assertActive),
-        work
-      );
-      validateCommittedState(draftState, baseState);
-      this.store.setState(this.scope, draftState);
-      return result;
-    });
+    return await this.store.runExclusive(
+      this.scope,
+      async () => {
+        const baseState = this.store.getState(this.scope);
+        const draftState = cloneState(baseState);
+        const result = await runScopedTransaction(
+          "memory",
+          this.transactionGuard,
+          this.store.getScopeState(this.scope),
+          (assertActive) =>
+            createRepositories(draftState, this.now, assertActive),
+          work
+        );
+        validateCommittedState(draftState, baseState);
+        this.store.setState(this.scope, draftState);
+        return result;
+      },
+      this.transactionGuard
+    );
   }
 }
 

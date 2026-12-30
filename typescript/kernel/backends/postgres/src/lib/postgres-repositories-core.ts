@@ -389,6 +389,12 @@ export const createCoreRepositories = (
             record.headTurnNodeHash,
             "record.headTurnNodeHash"
           );
+          if (
+            existingBranch.headTurnNodeHash === record.headTurnNodeHash &&
+            existingBranch.updatedAtMs === record.updatedAtMs
+          ) {
+            return;
+          }
         }
 
         const table = qualifyIdentifier(schemaName, "branches");

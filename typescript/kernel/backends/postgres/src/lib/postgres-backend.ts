@@ -820,6 +820,21 @@ const readBackendClockMs = async (reserved: DbSql): Promise<number> => {
   return nowMs;
 };
 
+interface ScopeOwner {
+  readonly key: bigint;
+  pid: number | undefined;
+}
+
+const scopeOwners = new AsyncLocalStorage<readonly ScopeOwner[]>();
+
+const beginScopeTransaction = async (
+  reserved: ReservedSql,
+  owner: ScopeOwner
+): Promise<void> => {
+  const begin = await reserved.unsafe("BEGIN ISOLATION LEVEL READ COMMITTED");
+  owner.pid = begin.state.pid;
+};
+
 /**
  * `RuntimeBackend` implementation over a relational PostgreSQL schema
  * (ADR-0067 / issue #110): one table per record family, one row per item,
@@ -936,6 +951,14 @@ class PostgresBackend implements KrakenBackend {
       };
     }
     try {
+      const owners = scopeOwners.getStore() ?? [];
+      if (
+        owners.some(
+          (owner) => owner.pid !== undefined && owner.key === this.scopeLockKey
+        )
+      ) {
+        await this.rejectNestedScope(owners);
+      }
       await this.ensureInitialized();
       const nowMs = this.postureNow();
       if (
@@ -1075,11 +1098,11 @@ class PostgresBackend implements KrakenBackend {
       );
     }
 
-    return await this.withSerializedConnection(async (reserved) => {
+    return await this.withSerializedConnection(async (reserved, owner) => {
       let inTransaction = false;
 
       try {
-        await reserved.unsafe("BEGIN ISOLATION LEVEL READ COMMITTED");
+        await beginScopeTransaction(reserved, owner);
         inTransaction = true;
         // Same-scope multi-instance serialization (ADR-0067 v1): transaction-
         // scoped advisory lock keyed by (schemaName, scope). Replaces the
@@ -1163,11 +1186,11 @@ class PostgresBackend implements KrakenBackend {
       );
     }
 
-    return await this.withSerializedConnection(async (reserved) => {
+    return await this.withSerializedConnection(async (reserved, owner) => {
       let inTransaction = false;
 
       try {
-        await reserved.unsafe("BEGIN ISOLATION LEVEL READ COMMITTED");
+        await beginScopeTransaction(reserved, owner);
         inTransaction = true;
         await this.acquireScopeTransactionLock(reserved);
 
@@ -1268,8 +1291,8 @@ class PostgresBackend implements KrakenBackend {
         "postgres_backend_nested_transaction"
       );
     }
-    return await this.withSerializedConnection(async (reserved) => {
-      await reserved.unsafe("BEGIN ISOLATION LEVEL READ COMMITTED");
+    return await this.withSerializedConnection(async (reserved, owner) => {
+      await beginScopeTransaction(reserved, owner);
       let committed = false;
       try {
         await this.acquireScopeTransactionLock(reserved);
@@ -1316,6 +1339,38 @@ class PostgresBackend implements KrakenBackend {
     });
   }
 
+  // A matching key can exist in another database. Check the actual holder
+  // before queueing: this attachment's only connection may already be
+  // waiting for the ancestor on behalf of an independent caller.
+  private async rejectNestedScope(
+    ancestors: readonly ScopeOwner[]
+  ): Promise<void> {
+    const probe = createPostgresClient(this.connectionOptions);
+    try {
+      const rows = await probe.unsafe<{ pid: number }[]>(
+        `SELECT pid FROM pg_catalog.pg_locks
+         WHERE locktype = 'advisory' AND granted AND objsubid = 1
+           AND database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
+           AND ((classid::bigint << 32) | objid::bigint) = $1::bigint`,
+        [this.scopeLockKey.toString()]
+      );
+      if (
+        rows.some((row) =>
+          ancestors.some(
+            (owner) => owner.key === this.scopeLockKey && owner.pid === row.pid
+          )
+        )
+      ) {
+        throw persistenceError(
+          "postgres backend cannot queue nested work on the same Scope",
+          "postgres_backend_nested_transaction"
+        );
+      }
+    } finally {
+      await probe.end({ timeout: 0 });
+    }
+  }
+
   /**
    * Shared serialization prologue/epilogue for every operation that needs
    * exclusive use of the pool's single connection: waits its turn on the
@@ -1335,9 +1390,15 @@ class PostgresBackend implements KrakenBackend {
    * passes through {@link normalizeBackendError} unchanged).
    */
   private async withSerializedConnection<T>(
-    body: (reserved: ReservedSql) => Promise<T>
+    body: (reserved: ReservedSql, owner: ScopeOwner) => Promise<T>
   ): Promise<T> {
     try {
+      const ancestors = (scopeOwners.getStore() ?? []).filter(
+        (owner) => owner.pid !== undefined
+      );
+      if (ancestors.some((owner) => owner.key === this.scopeLockKey)) {
+        await this.rejectNestedScope(ancestors);
+      }
       await this.ensureInitialized();
 
       const priorTransaction = this.transactionQueue;
@@ -1355,10 +1416,15 @@ class PostgresBackend implements KrakenBackend {
 
       try {
         const reserved = await this.sql.reserve();
+        const owner: ScopeOwner = { key: this.scopeLockKey, pid: undefined };
 
         try {
-          return await body(reserved);
+          return await scopeOwners.run(
+            [...ancestors, owner],
+            async () => await body(reserved, owner)
+          );
         } finally {
+          owner.pid = undefined;
           reserved.release();
         }
       } finally {

@@ -120,3 +120,14 @@ test("Scope cutoff serializes competing attachments and survives interrupted mai
   await checkScopeRaces(open, "memory");
   await checkScopeRecovery(open, fault);
 });
+
+test("matching Scopes on distinct memory stores remain independent", async () => {
+  const asyncContext = new AsyncLocalStorage<object>();
+  const first = createMemoryBackend({ asyncContext });
+  const second = createMemoryBackend({ asyncContext });
+  await first.transact(async () => {
+    await Promise.resolve();
+    expect(await second.beginScopeClosure?.()).toBe("closing");
+  });
+  expect(await first.getScopeState?.()).toBe("open");
+});

@@ -4,7 +4,7 @@
 
 The `kernel.backend-spi` capability exposes the backend service provider interface (SPI) on a constructed `RuntimeBackend` instance. The kernel operation catalogue defines the arguments and closed observations.
 
-First-party TypeScript backends with causal tracking reject nested `transact`, `reclaim`, `getScopeState`, `beginScopeClosure`, `retireScope` and `purgeScope` calls on the same instance, including after suspension. On SQLite and PostgreSQL, nested `health` and `fsck` calls return `{ ok: false, reason }` without waiting for the connection. Independent callers queue and cannot use a live transaction handle.
+First-party TypeScript backends with causal tracking reject nested `transact`, `reclaim`, `getScopeState`, `beginScopeClosure`, `retireScope` and `purgeScope` calls on the same store and Scope, including through another attachment after suspension. Memory uses the owning attachment’s causal context. SQLite serializes by scoped file and PostgreSQL by database and advisory lock key. On SQLite and PostgreSQL, nested `health` and `fsck` calls return `{ ok: false, reason }` without waiting for the connection. Independent callers queue and cannot use a live transaction handle.
 
 Use the transaction handle only within `work`. Await every repository write. The first-party stores roll back an otherwise successful callback that leaves a write pending, reporting `scope_write_pending`. They retain the lock until issued mutations settle. The backend invalidates it before commit or rollback completes. Once the transaction settles, the handle cannot be reused, even on failure.
 
