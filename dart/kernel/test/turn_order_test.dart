@@ -43,6 +43,16 @@ class _SiblingBeforeSwap extends InMemoryBackend {
 
   void Function(TurnNode?, TurnTree?)? publish;
   void Function(String)? afterPublish;
+  void Function()? onSnapshot;
+
+  @override
+  Branch? getBranch(String id) {
+    final branch = super.getBranch(id);
+    final observe = onSnapshot;
+    onSnapshot = null;
+    observe?.call();
+    return branch;
+  }
 
   @override
   bool publishCheckpoint(
@@ -467,64 +477,119 @@ void main() {
     });
   }
 
-  test('archival rewind releases the failed Run reservation', () {
-    final clock = ManualClock(10);
-    final backend = InMemoryBackend(clock);
-    final kernel = Kernel('scope', clock, backend);
-    kernel.registerSchema(canonicalSchema());
-    final root =
-        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
-    kernel.createTurn('first', thread, 'main', null, root);
-    kernel.createRun('old', 'first', 'main', 'schema_main', root, const [
-      ...steps,
-      StepDeclaration(id: 'last', deterministic: false, sideEffects: false),
-    ]);
-    final base = kernel.completeStep('old', 'step', '', '');
-    kernel.createTurn('second', thread, 'main', null, root);
-    final work = StagedResult(
-      taskId: 'task',
-      objectType: 'message',
-      objectHash: kernel.putObject('text/plain', [1]),
-      timestamp: 10,
-      status: StagedResultStatus.completed,
+  for (final operation in ['draft', 'step', 'sibling', 'complete', 'preempt']) {
+    test(
+      'archival rewind retires the failed Run reservation for $operation',
+      () {
+        final clock = ManualClock(10);
+        final backend = InMemoryBackend(clock);
+        final kernel = Kernel('scope', clock, backend);
+        kernel.registerSchema(canonicalSchema());
+        final root =
+            kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+        kernel.createTurn('first', thread, 'main', null, root);
+        kernel.createRun('old', 'first', 'main', 'schema_main', root, const [
+          ...steps,
+          StepDeclaration(id: 'next', deterministic: false, sideEffects: false),
+          StepDeclaration(id: 'last', deterministic: false, sideEffects: false),
+        ]);
+        final base = kernel.completeStep('old', 'step', '', '');
+        kernel.createTurn('second', thread, 'main', null, root);
+        final work = StagedResult(
+          taskId: 'task',
+          objectType: 'message',
+          objectHash: kernel.putObject('text/plain', [1]),
+          timestamp: 10,
+          status: StagedResultStatus.completed,
+        );
+        kernel.stageResult('old', work);
+        final point =
+            operation == 'draft' || operation == 'sibling'
+                ? FaultPoint.midCommit
+                : FaultPoint.afterCommitBeforeAck;
+        kernel.backend = FaultInjectingBackend(
+          backend,
+          FaultPlan(point: point, policy: FaultPolicy.once),
+        );
+        expectKernelError(() {
+          switch (operation) {
+            case 'complete':
+              kernel.completeRun('old', '');
+            case 'preempt':
+              kernel.acquireLease('old', 'owner', 1);
+              clock.setMs(20);
+              kernel.preemptStaleRun('old', 20);
+            default:
+              kernel.completeStep('old', 'next', '', '');
+          }
+        }, errPersistenceFaultInjected);
+        kernel.backend = backend;
+        final marker = backend.getRun('old')!;
+        final pending = marker.pendingCheckpointHash;
+        final node = backend.getTurnNode(pending)!;
+        if (operation == 'sibling') {
+          kernel.commitSiblingCheckpoint('main', base, node);
+        }
+        final published = operation != 'draft';
+        final position = published ? pending : base;
+        final lastStep = switch (operation) {
+          'complete' => 'last',
+          'step' || 'sibling' => 'next',
+          _ => 'step',
+        };
+        void checkProgress([List<StagedResult> uncommitted = const []]) {
+          final state = kernel.recoveryState('old');
+          expect(state.lastTurnNodeHash, position);
+          expect(state.lastCompletedStepId, lastStep);
+          expect(state.uncommittedStagedResults, uncommitted);
+          expect(state.consumedStagedResults, published ? [work] : []);
+        }
+
+        checkProgress(published ? [] : [work]);
+        clock.setMs(30);
+        kernel.setBranchHead('main', root);
+        checkProgress();
+        expect(backend.getBranch('main')!.headTurnNodeHash, root);
+        final archive = backend
+            .listBranchesByThread(thread)
+            .singleWhere((b) => b.archivedFromBranchId == 'main');
+        expect(archive.headTurnNodeHash, position);
+        expect(kernel.getTurn('first')!.headTurnNodeHash, position);
+        expect(kernel.getTurn('first')!.updatedAtMs, marker.updatedAtMs);
+        kernel.setBranchHead('main', base);
+        kernel.createRun('new', 'second', 'main', 'schema_main', base, steps);
+        kernel.stageResult('new', work);
+        final head = kernel.completeStep('new', 'step', node.eventHash, '');
+        expect(head, pending);
+        expect(kernel.recoveryState('new').uncommittedStagedResults, isEmpty);
+        kernel.stageResult('new', work);
+        for (var attempt = 0; attempt < 2; attempt++) {
+          kernel.reconcileRun('old');
+          kernel.reconcileRun('new');
+          final old = backend.getRun('old')!;
+          expect(old.status, RunStatus.failed);
+          expect(old.pendingCheckpointHash, isEmpty);
+          expect(old.pendingCheckpointKind, isNull);
+          expect(old.pendingTurnUpdatedAtMs, isNull);
+          checkProgress();
+          expect(old.createdTurnNodes, [base, if (published) pending]);
+          expect(old.hasLease, isFalse);
+          if (operation == 'preempt') {
+            expect(old.preemptionReason, 'stale_running_recovery');
+          }
+          expect(backend.getBranch('main')!.headTurnNodeHash, head);
+          final state = kernel.recoveryState('new');
+          expect(state.lastTurnNodeHash, head);
+          expect(state.consumedStagedResults, [work]);
+          expect(state.uncommittedStagedResults, [work]);
+        }
+      },
     );
-    kernel.stageResult('old', work);
-    kernel.backend = FaultInjectingBackend(
-      backend,
-      const FaultPlan(point: FaultPoint.midCommit, policy: FaultPolicy.once),
-    );
-    expectKernelError(
-      () => kernel.completeStep('old', 'last', '', ''),
-      errPersistenceFaultInjected,
-    );
-    kernel.backend = backend;
-    final pending = backend.getRun('old')!.pendingCheckpointHash;
-    kernel.setBranchHead('main', root);
-    kernel.setBranchHead('main', base);
-    kernel.createRun('new', 'second', 'main', 'schema_main', base, steps);
-    kernel.stageResult('new', work);
-    final head = kernel.completeStep('new', 'step', '', '');
-    expect(head, pending);
-    expect(kernel.recoveryState('new').uncommittedStagedResults, isEmpty);
-    kernel.stageResult('new', work);
-    for (var attempt = 0; attempt < 2; attempt++) {
-      kernel.reconcileRun('old');
-      kernel.reconcileRun('new');
-      final old = backend.getRun('old')!;
-      expect(old.status, RunStatus.failed);
-      expect(old.pendingCheckpointHash, isEmpty);
-      expect(old.pendingCheckpointKind, isNull);
-      expect(old.pendingTurnUpdatedAtMs, isNull);
-      expect(old.createdTurnNodes, [base]);
-      expect(backend.getBranch('main')!.headTurnNodeHash, head);
-      final state = kernel.recoveryState('new');
-      expect(state.lastTurnNodeHash, head);
-      expect(state.consumedStagedResults, [work]);
-      expect(state.uncommittedStagedResults, [work]);
-    }
-  });
+  }
 
   for (final scenario in [
+    'same hash before reservation',
+    'interrupted before swap',
     'staging visibility',
     'first write failure',
     'shared node failure',
@@ -573,6 +638,57 @@ void main() {
         status: StagedResultStatus.completed,
       );
       kernel.stageResult('run', second);
+      if (scenario == 'same hash before reservation' ||
+          scenario == 'interrupted before swap') {
+        final sibling = Kernel('scope', clock, backend);
+        final tree = backend.getTurnNode(root)!.turnTreeHash;
+        final before = backend.getRun('run')!;
+        late String winner;
+        backend.onSnapshot = () {
+          expect(backend.getRun('run')!.pendingCheckpointHash, isEmpty);
+          winner = sibling.commitSiblingCheckpoint(
+            'main',
+            root,
+            TurnNode(
+              hash: '',
+              schemaId: 'schema_main',
+              turnTreeHash: tree,
+              consumedStagedResults: [staged, second],
+            ),
+          );
+        };
+        var expected = errCheckpointLateralConflict;
+        if (scenario == 'interrupted before swap') {
+          clock.setMs(before.updatedAtMs);
+          kernel.backend = FaultInjectingBackend(
+            backend,
+            const FaultPlan(
+              point: FaultPoint.midCommit,
+              policy: FaultPolicy.once,
+            ),
+          );
+          expected = errPersistenceFaultInjected;
+        }
+        expectKernelError(
+          () => kernel.completeStep('run', 'step', '', tree),
+          expected,
+        );
+        kernel.backend = backend;
+        kernel.reconcileRun('run');
+        kernel.reconcileRun('run');
+        expect(backend.getBranch('main')!.headTurnNodeHash, winner);
+        expect(kernel.getTurn('turn')!.headTurnNodeHash, root);
+        final run = backend.getRun('run')!;
+        expect(run.pendingCheckpointHash, isEmpty);
+        expect(run.updatedAtMs, before.updatedAtMs);
+        expect(run.createdTurnNodes, isEmpty);
+        final state = kernel.recoveryState('run');
+        expect(state.lastTurnNodeHash, root);
+        expect(state.lastCompletedStepId, isNull);
+        expect(state.consumedStagedResults, isEmpty);
+        expect(state.uncommittedStagedResults, [staged, second]);
+        return;
+      }
       if (scenario == 'reserved draft') {
         backend.publish = (_, _) {
           expectKernelError(

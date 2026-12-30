@@ -616,6 +616,19 @@ class Kernel {
     );
 
     final now = clock.nowMs();
+    final publishTurns = <void Function()>[];
+    for (final run in affected) {
+      if (journalFor(backend)?.published(run.runId) ?? false) {
+        final publish = _prepareCheckpointTurn(
+          run,
+          _activeTurnNodeHash(run),
+          run.pendingCheckpointHash,
+          run.pendingTurnUpdatedAtMs,
+        );
+        if (publish != null) publishTurns.add(publish);
+        _foldPublishedCheckpoint(run);
+      }
+    }
     if (!backend.putBranch(
       Branch(
         branchId: archiveBranchId,
@@ -632,6 +645,9 @@ class Kernel {
       );
     }
 
+    for (final publish in publishTurns) {
+      publish();
+    }
     for (final run in affected) {
       backend.drainStagedResults(run.runId);
       run.status = RunStatus.failed;
@@ -1123,15 +1139,10 @@ class Kernel {
           now,
         );
         if (!swapped && !(journalFor(backend)?.published(run.runId) ?? false)) {
-          // A sibling can publish this node and then advance again.
-          final winner = backend.getBranch(run.branchId)?.headTurnNodeHash;
-          if (winner == null ||
-              (winner != hash && !_isStrictAncestor(winner, hash))) {
-            throw KernelException(
-              errCheckpointLateralConflict,
-              'branch "${run.branchId}" moved before checkpoint publication',
-            );
-          }
+          throw KernelException(
+            errCheckpointLateralConflict,
+            'branch "${run.branchId}" moved before checkpoint publication',
+          );
         }
         publishTurn();
       }
@@ -1323,6 +1334,36 @@ class Kernel {
     backend.stageResult(runId, result);
   }
 
+  // Fold the marker into a private Run snapshot. Archival rollback keeps
+  // the progress while overriding the resulting status.
+  void _foldPublishedCheckpoint(Run run) {
+    run.createdTurnNodes = [...run.createdTurnNodes, run.pendingCheckpointHash];
+    switch (run.pendingCheckpointKind) {
+      case PendingCheckpointKind.complete:
+      case PendingCheckpointKind.preempt:
+        run.hasLease = false;
+        run.leaseOwnerId = '';
+        run.leaseToken = '';
+        run.leaseExpiresAtMs = 0;
+        if (run.pendingCheckpointKind == PendingCheckpointKind.complete) {
+          run.status = RunStatus.completed;
+          run.currentStepIndex = run.stepSequence.length;
+        } else {
+          run.status = RunStatus.failed;
+          run.preemptionReason = 'stale_running_recovery';
+        }
+      case PendingCheckpointKind.step:
+      case null:
+        run.currentStepIndex++;
+        if (run.currentStepIndex > run.stepSequence.length) {
+          run.currentStepIndex = run.stepSequence.length;
+        }
+    }
+    run.pendingCheckpointHash = '';
+    run.pendingCheckpointKind = null;
+    run.pendingTurnUpdatedAtMs = null;
+  }
+
   /// Reports [runId]'s recovery-state: the run's active turn node hash,
   /// the id of its last completed step (if any), its declared step
   /// sequence, the staged results consumed at its last checkpoint, and
@@ -1334,20 +1375,10 @@ class Kernel {
     }
 
     // Read the committed position even when Run finalization is deferred.
-    final published = journalFor(backend)?.published(runId) ?? false;
-    final activeHash =
-        published ? run.pendingCheckpointHash : _activeTurnNodeHash(run);
-    if (published) {
-      switch (run.pendingCheckpointKind) {
-        case PendingCheckpointKind.step:
-          run.currentStepIndex++;
-        case PendingCheckpointKind.complete:
-          run.currentStepIndex = run.stepSequence.length;
-        case PendingCheckpointKind.preempt:
-        case null:
-          break;
-      }
+    if (journalFor(backend)?.published(runId) ?? false) {
+      _foldPublishedCheckpoint(run);
     }
+    final activeHash = _activeTurnNodeHash(run);
     final activeNode = backend.getTurnNode(activeHash);
     if (activeNode == null) {
       throw KernelException(
@@ -1504,10 +1535,9 @@ class Kernel {
       // Prepare before moving the Branch and publish only for the winning hash.
       final previous = pendingNode.previousTurnNodeHash;
       bool published(String head) =>
-          (journalFor(backend)?.published(runId) ?? false) ||
-          head == pendingHash ||
-          (run.pendingTurnUpdatedAtMs != null &&
-              _isStrictAncestor(head, pendingHash));
+          run.pendingTurnUpdatedAtMs == null
+              ? head == pendingHash
+              : journalFor(backend)?.published(runId) ?? false;
       final publishTurn =
           branch.headTurnNodeHash == previous ||
                   published(branch.headTurnNodeHash)
@@ -1549,38 +1579,10 @@ class Kernel {
         }
       }
 
-      // A successor proves the pending node committed. Fold only that node
-      // into the Run and leave the successor on the Branch.
+      // Matching content may predate the reservation.
       if (published(branch.headTurnNodeHash)) {
         publishTurn?.call();
-        run.createdTurnNodes = [...run.createdTurnNodes, pendingHash];
-        switch (run.pendingCheckpointKind) {
-          case PendingCheckpointKind.complete:
-            run.status = RunStatus.completed;
-            run.currentStepIndex = run.stepSequence.length;
-            run.hasLease = false;
-            run.leaseOwnerId = '';
-            run.leaseToken = '';
-            run.leaseExpiresAtMs = 0;
-          case PendingCheckpointKind.preempt:
-            run.status = RunStatus.failed;
-            run.preemptionReason = 'stale_running_recovery';
-            run.hasLease = false;
-            run.leaseOwnerId = '';
-            run.leaseToken = '';
-            run.leaseExpiresAtMs = 0;
-          case PendingCheckpointKind.step:
-          case null:
-            // PendingCheckpointKind.step (or, defensively, an unset
-            // kind): today's ordinary step-advance behavior.
-            run.currentStepIndex++;
-            if (run.currentStepIndex > run.stepSequence.length) {
-              run.currentStepIndex = run.stepSequence.length;
-            }
-        }
-        run.pendingCheckpointHash = '';
-        run.pendingCheckpointKind = null;
-        run.pendingTurnUpdatedAtMs = null;
+        _foldPublishedCheckpoint(run);
         backend.updateRun(run);
         return;
       }

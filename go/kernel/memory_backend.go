@@ -577,21 +577,16 @@ func (st *scopeState) recoveryState(runID string) (RecoveryState, error) {
 		return RecoveryState{}, newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
 	}
 	pool := st.stagedByRun[runID]
-	hash := activeTurnNodeHash(run)
+	run = cloneRun(run)
 	if pool.pending != nil && pool.pending.published {
-		hash = run.PendingCheckpointHash
-		switch run.PendingCheckpointKind {
-		case PendingCheckpointKindStep:
-			run.CurrentStepIndex++
-		case PendingCheckpointKindComplete:
-			run.CurrentStepIndex = len(run.StepSequence)
-		}
+		foldPublishedCheckpoint(&run)
 	}
+	hash := activeTurnNodeHash(run)
 	node, ok := st.nodes[hash]
 	if !ok {
 		return RecoveryState{}, newKernelError("kernel_runtime_turn_node_not_found", "run %q's active turn node %q not found", runID, hash)
 	}
-	return recoverySnapshot(cloneRun(run), cloneTurnNode(node), slices.Clone(pool.results)), nil
+	return recoverySnapshot(run, cloneTurnNode(node), slices.Clone(pool.results)), nil
 }
 
 func (st *scopeState) peekStaged(runID string) []StagedResult {

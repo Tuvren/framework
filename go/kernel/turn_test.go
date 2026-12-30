@@ -681,8 +681,18 @@ func TestInterruptedTurnPublication(t *testing.T) {
 
 type observedPublisher struct {
 	*kernel.InMemoryBackend
-	before func(kernel.TurnNode, *kernel.TurnTree) error
-	after  func(string)
+	onSnapshot func()
+	before     func(kernel.TurnNode, *kernel.TurnTree) error
+	after      func(string)
+}
+
+func (b *observedPublisher) GetBranch(id string) (kernel.Branch, bool) {
+	branch, ok := b.InMemoryBackend.GetBranch(id)
+	if observe := b.onSnapshot; observe != nil {
+		b.onSnapshot = nil
+		observe()
+	}
+	return branch, ok
 }
 
 func (b *observedPublisher) PublishCheckpoint(branch string, node kernel.TurnNode, tree *kernel.TurnTree, now int64) (bool, error) {
@@ -697,7 +707,7 @@ func (b *observedPublisher) PublishCheckpoint(branch string, node kernel.TurnNod
 }
 
 func TestCheckpointStagingPublication(t *testing.T) {
-	for _, scenario := range []string{"retry", "shared node", "foreign winner"} {
+	for _, scenario := range []string{"retry", "shared node", "foreign winner", "same hash before reservation", "interrupted before swap"} {
 		t.Run(scenario, func(t *testing.T) { checkCheckpointStaging(t, scenario) })
 	}
 }
@@ -739,6 +749,41 @@ func checkCheckpointStaging(t *testing.T, scenario string) {
 	}
 	before, _ := backend.GetRun("run")
 	clock.SetMs(20)
+	if scenario == "same hash before reservation" || scenario == "interrupted before swap" {
+		backend.before = func(kernel.TurnNode, *kernel.TurnTree) error { return nil }
+		sibling := kernel.NewKernel("scope", clock, backend.InMemoryBackend)
+		base, _ := backend.GetTurnNode(root)
+		var winner string
+		backend.onSnapshot = func() {
+			current, _ := backend.GetRun("run")
+			if current.PendingCheckpointHash != "" {
+				t.Fatal("sibling must win before reservation")
+			}
+			winner, err = sibling.CommitSiblingCheckpoint("main", root, kernel.TurnNode{
+				SchemaID: "schema_main", TurnTreeHash: base.TurnTreeHash,
+				ConsumedStagedResults: []kernel.StagedResult{staged},
+			})
+			must(err)
+		}
+		want := kernel.ErrCheckpointLateralConflict
+		if scenario == "interrupted before swap" {
+			clock.SetMs(before.UpdatedAtMs)
+			k.Backend = kernel.NewFaultInjectingBackend(backend, kernel.FaultPlan{Point: kernel.FaultPointMidCommit, Policy: kernel.FaultPolicyOnce})
+			want = kernel.ErrPersistenceFaultInjected
+		}
+		_, err = k.CompleteStep("run", "step", "", base.TurnTreeHash)
+		requireErrCode(t, err, want)
+		k.Backend = backend
+		must(k.ReconcileRun("run"))
+		must(k.ReconcileRun("run"))
+		check(winner, root, staged)
+		run, _ := backend.GetRun("run")
+		turn, _ := k.GetTurn("turn")
+		if !reflect.DeepEqual(before, run) || turn.HeadTurnNodeHash != root {
+			t.Fatal("the Run adopted the earlier sibling")
+		}
+		return
+	}
 	backend.before = func(kernel.TurnNode, *kernel.TurnTree) error {
 		check(root, root, staged)
 		return os.ErrPermission
@@ -798,6 +843,12 @@ func checkCheckpointStaging(t *testing.T, scenario string) {
 }
 
 func TestRewindReleasesTrackedCheckpoint(t *testing.T) {
+	for _, operation := range []string{"draft", "step", "sibling", "complete", "preempt"} {
+		t.Run(operation, func(t *testing.T) { checkArchivedCheckpoint(t, operation) })
+	}
+}
+
+func checkArchivedCheckpoint(t *testing.T, operation string) {
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -812,27 +863,90 @@ func TestRewindReleasesTrackedCheckpoint(t *testing.T) {
 	must(err)
 	root := thread.RootTurnNodeHash
 	must(k.CreateTurn("first", "thread", "main", "", root))
-	steps := []kernel.StepDeclaration{{ID: "a"}, {ID: "b"}}
+	steps := []kernel.StepDeclaration{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 	must(k.CreateRun("old", "first", "main", "schema_main", root, steps))
 	base, err := k.CompleteStep("old", "a", "", "")
 	must(err)
 	must(k.CreateTurn("second", "thread", "main", "", root))
 	work := kernel.StagedResult{TaskID: "task", ObjectType: "message", ObjectHash: k.PutObject("text/plain", []byte{1}), Timestamp: 10, Status: kernel.StagedResultCompleted}
 	must(k.StageResult("old", work))
-	k.Backend = kernel.NewFaultInjectingBackend(backend, kernel.FaultPlan{Point: kernel.FaultPointMidCommit, Policy: kernel.FaultPolicyOnce})
-	_, err = k.CompleteStep("old", "b", "", "")
+	point := kernel.FaultPointAfterCommitBeforeAck
+	if operation == "draft" || operation == "sibling" {
+		point = kernel.FaultPointMidCommit
+	}
+	k.Backend = kernel.NewFaultInjectingBackend(backend, kernel.FaultPlan{Point: point, Policy: kernel.FaultPolicyOnce})
+	switch operation {
+	case "complete":
+		err = k.CompleteRun("old", "")
+	case "preempt":
+		_, _, leaseErr := k.AcquireLease("old", "owner", 1)
+		must(leaseErr)
+		clock.SetMs(20)
+		err = k.PreemptStaleRun("old", 20)
+	default:
+		_, err = k.CompleteStep("old", "b", "", "")
+	}
 	requireErrCode(t, err, kernel.ErrPersistenceFaultInjected)
 	k.Backend = backend
 	pending, _ := backend.GetRun("old")
+	node, _ := backend.GetTurnNode(pending.PendingCheckpointHash)
+	if operation == "sibling" {
+		_, err = k.CommitSiblingCheckpoint("main", base, node)
+		must(err)
+	}
+	nodes, last := []string{base}, "a"
+	var consumed []kernel.StagedResult
+	if operation != "draft" {
+		nodes = append(nodes, pending.PendingCheckpointHash)
+		consumed = []kernel.StagedResult{work}
+		switch operation {
+		case "complete":
+			last = "c"
+		case "step", "sibling":
+			last = "b"
+		}
+	}
+	position := nodes[len(nodes)-1]
+	checkProgress := func(uncommitted ...kernel.StagedResult) {
+		t.Helper()
+		state, err := k.RecoveryState("old")
+		must(err)
+		if state.LastTurnNodeHash != position || state.LastCompletedStepID != last ||
+			!slices.Equal(state.ConsumedStagedResults, consumed) || !slices.Equal(state.UncommittedStagedResults, uncommitted) {
+			t.Fatalf("wrong checkpoint for old Run: %+v", state)
+		}
+	}
+	if operation == "draft" {
+		checkProgress(work)
+	} else {
+		checkProgress()
+	}
+	clock.SetMs(30)
 	must(k.SetBranchHead("main", root))
+	checkProgress()
+	branch, _ := backend.GetBranch("main")
+	branches := backend.ListBranchesByThread("thread")
+	if branch.HeadTurnNodeHash != root || !slices.ContainsFunc(branches, func(b kernel.Branch) bool {
+		return b.ArchivedFromBranchID == "main" && b.HeadTurnNodeHash == position
+	}) {
+		t.Fatal("incorrect archive or rewind target")
+	}
+	turn, _ := k.GetTurn("first")
+	if turn.HeadTurnNodeHash != position || turn.UpdatedAtMs != pending.UpdatedAtMs {
+		t.Fatalf("wrong archived Turn: %+v", turn)
+	}
 	must(k.SetBranchHead("main", base))
 	old, _ := backend.GetRun("old")
 	if old.Status != kernel.RunStatusFailed || old.PendingCheckpointHash != "" || old.PendingCheckpointKind != "" {
 		t.Errorf("archived reservation survived: %+v", old)
 	}
+	if !slices.Equal(old.CreatedTurnNodes, nodes) || old.HasLease ||
+		(operation == "preempt" && old.PreemptionReason != "stale_running_recovery") {
+		t.Fatalf("incorrect archived Run: %+v", old)
+	}
 	must(k.CreateRun("new", "second", "main", "schema_main", base, steps))
 	must(k.StageResult("new", work))
-	head, err := k.CompleteStep("new", "a", "", "")
+	head, err := k.CompleteStep("new", "a", node.EventHash, "")
 	must(err)
 	if head != pending.PendingCheckpointHash {
 		t.Fatal("replacement must reproduce the pending hash")
@@ -845,6 +959,7 @@ func TestRewindReleasesTrackedCheckpoint(t *testing.T) {
 	must(k.StageResult("new", work))
 	for range 2 {
 		must(k.ReconcileRun("old"))
+		checkProgress()
 		must(k.ReconcileRun("new"))
 		state, err := k.RecoveryState("new")
 		must(err)

@@ -18,6 +18,30 @@
 // use to detect a lateral conflict.
 package kernel
 
+// Fold the pending marker into a private Run snapshot. Archival rollback
+// keeps this progress even when it overrides the resulting status.
+func foldPublishedCheckpoint(run *Run) {
+	run.CreatedTurnNodes = append(run.CreatedTurnNodes, run.PendingCheckpointHash)
+	switch run.PendingCheckpointKind {
+	case PendingCheckpointKindComplete, PendingCheckpointKindPreempt:
+		run.HasLease = false
+		run.LeaseOwnerID = ""
+		run.LeaseToken = ""
+		run.LeaseExpiresAtMs = 0
+		if run.PendingCheckpointKind == PendingCheckpointKindComplete {
+			run.Status = RunStatusCompleted
+			run.CurrentStepIndex = len(run.StepSequence)
+		} else {
+			run.Status = RunStatusFailed
+			run.PreemptionReason = "stale_running_recovery"
+		}
+	default:
+		run.CurrentStepIndex = min(run.CurrentStepIndex+1, len(run.StepSequence))
+	}
+	run.PendingCheckpointHash = ""
+	run.PendingCheckpointKind = ""
+}
+
 // ReconcileRun repairs runID's in-memory run record forward when a
 // checkpoint's durable writes (PutTurnNode, UpdateBranchHead) already
 // succeeded but the caller that attempted the checkpoint never got to
@@ -90,10 +114,10 @@ func (k *Kernel) ReconcileRun(runID string) error {
 		// A sibling can publish this exact hash before or during the CAS.
 		// Prepare before moving the Branch and publish only for the winning hash.
 		published := func() bool {
-			// A later archival rewind can remove this Run's committed node
-			// from the live lineage without undoing its publication.
-			return branch.HeadTurnNodeHash == pendingHash ||
-				(tracked != nil && (journal.published(runID) || k.isStrictAncestor(branch.HeadTurnNodeHash, pendingHash)))
+			if tracked != nil {
+				return journal.published(runID)
+			}
+			return branch.HeadTurnNodeHash == pendingHash
 		}
 		var publishTurn func()
 		if tracked != nil && (branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash || published()) {
@@ -133,49 +157,13 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			}
 		}
 
-		// A successor proves the pending node committed. Fold only that node
-		// into the Run and leave the successor on the Branch.
+		// Only the reservation distinguishes a matching publication from
+		// identical content that already existed before admission.
 		if published() {
 			if publishTurn != nil {
 				publishTurn()
 			}
-			run.CreatedTurnNodes = append(run.CreatedTurnNodes, pendingHash)
-			switch run.PendingCheckpointKind {
-			case PendingCheckpointKindComplete:
-				// Mirrors CompleteRun's own non-torn success path: finish to
-				// "completed" with CurrentStepIndex set (not incremented) to
-				// len(StepSequence) and the lease cleared. No step-attribution
-				// bookkeeping — a reactive completion checkpoint is not a
-				// declared step.
-				run.Status = RunStatusCompleted
-				run.CurrentStepIndex = len(run.StepSequence)
-				run.HasLease = false
-				run.LeaseOwnerID = ""
-				run.LeaseToken = ""
-				run.LeaseExpiresAtMs = 0
-			case PendingCheckpointKindPreempt:
-				// Mirrors PreemptStaleRun's own non-torn success path:
-				// finish to "failed" with the stale-preemption reason and
-				// the lease cleared, WITHOUT bumping CurrentStepIndex — a
-				// preemption's reactive checkpoint is not a completed step
-				// either.
-				run.Status = RunStatusFailed
-				run.PreemptionReason = "stale_running_recovery"
-				run.HasLease = false
-				run.LeaseOwnerID = ""
-				run.LeaseToken = ""
-				run.LeaseExpiresAtMs = 0
-			default:
-				// PendingCheckpointKindStep (or, defensively, an unset/
-				// unrecognized kind): today's ordinary step-advance
-				// behavior.
-				run.CurrentStepIndex++
-				if run.CurrentStepIndex > len(run.StepSequence) {
-					run.CurrentStepIndex = len(run.StepSequence)
-				}
-			}
-			run.PendingCheckpointHash = ""
-			run.PendingCheckpointKind = ""
+			foldPublishedCheckpoint(&run)
 			if tracked != nil {
 				// Fold the marker into its Run without changing its activity time.
 				journal.updateRunAt(run, run.UpdatedAtMs, 0)

@@ -1229,11 +1229,7 @@ class RunOps:
 
         previous_head = pending["nodeIdentity"]["previousTurnNodeHash"]
         turn = self._kernel.backend.get_turn(run["turnId"])
-        if (
-            pending.get("published")
-            or branch["headTurnNodeHash"] == previous_head
-            or self._kernel.reaches(branch["headTurnNodeHash"], node_hash)
-        ) and (
+        if (pending.get("published") or branch["headTurnNodeHash"] == previous_head) and (
             turn is None
             or turn["headTurnNodeHash"] != node_hash
             or turn["updatedAtMs"] != pending["turnUpdatedAtMs"]
@@ -1256,9 +1252,7 @@ class RunOps:
             branch = self._kernel.require_branch(run["branchId"])
             pending = self._kernel.require_run(run_id)["pendingCheckpoint"]
         # An archival rewind can remove a committed checkpoint from the live lineage.
-        if not pending.get("published") and not self._kernel.reaches(
-            branch["headTurnNodeHash"], node_hash
-        ):
+        if not pending.get("published"):
             # A sibling won. Retire the marker without overwriting its head or consuming staging.
             run["pendingCheckpoint"] = None
             self._kernel.touch_run(run)
@@ -1992,7 +1986,7 @@ class RuntimeKernel:
 
         Tracked backends publish immutable drafts and the head in one
         conditional write. A competing sibling produces a typed lateral
-        conflict unless the pending checkpoint is already on its lineage.
+        conflict unless the swap consumed this Run's reservation.
         """
 
         with self.backend.turn_lock():
@@ -2034,12 +2028,9 @@ class RuntimeKernel:
                 branch["branchId"], node_identity["previousTurnNodeHash"], node_hash
             )
         if not published and pending is not None:
-            # As in recovery, another writer may have published this exact node.
-            winner = self.require_branch(branch["branchId"])
+            # A matching sibling may have committed before this Run reserved staging.
             marker = self.require_run(run["runId"])["pendingCheckpoint"]
-            published = marker.get("published", False) or self.reaches(
-                winner["headTurnNodeHash"], node_hash
-            )
+            published = marker.get("published", False)
         if not published:
             # A definite loss leaves staging intact. Interruptions keep the marker.
             if pending is not None:
