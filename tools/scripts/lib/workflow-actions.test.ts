@@ -194,7 +194,7 @@ test("the CI groups cover the full release plan and run each test file once", ()
   expect(
     partitionCommands.map((command) => command.join(" ")).toSorted()
   ).toEqual(
-    ["durable", "memory", "targets"].map((name) =>
+    ["durable", "durable-targets", "memory", "memory-targets"].map((name) =>
       [...conformance, "--ci-partition", name].join(" ")
     )
   );

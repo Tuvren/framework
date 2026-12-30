@@ -26,6 +26,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
+import { parseCertificationManifest } from "../conformance/certification/certification-manifest.js";
 import {
   controlReportCommand,
   controlReportEnvironment,
@@ -33,6 +34,7 @@ import {
 import { readClaimedProfiles } from "../conformance/certification/profile.js";
 import { readAdapterManifest } from "../conformance/harness/run-plans.js";
 import { controlPartition } from "../conformance/meta-conformance/negative-control-config.js";
+import type { ControlPartition } from "../conformance/meta-conformance/negative-control-config.js";
 
 const ROOT = process.cwd();
 
@@ -67,19 +69,24 @@ for (const project of projectsValue) {
   projects.push(project);
 }
 
-const ciPartition = (
-  args: readonly string[]
-): "targets" | "memory" | "durable" | undefined => {
+type Partition = ControlPartition | "memory-targets" | "durable-targets";
+
+const ciPartition = (args: readonly string[]): Partition | undefined => {
   if (args[0] !== "--ci-partition") {
     return;
   }
   const value = args[1];
   if (
     args.length !== 2 ||
-    !(value === "targets" || value === "memory" || value === "durable")
+    !(
+      value === "memory-targets" ||
+      value === "durable-targets" ||
+      value === "memory" ||
+      value === "durable"
+    )
   ) {
     throw new Error(
-      "Expected a targets, memory or durable conformance partition"
+      "Expected a memory or durable conformance partition for controls or targets"
     );
   }
   return value;
@@ -88,7 +95,33 @@ const ciPartition = (
 const args = process.argv.slice(2);
 const partition = ciPartition(args);
 let exitCode = 0;
-if (partition === undefined || partition === "targets") {
+if (
+  partition === undefined ||
+  partition === "memory-targets" ||
+  partition === "durable-targets"
+) {
+  let selected = projects;
+  if (partition) {
+    const { inventory } = parseCertificationManifest(parsedManifest);
+    const assignments = await Promise.all(
+      projects.map(async (name) => {
+        const entry = inventory.find(({ project }) => name === project);
+        if (!entry) {
+          throw new Error(`Missing conformance adapter for ${name}`);
+        }
+        const adapter = await readAdapterManifest(
+          path.resolve(ROOT, entry.adapter)
+        );
+        return `${controlPartition(adapter)}-targets` === partition
+          ? [name]
+          : [];
+      })
+    );
+    selected = assignments.flat();
+    if (selected.length === 0) {
+      throw new Error(`No conformance targets in ${partition}`);
+    }
+  }
   const run = spawnSync(
     "bun",
     [
@@ -97,13 +130,13 @@ if (partition === undefined || partition === "targets") {
       "-t",
       "conformance",
       "-p",
-      projects.join(","),
+      selected.join(","),
       ...(partition === undefined ? args : []),
     ],
     { cwd: ROOT, stdio: "inherit" }
   );
   exitCode = run.status ?? 1;
-  if (partition === "targets") {
+  if (partition) {
     process.exit(exitCode);
   }
 }
