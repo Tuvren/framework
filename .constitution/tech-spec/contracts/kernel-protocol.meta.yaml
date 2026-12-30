@@ -8,5 +8,5 @@ boundaries:
   - BND-17
 companion: "README.md"
 certainty: "assumed"
-assumption: "The kernel authority packet selects the catalog and the record grammar. The failure operation, durable creation order and atomic outcomes in ADR-0085 still need boundary-owned authority and implementation evidence."
-settles_when: "Shared plans observe admission, recovery and maintenance using the same predecessor rule and both restored heads after confirmed failure or retry. Verify transport and native behavior separately."
+assumption: "The packet and record grammar define durable Turn order. EPIC-K still needs boundary authority and implementation evidence for ADR-0085 atomic Run failure and recovery."
+settles_when: "Define the operation in the packet, catalog and transport. Shared plans must observe failure and restoration of both stable heads in one commit, unchanged state on rejection, fencing against successors and durable reconciliation after a lost reply or retry. Verify ordered lineage across admission, recovery and maintenance. Exercise transport and native crash boundaries separately."
