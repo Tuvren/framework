@@ -414,6 +414,7 @@ export const CERTIFICATION_TOOLING_ACCEPTANCE_TESTS: readonly string[] = [
   "tools/conformance/harness/test/backend-spi-binding.test.ts",
   "tools/conformance/harness/test/cross-transport-kernel-memory.test.ts",
   "tools/conformance/harness/test/kernel-binding-frame-boundary.test.ts",
+  "tools/conformance/harness/test/kernel-turn-order.test.ts",
   "tools/conformance/harness/test/assertion-engine.test.ts",
   // EPIC-DK/M6 (KRT-DK003): precompiled-validator equality, deterministic
   // freshness, and the narrow Node no-codegen lane. Registered here because

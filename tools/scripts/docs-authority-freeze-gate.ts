@@ -1314,9 +1314,14 @@ const classifyKernelTurnOrder = (
     (section === "turn-lifecycle" && text.includes("ordered predecessor"))
   ) {
     return {
-      ...authorityDecision("kernel Turn creation order", EVIDENCE.turnOrder),
+      ...missingConformanceDecision(
+        "kernel Turn creation order",
+        EVIDENCE.turnOrder,
+        "KRT-J001",
+        "Implementation and conformance evidence are pending. The linked compatibility reports predate these checks. Shared certification will observe representative syscall admission, rejection and Turn readback, plus ordered lists where the backend SPI is supported."
+      ),
       implementationEvidence:
-        "Shared checks observe syscall admission, parent and head readback, and ordered SPI lists where supported. Native backend checks separately cover durable storage format refusal, rollback, reopen, integrity and reclamation.",
+        "KRT-J002 and KRT-J003 must verify all 25 native histories at every prefix and in final creation order. Backend tests must also verify incompatible storage refusal, rollback, reopen, integrity and reclamation where applicable.",
     };
   }
   return null;

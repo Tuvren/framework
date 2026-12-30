@@ -883,6 +883,12 @@ test("the Turn histories preserve the complete clock and identifier matrix", () 
   expect(variants.increasing.ids).toEqual(variants.ascending.ids);
   expect(turnOrder.tieMs).toBe(1000);
 
+  expect(turnOrder.histories.archived.at(-1)?.parent).toBe(1);
+  expect(turnOrder.histories.olderMain.at(-1)?.parent).toBe(0);
+  expect(turnOrder.histories.olderMain.at(-1)?.error).toBe(
+    "kernel_runtime_turn_parent_not_immediate_predecessor"
+  );
+
   for (const [name, history] of Object.entries(histories)) {
     const committed: number[] = [];
     let previousTime = 0;
@@ -907,7 +913,7 @@ test("the Turn histories preserve the complete clock and identifier matrix", () 
   }
 });
 
-test("identifier ranking reverses the tied SPI history and selects the older main parent", async () => {
+test("identifier ranking reverses the tied SPI Turn list", async () => {
   const tx = transactionWithRuns({
     get: unreachable,
     listByBranch: unreachable,
@@ -939,19 +945,6 @@ test("identifier ranking reverses the tied SPI history and selects the older mai
   expect(mutant.readActivation().activated).toBe(true);
   expect(ranked).toEqual(spiRecords.turns.toReversed());
   expect(ranked).not.toEqual(spiRecords.turns);
-  const newest = ranked.at(-1);
-  expect(newest?.parentTurnId).toBeNull();
-  expect(spiRecords.turns.at(-1)?.parentTurnId).toBe(newest?.turnId);
-  const chosenSlot = records.findIndex(
-    (record) => record.turnId === newest?.turnId
-  );
-  expect(chosenSlot).not.toBe(turnOrder.histories.archived.at(-1)?.parent);
-  expect(turnOrder.histories.olderMain.at(-1)?.parent).toBe(chosenSlot);
-  expect(turnOrder.histories.archived.at(-1)?.parent).toBe(1);
-  expect(turnOrder.histories.olderMain.at(-1)?.parent).toBe(0);
-  expect(turnOrder.histories.olderMain.at(-1)?.error).toBe(
-    "kernel_runtime_turn_parent_not_immediate_predecessor"
-  );
 });
 
 test.each([
