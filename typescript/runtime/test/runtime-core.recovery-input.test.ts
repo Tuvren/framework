@@ -15,6 +15,7 @@
  */
 
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { assertKernelRecord } from "@tuvren/core";
@@ -105,7 +106,12 @@ const runInput = async (
 ) => {
   let time = 1;
   const now = () => time;
-  const kernel = createRuntimeKernel({ backend: createMemoryBackend({ now }) });
+  const kernel = createRuntimeKernel({
+    backend: createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+      now,
+    }),
+  });
   const trace: {
     phase: string;
     manifest: ContextManifest;

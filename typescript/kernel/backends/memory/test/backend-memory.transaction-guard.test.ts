@@ -44,27 +44,114 @@ const expectSynchronousNestedTransactRejected = async (
   expect(result).toBe("outer-committed");
 };
 
-test("default memory backend rejects nested transact in the synchronous prefix and the outer transaction can continue", async () => {
-  await expectSynchronousNestedTransactRejected(createMemoryBackend());
+test("memory construction requires a usable async context or explicit limited mode", () => {
+  // @ts-expect-error JavaScript callers can omit the options entirely.
+  expect(() => createMemoryBackend()).toThrow(/asyncContext/u);
+  // @ts-expect-error Providing a clock alone must not weaken transaction guards.
+  expect(() => createMemoryBackend({ now: Date.now })).toThrow(/asyncContext/u);
+  // @ts-expect-error Unrecognized modes must not fall back to limited protection.
+  expect(() => createMemoryBackend({ asyncContext: "auto" })).toThrow(
+    /asyncContext/u
+  );
+  expect(() =>
+    createMemoryBackend({
+      asyncContext: {
+        getStore: () => null,
+        run: (_store, work) => work(),
+      },
+    })
+  ).toThrow(/asyncContext/u);
 });
 
-test("default memory backend pins the post-await portable floor: nested work is accepted", async () => {
-  const backend = createMemoryBackend();
-  let nested: Promise<string> | undefined;
-  const outer = await backend.transact(async () => {
+test("default memory backend rejects nested transact in the synchronous prefix and the outer transaction can continue", async () => {
+  await expectSynchronousNestedTransactRejected(
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() })
+  );
+});
+
+test("limited mode rejects synchronous nesting but queues post-await work until settlement", async () => {
+  const backend = createMemoryBackend({ asyncContext: "limited" });
+  const { immediate, queued } = await backend.transact(async () => {
+    const nested = captureErrorCode(
+      async () =>
+        await backend.transact(async () => await Promise.resolve("unexpected"))
+    );
     await Promise.resolve();
-    nested = backend.transact(async () => await Promise.resolve("nested"));
-    return await Promise.resolve("outer");
+    // Observe both calls outside the lock, even if synchronous rejection regresses.
+    return {
+      immediate: nested,
+      queued: backend.transact(async () => await Promise.resolve("queued")),
+    };
   });
-  expect(outer).toBe("outer");
-  if (nested === undefined) {
-    throw new Error("expected post-await nested transaction promise");
+  expect(await immediate).toBe("memory_backend_nested_transaction");
+  expect(await queued).toBe("queued");
+});
+
+test.each(["limited", new AsyncLocalStorage()] as const)(
+  "memory enforces the selected live handle policy and expires settled handles (%s)",
+  async (asyncContext) => {
+    const backend = createMemoryBackend({ asyncContext });
+    const ready = Promise.withResolvers<RuntimeBackendTx>();
+    const release = Promise.withResolvers<null>();
+    const owner = backend.transact(async (tx) => {
+      await Promise.resolve();
+      ready.resolve(tx);
+      await release.promise;
+      await tx.threads.get("missing");
+    });
+    const handle = await ready.promise;
+    const read = async () => await handle.threads.get("missing");
+    const live = await captureErrorCode(read);
+    release.resolve(null);
+    await owner;
+    expect(live).toBe(
+      asyncContext === "limited"
+        ? null
+        : "memory_backend_inactive_transaction_handle"
+    );
+    expect(await captureErrorCode(read)).toBe(
+      "memory_backend_inactive_transaction_handle"
+    );
   }
-  expect(await nested).toBe("nested");
+);
+
+test("a detached descendant cannot use a later transaction's handle but can queue new work", async () => {
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
+  const ready = Promise.withResolvers<RuntimeBackendTx>();
+  const release = Promise.withResolvers<null>();
+  const order: string[] = [];
+  const descendant = async () => {
+    const handle = await ready.promise;
+    const code = await captureErrorCode(
+      async () => await handle.threads.get("missing")
+    );
+    const queued = backend.transact(async () => {
+      await Promise.resolve();
+      order.push("queued");
+    });
+    release.resolve(null);
+    await queued;
+    return code;
+  };
+  const { pending } = await backend.transact(async () => {
+    await Promise.resolve();
+    return { pending: descendant() };
+  });
+  await backend.transact(async (tx) => {
+    ready.resolve(tx);
+    await release.promise;
+    order.push("owner");
+  });
+  expect(await pending).toBe("memory_backend_inactive_transaction_handle");
+  expect(order).toEqual(["owner", "queued"]);
 });
 
 test("memory backend rejects nested maintenance in the synchronous prefix", async () => {
-  const backend = createMemoryBackend();
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
   const codes = await backend.transact(async () => {
     const reclaim = captureErrorCode(async () => await backend.reclaim?.());
     const purge = captureErrorCode(async () => await backend.purgeScope?.());
@@ -76,53 +163,59 @@ test("memory backend rejects nested maintenance in the synchronous prefix", asyn
   ]);
 });
 
-test("injected async context rejects post-await nesting and unrelated active-handle use", async () => {
+test("full tracking rejects post-await entry and expires the handle on rollback", async () => {
   const backend = createMemoryBackend({
     asyncContext: new AsyncLocalStorage(),
   });
-  const nestedCode = await backend.transact(async () => {
+  const ready = Promise.withResolvers<RuntimeBackendTx>();
+  const aborted = backend.transact(async (tx) => {
     await Promise.resolve();
-    return await captureErrorCode(async () => {
-      await backend.transact(async () => {
-        await Promise.resolve();
-      });
-    });
+    ready.resolve(tx);
+    throw new Error("rollback");
   });
-  expect(nestedCode).toBe("memory_backend_nested_transaction");
-
-  const gate = Promise.withResolvers<null>();
-  const started = Promise.withResolvers<null>();
-  let captured: RuntimeBackendTx | undefined;
-  const outer = backend.transact(async (tx) => {
-    captured = tx;
-    started.resolve(null);
-    await gate.promise;
-    return "outer";
+  const handle = await ready.promise;
+  await expect(aborted).rejects.toThrow("rollback");
+  expect(
+    await captureErrorCode(async () => await handle.threads.get("missing"))
+  ).toBe("memory_backend_inactive_transaction_handle");
+  const { operations } = await backend.transact(async () => {
+    await Promise.resolve();
+    return {
+      operations: Promise.all([
+        captureErrorCode(
+          async () =>
+            await backend.transact(
+              async () => await Promise.resolve("unexpected")
+            )
+        ),
+        captureErrorCode(async () => await backend.reclaim?.()),
+        captureErrorCode(async () => await backend.purgeScope?.()),
+      ]),
+    };
   });
-  await started.promise;
-  if (captured === undefined) {
-    throw new Error("expected an active transaction handle");
-  }
-  const activeTransaction = captured;
-  const handleCode = await captureErrorCode(
-    async () => await activeTransaction.threads.get("missing")
-  );
-  expect(handleCode).toBe("memory_backend_inactive_transaction_handle");
-  gate.resolve(null);
-  expect(await outer).toBe("outer");
+  expect(await operations).toEqual([
+    "memory_backend_nested_transaction",
+    "memory_backend_nested_transaction",
+    "memory_backend_nested_transaction",
+  ]);
 });
 
 test("synchronous-prefix nested rejection surfaces through the fault-injecting backend", async () => {
-  const backend = createFaultInjectingBackend(createMemoryBackend(), {
-    match: { branchId: "branch-never-touched" },
-    point: "before-commit",
-    policy: "always",
-  });
+  const backend = createFaultInjectingBackend(
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    {
+      match: { branchId: "branch-never-touched" },
+      point: "before-commit",
+      policy: "always",
+    }
+  );
   await expectSynchronousNestedTransactRejected(backend);
 });
 
 test("synchronous-prefix nested rejection surfaces through a barrier operation view", async () => {
-  const control = createKernelBarrierControl(createMemoryBackend());
+  const control = createKernelBarrierControl(
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() })
+  );
   control.arm("barrier", "kernel.persistence.before-transact", ["operation"]);
   const view = control.backendForOperation("operation", undefined);
   let nestedCode: unknown;
@@ -143,15 +236,20 @@ test("synchronous-prefix nested rejection surfaces through a barrier operation v
 
 test("synchronous-prefix nested rejection surfaces through a mutant operation view", async () => {
   const mutant = selectKernelMutant("kernel.worker-clock-expiry");
-  const backend = mutant.wrapOperationBackend(createMemoryBackend(), {
-    input: { nowMs: 1 },
-    operation: "kernel.runLiveness.preemptExpired",
-  });
+  const backend = mutant.wrapOperationBackend(
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+    {
+      input: { nowMs: 1 },
+      operation: "kernel.runLiveness.preemptExpired",
+    }
+  );
   await expectSynchronousNestedTransactRejected(backend);
 });
 
 test("a released barrier participant still rejects synchronous-prefix nesting while another participant is gated, and the outer transaction commits", async () => {
-  const backend = createMemoryBackend();
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
   const control = createKernelBarrierControl(backend);
   control.arm("barrier", "kernel.persistence.before-transact", ["a", "b"]);
   const view = control.backendForOperation("a", undefined);
@@ -256,7 +354,7 @@ class PrototypeThreads {
 }
 
 test("mutant wrappers keep prototype-defined repository members usable", async () => {
-  const base = createMemoryBackend();
+  const base = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   const classBased: RuntimeBackend = {
     capabilities: () => base.capabilities(),
     health: async () => await base.health(),

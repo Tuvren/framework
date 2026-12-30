@@ -1,3 +1,4 @@
+import type { MemoryBackendOptions } from "@tuvren/backend-memory";
 import {
   createMemoryBackend,
   createMemoryScopeStore,
@@ -10,7 +11,8 @@ import type {
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
 export const memoryCertificationConfig = (
-  runtime: string
+  runtime: string,
+  asyncContext: MemoryBackendOptions["asyncContext"]
 ): BackendCertificationConfig => {
   const stores = new WeakMap<
     KernelSubstrateStorage,
@@ -53,7 +55,9 @@ export const memoryCertificationConfig = (
           throw new Error("memory storage was not provisioned");
         }
         return await Promise.resolve({
-          backend: Object.freeze(createMemoryBackend({ ...options, store })),
+          backend: Object.freeze(
+            createMemoryBackend({ ...options, store, asyncContext })
+          ),
         });
       },
       provision: async () => {
@@ -71,5 +75,7 @@ export const memoryCertificationConfig = (
 
 export const certifyMemory = async (
   runtime: string,
+  asyncContext: MemoryBackendOptions["asyncContext"],
   profile = "kernel.memory"
-) => await certify(memoryCertificationConfig(runtime), { profile });
+) =>
+  await certify(memoryCertificationConfig(runtime, asyncContext), { profile });

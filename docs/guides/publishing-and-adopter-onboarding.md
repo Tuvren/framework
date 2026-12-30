@@ -37,6 +37,7 @@ bun add @tuvren/core @tuvren/sdk @tuvren/backend-memory @tuvren/runner-react
 Then run this program. It builds a stub provider (swap in `@tuvren/provider-bridge-ai-sdk` for a real model), composes an instance with `createTuvren`, executes one Turn, and reads the durable result back:
 
 ```ts
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { TuvrenModelResponse, TuvrenProvider } from "@tuvren/core/provider";
 import { createReActRunner } from "@tuvren/runner-react";
@@ -58,7 +59,7 @@ const provider: TuvrenProvider = {
 };
 
 await using instance = await createTuvren({
-  backend: createMemoryBackend(),
+  backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
   provider,
   runner: createReActRunner({ providerCallMode: "generate" }),
 });

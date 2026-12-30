@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
@@ -37,7 +38,10 @@ const createReclamationFixture = async (
 ): Promise<ReclamationFixture> => {
   let clock = initialClock;
   const now = () => clock;
-  const backend = createMemoryBackend({ now });
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    now,
+  });
   const kernel = createRuntimeKernel({ backend, now });
   const schemaId = await kernel.schema.register(TEST_SCHEMA);
   const threadId = "thread_reclamation";

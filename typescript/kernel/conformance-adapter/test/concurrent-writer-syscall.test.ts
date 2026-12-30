@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -159,7 +160,9 @@ test("a process can arm and release its one local participant", async () => {
   const { createMemoryBackend } = await import("@tuvren/backend-memory");
   const { createKernelBarrierControl } =
     await import("../../testkit/src/lib/kernel-barrier-control.ts");
-  const barrier = createKernelBarrierControl(createMemoryBackend());
+  const barrier = createKernelBarrierControl(
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() })
+  );
   barrier.arm("writers", "kernel.persistence.before-transact", ["a"]);
   const writer = barrier.run(
     "handle-a",
@@ -184,7 +187,9 @@ test("barrier holds all started operations entering the seam and clears after re
   const { createMemoryBackend } = await import("@tuvren/backend-memory");
   const { createKernelBarrierControl } =
     await import("../../testkit/src/lib/kernel-barrier-control.ts");
-  const barrier = createKernelBarrierControl(createMemoryBackend());
+  const barrier = createKernelBarrierControl(
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() })
+  );
   barrier.arm("writers", "kernel.persistence.before-transact", ["a", "b"]);
   const a = barrier.run(
     "handle-a",
@@ -223,7 +228,9 @@ test("closing a barrier rejects held writers before they enter storage", async (
   const { createMemoryBackend } = await import("@tuvren/backend-memory");
   const { createKernelBarrierControl } =
     await import("../../testkit/src/lib/kernel-barrier-control.ts");
-  const barrier = createKernelBarrierControl(createMemoryBackend());
+  const barrier = createKernelBarrierControl(
+    createMemoryBackend({ asyncContext: new AsyncLocalStorage() })
+  );
   barrier.arm("writers", "kernel.persistence.before-transact", ["a", "b"]);
   let entered = false;
   const writer = barrier.run("a", undefined, async (backend) => {
@@ -346,7 +353,7 @@ test("stale-read setHead splits transactions without harness barriers", async ()
     await import("../src/host-support.ts");
   const mutant = selectKernelMutant("kernel.accept-stale-head-update");
   let transactions = 0;
-  const inner = createMemoryBackend();
+  const inner = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   const backend = mutant.wrapBackend(
     decorateBackend(inner, {
       transact: async (work) => {

@@ -133,11 +133,13 @@ interface MutableRepositories extends KrakenBackendTx {
 /** Construction options for {@link createMemoryBackend}. */
 export interface MemoryBackendOptions {
   /**
-   * Optional host-supplied causal async context used to preserve nested-transaction
-   * and transaction-handle rejection across asynchronous continuations. Without it,
-   * the portable guard rejects reentrant entry during the synchronous prefix only.
+   * Supply a causal context such as a fresh AsyncLocalStorage. Its run method
+   * must preserve the store across suspension and isolate unrelated callers.
+   * A portable host without this facility must explicitly select "limited".
+   * That mode rejects only synchronous nesting and expires settled handles.
+   * Never await nested work or share live handles in limited mode.
    */
-  asyncContext?: BackendTransactionAsyncContext;
+  asyncContext: BackendTransactionAsyncContext | "limited";
   /**
    * Clock used to stamp backend-generated timestamps and evaluate lease
    * expiry.
@@ -994,18 +996,18 @@ class MemoryBackend implements KrakenBackend {
   private readonly scope: Scope;
   private readonly now: () => number;
 
-  constructor(options?: MemoryBackendOptions) {
+  constructor(options: MemoryBackendOptions) {
     this.transactionGuard = createBackendTransactionGuard(
       options?.asyncContext
     );
-    this.now = options?.now ?? Date.now;
+    this.now = options.now ?? Date.now;
 
-    if (options?.scope !== undefined) {
+    if (options.scope !== undefined) {
       assertScope(options.scope, "options.scope");
     }
 
-    this.scope = options?.scope ?? DEFAULT_SCOPE;
-    this.store = options?.store ?? createMemoryScopeStore();
+    this.scope = options.scope ?? DEFAULT_SCOPE;
+    this.store = options.store ?? createMemoryScopeStore();
   }
 
   /** Reports the memory backend's static capability set. */
@@ -1090,7 +1092,7 @@ class MemoryBackend implements KrakenBackend {
    *
    * @throws {TuvrenPersistenceError} with code
    *   `memory_backend_nested_transaction` when called from inside another
-   *   transaction on this backend.
+   *   transaction on this backend. Limited mode detects only synchronous entry.
    */
   async transact<T>(work: (tx: KrakenBackendTx) => Promise<T>): Promise<T> {
     if (this.transactionGuard.isReentrant()) {
@@ -1139,10 +1141,10 @@ class MemoryBackend implements KrakenBackend {
  * {@link MemoryBackendOptions.scope | scope} to bind the backend to a
  * partition other than `DEFAULT_SCOPE`.
  *
- * @param options - Optional clock, Scope binding, and shared scope store.
+ * @param options - Required transaction context and optional clock, Scope and store.
  * @returns A `RuntimeBackend` bound to the resolved Scope.
- * @throws {TypeError} when `options.scope` is not a valid Scope.
+ * @throws {TypeError} for missing or invalid context or an invalid Scope.
  */
 export const createMemoryBackend = (
-  options?: MemoryBackendOptions
+  options: MemoryBackendOptions
 ): KrakenBackend => new MemoryBackend(options);

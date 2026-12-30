@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { RuntimeRunner } from "@tuvren/core/runner";
@@ -233,7 +234,9 @@ describe("framework-runtime-core awaitResult", () => {
   test.each(["iterate", "finalize_turn_status"])(
     "does not close a committed %s run again after losing its reply",
     async (step) => {
-      const kernel = createRuntimeKernel({ backend: createMemoryBackend() });
+      const kernel = createRuntimeKernel({
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+      });
       const { handle, runtime, branchId } = await startPausedTurn(kernel);
       const { complete } = kernel.run;
       let committed: string | undefined;

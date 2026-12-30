@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 
 import type {
@@ -224,6 +225,7 @@ export const createConfiguredBackend = async (
     backend: conformanceBackend(
       config,
       createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
         ...clock,
         scope: config.scope,
         store: options?.store,

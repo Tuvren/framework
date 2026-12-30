@@ -174,7 +174,8 @@ const INTERNAL_POSTURE_PATTERN = /[Ii]nternal/u;
 // The consumer program exercises only the published host import contract
 // (ADR-0057 item 3): @tuvren/sdk root, @tuvren/core types, and the two chosen
 // leaf packages. It never imports @tuvren/runtime or a kernel package.
-const FIRST_TURN_SOURCE = `import { createMemoryBackend } from "@tuvren/backend-memory";
+const FIRST_TURN_SOURCE = `import { AsyncLocalStorage } from "node:async_hooks";
+import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { TuvrenModelResponse, TuvrenProvider } from "@tuvren/core/provider";
 import { createReActRunner } from "@tuvren/runner-react";
 import { createTuvren } from "@tuvren/sdk";
@@ -195,7 +196,7 @@ const provider: TuvrenProvider = {
 };
 
 await using instance = await createTuvren({
-  backend: createMemoryBackend(),
+  backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
   provider,
   runner: createReActRunner({ providerCallMode: "generate" }),
 });

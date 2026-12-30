@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
@@ -7,7 +8,7 @@ import { TEST_SCHEMA } from "./runtime-kernel-test-helpers.ts";
 
 test("thread.list emits the byte-identical base64url cursor shape", async () => {
   const kernel = createRuntimeKernel({
-    backend: createMemoryBackend(),
+    backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
     now: () => 1,
   });
   const schemaId = await kernel.schema.register(TEST_SCHEMA);

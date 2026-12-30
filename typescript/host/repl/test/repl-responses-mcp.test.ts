@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModelV3CallOptions } from "@ai-sdk/provider";
@@ -259,7 +260,7 @@ for (const mode of ["generate", "stream"] as const) {
       },
     };
     await using instance = await createTuvren({
-      backend: createMemoryBackend(),
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
       runner: createReActRunner({ providerCallMode: mode }),
     });
     const { runtime } = instance;
@@ -373,7 +374,7 @@ for (const mode of ["generate", "stream"] as const) {
         [answer]
       );
       await using instance = await createTuvren({
-        backend: createMemoryBackend(),
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
         runner: createReActRunner({ providerCallMode: mode }),
       });
       const { runtime } = instance;
@@ -477,7 +478,7 @@ for (const mode of ["generate", "stream"] as const) {
       const bridge = createAiSdkProviderBridge({ model });
       const config = { settings: { toolChoice: choice } };
       await using instance = await createTuvren({
-        backend: createMemoryBackend(),
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
         runner: createReActRunner({ providerCallMode: mode }),
       });
       const { runtime } = instance;
@@ -555,7 +556,7 @@ for (const mode of ["generate", "stream"] as const) {
         config: { settings: { providerOptions } },
       };
       await using instance = await createTuvren({
-        backend: createMemoryBackend(),
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
         runner: createReActRunner({ providerCallMode: mode }),
       });
       const { runtime } = instance;
@@ -721,7 +722,7 @@ for (const mode of ["generate", "stream"] as const) {
     test(`Responses MCP ${mode} restricts ${endpoint} to the admitted tool despite overrides`, async () => {
       const { model, requests } = offlineResponses();
       await using instance = await createTuvren({
-        backend: createMemoryBackend(),
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
         runner: createReActRunner({ providerCallMode: mode }),
       });
       const { runtime } = instance;
@@ -786,7 +787,7 @@ for (const mode of ["generate", "stream"] as const) {
   test(`Responses MCP ${mode} reports a failed call in history and public events without failing the turn`, async () => {
     const { model } = offlineResponses([failed]);
     await using instance = await createTuvren({
-      backend: createMemoryBackend(),
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
       runner: createReActRunner({ providerCallMode: mode }),
     });
     const { runtime } = instance;
@@ -835,7 +836,7 @@ for (const mode of ["generate", "stream"] as const) {
   ] as const) {
     test(`Responses MCP ${mode} reconstructs the next request after ${scenario}`, async () => {
       await using instance = await createTuvren({
-        backend: createMemoryBackend(),
+        backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
         runner: createReActRunner({ providerCallMode: mode }),
       });
       const { runtime } = instance;

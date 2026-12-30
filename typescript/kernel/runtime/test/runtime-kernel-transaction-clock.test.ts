@@ -15,6 +15,7 @@
  */
 
 import { expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import type { RuntimeBackend } from "@tuvren/kernel-protocol";
@@ -27,7 +28,7 @@ import {
 } from "./runtime-kernel-test-helpers.ts";
 
 test("a shared clock stamps branch creation and the checkpoint in backend time", async () => {
-  const memory = createMemoryBackend();
+  const memory = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   let backendNow = 100;
   const backend: RuntimeBackend = {
     capabilities: () => ({
@@ -107,7 +108,7 @@ test("a shared clock stamps branch creation and the checkpoint in backend time",
 });
 
 test("a backend without a shared clock keeps the injected clock even if tx.now exists", async () => {
-  const memory = createMemoryBackend();
+  const memory = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   const backend: RuntimeBackend = {
     capabilities: () => memory.capabilities(),
     health: async () => await memory.health(),
@@ -125,7 +126,7 @@ test("a backend without a shared clock keeps the injected clock even if tx.now e
 });
 
 test("a backend advertising a shared clock must provide it", async () => {
-  const memory = createMemoryBackend();
+  const memory = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   const backend: RuntimeBackend = {
     capabilities: () => ({
       ...memory.capabilities(),
@@ -144,7 +145,7 @@ test("a backend advertising a shared clock must provide it", async () => {
 });
 
 test("reclamation requires the advertised transaction clock for its default horizon", async () => {
-  const memory = createMemoryBackend();
+  const memory = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
   const reclaim = memory.reclaim?.bind(memory);
   if (reclaim === undefined) {
     throw new Error("memory backend does not support reclamation");

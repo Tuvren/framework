@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
+import { describe, expect, test } from "bun:test";
 // Buffer ownership contract (ADR-0074): every byte field a caller hands to the
 // backend stays caller-owned, and every byte field the backend returns stays
 // backend-owned. The deterministic CBOR decoder (`cbor-x`) attaches a
 // `dataView` own property to the buffer it decodes, so a decoder or identity
 // validator that runs on a caller-owned or stored buffer would mutate memory
 // the caller still owns. These assertions use the public backend surface only.
-import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import {
@@ -281,7 +282,9 @@ const snapshotByteFields = (
 
 describe("@tuvren/backend-memory buffer ownership", () => {
   test("keeps caller byte fields untouched by writes and identity validation", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const records = await createCallerRecords();
     const probes = collectByteFieldProbes(records, "records");
     const originals = snapshotByteFields(probes);
@@ -314,7 +317,9 @@ describe("@tuvren/backend-memory buffer ownership", () => {
   });
 
   test("keeps stored bytes owned by the backend after a write", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const records = await createCallerRecords();
     const probes = collectByteFieldProbes(records, "records");
     const originals = snapshotByteFields(probes);
@@ -358,7 +363,9 @@ describe("@tuvren/backend-memory buffer ownership", () => {
   });
 
   test("keeps bytes returned by a read detached from stored state", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const records = await createCallerRecords();
     const probes = collectByteFieldProbes(records, "records");
     const originals = snapshotByteFields(probes);
@@ -393,7 +400,9 @@ describe("@tuvren/backend-memory buffer ownership", () => {
   });
 
   test("keeps caller byte fields untouched when a write is rejected", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const records = await createCallerRecords();
     const tamperedTurnTree: StoredTurnTree = {
       ...records.turnTree,
@@ -427,7 +436,9 @@ describe("@tuvren/backend-memory buffer ownership", () => {
   });
 
   test("keeps caller byte fields untouched and committed state intact on rollback", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const records = await createCallerRecords();
     const probes = collectByteFieldProbes(records, "records");
     const originals = snapshotByteFields(probes);

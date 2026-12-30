@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import {
   createMemoryBackend,
   createMemoryScopeStore,
@@ -26,7 +28,11 @@ export const memoryCertificationConfig = (): BackendCertificationConfig => {
         const store = stores.get(storage) ?? createMemoryScopeStore();
         stores.set(storage, store);
         return await Promise.resolve({
-          backend: createMemoryBackend({ ...options, store }),
+          backend: createMemoryBackend({
+            asyncContext: new AsyncLocalStorage(),
+            ...options,
+            store,
+          }),
         });
       },
     },

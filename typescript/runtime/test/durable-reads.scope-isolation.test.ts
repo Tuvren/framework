@@ -32,6 +32,7 @@
 // scope-isolation suite, and cross-backend conformance lands in KRT-BE007.
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import {
   createMemoryBackend,
@@ -273,8 +274,16 @@ interface ScopedPair {
 
 const createScopedMemoryPair = (): ScopedPair => {
   const store = createMemoryScopeStore();
-  const backendA = createMemoryBackend({ scope: SCOPE_A, store });
-  const backendB = createMemoryBackend({ scope: SCOPE_B, store });
+  const backendA = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    scope: SCOPE_A,
+    store,
+  });
+  const backendB = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+    scope: SCOPE_B,
+    store,
+  });
   return {
     backendA,
     backendB,

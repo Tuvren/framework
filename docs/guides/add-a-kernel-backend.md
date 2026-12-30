@@ -8,6 +8,23 @@ Implement `RuntimeBackend` from `@tuvren/kernel-protocol`. Return the backend's 
 
 Use the exact `invariantRejections` identifier for the rejecting operation as the error's machine-readable `code`. For example, report `branch_head_lateral_move` when the branch repository rejects a sideways move. A message can add context independently of the code. The testkit forwards the code so the published negative control can recognize the rejection and prove it intercepted the intended behavior. See the [kernel operation catalogue](../../spec/conformance/kernel/operations.json).
 
+## Protect transaction ownership
+
+Reject nested transactions and maintenance on the same backend, including after the callback resumes from an `await`. Independent callers must still queue and run in order. Reject access to live transaction repositories from unrelated tasks. Invalidate each handle on commit or rollback, including in tasks started inside the callback that outlive it.
+
+For Node.js and Bun, supply a dedicated causal context at the host boundary. Pass the constructed backend to `createTuvren`. The SQLite and PostgreSQL backends already install their own tracking.
+
+```ts
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createMemoryBackend } from "@tuvren/backend-memory";
+
+const backend = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
+```
+
+A custom context must implement `run(store, callback)` and `getStore()`. Construction checks that the callback sees the supplied store and the caller's previous store is restored. The host must ensure propagation across suspension and isolation of unrelated tasks. Test both with a suspended transaction and an independent caller in the target runtime.
+
+On a portable host without causal tracking, select `createMemoryBackend({ asyncContext: "limited" })` explicitly. Omitting the choice fails construction. Limited mode rejects synchronous nesting and expires handles at settlement. It permits unrelated access to live handles and cannot distinguish post-suspension nesting from independent work. Never share a live handle or await nested work. A queued call that needs the owner's lock will wait forever if the owner awaits it. Finish the outer transaction before awaiting queued work.
+
 ## Connect the test substrate
 
 Supply a `KernelBackendSubstrate` and a `createKernel` factory to `createBackendCertification(config)`. You can use `createRuntimeKernel` from `@tuvren/kernel-runtime` for the factory. Set `implementationId` to the identity you want recorded in evidence, and set `environment` with `toolchainVersion`, `backendVersion`, and a fingerprint of the configuration under test.

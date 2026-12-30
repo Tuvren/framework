@@ -26,6 +26,7 @@
 // (cross-scope isolation preserved from Epic BE).
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 
 import {
@@ -84,6 +85,7 @@ const buildTenant = (input: {
   store: MemoryScopeStore;
 }): Tenant => {
   const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
     scope: input.scope,
     store: input.store,
   });
@@ -242,7 +244,11 @@ describe("KRT-BF006 tenant offboarding flow", () => {
     // view of the store sees no threads.
     expect(await tenantA.kernel.thread.get(threadA.threadId)).toBeNull();
     const survivorViewA = createRuntimeKernel({
-      backend: createMemoryBackend({ scope: SCOPE_A, store }),
+      backend: createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
+        scope: SCOPE_A,
+        store,
+      }),
     });
     expect(await survivorViewA.thread.get(threadA.threadId)).toBeNull();
 
@@ -255,7 +261,10 @@ describe("KRT-BF006 tenant offboarding flow", () => {
 
   test("createTuvren wires the maintenance surface onto an owned backend", async () => {
     await using instance = await createTuvren({
-      backend: createMemoryBackend({ scope: SCOPE_A }),
+      backend: createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
+        scope: SCOPE_A,
+      }),
       runner: offboardingRunnerFactory(),
     });
 
@@ -269,13 +278,16 @@ describe("KRT-BF006 tenant offboarding flow", () => {
 
   test("an externally supplied kernel leaves purgeScope unavailable", async () => {
     const kernel = createRuntimeKernel({
-      backend: createMemoryBackend({ scope: SCOPE_B }),
+      backend: createMemoryBackend({
+        asyncContext: new AsyncLocalStorage(),
+        scope: SCOPE_B,
+      }),
     });
     // When a kernel is supplied it takes precedence and the (required) backend
     // spec is ignored — createTuvren never owns a substrate to drive a partition
     // drop against, so purgeScope stays unavailable.
     await using instance = await createTuvren({
-      backend: createMemoryBackend(),
+      backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
       kernel,
       runner: offboardingRunnerFactory(),
     });

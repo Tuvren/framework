@@ -15,6 +15,7 @@
  */
 
 import { beforeEach, describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import { DEFAULT_SCOPE, TuvrenLineageError } from "@tuvren/core";
@@ -44,7 +45,9 @@ const PLAINTEXT_BINDING: PayloadCodecBinding = {
 };
 
 const makeKernel = () =>
-  createRuntimeKernel({ backend: createMemoryBackend() });
+  createRuntimeKernel({
+    backend: createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+  });
 
 const makeCoreOptions = (
   kernel: ReturnType<typeof makeKernel>

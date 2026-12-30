@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import {
@@ -40,7 +41,9 @@ import {
 
 describe("@tuvren/backend-memory run status", () => {
   test("rejects halted run updates that change progress or created turn nodes", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -188,7 +191,9 @@ describe("@tuvren/backend-memory run status", () => {
   });
 
   test("rejects terminal or paused runs that still retain staged results", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -374,7 +379,9 @@ describe("@tuvren/backend-memory run status", () => {
       updatedAtMs: 10,
     };
 
-    const completedBackend = createMemoryBackend();
+    const completedBackend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     await completedBackend.transact(async (tx) => {
       await tx.schemas.put(schemaRecord);
       await tx.turnTrees.put(turnTree);
@@ -402,7 +409,9 @@ describe("@tuvren/backend-memory run status", () => {
       )
     ).toBeInstanceOf(TuvrenPersistenceError);
 
-    const pausedBackend = createMemoryBackend();
+    const pausedBackend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     await pausedBackend.transact(async (tx) => {
       await tx.schemas.put(schemaRecord);
       await tx.turnTrees.put(turnTree);
@@ -431,7 +440,9 @@ describe("@tuvren/backend-memory run status", () => {
   });
 
   test("rejects run updates that rewind step progress or rewrite created turn nodes", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -554,7 +565,9 @@ describe("@tuvren/backend-memory run status", () => {
   });
 
   test("rejects rewriting immutable turn creation fields", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(

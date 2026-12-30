@@ -108,9 +108,12 @@ tickets:
       evidence: "After suspension a nested transaction and unrelated use of a captured handle reject, while an independent transaction queues and succeeds. Test settled handles, both SQL backends, the reference host and the portable import floor. Without tracking, construction must reject unless limited mode was explicitly selected. Show the precise guarantees of that mode without leaving a pending call."
     flows: [flow-crash-mid-checkpoint-recovery, flow-preemption-idempotent-side-effect, flow-reference-host-proves-sdk]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-DK#follow-up:a331dfdae1df"
+    deviations:
+      - files: [docs/guides/publishing-and-adopter-onboarding.md]
+        justification: "Keep the first-turn example consistent with the memory constructor and the installed consumer check. Both examples supply a causal context on Node.js and Bun."
   - id: KRT-J005
     title: "Prove mutation isolation at both durable backend interfaces"
     type: Chore

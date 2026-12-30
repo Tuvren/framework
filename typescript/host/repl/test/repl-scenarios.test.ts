@@ -19,11 +19,29 @@ import { expect, test } from "bun:test";
 import { createReplHost, runReplScenarioMatrix } from "@tuvren/repl-host";
 import type { ProviderStreamChunk } from "@tuvren/sdk";
 
+import { createReplBackend } from "../src/lib/repl-host.js";
 import {
   readProjectionError,
   waitFor,
   withHead,
 } from "../src/lib/repl-scenarios-support.js";
+
+test("the REPL memory backend rejects post-await nesting", async () => {
+  const backend = createReplBackend({
+    backend: "memory",
+    providerMode: "fixture",
+    scenario: "metadata",
+  });
+  const { nested } = await backend.transact(async () => {
+    await Promise.resolve();
+    return {
+      nested: backend.transact(async () => await Promise.resolve("nested")),
+    };
+  });
+  await expect(nested).rejects.toMatchObject({
+    code: "memory_backend_nested_transaction",
+  });
+});
 
 test("fixture generation retains response and part metadata", async () => {
   const host = createReplHost({

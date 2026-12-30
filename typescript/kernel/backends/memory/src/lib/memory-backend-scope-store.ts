@@ -115,7 +115,7 @@ export class MemoryScopeStore {
 
 /**
  * Creates a shared scope-keyed memory substrate. Pass the returned store to
- * multiple `createMemoryBackend({ scope, store })` calls so each Scope is
+ * multiple `createMemoryBackend({ asyncContext, scope, store })` calls so each Scope is
  * isolated by construction while persisting across per-request backends.
  */
 export const createMemoryScopeStore = (): MemoryScopeStore =>

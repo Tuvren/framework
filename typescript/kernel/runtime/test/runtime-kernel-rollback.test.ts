@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 
@@ -220,7 +221,11 @@ describe("createRuntimeKernel rollback and branch movement", () => {
 
   for (const ownership of ["leased", "unleased"] as const) {
     test(`branch.setHead clears staging and fails only the abandoned ${ownership} run`, async () => {
-      await rewindActiveRun(createMemoryBackend(), TEST_SCHEMA, ownership);
+      await rewindActiveRun(
+        createMemoryBackend({ asyncContext: new AsyncLocalStorage() }),
+        TEST_SCHEMA,
+        ownership
+      );
     });
   }
 

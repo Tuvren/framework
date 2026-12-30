@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import process from "node:process";
 
 import { validateAdapterIdentity } from "./adapter-identity.ts";
@@ -7,7 +8,8 @@ import { runCertification } from "./runner.ts";
 const config = memoryCertificationConfig(
   process.versions.bun === undefined
     ? process.version
-    : `Bun ${process.versions.bun}`
+    : `Bun ${process.versions.bun}`,
+  new AsyncLocalStorage()
 );
 const { profiles, checkOnly } = await validateAdapterIdentity(
   config,

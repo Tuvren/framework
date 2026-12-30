@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import {
@@ -42,7 +43,9 @@ import {
 
 describe("@tuvren/backend-memory chunked paths", () => {
   test("rejects chunked ordered paths that have not crossed the promotion threshold", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const messageHash = createHashFromIndex(99);
@@ -84,7 +87,9 @@ describe("@tuvren/backend-memory chunked paths", () => {
   });
 
   test("rejects chunked ordered paths whose chunks do not use the fixed storage layout", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const messageHashes = createHashSequence(40, 8000);
@@ -126,7 +131,9 @@ describe("@tuvren/backend-memory chunked paths", () => {
   });
 
   test("rejects archive branches whose source branch was created in the same transaction", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -191,7 +198,9 @@ describe("@tuvren/backend-memory chunked paths", () => {
   });
 
   test("rejects backward rollback transactions that leave active runs on the archived segment via created turn nodes", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(

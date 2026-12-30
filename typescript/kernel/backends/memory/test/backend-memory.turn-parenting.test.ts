@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createMemoryBackend } from "@tuvren/backend-memory";
 import {
@@ -43,7 +44,9 @@ import {
 
 describe("@tuvren/backend-memory turn parenting", () => {
   test("rejects turns whose parent is not the immediate predecessor or contiguous start", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -169,7 +172,9 @@ describe("@tuvren/backend-memory turn parenting", () => {
   });
 
   test("rejects null parent turns when a branch-local predecessor exists", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -257,7 +262,9 @@ describe("@tuvren/backend-memory turn parenting", () => {
   });
 
   test("accepts fork parent links and rejects stale same-branch parent links", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const turnTree = await createStoredTurnTree(
@@ -410,7 +417,9 @@ describe("@tuvren/backend-memory turn parenting", () => {
   });
 
   test("rejects metadata drift on immutable hash-addressed records", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const objectRecord = await createStoredObject(new Uint8Array([1, 2, 3]), 2);
@@ -518,7 +527,9 @@ describe("@tuvren/backend-memory turn parenting", () => {
   });
 
   test("rejects metadata drift for staged results with the same run and task identity", async () => {
-    const backend = createMemoryBackend();
+    const backend = createMemoryBackend({
+      asyncContext: new AsyncLocalStorage(),
+    });
     const schema = createSchema();
     const schemaRecord = createStoredSchema(schema, 1);
     const objectRecord = await createStoredObject(new Uint8Array([1, 2, 3]), 2);

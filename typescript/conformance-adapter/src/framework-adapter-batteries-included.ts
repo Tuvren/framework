@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -124,7 +125,9 @@ const buildBackendSpec = (
   switch (kind) {
     case "memory": {
       return {
-        backendSpec: createMemoryBackend(),
+        backendSpec: createMemoryBackend({
+          asyncContext: new AsyncLocalStorage(),
+        }),
         cleanupBackend: undefined,
         cleanupPath: undefined,
       };
