@@ -15,6 +15,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { setImmediate } from "node:timers/promises";
 
 import { createStoredObjectRecord } from "@tuvren/backend-testkit";
 import type { TurnTreeSchema } from "@tuvren/kernel-protocol";
@@ -27,8 +28,13 @@ import {
 } from "../../shared/test/scope-lifecycle.js";
 import { createPostgresBackend } from "../src/index.js";
 import {
+  deriveAdvisoryLockKey,
+  qualifyIdentifier,
+} from "../src/lib/postgres-sql.js";
+import {
   assertDevenvPostgresReady,
   cleanupAllocatedSchemas,
+  createAdminClient,
   createPostgresTestBackendOptions,
 } from "./postgres-test-helpers.js";
 
@@ -106,7 +112,35 @@ test("Scope cutoff serializes competing attachments and survives interrupted mai
   const options = createPostgresTestBackendOptions();
   const open = (scope: string) =>
     createPostgresBackend({ ...options, scope, phaseObserver: fault });
-  await checkScopeRaces(open, "postgres");
+  const sql = createAdminClient(options);
+  const key = deriveAdvisoryLockKey(
+    "tuvren-postgres-scope",
+    String(options.schemaName),
+    "race"
+  );
+  try {
+    await checkScopeRaces(open, "postgres", async (count) => {
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline) {
+        // oxlint-disable-next-line no-await-in-loop -- Observe each queue depth before releasing the owner.
+        const rows = await sql.unsafe(
+          `SELECT pid FROM pg_locks
+            WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
+            AND ((classid::bigint << 32) | objid::bigint) = $1::bigint
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+          [key.toString()]
+        );
+        if (rows.length === count) {
+          return;
+        }
+        // oxlint-disable-next-line no-await-in-loop -- Yield between lock observations.
+        await setImmediate();
+      }
+      throw new Error(`Expected ${count} waiting Scope locks`);
+    });
+  } finally {
+    await sql.end();
+  }
   await checkScopeRecovery(open, fault);
 });
 
@@ -136,5 +170,51 @@ test("a pending native write drains and rolls back before the Scope lock is rele
     ).toBeNull();
   } finally {
     await Promise.all([writer.close(), closer.close()]);
+  }
+});
+
+test("matching advisory keys in distinct databases remain independent", async () => {
+  const options = createPostgresTestBackendOptions();
+  const first = createPostgresBackend(options);
+  const second = createPostgresBackend({ ...options, database: "postgres" });
+  try {
+    await first.transact(async () => {
+      await Promise.resolve();
+      expect(await second.beginScopeClosure?.()).toBe("closing");
+    });
+    expect(await first.getScopeState?.()).toBe("open");
+  } finally {
+    await Promise.all([first.close(), second.destroy({ dropSchema: true })]);
+  }
+});
+
+test("repeating setHead leaves the PostgreSQL tuple unchanged until cutoff", async () => {
+  const options = createPostgresTestBackendOptions();
+  const backend = createPostgresBackend(options);
+  const sql = createAdminClient(options);
+  try {
+    const kernel = createRuntimeKernel({ backend });
+    const schema = await kernel.schema.register(TEST_SCHEMA);
+    const thread = await kernel.thread.create("thread", schema, "branch");
+    const table = qualifyIdentifier(String(options.schemaName), "branches");
+    const version = async () => {
+      const [row] = await sql.unsafe<{ version: string }[]>(
+        `SELECT xmin::text AS version FROM ${table}`
+      );
+      return row?.version;
+    };
+    const before = await version();
+    expect(before).toBeDefined();
+    const repeat = async () =>
+      await kernel.branch.setHead("branch", thread.rootTurnNodeHash);
+    await repeat();
+    expect(await version()).toBe(before);
+    await backend.beginScopeClosure?.();
+    await expect(repeat()).rejects.toMatchObject({
+      code: "scope_write_closed",
+    });
+    expect(await version()).toBe(before);
+  } finally {
+    await Promise.all([backend.close(), sql.end()]);
   }
 });

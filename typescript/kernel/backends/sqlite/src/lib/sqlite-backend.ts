@@ -1065,7 +1065,7 @@ class SqliteBackend implements KrakenBackend {
    * instead of throwing, so hosts can poll it safely.
    */
   health(): Promise<{ ok: true } | { ok: false; reason: string }> {
-    if (this.transactionGuard.isReentrant()) {
+    if (fileQueues.get(this.scopedDatabasePath)?.guard.isReentrant() === true) {
       return Promise.resolve({
         ok: false,
         reason: "health cannot run inside a transaction on this backend",
@@ -1114,7 +1114,7 @@ class SqliteBackend implements KrakenBackend {
    * safely, the same as `health()`.
    */
   fsck(): Promise<{ ok: true } | { ok: false; reason: string }> {
-    if (this.transactionGuard.isReentrant()) {
+    if (fileQueues.get(this.scopedDatabasePath)?.guard.isReentrant() === true) {
       return Promise.resolve({
         ok: false,
         reason: "fsck cannot run inside a transaction on this backend",

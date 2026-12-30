@@ -168,7 +168,7 @@ tickets:
         - ".constitution/architecture/flows/flow-tenant-offboarding-erasure.md"
     flows: [flow-tenant-offboarding-erasure, flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: in_progress
+    status: done
     deviations:
       - files:
           - .constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json

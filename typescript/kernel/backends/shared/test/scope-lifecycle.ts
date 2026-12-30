@@ -115,7 +115,14 @@ const checkNested = async (backend: Backend, prefix: string): Promise<void> => {
   );
 };
 
-export const checkScopeRaces = async (open: Open, prefix: string) => {
+export const checkScopeRaces = async (
+  open: Open,
+  prefix: string,
+  waitForQueue: (count: number) => Promise<void> = async () => {
+    await setImmediate();
+  }
+) => {
+  const writer = open("race");
   const owner = open("race");
   const stale = open("race");
   const other = open("neighbor");
@@ -124,6 +131,7 @@ export const checkScopeRaces = async (open: Open, prefix: string) => {
   const release = Promise.withResolvers<null>();
   try {
     strictEqual(await stale.getScopeState?.(), "open");
+    strictEqual(await writer.getScopeState?.(), "open");
     await checkNested(owner, prefix);
     await rejects(async () => await owner.retireScope?.(), {
       code: "scope_not_closing",
@@ -135,18 +143,35 @@ export const checkScopeRaces = async (open: Open, prefix: string) => {
     const first = stale.transact(async (tx) => {
       entered.resolve(tx);
       await release.promise;
+      // The closer already has an independent caller queued. A descendant
+      // must fail before joining that queue, even through another context.
+      await other.transact(async () => {
+        await Promise.resolve();
+        const denied = { code: `${prefix}_backend_nested_transaction` };
+        await rejects(read(owner, early), denied);
+        await rejects(async () => await owner.reclaim?.(), denied);
+        await rejects(async () => await owner.getScopeState?.(), denied);
+        await rejects(async () => await owner.beginScopeClosure?.(), denied);
+        await rejects(async () => await owner.retireScope?.(), denied);
+        await rejects(async () => await owner.purgeScope?.(), denied);
+      });
       await tx.objects.put(early);
     });
     const escaped = await entered.promise;
     const close = owner.beginScopeClosure?.();
     ok(close);
-    // The next writer queues on the same attachment after closure, while
-    // another attachment still owns the transaction that precedes it.
+    await waitForQueue(1);
+    let admitted = false;
     const next = captureErrorCode(async () => {
-      await write(owner, late);
+      await writer.transact(async (tx) => {
+        admitted = true;
+        await tx.objects.put(late);
+      });
     });
     try {
+      await waitForQueue(2);
       await write(other, late);
+      strictEqual(admitted, false);
     } finally {
       release.resolve(null);
     }
@@ -155,6 +180,7 @@ export const checkScopeRaces = async (open: Open, prefix: string) => {
       "closing",
       "scope_write_closed",
     ]);
+    strictEqual(admitted, true);
     strictEqual(
       await captureErrorCode(async () => {
         await escaped.objects.put(late);
@@ -182,7 +208,12 @@ export const checkScopeRaces = async (open: Open, prefix: string) => {
     await write(other, await record(3));
   } finally {
     release.resolve(null);
-    await Promise.all([owner.close?.(), stale.close?.(), other.close?.()]);
+    await Promise.all([
+      owner.close?.(),
+      stale.close?.(),
+      other.close?.(),
+      writer.close?.(),
+    ]);
   }
 };
 

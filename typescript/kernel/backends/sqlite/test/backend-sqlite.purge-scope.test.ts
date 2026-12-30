@@ -20,6 +20,7 @@ import { after, describe, test } from "node:test";
 
 import type { TurnTreeSchema } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
+import Database from "better-sqlite3";
 
 import {
   checkScopeRaces,
@@ -113,9 +114,23 @@ test("a nested closure on another attachment cannot wait for its own SQLite file
   const databasePath = createTempDatabasePath();
   const first = createSqliteBackend({ databasePath });
   const second = createSqliteBackend({ databasePath });
+  const distinct = createSqliteBackend({
+    databasePath: createTempDatabasePath(),
+  });
   try {
     await first.transact(async () => {
       await Promise.resolve();
+      for (const result of await Promise.all([
+        second.health(),
+        second.fsck(),
+      ])) {
+        ok(!result.ok && result.reason.length > 0);
+      }
+      const health = await distinct.health();
+      const integrity = await distinct.fsck();
+      ok(health.ok);
+      ok(integrity.ok);
+      strictEqual(await distinct.beginScopeClosure?.(), "closing");
       await rejects(async () => await second.beginScopeClosure?.(), {
         code: "sqlite_backend_nested_transaction",
       });
@@ -127,6 +142,31 @@ test("a nested closure on another attachment cannot wait for its own SQLite file
       code: "scope_write_closed",
     });
   } finally {
-    await Promise.all([first.close(), second.close()]);
+    await Promise.all([first.close(), second.close(), distinct.close()]);
+  }
+});
+
+/* oxlint-disable-next-line typescript/no-floating-promises -- Node owns the test registration. */
+test("repeating setHead leaves SQLite data_version unchanged until cutoff", async () => {
+  const databasePath = createTempDatabasePath();
+  const backend = createSqliteBackend({ databasePath });
+  const observer = new Database(databasePath, { readonly: true });
+  try {
+    const kernel = createRuntimeKernel({ backend });
+    const schema = await kernel.schema.register(TEST_SCHEMA);
+    const thread = await kernel.thread.create("thread", schema, "branch");
+    const version = () => observer.pragma("data_version", { simple: true });
+    const before = version();
+    strictEqual(typeof before, "number");
+    const repeat = async () =>
+      await kernel.branch.setHead("branch", thread.rootTurnNodeHash);
+    await repeat();
+    strictEqual(version(), before);
+    await backend.beginScopeClosure?.();
+    ok(version() !== before);
+    await rejects(repeat(), { code: "scope_write_closed" });
+  } finally {
+    observer.close();
+    await backend.close();
   }
 });
