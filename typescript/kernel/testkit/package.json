@@ -31,7 +31,7 @@
     "@tuvren/backend-shared": "workspace:*",
     "@tuvren/kernel-protocol": "workspace:*",
     "@tuvren/kernel-runtime": "workspace:*",
-    "ajv": "8.20.0"
+    "ajv": "8.21.0"
   },
   "peerDependencies": {
     "@tuvren/core": "workspace:~"

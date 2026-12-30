@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@ag-ui/core": "1.0.5",
+    "@ag-ui/core": "1.0.8",
     "@tuvren/stream-agui": "workspace:*",
     "@tuvren/stream-core": "workspace:*",
     "@tuvren/stream-sse": "workspace:*"
