@@ -79,7 +79,10 @@ import {
   runNegativeControls,
 } from "./control-runner.ts";
 import type { NegativeControlRunOptions } from "./control-runner.ts";
-import { NEGATIVE_CONTROL_PORTS } from "./negative-control-config.ts";
+import {
+  controlPartition,
+  NEGATIVE_CONTROL_PORTS,
+} from "./negative-control-config.ts";
 import type { NegativeControlPortConfig } from "./negative-control-config.ts";
 
 // biome-ignore lint/performance/noBarrelFile: preserve the compatibility entry point for existing callers.
@@ -526,7 +529,10 @@ export const checkFleetGate = async (
   return failures;
 };
 
-export const selectControlConfigs = (args: readonly string[]) => {
+export const selectControlConfigs = (
+  args: readonly string[],
+  available = NEGATIVE_CONTROL_PORTS
+) => {
   const options = parseCli(args);
   const unknown = options.ports.filter(
     (port) => !NEGATIVE_CONTROL_PORTS.some((config) => config.port === port)
@@ -543,7 +549,7 @@ export const selectControlConfigs = (args: readonly string[]) => {
       `unknown negative-control profile(s) ${unknownProfiles.join(", ")}`
     );
   }
-  const configs = NEGATIVE_CONTROL_PORTS.filter(
+  const configs = available.filter(
     ({ port, profile }) =>
       (options.ports.length === 0 || options.ports.includes(port)) &&
       (options.profiles.length === 0 || options.profiles.includes(profile))
@@ -560,6 +566,34 @@ export const selectControlConfigs = (args: readonly string[]) => {
     })
   );
   return { options, configs, groups, recordProvenance };
+};
+
+/** Each CI partition executes and certifies its own complete configurations. */
+export const selectControlInvocation = async (args: readonly string[]) => {
+  if (args[0] !== "--ci-partition") {
+    return selectControlConfigs(args);
+  }
+  const partition = args[1];
+  if (partition !== "memory" && partition !== "durable") {
+    throw new Error("Expected a memory or durable control partition");
+  }
+  const paths = new Set(
+    NEGATIVE_CONTROL_PORTS.map((config) => config.controlAdapter)
+  );
+  const selected = new Set<string>();
+  for (const path of paths) {
+    if (
+      controlPartition(await readValidatedAdapterManifest(path)) === partition
+    ) {
+      selected.add(path);
+    }
+  }
+  return selectControlConfigs(
+    args.slice(2),
+    NEGATIVE_CONTROL_PORTS.filter((config) =>
+      selected.has(config.controlAdapter)
+    )
+  );
 };
 
 const readSharedProfile = (
@@ -683,7 +717,7 @@ export const runControlSelection = async (
 };
 
 const main = async (): Promise<void> => {
-  const selection = selectControlConfigs(process.argv.slice(2));
+  const selection = await selectControlInvocation(process.argv.slice(2));
   const { options, groups } = selection;
   const input = await certificationInput(options.authority);
   const { reports, checkInputs, publish } = await runControlSelection(

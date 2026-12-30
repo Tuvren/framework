@@ -458,6 +458,29 @@ test("durable certificates share a run and link to matching profile control gate
     if (!Array.isArray(controlRuns)) {
       throw new TypeError("missing per-profile control runs");
     }
+    if (!Array.isArray(report.reports)) {
+      throw new TypeError("missing implementation reports");
+    }
+    // The memory certificate job checks its own implementations. Keep the
+    // same designated-failure check on both durable backends.
+    for (const entry of report.reports) {
+      const current = object(entry);
+      if (current.profile !== "kernel.memory") {
+        continue;
+      }
+      if (!Array.isArray(current.mutants)) {
+        throw new TypeError("missing mutant outcomes");
+      }
+      for (const value of current.mutants) {
+        const mutant = object(value);
+        if (mutant.outcome === "killed" && mutant.kind === "implementation") {
+          expect(
+            Array.isArray(mutant.designatedFailures) &&
+              mutant.designatedFailures.length > 0
+          ).toBe(true);
+        }
+      }
+    }
     for (const [backend, adapter, profiles] of [
       [
         "sqlite",

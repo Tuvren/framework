@@ -186,7 +186,22 @@ test("the CI groups cover the full release plan and run each test file once", ()
     createCiPhases(group).flatMap(({ steps }) => steps)
   );
   const actual = work(jobs.flat());
+  const conformance = ["bun", "tools/scripts/conformance.ts"];
+  const partitionCommands = jobs
+    .flat()
+    .map(({ command }) => command)
+    .filter((command) => command.includes("--ci-partition"));
+  expect(
+    partitionCommands.map((command) => command.join(" ")).toSorted()
+  ).toEqual(
+    ["durable", "memory", "targets"].map((name) =>
+      [...conformance, "--ci-partition", name].join(" ")
+    )
+  );
   for (const item of expected) {
+    if (item === JSON.stringify(conformance)) {
+      continue;
+    }
     expect(actual, item).toContain(item);
   }
   const tests = (items: string[]) =>
@@ -198,20 +213,24 @@ test("the CI groups cover the full release plan and run each test file once", ()
   }
 });
 
-test("the storage inventory runs alone and certificate consumers stay together", () => {
+test("the storage inventory runs alone and each certificate uses a local control run", () => {
   const adapterPhase = createCiPhases("adapters").at(-1);
   expect(adapterPhase?.concurrency).toBe(1);
   const storage = "tools/conformance/harness/test/durable-instance.test.ts";
   expect(adapterPhase?.steps.at(-2)?.command).toEqual(["bun", "test", storage]);
   expect(adapterPhase?.steps.at(-1)?.command).not.toContain(storage);
-  const certificates = createCiPhases("certificates").at(-1)?.steps.at(-1);
-  expect(certificates?.shareControlReports).toBe(true);
-  expect(certificates?.command).toEqual([
-    "bun",
-    "test",
-    "tools/conformance/certification/bundle-contract.test.ts",
-    "tools/conformance/certification/durable-bundle-contract.test.ts",
-  ]);
+  for (const [group, file] of [
+    ["memory-certificates", "bundle-contract.test.ts"],
+    ["durable-certificates", "durable-bundle-contract.test.ts"],
+  ] as const) {
+    const step = createCiPhases(group).at(-1)?.steps.at(-1);
+    expect(step?.shareControlReports).toBeUndefined();
+    expect(step?.command).toEqual([
+      "bun",
+      "test",
+      `tools/conformance/certification/${file}`,
+    ]);
+  }
 });
 
 test("release shares the composite's pinned devenv install and version check", () => {

@@ -1,3 +1,14 @@
+export type ControlPartition = "memory" | "durable";
+
+// Keep SQLite and PostgreSQL together. Their conditional assertions cover
+// different outcomes of the same operations.
+export const controlPartition = (manifest: {
+  capabilities: readonly string[];
+}): ControlPartition =>
+  manifest.capabilities.includes("kernel.persistence.durable")
+    ? "durable"
+    : "memory";
+
 export interface NegativeControlPortConfig {
   activationOperation: string;
   branchAdapters?: readonly string[];

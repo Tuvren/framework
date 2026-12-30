@@ -15,7 +15,7 @@ const SEQUENCE: readonly { command: string; condition?: string }[] = [
   { command: CHECK, condition: "github.event_name == 'pull_request'" },
   {
     command: "bun run services:up",
-    condition: "matrix.group != 'quality' && matrix.group != 'tools'",
+    condition: "matrix.group != 'tools'",
   },
   { command: 'bun tools/scripts/verify-ci.ts "$VERIFY_GROUP"' },
 ];

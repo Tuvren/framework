@@ -28,6 +28,7 @@ import { NEGATIVE_CONTROL_PORTS } from "../meta-conformance/negative-control-con
 import {
   digestControlRuntime,
   selectControlConfigs,
+  selectControlInvocation,
 } from "../meta-conformance/negative-controls.ts";
 import { controlReportCommand } from "./control-command.ts";
 import { listRepositoryVerifierAuthorityIds } from "./repository-authority-files.ts";
@@ -49,6 +50,39 @@ const readTrace = async (file: string): Promise<Trace[]> =>
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
+
+test("CI covers every control configuration once per consumer without splitting a backend", async () => {
+  const identity = (config: (typeof NEGATIVE_CONTROL_PORTS)[number]) =>
+    `${config.profile}:${config.controlAdapter}`;
+  const actual: string[] = [];
+  const owners = new Map<string, string>();
+  for (const partition of ["memory", "durable"] as const) {
+    const selected = await selectControlInvocation(
+      controlReportCommand("conformance", "unused", partition).slice(1)
+    );
+    const contract = await selectControlInvocation(
+      controlReportCommand(
+        partition === "memory" ? "bundle" : "durable",
+        "unused",
+        partition
+      ).slice(1)
+    );
+    expect(contract.configs.map(identity)).toEqual(
+      selected.configs.map(identity)
+    );
+    for (const config of selected.configs) {
+      expect(owners.get(config.controlAdapter) ?? partition).toBe(partition);
+      owners.set(config.controlAdapter, partition);
+      actual.push(identity(config));
+    }
+  }
+  expect(actual.toSorted()).toEqual(
+    NEGATIVE_CONTROL_PORTS.map(identity).toSorted()
+  );
+  await expect(
+    selectControlInvocation(["--ci-partition", "unknown"])
+  ).rejects.toThrow("partition");
+});
 
 for (const lane of ["kernel", "full"]) {
   test(`${lane} shares each complete control group only within its verification invocation`, async () => {

@@ -115,7 +115,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [quality, tools, harness, packages, adapters, certificates, conformance]
+        group: [durable-certificates, durable-controls, memory-certificates, memory-controls, quality, tools, harness, packages, adapters, conformance]
     env:
       VERIFY_GROUP: ${{ matrix.group }}
     steps:
@@ -178,7 +178,7 @@ jobs:
           '
 
       - name: Start services
-        if: matrix.group != 'quality' && matrix.group != 'tools'
+        if: matrix.group != 'tools'
         run: |
           devenv shell -- bash -c '
             set -euo pipefail
