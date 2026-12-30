@@ -115,11 +115,11 @@ const createToolsFixture = (fault?: string): string => {
   return root;
 };
 
-test("check and verify reject a types-only Bun update", async () => {
+test("check and verify reject Bun runtime and declaration drift", async () => {
   const root = createToolsFixture();
   const script = "tools/scripts/lib/bun-toolchain.ts";
   copyFileSync(path.join(REPO_ROOT, script), path.join(root, script));
-  const command = ["bun", script];
+  const command = [process.execPath, script];
   for (const phases of [
     await createCheckPhases({
       base: "master",
@@ -134,6 +134,16 @@ test("check and verify reject a types-only Bun update", async () => {
   }
   const options = { captureOutput: true, cwd: root };
   expect((await runCommand(command, options)).code).toBe(0);
+  writeFileSync(path.join(root, "bun"), "#!/bin/sh\necho 0.0.0\n", {
+    mode: 0o755,
+  });
+  const pathDrift = await runCommand(command, {
+    ...options,
+    env: { PATH: `${root}${path.delimiter}${process.env.PATH}` },
+  });
+  expect(pathDrift.code).toBe(1);
+  expect(pathDrift.stderr).toContain("Bun on PATH is 0.0.0, expected");
+
   const update = await runCommand(
     ["bun", "pm", "pkg", "set", "devDependencies.@types/bun=0.0.0"],
     options
