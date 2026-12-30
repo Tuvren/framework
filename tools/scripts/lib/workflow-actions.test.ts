@@ -163,6 +163,8 @@ test("the required check fails unless every CI group succeeds", () => {
   expect(field(ci, "jobs.checks.env.VERIFY_GROUP")).toBe(
     expression("matrix.group")
   );
+  expect(field(ci, "jobs.checks.steps.7.if")).toBeUndefined();
+  expect(field(ci, "jobs.checks.steps.7.run")).toContain("bun run services:up");
   expect(field(ci, "jobs.checks.steps.8.run")).toContain(
     'bun tools/scripts/verify-ci.ts "$VERIFY_GROUP"'
   );
@@ -214,6 +216,12 @@ test("the CI groups cover the full release plan and run each test file once", ()
 });
 
 test("the storage inventory runs alone and each certificate uses a local control run", () => {
+  const quality = createCiPhases("quality").flatMap(({ steps }) => steps);
+  expect(
+    quality.some(({ command }) =>
+      command.includes("tools/scripts/generated-prerequisites.test.ts")
+    )
+  ).toBe(true);
   const adapterPhase = createCiPhases("adapters").at(-1);
   expect(adapterPhase?.concurrency).toBe(1);
   const storage = "tools/conformance/harness/test/durable-instance.test.ts";

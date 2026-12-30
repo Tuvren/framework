@@ -25,6 +25,7 @@ type Group = (typeof CI_GROUPS)[number];
 const needsRustAdapter = new Set<Group>([
   "harness",
   "adapters",
+  "conformance",
   "memory-certificates",
   "memory-controls",
 ]);
@@ -79,13 +80,11 @@ const selectStep = (
     case "Rust kernel certification":
       return rustSteps(group, step);
     case "certificate artifact prerequisites":
-      return ["quality", "tools", "harness"].includes(group) ? [step] : [];
+      return ["quality", "tools", "harness", "conformance"].includes(group)
+        ? [step]
+        : [];
     case TOOLING_ACCEPTANCE_STEP.id:
-      return selectTests(step, group, (file) =>
-        CERTIFICATION_TOOLING_ACCEPTANCE_TESTS.includes(file)
-          ? "harness"
-          : "tools"
-      );
+      return selectTests(step, group, toolingGroup);
     case "transition-line targeted builds":
     case REBUILD_KERNEL_ADAPTER_STEP.id:
       return ["tools", "harness"].includes(group) ? [] : [step];
@@ -111,6 +110,21 @@ const selectStep = (
     default:
       return group === "quality" ? [step] : [];
   }
+};
+
+const toolingGroup = (file: string): Group => {
+  // The format-drift probe runs the pinned Cargo and rustfmt.
+  if (file === "tools/scripts/generated-prerequisites.test.ts") {
+    return "quality";
+  }
+  // The compatibility publication tests dominate the harness file list.
+  // Run them with the shorter non-durable conformance targets.
+  if (file === "tools/scripts/lib/conformance-contract.test.ts") {
+    return "conformance";
+  }
+  return CERTIFICATION_TOOLING_ACCEPTANCE_TESTS.includes(file)
+    ? "harness"
+    : "tools";
 };
 
 const selectTests = (

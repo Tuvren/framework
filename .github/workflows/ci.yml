@@ -179,7 +179,6 @@ jobs:
           '
 
       - name: Start services
-        if: matrix.group != 'conformance'
         run: |
           devenv shell -- bash -c '
             set -euo pipefail
