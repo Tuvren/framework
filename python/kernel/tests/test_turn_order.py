@@ -284,3 +284,79 @@ def test_reconcile_reserves_pending_turn_after_reclamation(after_branch, distinc
     if distinct:
         kernel.maintenance.reclaim()
         assert backend.get_node(old) is None
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    ["early", "late", "same hash", "rewind", "sibling", "after branch", "already published"],
+)
+def test_interrupted_turn_publication(scenario):
+    now = 10
+    backend = InterruptedTurnBackend(now=lambda: now)
+    kernel, root = setup_kernel(backend.now, backend)
+    thread = INPUT["threadId"]
+    turn = kernel.turn.create("parent", thread, "main", None, root)
+    start(kernel, turn)
+    now = 20
+    staged = kernel.staging.stage("parent", b"message", "task", "message", "completed")
+    if scenario == "after branch":
+        backend.interrupt = True
+        with pytest.raises(OSError, match="interrupted Turn write"):
+            kernel.run.complete_step("parent", "step")
+    else:
+        point = "afterCommitBeforeAck" if scenario == "already published" else "midCommit"
+        faulting = RuntimeKernel(FaultInjectingBackend(backend, point))
+        with pytest.raises(KernelRuntimeError) as fault:
+            faulting.run.complete_step("parent", "step")
+        assert fault.value.code == INJECTED_FAULT_CODE
+    head = backend.get_run("parent")["pendingCheckpoint"]["nodeHash"]
+    now = 25
+    if scenario in ("same hash", "rewind", "sibling"):
+        node = backend.get_node(head)
+        sibling = kernel.checkpoint(
+            {"runId": "other", "schemaId": node["schemaId"]},
+            kernel.branch.get("main"),
+            node["turnTreeHash"],
+            node["eventHash"],
+            node["consumedStagedResults"] if scenario == "same hash" else [],
+        )
+        if scenario == "same hash":
+            assert sibling == head
+        else:
+            with pytest.raises(KernelRuntimeError) as error:
+                kernel.turn.create("child", thread, "main", "parent", root)
+            assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
+            with pytest.raises(KernelRuntimeError) as error:
+                kernel.turn.update_head("parent", sibling)
+            assert error.value.code == "kernel_runtime_run_pending_checkpoint"
+            kernel.turn.create("independent", thread, "main", None, sibling)
+            if scenario == "sibling":
+                assert not kernel.run.reconcile("parent")["pendingMessageCommitted"]
+                assert not kernel.run.reconcile("parent")["reconciled"]
+                run = backend.get_run("parent")
+                assert run["pendingCheckpoint"] is None
+                assert run["currentStepIndex"] == 0
+                assert run["createdTurnNodes"] == []
+                assert kernel.turn.get("parent") == turn
+                assert kernel.branch.get("main")["headTurnNodeHash"] == sibling
+                assert kernel.staging.current("parent") == [staged["stagedResult"]]
+                kernel.turn.create("child", thread, "main", "parent", root)
+                return
+            kernel.branch.set_head("main", root)
+    # A second write after lost acknowledgement would trip the interrupt.
+    backend.interrupt = scenario == "already published"
+    now = 9 if scenario == "early" else 27
+    assert kernel.run.reconcile("parent")["pendingMessageCommitted"]
+    now = 30
+    assert not kernel.run.reconcile("parent")["reconciled"]
+    assert kernel.turn.get("parent")["headTurnNodeHash"] == head
+    assert backend.get_turn("parent")["updatedAtMs"] == 20
+    assert kernel.branch.get("main")["headTurnNodeHash"] == head
+    run = backend.get_run("parent")
+    assert run["pendingCheckpoint"] is None
+    assert run["currentStepIndex"] == 1
+    assert run["createdTurnNodes"] == [head]
+    assert kernel.staging.current("parent") == []
+    assert backend.get_node(head)["consumedStagedResults"] == [staged["stagedResult"]]
+    backend.interrupt = False
+    kernel.turn.create("child", thread, "main", "parent", head)

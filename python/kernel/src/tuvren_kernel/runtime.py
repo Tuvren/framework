@@ -649,6 +649,7 @@ class TurnOps:
         branch: str | None = None,
         *,
         recovering: str | None = None,
+        admitted_at: int | None = None,
     ) -> dict[str, Any]:
         turns = self._kernel.backend.list_turns()
         index = next((i for i, t in enumerate(turns) if t["turnId"] == turn_id), None)
@@ -659,7 +660,7 @@ class TurnOps:
             lineage, turn["startTurnNodeHash"]
         ):
             raise KernelRuntimeError("turn_head_not_descendant", f"head outside turn {turn_id}")
-        now = self._kernel.backend.now()
+        now = self._kernel.backend.now() if admitted_at is None else admitted_at
         if now < turn["updatedAtMs"]:
             raise KernelRuntimeError("turn_updated_at_regressed", "turn update time regressed")
         old = turn["headTurnNodeHash"]
@@ -681,9 +682,7 @@ class TurnOps:
             node = backend.get_node(head)
             if node is None:
                 continue
-            branch = self._kernel.require_branch(run["branchId"])
-            if branch["headTurnNodeHash"] not in (node["previousTurnNodeHash"], head):
-                continue
+            # A sibling can be archived before reconciliation, restoring the base.
             if run["turnId"] == changed_id:
                 _reject_pending_checkpoint(run)
             index = next(i for i, turn in enumerate(turns) if turn["turnId"] == run["turnId"])
@@ -1069,6 +1068,7 @@ class RunOps:
             "stepId": None,
             "nodeHash": node_hash,
             "nodeIdentity": node_identity,
+            "turnUpdatedAtMs": turn["updatedAtMs"],
         }
         self._kernel.touch_run(run)
         self._kernel.backend.put_run(run_id, run)
@@ -1185,6 +1185,7 @@ class RunOps:
             "stepId": step_id,
             "nodeHash": node_hash,
             "nodeIdentity": node_identity,
+            "turnUpdatedAtMs": turn["updatedAtMs"],
         }
         self._kernel.touch_run(run)
         self._kernel.backend.put_run(run_id, run)
@@ -1251,10 +1252,17 @@ class RunOps:
         previous_head = pending["nodeIdentity"]["previousTurnNodeHash"]
         turn = self._kernel.backend.get_turn(run["turnId"])
         if branch["headTurnNodeHash"] in (previous_head, node_hash) and (
-            turn is None or turn["headTurnNodeHash"] != node_hash
+            turn is None
+            or turn["headTurnNodeHash"] != node_hash
+            or turn["updatedAtMs"] != pending["turnUpdatedAtMs"]
         ):
             turn = self._kernel.turn._prepare_head(
-                run["turnId"], node_hash, previous_head, run["branchId"], recovering=run_id
+                run["turnId"],
+                node_hash,
+                previous_head,
+                run["branchId"],
+                recovering=run_id,
+                admitted_at=pending["turnUpdatedAtMs"],
             )
         else:
             turn = None
@@ -1421,6 +1429,7 @@ class RunOps:
                 "stepId": None,
                 "nodeHash": node_hash,
                 "nodeIdentity": node_identity,
+                "turnUpdatedAtMs": turn["updatedAtMs"],
                 "targetStatus": status,
             }
             self._kernel.touch_run(run)

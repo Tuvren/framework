@@ -26,6 +26,31 @@ const steps = [
 
 typedef Json = Map<String, dynamic>;
 
+// Let the sibling win after reconciliation reads the base but before its CAS.
+class _SiblingBeforeSwap extends InMemoryBackend {
+  _SiblingBeforeSwap(super.clock);
+
+  void Function()? publish;
+
+  @override
+  bool compareAndSwapBranchHead(
+    String branchId,
+    String expectedHead,
+    String newHead,
+    int updatedAtMs,
+  ) {
+    final sibling = publish;
+    publish = null;
+    sibling?.call();
+    return super.compareAndSwapBranchHead(
+      branchId,
+      expectedHead,
+      newHead,
+      updatedAtMs,
+    );
+  }
+}
+
 void main() {
   final fixture =
       jsonDecode(
@@ -332,5 +357,127 @@ void main() {
         }
       },
     );
+  }
+
+  for (final scenario in [
+    'early',
+    'late',
+    'same hash',
+    'lost CAS to same hash',
+    'rewind',
+    'sibling',
+    'already published',
+  ]) {
+    test('interrupted Turn publication: $scenario', () {
+      final clock = ManualClock(10);
+      final backend = _SiblingBeforeSwap(clock);
+      final kernel = Kernel('scope', clock, backend);
+      kernel.registerSchema(canonicalSchema());
+      final root =
+          kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+      kernel.createTurn('turn', thread, 'main', null, root);
+      kernel.createRun('run', 'turn', 'main', 'schema_main', root, steps);
+      clock.setMs(20);
+      final staged = StagedResult(
+        taskId: 'task',
+        objectHash: kernel.putObject('text/plain', [1]),
+        objectType: 'message',
+        timestamp: 20,
+        status: StagedResultStatus.completed,
+      );
+      kernel.stageResult('run', staged);
+      kernel.backend = FaultInjectingBackend(
+        backend,
+        FaultPlan(
+          point:
+              scenario == 'already published'
+                  ? FaultPoint.afterCommitBeforeAck
+                  : FaultPoint.midCommit,
+          policy: FaultPolicy.once,
+        ),
+      );
+      expectKernelError(
+        () => kernel.completeStep('run', 'step', '', ''),
+        errPersistenceFaultInjected,
+      );
+      final recovered = Kernel('scope', clock, backend);
+      expect(backend.getRun('run')!.updatedAtMs, 20);
+      final head = backend.getRun('run')!.pendingCheckpointHash;
+      final node = backend.getTurnNode(head)!;
+      clock.setMs(25);
+      if (scenario == 'same hash') {
+        expect(recovered.commitSiblingCheckpoint('main', root, node), head);
+      } else if (scenario == 'lost CAS to same hash') {
+        backend.publish = () {
+          expect(recovered.commitSiblingCheckpoint('main', root, node), head);
+        };
+      } else if (scenario == 'rewind' || scenario == 'sibling') {
+        final sibling = recovered.commitSiblingCheckpoint(
+          'main',
+          root,
+          TurnNode(
+            hash: '',
+            schemaId: node.schemaId,
+            turnTreeHash: node.turnTreeHash,
+          ),
+        );
+        expectKernelError(
+          () => recovered.createTurn('child', thread, 'main', 'turn', root),
+          'kernel_runtime_turn_head_has_dependent_turns',
+        );
+        expectKernelError(
+          () => recovered.updateTurnHead('turn', sibling),
+          errRunPendingCheckpoint,
+        );
+        recovered.createTurn('independent', thread, 'main', null, sibling);
+        if (scenario == 'sibling') {
+          recovered.reconcileRun('run');
+          recovered.reconcileRun('run');
+          final run = backend.getRun('run')!;
+          expect(run.pendingCheckpointHash, isEmpty);
+          expect(run.currentStepIndex, 0);
+          expect(run.createdTurnNodes, isEmpty);
+          expect(recovered.getTurn('turn')!.headTurnNodeHash, root);
+          expect(recovered.getTurn('turn')!.updatedAtMs, 10);
+          expect(backend.getBranch('main')!.headTurnNodeHash, sibling);
+          recovered.createTurn('child', thread, 'main', 'turn', root);
+          return;
+        }
+        recovered.setBranchHead('main', root);
+        clock.setMs(24);
+        expectKernelError(
+          () => recovered.reconcileRun('run'),
+          'branch_updated_at_regressed',
+        );
+        expect(backend.getBranch('main')!.headTurnNodeHash, root);
+        expect(backend.getBranch('main')!.updatedAtMs, 25);
+        expect(backend.getRun('run')!.pendingCheckpointHash, head);
+        expect(backend.getRun('run')!.updatedAtMs, 20);
+        expect(recovered.getTurn('turn')!.headTurnNodeHash, root);
+      }
+      clock.setMs(scenario == 'early' ? 9 : 27);
+      recovered.reconcileRun('run');
+      expect(backend.publish, isNull);
+      clock.setMs(30);
+      recovered.reconcileRun('run');
+      expect(recovered.getTurn('turn')!.headTurnNodeHash, head);
+      expect(recovered.getTurn('turn')!.updatedAtMs, 20);
+      expect(backend.getBranch('main')!.headTurnNodeHash, head);
+      final branchTime = switch (scenario) {
+        'same hash' => 25,
+        'lost CAS to same hash' || 'rewind' => 27,
+        _ => 20,
+      };
+      expect(backend.getBranch('main')!.updatedAtMs, branchTime);
+      final run = backend.getRun('run')!;
+      expect(run.updatedAtMs, 20);
+      expect(run.pendingCheckpointHash, isEmpty);
+      expect(run.currentStepIndex, 1);
+      expect(run.createdTurnNodes, [head]);
+      final state = recovered.recoveryState('run');
+      expect(state.consumedStagedResults, [staged]);
+      expect(state.uncommittedStagedResults, isEmpty);
+      recovered.createTurn('child', thread, 'main', 'turn', head);
+    });
   }
 }

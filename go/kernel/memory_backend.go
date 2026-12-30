@@ -54,7 +54,7 @@ type scopeState struct {
 }
 
 func newScopeState() *scopeState {
-	return &scopeState{
+	st := &scopeState{
 		objects:            make(map[string]StoredObject),
 		schemas:            make(map[string]TurnTreeSchema),
 		trees:              make(map[string]TurnTree),
@@ -66,6 +66,8 @@ func newScopeState() *scopeState {
 		childrenByPrevious: make(map[string][]string),
 		stagedByRun:        make(map[string][]StagedResult),
 	}
+	st.turns.updateRunAt = st.updateRunAt
+	return st
 }
 
 // MemoryScopeStore is a shared in-memory substrate keyed by Scope: each
@@ -427,7 +429,11 @@ func (b *InMemoryBackend) GetRun(runID string) (Run, bool) {
 }
 
 func (b *InMemoryBackend) UpdateRun(run Run) bool {
-	st := b.state()
+	return b.state().updateRunAt(run, b.clock.NowMs())
+}
+
+// A tracked checkpoint can finish an admitted write without resampling the clock.
+func (st *scopeState) updateRunAt(run Run, now int64) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	existing, exists := st.runs[run.RunID]
@@ -435,7 +441,7 @@ func (b *InMemoryBackend) UpdateRun(run Run) bool {
 		return false
 	}
 	run.CreatedAtMs = existing.CreatedAtMs
-	run.UpdatedAtMs = b.clock.NowMs()
+	run.UpdatedAtMs = now
 	st.runs[run.RunID] = run
 	return true
 }

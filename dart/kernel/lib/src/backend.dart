@@ -217,6 +217,7 @@ final class Run {
     this.threadId = '',
     this.pendingCheckpointHash = '',
     this.pendingCheckpointKind,
+    this.pendingTurnUpdatedAtMs,
     this.hasLease = false,
     this.leaseOwnerId = '',
     this.leaseToken = '',
@@ -248,6 +249,9 @@ final class Run {
   /// `null` whenever [pendingCheckpointHash] is `''` -- the two fields are
   /// always set and cleared together.
   PendingCheckpointKind? pendingCheckpointKind;
+
+  /// The admitted Turn write has its own timestamp, independent of node reuse.
+  int? pendingTurnUpdatedAtMs;
 
   // --- run execution lease (kernel spec §5.2, ADR-0050) ---
 
@@ -283,6 +287,7 @@ final class Run {
     threadId: threadId,
     pendingCheckpointHash: pendingCheckpointHash,
     pendingCheckpointKind: pendingCheckpointKind,
+    pendingTurnUpdatedAtMs: pendingTurnUpdatedAtMs,
     hasLease: hasLease,
     leaseOwnerId: leaseOwnerId,
     leaseToken: leaseToken,

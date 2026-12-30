@@ -167,8 +167,8 @@ func seedLiveRoots(st *scopeState, turnNodeStack *[]string, keepObjects map[stri
 		if !isActiveRunStatus(run.Status) && run.PendingCheckpointHash == "" {
 			continue
 		}
-		if id, tracked := st.turns.trackedRuns[run.RunID]; tracked {
-			if i := st.turns.index(id); i >= 0 {
+		if tracked := st.turns.trackedRuns[run.RunID]; tracked != nil {
+			if i := st.turns.index(tracked.id); i >= 0 {
 				*turnNodeStack = append(*turnNodeStack, st.turns.entries[i].HeadTurnNodeHash)
 			}
 		}
@@ -300,7 +300,7 @@ func sweepBackend(st *scopeState, keepObjects, keepTurnNodes, keepTurnTrees map[
 	releasedRuns := 0
 	for runID, run := range st.runs {
 		retained := keepTurnNodes[run.StartTurnNodeHash]
-		if id, tracked := st.turns.trackedRuns[runID]; tracked && st.turns.index(id) < 0 {
+		if tracked := st.turns.trackedRuns[runID]; tracked != nil && st.turns.index(tracked.id) < 0 {
 			retained = false
 		}
 		if retained {

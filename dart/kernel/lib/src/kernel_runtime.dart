@@ -763,11 +763,17 @@ class Kernel {
     Run run,
     String previous,
     String head,
-    int now,
+    int? now,
   ) {
     final journal = journalFor(backend);
     final turn = journal?.trackedTurn(run.runId);
     if (turn == null) return null;
+    if (now == null) {
+      throw KernelException(
+        errRunPendingCheckpoint,
+        'missing pending Turn timestamp',
+      );
+    }
     if (turn.turnId != run.turnId ||
         turn.branchId != run.branchId ||
         !_turnNodeBelongsToThread(previous, turn.startTurnNodeHash)) {
@@ -775,6 +781,11 @@ class Kernel {
         'turn_head_not_descendant',
         'checkpoint is outside the turn',
       );
+    }
+    if (run.pendingCheckpointHash.isNotEmpty &&
+        turn.headTurnNodeHash == head &&
+        turn.updatedAtMs == now) {
+      return null;
     }
     return journal!.prepare(backend, turn, head, now, recovering: run.runId);
   }
@@ -1055,7 +1066,8 @@ class Kernel {
     final pendingMarker =
         run.clone()
           ..pendingCheckpointHash = hash
-          ..pendingCheckpointKind = kind;
+          ..pendingCheckpointKind = kind
+          ..pendingTurnUpdatedAtMs = publishTurn == null ? null : now;
     backend.updateRun(pendingMarker);
 
     final updatedRun = run.clone();
@@ -1087,6 +1099,7 @@ class Kernel {
 
     updatedRun.pendingCheckpointHash = '';
     updatedRun.pendingCheckpointKind = null;
+    updatedRun.pendingTurnUpdatedAtMs = null;
 
     return (hash, updatedRun);
   }
@@ -1372,21 +1385,33 @@ class Kernel {
         );
       }
 
-      if (branch.headTurnNodeHash != pendingHash) {
-        // Genuine torn checkpoint (FaultPoint.midCommit): the pending
-        // node is durable, but the head move never happened. Move it
-        // now, CAS'd from exactly the head the pending node was minted
-        // against -- never a blind unconditional write.
-        final now = clock.nowMs();
-        final publishTurn =
-            branch.headTurnNodeHash == pendingNode.previousTurnNodeHash
-                ? _prepareCheckpointTurn(
-                  run,
-                  pendingNode.previousTurnNodeHash,
-                  pendingHash,
-                  now,
-                )
-                : null;
+      // A sibling can publish this exact hash before or during the CAS.
+      // Prepare before moving the Branch and publish only for the winning hash.
+      final previous = pendingNode.previousTurnNodeHash;
+      final publishTurn =
+          branch.headTurnNodeHash == previous ||
+                  branch.headTurnNodeHash == pendingHash
+              ? _prepareCheckpointTurn(
+                run,
+                previous,
+                pendingHash,
+                run.pendingTurnUpdatedAtMs,
+              )
+              : null;
+      if (branch.headTurnNodeHash == previous) {
+        // An archival rewind can restore the base with a newer stamp.
+        // Moving that Branch again is a new write.
+        final admitted = run.pendingTurnUpdatedAtMs;
+        final now =
+            admitted != null && branch.updatedAtMs <= admitted
+                ? admitted
+                : clock.nowMs();
+        if (admitted != null && now < branch.updatedAtMs) {
+          throw KernelException(
+            'branch_updated_at_regressed',
+            'branch update time regressed',
+          );
+        }
         final swapped = backend.compareAndSwapBranchHead(
           run.branchId,
           pendingNode.previousTurnNodeHash,
@@ -1394,7 +1419,6 @@ class Kernel {
           now,
         );
         if (swapped) {
-          publishTurn?.call();
           branch.headTurnNodeHash = pendingHash;
         } else {
           final refreshed = backend.getBranch(run.branchId);
@@ -1413,6 +1437,7 @@ class Kernel {
       // call ever ran -- in both cases the head is now genuinely at the
       // pending node, and the run's own bookkeeping can fold it in.
       if (branch.headTurnNodeHash == pendingHash) {
+        publishTurn?.call();
         run.createdTurnNodes = [...run.createdTurnNodes, pendingHash];
         switch (run.pendingCheckpointKind) {
           case PendingCheckpointKind.complete:
@@ -1440,6 +1465,7 @@ class Kernel {
         }
         run.pendingCheckpointHash = '';
         run.pendingCheckpointKind = null;
+        run.pendingTurnUpdatedAtMs = null;
         backend.updateRun(run);
         return;
       }
@@ -1452,10 +1478,14 @@ class Kernel {
       // stale marker and stop.
       run.pendingCheckpointHash = '';
       run.pendingCheckpointKind = null;
+      run.pendingTurnUpdatedAtMs = null;
       backend.updateRun(run);
       return;
     }
 
+    // Tracked Runs record each checkpoint explicitly. A foreign successor
+    // left after a lost CAS is never evidence of a completed step.
+    if (journalFor(backend)?.trackedTurn(runId) != null) return;
     if (branch.headTurnNodeHash == activeHash) return;
 
     // Invariant: the head-to-active backward walk below only ever

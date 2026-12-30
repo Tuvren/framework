@@ -306,3 +306,128 @@ func TestLegacyRunDoesNotAdoptLaterTurn(t *testing.T) {
 		t.Fatal("legacy checkpoint adopted an unrelated Turn")
 	}
 }
+
+// Let the sibling win after reconciliation reads the base but before its CAS.
+type siblingBeforeSwap struct {
+	*kernel.InMemoryBackend
+	publish func()
+}
+
+func (b *siblingBeforeSwap) CompareAndSwapBranchHead(branch, expected, head string, now int64) (bool, error) {
+	b.publish()
+	b.publish = nil
+	return b.InMemoryBackend.CompareAndSwapBranchHead(branch, expected, head, now)
+}
+
+func TestInterruptedTurnPublication(t *testing.T) {
+	for _, scenario := range []string{"early", "late", "same hash", "lost CAS to same hash", "rewind", "sibling", "already published"} {
+		t.Run(scenario, func(t *testing.T) {
+			clock := kernel.NewManualClock(10)
+			backend := kernel.NewInMemoryBackend(clock)
+			k := kernel.NewKernel("scope", clock, backend)
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			must(k.RegisterSchema(canonicalSchema()))
+			thread, err := k.CreateThread("thread", "schema_main", "main")
+			must(err)
+			root := thread.RootTurnNodeHash
+			must(k.CreateTurn("turn", "thread", "main", "", root))
+			must(k.CreateRun("run", "turn", "main", "schema_main", root, []kernel.StepDeclaration{{ID: "step"}}))
+			clock.SetMs(20)
+			staged := kernel.StagedResult{TaskID: "task", ObjectType: "message", ObjectHash: k.PutObject("text/plain", []byte{1}), Timestamp: 20, Status: kernel.StagedResultCompleted}
+			must(k.StageResult("run", staged))
+			point := kernel.FaultPointMidCommit
+			if scenario == "already published" {
+				point = kernel.FaultPointAfterCommitBeforeAck
+			}
+			k.Backend = kernel.NewFaultInjectingBackend(backend, kernel.FaultPlan{Point: point, Policy: kernel.FaultPolicyOnce})
+			_, err = k.CompleteStep("run", "step", "", "")
+			requireErrCode(t, err, kernel.ErrPersistenceFaultInjected)
+			k = kernel.NewKernel("scope", clock, backend)
+			pending, _ := backend.GetRun("run")
+			head := pending.PendingCheckpointHash
+			node, _ := backend.GetTurnNode(head)
+			clock.SetMs(25)
+			switch scenario {
+			case "same hash", "lost CAS to same hash":
+				sibling := kernel.NewKernel("scope", clock, backend)
+				publish := func() {
+					got, err := sibling.CommitSiblingCheckpoint("main", root, node)
+					must(err)
+					if got != head {
+						t.Fatal("sibling did not publish the pending hash")
+					}
+				}
+				if scenario == "same hash" {
+					publish()
+				} else {
+					k.Backend = &siblingBeforeSwap{backend, publish}
+				}
+			case "rewind", "sibling":
+				node.ConsumedStagedResults = nil
+				sibling, err := k.CommitSiblingCheckpoint("main", root, node)
+				must(err)
+				requireErrCode(t, k.CreateTurn("child", "thread", "main", "turn", root), "kernel_runtime_turn_head_has_dependent_turns")
+				requireErrCode(t, k.UpdateTurnHead("turn", sibling), kernel.ErrRunPendingCheckpoint)
+				must(k.CreateTurn("independent", "thread", "main", "", sibling))
+				if scenario == "sibling" {
+					must(k.ReconcileRun("run"))
+					must(k.ReconcileRun("run"))
+					run, _ := backend.GetRun("run")
+					turn, _ := k.GetTurn("turn")
+					branch, _ := backend.GetBranch("main")
+					if run.PendingCheckpointHash != "" || run.CurrentStepIndex != 0 || len(run.CreatedTurnNodes) != 0 ||
+						turn.HeadTurnNodeHash != root || turn.UpdatedAtMs != 10 || branch.HeadTurnNodeHash != sibling {
+						t.Fatal("adopted another checkpoint")
+					}
+					must(k.CreateTurn("child", "thread", "main", "turn", root))
+					return
+				}
+				must(k.SetBranchHead("main", root))
+				clock.SetMs(24)
+				requireErrCode(t, k.ReconcileRun("run"), "branch_updated_at_regressed")
+				branch, _ := backend.GetBranch("main")
+				run, _ := backend.GetRun("run")
+				turn, _ := k.GetTurn("turn")
+				if branch.HeadTurnNodeHash != root || branch.UpdatedAtMs != 25 || !reflect.DeepEqual(run, pending) || turn.HeadTurnNodeHash != root {
+					t.Fatal("regressing recovery changed durable state")
+				}
+			}
+			clock.SetMs(27)
+			if scenario == "early" {
+				clock.SetMs(9)
+			}
+			must(k.ReconcileRun("run"))
+			if race, ok := k.Backend.(*siblingBeforeSwap); ok && race.publish != nil {
+				t.Fatal("recovery skipped the expected CAS")
+			}
+			clock.SetMs(30)
+			must(k.ReconcileRun("run"))
+			run, _ := backend.GetRun("run")
+			turn, _ := k.GetTurn("turn")
+			branch, _ := backend.GetBranch("main")
+			state, err := k.RecoveryState("run")
+			must(err)
+			wantBranchTime := int64(20)
+			switch scenario {
+			case "same hash":
+				wantBranchTime = 25
+			case "lost CAS to same hash", "rewind":
+				wantBranchTime = 27
+			}
+			if branch.UpdatedAtMs != wantBranchTime || run.UpdatedAtMs != 20 || pending.UpdatedAtMs != 20 {
+				t.Fatalf("unexpected stamps: branch %d, run %d, pending %d", branch.UpdatedAtMs, run.UpdatedAtMs, pending.UpdatedAtMs)
+			}
+			if turn.HeadTurnNodeHash != head || turn.UpdatedAtMs != 20 || branch.HeadTurnNodeHash != head ||
+				run.PendingCheckpointHash != "" || run.CurrentStepIndex != 1 || !slices.Equal(run.CreatedTurnNodes, []string{head}) ||
+				!reflect.DeepEqual(state.ConsumedStagedResults, []kernel.StagedResult{staged}) || len(state.UncommittedStagedResults) != 0 {
+				t.Fatalf("inconsistent checkpoint: %+v %+v", turn, run)
+			}
+			must(k.CreateTurn("child", "thread", "main", "turn", head))
+		})
+	}
+}

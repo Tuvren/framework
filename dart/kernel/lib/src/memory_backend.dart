@@ -273,10 +273,23 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
     final st = _state;
     final existing = st.runs[run.runId];
     if (existing == null) return false;
+    // Recording and folding a tracked marker belong to the admitted
+    // checkpoint. Preserve any intervening Run activity when folding it.
+    final recording =
+        existing.pendingCheckpointHash.isEmpty &&
+        run.pendingCheckpointHash.isNotEmpty;
+    final folding =
+        existing.pendingTurnUpdatedAtMs != null &&
+        run.pendingCheckpointHash.isEmpty &&
+        run.createdTurnNodes.lastOrNull == existing.pendingCheckpointHash;
+    final updatedAtMs =
+        folding
+            ? existing.updatedAtMs
+            : (recording ? run.pendingTurnUpdatedAtMs : null) ?? clock.nowMs();
     st.runs[run.runId] = _stampRun(
       run,
       createdAtMs: existing.createdAtMs,
-      updatedAtMs: clock.nowMs(),
+      updatedAtMs: updatedAtMs,
     );
     return true;
   }
@@ -302,6 +315,7 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
     threadId: run.threadId,
     pendingCheckpointHash: run.pendingCheckpointHash,
     pendingCheckpointKind: run.pendingCheckpointKind,
+    pendingTurnUpdatedAtMs: run.pendingTurnUpdatedAtMs,
     hasLease: run.hasLease,
     leaseOwnerId: run.leaseOwnerId,
     leaseToken: run.leaseToken,

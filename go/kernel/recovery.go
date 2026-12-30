@@ -50,6 +50,13 @@ package kernel
 // active turn node — the common case, since only a fault-interrupted
 // checkpoint ever leaves them disagreeing in the first place.
 func (k *Kernel) ReconcileRun(runID string) error {
+	var tracked *trackedTurn
+	journal := journalFor(k.Backend)
+	if journal != nil {
+		journal.Lock()
+		defer journal.Unlock()
+		tracked = journal.trackedRuns[runID]
+	}
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
@@ -68,28 +75,38 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			return newKernelError("kernel_runtime_turn_node_not_found", "run %q's pending checkpoint turn node %q not found", runID, pendingHash)
 		}
 
+		// A sibling can publish this exact hash before or during the CAS.
+		// Prepare before moving the Branch and publish only for the winning hash.
+		var publishTurn func()
+		if tracked != nil && (branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash || branch.HeadTurnNodeHash == pendingHash) {
+			var err error
+			publishTurn, err = k.prepareCheckpointTurn(journal, run, pendingNode.PreviousTurnNodeHash, pendingHash, tracked.checkpointAtMs)
+			if err != nil {
+				return err
+			}
+		}
 		if branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash {
 			// Genuine torn checkpoint (FaultPointMidCommit): the pending
 			// node is durable, but the head move never happened. Move it
 			// now, CAS'd from exactly the head the pending node was
 			// minted against — never a blind unconditional write — so a
 			// concurrent reconcile/retry racing this one is still safe.
-			journal := journalFor(k.Backend)
-			if journal != nil {
-				journal.Lock()
-				defer journal.Unlock()
-			}
-			now := k.Clock.NowMs()
-			publishTurn, err := k.prepareCheckpointTurn(journal, run, pendingNode.PreviousTurnNodeHash, pendingHash, now)
-			if err != nil {
-				return err
+			var now int64
+			if tracked != nil && branch.UpdatedAtMs <= tracked.checkpointAtMs {
+				now = tracked.checkpointAtMs
+			} else {
+				// An archival rewind can restore the base with a newer stamp.
+				// Moving that Branch again is a new write.
+				now = k.Clock.NowMs()
+				if tracked != nil && now < branch.UpdatedAtMs {
+					return newKernelError("branch_updated_at_regressed", "branch update time regressed")
+				}
 			}
 			swapped, err := k.Backend.CompareAndSwapBranchHead(run.BranchID, pendingNode.PreviousTurnNodeHash, pendingHash, now)
 			if err != nil {
 				return err
 			}
 			if swapped {
-				publishTurn()
 				branch.HeadTurnNodeHash = pendingHash
 			} else {
 				branch, ok = k.Backend.GetBranch(run.BranchID)
@@ -113,6 +130,9 @@ func (k *Kernel) ReconcileRun(runID string) error {
 		// terminal (preempt/complete) node misattributed as a completed
 		// step.
 		if branch.HeadTurnNodeHash == pendingHash {
+			if publishTurn != nil {
+				publishTurn()
+			}
 			run.CreatedTurnNodes = append(run.CreatedTurnNodes, pendingHash)
 			switch run.PendingCheckpointKind {
 			case PendingCheckpointKindComplete:
@@ -150,7 +170,12 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			}
 			run.PendingCheckpointHash = ""
 			run.PendingCheckpointKind = ""
-			k.Backend.UpdateRun(run)
+			if tracked != nil {
+				// Fold the marker into its Run without changing its activity time.
+				journal.updateRunAt(run, run.UpdatedAtMs)
+			} else {
+				k.Backend.UpdateRun(run)
+			}
 			return nil
 		}
 		// The branch head is neither the run's active node nor its
@@ -172,6 +197,11 @@ func (k *Kernel) ReconcileRun(runID string) error {
 		return nil
 	}
 
+	// Tracked Runs record each checkpoint explicitly. A foreign successor
+	// left after a lost CAS is never evidence of a completed step.
+	if tracked != nil {
+		return nil
+	}
 	if branch.HeadTurnNodeHash == activeHash {
 		return nil
 	}

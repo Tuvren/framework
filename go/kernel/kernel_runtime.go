@@ -709,9 +709,9 @@ func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash 
 	}
 	if turnIndex >= 0 {
 		if journal.trackedRuns == nil {
-			journal.trackedRuns = make(map[string]string)
+			journal.trackedRuns = make(map[string]*trackedTurn)
 		}
-		journal.trackedRuns[runID] = turnID
+		journal.trackedRuns[runID] = &trackedTurn{id: turnID}
 	}
 	return nil
 }
@@ -892,7 +892,12 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	pendingMarker := run
 	pendingMarker.PendingCheckpointHash = hash
 	pendingMarker.PendingCheckpointKind = kind
-	k.Backend.UpdateRun(pendingMarker)
+	if journal != nil && journal.trackedRuns[run.RunID] != nil {
+		journal.trackedRuns[run.RunID].checkpointAtMs = now
+		journal.updateRunAt(pendingMarker, now)
+	} else {
+		k.Backend.UpdateRun(pendingMarker)
+	}
 
 	run.CreatedTurnNodes = append(run.CreatedTurnNodes, hash)
 
