@@ -1,13 +1,31 @@
-export type ControlPartition = "memory" | "durable";
+export const LIVE_CONTROL_PARTITIONS = [
+  "memory",
+  "durable-local",
+  "durable-shared",
+] as const;
 
-// Keep SQLite and PostgreSQL together. Their conditional assertions cover
-// different outcomes of the same operations.
-export const controlPartition = (manifest: {
+export type ControlPartition =
+  | (typeof LIVE_CONTROL_PARTITIONS)[number]
+  | "durable";
+
+interface ControlCapabilities {
   capabilities: readonly string[];
-}): ControlPartition =>
+}
+
+// The durable bundle contract exercises both storage models in one test.
+export const controlPartition = (manifest: ControlCapabilities) =>
   manifest.capabilities.includes("kernel.persistence.durable")
     ? "durable"
     : "memory";
+
+export const liveControlPartition = (manifest: ControlCapabilities) => {
+  if (controlPartition(manifest) === "memory") {
+    return "memory";
+  }
+  return manifest.capabilities.includes("kernel.shared-lease-clock")
+    ? "durable-shared"
+    : "durable-local";
+};
 
 export interface NegativeControlPortConfig {
   activationOperation: string;

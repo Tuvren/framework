@@ -31,7 +31,7 @@ runs:
       shell: bash
       run: |
         case "${VERIFY_GROUP:-}" in
-          tools|durable-certificates|durable-controls) omit=(rust go dart python python.uv) ;;
+          tools|compatibility|durable-*) omit=(rust go dart python python.uv) ;;
           adapters|harness|memory-certificates|memory-controls) omit=(go dart python python.uv) ;;
           packages) omit=(rust) ;;
           *) exit 0 ;;
