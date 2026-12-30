@@ -209,6 +209,7 @@ export const createKernelVerificationPhases = (options: {
               "tools/conformance/harness/test/backend-spi-binding.test.ts",
               "tools/conformance/harness/test/cross-transport-kernel-memory.test.ts",
               "tools/conformance/harness/test/kernel-binding-frame-boundary.test.ts",
+              "tools/conformance/harness/test/kernel-turn-order.test.ts",
             ],
             id: "shared-backend process, clock, and cross-transport contracts",
           },
