@@ -1,0 +1,184 @@
+// Copyright 2026 Oscar Yáñez Cisterna (@SkrOYC)
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package kernel
+
+import (
+	"slices"
+	"sync"
+)
+
+// Turn spans a lineage segment. An empty ParentTurnID means no predecessor.
+type Turn struct {
+	TurnID, ThreadID, BranchID, ParentTurnID string
+	StartTurnNodeHash, HeadTurnNodeHash      string
+	CreatedAtMs, UpdatedAtMs                 int64
+}
+
+// A Scope owns one explicit journal. Lock it before any individual Backend
+// operation, including reclamation, to serialize validation and publication.
+type turnJournal struct {
+	sync.Mutex
+	entries []Turn
+}
+
+func (b *InMemoryBackend) turnJournal() *turnJournal       { return &b.state().turns }
+func (b *FaultInjectingBackend) turnJournal() *turnJournal { return journalFor(b.Backend) }
+
+func journalFor(b Backend) *turnJournal {
+	if owner, ok := b.(interface{ turnJournal() *turnJournal }); ok {
+		return owner.turnJournal()
+	}
+	return nil
+}
+
+func (j *turnJournal) index(id string) int {
+	return slices.IndexFunc(j.entries, func(t Turn) bool { return t.TurnID == id })
+}
+
+func validParent(prior []Turn, turn Turn) bool {
+	matched, named := false, false
+	for i := len(prior) - 1; i >= 0; i-- {
+		candidate := prior[i]
+		if candidate.ThreadID != turn.ThreadID || candidate.HeadTurnNodeHash != turn.StartTurnNodeHash {
+			continue
+		}
+		if candidate.BranchID == turn.BranchID {
+			return candidate.TurnID == turn.ParentTurnID
+		}
+		matched = true
+		named = named || candidate.TurnID == turn.ParentTurnID
+	}
+	return named || (!matched && turn.ParentTurnID == "")
+}
+
+// CreateTurn appends a Turn in this Scope's creation order.
+func (k *Kernel) CreateTurn(id, threadID, branchID, parentID, start string) error {
+	j := journalFor(k.Backend)
+	if j == nil {
+		return newKernelError("kernel_capability_unsupported", "backend does not store turns")
+	}
+	j.Lock()
+	defer j.Unlock()
+	if id == "" || j.index(id) >= 0 {
+		return newKernelError("kernel_runtime_turn_exists", "turn ID must be non-empty and unique")
+	}
+	branch, ok := k.Backend.GetBranch(branchID)
+	if !ok || branch.ThreadID != threadID {
+		return newKernelError("kernel_runtime_branch_thread_mismatch", "branch %q does not belong to thread %q", branchID, threadID)
+	}
+	thread, ok := k.Backend.GetThread(threadID)
+	if !ok || !k.turnNodeBelongsToThread(start, thread.RootTurnNodeHash) {
+		return newKernelError(ErrTurnNodeThreadMismatch, "turn start does not belong to thread %q", threadID)
+	}
+	now := k.Clock.NowMs()
+	turn := Turn{TurnID: id, ThreadID: threadID, BranchID: branchID, ParentTurnID: parentID, StartTurnNodeHash: start, HeadTurnNodeHash: start, CreatedAtMs: now, UpdatedAtMs: now}
+	if !validParent(j.entries, turn) {
+		if parentID == "" {
+			return newKernelError("kernel_runtime_turn_parent_required", "turn %q requires a predecessor", id)
+		}
+		return newKernelError("kernel_runtime_turn_parent_not_immediate_predecessor", "invalid predecessor for turn %q", id)
+	}
+	j.entries = append(j.entries, turn)
+	return nil
+}
+
+// GetTurn returns a copy of the current Turn, if present.
+func (k *Kernel) GetTurn(id string) (Turn, bool) {
+	j := journalFor(k.Backend)
+	if j == nil {
+		return Turn{}, false
+	}
+	j.Lock()
+	defer j.Unlock()
+	i := j.index(id)
+	if i < 0 {
+		return Turn{}, false
+	}
+	return j.entries[i], true
+}
+
+// ListTurnsByThread returns committed records in creation order.
+func (k *Kernel) ListTurnsByThread(threadID string) []Turn {
+	j := journalFor(k.Backend)
+	if j == nil {
+		return nil
+	}
+	j.Lock()
+	defer j.Unlock()
+	var result []Turn
+	for _, t := range j.entries {
+		if t.ThreadID == threadID {
+			result = append(result, t)
+		}
+	}
+	return result
+}
+
+// UpdateTurnHead permits only descendants that preserve every later link.
+func (k *Kernel) UpdateTurnHead(id, head string) error {
+	j := journalFor(k.Backend)
+	if j == nil {
+		return newKernelError("kernel_capability_unsupported", "backend does not store turns")
+	}
+	j.Lock()
+	defer j.Unlock()
+	i := j.index(id)
+	if i < 0 {
+		return newKernelError("kernel_runtime_missing_turn", "unknown turn %q", id)
+	}
+	if !k.turnNodeBelongsToThread(head, j.entries[i].StartTurnNodeHash) {
+		return newKernelError("turn_head_not_descendant", "head is outside turn %q", id)
+	}
+	publish, err := j.prepare(i, head, k.Clock.NowMs())
+	if err != nil {
+		return err
+	}
+	publish()
+	return nil
+}
+
+// Prepare without publishing. A failed Branch write leaves the Turn intact.
+func (j *turnJournal) prepare(i int, head string, now int64) (func(), error) {
+	next := j.entries[i]
+	if now < next.UpdatedAtMs {
+		return nil, newKernelError("turn_updated_at_regressed", "turn update time regressed")
+	}
+	previous := next.HeadTurnNodeHash
+	next.HeadTurnNodeHash, next.UpdatedAtMs = head, now
+	if previous != head {
+		draft := slices.Clone(j.entries)
+		draft[i] = next
+		for index := i + 1; index < len(draft); index++ {
+			child := draft[index]
+			if child.ThreadID == next.ThreadID && (child.StartTurnNodeHash == previous || child.StartTurnNodeHash == head) && !validParent(draft[:index], child) {
+				return nil, newKernelError("kernel_runtime_turn_head_has_dependent_turns", "turn %q would lose its predecessor", child.TurnID)
+			}
+		}
+	}
+	return func() { j.entries[i] = next }, nil
+}
+
+func (k *Kernel) prepareCheckpointTurn(j *turnJournal, run Run, previous, head string, now int64) (func(), error) {
+	if j == nil || j.index(run.TurnID) < 0 {
+		// Legacy Run callers do not create a semantic Turn.
+		return func() {}, nil
+	}
+	i := j.index(run.TurnID)
+	turn := j.entries[i]
+	if turn.BranchID != run.BranchID || !k.turnNodeBelongsToThread(previous, turn.StartTurnNodeHash) {
+		return nil, newKernelError("turn_head_not_descendant", "checkpoint is outside turn %q", run.TurnID)
+	}
+	return j.prepare(i, head, now)
+}

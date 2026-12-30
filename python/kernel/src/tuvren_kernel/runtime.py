@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import base64
 import json
+from functools import wraps
 from typing import Any
 
 from tuvren_kernel import identity, records
@@ -242,6 +243,13 @@ class TreeOps:
         return tree_hash
 
     def incorporate(self, base_turn_tree_hash: str, staged_results: list[dict[str, Any]]) -> str:
+        tree_hash, tree = self._prepare_incorporation(base_turn_tree_hash, staged_results)
+        self._kernel.backend.put_tree(tree_hash, tree)
+        return tree_hash
+
+    def _prepare_incorporation(
+        self, base_turn_tree_hash: str, staged_results: list[dict[str, Any]]
+    ) -> tuple[str, dict[str, Any]]:
         base = self._kernel.backend.get_tree(base_turn_tree_hash)
         if base is None:
             raise KernelRuntimeError(
@@ -267,10 +275,7 @@ class TreeOps:
                 manifest[target_path] = staged["objectHash"]
 
         tree_hash = _tree_identity_hash(base["schemaId"], manifest)
-        self._kernel.backend.put_tree(
-            tree_hash, {"schemaId": base["schemaId"], "manifest": manifest}
-        )
-        return tree_hash
+        return tree_hash, {"schemaId": base["schemaId"], "manifest": manifest}
 
     def diff(self, tree_hash_a: str, tree_hash_b: str) -> list[str]:
         tree_a = self._kernel.backend.get_tree(tree_hash_a)
@@ -536,12 +541,42 @@ class BranchOps:
         return {"branch": branch, "archiveBranch": archive_branch}
 
 
+def _serialize_turns(operation):
+    """Hold the shared backend lock from Turn validation through publication."""
+
+    @wraps(operation)
+    def serialized(self, *args, **kwargs):
+        with self._kernel.backend.turn_lock():
+            return operation(self, *args, **kwargs)
+
+    return serialized
+
+
+def _valid_parent(prior: list[dict[str, Any]], turn: dict[str, Any]) -> bool:
+    candidates = [
+        t
+        for t in prior
+        if t["threadId"] == turn["threadId"] and t["headTurnNodeHash"] == turn["startTurnNodeHash"]
+    ]
+    for candidate in reversed(candidates):
+        if candidate["branchId"] == turn["branchId"]:
+            return candidate["turnId"] == turn["parentTurnId"]
+    if not candidates:
+        return turn["parentTurnId"] is None
+    return any(t["turnId"] == turn["parentTurnId"] for t in candidates)
+
+
+def _public_turn(turn: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in turn.items() if key not in ("createdAtMs", "updatedAtMs")}
+
+
 class TurnOps:
-    """Minimal Section 5.3 Turn operations needed to build M2 Run scenarios."""
+    """Section 5.3 Turn admission and ordered lineage validation."""
 
     def __init__(self, kernel: RuntimeKernel) -> None:
         self._kernel = kernel
 
+    @_serialize_turns
     def create(
         self,
         turn_id: str,
@@ -575,11 +610,56 @@ class TurnOps:
             "startTurnNodeHash": start_turn_node_hash,
             "headTurnNodeHash": start_turn_node_hash,
         }
-        self._kernel.backend.put_turn(turn_id, record)
+        if not _valid_parent(self._kernel.backend.list_turns(), record):
+            code = (
+                "kernel_runtime_turn_parent_required"
+                if parent_turn_id is None
+                else "kernel_runtime_turn_parent_not_immediate_predecessor"
+            )
+            raise KernelRuntimeError(code, f"invalid predecessor for turn {turn_id}")
+        now = self._kernel.backend.now()
+        self._kernel.backend.put_turn(turn_id, {**record, "createdAtMs": now, "updatedAtMs": now})
         return record
 
     def get(self, turn_id: str) -> dict[str, Any] | None:
-        return self._kernel.backend.get_turn(turn_id)
+        turn = self._kernel.backend.get_turn(turn_id)
+        return None if turn is None else _public_turn(turn)
+
+    def list_by_thread(self, thread_id: str) -> list[dict[str, Any]]:
+        return [
+            _public_turn(t) for t in self._kernel.backend.list_turns() if t["threadId"] == thread_id
+        ]
+
+    @_serialize_turns
+    def update_head(self, turn_id: str, head: str) -> None:
+        turn = self._prepare_head(turn_id, head, head)
+        self._kernel.backend.put_turn(turn_id, turn)
+
+    def _prepare_head(
+        self, turn_id: str, head: str, lineage: str, branch: str | None = None
+    ) -> dict[str, Any]:
+        turns = self._kernel.backend.list_turns()
+        index = next((i for i, t in enumerate(turns) if t["turnId"] == turn_id), None)
+        if index is None:
+            raise KernelRuntimeError("kernel_runtime_missing_turn", f"unknown turn: {turn_id}")
+        turn = turns[index]
+        if (branch is not None and turn["branchId"] != branch) or not self._kernel.reaches(
+            lineage, turn["startTurnNodeHash"]
+        ):
+            raise KernelRuntimeError("turn_head_not_descendant", f"head outside turn {turn_id}")
+        now = self._kernel.backend.now()
+        if now < turn["updatedAtMs"]:
+            raise KernelRuntimeError("turn_updated_at_regressed", "turn update time regressed")
+        old = turn["headTurnNodeHash"]
+        turn.update(headTurnNodeHash=head, updatedAtMs=now)
+        for i in range(index + 1, len(turns)):
+            child = turns[i]
+            if child["startTurnNodeHash"] in (old, head) and not _valid_parent(turns[:i], child):
+                raise KernelRuntimeError(
+                    "kernel_runtime_turn_head_has_dependent_turns",
+                    f"head movement invalidates turn {child['turnId']}",
+                )
+        return turn
 
 
 class StagingOps:
@@ -649,7 +729,8 @@ class RunOps:
     ) -> dict[str, Any]:
         if self._kernel.backend.get_run(run_id) is not None:
             raise KernelRuntimeError("kernel_runtime_run_exists", f"runId exists: {run_id}")
-        if self._kernel.backend.get_turn(turn_id) is None:
+        turn = self._kernel.backend.get_turn(turn_id)
+        if turn is None:
             raise KernelRuntimeError("kernel_runtime_missing_turn", f"unknown turn: {turn_id}")
 
         branch = self._kernel.require_branch(branch_id)
@@ -659,6 +740,13 @@ class RunOps:
             raise KernelRuntimeError(
                 "kernel_runtime_run_branch_head_mismatch",
                 "run.create startTurnNodeHash does not match the branch's current head",
+            )
+
+        if turn["branchId"] != branch_id or not self._kernel.reaches(
+            start_turn_node_hash, turn["startTurnNodeHash"]
+        ):
+            raise KernelRuntimeError(
+                "kernel_runtime_run_turn_mismatch", f"run is outside turn {turn_id}"
             )
 
         for existing in self._kernel.backend.list_runs_for_branch(branch_id):
@@ -801,6 +889,7 @@ class RunOps:
                 expired.append(run)
         return expired
 
+    @_serialize_turns
     def preempt_stale(self, run_id: str) -> dict[str, Any]:
         """Section 5.2 stale-run preemption/recovery.
 
@@ -904,21 +993,24 @@ class RunOps:
         # sequence -- leaves a durable marker `run.reconcile` can inspect and
         # finish deterministically instead of a retry blindly re-
         # incorporating the same staged pool a second time).
-        event_hash = self._kernel.backend.put_object(
-            f"tuvren.kernel.preemption:{run_id}:stale_running_recovery".encode()
-        )
+        event = f"tuvren.kernel.preemption:{run_id}:stale_running_recovery".encode()
+        event_hash = identity.hash_raw_bytes(event)
         branch = self._kernel.require_branch(run["branchId"])
         head_node = self._kernel.backend.get_node(branch["headTurnNodeHash"])
         assert head_node is not None  # every stored branch head references a stored node
-        new_tree_hash = (
-            self._kernel.tree.incorporate(head_node["turnTreeHash"], staged)
-            if staged
-            else head_node["turnTreeHash"]
+        new_tree_hash, draft = self._kernel.tree._prepare_incorporation(
+            head_node["turnTreeHash"], staged
         )
 
         node_identity, node_hash = self._kernel.begin_checkpoint(
             run, branch, new_tree_hash, event_hash, staged
         )
+        turn = self._kernel.turn._prepare_head(
+            run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
+        )
+        self._kernel.backend.put_object(event)
+        if draft is not None:
+            self._kernel.backend.put_tree(new_tree_hash, draft)
         run["pendingCheckpoint"] = {
             "kind": "preempt",
             "stepId": None,
@@ -928,7 +1020,7 @@ class RunOps:
         self._kernel.touch_run(run)
         self._kernel.backend.put_run(run_id, run)
 
-        self._kernel.commit_checkpoint(run, branch, node_hash, node_identity)
+        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
 
         run["createdTurnNodes"].append(node_hash)
         run["status"] = "failed"
@@ -963,6 +1055,7 @@ class RunOps:
             "currentTurnNodeHash": branch["headTurnNodeHash"],
         }
 
+    @_serialize_turns
     def complete_step(
         self,
         run_id: str,
@@ -1004,10 +1097,13 @@ class RunOps:
                     "run.completeStep treeHash schemaId does not match the run's schemaId",
                 )
             new_tree_hash = tree_hash
+            draft = None
         else:
             head_node = self._kernel.backend.get_node(branch["headTurnNodeHash"])
             assert head_node is not None  # every stored branch head references a stored node
-            new_tree_hash = self._kernel.tree.incorporate(head_node["turnTreeHash"], staged)
+            new_tree_hash, draft = self._kernel.tree._prepare_incorporation(
+                head_node["turnTreeHash"], staged
+            )
 
         # Section 5.5's checkpoint transaction is three sequential backend
         # writes (`put_node`, `put_branch`, `clear_staged` -- see
@@ -1026,6 +1122,11 @@ class RunOps:
         node_identity, node_hash = self._kernel.begin_checkpoint(
             run, branch, new_tree_hash, event_hash, staged
         )
+        turn = self._kernel.turn._prepare_head(
+            run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
+        )
+        if draft is not None:
+            self._kernel.backend.put_tree(new_tree_hash, draft)
         run["pendingCheckpoint"] = {
             "stepId": step_id,
             "nodeHash": node_hash,
@@ -1034,7 +1135,7 @@ class RunOps:
         self._kernel.touch_run(run)
         self._kernel.backend.put_run(run_id, run)
 
-        self._kernel.commit_checkpoint(run, branch, node_hash, node_identity)
+        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
 
         run["createdTurnNodes"].append(node_hash)
         run["lastCompletedStepId"] = step_id
@@ -1045,6 +1146,7 @@ class RunOps:
 
         return {"checkpointed": True, "turnNodeHash": node_hash}
 
+    @_serialize_turns
     def reconcile(self, run_id: str) -> dict[str, Any]:
         """Section 5.7-style recovery reconciliation for a torn checkpoint.
 
@@ -1100,10 +1202,19 @@ class RunOps:
             # a head that legitimately moved elsewhere after the tear is
             # left alone (mirroring go/kernel/recovery.go's ReconcileRun).
             previous_head = pending["nodeIdentity"]["previousTurnNodeHash"]
-            swapped = self._kernel.backend.compare_and_swap_branch_head(
+            turn = (
+                self._kernel.turn._prepare_head(
+                    run["turnId"], node_hash, previous_head, run["branchId"]
+                )
+                if branch["headTurnNodeHash"] == previous_head
+                else None
+            )
+            swapped = turn is not None and self._kernel.backend.compare_and_swap_branch_head(
                 run["branchId"], previous_head, node_hash
             )
             branch = self._kernel.require_branch(run["branchId"])
+            if swapped:
+                self._kernel.backend.put_turn(run["turnId"], turn)
             if swapped or branch["headTurnNodeHash"] == node_hash:
                 self._kernel.backend.clear_staged(run_id)
             else:
@@ -1171,6 +1282,7 @@ class RunOps:
             "headTurnNodeHash": branch["headTurnNodeHash"],
         }
 
+    @_serialize_turns
     def complete(self, run_id: str, status: str, event_hash: str | None = None) -> dict[str, Any]:
         """Section 5.6 terminal-status completion.
 
@@ -1248,11 +1360,18 @@ class RunOps:
             branch = self._kernel.require_branch(run["branchId"])
             head_node = self._kernel.backend.get_node(branch["headTurnNodeHash"])
             assert head_node is not None
-            new_tree_hash = self._kernel.tree.incorporate(head_node["turnTreeHash"], staged)
+            new_tree_hash, draft = self._kernel.tree._prepare_incorporation(
+                head_node["turnTreeHash"], staged
+            )
 
             node_identity, node_hash = self._kernel.begin_checkpoint(
                 run, branch, new_tree_hash, event_hash, staged
             )
+            turn = self._kernel.turn._prepare_head(
+                run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
+            )
+            if draft is not None:
+                self._kernel.backend.put_tree(new_tree_hash, draft)
             run["pendingCheckpoint"] = {
                 "kind": "complete",
                 "stepId": None,
@@ -1263,7 +1382,7 @@ class RunOps:
             self._kernel.touch_run(run)
             self._kernel.backend.put_run(run_id, run)
 
-            self._kernel.commit_checkpoint(run, branch, node_hash, node_identity)
+            self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
 
             run["createdTurnNodes"].append(node_hash)
             run["pendingCheckpoint"] = None
@@ -1369,6 +1488,7 @@ class MaintenanceOps:
     def __init__(self, kernel: RuntimeKernel) -> None:
         self._kernel = kernel
 
+    @_serialize_turns
     def reclaim(self) -> dict[str, Any]:
         backend = self._kernel.backend
         capabilities = backend.capabilities()  # type: ignore[attr-defined]
@@ -1384,6 +1504,7 @@ class MaintenanceOps:
 
         released_archived_branches = self._sweep_archived_branches(keep_nodes)
         released_runs = self._sweep_runs(keep_nodes)
+        backend.retain_turns(keep_nodes)
         released_nodes = self._sweep_nodes(keep_nodes, grace_horizon_ms)
         released_trees = self._sweep_trees(keep_trees, grace_horizon_ms)
         released_objects = self._sweep_objects(keep_objects, grace_horizon_ms)
@@ -1848,6 +1969,23 @@ class RuntimeKernel:
         saw.
         """
 
+        with self.backend.turn_lock():
+            # Low-level sibling checkpoint writers may have no semantic Turn.
+            turn = None
+            if "turnId" in run:
+                turn = self.turn._prepare_head(
+                    run["turnId"], node_hash, branch["headTurnNodeHash"], branch["branchId"]
+                )
+            self._publish_checkpoint(run, branch, node_hash, node_identity, turn)
+
+    def _publish_checkpoint(
+        self,
+        run: dict[str, Any],
+        branch: dict[str, Any],
+        node_hash: str,
+        node_identity: dict[str, Any],
+        turn: dict[str, Any] | None,
+    ) -> None:
         self.backend.put_node(node_hash, {**node_identity, "hash": node_hash})
         swapped = self.backend.compare_and_swap_branch_head(
             branch["branchId"], branch["headTurnNodeHash"], node_hash
@@ -1857,6 +1995,8 @@ class RuntimeKernel:
                 "kernel_runtime_checkpoint_lateral_conflict",
                 f"branch {branch['branchId']} head moved before this checkpoint committed",
             )
+        if turn is not None:
+            self.backend.put_turn(run["turnId"], turn)
         self.backend.clear_staged(run["runId"])
 
     def checkpoint(

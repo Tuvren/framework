@@ -184,8 +184,7 @@ extension KernelLeaseOps on Kernel {
     final staged = backend.drainStagedResults(runId);
 
     final eventBytes = encodeCanonical(_preemptionEventRecord(runId));
-    final eventHash =
-        backend.putObject(_preemptionEventMediaType, eventBytes).hash;
+    final eventHash = hashBytesToHex(eventBytes);
 
     var current = run;
     try {
@@ -201,6 +200,7 @@ extension KernelLeaseOps on Kernel {
         '',
         staged,
         PendingCheckpointKind.preempt,
+        preemptionEvent: eventBytes,
       );
       current = updatedRun;
     } on _CheckpointFault catch (fault) {

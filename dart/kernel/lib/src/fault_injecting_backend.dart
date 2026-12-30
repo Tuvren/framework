@@ -24,6 +24,7 @@ library;
 import 'backend.dart';
 import 'clock.dart';
 import 'errors.dart';
+import 'turn.dart';
 import 'validate.dart';
 
 /// A point in the checkpoint-commit sequence a [FaultPlan] can target.
@@ -76,7 +77,10 @@ KernelException _injectedFaultError(FaultPoint point) => KernelException(
 /// [AfterCommitBeforeAckHook] seam `Kernel.checkpointRun` calls) fails at
 /// `plan.point`, for exercising crash-recovery behavior. Every other
 /// [Backend] method passes straight through to [inner] unmodified.
-final class FaultInjectingBackend implements Backend, AfterCommitBeforeAckHook {
+final class FaultInjectingBackend
+    implements Backend, AfterCommitBeforeAckHook, TurnStorage {
+  @override
+  TurnJournal? get turnJournal => journalFor(inner);
   FaultInjectingBackend(this.inner, this.plan);
 
   final Backend inner;

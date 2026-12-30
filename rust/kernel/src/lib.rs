@@ -12,6 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Turn compatibility
+//!
+//! Callers matching stale same-Branch parents must replace `turn_parent_not_immediate` with `kernel_runtime_turn_parent_not_immediate_predecessor`.
+//! Head changes that would invalidate earlier links now fail with `kernel_runtime_turn_head_has_dependent_turns`, including during checkpointing.
+//! Both errors use gRPC `FailedPrecondition` and retain the kernel code in the error payload.
+
 pub mod cbor;
 pub mod identity;
 pub mod memory;

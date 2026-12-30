@@ -208,9 +208,9 @@ func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
 	if err != nil {
 		return err
 	}
-	eventHash := k.Backend.PutObject(preemptionEventMediaType, eventBytes).Hash
+	eventHash := HashBytesToHex(eventBytes)
 
-	hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindPreempt)
+	hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindPreempt, eventBytes)
 	if err != nil {
 		if hash == "" {
 			// The checkpoint never became durable: nothing consumed

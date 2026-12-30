@@ -40,6 +40,7 @@ import 'errors.dart';
 import 'identity.dart';
 import 'reclamation.dart';
 import 'record.dart';
+import 'turn.dart';
 import 'validate.dart';
 
 part 'lease.dart';
@@ -163,6 +164,16 @@ class Kernel {
     Map<String, PathValue> changes, {
     String? base,
   }) {
+    final tree = _buildTurnTree(schemaId, changes, base: base);
+    backend.putTurnTree(tree);
+    return tree.hash;
+  }
+
+  TurnTree _buildTurnTree(
+    String schemaId,
+    Map<String, PathValue> changes, {
+    String? base,
+  }) {
     final schema = _getSchema(schemaId);
     _validateTurnTreeChangeSet(schema, changes);
 
@@ -195,10 +206,7 @@ class Kernel {
     }
 
     final hash = hashRecord(turnTreeIdentityRecord(schemaId, manifest));
-    backend.putTurnTree(
-      TurnTree(hash: hash, schemaId: schemaId, manifest: manifest),
-    );
-    return hash;
+    return TurnTree(hash: hash, schemaId: schemaId, manifest: manifest);
   }
 
   /// Validates a caller-supplied [changes] map against [schema] before
@@ -686,7 +694,90 @@ class Kernel {
     }
   }
 
-  // --- run lifecycle ---
+  // --- Turn lifecycle ---
+
+  /// Creates a Turn with the latest eligible same-Branch predecessor, or a fork source.
+  Turn createTurn(
+    String id,
+    String threadId,
+    String branchId,
+    String? parentTurnId,
+    String start,
+  ) {
+    final journal = journalFor(backend);
+    if (journal == null) {
+      throw KernelException(
+        'kernel_capability_unsupported',
+        'backend does not store turns',
+      );
+    }
+    final thread = backend.getThread(threadId);
+    if (thread == null ||
+        !_turnNodeBelongsToThread(start, thread.rootTurnNodeHash)) {
+      throw KernelException(
+        errTurnNodeThreadMismatch,
+        'turn start is outside its thread',
+      );
+    }
+    if (backend.getBranch(branchId)?.threadId != threadId) {
+      throw KernelException(
+        'kernel_runtime_branch_thread_mismatch',
+        'branch is outside the thread',
+      );
+    }
+    final now = clock.nowMs();
+    final turn = (
+      turnId: id,
+      threadId: threadId,
+      branchId: branchId,
+      parentTurnId: parentTurnId,
+      startTurnNodeHash: start,
+      headTurnNodeHash: start,
+      createdAtMs: now,
+      updatedAtMs: now,
+    );
+    journal.append(turn);
+    return turn;
+  }
+
+  Turn? getTurn(String id) => journalFor(backend)?.get(id);
+
+  List<Turn> listTurnsByThread(String threadId) =>
+      journalFor(backend)?.list(threadId) ?? [];
+
+  void updateTurnHead(String id, String head) {
+    final turn = getTurn(id);
+    if (turn == null) {
+      throw KernelException('kernel_runtime_missing_turn', 'unknown turn');
+    }
+    if (!_turnNodeBelongsToThread(head, turn.startTurnNodeHash)) {
+      throw KernelException(
+        'turn_head_not_descendant',
+        'head is outside the turn',
+      );
+    }
+    journalFor(backend)!.prepare(turn, head, clock.nowMs())();
+  }
+
+  void Function()? _prepareCheckpointTurn(
+    Run run,
+    String previous,
+    String head,
+    int now,
+  ) {
+    final turn = getTurn(run.turnId);
+    if (turn == null) return null;
+    if (turn.branchId != run.branchId ||
+        !_turnNodeBelongsToThread(previous, turn.startTurnNodeHash)) {
+      throw KernelException(
+        'turn_head_not_descendant',
+        'checkpoint is outside the turn',
+      );
+    }
+    return journalFor(backend)!.prepare(turn, head, now);
+  }
+
+  // --- Run lifecycle ---
 
   /// Rejects a declared step sequence that repeats the same step id more
   /// than once ([errDuplicateStepId]).
@@ -726,6 +817,18 @@ class Kernel {
         errRunBranchHeadMismatch,
         'run start turn node "$startTurnNodeHash" does not match branch "$branchId"\'s '
         'current head "${branch.headTurnNodeHash}"',
+      );
+    }
+    final turn = getTurn(turnId);
+    if (turn != null &&
+        (turn.branchId != branchId ||
+            !_turnNodeBelongsToThread(
+              startTurnNodeHash,
+              turn.startTurnNodeHash,
+            ))) {
+      throw KernelException(
+        'kernel_runtime_run_turn_mismatch',
+        'run is outside its turn',
       );
     }
     _requireUniqueStepIds(stepSequence);
@@ -785,14 +888,14 @@ class Kernel {
   /// Derives a new turn tree from [baseTreeHash] by applying [consumed]
   /// onto it per [schema]'s incorporation rules (kernel spec §5.5): an
   /// ordered target path appends the staged result's object hash, a
-  /// single target path replaces the value outright. Returns
-  /// [baseTreeHash] unchanged when [consumed] is empty.
-  String _incorporateStagedResults(
+  /// single target path replaces the value outright. Returns no draft
+  /// when [consumed] is empty and the base tree can be reused.
+  TurnTree? _incorporateStagedResults(
     TurnTreeSchema schema,
     String baseTreeHash,
     List<StagedResult> consumed,
   ) {
-    if (consumed.isEmpty) return baseTreeHash;
+    if (consumed.isEmpty) return null;
 
     final baseTree = backend.getTurnTree(baseTreeHash);
     if (baseTree == null) {
@@ -833,7 +936,7 @@ class Kernel {
       }
     }
 
-    return createTurnTree(schema.schemaId, changes, base: baseTreeHash);
+    return _buildTurnTree(schema.schemaId, changes, base: baseTreeHash);
   }
 
   /// Mints a new turn node chained onto [run]'s active turn node, advances
@@ -865,8 +968,9 @@ class Kernel {
     String eventHash,
     String treeHash,
     List<StagedResult> consumed,
-    PendingCheckpointKind kind,
-  ) {
+    PendingCheckpointKind kind, {
+    List<int>? preemptionEvent,
+  }) {
     if (run.pendingCheckpointHash.isNotEmpty) {
       throw _CheckpointFault(
         '',
@@ -881,6 +985,8 @@ class Kernel {
 
     final String hash;
     final TurnNode newNode;
+    final void Function()? publishTurn;
+    final int now;
     try {
       final schema = _getSchema(run.schemaId);
 
@@ -893,14 +999,18 @@ class Kernel {
         );
       }
 
-      final newTreeHash =
+      final draftTree =
           treeHash.isEmpty
               ? _incorporateStagedResults(
                 schema,
                 activeNode.turnTreeHash,
                 consumed,
               )
-              : treeHash;
+              : null;
+      final newTreeHash =
+          treeHash.isNotEmpty
+              ? treeHash
+              : draftTree?.hash ?? activeNode.turnTreeHash;
 
       final unhashed = TurnNode(
         hash: '',
@@ -920,6 +1030,12 @@ class Kernel {
         consumedStagedResults: consumed,
       );
 
+      now = clock.nowMs();
+      publishTurn = _prepareCheckpointTurn(run, activeHash, hash, now);
+      if (preemptionEvent != null) {
+        backend.putObject(_preemptionEventMediaType, preemptionEvent);
+      }
+      if (draftTree != null) backend.putTurnTree(draftTree);
       // The checkpoint commit sequence's first durable write. A
       // FaultInjectingBackend's "before-commit" fault point fires here:
       // the write never happens, run.createdTurnNodes is never extended,
@@ -948,7 +1064,8 @@ class Kernel {
     // already durable, but the branch head is left exactly where it was,
     // modeling a genuine torn checkpoint.
     try {
-      backend.updateBranchHead(run.branchId, hash, clock.nowMs());
+      backend.updateBranchHead(run.branchId, hash, now);
+      publishTurn?.call();
     } catch (e) {
       throw _CheckpointFault(hash, e);
     }
@@ -1257,13 +1374,24 @@ class Kernel {
         // node is durable, but the head move never happened. Move it
         // now, CAS'd from exactly the head the pending node was minted
         // against -- never a blind unconditional write.
+        final now = clock.nowMs();
+        final publishTurn =
+            branch.headTurnNodeHash == pendingNode.previousTurnNodeHash
+                ? _prepareCheckpointTurn(
+                  run,
+                  pendingNode.previousTurnNodeHash,
+                  pendingHash,
+                  now,
+                )
+                : null;
         final swapped = backend.compareAndSwapBranchHead(
           run.branchId,
           pendingNode.previousTurnNodeHash,
           pendingHash,
-          clock.nowMs(),
+          now,
         );
         if (swapped) {
+          publishTurn?.call();
           branch.headTurnNodeHash = pendingHash;
         } else {
           final refreshed = backend.getBranch(run.branchId);
