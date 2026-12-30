@@ -861,6 +861,16 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		defer journal.Unlock()
 	}
 	now := k.Clock.NowMs()
+	tracked := journal != nil && journal.trackedRuns[run.RunID] != nil
+	if tracked {
+		branch, ok := k.Backend.GetBranch(run.BranchID)
+		if !ok || branch.HeadTurnNodeHash != activeHash {
+			return "", run, newKernelError(ErrCheckpointLateralConflict, "branch %q no longer points to run base %q", run.BranchID, activeHash)
+		}
+		if now < branch.UpdatedAtMs {
+			return "", run, newKernelError("branch_updated_at_regressed", "branch update time regressed")
+		}
+	}
 	publishTurn, err := k.prepareCheckpointTurn(journal, run, activeHash, hash, now)
 	if err != nil {
 		return "", run, err
@@ -892,51 +902,32 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	pendingMarker := run
 	pendingMarker.PendingCheckpointHash = hash
 	pendingMarker.PendingCheckpointKind = kind
-	if journal != nil && journal.trackedRuns[run.RunID] != nil {
+	if tracked {
 		journal.trackedRuns[run.RunID].checkpointAtMs = now
 		journal.updateRunAt(pendingMarker, now, nil)
 	} else {
 		k.Backend.UpdateRun(pendingMarker)
 	}
 
-	run.CreatedTurnNodes = append(run.CreatedTurnNodes, hash)
-
-	// A run's checkpoints advance its branch's turn head directly: the
-	// branch that hosts a live run always tracks that run's most recent
-	// turn node. This is always a same-or-forward movement by
-	// construction (the new node's previousTurnNodeHash is the branch's
-	// current head), so it can never fail the lineage check SetBranchHead
-	// itself enforces for externally requested head movements.
-	//
-	// INVARIANT this non-CAS write depends on: "the live run's active
-	// turn node == the branch head" between this function's initial read
-	// and this write. That holds because this kernel is single-writer
-	// within a process (one embedded caller, no concurrent goroutines
-	// mutating one branch), and the only paths that move a head outside a
-	// run's own checkpoints — SetBranchHead and CommitSiblingCheckpoint —
-	// respectively fail active runs first and CAS from an explicit
-	// expected head. If this port ever admits intra-process concurrency,
-	// this write must become CompareAndSwapBranchHead from
-	// activeNode.Hash (as CommitSiblingCheckpoint and ReconcileRun
-	// already do).
-	//
-	// UpdateBranchHead is the checkpoint commit sequence's second durable
-	// write. A FaultInjectingBackend's "mid-commit" fault point fires here
-	// without performing the move at all: the turn node written just above
-	// is already durable (with consumed embedded as its
-	// ConsumedStagedResults), but the branch head is left exactly where it
-	// was, modeling a genuine torn checkpoint — a crash after the node
-	// lands but before the head advance that would have made it live.
-	// Kernel.CompleteStep / Kernel.CompleteRun return this error to their
-	// caller without persisting the in-memory run record's
-	// CreatedTurnNodes/CurrentStepIndex advance, so ReconcileRun
-	// (recovery.go) is what later discovers the durable-but-unreferenced
-	// node — via the run's own durably-recorded PendingCheckpointHash,
-	// written just above — and rolls both the branch head and the run
-	// record forward to it.
-	if _, err := k.Backend.UpdateBranchHead(run.BranchID, hash, now); err != nil {
+	// As in recovery, a sibling can publish this node and then advance again.
+	// Restore staging only if the winning lineage excludes this checkpoint.
+	if tracked {
+		swapped, err := k.Backend.CompareAndSwapBranchHead(run.BranchID, activeHash, hash, now)
+		if err != nil {
+			return hash, run, err
+		}
+		if !swapped {
+			branch, ok := k.Backend.GetBranch(run.BranchID)
+			if !ok || (branch.HeadTurnNodeHash != hash && !k.isStrictAncestor(branch.HeadTurnNodeHash, hash)) {
+				journal.trackedRuns[run.RunID].checkpointAtMs = 0
+				journal.updateRunAt(run, run.UpdatedAtMs, consumed)
+				return hash, run, newKernelError(ErrCheckpointLateralConflict, "branch %q moved before checkpoint publication", run.BranchID)
+			}
+		}
+	} else if _, err := k.Backend.UpdateBranchHead(run.BranchID, hash, now); err != nil {
 		return hash, run, err
 	}
+	run.CreatedTurnNodes = append(run.CreatedTurnNodes, hash)
 	publishTurn()
 
 	// afterCommitBeforeAckHook, if the backend exposes one (see
@@ -1018,11 +1009,8 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 				k.Backend.StageResult(runID, result)
 			}
 		}
-		// hash != "" means the checkpoint's durable writes already
-		// succeeded (a "mid-commit" or "after-commit-before-ack" fault):
-		// the turn node and branch head are real, but this run record is
-		// deliberately left un-advanced here. ReconcileRun (recovery.go)
-		// repairs it forward to match the branch head that already moved.
+		// A durable node leaves recovery responsible for interrupted writes.
+		// On a definite CAS loss, checkpointRun already restored staging.
 		return "", err
 	}
 
@@ -1102,12 +1090,8 @@ func (k *Kernel) CompleteRun(runID, eventHash string) error {
 					k.Backend.StageResult(runID, result)
 				}
 			}
-			// hash != "" means the checkpoint's durable writes already
-			// succeeded (a "mid-commit" fault): the turn node is real
-			// (with staged embedded as its ConsumedStagedResults) even
-			// though the branch head was never moved to it and this run
-			// record is deliberately left un-advanced here. ReconcileRun
-			// (recovery.go) repairs it forward.
+			// A durable node leaves recovery responsible for interrupted writes.
+			// On a definite CAS loss, checkpointRun already restored staging.
 			return err
 		}
 		run = updatedRun

@@ -70,9 +70,8 @@ const int _maxLineageWalkDepth = 100000;
 /// Carries `_checkpointRun`'s failure detail across the throw/catch
 /// boundary: [hash] is `''` when the checkpoint's turn node never became
 /// durable (so the caller must restage `consumed`), or the real minted
-/// hash when the durable writes already succeeded and only the
-/// branch-head move or after-commit hook failed (so the caller must NOT
-/// restage -- `reconcileRun` owns recovering that state). Mirrors the
+/// hash when the node is durable. Recovery owns interrupted writes.
+/// A definite CAS loss has already restored staging. Mirrors the
 /// `(hash string, run Run, err error)` triple `go/kernel/kernel_runtime.go`'s
 /// `checkpointRun` returns.
 ///
@@ -999,12 +998,13 @@ class Kernel {
 
     final String hash;
     final TurnNode newNode;
+    final String activeHash;
     final void Function()? publishTurn;
     final int now;
     try {
       final schema = _getSchema(run.schemaId);
 
-      final activeHash = _activeTurnNodeHash(run);
+      activeHash = _activeTurnNodeHash(run);
       final activeNode = backend.getTurnNode(activeHash);
       if (activeNode == null) {
         throw KernelException(
@@ -1045,6 +1045,21 @@ class Kernel {
       );
 
       now = clock.nowMs();
+      if (journalFor(backend)?.trackedTurn(run.runId) != null) {
+        final branch = backend.getBranch(run.branchId);
+        if (branch == null || branch.headTurnNodeHash != activeHash) {
+          throw KernelException(
+            errCheckpointLateralConflict,
+            'branch "${run.branchId}" no longer points to run base "$activeHash"',
+          );
+        }
+        if (now < branch.updatedAtMs) {
+          throw KernelException(
+            'branch_updated_at_regressed',
+            'branch update time regressed',
+          );
+        }
+      }
       publishTurn = _prepareCheckpointTurn(run, activeHash, hash, now);
       if (preemptionEvent != null) {
         backend.putObject(_preemptionEventMediaType, preemptionEvent);
@@ -1079,8 +1094,29 @@ class Kernel {
     // already durable, but the branch head is left exactly where it was,
     // modeling a genuine torn checkpoint.
     try {
-      backend.updateBranchHead(run.branchId, hash, now);
-      publishTurn?.call();
+      if (publishTurn == null) {
+        backend.updateBranchHead(run.branchId, hash, now);
+      } else {
+        if (!backend.compareAndSwapBranchHead(
+          run.branchId,
+          activeHash,
+          hash,
+          now,
+        )) {
+          // A sibling can publish this node and then advance again.
+          final winner = backend.getBranch(run.branchId)?.headTurnNodeHash;
+          if (winner == null ||
+              (winner != hash && !_isStrictAncestor(winner, hash))) {
+            // Retiring a losing marker also restores its drained work.
+            backend.updateRun(run);
+            throw KernelException(
+              errCheckpointLateralConflict,
+              'branch "${run.branchId}" moved before checkpoint publication',
+            );
+          }
+        }
+        publishTurn();
+      }
     } catch (e) {
       throw _CheckpointFault(hash, e);
     }

@@ -26,7 +26,7 @@ const steps = [
 
 typedef Json = Map<String, dynamic>;
 
-// Let the sibling win after reconciliation reads the base but before its CAS.
+// Let the sibling win between the base check and publication.
 class _SiblingBeforeSwap extends InMemoryBackend {
   _SiblingBeforeSwap(super.clock);
 
@@ -360,6 +360,9 @@ void main() {
   }
 
   for (final scenario in [
+    'publication race',
+    'published same',
+    'published successor',
     'early',
     'late',
     'same hash',
@@ -396,6 +399,84 @@ void main() {
         status: StagedResultStatus.completed,
       );
       kernel.stageResult('run', second);
+      if (scenario == 'published same' || scenario == 'published successor') {
+        late String pending;
+        late String winner;
+        backend.publish = () {
+          pending = backend.getRun('run')!.pendingCheckpointHash;
+          final node = backend.getTurnNode(pending)!;
+          winner = kernel.commitSiblingCheckpoint('main', root, node);
+          expect(winner, pending);
+          if (scenario == 'published successor') {
+            winner = kernel.commitSiblingCheckpoint(
+              'main',
+              pending,
+              backend.getTurnNode(root)!,
+            );
+          }
+        };
+        final head = kernel.completeStep('run', 'step', '', '');
+        expect(head, pending);
+        kernel.reconcileRun('run');
+        final run = backend.getRun('run')!;
+        expect(run.pendingCheckpointHash, isEmpty);
+        expect(run.currentStepIndex, 1);
+        expect(run.createdTurnNodes, [pending]);
+        expect(kernel.getTurn('turn')!.headTurnNodeHash, pending);
+        expect(backend.getBranch('main')!.headTurnNodeHash, winner);
+        final state = kernel.recoveryState('run');
+        expect(state.uncommittedStagedResults, isEmpty);
+        expect(state.consumedStagedResults, [staged, second]);
+        return;
+      }
+      if (scenario == 'publication race') {
+        final (token, expires) = kernel.acquireLease('run', 'owner', 1);
+        clock.setMs(expires);
+        final before = backend.getRun('run')!;
+        final turn = kernel.getTurn('turn');
+        final later = StagedResult(
+          taskId: 'later',
+          objectHash: staged.objectHash,
+          objectType: 'message',
+          timestamp: expires,
+          status: StagedResultStatus.completed,
+        );
+        late String winner;
+        backend.publish = () {
+          winner = kernel.commitSiblingCheckpoint(
+            'main',
+            root,
+            backend.getTurnNode(root)!,
+          );
+          backend.stageResult('run', later);
+        };
+        expectKernelError(
+          () => kernel.completeStep('run', 'step', '', ''),
+          errCheckpointLateralConflict,
+        );
+        expectKernelError(
+          () => kernel.preemptStaleRun('run', expires),
+          errCheckpointLateralConflict,
+        );
+        kernel.reconcileRun('run');
+        final after = backend.getRun('run')!;
+        expect(after.updatedAtMs, before.updatedAtMs);
+        expect(after.leaseToken, token);
+        expect(after.status, RunStatus.running);
+        expect(after.currentStepIndex, 0);
+        expect(after.createdTurnNodes, isEmpty);
+        expect(after.pendingCheckpointHash, isEmpty);
+        expect(after.pendingTurnUpdatedAtMs, isNull);
+        expect(kernel.getTurn('turn'), turn);
+        expect(backend.getBranch('main')!.headTurnNodeHash, winner);
+        expect(kernel.recoveryState('run').uncommittedStagedResults, [
+          staged,
+          second,
+          later,
+        ]);
+        kernel.createTurn('child', thread, 'main', 'turn', root);
+        return;
+      }
       kernel.backend = FaultInjectingBackend(
         backend,
         FaultPlan(
@@ -482,6 +563,15 @@ void main() {
 
           recovered.reconcileRun('run');
           check();
+          expectKernelError(
+            () => recovered.completeStep('run', 'step', '', ''),
+            errCheckpointLateralConflict,
+          );
+          expectKernelError(
+            () => recovered.completeRun('run', staged.objectHash),
+            errCheckpointLateralConflict,
+          );
+          check();
           clock.setMs(leaselessRunExpiryMs + 5000);
           recovered.reclaim();
           expect(backend.getTurnNode(head), isNull);
@@ -536,6 +626,21 @@ void main() {
       final state = recovered.recoveryState('run');
       expect(state.consumedStagedResults, [staged, second]);
       expect(state.uncommittedStagedResults, isEmpty);
+      if (scenario == 'descendant') {
+        expectKernelError(
+          () => recovered.completeRun('run', staged.objectHash),
+          errCheckpointLateralConflict,
+        );
+        recovered.reconcileRun('run');
+        final after = backend.getRun('run')!;
+        expect(after.status, RunStatus.running);
+        expect(after.updatedAtMs, run.updatedAtMs);
+        expect(after.pendingCheckpointHash, isEmpty);
+        expect(after.createdTurnNodes, [head]);
+        expect(backend.listChildTurnNodes(head).single.hash, wantHead);
+        expect(recovered.getTurn('turn')!.headTurnNodeHash, head);
+        expect(backend.getBranch('main')!.headTurnNodeHash, wantHead);
+      }
       recovered.createTurn('child', thread, 'main', 'turn', head);
     });
   }
