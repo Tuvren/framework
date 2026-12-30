@@ -8045,7 +8045,7 @@ export const entriesDataKernelPacketTs = [
       "cm5lbC1jbG9jay1za2V3LXN5c2NhbGwuanNvbiIKICAgIH0sCiAgICB7CiAgICAgICJwbGFuSWQiOiAidHV2cmVuLmtlcm5l" +
       "bC5jb2RlYyIsCiAgICAgICJwbGFuVmVyc2lvbiI6ICIwLjEuMCIsCiAgICAgICJwYXRoIjogInNwZWMvY29uZm9ybWFuY2Uv" +
       "a2VybmVsL3BsYW5zL2tlcm5lbC1jb2RlYy5qc29uIgogICAgfSwKICAgIHsKICAgICAgInBsYW5JZCI6ICJ0dXZyZW4ua2Vy" +
-      "bmVsLmJhY2tlbmQtc3BpIiwKICAgICAgInBsYW5WZXJzaW9uIjogIjAuMi4wIiwKICAgICAgInBhdGgiOiAic3BlYy9jb25m" +
+      "bmVsLmJhY2tlbmQtc3BpIiwKICAgICAgInBsYW5WZXJzaW9uIjogIjAuMy4wIiwKICAgICAgInBhdGgiOiAic3BlYy9jb25m" +
       "b3JtYW5jZS9rZXJuZWwvcGxhbnMva2VybmVsLWJhY2tlbmQtc3BpLmpzb24iCiAgICB9LAogICAgewogICAgICAicGF0aCI6" +
       "ICJzcGVjL2NvbmZvcm1hbmNlL2tlcm5lbC9wbGFucy9rZXJuZWwtYmFja2VuZC1zcGktaW52YXJpYW50cy5qc29uIiwKICAg" +
       "ICAgInBsYW5JZCI6ICJ0dXZyZW4ua2VybmVsLmJhY2tlbmQtc3BpLmludmFyaWFudHMiLAogICAgICAicGxhblZlcnNpb24i" +
@@ -8276,7 +8276,7 @@ export const entriesDataKernelPacketTs = [
     id: "spec/kernel/authority-packet.json",
     kind: "packet",
     owner: "kernel",
-    sha256: "17665d4adc192f9c122e4cb498e4e70df0450c03ce7ed67a0411757a5ce57dcd",
+    sha256: "467ac57ee671debed386e47bec8648e50aee2b28afb62ec3fe71674a81d08be8",
   },
   {
     base64:
