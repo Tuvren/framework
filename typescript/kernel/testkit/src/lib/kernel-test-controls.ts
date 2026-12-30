@@ -4,6 +4,7 @@ import type { RuntimeBackend } from "@tuvren/kernel-protocol";
 import { createFaultInjectingBackend } from "./fault-injecting-backend.js";
 import type { FaultPoint } from "./fault-injecting-backend.js";
 import type { FaultInjectingBackendFactory } from "./kernel-mutant-types.js";
+import { scopeMaintenance } from "./scope-maintenance.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,9 +55,7 @@ export const createKernelFaultControl = (
     ...(inner.reclaim === undefined
       ? {}
       : { reclaim: inner.reclaim.bind(inner) }),
-    ...(inner.purgeScope === undefined
-      ? {}
-      : { purgeScope: inner.purgeScope.bind(inner) }),
+    ...scopeMaintenance(inner),
     transact: async (work) => await current.transact(work),
   };
   return {

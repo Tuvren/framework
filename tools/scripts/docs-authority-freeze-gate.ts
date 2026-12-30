@@ -248,6 +248,16 @@ const EVIDENCE = {
     fixture: "spec/conformance/engine/scenarios/runtime-api-scenarios.json",
     generatedArtifact: "spec/core/artifacts/json-schema",
   },
+  scopeRetirement: {
+    adapterCapability: "kernel.backend-spi; kernel.backend-spi.scope-removal",
+    authorityPacket: "spec/kernel/authority-packet.json",
+    compatibilityEvidence:
+      "reports/compatibility/evidence/certification-harness.kernel-typescript-certification.json; reports/compatibility/evidence/certification-harness.kernel-typescript-sqlite-certification.json; reports/compatibility/evidence/certification-harness.kernel-typescript-postgres-certification.json",
+    conformancePlan: "spec/conformance/kernel/plans/kernel-backend-spi.json",
+    fixture: "spec/conformance/kernel/fixtures/backend-spi/records.json",
+    generatedArtifact:
+      "tools/conformance/harness/generated/authority/data-kernel-plans.ts",
+  },
   turnOrder: {
     adapterCapability:
       "kernel.syscall; kernel.logical; kernel.protocol; kernel.backend-spi",
@@ -1307,6 +1317,18 @@ const classifyKernelTurnOrder = (
   section: string,
   text: string
 ): ClassificationDecision | null => {
+  if (section === "scope-retirement") {
+    return {
+      ...missingConformanceDecision(
+        "kernel Scope retirement",
+        EVIDENCE.scopeRetirement,
+        "KRT-J007",
+        "Pending refreshed compatibility evidence for the optional backend SPI. Shared checks sample stale writes, retirement and non-reuse."
+      ),
+      implementationEvidence:
+        "Native tests must separately verify serialization, rollback, lost confirmations, reattachment and every mutation family.",
+    };
+  }
   if (
     section === "durable-creation-order" ||
     section === "turn-operations" ||

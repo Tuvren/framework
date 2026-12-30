@@ -4,9 +4,9 @@
 
 The `kernel.backend-spi` capability exposes the backend service provider interface (SPI) on a constructed `RuntimeBackend` instance. The kernel operation catalogue defines the arguments and closed observations.
 
-First-party TypeScript backends with causal tracking reject nested `transact`, `reclaim` and `purgeScope` calls on the same instance, including after suspension. On SQLite and PostgreSQL, nested `health` and `fsck` calls return `{ ok: false, reason }` without waiting for the connection. Independent callers queue and cannot use a live transaction handle.
+First-party TypeScript backends with causal tracking reject nested `transact`, `reclaim`, `getScopeState`, `beginScopeClosure`, `retireScope` and `purgeScope` calls on the same instance, including after suspension. On SQLite and PostgreSQL, nested `health` and `fsck` calls return `{ ok: false, reason }` without waiting for the connection. Independent callers queue and cannot use a live transaction handle.
 
-Use the transaction handle only within `work`. The backend invalidates it before commit or rollback completes. Once the transaction settles, the handle cannot be reused, even on failure.
+Use the transaction handle only within `work`. Await every repository write. The first-party stores roll back an otherwise successful callback that leaves a write pending, reporting `scope_write_pending`. They retain the lock until issued mutations settle. The backend invalidates it before commit or rollback completes. Once the transaction settles, the handle cannot be reused, even on failure.
 
 SQLite and PostgreSQL supply causal tracking internally. The memory factory requires `asyncContext` with a host-provided `run` and `getStore` that isolate callers and propagate the store through asynchronous continuations.
 
@@ -22,12 +22,14 @@ When a write or commit rejects a catalogued invariant, the `RuntimeBackend` erro
 
 A successful void repository call returns an empty object. Reads return the stored fields, with bytes and nullable or optional fields represented by the catalogue. A missing optional SPI member returns `{"outcome":"unsupported"}`. Health exposes the native `ok` flag. Reclamation returns the native summary. To verify release or retention, read the affected records after the sweep. A successful scope removal invalidates the adapter instance for subsequent calls. Read from a second attachment to the same storage reference to verify the effect. The harness still destroys the instance and releases storage through its lifecycle.
 
+The [Scope retirement contract](../../../docs/KrakenKernelSpecification.md#scope-retirement) binds inspection, closure and retirement to native string results `open`, `closing` and `retired`. The binding forwards premature retirement as a native error with code `scope_not_closing`. The repository write rejection code after closure is `scope_write_closed`. After an unconfirmed purge, attach to the same substrate and retry.
+
 The optional SPI profiles each require the plan capability, `kernel.backend-spi`, and the substrate capability in the table. If the binding advertises a listed capability, it checks the corresponding member on the opened backend, once per instance, when the first SPI operation is dispatched on that instance. An absent member produces the typed configuration error `kernel_binding_configuration_invalid` in that case, and every later SPI operation on the instance reports the same error. The binding never runs the check for an instance that only receives kernel syscalls, so those lanes perform no extra backend transaction. A backend can expose an optional member without declaring its capability.
 
 | Profile | Substrate capability | Member |
 | --- | --- | --- |
 | `kernel.backend-spi.transaction-clock` | `kernel.backend-spi.transaction-clock` | `RuntimeBackendTx.now` |
-| `kernel.backend-spi.scope-removal` | `kernel.backend-spi.scope-removal` | `RuntimeBackend.purgeScope` |
+| `kernel.backend-spi.scope-removal` | `kernel.backend-spi.scope-removal` | `RuntimeBackend.getScopeState`, `beginScopeClosure`, `retireScope` and `purgeScope` |
 | `kernel.backend-spi.reclamation` | `kernel.reclamation` | `RuntimeBackend.reclaim` |
 | `kernel.backend-spi.thread-enumeration` | `kernel-protocol.thread.enumeration` | `ThreadRepository.list` |
 
@@ -50,6 +52,9 @@ The table maps each operation to its TypeScript action. Each operation ID has th
 | `observeAnnotations.set` | `RuntimeBackendTx.observeAnnotations.set(record)` |
 | `orderedPathChunks.get` | `RuntimeBackendTx.orderedPathChunks.get(chunkHash)` |
 | `orderedPathChunks.put` | `RuntimeBackendTx.orderedPathChunks.put(record)` |
+| `getScopeState` | `RuntimeBackend.getScopeState()` |
+| `beginScopeClosure` | `RuntimeBackend.beginScopeClosure()` |
+| `retireScope` | `RuntimeBackend.retireScope()` |
 | `purgeScope` | `RuntimeBackend.purgeScope()` |
 | `reclaim` | `RuntimeBackend.reclaim(options)` |
 | `runs.get` | `RuntimeBackendTx.runs.get(runId)` |

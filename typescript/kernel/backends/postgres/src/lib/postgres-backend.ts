@@ -18,10 +18,13 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import {
   createBackendTransactionGuard,
+  runScopedTransaction,
+  nextScopeState,
+  readScopeState,
   NOOP_PHASE_OBSERVER,
   restoreBackendMaintenanceError,
 } from "@tuvren/backend-shared";
-import type { PhaseObserver } from "@tuvren/backend-shared";
+import type { PhaseObserver, ScopeOperation } from "@tuvren/backend-shared";
 import { assertScope, DEFAULT_SCOPE } from "@tuvren/core";
 import type { Scope } from "@tuvren/core";
 import {
@@ -38,6 +41,7 @@ import type {
   RuntimeBackendTx as KrakenBackendTx,
   ReclamationOptions,
   ReclamationSummary,
+  ScopeState,
   StoredOrderedPathChunk,
   StoredTurnTreePath,
 } from "@tuvren/kernel-protocol";
@@ -119,7 +123,7 @@ import {
   ensurePostgresRelationalSchemaInitialized,
   validateRelationalSchemaPosture,
 } from "./postgres-schema-init.js";
-import { RELATIONAL_REQUIRED_TABLES } from "./postgres-schema.js";
+import { RELATIONAL_CONTENT_TABLES } from "./postgres-schema.js";
 import type { RelationalTableName } from "./postgres-schema.js";
 import type { DbSql } from "./postgres-sql.js";
 import {
@@ -685,19 +689,10 @@ const createRepositories = (
   schemaName: string,
   scope: string,
   now: () => number,
-  isTransactionActive: () => boolean,
+  assertTransactionActive: () => void,
   writeTracker: TransactionWriteTracker
 ): MutableRepositories => {
-  const assertTransactionActive = (): void => {
-    if (!isTransactionActive()) {
-      throw persistenceError(
-        "postgres backend transaction handles must not outlive their transaction",
-        "postgres_backend_inactive_transaction_handle"
-      );
-    }
-  };
-
-  return {
+  const repositories: MutableRepositories = {
     now,
     ...createSupportRepositories(
       {
@@ -791,6 +786,7 @@ const createRepositories = (
       }
     ),
   };
+  return repositories;
 };
 
 /**
@@ -1081,10 +1077,9 @@ class PostgresBackend implements KrakenBackend {
 
     return await this.withSerializedConnection(async (reserved) => {
       let inTransaction = false;
-      let active = false;
 
       try {
-        await reserved.unsafe("BEGIN");
+        await reserved.unsafe("BEGIN ISOLATION LEVEL READ COMMITTED");
         inTransaction = true;
         // Same-scope multi-instance serialization (ADR-0067 v1): transaction-
         // scoped advisory lock keyed by (schemaName, scope). Replaces the
@@ -1099,21 +1094,21 @@ class PostgresBackend implements KrakenBackend {
         // (tests/conformance), else the PostgreSQL server clock.
         const txNow = await this.resolveTransactionNow(reserved);
         const writeTracker = new TransactionWriteTracker();
-        active = true;
-        const repositories = createRepositories(
-          reserved,
-          this.schemaName,
-          this.scope,
-          () => txNow,
-          () => active && this.transactionGuard.isWithinTransactionContext(),
-          writeTracker
+        const result = await runScopedTransaction(
+          "postgres",
+          this.transactionGuard,
+          await this.readScopeState(reserved),
+          (assertActive) =>
+            createRepositories(
+              reserved,
+              this.schemaName,
+              this.scope,
+              () => txNow,
+              assertActive,
+              writeTracker
+            ),
+          work
         );
-
-        const result = await this.transactionGuard.runWork(
-          async () => await work(repositories)
-        );
-        active = false;
-
         const endValidateWriteSet =
           this.phaseObserver.startPhase("validate-write-set");
         try {
@@ -1136,7 +1131,6 @@ class PostgresBackend implements KrakenBackend {
         inTransaction = false;
         return result;
       } catch (error: unknown) {
-        active = false;
         if (inTransaction) {
           try {
             await reserved.unsafe("ROLLBACK");
@@ -1173,7 +1167,7 @@ class PostgresBackend implements KrakenBackend {
       let inTransaction = false;
 
       try {
-        await reserved.unsafe("BEGIN");
+        await reserved.unsafe("BEGIN ISOLATION LEVEL READ COMMITTED");
         inTransaction = true;
         await this.acquireScopeTransactionLock(reserved);
 
@@ -1242,57 +1236,82 @@ class PostgresBackend implements KrakenBackend {
     });
   }
 
-  /**
-   * Deletes every family row for this Scope (full tenant offboarding, kernel
-   * spec §9.4). Other Scopes' rows in the shared schema are untouched. Does
-   * not require a snapshot row — the relational model has no whole-scope
-   * blob. The instance should be discarded afterward per the purgeScope
-   * contract.
-   *
-   * @throws {TuvrenPersistenceError} `postgres_backend_nested_transaction` when
-   *   called from inside a transaction on this instance.
-   */
+  async getScopeState(): Promise<ScopeState> {
+    return await this.scopeOperation("inspect");
+  }
+
+  async beginScopeClosure(): Promise<ScopeState> {
+    return await this.scopeOperation("close");
+  }
+
+  async retireScope(): Promise<ScopeState> {
+    return await this.scopeOperation("retire");
+  }
+
   async purgeScope(): Promise<void> {
+    await this.scopeOperation("purge");
+  }
+
+  private async readScopeState(sql: DbSql): Promise<ScopeState> {
+    const table = qualifyIdentifier(this.schemaName, "scope_lifecycle");
+    const rows = await sql.unsafe<{ state: unknown }[]>(
+      `SELECT state FROM ${table} WHERE scope = $1`,
+      [this.scope]
+    );
+    return readScopeState(rows[0]?.state);
+  }
+
+  private async scopeOperation(operation: ScopeOperation): Promise<ScopeState> {
     if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
-        "postgres backend scope purge must not run inside a transaction",
+        "Scope lifecycle operations cannot run inside a transaction",
         "postgres_backend_nested_transaction"
       );
     }
-
-    await this.withSerializedConnection(async (reserved) => {
-      let inTransaction = false;
-
+    return await this.withSerializedConnection(async (reserved) => {
+      await reserved.unsafe("BEGIN ISOLATION LEVEL READ COMMITTED");
+      let committed = false;
       try {
-        await reserved.unsafe("BEGIN");
-        inTransaction = true;
         await this.acquireScopeTransactionLock(reserved);
-        // The shared roster is ordered children-first; deferred FKs make
-        // the order non-load-bearing. Using the roster (not a local copy)
-        // means a new family table cannot be missed here and leak rows
-        // across a tenant purge.
-        /* oxlint-disable no-await-in-loop -- Purge every table serially in the shared child-first roster and stop at the first failed delete. */
-        for (const tableName of RELATIONAL_REQUIRED_TABLES) {
-          const table = qualifyIdentifier(this.schemaName, tableName);
-          await reserved.unsafe(`DELETE FROM ${table} WHERE scope = $1`, [
-            this.scope,
-          ]);
+        const current = await this.readScopeState(reserved);
+        const next = nextScopeState(current, operation);
+        if (current !== next) {
+          const lifecycle = qualifyIdentifier(
+            this.schemaName,
+            "scope_lifecycle"
+          );
+          await reserved.unsafe(
+            `INSERT INTO ${lifecycle} (scope, state) VALUES ($1, $2)
+              ON CONFLICT (scope) DO UPDATE SET state = excluded.state`,
+            [this.scope, next]
+          );
         }
-        /* oxlint-enable no-await-in-loop */
-        await reserved.unsafe("COMMIT");
-        inTransaction = false;
+        if (operation === "purge") {
+          for (const tableName of RELATIONAL_CONTENT_TABLES) {
+            const table = qualifyIdentifier(this.schemaName, tableName);
+            // oxlint-disable-next-line no-await-in-loop -- Delete in the shared child-first order.
+            await reserved.unsafe(`DELETE FROM ${table} WHERE scope = $1`, [
+              this.scope,
+            ]);
+          }
+        }
+        const finish = this.phaseObserver.startPhase("write");
+        try {
+          await reserved.unsafe("COMMIT");
+          committed = true;
+        } finally {
+          finish();
+        }
+        return next;
       } catch (error: unknown) {
-        if (inTransaction) {
+        if (!committed) {
           try {
             await reserved.unsafe("ROLLBACK");
           } catch {
-            // Prefer the original error (matching fsck): a failed ROLLBACK
-            // almost always means the connection itself died, which the
-            // next statement on this reserved connection will surface with
-            // its own normalized error.
+            // Preserve the original error if the connection was lost.
           }
         }
-        throw normalizeBackendError(error);
+        throw error;
       }
     });
   }

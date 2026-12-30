@@ -82,6 +82,7 @@ export type {
   RunStatus,
   RuntimeBackend,
   RuntimeBackendTx,
+  ScopeState,
   RuntimeKernel,
   RuntimeKernelRunLiveness,
   SchemaRepository,

@@ -10,7 +10,11 @@ Use the exact `invariantRejections` identifier for the rejecting operation as th
 
 ## Protect transaction ownership
 
-Reject nested `transact`, `reclaim` and `purgeScope` calls on the same backend, including after the callback resumes from an `await`. SQLite and PostgreSQL also guard `health` and `fsck`. Return `{ ok: false, reason }` for these nested probes before queuing or reserving a connection. Independent callers must still queue and run in order. Reject access to live transaction repositories from unrelated tasks. Use the handle only within `work`. Invalidate it before commit or rollback completes, including in tasks started inside the callback that outlive it.
+To advertise `kernel.backend-spi.scope-removal`, implement all four [lifecycle operations](../../spec/kernel/bindings/typescript.md#backend-spi). Serialize `beginScopeClosure()` with application writes. Inspect the bound Scope with `getScopeState()`. Once closure commits, reject every repository mutation with `scope_write_closed`, even from older attachments. Keep reads and maintenance available. Call `retireScope()` after closure. Calling it while open fails with `scope_not_closing`. These methods return the current state after the operation. Retrying closure on a retired Scope returns `retired`.
+
+Keep `purgeScope()` callable from any state. Retire and delete all application content atomically, leaving enough durable state to prevent reuse. SQLite retains its file. Release the connection after use. On lost confirmation, inspect the same substrate through a fresh attachment and retry the operation. Retry purge even if already retired. Upgrade all writers together before enabling the profile. Older writers cannot honor the cutoff. Host policy and key destruction remain separate.
+
+Reject nested `transact`, `reclaim`, `getScopeState`, `beginScopeClosure`, `retireScope` and `purgeScope` calls on the same backend, including after the callback resumes from an `await`. SQLite and PostgreSQL also guard `health` and `fsck`. Return `{ ok: false, reason }` for these nested probes before queuing or reserving a connection. Independent callers must still queue and run in order. Reject access to live transaction repositories from unrelated tasks. Use the handle only within `work`. Await every repository write. The first-party stores drain outstanding mutations before releasing the lock and reject an otherwise successful callback with `scope_write_pending` if it returns while a write is still pending. Invalidate it before commit or rollback completes, including in tasks started inside the callback that outlive it.
 
 For Node.js and Bun, supply a dedicated causal context at the host boundary. Pass the constructed backend to `createTuvren`. The SQLite and PostgreSQL backends already install their own tracking.
 
@@ -53,7 +57,7 @@ A profile defines a set of claims and the capabilities needed to evaluate them. 
 | `kernel.process-crash` | Durable crash recovery through an independently supervised process. |
 | `kernel.shared-backend` | Concurrent durable attachments in independent runtimes with a measured storage-server clock. Supply a process boundary that can fork independent runtimes; hard termination is not required. |
 | `kernel.backend-spi.transaction-clock` | The optional backend transaction clock. |
-| `kernel.backend-spi.scope-removal` | The optional scope-removal operation. |
+| `kernel.backend-spi.scope-removal` | Scope closure, application write cutoff, retirement, purge and non-reuse. |
 | `kernel.backend-spi.reclamation` | The optional backend reclamation operation. |
 | `kernel.backend-spi.thread-enumeration` | The optional backend thread enumeration operation. |
 | `kernel.backend-spi.persistent-reopen` | Direct backend record round trips through a durable reopen. |

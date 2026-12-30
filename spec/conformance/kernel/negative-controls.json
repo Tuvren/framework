@@ -2395,6 +2395,36 @@
       "designatedAssertions": [
         "kernel.backend-spi.round-trip.reopen.branch-archive-source.1.resultField"
       ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.skip-scope-closure",
+      "kind": "implementation",
+      "rule": "docs/KrakenKernelSpecification.md#scope-retirement",
+      "claimIds": ["kernel.backend-spi.scope-cutoff"],
+      "activation": {
+        "precondition": "A backend acknowledges closure without persisting the write cutoff.",
+        "signal": "mutant.backend-spi.skip-scope-closure.entered"
+      },
+      "profiles": ["kernel.backend-spi.scope-removal"],
+      "designatedAssertions": [
+        "kernel.backend-spi.scope-cutoff.4.resultField",
+        "kernel.backend-spi.scope-cutoff.5.resultField",
+        "kernel.backend-spi.scope-cutoff.7.resultField"
+      ]
+    },
+    {
+      "mutantId": "kernel.backend-spi.skip-scope-retirement",
+      "kind": "implementation",
+      "rule": "docs/KrakenKernelSpecification.md#scope-retirement",
+      "claimIds": ["kernel.backend-spi.scope-retirement"],
+      "activation": {
+        "precondition": "A backend acknowledges retirement but leaves the Scope closing.",
+        "signal": "mutant.backend-spi.skip-scope-retirement.entered"
+      },
+      "profiles": ["kernel.backend-spi.scope-removal"],
+      "designatedAssertions": [
+        "kernel.backend-spi.scope-retirement.4.resultField"
+      ]
     }
   ]
 }

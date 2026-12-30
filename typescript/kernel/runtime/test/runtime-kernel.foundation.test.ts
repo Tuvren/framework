@@ -206,3 +206,37 @@ describe("createRuntimeKernel foundation", () => {
     );
   });
 });
+
+test("Scope closure rejects idempotent public writes without hiding committed content", async () => {
+  const { backend, kernel, schemaId, branchId, rootTurnNodeHash } =
+    await createThreadFixture();
+  const bytes = Uint8Array.of(1, 2, 3);
+  const hash = await kernel.store.put(bytes);
+  const manifest = { "context.manifest": null, messages: [hash] };
+  const tree = await kernel.tree.create(schemaId, manifest);
+  const before = await backend.transact(
+    async (tx) => await tx.branches.get(branchId)
+  );
+  expect(await kernel.store.put(bytes)).toBe(hash);
+  expect(await kernel.tree.create(schemaId, manifest)).toBe(tree);
+  expect(await kernel.tree.incorporate(tree, [])).toBe(tree);
+  await kernel.branch.setHead(branchId, rootTurnNodeHash);
+  expect(await backend.beginScopeClosure?.()).toBe("closing");
+  const denied = { code: "scope_write_closed" };
+  await expect(kernel.store.put(bytes)).rejects.toMatchObject(denied);
+  await expect(kernel.store.put(Uint8Array.of(4))).rejects.toMatchObject(
+    denied
+  );
+  await expect(kernel.tree.create(schemaId, manifest)).rejects.toMatchObject(
+    denied
+  );
+  await expect(kernel.tree.incorporate(tree, [])).rejects.toMatchObject(denied);
+  await expect(
+    kernel.branch.setHead(branchId, rootTurnNodeHash)
+  ).rejects.toMatchObject(denied);
+  expect(await kernel.store.get(hash)).toEqual(bytes);
+  expect(await kernel.tree.manifest(tree)).toEqual(manifest);
+  expect(
+    await backend.transact(async (tx) => await tx.branches.get(branchId))
+  ).toEqual(before);
+});

@@ -14,7 +14,7 @@ Rust framework product work remains blocked until a later TechSpec/Tasks revisio
 
 ## Remaining Surfaces
 
-- Potentially blocking because still implementation-local or stale-docs-corrected: 9
+- Potentially blocking because still implementation-local or stale-docs-corrected: 11
 - Non-blocking because they are explicitly implementation-defined or deferred: 33
 
 ## Remaining Surface Detail
@@ -32,6 +32,7 @@ Every remaining non-authority surface is listed below with its current posture. 
 | kernel capability-gated syscalls | 4 | missing-conformance-follow-up | KRT-AM010 | Yes, until AF/docs evidence resolves it |
 | kernel deferred maintenance surfaces | 1 | explicitly-deferred | Future TechSpec/Tasks revision after TypeScript freeze closure | No, if kept local/deferred |
 | kernel docs-to-authority framing | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
+| kernel Scope retirement | 2 | missing-conformance-follow-up | KRT-J007 | Yes, until AF/docs evidence resolves it |
 | kernel storage structural sharing | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
 | kernel Turn creation order | 5 | missing-conformance-follow-up | KRT-J001 | Yes, until AF/docs evidence resolves it |
 | orchestration optional worker modes | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |

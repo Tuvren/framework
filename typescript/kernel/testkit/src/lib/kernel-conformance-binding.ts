@@ -707,13 +707,38 @@ export const createKernelSyscallBindings = (
       const deferred: RuntimeBackend = {
         capabilities: () => requireBackend().capabilities(),
         health: async () => await requireBackend().health(),
-        purgeScope: async () => {
-          const backend = requireBackend();
-          if (backend.purgeScope === undefined) {
-            throw new Error("backend scope purge is unavailable");
-          }
-          await backend.purgeScope();
-        },
+        ...(capabilities.includes("kernel.backend-spi.scope-removal")
+          ? {
+              getScopeState: async () => {
+                const backend = requireBackend();
+                if (backend.getScopeState === undefined) {
+                  throw new Error("backend getScopeState is unavailable");
+                }
+                return await backend.getScopeState();
+              },
+              beginScopeClosure: async () => {
+                const backend = requireBackend();
+                if (backend.beginScopeClosure === undefined) {
+                  throw new Error("backend beginScopeClosure is unavailable");
+                }
+                return await backend.beginScopeClosure();
+              },
+              retireScope: async () => {
+                const backend = requireBackend();
+                if (backend.retireScope === undefined) {
+                  throw new Error("backend retireScope is unavailable");
+                }
+                return await backend.retireScope();
+              },
+              purgeScope: async () => {
+                const backend = requireBackend();
+                if (backend.purgeScope === undefined) {
+                  throw new Error("backend purgeScope is unavailable");
+                }
+                await backend.purgeScope();
+              },
+            }
+          : {}),
         reclaim: async (reclamationOptions) => {
           const backend = requireBackend();
           if (backend.reclaim === undefined) {

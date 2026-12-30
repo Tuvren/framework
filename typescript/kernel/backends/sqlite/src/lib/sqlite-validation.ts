@@ -761,6 +761,27 @@ export const validateMigrationState = (
     validateRunLivenessSchemaPresence(db, persistenceError);
   }
 
+  if (appliedMigrations.has("0007_scope_lifecycle.sql")) {
+    validateSqliteTableSchema(
+      db,
+      "0007_scope_lifecycle.sql",
+      "scope_lifecycle",
+      {
+        columns: [
+          {
+            name: "singleton",
+            type: "INTEGER",
+            primaryKeyOrder: 1,
+            notNull: false,
+          },
+          { name: "state", type: "TEXT", primaryKeyOrder: 0, notNull: true },
+        ],
+        foreignKeys: [],
+      },
+      persistenceError
+    );
+  }
+
   const latestAppliedMigrationName = appliedMigrationNames.at(-1);
   if (latestAppliedMigrationName === INITIAL_SCHEMA_MIGRATION_NAME) {
     validatePrePendingSignalsSchemaShape(db, persistenceError);

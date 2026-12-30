@@ -175,7 +175,9 @@ const EXPECTED_MUTANTS = [
     "shift-tree-creation",
     "shift-turn-timestamp",
     "skip-reclaim-sweep",
+    "skip-scope-closure",
     "skip-scope-removal",
+    "skip-scope-retirement",
     "zero-chunk-item-count",
     "zero-path-item-count",
   ].map((name) => [`kernel.backend-spi.${name}`, "implementation"] as const),
@@ -672,6 +674,12 @@ describe("kernel negative-control manifest", () => {
       ],
       "kernel.backend-spi.skip-reclaim-sweep": [
         "kernel.backend-spi.reclamation",
+      ],
+      "kernel.backend-spi.skip-scope-closure": [
+        "kernel.backend-spi.scope-removal",
+      ],
+      "kernel.backend-spi.skip-scope-retirement": [
+        "kernel.backend-spi.scope-removal",
       ],
       "kernel.backend-spi.skip-scope-removal": [
         "kernel.backend-spi.scope-removal",

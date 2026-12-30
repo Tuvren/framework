@@ -89,6 +89,7 @@ describe("@tuvren/backend-sqlite startup", () => {
       { name: "0004_observe_annotations.sql" },
       { name: "0005_run_liveness.sql" },
       { name: "0006_thread_enumeration_index.sql" },
+      { name: "0007_scope_lifecycle.sql" },
     ]);
     deepStrictEqual(objectsTable, { name: "objects" });
 
@@ -193,6 +194,7 @@ describe("@tuvren/backend-sqlite startup", () => {
         { name: "0004_observe_annotations.sql" },
         { name: "0005_run_liveness.sql" },
         { name: "0006_thread_enumeration_index.sql" },
+        { name: "0007_scope_lifecycle.sql" },
       ]);
     }
   );

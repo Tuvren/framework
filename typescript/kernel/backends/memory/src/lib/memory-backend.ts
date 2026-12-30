@@ -16,12 +16,14 @@
 
 import {
   createBackendTransactionGuard,
+  runScopedTransaction,
   listTurnsByThread,
   restoreBackendMaintenanceError,
 } from "@tuvren/backend-shared";
 import type {
   BackendTransactionAsyncContext,
   BackendTransactionGuard,
+  ScopeOperation,
 } from "@tuvren/backend-shared";
 import { assertScope, DEFAULT_SCOPE } from "@tuvren/core";
 import type { EpochMs, Scope } from "@tuvren/core";
@@ -50,6 +52,7 @@ import type {
   ListThreadsCursorPayload,
   ReclamationOptions,
   ReclamationSummary,
+  ScopeState,
   StoredBranch,
   StoredRun,
   StoredStagedResult,
@@ -187,7 +190,7 @@ const getMemoryBackendHealth = async (): Promise<{ ok: true }> =>
 /**
  * Builds the per-transaction repository surface over a draft state.
  *
- * Every repository method first checks `isTransactionActive` so a handle
+ * Every repository method first checks `assertTransactionActive` so a handle
  * cannot outlive its transaction, then enforces the write-time invariants for
  * its record family (schema shape, referential existence, immutability,
  * monotonic timestamps, lineage legality) before mutating the draft. All
@@ -200,18 +203,9 @@ const getMemoryBackendHealth = async (): Promise<{ ok: true }> =>
 const createRepositories = (
   state: BackendState,
   now: () => number,
-  isTransactionActive: () => boolean
+  assertTransactionActive: () => void
 ): MutableRepositories => {
-  const assertTransactionActive = (): void => {
-    if (!isTransactionActive()) {
-      throw persistenceError(
-        "memory backend transaction handles must not outlive their transaction",
-        "memory_backend_inactive_transaction_handle"
-      );
-    }
-  };
-
-  return {
+  const repositories: MutableRepositories = {
     branches: {
       get(branchId) {
         assertTransactionActive();
@@ -972,6 +966,7 @@ const createRepositories = (
       },
     },
   };
+  return repositories;
 };
 /* oxlint-enable promise-function-async */
 
@@ -1056,28 +1051,39 @@ class MemoryBackend implements KrakenBackend {
     );
   }
 
-  /**
-   * Drops the bound Scope's entire partition (full tenant offboarding,
-   * kernel spec §9.4). Other Scopes sharing the same store are unaffected.
-   */
+  async getScopeState(): Promise<ScopeState> {
+    return await this.scopeOperation("inspect");
+  }
+
+  async beginScopeClosure(): Promise<ScopeState> {
+    return await this.scopeOperation("close");
+  }
+
+  async retireScope(): Promise<ScopeState> {
+    return await this.scopeOperation("retire");
+  }
+
   async purgeScope(): Promise<void> {
+    await this.scopeOperation("purge");
+  }
+
+  private async scopeOperation(operation: ScopeOperation): Promise<ScopeState> {
     if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
-        "memory backend scope purge must not run inside a transaction",
+        "Scope lifecycle operations cannot run inside a transaction",
         "memory_backend_nested_transaction"
       );
     }
-
-    // Full tenant offboarding (§9.4): drop the bound Scope's entire partition.
-    // Serialize against this Scope exactly like a transaction so the drop never
-    // races an in-flight commit; distinct Scopes sharing this store are left
-    // untouched, so offboarding one tenant is invisible to every other.
-    await this.transactionGuard.runWork(async () => {
-      await this.store.runExclusive(this.scope, async () => {
-        this.store.dropScope(this.scope);
-        await Promise.resolve();
-      });
-    });
+    return await this.transactionGuard.runWork(
+      async () =>
+        await this.store.runExclusive(
+          this.scope,
+          async () =>
+            await Promise.resolve(
+              this.store.applyScopeOperation(this.scope, operation)
+            )
+        )
+    );
   }
 
   /**
@@ -1108,22 +1114,14 @@ class MemoryBackend implements KrakenBackend {
     return await this.store.runExclusive(this.scope, async () => {
       const baseState = this.store.getState(this.scope);
       const draftState = cloneState(baseState);
-      let active = true;
-      const repositories = createRepositories(
-        draftState,
-        this.now,
-        () => active && this.transactionGuard.isWithinTransactionContext()
+      const result = await runScopedTransaction(
+        "memory",
+        this.transactionGuard,
+        this.store.getScopeState(this.scope),
+        (assertActive) =>
+          createRepositories(draftState, this.now, assertActive),
+        work
       );
-      let result: T;
-
-      try {
-        result = await this.transactionGuard.runWork(
-          async () => await work(repositories)
-        );
-      } finally {
-        active = false;
-      }
-
       validateCommittedState(draftState, baseState);
       this.store.setState(this.scope, draftState);
       return result;

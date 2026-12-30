@@ -554,12 +554,16 @@
       ],
       "claimIds": [
         "kernel.backend-spi.reentrancy.purge-scope",
-        "kernel.backend-spi.purge-effect"
+        "kernel.backend-spi.purge-effect",
+        "kernel.backend-spi.scope-cutoff",
+        "kernel.backend-spi.scope-retirement"
       ],
       "faultPoints": [],
       "negativeControls": [
         "kernel.backend-spi.allow-nested-scope-removal",
-        "kernel.backend-spi.skip-scope-removal"
+        "kernel.backend-spi.skip-scope-removal",
+        "kernel.backend-spi.skip-scope-closure",
+        "kernel.backend-spi.skip-scope-retirement"
       ],
       "requiredEvidence": []
     },

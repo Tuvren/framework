@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
+import { nextScopeState } from "@tuvren/backend-shared";
+import type { ScopeOperation } from "@tuvren/backend-shared";
 import type { Scope } from "@tuvren/core";
+import type { ScopeState } from "@tuvren/kernel-protocol";
 
 import { createEmptyState } from "./memory-backend-state.js";
 import type { BackendState } from "./memory-backend-types.js";
@@ -33,6 +36,7 @@ import type { BackendState } from "./memory-backend-types.js";
  * serialized exactly as a single backend instance would serialize its own.
  */
 export class MemoryScopeStore {
+  private readonly lifecycle = new Map<Scope, ScopeState>();
   private readonly states = new Map<Scope, BackendState>();
   private readonly scopeQueues = new Map<Scope, Promise<void>>();
 
@@ -57,23 +61,25 @@ export class MemoryScopeStore {
     this.states.set(scope, state);
   }
 
-  /**
-   * Drops a Scope's entire partition from the substrate (full tenant
-   * offboarding; kernel spec §9.4). Removes the committed state so a later
-   * `getState` re-creates an empty partition. Distinct Scopes sharing this
-   * store are untouched, so isolation-by-construction makes offboarding one
-   * tenant invisible to every other. Callers must hold the per-Scope lock
-   * (`runExclusive`) so the drop does not race a concurrent transaction on
-   * the same Scope.
-   *
-   * Deliberately does not touch the per-Scope serialization queue: a purge
-   * runs as `work` inside `runExclusive` exactly like any transaction, and
-   * only `runExclusive`'s own `finally` may retire that queue slot (KRT-BK003
-   * — a blind `scopeQueues.delete` here could wipe out a later caller's
-   * queue registration before that caller's turn arrives, letting it run
-   * concurrently with this still-in-flight purge).
-   */
+  getScopeState(scope: Scope): ScopeState {
+    return this.lifecycle.get(scope) ?? "open";
+  }
+
+  /** Hold the Scope queue through this synchronous publication. */
+  applyScopeOperation(scope: Scope, operation: ScopeOperation): ScopeState {
+    const current = this.getScopeState(scope);
+    const next = nextScopeState(current, operation);
+    if (operation === "purge") {
+      this.dropScope(scope);
+    } else if (next !== current) {
+      this.lifecycle.set(scope, next);
+    }
+    return next;
+  }
+
+  /** Remove content without removing the retirement marker or queue. */
   dropScope(scope: Scope): void {
+    this.lifecycle.set(scope, "retired");
     this.states.delete(scope);
   }
 

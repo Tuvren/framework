@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-// KRT-BF006 — substrate partition drop for full tenant offboarding (kernel spec
-// §9.4). The SQLite backend realizes a Scope partition as its own database file
-// (file-per-scope, ADR-0049), so dropping it removes that file while every
-// co-tenant Scope's sibling file is left intact.
-
-import { ok, strictEqual } from "node:assert/strict";
+import { ok, rejects, strictEqual } from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { after, describe, test } from "node:test";
 
 import type { TurnTreeSchema } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
+import {
+  checkScopeRaces,
+  checkScopeRecovery,
+  commitFault,
+} from "../../shared/test/scope-lifecycle.js";
 import { createSqliteBackend } from "../src/index.js";
 import { createTempDatabasePath } from "./backend-sqlite-test-helpers.js";
 
@@ -60,7 +60,7 @@ const seedThread = async (
 
 /* oxlint-disable typescript/no-floating-promises -- Node test registrations are intentionally left to the test runner so existing scheduling and failure handling remain unchanged. */
 describe("createSqliteBackend purgeScope", () => {
-  test("drops the bound scope's database file while a co-tenant scope's sibling file survives", async () => {
+  test("removes content and retains retirement while a sibling Scope survives", async () => {
     // Tenant A binds the default Scope (its file is the base path verbatim);
     // tenant B binds a named Scope (a deterministic sibling file). They share a
     // base path but address independent files.
@@ -70,7 +70,7 @@ describe("createSqliteBackend purgeScope", () => {
       databasePath: basePath,
       scope: "tenant-b",
     });
-    openBackends.push(backendB);
+    openBackends.push(backendA, backendB);
 
     await seedThread(backendA, "thread_a", "branch_a");
     const threadIdB = await seedThread(backendB, "thread_b", "branch_b");
@@ -81,12 +81,13 @@ describe("createSqliteBackend purgeScope", () => {
     ok(backendA.purgeScope !== undefined);
     await backendA.purgeScope?.();
 
-    // The partition drop removed tenant A's file.
-    strictEqual(existsSync(basePath), false);
+    strictEqual(existsSync(basePath), true);
+    await backendA.close();
 
-    // Reopening tenant A at the same path yields a fresh, empty partition.
+    // Reopening the same file preserves only the retirement marker.
     const backendAReopened = createSqliteBackend({ databasePath: basePath });
     openBackends.push(backendAReopened);
+    strictEqual(await backendAReopened.getScopeState?.(), "retired");
     const kernelAReopened = createRuntimeKernel({ backend: backendAReopened });
     strictEqual(await kernelAReopened.thread.get("thread_a"), null);
 
@@ -95,4 +96,37 @@ describe("createSqliteBackend purgeScope", () => {
     const reloadedB = await kernelB.thread.get(threadIdB);
     strictEqual(reloadedB?.threadId, threadIdB);
   });
+});
+
+/* oxlint-disable-next-line typescript/no-floating-promises -- Node owns the test registration. */
+test("Scope cutoff serializes competing attachments and survives interrupted maintenance", async () => {
+  const fault = commitFault();
+  const databasePath = createTempDatabasePath();
+  const open = (scope: string) =>
+    createSqliteBackend({ databasePath, scope, phaseObserver: fault });
+  await checkScopeRaces(open, "sqlite");
+  await checkScopeRecovery(open, fault);
+});
+
+/* oxlint-disable-next-line typescript/no-floating-promises -- Node owns the test registration. */
+test("a nested closure on another attachment cannot wait for its own SQLite file lock", async () => {
+  const databasePath = createTempDatabasePath();
+  const first = createSqliteBackend({ databasePath });
+  const second = createSqliteBackend({ databasePath });
+  try {
+    await first.transact(async () => {
+      await Promise.resolve();
+      await rejects(async () => await second.beginScopeClosure?.(), {
+        code: "sqlite_backend_nested_transaction",
+      });
+    });
+    strictEqual(await first.getScopeState?.(), "open");
+    const kernel = createRuntimeKernel({ backend: first });
+    strictEqual(await second.beginScopeClosure?.(), "closing");
+    await rejects(kernel.store.put(Uint8Array.of(1)), {
+      code: "scope_write_closed",
+    });
+  } finally {
+    await Promise.all([first.close(), second.close()]);
+  }
 });
