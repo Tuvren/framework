@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import fixture from "../../../../spec/conformance/kernel/fixtures/lineage/turn-order.json";
+import type { ConformancePlanStep } from "../../plan-compiler/index.ts";
 import { loadConformancePlan } from "../../plan-compiler/index.ts";
 
 const representatives = [
@@ -21,6 +22,37 @@ const nodeRef = (node: string) => ({
       ? "capture.thread.rootTurnNodeHash"
       : `capture.${node}.turnNodeHash`,
 });
+
+const expectNodeRead = (
+  read: ConformancePlanStep | undefined,
+  node: string,
+  previousNode: string,
+  evidence: readonly string[] | undefined
+) => {
+  const hash = nodeRef(node);
+  const start = nodeRef(previousNode);
+  expect(read).toMatchObject({
+    operation: "kernel.node.get",
+    arguments: { hash },
+  });
+  expect(read?.assertions).toContainEqual({
+    kind: "identity",
+    recordType: "turn-node",
+    path: "$.result",
+    equalsPath: "$.result.hash",
+  });
+  for (const [field, reference] of [
+    ["hash", hash],
+    ["previousTurnNodeHash", start],
+  ] as const) {
+    expect(read?.assertions).toContainEqual({
+      kind: "resultField",
+      field: `$.${field}`,
+      equalsPath: `$.${reference.$ref}`,
+    });
+  }
+  expect(evidence).toContain(`trace.${read?.stepId}.result`);
+};
 
 test("representative syscall inputs match the neutral Turn histories", async () => {
   const { plan, fixtures } = await loadConformancePlan(
@@ -67,6 +99,14 @@ test("representative syscall inputs match the neutral Turn histories", async () 
       ].includes(step.operation)
     );
     expect(writes).toHaveLength(actions.length);
+    let previousNode = "R";
+    let previousRead = steps.findIndex(
+      (item) => item.operation === "kernel.thread.create"
+    );
+    expect(steps[previousRead]?.capture).toContainEqual({
+      name: "thread",
+      path: "result",
+    });
     for (const [index, action] of actions.entries()) {
       const step = writes[index];
       if (action.action === "fork") {
@@ -84,13 +124,27 @@ test("representative syscall inputs match the neutral Turn histories", async () 
       }
       expect(step.arguments?.turnId).toEqual(turnId(action.slot));
       if (action.action === "checkpoint") {
-        expect(step.operation).toBe("kernel.run.create");
-        expect(steps.find((item) => item.stepId === action.node)).toMatchObject(
-          {
-            operation: "kernel.run.completeStep",
-            arguments: { runId: step.arguments?.runId },
-          }
+        const start = nodeRef(previousNode);
+        expect(step).toMatchObject({
+          operation: "kernel.run.create",
+          arguments: { startTurnNodeHash: start },
+        });
+        const runIndex = steps.indexOf(step);
+        expect(runIndex).toBeGreaterThan(previousRead);
+        const checkpoint = steps.findIndex(
+          (item) => item.stepId === action.node
         );
+        expect(checkpoint).toBeGreaterThan(runIndex);
+        expect(steps[checkpoint]).toMatchObject({
+          operation: "kernel.run.completeStep",
+          arguments: { runId: step.arguments?.runId },
+          capture: [{ name: action.node, path: "result" }],
+        });
+
+        const read = steps[checkpoint + 1];
+        expectNodeRead(read, action.node, previousNode, check?.evidence);
+        previousRead = checkpoint + 1;
+        previousNode = action.node;
       } else if (action.action === "create" && action.parent !== undefined) {
         expect(step).toMatchObject({
           operation: "kernel.turn.create",

@@ -2355,6 +2355,34 @@
           ]
         },
         {
+          "stepId": "nodeP",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.P.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
           "stepId": "finish0",
           "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
@@ -2529,7 +2557,8 @@
       "evidence": [
         "trace.read0.result",
         "trace.read1.result",
-        "trace.read2.result"
+        "trace.read2.result",
+        "trace.nodeP.result"
       ],
       "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
       "capabilities": ["kernel.logical", "kernel.protocol"]
@@ -2658,6 +2687,34 @@
             {
               "name": "P",
               "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "nodeP",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.P.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
             }
           ]
         },
@@ -2824,7 +2881,8 @@
         "trace.reject.state.adapterError",
         "trace.absent.result",
         "trace.read0.result",
-        "trace.read1.result"
+        "trace.read1.result",
+        "trace.nodeP.result"
       ],
       "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
       "capabilities": ["kernel.logical", "kernel.protocol"]
@@ -2953,6 +3011,34 @@
             {
               "name": "P",
               "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "nodeP",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.P.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
             }
           ]
         },
@@ -3255,7 +3341,8 @@
         "trace.read0.result",
         "trace.read1.result",
         "trace.read2.result",
-        "trace.read3.result"
+        "trace.read3.result",
+        "trace.nodeP.result"
       ],
       "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
       "capabilities": ["kernel.logical", "kernel.protocol"]
@@ -3412,6 +3499,34 @@
           ]
         },
         {
+          "stepId": "nodeP",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.P.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
           "stepId": "finish0",
           "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
@@ -3523,6 +3638,34 @@
             {
               "name": "Q",
               "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "nodeQ",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.Q.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.Q.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.P.turnNodeHash"
             }
           ]
         },
@@ -3670,7 +3813,9 @@
       "evidence": [
         "trace.reject.state.adapterError",
         "trace.read0.result",
-        "trace.read1.result"
+        "trace.read1.result",
+        "trace.nodeP.result",
+        "trace.nodeQ.result"
       ],
       "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
       "capabilities": ["kernel.logical", "kernel.protocol"]
@@ -3803,6 +3948,34 @@
           ]
         },
         {
+          "stepId": "nodeP",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.P.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
           "stepId": "finish0",
           "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
           "operation": "kernel.run.complete",
@@ -3866,6 +4039,34 @@
             {
               "name": "Q",
               "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "nodeQ",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.Q.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.Q.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.P.turnNodeHash"
             }
           ]
         },
@@ -4024,7 +4225,9 @@
       "evidence": [
         "trace.read0.result",
         "trace.read1.result",
-        "trace.read2.result"
+        "trace.read2.result",
+        "trace.nodeP.result",
+        "trace.nodeQ.result"
       ],
       "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
       "capabilities": ["kernel.logical", "kernel.protocol"]
@@ -4153,6 +4356,34 @@
             {
               "name": "P",
               "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "nodeP",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.P.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
             }
           ]
         },
@@ -4355,7 +4586,8 @@
         "trace.reject.state.adapterError",
         "trace.read0.result",
         "trace.read1.result",
-        "trace.read2.result"
+        "trace.read2.result",
+        "trace.nodeP.result"
       ],
       "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
       "capabilities": ["kernel.logical", "kernel.protocol"]
@@ -4484,6 +4716,34 @@
             {
               "name": "P",
               "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "nodeP",
+          "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.P.turnNodeHash"
+            }
+          },
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.P.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
             }
           ]
         },
@@ -4662,7 +4922,8 @@
       "evidence": [
         "trace.read0.result",
         "trace.read1.result",
-        "trace.read2.result"
+        "trace.read2.result",
+        "trace.nodeP.result"
       ],
       "claimIds": ["kernel.syscall.lineage.ordered_turn_parent"],
       "capabilities": ["kernel.logical", "kernel.protocol"]
