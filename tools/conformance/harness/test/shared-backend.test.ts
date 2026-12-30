@@ -12,6 +12,9 @@ import path from "node:path";
 
 import { parseOperationCatalog } from "../../plan-compiler/certification-rules.ts";
 import { loadConformancePlan } from "../../plan-compiler/index.ts";
+import { readPath } from "../core/assertion-path.ts";
+import type { ConformanceCheckResult } from "../core/evidence.ts";
+import { parseControlActivation } from "../core/negative-controls.ts";
 import { readAdapterManifest } from "../run-plans.ts";
 import { runScheduledChecks } from "../run.ts";
 
@@ -248,7 +251,103 @@ test("a restarted PostgreSQL process restores the server and worker clock source
   );
 }, 60_000);
 
-test("the stale-head mutant leaves the shared-writer collect checks passing", async () => {
+const assertStaleHeadRace = async (
+  check: ConformanceCheckResult,
+  directory: string
+) => {
+  const processes = check.details?.processes;
+  const trace = check.details?.traceObservations;
+  if (!(Array.isArray(processes) && Array.isArray(trace))) {
+    throw new Error("Missing shared writer process or observation evidence");
+  }
+  const outcome = (step: string) =>
+    readPath(
+      trace.find((item: unknown) => readPath(item, "$.stepId") === step),
+      "$.outcome"
+    );
+  const writer = async (name: "primary" | "second") => {
+    const owner: unknown = processes.find(
+      (item: unknown) => readPath(item, "$.name") === name
+    );
+    const pid = readPath(owner, "$.pid");
+    if (typeof pid !== "number") {
+      throw new Error(`Missing ${name} writer`);
+    }
+    expect(readPath(owner, "$.exit")).toEqual({ code: 0, signal: null });
+    const record: unknown = JSON.parse(
+      await readFile(path.join(directory, `${pid}.json`), "utf8")
+    );
+    const activation = parseControlActivation(
+      readPath(record, "$.reply.result")
+    );
+    if (activation?.mutantId !== "kernel.accept-stale-head-update") {
+      throw new Error(`Missing stale-head activation for ${name}`);
+    }
+    const target = readPath(
+      outcome(name === "primary" ? "aCheckpoint" : "bCheckpoint"),
+      "$.value.result.turnNodeHash"
+    );
+    expect(typeof target).toBe("string");
+    const result = outcome(
+      name === "primary" ? "firstOutcome" : "secondOutcome"
+    );
+    if (activation.activated) {
+      expect(result).toMatchObject({
+        kind: "result",
+        value: { result: { branch: { headTurnNodeHash: target } } },
+      });
+    } else {
+      expect(result).toMatchObject({
+        kind: "error",
+        error: { code: "kernel_runtime_lateral_head_movement" },
+      });
+    }
+    return { count: activation.activationCount, target };
+  };
+  const [first, second] = await Promise.all([
+    writer("primary"),
+    writer("second"),
+  ]);
+  // Each delayed write activates once. If both validations read the old head,
+  // the last writer also activates the lateral-write fallback.
+  const overlap = first.count > 0 && second.count > 0;
+  expect([first.count, second.count].toSorted()).toEqual(
+    overlap ? [1, 2] : [0, 1]
+  );
+  const last = first.count > second.count ? first : second;
+  expect(first.target).not.toBe(second.target);
+  expect(readPath(outcome("head"), "$.value.result.headTurnNodeHash")).toBe(
+    last.target
+  );
+  expect(check.status).toBe(overlap ? "fail" : "pass");
+  if (overlap) {
+    expect(check.failure?.classification).toBe("implementation");
+  }
+  // Collect selects the first successful target, even if both writers succeeded.
+  const failures: string[] = [];
+  for (const [id, fails] of [
+    ["collect.1", overlap],
+    ["collect.2", overlap],
+    ["head.1", overlap && last === second],
+  ] as const) {
+    const assertionId = `${check.checkId}.${id}.resultField`;
+    expect(check.assertionResults).toContainEqual({
+      assertionId,
+      status: fails ? "fail" : "pass",
+    });
+    if (fails) {
+      failures.push(assertionId);
+    }
+  }
+  expect(
+    check.assertionResults
+      .filter(({ status }) => status === "fail")
+      .map(({ assertionId }) => assertionId)
+      .toSorted()
+  ).toEqual(failures.toSorted());
+};
+
+test("the stale-head mutant is rejected exactly when both shared writers commit", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "shared-stale-probe-"));
   try {
     const manifest = await readAdapterManifest(
@@ -279,6 +378,7 @@ test("the stale-head mutant leaves the shared-writer collect checks passing", as
       ),
       "kernel catalog"
     );
+    expect(plan.checks.length).toBeGreaterThan(0);
     for (const [index, compiledCheck] of plan.checks.entries()) {
       const [entry] = await runScheduledChecks(
         wrapped,
@@ -287,39 +387,11 @@ test("the stale-head mutant leaves the shared-writer collect checks passing", as
         () => "replay",
         true
       );
-      expect(
-        entry?.checkResult.status,
-        JSON.stringify(entry?.checkResult.assertionResults)
-      ).toBe("pass");
-      expect(entry?.checkResult.assertionResults).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            assertionId: expect.stringContaining(".collect."),
-            status: "pass",
-          }),
-        ])
-      );
+      if (!entry) {
+        throw new Error("Missing shared writer result");
+      }
+      await assertStaleHeadRace(entry.checkResult, directory);
     }
-    const records = await Promise.all(
-      (await readdir(directory)).map(async (file) =>
-        JSON.parse(await readFile(path.join(directory, file), "utf8"))
-      )
-    );
-    expect(records.length).toBeGreaterThan(0);
-    expect(
-      records.some(
-        (record) =>
-          record.reply?.result?.value?.result?.activation?.activated === true
-      ),
-      JSON.stringify(records)
-    ).toBe(true);
-    expect(
-      records.some(
-        (record) =>
-          record.reply?.result?.value?.result?.activation?.activated === false
-      ),
-      JSON.stringify(records)
-    ).toBe(true);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
