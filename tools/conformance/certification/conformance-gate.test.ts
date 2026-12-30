@@ -34,6 +34,7 @@ import { controlReportCommand } from "./control-command.ts";
 import { listRepositoryVerifierAuthorityIds } from "./repository-authority-files.ts";
 
 const fixture = path.join(import.meta.dirname, "fixtures/control-trace.ts");
+const TRACE_SEPARATOR = /[\n,]/u;
 const conformance = path.resolve(
   import.meta.dirname,
   "../../scripts/conformance.ts"
@@ -610,6 +611,42 @@ test("a marked multi-suite step hides the exchange from unrelated tests and thei
     expect(result.code).toBe(0);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CI dispatches the same projects and required certificates as local conformance", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "conformance-routing-"));
+  try {
+    // Observe dispatch only. The real runs still have to pass in their jobs.
+    await writeFile(
+      path.join(directory, "bun"),
+      `#!/bin/sh
+case "$1" in
+  tools/conformance/certification/validate-certification-discovery.ts) exit 0 ;;
+  ./tools/run-nx.mjs) echo "$6" ;;
+  tools/conformance/meta-conformance/negative-controls.ts) exit 0 ;;
+  tools/conformance/harness/run.ts) echo "$3" ;;
+  *) exit 91 ;;
+esac
+`,
+      { mode: 0o755 }
+    );
+    const trace = (...args: string[]) => {
+      const result = spawnSync(process.execPath, [conformance, ...args], {
+        cwd: path.resolve(import.meta.dirname, "../../.."),
+        env: { ...process.env, PATH: `${directory}:${process.env.PATH ?? ""}` },
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      return result.stdout.trim().split(TRACE_SEPARATOR);
+    };
+    const local = trace();
+    const groups = ["memory-targets", "durable-targets", "memory", "durable"];
+    const ci = groups.flatMap((name) => trace("--ci-partition", name));
+    expect(ci.toSorted()).toEqual(local.toSorted());
+    expect(new Set(ci).size).toBe(ci.length);
+  } finally {
+    await rm(directory, { force: true, recursive: true });
   }
 });
 

@@ -26,3 +26,21 @@ runs:
       run: |
         nix profile install github:NixOS/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd#devenv
         devenv version | grep -F "devenv 2.4.0"
+
+    - name: Omit unused language toolchains
+      shell: bash
+      run: |
+        case "${VERIFY_GROUP:-}" in
+          tools|durable-certificates|durable-controls) omit=(rust go dart python python.uv) ;;
+          adapters|harness|memory-certificates|memory-controls) omit=(go dart python python.uv) ;;
+          packages) omit=(rust) ;;
+          *) exit 0 ;;
+        esac
+        # The shell and the nested devenv processes command must use the
+        # same environment. Keep the pinned packages and service definitions.
+        set -o noclobber
+        {
+          echo '{ lib, ... }: {'
+          printf '  languages.%s.enable = lib.mkForce false;\n' "${omit[@]}"
+          echo '}'
+        } > devenv.local.nix

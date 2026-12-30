@@ -41,7 +41,8 @@ const bundleTests = new Map<string, Group>([
 ]);
 
 const conformancePartitions = new Map<Group, string>([
-  ["conformance", "targets"],
+  ["conformance", "memory-targets"],
+  ["tools", "durable-targets"],
   ["memory-controls", "memory"],
   ["durable-controls", "durable"],
 ]);

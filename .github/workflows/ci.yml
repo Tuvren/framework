@@ -140,6 +140,7 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
 
       - name: Cache cargo registry and build artifacts
+        if: matrix.group != 'tools' && matrix.group != 'packages' && !startsWith(matrix.group, 'durable-')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -178,7 +179,7 @@ jobs:
           '
 
       - name: Start services
-        if: matrix.group != 'tools'
+        if: matrix.group != 'conformance'
         run: |
           devenv shell -- bash -c '
             set -euo pipefail
