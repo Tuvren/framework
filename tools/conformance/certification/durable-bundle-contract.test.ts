@@ -17,6 +17,10 @@ import {
   testPartition,
 } from "./control-command.ts";
 import {
+  checkDesignatedFailures,
+  record as object,
+} from "./designated-failures.test-helper.ts";
+import {
   assertCertificateUndetectedClaims,
   assertUndetectedClaimsMatch,
   readProfileAuthority,
@@ -26,13 +30,6 @@ import {
 const root = path.resolve(import.meta.dirname, "../../..");
 const sqlite = "typescript/kernel/conformance-adapter/adapter-sqlite.json";
 const postgres = "typescript/kernel/conformance-adapter/adapter-postgres.json";
-
-const object = (value: unknown): Record<string, unknown> => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError("expected an object");
-  }
-  return Object.fromEntries(Object.entries(value));
-};
 
 const run = async (args: string[], env = process.env) => {
   const child = spawn(["bun", ...args], {
@@ -446,6 +443,35 @@ test("durable disagreement capture follows reopened and crashed processes", asyn
   }
 }, 120_000);
 
+test("memory profile rejects an unknown killed implementation mutant with designated failures", () => {
+  const manifest = {
+    controls: [
+      {
+        mutantId: "known",
+        designatedAssertions: ["detector"],
+        claimIds: ["claim"],
+      },
+    ],
+  };
+  const killed = {
+    mutantId: "known",
+    kind: "implementation",
+    outcome: "killed",
+    designatedFailures: ["detector"],
+  };
+  const mutants = [killed];
+  const report = {
+    reports: [
+      { profile: "kernel.memory", control: { adapter: sqlite }, mutants },
+    ],
+  };
+  checkDesignatedFailures(report, manifest);
+  mutants.push({ ...killed, mutantId: "unknown" });
+  expect(() => checkDesignatedFailures(report, manifest)).toThrow(
+    "missing designated assertion evidence"
+  );
+});
+
 test("durable certificates share a run and link to matching profile control gates", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "df005-certificates-"));
   try {
@@ -460,29 +486,13 @@ test("durable certificates share a run and link to matching profile control gate
     if (!Array.isArray(controlRuns)) {
       throw new TypeError("missing per-profile control runs");
     }
-    if (!Array.isArray(report.reports)) {
-      throw new TypeError("missing implementation reports");
-    }
-    // The memory certificate job checks its own implementations. Keep the
-    // same designated-failure check on both durable backends.
-    for (const entry of report.reports) {
-      const current = object(entry);
-      if (current.profile !== "kernel.memory") {
-        continue;
-      }
-      if (!Array.isArray(current.mutants)) {
-        throw new TypeError("missing mutant outcomes");
-      }
-      for (const value of current.mutants) {
-        const mutant = object(value);
-        if (mutant.outcome === "killed" && mutant.kind === "implementation") {
-          expect(
-            Array.isArray(mutant.designatedFailures) &&
-              mutant.designatedFailures.length > 0
-          ).toBe(true);
-        }
-      }
-    }
+    const controlManifest: unknown = JSON.parse(
+      await readFile(
+        path.join(root, "spec/conformance/kernel/negative-controls.json"),
+        "utf-8"
+      )
+    );
+    checkDesignatedFailures(report, controlManifest);
     const partition = testPartition("durable");
     const verified: string[] = [];
     for (const [backend, adapter, profiles] of [

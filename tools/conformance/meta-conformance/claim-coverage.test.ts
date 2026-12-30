@@ -150,7 +150,11 @@ test("each mutant runs its applicable detection checks between the same baseline
       "last",
       "conditional",
     ]),
-    branchChecks: ["conditional", "inapplicable"],
+    conditionalAssertions: [
+      "conditional.step.1.resultField",
+      "last.step.1.resultField",
+      "inapplicable.step.1.resultField",
+    ],
   };
   const { byMutant, baselineChecks } = selectControlChecks(
     obligations,
@@ -158,12 +162,7 @@ test("each mutant runs its applicable detection checks between the same baseline
   );
   expect(byMutant.get("implementation")).toEqual(["first", "last"]);
   expect(byMutant.get("instrumentation")).toEqual(["rejected"]);
-  expect(baselineChecks?.toSorted()).toEqual([
-    "conditional",
-    "first",
-    "last",
-    "rejected",
-  ]);
+  expect(baselineChecks).toEqual(["last", "conditional", "first", "rejected"]);
   expect(
     selectControlChecks(undefined, controls).baselineChecks
   ).toBeUndefined();

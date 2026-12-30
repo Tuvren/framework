@@ -1,0 +1,15 @@
+export const CI_GROUPS = [
+  "durable-shared-certificates",
+  "durable-local-certificates",
+  "durable-shared-controls",
+  "durable-local-controls",
+  "memory-certificates",
+  "memory-controls",
+  "quality",
+  "tools",
+  "harness",
+  "compatibility",
+  "packages",
+  "adapters",
+  "conformance",
+] as const;

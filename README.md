@@ -97,7 +97,7 @@ Narrower lanes exist for iterating on the kernel boundary specifically: `bun run
 
 ### Reproducing a CI job
 
-The [CI workflow](.github/workflows/ci.yml) runs the [verification plan](tools/scripts/verify-ci.ts) in parallel checkouts. The required `verify` job succeeds only when every group passes. To reproduce a failure, run `bun tools/scripts/verify-ci.ts <group>` from the repository root with the group name shown in the failed job. Start PostgreSQL first for groups that use it. Run `bun run verify` for the complete local gate.
+The [CI workflow](.github/workflows/ci.yml) runs the [verification plan](tools/scripts/verify-ci.ts) in parallel checkouts. The aggregate `verify` job succeeds only when every group passes. To reproduce a failure, run `bun tools/scripts/verify-ci.ts <group>` from the repository root with the group name shown in the failed job. Start PostgreSQL first for groups that use it. Run `bun run verify` for the complete local gate.
 
 ### PostgreSQL startup
 

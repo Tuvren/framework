@@ -10,6 +10,11 @@
 name: Setup toolchain
 description: Install Nix and the pinned devenv CLI for CI
 
+outputs:
+  rust:
+    description: Whether the selected toolchain includes Rust
+    value: ${{ steps.languages.outputs.rust }}
+
 runs:
   using: composite
   steps:
@@ -28,14 +33,23 @@ runs:
         devenv version | grep -F "devenv 2.4.0"
 
     - name: Omit unused language toolchains
+      id: languages
       shell: bash
       run: |
         case "${VERIFY_GROUP:-}" in
           tools|compatibility|durable-*) omit=(rust go dart python python.uv) ;;
           adapters|harness|memory-certificates|memory-controls) omit=(go dart python python.uv) ;;
           packages) omit=(rust) ;;
-          *) exit 0 ;;
+          *) omit=() ;;
         esac
+        rust=true
+        if [[ " ${omit[*]} " == *" rust "* ]]; then
+          rust=false
+        fi
+        echo "rust=$rust" >> "$GITHUB_OUTPUT"
+        if (( ${#omit[@]} == 0 )); then
+          exit 0
+        fi
         # The shell and the nested devenv processes command must use the
         # same environment. Keep the pinned packages and service definitions.
         set -o noclobber
