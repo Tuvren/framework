@@ -45,7 +45,7 @@ def setup_kernel(now, backend=None):
     return kernel, thread["rootTurnNodeHash"]
 
 
-def start(kernel, turn):
+def start(kernel, turn, lease_duration_ms=None):
     kernel.run.create(
         turn["turnId"],
         turn["turnId"],
@@ -53,7 +53,7 @@ def start(kernel, turn):
         "schema",
         turn["headTurnNodeHash"],
         [{"id": "step", "deterministic": False, "sideEffects": False}],
-        lease_duration_ms=None,
+        lease_duration_ms=lease_duration_ms,
     )
 
 
@@ -201,12 +201,86 @@ def test_reject_empty_identifiers_before_publication():
 
 class InterruptedTurnBackend(InMemoryBackend):
     interrupt = False
+    publish = None
+
+    def compare_and_swap_branch_head(self, branch_id, expected_head, new_head):
+        publish, self.publish = self.publish, None
+        if publish is not None:
+            publish()
+        return super().compare_and_swap_branch_head(branch_id, expected_head, new_head)
 
     def put_turn(self, turn_id, record):
         if self.interrupt:
             self.interrupt = False
             raise OSError("interrupted Turn write")
         super().put_turn(turn_id, record)
+
+
+@pytest.mark.parametrize("winner_kind", ["sibling", "same", "successor"])
+def test_checkpoint_publication_race(winner_kind):
+    now = 10
+    backend = InterruptedTurnBackend(now=lambda: now)
+    kernel, root = setup_kernel(backend.now, backend)
+    thread = INPUT["threadId"]
+    turn = kernel.turn.create("parent", thread, "main", None, root)
+    start(kernel, turn, lease_duration_ms=5)
+    staged = [
+        kernel.staging.stage("parent", task.encode(), task, "message", "completed")["stagedResult"]
+        for task in ("first", "second")
+    ]
+    before = backend.get_run("parent")
+    now = 20
+    winner = None
+
+    def publish():
+        nonlocal winner
+        if winner_kind != "sibling":
+            pending = backend.get_run("parent")["pendingCheckpoint"]["nodeHash"]
+            node = backend.get_node(pending)
+            winner = kernel.checkpoint(
+                {"runId": "other", "schemaId": "schema"},
+                kernel.branch.get("main"),
+                node["turnTreeHash"],
+                node["eventHash"],
+                node["consumedStagedResults"],
+            )
+            assert winner == pending
+            if winner_kind == "same":
+                return
+        winner = kernel.checkpoint(
+            {"runId": "other", "schemaId": "schema"},
+            kernel.branch.get("main"),
+            backend.get_node(root)["turnTreeHash"],
+            kernel.store.put(b"sibling"),
+            [],
+        )
+
+    backend.publish = publish
+    if winner_kind != "sibling":
+        head = kernel.run.complete_step("parent", "step")["turnNodeHash"]
+        assert not kernel.run.reconcile("parent")["reconciled"]
+        run = backend.get_run("parent")
+        assert run["pendingCheckpoint"] is None
+        assert run["currentStepIndex"] == 1
+        assert run["createdTurnNodes"] == [head]
+        assert kernel.branch.get("main")["headTurnNodeHash"] == winner
+        assert kernel.turn.get("parent")["headTurnNodeHash"] == head
+        assert kernel.staging.current("parent") == []
+        assert backend.get_node(head)["consumedStagedResults"] == staged
+        return
+    for attempt in (
+        lambda: kernel.run.complete_step("parent", "step"),
+        lambda: kernel.run.preempt_stale("parent"),
+    ):
+        with pytest.raises(KernelRuntimeError) as error:
+            attempt()
+        assert error.value.code == "kernel_runtime_checkpoint_lateral_conflict"
+        assert not kernel.run.reconcile("parent")["reconciled"]
+        assert backend.get_run("parent") == before
+        assert kernel.branch.get("main")["headTurnNodeHash"] == winner
+        assert kernel.turn.get("parent") == turn
+        assert kernel.staging.current("parent") == staged
+    kernel.turn.create("child", thread, "main", "parent", root)
 
 
 @pytest.mark.parametrize("after_branch", [False, True])
@@ -356,6 +430,10 @@ def test_interrupted_turn_publication(scenario):
                 assert run["pendingCheckpoint"] is None
                 assert run["currentStepIndex"] == 0
                 assert run["createdTurnNodes"] == []
+                with pytest.raises(KernelRuntimeError) as error:
+                    kernel.run.complete_step("parent", "step")
+                assert error.value.code == "kernel_runtime_checkpoint_lateral_conflict"
+                assert backend.get_run("parent") == run
                 assert kernel.turn.get("parent") == turn
                 assert kernel.branch.get("main")["headTurnNodeHash"] == sibling
                 assert kernel.staging.current("parent") == [staged["stagedResult"]]
@@ -378,4 +456,14 @@ def test_interrupted_turn_publication(scenario):
     assert kernel.staging.current("parent") == []
     assert backend.get_node(head)["consumedStagedResults"] == [staged["stagedResult"]]
     backend.interrupt = False
+    if scenario == "descendant":
+        nodes = set(backend.list_node_hashes())
+        with pytest.raises(KernelRuntimeError) as error:
+            kernel.run.complete("parent", "completed", kernel.store.put(b"event"))
+        assert error.value.code == "kernel_runtime_checkpoint_lateral_conflict"
+        assert not kernel.run.reconcile("parent")["reconciled"]
+        assert backend.get_run("parent") == run
+        assert set(backend.list_node_hashes()) == nodes
+        assert kernel.turn.get("parent")["headTurnNodeHash"] == head
+        assert kernel.branch.get("main")["headTurnNodeHash"] == expected_head
     kernel.turn.create("child", thread, "main", "parent", head)

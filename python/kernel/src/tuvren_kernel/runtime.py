@@ -1070,9 +1070,6 @@ class RunOps:
             "nodeIdentity": node_identity,
             "turnUpdatedAtMs": turn["updatedAtMs"],
         }
-        self._kernel.touch_run(run)
-        self._kernel.backend.put_run(run_id, run)
-
         self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
 
         run["createdTurnNodes"].append(node_hash)
@@ -1187,9 +1184,6 @@ class RunOps:
             "nodeIdentity": node_identity,
             "turnUpdatedAtMs": turn["updatedAtMs"],
         }
-        self._kernel.touch_run(run)
-        self._kernel.backend.put_run(run_id, run)
-
         self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
 
         run["createdTurnNodes"].append(node_hash)
@@ -1435,9 +1429,6 @@ class RunOps:
                 "turnUpdatedAtMs": turn["updatedAtMs"],
                 "targetStatus": status,
             }
-            self._kernel.touch_run(run)
-            self._kernel.backend.put_run(run_id, run)
-
             self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
 
             run["createdTurnNodes"].append(node_hash)
@@ -1982,6 +1973,15 @@ class RuntimeKernel:
         docstring for why.
         """
 
+        if "turnId" in run:
+            created = run["createdTurnNodes"]
+            base = created[-1] if created else run["startTurnNodeHash"]
+            if branch["headTurnNodeHash"] != base:
+                raise KernelRuntimeError(
+                    "kernel_runtime_checkpoint_lateral_conflict",
+                    f"branch {branch['branchId']} no longer points to run base {base}",
+                )
+
         node_identity = {
             "schemaId": run["schemaId"],
             "turnTreeHash": tree_hash,
@@ -2045,11 +2045,23 @@ class RuntimeKernel:
         node_identity: dict[str, Any],
         turn: dict[str, Any] | None,
     ) -> None:
+        pending = run.get("pendingCheckpoint")
+        if pending is not None:
+            marker = dict(run)
+            self.touch_run(marker)
+            self.backend.put_run(run["runId"], marker)
         self.backend.put_node(node_hash, {**node_identity, "hash": node_hash})
-        swapped = self.backend.compare_and_swap_branch_head(
-            branch["branchId"], branch["headTurnNodeHash"], node_hash
+        published = self.backend.compare_and_swap_branch_head(
+            branch["branchId"], node_identity["previousTurnNodeHash"], node_hash
         )
-        if not swapped:
+        if not published and pending is not None:
+            # As in recovery, another writer may have published this exact node.
+            winner = self.require_branch(branch["branchId"])
+            published = self.reaches(winner["headTurnNodeHash"], node_hash)
+        if not published:
+            # A definite loss leaves staging intact. Interruptions keep the marker.
+            if pending is not None:
+                self.backend.put_run(run["runId"], {**run, "pendingCheckpoint": None})
             raise KernelRuntimeError(
                 "kernel_runtime_checkpoint_lateral_conflict",
                 f"branch {branch['branchId']} head moved before this checkpoint committed",

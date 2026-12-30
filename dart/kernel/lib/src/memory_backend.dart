@@ -288,8 +288,10 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
     final folding =
         existing.pendingTurnUpdatedAtMs != null &&
         run.pendingCheckpointHash.isEmpty;
-    if (folding &&
-        run.createdTurnNodes.lastOrNull != existing.pendingCheckpointHash) {
+    final lost =
+        folding &&
+        run.createdTurnNodes.lastOrNull != existing.pendingCheckpointHash;
+    if (lost) {
       // Retire a losing marker and restore drained work before later staging.
       final pending = st.nodes[existing.pendingCheckpointHash]!;
       st.stagedByRun[run.runId] = [
@@ -299,7 +301,7 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
     }
     final updatedAtMs =
         folding
-            ? existing.updatedAtMs
+            ? (lost ? run.updatedAtMs : existing.updatedAtMs)
             : (recording ? run.pendingTurnUpdatedAtMs : null) ?? clock.nowMs();
     st.runs[run.runId] = _stampRun(
       run,

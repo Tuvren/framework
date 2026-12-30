@@ -223,18 +223,8 @@ func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
 				k.Backend.StageResult(runID, result)
 			}
 		}
-		// hash != "" means the checkpoint's durable writes already
-		// succeeded (a torn mid-commit checkpoint): the turn node and
-		// branch head are real, but this run record is deliberately left
-		// un-advanced here, with PendingCheckpointHash/Kind
-		// (PendingCheckpointKindPreempt) durably marking it torn.
-		// ReconcileRun (recovery.go) is what finishes the failure
-		// transition — folding the pending node in, flipping status to
-		// "failed" with preemptionReason "stale_running_recovery", and
-		// clearing the lease. A naive retry of PreemptStaleRun on this run
-		// before ReconcileRun runs is refused with ErrRunPendingCheckpoint
-		// (checkpointRun's guard) rather than minting a second preemption
-		// event node.
+		// A durable node leaves recovery responsible for interrupted writes.
+		// On a definite CAS loss, checkpointRun already restored staging.
 		return err
 	}
 	run = updatedRun
