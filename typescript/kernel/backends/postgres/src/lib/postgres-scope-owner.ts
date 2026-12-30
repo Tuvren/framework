@@ -15,6 +15,8 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { realpathSync } from "node:fs";
+import path from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
 
 import type { Sql } from "postgres";
@@ -34,15 +36,42 @@ export interface ScopeOwner {
 
 export const scopeOwners = new AsyncLocalStorage<readonly ScopeOwner[]>();
 
+const existingPath = (filename: string): string | undefined => {
+  try {
+    return realpathSync.native(filename);
+  } catch {
+    // The client can be constructed before PostgreSQL starts.
+    return undefined;
+  }
+};
+
+const socketEndpoint = (filename: string): string => {
+  const socket = existingPath(filename);
+  if (socket !== undefined) {
+    return socket;
+  }
+  const directory = existingPath(path.dirname(filename));
+  return directory === undefined
+    ? filename
+    : path.join(directory, path.basename(filename));
+};
+
 // Compare only resolved routing fields. A URI and discrete settings can
 // describe the same socket, even when their authentication options differ.
-export const scopeEndpoint = ({ options }: Sql): string =>
-  JSON.stringify([
-    options.database,
-    options.path === false
-      ? [options.host.map((host) => host.toLowerCase()), options.port]
-      : options.path,
-  ]);
+export const scopeEndpoint = ({ options }: Sql): string => {
+  if (options.path !== false) {
+    return JSON.stringify([options.database, socketEndpoint(options.path)]);
+  }
+  const targets = options.host.map((host, index) => ({
+    host: host.toLowerCase(),
+    port: options.port[index],
+  }));
+  const [first] = targets;
+  const identical = targets.every(
+    (target) => target.host === first?.host && target.port === first?.port
+  );
+  return JSON.stringify([options.database, identical ? [first] : targets]);
+};
 
 const nestedScope = () =>
   persistenceError(

@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 
 import {
@@ -6,6 +9,12 @@ import {
   observeSqlTransaction,
 } from "../../shared/test/sql-transaction-guard.ts";
 import { createPostgresBackend } from "../src/index.ts";
+import { createPostgresClient } from "../src/lib/postgres-backend-persistence.ts";
+import {
+  checkScopeAncestors,
+  scopeEndpoint,
+  scopeOwners,
+} from "../src/lib/postgres-scope-owner.ts";
 import {
   assertDevenvPostgresReady,
   cleanupAllocatedSchemas,
@@ -76,50 +85,126 @@ test("postgres nested transact, reclaim, and purgeScope inside an active transac
   }
 });
 
-test("a connection string alias rejects before a pool can serve another query", async () => {
-  const options = createPostgresTestBackendOptions();
-  const owner = createPostgresBackend(options);
-  const alias = createPostgresBackend({
-    connectionString: `postgres:///${options.database}?host=${encodeURIComponent(String(options.host))}&port=${options.port}`,
-    schemaName: options.schemaName,
-  });
-  try {
-    const result = await owner.transact(async () => {
-      const attempt = captureErrorCode(
-        async () => await alias.beginScopeClosure?.()
-      );
-      return {
-        attempt,
-        immediate: await Promise.race([attempt, setImmediate(null)]),
-      };
-    });
-    await result.attempt;
-    expect(result.immediate).toBe("postgres_backend_nested_transaction");
-    expect(await alias.getScopeState?.()).toBe("open");
-  } finally {
-    await Promise.all([owner.close(), alias.close()]);
-  }
-});
-
-test("different routes to the same database confirm the live PostgreSQL lock holder", async () => {
+test("equivalent endpoints reject nested closure before a pool can serve another query", async () => {
   const options = createPostgresTestBackendOptions();
   const host = String(options.host);
   const owner = createPostgresBackend(options);
-  // Use an equivalent socket directory or a failover list with the same target.
-  const alias = createPostgresBackend({
-    ...options,
-    host: host.includes("/") ? `${host}/.` : `${host},${host}`,
-  });
+  const directory = mkdtempSync(path.join(tmpdir(), "pg-"));
   try {
-    expect(await alias.getScopeState?.()).toBe("open");
+    const hosts = [];
+    if (host.includes("/")) {
+      const link = path.join(directory, "s");
+      symlinkSync(path.resolve(host), link);
+      hosts.push(`${host}/.`, `${host}/`, link);
+    } else {
+      hosts.push(`${host},${host}`);
+    }
+    const aliases = [
+      createPostgresBackend({
+        connectionString: `postgres:///${options.database}?host=${encodeURIComponent(host)}&port=${options.port}`,
+        schemaName: options.schemaName,
+      }),
+      ...hosts.map((alias) =>
+        createPostgresBackend({ ...options, host: alias })
+      ),
+    ];
+    try {
+      const result = await owner.transact(async () => {
+        const attempts = Promise.all(
+          aliases.map(
+            async (alias) =>
+              await captureErrorCode(
+                async () => await alias.beginScopeClosure?.()
+              )
+          )
+        );
+        return {
+          attempts,
+          immediate: await Promise.race([attempts, setImmediate(null)]),
+        };
+      });
+      await result.attempts;
+      expect(result.immediate).toEqual(
+        aliases.map(() => "postgres_backend_nested_transaction")
+      );
+      expect(await owner.getScopeState?.()).toBe("open");
+      expect(await aliases.at(1)?.beginScopeClosure?.()).toBe("closing");
+      expect(await owner.getScopeState?.()).toBe("closing");
+    } finally {
+      await Promise.all(
+        aliases.map(async (alias) => {
+          await alias.close();
+        })
+      );
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    await owner.close();
+  }
+});
+
+test("an unmatched route key triggers a live PostgreSQL lock holder check", async () => {
+  const options = createPostgresTestBackendOptions();
+  const owner = createPostgresBackend(options);
+  try {
     await owner.transact(async () => {
+      const active = scopeOwners.getStore()?.at(-1);
+      if (active === undefined) {
+        throw new Error("expected a live Scope owner");
+      }
       expect(
-        await captureErrorCode(async () => await alias.beginScopeClosure?.())
+        await captureErrorCode(
+          async () =>
+            await checkScopeAncestors(active.key, "another route", options)
+        )
       ).toBe("postgres_backend_nested_transaction");
     });
-    expect(await alias.beginScopeClosure?.()).toBe("closing");
-    expect(await owner.getScopeState?.()).toBe("closing");
   } finally {
-    await Promise.all([owner.close(), alias.close()]);
+    await owner.close();
+  }
+});
+
+test("only redundant TCP targets collapse and database names remain distinct", async () => {
+  const clients = [
+    { host: "localhost", port: 5432 },
+    { host: "LOCALHOST,localhost", port: 5432 },
+    { host: "localhost:5432,localhost:5433" },
+    { host: "localhost", port: 5432, database: "second" },
+    { host: "localhost,example.invalid", port: 5432 },
+  ].map((route) => createPostgresClient({ database: "first", ...route }));
+  try {
+    const [single, repeated, ...others] = clients.map(scopeEndpoint);
+    expect(repeated).toBe(single);
+    expect(others).not.toContain(single);
+  } finally {
+    await Promise.all(
+      clients.map(async (client) => {
+        await client.end();
+      })
+    );
+  }
+});
+
+test("an offline socket keeps its directory identity before the server starts", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "pg-"));
+  const link = path.join(directory, "alias");
+  try {
+    symlinkSync(directory, link);
+    const clients = [directory, link, path.join(directory, "missing")].map(
+      (host) => createPostgresClient({ host })
+    );
+    try {
+      const [direct, alias, missing] = clients.map(scopeEndpoint);
+      expect(alias).toBe(direct);
+      expect(missing).not.toBe(direct);
+    } finally {
+      await Promise.all(
+        clients.map(async (client) => {
+          await client.end();
+        })
+      );
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
