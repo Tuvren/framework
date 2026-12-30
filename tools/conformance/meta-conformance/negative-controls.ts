@@ -82,6 +82,8 @@ import {
 import type { NegativeControlRunOptions } from "./control-runner.ts";
 import {
   controlPartition,
+  LIVE_CONTROL_PARTITIONS,
+  liveControlPartition,
   NEGATIVE_CONTROL_PORTS,
 } from "./negative-control-config.ts";
 import type { NegativeControlPortConfig } from "./negative-control-config.ts";
@@ -575,26 +577,51 @@ export const selectControlInvocation = async (args: readonly string[]) => {
     return selectControlConfigs(args);
   }
   const partition = args[1];
-  if (partition !== "memory" && partition !== "durable") {
-    throw new Error("Expected a memory or durable control partition");
+  if (
+    partition !== "durable" &&
+    !LIVE_CONTROL_PARTITIONS.some((id) => id === partition)
+  ) {
+    throw new Error("Unknown control partition");
   }
   const paths = new Set(
     NEGATIVE_CONTROL_PORTS.map((config) => config.controlAdapter)
   );
   const selected = new Set<string>();
+  const peers = new Set<string>();
   for (const path of paths) {
-    if (
-      controlPartition(await readValidatedAdapterManifest(path)) === partition
-    ) {
+    const adapter = await readValidatedAdapterManifest(path);
+    const owner =
+      partition === "durable"
+        ? controlPartition(adapter)
+        : liveControlPartition(adapter);
+    if (owner === partition) {
       selected.add(path);
+    } else if (partition !== "memory" && owner !== "memory") {
+      peers.add(path);
     }
   }
-  return selectControlConfigs(
-    args.slice(2),
-    NEGATIVE_CONTROL_PORTS.filter((config) =>
-      selected.has(config.controlAdapter)
-    )
+  const configs = NEGATIVE_CONTROL_PORTS.filter((config) =>
+    selected.has(config.controlAdapter)
   );
+  if (peers.size === 0) {
+    return selectControlConfigs(args.slice(2), configs);
+  }
+  // Conditional assertions can select opposite outcomes on the two storage
+  // models. Probe the other branch locally, without sharing any mutant runs.
+  const withPeers = configs.map((config) => {
+    const branchAdapters = new Set(config.branchAdapters);
+    for (const peer of NEGATIVE_CONTROL_PORTS) {
+      if (
+        peer.packet === config.packet &&
+        peer.profile === config.profile &&
+        peers.has(peer.controlAdapter)
+      ) {
+        branchAdapters.add(peer.controlAdapter);
+      }
+    }
+    return { ...config, branchAdapters: [...branchAdapters] };
+  });
+  return selectControlConfigs(args.slice(2), withPeers);
 };
 
 const readSharedProfile = (

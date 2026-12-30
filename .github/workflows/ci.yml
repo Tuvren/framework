@@ -115,7 +115,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [durable-certificates, durable-controls, memory-certificates, memory-controls, quality, tools, harness, packages, adapters, conformance]
+        group:
+          - durable-certificates
+          - durable-shared-controls
+          - durable-local-controls
+          - memory-certificates
+          - memory-controls
+          - quality
+          - tools
+          - harness
+          - compatibility
+          - packages
+          - adapters
+          - conformance
     env:
       VERIFY_GROUP: ${{ matrix.group }}
     steps:
@@ -140,7 +152,7 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
 
       - name: Cache cargo registry and build artifacts
-        if: matrix.group != 'tools' && matrix.group != 'packages' && !startsWith(matrix.group, 'durable-')
+        if: matrix.group != 'tools' && matrix.group != 'compatibility' && matrix.group != 'packages' && !startsWith(matrix.group, 'durable-')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

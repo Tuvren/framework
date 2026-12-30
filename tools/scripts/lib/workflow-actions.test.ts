@@ -196,9 +196,13 @@ test("the CI groups cover the full release plan and run each test file once", ()
   expect(
     partitionCommands.map((command) => command.join(" ")).toSorted()
   ).toEqual(
-    ["durable", "durable-targets", "memory", "memory-targets"].map((name) =>
-      [...conformance, "--ci-partition", name].join(" ")
-    )
+    [
+      "durable-local",
+      "durable-shared",
+      "durable-targets",
+      "memory",
+      "memory-targets",
+    ].map((name) => [...conformance, "--ci-partition", name].join(" "))
   );
   for (const item of expected) {
     if (item === JSON.stringify(conformance)) {

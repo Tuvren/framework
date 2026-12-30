@@ -9,12 +9,14 @@ import type { VerificationPhase, VerificationStep } from "./verify.js";
 
 export const CI_GROUPS = [
   "durable-certificates",
-  "durable-controls",
+  "durable-shared-controls",
+  "durable-local-controls",
   "memory-certificates",
   "memory-controls",
   "quality",
   "tools",
   "harness",
+  "compatibility",
   "packages",
   "adapters",
   "conformance",
@@ -45,7 +47,8 @@ const conformancePartitions = new Map<Group, string>([
   ["conformance", "memory-targets"],
   ["tools", "durable-targets"],
   ["memory-controls", "memory"],
-  ["durable-controls", "durable"],
+  ["durable-local-controls", "durable-local"],
+  ["durable-shared-controls", "durable-shared"],
 ]);
 
 const rustSteps = (
@@ -80,14 +83,16 @@ const selectStep = (
     case "Rust kernel certification":
       return rustSteps(group, step);
     case "certificate artifact prerequisites":
-      return ["quality", "tools", "harness", "conformance"].includes(group)
+      return ["quality", "tools", "harness", "compatibility"].includes(group)
         ? [step]
         : [];
     case TOOLING_ACCEPTANCE_STEP.id:
       return selectTests(step, group, toolingGroup);
     case "transition-line targeted builds":
     case REBUILD_KERNEL_ADAPTER_STEP.id:
-      return ["tools", "harness"].includes(group) ? [] : [step];
+      return ["tools", "harness", "compatibility"].includes(group)
+        ? []
+        : [step];
     case "built-adapter tooling acceptance suites":
       return selectTests(
         step,
@@ -117,10 +122,9 @@ const toolingGroup = (file: string): Group => {
   if (file === "tools/scripts/generated-prerequisites.test.ts") {
     return "quality";
   }
-  // The compatibility publication tests dominate the harness file list.
-  // Run them with the shorter non-durable conformance targets.
+  // Publication checks exercise the full compatibility inventory.
   if (file === "tools/scripts/lib/conformance-contract.test.ts") {
-    return "conformance";
+    return "compatibility";
   }
   return CERTIFICATION_TOOLING_ACCEPTANCE_TESTS.includes(file)
     ? "harness"

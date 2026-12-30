@@ -25,7 +25,10 @@ import {
   exchangeControlReports,
   startControlInvocation,
 } from "../meta-conformance/control-invocation.ts";
-import { NEGATIVE_CONTROL_PORTS } from "../meta-conformance/negative-control-config.ts";
+import {
+  LIVE_CONTROL_PARTITIONS,
+  NEGATIVE_CONTROL_PORTS,
+} from "../meta-conformance/negative-control-config.ts";
 import {
   digestControlRuntime,
   selectControlConfigs,
@@ -78,20 +81,11 @@ test("CI covers every control configuration once per consumer without splitting 
   const identity = (config: (typeof NEGATIVE_CONTROL_PORTS)[number]) =>
     `${config.profile}:${config.controlAdapter}`;
   const actual: string[] = [];
+  const contracts: string[] = [];
   const owners = new Map<string, string>();
-  for (const partition of ["memory", "durable"] as const) {
+  for (const partition of LIVE_CONTROL_PARTITIONS) {
     const selected = await selectControlInvocation(
       controlReportCommand("conformance", "unused", partition).slice(1)
-    );
-    const contract = await selectControlInvocation(
-      controlReportCommand(
-        partition === "memory" ? "bundle" : "durable",
-        "unused",
-        partition
-      ).slice(1)
-    );
-    expect(contract.configs.map(identity)).toEqual(
-      selected.configs.map(identity)
     );
     for (const config of selected.configs) {
       expect(owners.get(config.controlAdapter) ?? partition).toBe(partition);
@@ -99,12 +93,46 @@ test("CI covers every control configuration once per consumer without splitting 
       actual.push(identity(config));
     }
   }
+  for (const partition of ["memory", "durable"] as const) {
+    const contract = await selectControlInvocation(
+      controlReportCommand(
+        partition === "memory" ? "bundle" : "durable",
+        "unused",
+        partition
+      ).slice(1)
+    );
+    for (const config of contract.configs) {
+      expect(owners.get(config.controlAdapter)?.startsWith(partition)).toBe(
+        true
+      );
+      contracts.push(identity(config));
+    }
+  }
+  expect(contracts.toSorted()).toEqual(actual.toSorted());
   expect(actual.toSorted()).toEqual(
     NEGATIVE_CONTROL_PORTS.map(identity).toSorted()
   );
   await expect(
     selectControlInvocation(["--ci-partition", "unknown"])
   ).rejects.toThrow("partition");
+});
+
+test("each durable control job exercises the complementary conditional branch", async () => {
+  const core = async (partition: string) => {
+    const { configs } = await selectControlInvocation([
+      "--ci-partition",
+      partition,
+      "--profile",
+      "kernel.memory",
+    ]);
+    expect(configs).toHaveLength(1);
+    return configs[0];
+  };
+  const local = await core("durable-local");
+  const shared = await core("durable-shared");
+  expect(local.controlAdapter).not.toBe(shared.controlAdapter);
+  expect(local.branchAdapters).toContain(shared.controlAdapter);
+  expect(shared.branchAdapters).toContain(local.controlAdapter);
 });
 
 for (const lane of ["kernel", "full"]) {
@@ -663,7 +691,11 @@ esac
       return result.stdout.trim().split(TRACE_SEPARATOR);
     };
     const local = trace();
-    const groups = ["memory-targets", "durable-targets", "memory", "durable"];
+    const groups = [
+      "memory-targets",
+      "durable-targets",
+      ...LIVE_CONTROL_PARTITIONS,
+    ];
     const ci = groups.flatMap((name) => trace("--ci-partition", name));
     expect(ci.toSorted()).toEqual(local.toSorted());
     expect(new Set(ci).size).toBe(ci.length);

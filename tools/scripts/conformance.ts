@@ -33,8 +33,11 @@ import {
 } from "../conformance/certification/control-command.js";
 import { readClaimedProfiles } from "../conformance/certification/profile.js";
 import { readAdapterManifest } from "../conformance/harness/run-plans.js";
-import { controlPartition } from "../conformance/meta-conformance/negative-control-config.js";
-import type { ControlPartition } from "../conformance/meta-conformance/negative-control-config.js";
+import {
+  controlPartition,
+  LIVE_CONTROL_PARTITIONS,
+  liveControlPartition,
+} from "../conformance/meta-conformance/negative-control-config.js";
 import { runCommand } from "./lib/command-runner.js";
 
 const ROOT = process.cwd();
@@ -70,27 +73,27 @@ for (const project of projectsValue) {
   projects.push(project);
 }
 
-type Partition = ControlPartition | "memory-targets" | "durable-targets";
+type Partition =
+  | (typeof LIVE_CONTROL_PARTITIONS)[number]
+  | "memory-targets"
+  | "durable-targets";
 
 const ciPartition = (args: readonly string[]): Partition | undefined => {
   if (args[0] !== "--ci-partition") {
     return;
   }
-  const value = args[1];
-  if (
-    args.length !== 2 ||
-    !(
-      value === "memory-targets" ||
-      value === "durable-targets" ||
-      value === "memory" ||
-      value === "durable"
-    )
-  ) {
+  const value = [
+    ...LIVE_CONTROL_PARTITIONS,
+    "memory-targets",
+    "durable-targets",
+  ] as const;
+  const selected = value.find((id) => id === args[1]);
+  if (args.length !== 2 || !selected) {
     throw new Error(
       "Expected a memory or durable conformance partition for controls or targets"
     );
   }
-  return value;
+  return selected;
 };
 
 const args = process.argv.slice(2);
@@ -196,7 +199,7 @@ try {
       const adapterManifest = await readAdapterManifest(
         path.resolve(ROOT, match.adapter)
       );
-      if (partition && controlPartition(adapterManifest) !== partition) {
+      if (partition && liveControlPartition(adapterManifest) !== partition) {
         continue;
       }
       const declared = new Set<string>();
