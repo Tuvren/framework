@@ -439,7 +439,7 @@ export interface RuntimeKernelRunLiveness {
 }
 ```
 
-Turn parent validation is branch-aware through the active head lineage rather than branch-id equality alone: the first Turn on a forked Branch may use the source Branch head Turn as `parentTurnId` when both Turns share a Thread and the parent head matches `startTurnNodeHash`; subsequent Turns on that fork use the immediately previous Turn on the fork.
+The [kernel packet](../../../spec/kernel/authority-packet.json) limits parents to earlier Turns in recorded creation order within the same Scope and Thread whose current head matches `startTurnNodeHash`. Require the last matching Turn on the same Branch when present. Otherwise accept any qualifying fork source. Require null exactly when none qualify. Recheck affected links when a head leaves or enters a node and reject invalid changes atomically.
 
 The target TypeScript implementation package for this surface is `@tuvren/kernel-runtime` under `typescript/kernel/runtime`. It composes a `RuntimeBackend` into the documented `RuntimeKernel` surface; backend packages remain storage adapters and must not become alternate syscall implementations.
 
@@ -451,11 +451,19 @@ The target TypeScript implementation package for this surface is `@tuvren/kernel
 - **Error model:** backend-specific errors normalized into `TuvrenError` persistence codes
 
 ```ts
+import type { MemoryBackendOptions } from "@tuvren/backend-memory";
+
+export type ScopeState = "open" | "closing" | "retired";
+
 // `BackendCapability` shape is specified in §3.7; see there for capability bits.
 export interface RuntimeBackend {
   transact<T>(work: (tx: RuntimeBackendTx) => Promise<T>): Promise<T>;
   health(): Promise<{ ok: true } | { ok: false; reason: string }>;
   capabilities(): BackendCapability;
+  getScopeState?(): Promise<ScopeState>;
+  beginScopeClosure?(): Promise<ScopeState>;
+  retireScope?(): Promise<ScopeState>;
+  purgeScope?(): Promise<void>;
 }
 
 export interface ObjectRepository {
@@ -527,6 +535,7 @@ export interface BranchRepository {
 export interface TurnRepository {
   get(turnId: string): Promise<StoredTurn | null>;
   set(record: StoredTurn): Promise<void>;
+  listByThread(threadId: string): Promise<StoredTurn[]>;
 }
 
 export interface RunRepository {
@@ -556,10 +565,14 @@ export interface RuntimeBackendTx {
   stagedResults: StagedResultRepository;
 }
 
-export declare function createMemoryBackend(options?: {
-  now?: () => EpochMs;
-}): RuntimeBackend;
+export declare function createMemoryBackend(options: MemoryBackendOptions): RuntimeBackend;
 ```
+
+[`MemoryBackendOptions.asyncContext`](../../../typescript/kernel/backends/memory/src/lib/memory-backend.ts) is required. Supply a [causal context](../../../typescript/kernel/backends/shared/src/lib/backend-transaction-guard.ts) with `readonly getStore: () => unknown` and `readonly run: <R>(store: object, callback: () => R) => R`. Construction checks synchronous propagation and restoration. The host must preserve the store across suspension and isolate unrelated callers. Keep platform imports in the host.
+
+With tracking, the official backends reject nested transactions, reclamation and Scope operations on the same store and Scope even across attachments after suspension. Independent callers queue and cannot use another caller’s live handle. Portable memory hosts may explicitly pass `asyncContext: "limited"`. This rejects synchronous nesting and expires handles at settlement but cannot distinguish nested work after suspension or prevent unrelated live handle use. Never await nested work or share live handles in this mode.
+
+The [TypeScript binding](../../../spec/kernel/bindings/typescript.md) leaves order allocation to the backend. The first `turns.set` assigns a position. Updates preserve it and abort discards draft allocations. `turns.listByThread` returns ascending creation order including earlier draft inserts. The optional `kernel.backend-spi.scope-removal` profile requires all four lifecycle methods on the bound Scope. Closure cuts off application writes, retirement preserves content and `purgeScope()` atomically retires the Scope and removes its content from any state. Reads and supported maintenance remain available.
 
 ### 4.4 Provider Bridge Contract
 
@@ -1688,7 +1701,7 @@ export declare function createMcpToolSource(
 
 - **Style:** library API
 - **Authentication / Authorization:** Not applicable
-- **Compatibility Strategy:** Adding a new accepted `BackendKind` or `RunnerKind` is semver-minor; removing one is semver-major. Changing the default `runner` is semver-major. Renaming a field on `CreateTuvrenOptions` is semver-major.
+- Renaming a field on `CreateTuvrenOptions` is semver-major. [`createTuvren`](../../../typescript/sdk/src/lib/create-tuvren.ts) requires a constructed backend and runner factory. The [REPL](../../../typescript/host/repl/src/lib/repl-host.ts) supplies a fresh `AsyncLocalStorage` for memory and calls `createReActRunner` before composition.
 - **Error model:** `TuvrenValidationError` code `invalid_createtuvren_options` for malformed options, including conflicting duplicate configuration between top-level `telemetry` / `bounds` and their `runtimeOptions` aliases; backend-specific construction errors normalize through the backend's own error contract; MCP construction errors surface via `TuvrenProviderError`.
 
 ```ts
@@ -1703,37 +1716,9 @@ import type { TuvrenExtension } from "@tuvren/core/extensions";
 import type { TuvrenTelemetrySink } from "@tuvren/core/telemetry";
 import type { TuvrenToolDefinition } from "@tuvren/core/tools";
 import type { RuntimeRunnerFactory } from "@tuvren/core/runner";
-import type { EpochMs } from "@tuvren/core";
 // RuntimeKernel and RuntimeBackend are kernel-protocol types (not part of @tuvren/core)
 import type { RuntimeKernel, RuntimeBackend } from "@tuvren/kernel-protocol";
 import type { McpToolSource } from "@tuvren/mcp-client";
-
-export type BackendKind = "memory" | "sqlite" | "postgres";
-export type RunnerKind = "react";
-
-export interface MemoryBackendOptions {
-  now?: () => EpochMs;
-}
-
-export interface SqliteBackendOptions {
-  databasePath: string;
-}
-
-export interface PostgresBackendOptions {
-  connectionString?: string;
-  database?: string;
-  host?: string;
-  now?: () => EpochMs;
-  password?: string;
-  port?: number;
-  schemaName?: string;
-  username?: string;
-}
-
-export interface ReActRunnerOptions {
-  providerCallMode?: "stream" | "generate";
-  toolExecutionMode?: "parallel" | "sequential";
-}
 
 export interface RuntimeWarning {
   code: string;
@@ -1760,16 +1745,8 @@ export interface RuntimeCoreOptions {
 }
 
 export interface CreateTuvrenOptions {
-  backend:
-    | BackendKind
-    | RuntimeBackend
-    | { kind: "memory"; options?: MemoryBackendOptions }
-    | { kind: "sqlite"; options: SqliteBackendOptions }
-    | { kind: "postgres"; options: PostgresBackendOptions };
-  runner?:
-    | RunnerKind
-    | RuntimeRunnerFactory
-    | { kind: "react"; options?: ReActRunnerOptions };
+  backend: RuntimeBackend;
+  runner: RuntimeRunnerFactory;
   provider?: TuvrenProvider;
   tools?: Array<TuvrenToolDefinition | McpToolSource>;
   extensions?: TuvrenExtension[];
@@ -1794,7 +1771,7 @@ export declare function createTuvren(
 ```
 
 - `telemetry` and `bounds` are convenience aliases for `runtimeOptions.telemetry` and `runtimeOptions.bounds`; supplying both top-level and nested copies of the same setting is invalid and surfaces `invalid_createtuvren_options`.
-- `[Symbol.asyncDispose]` closes any `McpToolSource` references in `tools`, releases backend resources (closes the SQLite file handle, returns the PostgreSQL pool), and resolves any pending kernel work cleanly. Hosts using TC39 `using` syntax can write `await using tuvren = await createTuvren({ backend: "memory" });` for automatic cleanup.
+- The SDK takes ownership of the backend and closes it on disposal when it provides `close()`. It also closes supplied `McpToolSource` references. With constructed values, use `await using tuvren = await createTuvren({ backend, runner })` for automatic cleanup.
 - `provider` is optional; turns may pass per-call providers in `AgentConfig.model` instead.
 - The `tools` array accepts `TuvrenToolDefinition` values and `McpToolSource` references. At construction, `createTuvren` snapshots each source’s `.tools` for the default agent. Each instance retains every source object it receives and calls `source.close()` on disposal. `await source.refresh()` replaces the source’s definitions without changing the existing agent’s snapshot. To build a later instance from the refreshed definitions without giving it the source to close, pass `tools: source.tools` rather than `tools: [source]`.
 
@@ -1822,8 +1799,8 @@ NO_COLOR / FORCE_COLOR            ANSI color control (interactive mode only)
 
 - Headless output: one JSON object per line on stdout. By default, each object is a `TranscriptOutputRecord` (§3.9). When `--stream-jsonl` is enabled, canonical `TranscriptStreamEventRecord` objects are also emitted to stdout before the corresponding output record. Errors are emitted as `TranscriptOutputRecord` with `output: null` and an additional `error` field carrying a structured error description; the next input is still processed.
 - Recording: while `--record <path>` is active, the same input/output pairs that drive interactive or headless dispatch are also written as `TranscriptInputRecord` + zero-or-more `TranscriptStreamEventRecord` + `TranscriptOutputRecord` + zero-or-more `TranscriptDurableReadRecord` to `<path>`. The header is written before the first input arrives.
-- Recording limitation: `--record` is only supported when the backend is specified by `BackendKind` string or kind-tagged object (`{ kind, options }`), because the transcript header encodes `config.backend` as `{ kind: BackendKind; options?: unknown }`. Starting the REPL with a pre-built `RuntimeBackend` instance is unsupported for recording; the host process must reject `--record` at startup if a raw `RuntimeBackend` was passed to `createTuvren`.
-- Replay: reads the transcript file, validates the header, rehydrates any credential-bearing backend options from `header.config.backend.credentialSource` and host-supplied secrets when required, constructs a fresh runtime via `createTuvren({ backend: hydratedBackendConfig })`, and replays each `TranscriptInputRecord` in order. For deterministic record types (any input that produced only `TranscriptOutputRecord`/`TranscriptStreamEventRecord`/`TranscriptDurableReadRecord` from a deterministic provider mode like `aimock-*` or `fixture`, plus deterministic REPL commands such as `.status`, `.thread new`, `.thread show`, and `.messages show` regardless of provider mode), the replay asserts equality between recorded and live outputs and fails on mismatch. For non-deterministic record types (real provider/freeform responses identified by `header.config.providerMode` being one of `ai-sdk-google`, `ai-sdk-openai`, `ai-sdk-anthropic`, or equivalent non-deterministic provider modes), the replay captures the live output but does not assert equality; the final replay report distinguishes deterministic-asserted from non-deterministic-recorded records.
+- Recording stores the backend kind and non-secret replay options in the [transcript header](../../../typescript/host/repl/src/lib/repl-transcript.ts). The REPL keeps this serializable configuration separate from the instances it passes to the SDK.
+- [Replay](../../../typescript/host/repl/src/lib/repl-replay.ts) validates the header, combines recorded configuration with host-supplied credentials as needed, and uses the same host factory to construct the backend, runner and runtime before replaying each `TranscriptInputRecord` in order. For deterministic record types (any input that produced only `TranscriptOutputRecord`/`TranscriptStreamEventRecord`/`TranscriptDurableReadRecord` from a deterministic provider mode like `aimock-*` or `fixture`, plus deterministic REPL commands such as `.status`, `.thread new`, `.thread show`, and `.messages show` regardless of provider mode), the replay asserts equality between recorded and live outputs and fails on mismatch. For non-deterministic record types (real provider/freeform responses identified by `header.config.providerMode` being one of `ai-sdk-google`, `ai-sdk-openai`, `ai-sdk-anthropic`, or equivalent non-deterministic provider modes), the replay captures the live output but does not assert equality. The final replay report distinguishes deterministic-asserted from non-deterministic-recorded records.
 
 ### 4.18 Operational Telemetry Surface
 

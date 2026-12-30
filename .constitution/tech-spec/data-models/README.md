@@ -16,7 +16,8 @@
   - Core kernel records do not use CBOR tags in v0.1.
   - TypeScript implementations must reject `NaN`, `Infinity`, non-safe integers, and non-canonical record shapes before persistence.
 - **Indexes / Access Paths:** Hash-addressable records for all immutable entities; lineage walks by `previousTurnNodeHash`; run-scoped staging by `(runId, taskId)`.
-- **Migration Notes:** Record profile changes are protocol changes and therefore semver-major.
+- The [record grammar](../../../spec/kernel/cddl/kernel-records.cddl) pairs each stored Turn with a backend-owned `stored-turn-order` record. Its immutable `creationOrdinal` is a positive safe integer unique within the Scope and Thread. Allocate above every retained ordinal on first insertion in the same transaction. Abort discards draft positions and exhaustion rejects atomically. An explicit ordered journal may encode the position.
+- The [packet](../../../spec/kernel/authority-packet.json) applies this order to admission, recovery, integrity checks and reclamation. Clocks, identifiers and collection traversal cannot establish it. This pre-1.0 storage break leaves the public Turn, repository input and transport unchanged.
 
 #### Primitive Aliases
 
@@ -184,16 +185,18 @@ erDiagram
 - **Purpose:** Define what it means for a backend package to be an official Tuvren backend.
 - **Storage Shape:** Each backend package is a concrete implementation of the kernel storage contract. Physical schema is backend-specific.
 - **Constraints / Invariants:**
-  - Every official backend implements the full kernel contract.
-  - No official backend exposes kernel-visible optional capabilities in v0.1.
+  - Official backends implement the required contract and the optional operations they advertise. The [Scope removal profile](../../../spec/conformance/kernel/profiles.json) requires inspection, closure, retirement and content removal on the bound Scope.
+  - Serialize lifecycle changes with application writes across attachments. Once closure commits, reject even idempotent writes with `scope_write_closed`. Preserve reads, supported reclamation and lifecycle maintenance. Retirement preserves content. Calling `purgeScope()` directly retires the Scope from any state.
   - No official backend may weaken the kernel’s required atomicity, lineage, or recovery guarantees.
   - Backends may optimize internally, but optimization must not change semantics.
-- **Conformance note:** Shared backend contract tests are the authority for semantic conformance.
+- The [kernel packet](../../../spec/kernel/authority-packet.json) selects the shared conformance plans. Native tests supplement their observations.
 - **Product note:** `@tuvren/backend-memory` is intentionally non-persistent and must not be described as satisfying the durable-runtime guarantees of the PRD or kernel spec.
 - **Indexes / Access Paths:** Backend-specific, but all must satisfy the canonical access patterns named in §§3.1-3.3.
 - **Migration Notes:** Each backend package owns its own migration mechanism and version history.
 
 ### 3.5 Official Persistent Backend Schemas
+
+Both SQL backends use a fresh Turn format. Opening an older relational `turns` table without `creation_ordinal` fails without modifying history, with `sqlite_backend_turn_order_incompatible` or `postgres_backend_turn_order_incompatible`. Neither backend guesses an order. In both stores an absent lifecycle row means open. `purgeScope()` atomically records retirement outside the 13 content and support tables and clears their scoped data. Retirement survives reopen and prevents reuse.
 
 #### SQLite Backend Schema
 
@@ -222,36 +225,38 @@ erDiagram
 
 The forward-only migration ledger in [typescript/kernel/backends/sqlite/migrations/](../../../typescript/kernel/backends/sqlite/migrations/) defines the SQLite tables, columns, keys, and indexes. Read the migrations in order for the current schema.
 
+[0001_initial_schema.sql](../../../typescript/kernel/backends/sqlite/migrations/0001_initial_schema.sql) enforces uniqueness of `(thread_id, creation_ordinal)` within the scoped file. [0007_scope_lifecycle.sql](../../../typescript/kernel/backends/sqlite/migrations/0007_scope_lifecycle.sql) adds a singleton `scope_lifecycle` row for closure or retirement. The [SQLite backend](../../../typescript/kernel/backends/sqlite/src/lib/sqlite-backend.ts) serializes transitions and writes through the scoped file queue and `BEGIN IMMEDIATE`.
+
 #### PostgreSQL Backend Schema
 
 - **Purpose:** Specify the service-backed PostgreSQL backend concretely enough to implement, verify, and operate without weakening the shared kernel contract.
 - **Storage Shape:** PostgreSQL schema-local storage using Postgres.js, a host-chosen `schemaName` shared by every backend instance constructed against that schema, a forward-only migration ledger, and a relational row-per-record family schema (ADR-0067 / issue #110). Multiple backend instances bound to different Scopes routinely share one schema; the host-supplied Scope is bound at construction (ADR-0048) and realized as row-level isolation (ADR-0049), not schema-per-instance: every family table includes `scope` in its primary key and foreign keys so backends sharing one schema never observe each other's rows. Leaf record values remain deterministic-CBOR-encoded per row (ADR-0008/ADR-0010/ADR-0011); there is no live whole-Scope `snapshot_cbor` cell after the open-time blob→relational migrator has run.
 - **Constraints / Invariants:**
   - Development and CI standardize on `devenv`-managed `services.postgres`; the backend itself accepts normal PostgreSQL connection settings such as `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, and `PGDATABASE`.
-  - Kernel writes run inside PostgreSQL transactions and take a transaction-scoped `pg_advisory_xact_lock` keyed on `(schemaName, scope)` — a SHA-256-derived bigint, see `acquireScopeTransactionLock` and `deriveAdvisoryLockKey` in `typescript/kernel/backends/postgres/src/lib/postgres-backend.ts` and `postgres-sql.ts` — before mutating state, so writers on the same constructing Scope serialize without ever locking a row.
+  - The [PostgreSQL backend](../../../typescript/kernel/backends/postgres/src/lib/postgres-backend.ts) serializes lifecycle transitions with application writes across attachments using the transaction-scoped `pg_advisory_xact_lock` keyed by schema and Scope.
   - The PostgreSQL backend implementation issues targeted per-record SQL against only the touched family tables and re-validates the write set against the shared kernel-visible invariants before `COMMIT` (ADR-0067 decision 3); there is no in-memory whole-state clone per transaction, no whole-Scope re-encode, and no atomic snapshot-row rewrite.
   - Scope isolation is row-level: `scope` is part of the primary key and every foreign key on every family table, so two backends sharing a schema but bound to different Scopes never observe each other's rows, with no cross-scope dedup. There is no snapshot row to provision, so a first-seen Scope needs no initialization step at all — its rows simply do not exist until the first write creates them. The kernel syscall surface carries no scope argument; the discriminator is supplied at construction only.
   - Nested backend transactions are forbidden.
   - Backend-owned PostgreSQL schema names are validated and may be disposable per proving-host or conformance run.
   - When a host omits `schemaName`, the backend defaults to the backend-owned name `"tuvren_kernel"`, never `"public"` — the generic, unprefixed family table names above would otherwise risk colliding with or colonizing an adopter's default schema, and `destroyPostgresBackend`'s `CASCADE` drop would risk taking the adopter's own tables with it.
-  - PostgreSQL persistence remains backend-local: the kernel contract still exposes no backend capability negotiation or backend-specific semantic branches.
+  - PostgreSQL keeps its storage and locking choices behind the shared backend interface.
   - PostgreSQL is an official persistent backend, not the canonical physical model for all future service-backed backends.
 - **Indexes / Access Paths:**
   - `backend_postgres_migrations(name)` primary key for forward-only backend migration tracking
   - Family tables (`objects`, `schemas`, `turn_trees`, `turn_tree_paths`, `ordered_path_chunks`, `turn_nodes`, `threads`, `branches`, `turns`, `runs`, `staged_results`, `observe_annotations`, `turn_node_lineage_roots`) each keyed by `(scope, …)` with deferred foreign keys
-- **Migration Notes:** `@tuvren/backend-postgres` owns schema initialization and forward-only migration names. `0001_relational_schema.sql` creates the family schema (ADR-0067). Opening a pre-#110 database that still has `backend_postgres_snapshots` explodes each Scope's blob into relational rows once under an advisory lock and retires the blob table; leaf hashes are preserved. Downgrade is not supported.
+- `@tuvren/backend-postgres` owns the forward-only ledger. [0001_relational_schema.sql](../../../typescript/kernel/backends/postgres/migrations/0001_relational_schema.sql) creates the family schema with a unique index on `(scope, thread_id, creation_ordinal)`. [0002_scope_lifecycle.sql](../../../typescript/kernel/backends/postgres/migrations/0002_scope_lifecycle.sql) adds `scope_lifecycle` keyed by Scope. Downgrade is unsupported.
 
 ##### PostgreSQL Tables
 
-This is a pointer index, not the column-level oracle (per this constitution's Authority rule: data-models docs point at boundary-owned authority, they do not restate it). The column-level authority is `typescript/kernel/backends/postgres/migrations/0001_relational_schema.sql`; `backend-postgres.schema-roster-agreement.test.ts` is the drift guard that keeps the roster consumed by posture validation and `purgeScope` in agreement with that migration.
+The [schema roster](../../../typescript/kernel/backends/postgres/src/lib/postgres-schema.ts) separates the 13 tables in `RELATIONAL_CONTENT_TABLES` from the additional `scope_lifecycle` table in `RELATIONAL_REQUIRED_TABLES`. The [roster test](../../../typescript/kernel/backends/postgres/test/backend-postgres.schema-roster-agreement.test.ts) compares required tables against both migrations. `purgeScope()` deletes only the bound Scope’s content and support rows.
 
 - **Family + support tables (13):** `objects`, `schemas`, `turn_trees`, `turn_tree_paths`, `ordered_path_chunks`, `turn_nodes`, `threads`, `branches`, `turns`, `runs`, `staged_results`, `observe_annotations`, `turn_node_lineage_roots` (the last is a backend-local validation index, not a canonical kernel record, mirroring the SQLite table of the same name). Each mirrors its SQLite family shape (§ SQLite Tables above) with four systematic differences from that shape:
   - Every table carries a leading `scope TEXT COLLATE "C" NOT NULL` column that is part of its primary key and part of every foreign key (ADR-0048/ADR-0049 row-level isolation in a shared schema).
-  - Every TEXT column is declared `COLLATE "C"` so ordering and range comparisons are byte-wise and match SQLite's BINARY collation instead of the database's locale-dependent default. Most repository list surfaces already agree across backends on their own (`turnTreePaths.listByTurnTree` re-sorts via `localeCompare`, and `observeAnnotations`/`stagedResults`/`branches`/`runs`/`turns` re-sort via comparator helpers, all in JS and independent of SQL collation); `COLLATE "C"` is load-bearing specifically for SQL-only ordered surfaces such as `thread.list`'s `ORDER BY created_at_ms, thread_id` keyset pagination, and for deployment-independent SQL-level range comparisons and index usability.
+  - Every TEXT column uses `COLLATE "C"` for byte-wise ordering and range comparisons consistent with SQLite’s BINARY collation. This matters for SQL keyset pagination by `created_at_ms, thread_id` in `thread.list` and for index usability across deployments. Turn lists use numeric `creation_ordinal`. Other repositories may sort in JavaScript, including `turnTreePaths.listByTurnTree` with `localeCompare`.
   - Every foreign key is declared `DEFERRABLE INITIALLY DEFERRED` (the Postgres equivalent of SQLite's `defer_foreign_keys` pragma), letting batched writes and reclamation deletes run in any table order within one transaction and be checked only at `COMMIT`.
   - The greenfield Postgres `runs` table omits `last_step_annotations_cbor`, a column SQLite's `runs` table still carries from its migration history (`typescript/kernel/backends/sqlite/migrations/0003_pending_signals_and_annotations.sql`) but never writes to on any live path; the relational Postgres schema simply never introduced that residue column.
-- **`backend_postgres_migrations`** (forward-only migration ledger): a fresh database created after issue #110 records only `0001_relational_schema.sql`. A database that migrated forward from the pre-#110 blob era additionally retains its legacy ledger entries `0001_initial_schema.sql` and `0002_scope_partition.sql` (`LEGACY_BLOB_INITIAL_MIGRATION_NAME` / `LEGACY_BLOB_SCOPE_PARTITION_MIGRATION_NAME` in `postgres-schema.ts`), so schema/migration health checks recognize both eras' names rather than treating the legacy rows as unknown future migrations.
-- **`backend_postgres_snapshots`** (legacy; present only in a database that predates issue #110): `explodeLegacyBlobSnapshots` (`postgres-blob-migration.ts`) runs once, inside the schema-init advisory-lock transaction, whenever `migrateLegacyBlobSnapshotsIfPresent` (`postgres-schema-init.ts`) finds this table physically present via an `information_schema.tables` check — the gate is the table's existence, not the migration ledger's contents: it decodes every row's `snapshot_cbor` into the family tables above under that row's `scope`, then issues `DROP TABLE` on this table in the same transaction. A database that has completed the open-time migration therefore no longer has this table at all — not merely an emptied or deprecated one — and a fresh database created after issue #110 never creates it in the first place.
+- A fresh `backend_postgres_migrations` ledger records `0001_relational_schema.sql` and `0002_scope_lifecycle.sql`. A migrated database retains its legacy entries `0001_initial_schema.sql` and `0002_scope_partition.sql`. The constants `LEGACY_BLOB_INITIAL_MIGRATION_NAME` and `LEGACY_BLOB_SCOPE_PARTITION_MIGRATION_NAME` identify those entries for health checks.
+- For pre-#110 stores, [schema initialization](../../../typescript/kernel/backends/postgres/src/lib/postgres-schema-init.ts) detects `backend_postgres_snapshots` by table existence independently of the ledger. The [blob migration](../../../typescript/kernel/backends/postgres/src/lib/postgres-blob-migration.ts) may import only snapshots [without Turns](../../../typescript/kernel/backends/postgres/src/lib/postgres-state-persist.ts). It decodes each `snapshot_cbor` into that Scope’s rows, preserves leaf hashes and drops the snapshot table in the same advisory-locked transaction. A snapshot containing Turns triggers `postgres_backend_turn_order_incompatible` and rolls back the import. Fresh stores never create that table.
 
 ### 3.6 Boundary-Owned Contract, Conformance, and Compatibility Assets
 
