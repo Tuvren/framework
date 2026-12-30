@@ -50,7 +50,7 @@ tickets:
       evidence: "A fresh setup resolves the intended runtime and types. Source-only tooling and package checks agree with the recorded configuration. Repeating checks produces no tracked changes or artificial cache misses. A negative source change still fails. A types-only update cannot pass as the coordinated upgrade."
     flows: [flow-authority-packet-driven-conformance, flow-reference-host-proves-sdk]
     certainty: assumed
-    status: planned
+    status: done
   - id: KRT-N002
     title: "Verify declarations, renderer output and publication parity after the upgrade"
     type: Chore
@@ -65,6 +65,43 @@ tickets:
       evidence: "A changed public type is detected, the unchanged snapshot verifies, declaration emit covers both SDK entrypoints, and a drifted README table fails on the new renderer. Check the pinned CI bootstrap, lockfile installation, verification and package consumer smoke. Confirm the publication rehearsal needs no actual publish."
     flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility, flow-reference-host-proves-sdk]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "EPIC-A#follow-up:af9a489df189"
+closeout:
+  tickets_completed: [KRT-N001, KRT-N002]
+  tickets_deferred: []
+  points_completed: 6
+  spec_patches:
+    - path: ".constitution/tech-spec/stack.yaml"
+      summary: "Record the Bun 1.5.0 override and use devenv.nix as the source for its platform checksums."
+      commit: 5272b232e89721b5c283244ce759ca087e7abec2
+    - path: ".constitution/tech-spec/guidelines.md"
+      summary: "Keep source checks, declaration emit, API extraction and README checks aligned on upgrades."
+      commit: 5272b232e89721b5c283244ce759ca087e7abec2
+    - path: ".constitution/tech-spec/adrs/ADR-0074-devenv-refresh-lands-with-the-weaver-manifest-migration-and-bun-1-4.md"
+      summary: "Document the Bun 1.5 qualification, asynchronous assertions, cache inputs and manual installer review."
+      commit: 5272b232e89721b5c283244ce759ca087e7abec2
+  patches:
+    - stage: tasks
+      path: tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml
+      summary: "Cover the affected runtime, SDK and host assertions and the kernel testkit typecheck inputs."
+      commit: 0c797255125d99ed29102fc8ae339fe9eb4b4247
+  changelog_entries:
+    - directory: tasks
+      type: changed
+      text: "EPIC-N aligns the development shell, package manager and installed declarations on Bun 1.5.0. Verification and publication preflight reject mismatches. Source checks account for the running Bun version, and asynchronous tests wait for their assertions before inspecting state or cleaning up."
+  candidate_terms: []
+  routed_upstream: []
+  follow_ups: []
+  obligation_resolutions:
+    - source: "EPIC-A#follow-up:af9a489df189"
+      outcome: delivered
+      evidence:
+        kind: repository
+        ref: tools/scripts/lib/workflow-actions.test.ts
+        version: 5272b232e89721b5c283244ce759ca087e7abec2
+        date: 2026-12-30
+        note: "All 16 workflow checks passed, including rejection of an unreviewed installer commit. The upstream v23 tag resolves to 3138316df39ed29be04236d7ffc686fa525866aa. The composite and release workflow use that commit and version comment, matching tools/scripts/lib/reviewed-actions.ts. ADR-0074 records the manual update procedure."
+  code_decisions: []
+  settled: []
