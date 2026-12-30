@@ -635,6 +635,11 @@ class Kernel {
     for (final run in affected) {
       backend.drainStagedResults(run.runId);
       run.status = RunStatus.failed;
+      if (run.pendingTurnUpdatedAtMs != null) {
+        run.pendingCheckpointHash = '';
+        run.pendingCheckpointKind = null;
+        run.pendingTurnUpdatedAtMs = null;
+      }
       backend.updateRun(run);
     }
 
@@ -1110,13 +1115,14 @@ class Kernel {
       if (publishTurn == null) {
         backend.updateBranchHead(run.branchId, hash, now);
       } else {
-        if (!publishCheckpointOn(
+        final swapped = publishCheckpointOn(
           backend,
           run.branchId,
           newNode,
           draftTree,
           now,
-        )) {
+        );
+        if (!swapped && !(journalFor(backend)?.published(run.runId) ?? false)) {
           // A sibling can publish this node and then advance again.
           final winner = backend.getBranch(run.branchId)?.headTurnNodeHash;
           if (winner == null ||
@@ -1131,6 +1137,7 @@ class Kernel {
       }
     } catch (e) {
       if (publishTurn != null &&
+          !(journalFor(backend)?.published(run.runId) ?? false) &&
           (backend.getTurnNode(hash) == null ||
               (e is KernelException &&
                   (e.code == 'branch_updated_at_regressed' ||
@@ -1326,7 +1333,21 @@ class Kernel {
       throw KernelException(_errRunNotFound, 'run "$runId" not found');
     }
 
-    final activeHash = _activeTurnNodeHash(run);
+    // Read the committed position even when Run finalization is deferred.
+    final published = journalFor(backend)?.published(runId) ?? false;
+    final activeHash =
+        published ? run.pendingCheckpointHash : _activeTurnNodeHash(run);
+    if (published) {
+      switch (run.pendingCheckpointKind) {
+        case PendingCheckpointKind.step:
+          run.currentStepIndex++;
+        case PendingCheckpointKind.complete:
+          run.currentStepIndex = run.stepSequence.length;
+        case PendingCheckpointKind.preempt:
+        case null:
+          break;
+      }
+    }
     final activeNode = backend.getTurnNode(activeHash);
     if (activeNode == null) {
       throw KernelException(
@@ -1483,6 +1504,7 @@ class Kernel {
       // Prepare before moving the Branch and publish only for the winning hash.
       final previous = pendingNode.previousTurnNodeHash;
       bool published(String head) =>
+          (journalFor(backend)?.published(runId) ?? false) ||
           head == pendingHash ||
           (run.pendingTurnUpdatedAtMs != null &&
               _isStrictAncestor(head, pendingHash));
@@ -1496,7 +1518,10 @@ class Kernel {
                 run.pendingTurnUpdatedAtMs,
               )
               : null;
-      if (branch.headTurnNodeHash == previous) {
+      // Preserve an explicit rewind after publication. Only a torn write
+      // still needs to move the Branch from its original base.
+      if (branch.headTurnNodeHash == previous &&
+          !(journalFor(backend)?.published(runId) ?? false)) {
         // An archival rewind can restore the base with a newer stamp.
         // Moving that Branch again is a new write.
         final admitted = run.pendingTurnUpdatedAtMs;

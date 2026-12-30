@@ -37,11 +37,18 @@ type trackedTurn struct {
 // operation, including reclamation, to serialize validation and publication.
 type turnJournal struct {
 	sync.Mutex
+	checkpointStorage
 	writers     sync.Map // Run IDs currently owned by a native writer.
 	entries     []Turn
 	trackedRuns map[string]*trackedTurn
-	updateRunAt func(Run, int64, int) bool
-	peekStaged  func(string) []StagedResult
+}
+
+// Storage owns the short atomic swap. Recovery readers need no writer lock.
+type checkpointStorage interface {
+	updateRunAt(Run, int64, int) bool
+	peekStaged(string) []StagedResult
+	recoveryState(string) (RecoveryState, error)
+	published(string) bool
 }
 
 func (b *InMemoryBackend) turnJournal() *turnJournal       { return &b.state().turns }

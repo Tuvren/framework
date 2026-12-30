@@ -413,12 +413,18 @@ class InMemoryBackend:
             # Only the pending Run on this Branch owns the consumed prefix.
             for run_key, run in self._own_scope_items(self._shared.runs):
                 pending = run.get("pendingCheckpoint")
-                if run["branchId"] == branch_id and pending and pending["nodeHash"] == new_head:
+                if (
+                    run["branchId"] == branch_id
+                    and run["status"] in ("running", "paused")
+                    and pending
+                    and pending["nodeHash"] == new_head
+                    and not pending.get("published")
+                ):
                     consumed = pending["nodeIdentity"]["consumedStagedResults"]
                     staged = self._shared.staged.get(run_key)
                     if staged and consumed:
                         del staged[: len(consumed)]
-                    break
+                    pending["published"] = True
             self._shared.branches[key] = {**current, "headTurnNodeHash": new_head}
             return True
 
@@ -478,11 +484,16 @@ class InMemoryBackend:
             return copy.deepcopy(self._shared.turns.get(self._key(turn_id)))
 
     # --- Runs --------------------------------------------------------------------
+    def _publication_lock(self) -> threading.RLock:
+        return self._shared.publication_lock
+
     def put_run(self, run_id: str, record: dict[str, Any]) -> None:
-        self._shared.runs[self._key(run_id)] = copy.deepcopy(record)
+        with self._shared.publication_lock:
+            self._shared.runs[self._key(run_id)] = copy.deepcopy(record)
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
-        return copy.deepcopy(self._shared.runs.get(self._key(run_id)))
+        with self._shared.publication_lock:
+            return copy.deepcopy(self._shared.runs.get(self._key(run_id)))
 
     def list_runs_for_branch(self, branch_id: str) -> list[dict[str, Any]]:
         return copy.deepcopy(
@@ -510,19 +521,24 @@ class InMemoryBackend:
         """
 
         key = self._key(run_id)
-        self._shared.runs.pop(key, None)
-        self._shared.staged.pop(key, None)
+        with self._shared.publication_lock:
+            self._shared.runs.pop(key, None)
+            self._shared.staged.pop(key, None)
 
     # --- Staging -------------------------------------------------------------------
     def append_staged(self, run_id: str, staged_result: dict[str, Any]) -> None:
-        self._shared.staged.setdefault(self._key(run_id), []).append(copy.deepcopy(staged_result))
+        with self._shared.publication_lock:
+            self._shared.staged.setdefault(self._key(run_id), []).append(
+                copy.deepcopy(staged_result)
+            )
 
     def list_staged(self, run_id: str) -> list[dict[str, Any]]:
         with self._shared.publication_lock:
             return copy.deepcopy(self._shared.staged.get(self._key(run_id), []))
 
     def clear_staged(self, run_id: str) -> None:
-        self._shared.staged[self._key(run_id)] = []
+        with self._shared.publication_lock:
+            self._shared.staged[self._key(run_id)] = []
 
 
 def create_scoped_backend_pair(

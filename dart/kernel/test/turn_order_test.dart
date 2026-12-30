@@ -415,6 +415,115 @@ void main() {
     expect(kernel.getTurn('turn')!.headTurnNodeHash, head);
   });
 
+  for (final operation in ['step', 'complete', 'preempt']) {
+    test('published $operation checkpoint without staging', () {
+      final clock = ManualClock(10);
+      final backend = InMemoryBackend(clock);
+      final kernel = Kernel('scope', clock, backend);
+      kernel.registerSchema(canonicalSchema());
+      final root =
+          kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+      kernel.createTurn('turn', thread, 'main', null, root);
+      kernel.createRun('run', 'turn', 'main', 'schema_main', root, steps);
+      kernel.backend = FaultInjectingBackend(
+        backend,
+        const FaultPlan(
+          point: FaultPoint.afterCommitBeforeAck,
+          policy: FaultPolicy.once,
+        ),
+      );
+      expectKernelError(() {
+        switch (operation) {
+          case 'step':
+            kernel.completeStep('run', 'step', '', '');
+          case 'complete':
+            kernel.completeRun('run', kernel.putObject('text/plain', [1]));
+          case 'preempt':
+            kernel.acquireLease('run', 'owner', 1);
+            clock.setMs(20);
+            kernel.preemptStaleRun('run', 20);
+        }
+      }, errPersistenceFaultInjected);
+      final head = backend.getBranch('main')!.headTurnNodeHash;
+      expect(head, isNot(root));
+      expect(backend.getRun('run')!.createdTurnNodes, isEmpty);
+      expect(backend.getRun('run')!.currentStepIndex, 0);
+      void check() {
+        final state = kernel.recoveryState('run');
+        expect(state.lastTurnNodeHash, head);
+        expect(
+          state.lastCompletedStepId,
+          operation == 'preempt' ? null : 'step',
+        );
+        expect(state.consumedStagedResults, isEmpty);
+        expect(state.uncommittedStagedResults, isEmpty);
+      }
+
+      check();
+      kernel.backend = backend;
+      kernel.reconcileRun('run');
+      kernel.reconcileRun('run');
+      check();
+    });
+  }
+
+  test('archival rewind releases the failed Run reservation', () {
+    final clock = ManualClock(10);
+    final backend = InMemoryBackend(clock);
+    final kernel = Kernel('scope', clock, backend);
+    kernel.registerSchema(canonicalSchema());
+    final root =
+        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+    kernel.createTurn('first', thread, 'main', null, root);
+    kernel.createRun('old', 'first', 'main', 'schema_main', root, const [
+      ...steps,
+      StepDeclaration(id: 'last', deterministic: false, sideEffects: false),
+    ]);
+    final base = kernel.completeStep('old', 'step', '', '');
+    kernel.createTurn('second', thread, 'main', null, root);
+    final work = StagedResult(
+      taskId: 'task',
+      objectType: 'message',
+      objectHash: kernel.putObject('text/plain', [1]),
+      timestamp: 10,
+      status: StagedResultStatus.completed,
+    );
+    kernel.stageResult('old', work);
+    kernel.backend = FaultInjectingBackend(
+      backend,
+      const FaultPlan(point: FaultPoint.midCommit, policy: FaultPolicy.once),
+    );
+    expectKernelError(
+      () => kernel.completeStep('old', 'last', '', ''),
+      errPersistenceFaultInjected,
+    );
+    kernel.backend = backend;
+    final pending = backend.getRun('old')!.pendingCheckpointHash;
+    kernel.setBranchHead('main', root);
+    kernel.setBranchHead('main', base);
+    kernel.createRun('new', 'second', 'main', 'schema_main', base, steps);
+    kernel.stageResult('new', work);
+    final head = kernel.completeStep('new', 'step', '', '');
+    expect(head, pending);
+    expect(kernel.recoveryState('new').uncommittedStagedResults, isEmpty);
+    kernel.stageResult('new', work);
+    for (var attempt = 0; attempt < 2; attempt++) {
+      kernel.reconcileRun('old');
+      kernel.reconcileRun('new');
+      final old = backend.getRun('old')!;
+      expect(old.status, RunStatus.failed);
+      expect(old.pendingCheckpointHash, isEmpty);
+      expect(old.pendingCheckpointKind, isNull);
+      expect(old.pendingTurnUpdatedAtMs, isNull);
+      expect(old.createdTurnNodes, [base]);
+      expect(backend.getBranch('main')!.headTurnNodeHash, head);
+      final state = kernel.recoveryState('new');
+      expect(state.lastTurnNodeHash, head);
+      expect(state.consumedStagedResults, [work]);
+      expect(state.uncommittedStagedResults, [work]);
+    }
+  });
+
   for (final scenario in [
     'staging visibility',
     'first write failure',
@@ -435,6 +544,8 @@ void main() {
     'descendant',
     'sibling',
     'already published',
+    'rewound publication',
+    'rewound publication with sibling',
   ]) {
     test('interrupted Turn publication: $scenario', () {
       final clock = ManualClock(10);
@@ -517,9 +628,13 @@ void main() {
           scenario == 'first write failure') {
         void check(String head, List<StagedResult> expected) {
           expect(backend.getBranch('main')!.headTurnNodeHash, head);
+          final state = kernel.recoveryState('run');
+          expect(state.uncommittedStagedResults, expected);
+          expect(state.lastTurnNodeHash, head);
+          expect(state.lastCompletedStepId, head == root ? null : 'step');
           expect(
-            kernel.recoveryState('run').uncommittedStagedResults,
-            expected,
+            state.consumedStagedResults,
+            head == root ? [] : [staged, second],
           );
         }
 
@@ -680,7 +795,9 @@ void main() {
         backend,
         FaultPlan(
           point:
-              scenario == 'already published'
+              scenario == 'already published' ||
+                      scenario == 'rewound publication' ||
+                      scenario == 'rewound publication with sibling'
                   ? FaultPoint.afterCommitBeforeAck
                   : FaultPoint.midCommit,
           policy: FaultPolicy.once,
@@ -702,7 +819,17 @@ void main() {
         turnTreeHash: backend.getTurnNode(root)!.turnTreeHash,
       );
       final remaining = <StagedResult>[];
-      if (scenario == 'later staging' || scenario == 'already published') {
+      if (scenario == 'rewound publication' ||
+          scenario == 'rewound publication with sibling') {
+        recovered.setBranchHead('main', root);
+        wantHead =
+            scenario == 'rewound publication with sibling'
+                ? recovered.commitSiblingCheckpoint('main', root, foreign)
+                : root;
+        remaining.add(staged);
+        recovered.stageResult('run', staged);
+      } else if (scenario == 'later staging' ||
+          scenario == 'already published') {
         remaining.addAll([staged, second]);
         for (final result in remaining) {
           recovered.stageResult('run', result);
@@ -770,6 +897,7 @@ void main() {
             expect(state.uncommittedStagedResults, [staged, second, later]);
           }
 
+          check();
           recovered.reconcileRun('run');
           check();
           expectKernelError(
@@ -813,6 +941,24 @@ void main() {
         expect(backend.getRun('run')!.updatedAtMs, 20);
         expect(recovered.getTurn('turn')!.headTurnNodeHash, root);
       }
+      final stateBefore = recovered.recoveryState('run');
+      final published = const [
+        'same hash',
+        'descendant',
+        'already published',
+        'rewound publication',
+        'rewound publication with sibling',
+      ].contains(scenario);
+      expect(stateBefore.lastTurnNodeHash, published ? head : root);
+      expect(stateBefore.lastCompletedStepId, published ? 'step' : null);
+      expect(
+        stateBefore.consumedStagedResults,
+        published ? [staged, second] : [],
+      );
+      expect(stateBefore.uncommittedStagedResults, [
+        if (!published) ...[staged, second],
+        ...remaining,
+      ]);
       clock.setMs(scenario == 'early' ? 9 : 27);
       recovered.reconcileRun('run');
       expect(backend.publish, isNull);
@@ -822,7 +968,10 @@ void main() {
       expect(recovered.getTurn('turn')!.updatedAtMs, 20);
       expect(backend.getBranch('main')!.headTurnNodeHash, wantHead);
       final branchTime = switch (scenario) {
-        'same hash' || 'descendant' => 25,
+        'same hash' ||
+        'descendant' ||
+        'rewound publication' ||
+        'rewound publication with sibling' => 25,
         'lost CAS to same hash' || 'rewind' || 'rewind during CAS' => 27,
         _ => 20,
       };

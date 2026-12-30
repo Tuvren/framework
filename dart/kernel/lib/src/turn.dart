@@ -58,7 +58,8 @@ final class _TrackedRun {
   _TrackedRun(this.turnId);
 
   final String turnId;
-  int reserved = 0;
+  int? reserved;
+  bool published = false;
 }
 
 /// Scoped storage. All operations are synchronous within the owning isolate.
@@ -81,15 +82,21 @@ final class TurnJournal {
   void track(String runId, String turnId) =>
       _trackedRuns[runId] = _TrackedRun(turnId);
 
-  void reserveStaging(String runId, int count) {
-    _trackedRuns[runId]?.reserved = count;
+  void reserveStaging(String runId, int? count) {
+    final tracked = _trackedRuns[runId];
+    if (tracked == null) return;
+    tracked.reserved = count;
+    tracked.published = false;
   }
 
-  void consumeStaging(String runId, List<StagedResult> staged) {
+  bool published(String runId) => _trackedRuns[runId]?.published ?? false;
+
+  void consumeStaging(String runId, List<StagedResult>? staged) {
     final tracked = _trackedRuns[runId];
-    if (tracked == null || tracked.reserved == 0) return;
-    staged.removeRange(0, tracked.reserved);
-    tracked.reserved = 0;
+    final count = tracked?.reserved;
+    if (tracked == null || count == null || tracked.published) return;
+    if (count > 0) staged?.removeRange(0, count);
+    tracked.published = true;
   }
 
   void retainRuns(Map<String, Run> runs) =>

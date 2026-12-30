@@ -39,7 +39,7 @@ unmodified.
 from __future__ import annotations
 
 import threading
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any, Literal
 
 from tuvren_kernel.backend import CheckpointPublisher, RuntimeBackend
@@ -224,6 +224,9 @@ class FaultInjectingBackend:
     # --- Runs --------------------------------------------------------------------
     def put_run(self, run_id: str, record: dict[str, Any]) -> None:
         self._inner.put_run(run_id, record)
+
+    def _publication_lock(self) -> AbstractContextManager[Any]:
+        return getattr(self._inner, "_publication_lock", nullcontext)()
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         return self._inner.get_run(run_id)

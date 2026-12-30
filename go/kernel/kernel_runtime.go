@@ -741,7 +741,7 @@ func (k *Kernel) BeginStep(runID, stepID string) error {
 	return k.requireExpectedStep(run, stepID)
 }
 
-func (k *Kernel) activeTurnNodeHash(run Run) string {
+func activeTurnNodeHash(run Run) string {
 	if len(run.CreatedTurnNodes) > 0 {
 		return run.CreatedTurnNodes[len(run.CreatedTurnNodes)-1]
 	}
@@ -836,7 +836,7 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		return "", run, err
 	}
 
-	activeHash := k.activeTurnNodeHash(run)
+	activeHash := activeTurnNodeHash(run)
 	activeNode, ok := k.Backend.GetTurnNode(activeHash)
 	if !ok {
 		return "", run, newKernelError("kernel_runtime_turn_node_not_found", "run %q's active turn node %q not found", run.RunID, activeHash)
@@ -924,13 +924,14 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		if err != nil {
 			_, durable := k.Backend.GetTurnNode(hash)
 			rejection, typed := err.(*KernelError)
-			if !durable || (typed && (rejection.Code == "branch_updated_at_regressed" || rejection.Code == ErrCapabilityUnsupported)) {
+			rejected := typed && (rejection.Code == "branch_updated_at_regressed" || rejection.Code == ErrCapabilityUnsupported)
+			if (!durable || rejected) && !journal.published(run.RunID) {
 				journal.trackedRuns[run.RunID].checkpointAtMs = 0
 				journal.updateRunAt(run, run.UpdatedAtMs, 0)
 			}
 			return hash, run, err
 		}
-		if !swapped {
+		if !swapped && !journal.published(run.RunID) {
 			branch, ok := k.Backend.GetBranch(run.BranchID)
 			if !ok || (branch.HeadTurnNodeHash != hash && !k.isStrictAncestor(branch.HeadTurnNodeHash, hash)) {
 				journal.trackedRuns[run.RunID].checkpointAtMs = 0
@@ -1146,28 +1147,35 @@ func (k *Kernel) StageResult(runID string, result StagedResult) error {
 // checkpoint (its active turn node's consumedStagedResults), and whatever
 // remains staged but uncommitted since that checkpoint.
 func (k *Kernel) RecoveryState(runID string) (RecoveryState, error) {
+	if journal := journalFor(k.Backend); journal != nil {
+		return journal.recoveryState(runID)
+	}
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return RecoveryState{}, newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
 	}
 
-	activeHash := k.activeTurnNodeHash(run)
+	activeHash := activeTurnNodeHash(run)
 	activeNode, ok := k.Backend.GetTurnNode(activeHash)
 	if !ok {
 		return RecoveryState{}, newKernelError("kernel_runtime_turn_node_not_found", "run %q's active turn node %q not found", runID, activeHash)
 	}
 
+	return recoverySnapshot(run, activeNode, peekStagedResults(k.Backend, runID)), nil
+}
+
+func recoverySnapshot(run Run, activeNode TurnNode, staged []StagedResult) RecoveryState {
 	state := RecoveryState{
-		LastTurnNodeHash:         activeHash,
+		LastTurnNodeHash:         activeNode.Hash,
 		StepSequence:             run.StepSequence,
 		ConsumedStagedResults:    activeNode.ConsumedStagedResults,
-		UncommittedStagedResults: peekStagedResults(k.Backend, runID),
+		UncommittedStagedResults: staged,
 	}
 	if run.CurrentStepIndex > 0 {
 		state.LastCompletedStepID = run.StepSequence[run.CurrentStepIndex-1].ID
 		state.HasLastCompletedStepID = true
 	}
-	return state, nil
+	return state
 }
 
 // A tracked Run reads a snapshot and reserves its length at marker admission.
@@ -1187,9 +1195,6 @@ func (k *Kernel) checkpointStaging(runID string) ([]StagedResult, bool) {
 // peekStagedResults reads a run's uncommitted staging pool without
 // draining it (RecoveryState is a read-only query).
 func peekStagedResults(backend Backend, runID string) []StagedResult {
-	if journal := journalFor(backend); journal != nil {
-		return journal.peekStaged(runID)
-	}
 	drained := backend.DrainStagedResults(runID)
 	for _, result := range drained {
 		backend.StageResult(runID, result)

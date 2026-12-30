@@ -22,8 +22,13 @@ import (
 // A tracked marker reserves only the prefix read for that checkpoint.
 // Later appends survive publication, even when byte-identical to the prefix.
 type stagingPool struct {
-	results  []StagedResult
-	reserved int
+	results []StagedResult
+	pending *checkpointReservation
+}
+
+type checkpointReservation struct {
+	reserved  int
+	published bool
 }
 
 // scopeState is everything InMemoryBackend used to hold directly: one
@@ -76,8 +81,7 @@ func newScopeState() *scopeState {
 		childrenByPrevious: make(map[string][]string),
 		stagedByRun:        make(map[string]stagingPool),
 	}
-	st.turns.updateRunAt = st.updateRunAt
-	st.turns.peekStaged = st.peekStaged
+	st.turns.checkpointStorage = st
 	return st
 }
 
@@ -426,19 +430,20 @@ func (b *InMemoryBackend) swapHead(branchID, expectedHead, newHead string, updat
 	}
 	// The same hash may win through a sibling or a recovery CAS. Match
 	// the pending Run on this Branch and consume its reservation once.
-	for id, run := range st.runs {
-		if run.BranchID == branchID && run.PendingCheckpointHash == newHead {
-			pool := st.stagedByRun[id]
-			if pool.reserved > 0 {
-				pool.results = slices.Delete(pool.results, 0, pool.reserved)
-				if len(pool.results) == 0 {
-					pool.results = nil
-				}
-				pool.reserved = 0
-				st.stagedByRun[id] = pool
-			}
-			break
+	for id, pool := range st.stagedByRun {
+		if pool.pending == nil || pool.pending.published {
+			continue
 		}
+		run := st.runs[id]
+		if !isActiveRunStatus(run.Status) || run.BranchID != branchID || run.PendingCheckpointHash != newHead {
+			continue
+		}
+		pool.results = slices.Delete(pool.results, 0, pool.pending.reserved)
+		if len(pool.results) == 0 {
+			pool.results = nil
+		}
+		pool.pending.published = true
+		st.stagedByRun[id] = pool
 	}
 	branch.HeadTurnNodeHash = newHead
 	branch.UpdatedAtMs = updatedAtMs
@@ -487,20 +492,33 @@ func (b *InMemoryBackend) GetRun(runID string) (Run, bool) {
 }
 
 func (b *InMemoryBackend) UpdateRun(run Run) bool {
-	return b.state().updateRunAt(run, b.clock.NowMs(), 0)
+	return b.state().storeRun(run, b.clock.NowMs(), nil)
 }
 
 // A tracked checkpoint can finish an admitted write without resampling the clock.
 func (st *scopeState) updateRunAt(run Run, now int64, reserve int) bool {
+	var pending *checkpointReservation
+	if run.PendingCheckpointHash != "" {
+		pending = &checkpointReservation{reserved: reserve}
+	}
+	return st.storeRun(run, now, pending)
+}
+
+func (st *scopeState) storeRun(run Run, now int64, pending *checkpointReservation) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	existing, exists := st.runs[run.RunID]
 	if !exists {
 		return false
 	}
+	pool := st.stagedByRun[run.RunID]
+	if run.Status == RunStatusFailed && pool.pending != nil {
+		// Archival rollback terminates this Run and its reservation together.
+		run.PendingCheckpointHash = ""
+		run.PendingCheckpointKind = ""
+	}
 	if existing.PendingCheckpointHash != run.PendingCheckpointHash {
-		pool := st.stagedByRun[run.RunID]
-		pool.reserved = reserve
+		pool.pending = pending
 		st.stagedByRun[run.RunID] = pool
 	}
 	run.CreatedAtMs = existing.CreatedAtMs
@@ -542,6 +560,40 @@ func (b *InMemoryBackend) StageResult(runID string, result StagedResult) {
 	st.stagedByRun[runID] = pool
 }
 
+func (st *scopeState) published(runID string) bool {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	pending := st.stagedByRun[runID].pending
+	return pending != nil && pending.published
+}
+
+// Snapshot the Run and its publication under the swap lock alone. A reader
+// must not wait on the Turn writer while acknowledgement is outstanding.
+func (st *scopeState) recoveryState(runID string) (RecoveryState, error) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	run, ok := st.runs[runID]
+	if !ok {
+		return RecoveryState{}, newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
+	}
+	pool := st.stagedByRun[runID]
+	hash := activeTurnNodeHash(run)
+	if pool.pending != nil && pool.pending.published {
+		hash = run.PendingCheckpointHash
+		switch run.PendingCheckpointKind {
+		case PendingCheckpointKindStep:
+			run.CurrentStepIndex++
+		case PendingCheckpointKindComplete:
+			run.CurrentStepIndex = len(run.StepSequence)
+		}
+	}
+	node, ok := st.nodes[hash]
+	if !ok {
+		return RecoveryState{}, newKernelError("kernel_runtime_turn_node_not_found", "run %q's active turn node %q not found", runID, hash)
+	}
+	return recoverySnapshot(cloneRun(run), cloneTurnNode(node), slices.Clone(pool.results)), nil
+}
+
 func (st *scopeState) peekStaged(runID string) []StagedResult {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -552,9 +604,15 @@ func (b *InMemoryBackend) DrainStagedResults(runID string) []StagedResult {
 	st := b.state()
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	drained := st.stagedByRun[runID]
-	delete(st.stagedByRun, runID)
-	return drained.results
+	pool := st.stagedByRun[runID]
+	if pool.pending == nil {
+		delete(st.stagedByRun, runID)
+	} else {
+		// Draining results does not retire the owning Run's marker.
+		pool.pending.reserved = 0
+		st.stagedByRun[runID] = stagingPool{pending: pool.pending}
+	}
+	return pool.results
 }
 
 var _ Backend = (*InMemoryBackend)(nil)
