@@ -278,7 +278,20 @@ const validateBranches = (
 };
 
 const validateTurns = (state: BackendState): void => {
-  for (const turn of state.turns.values()) {
+  requireInvariant(
+    state.turnOrdinals.size === state.turns.size,
+    "snapshot_turn_order_invalid"
+  );
+  const seen = new Map<string, Set<number>>();
+  for (const [id, turn] of state.turns) {
+    const position = ordinal(state, turn);
+    const positions = seen.get(turn.threadId) ?? new Set<number>();
+    requireInvariant(
+      id === turn.turnId && !positions.has(position),
+      "snapshot_turn_order_invalid"
+    );
+    positions.add(position);
+    seen.set(turn.threadId, positions);
     const branch = requireRow(
       state.branches,
       turn.branchId,
@@ -298,7 +311,6 @@ const validateTurns = (state: BackendState): void => {
       turn.parentTurnId === null
         ? undefined
         : requireRow(state.turns, turn.parentTurnId, "missing_turn_reference");
-    const position = ordinal(state, turn);
     const candidateParents = listTurnsByThread(state, turn.threadId).filter(
       (candidate) =>
         ordinal(state, candidate) < position &&

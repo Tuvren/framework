@@ -58,7 +58,6 @@ export const {
   compareStoredObserveAnnotation,
   compareStoredRun,
   compareStoredStagedResult,
-  compareStoredTurn,
   ensureBranchExists,
   ensureImmutableRecordMatch,
   ensureObjectExists,

@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-import { createTurnNodeLineageIndex } from "@tuvren/backend-shared";
+import {
+  assertTurnOrdinals,
+  createTurnNodeLineageIndex,
+} from "@tuvren/backend-shared";
 import type { TurnNodeLineageIndex } from "@tuvren/backend-shared";
 
 import {
@@ -525,6 +528,7 @@ export const validateCommittedState = (
   validateThreadInvariants(state);
   validateBranchInvariants(state, baseState, lineageIndex);
   validateTurnNodeInvariants(state);
+  assertTurnOrdinals(state);
   validateTurnInvariants(state, lineageIndex);
   validateRunInvariants(state, lineageIndex);
   validateTurnTreePathInvariants(state);

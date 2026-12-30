@@ -40,6 +40,7 @@ import type {
   TurnTreeSchema,
 } from "@tuvren/kernel-protocol";
 
+import { assertTurnOrdinals } from "./backend-invariant-integrity-assertions.js";
 import { createBackendInvariantRecordUtils } from "./backend-invariant-record-utils.js";
 import type {
   BackendInvariantRecordUtils,
@@ -1214,6 +1215,7 @@ export const createBackendInvariantStateValidation = (
     validateThreadInvariants(state);
     validateBranchInvariants(state, baseState, helpers, lineageIndex);
     validateTurnNodeInvariants(state, helpers);
+    assertTurnOrdinals(state);
     validateTurnInvariants(state, helpers, lineageIndex);
     validateRunInvariants(state, helpers, lineageIndex);
     validateTurnTreePathInvariants(state, helpers);
