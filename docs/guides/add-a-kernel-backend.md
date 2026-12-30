@@ -10,7 +10,7 @@ Use the exact `invariantRejections` identifier for the rejecting operation as th
 
 ## Protect transaction ownership
 
-Reject nested transactions and maintenance on the same backend, including after the callback resumes from an `await`. Independent callers must still queue and run in order. Reject access to live transaction repositories from unrelated tasks. Invalidate each handle on commit or rollback, including in tasks started inside the callback that outlive it.
+Reject nested `transact`, `reclaim` and `purgeScope` calls on the same backend, including after the callback resumes from an `await`. SQLite and PostgreSQL also guard `health` and `fsck`. Return `{ ok: false, reason }` for these nested probes before queuing or reserving a connection. Independent callers must still queue and run in order. Reject access to live transaction repositories from unrelated tasks. Use the handle only within `work`. Invalidate it before commit or rollback completes, including in tasks started inside the callback that outlive it.
 
 For Node.js and Bun, supply a dedicated causal context at the host boundary. Pass the constructed backend to `createTuvren`. The SQLite and PostgreSQL backends already install their own tracking.
 
@@ -23,7 +23,7 @@ const backend = createMemoryBackend({ asyncContext: new AsyncLocalStorage() });
 
 A custom context must implement `run(store, callback)` and `getStore()`. Construction checks that the callback sees the supplied store and the caller's previous store is restored. The host must ensure propagation across suspension and isolation of unrelated tasks. Test both with a suspended transaction and an independent caller in the target runtime.
 
-On a portable host without causal tracking, select `createMemoryBackend({ asyncContext: "limited" })` explicitly. Omitting the choice fails construction. Limited mode rejects synchronous nesting and expires handles at settlement. It permits unrelated access to live handles and cannot distinguish post-suspension nesting from independent work. Never share a live handle or await nested work. A queued call that needs the owner's lock will wait forever if the owner awaits it. Finish the outer transaction before awaiting queued work.
+On a portable host without causal tracking, select `createMemoryBackend({ asyncContext: "limited" })` explicitly. Omitting the choice fails construction. Limited mode rejects synchronous nesting and expires handles at transaction settlement. It permits unrelated access to live handles and cannot distinguish post-suspension nesting from independent work. Never share a live handle or await nested work. A queued call that needs the owner's lock will wait forever if the owner awaits it. Finish the outer transaction before awaiting queued work.
 
 ## Connect the test substrate
 

@@ -4,9 +4,13 @@
 
 The `kernel.backend-spi` capability exposes the backend service provider interface (SPI) on a constructed `RuntimeBackend` instance. The kernel operation catalogue defines the arguments and closed observations.
 
-First-party TypeScript backends reject nested transaction and maintenance entry on the same instance across suspension. Unrelated callers queue and cannot use a live transaction handle. Handles expire when the callback settles, including on failure. SQLite and PostgreSQL supply causal tracking internally. The memory factory requires `asyncContext` with a host-provided `run` and `getStore` that isolate callers and propagate the store through asynchronous continuations.
+First-party TypeScript backends with causal tracking reject nested `transact`, `reclaim` and `purgeScope` calls on the same instance, including after suspension. On SQLite and PostgreSQL, nested `health` and `fsck` calls return `{ ok: false, reason }` without waiting for the connection. Independent callers queue and cannot use a live transaction handle.
 
-Only a host lacking causal tracking may opt into `asyncContext: "limited"` explicitly. This preserves rejection during synchronous callback entry and handle expiry at settlement. It allows unrelated live handle access and queues post-suspension nested entry. Awaiting such work inside its owner can deadlock. The synchronous SPI reentrancy probe alone does not establish full causal tracking.
+Use the transaction handle only within `work`. The backend invalidates it before commit or rollback completes. Once the transaction settles, the handle cannot be reused, even on failure.
+
+SQLite and PostgreSQL supply causal tracking internally. The memory factory requires `asyncContext` with a host-provided `run` and `getStore` that isolate callers and propagate the store through asynchronous continuations.
+
+Only a host lacking causal tracking may opt into `asyncContext: "limited"` explicitly. This preserves rejection during synchronous callback entry and handle expiry at transaction settlement. It allows unrelated live handle access and queues post-suspension nested entry. Awaiting such work inside its owner can deadlock. The synchronous SPI reentrancy probe alone does not establish full causal tracking.
 
 The backend assigns the [stored Turn order](../cddl/kernel-records.cddl) when `turns.set` first inserts a Turn. Callers supply only the existing `StoredTurn` fields. Within the transaction, `turns.listByThread` returns the current Scope’s Turns for that Thread in ascending creation order, including prior inserts in the draft. Rewriting a record keeps its position. Aborting the transaction removes the draft’s allocations. Point reads and ordered reads return the same logical fields. A store without trustworthy order metadata must refuse incompatible history without modifying it.
 

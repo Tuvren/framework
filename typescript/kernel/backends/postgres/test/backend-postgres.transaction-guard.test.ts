@@ -1,27 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
-import type { RuntimeBackendTx } from "@tuvren/kernel-protocol";
-
+import {
+  captureErrorCode,
+  observeSqlTransaction,
+} from "../../shared/test/sql-transaction-guard.ts";
 import { createPostgresBackend } from "../src/index.ts";
 import {
   assertDevenvPostgresReady,
   cleanupAllocatedSchemas,
   createPostgresTestBackendOptions,
 } from "./postgres-test-helpers.ts";
-
-const errorCode = (error: unknown): unknown =>
-  typeof error === "object" && error !== null
-    ? Reflect.get(error, "code")
-    : null;
-
-const captureErrorCode = async (operation: () => unknown): Promise<unknown> => {
-  try {
-    await operation();
-    return null;
-  } catch (error: unknown) {
-    return errorCode(error);
-  }
-};
 
 beforeAll(async () => {
   await assertDevenvPostgresReady();
@@ -33,44 +21,28 @@ afterAll(async () => {
 
 test("postgres isolates suspended transactions, queues independent work and expires handles", async () => {
   const backend = createPostgresBackend(createPostgresTestBackendOptions());
-  const ready = Promise.withResolvers<RuntimeBackendTx>();
-  const release = Promise.withResolvers<null>();
-  const order: string[] = [];
   try {
-    const owner = backend.transact(async (tx) => {
-      await Promise.resolve();
-      ready.resolve(tx);
-      await release.promise;
-      await tx.threads.get("missing");
-      order.push("owner");
-      // Await the observation outside the lock so a regression cannot self-deadlock.
-      return {
-        nested: captureErrorCode(
-          async () =>
-            await backend.transact(async () => await Promise.resolve("nested"))
-        ),
-      };
-    });
-    const handle = await ready.promise;
-    const read = async () => await handle.threads.get("missing");
-    const live = await captureErrorCode(read);
-    const queued = backend.transact(async () => {
-      await Promise.resolve();
-      order.push("queued");
-    });
-    release.resolve(null);
-    const { nested } = await owner;
-    await queued;
-    const observed = [live, await captureErrorCode(read), await nested, order];
-    const expected = [
-      "postgres_backend_inactive_transaction_handle",
-      "postgres_backend_inactive_transaction_handle",
-      "postgres_backend_nested_transaction",
-      ["owner", "queued"],
-    ];
+    const observed = await observeSqlTransaction(backend);
+    const expected: typeof observed = {
+      live: "postgres_backend_inactive_transaction_handle",
+      expired: "postgres_backend_inactive_transaction_handle",
+      nested: "postgres_backend_nested_transaction",
+      order: ["owner", "queued"],
+      diagnostics: [
+        {
+          ok: false,
+          reason: "health cannot run inside a transaction on this backend",
+        },
+        {
+          ok: false,
+          reason: "fsck cannot run inside a transaction on this backend",
+        },
+      ],
+      independent: [{ ok: true }, { ok: true }],
+      premature: [],
+    };
     expect(observed).toEqual(expected);
   } finally {
-    release.resolve(null);
     await backend.close();
   }
 });

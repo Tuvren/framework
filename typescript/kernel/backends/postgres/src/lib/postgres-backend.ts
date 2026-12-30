@@ -933,6 +933,12 @@ class PostgresBackend implements KrakenBackend {
    * with SQLSTATE `55P03` instead of hanging.
    */
   async health(): Promise<{ ok: true } | { ok: false; reason: string }> {
+    if (this.transactionGuard.isReentrant()) {
+      return {
+        ok: false,
+        reason: "health cannot run inside a transaction on this backend",
+      };
+    }
     try {
       await this.ensureInitialized();
       const nowMs = this.postureNow();
@@ -981,6 +987,12 @@ class PostgresBackend implements KrakenBackend {
    * `purgeScope`/`health` behind it.
    */
   async fsck(): Promise<{ ok: true } | { ok: false; reason: string }> {
+    if (this.transactionGuard.isReentrant()) {
+      return {
+        ok: false,
+        reason: "fsck cannot run inside a transaction on this backend",
+      };
+    }
     try {
       return await this.withSerializedConnection(async (reserved) => {
         let inTransaction = false;

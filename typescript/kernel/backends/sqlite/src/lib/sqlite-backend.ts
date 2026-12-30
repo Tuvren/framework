@@ -1049,6 +1049,12 @@ class SqliteBackend implements KrakenBackend {
    * instead of throwing, so hosts can poll it safely.
    */
   health(): Promise<{ ok: true } | { ok: false; reason: string }> {
+    if (this.transactionGuard.isReentrant()) {
+      return Promise.resolve({
+        ok: false,
+        reason: "health cannot run inside a transaction on this backend",
+      });
+    }
     return this.queueConnectionWork(
       /* oxlint-disable require-await -- queueConnectionWork requires a Promise-returning callback; every read below is synchronous better-sqlite3 work, so there is nothing to await. */
       async () => {
@@ -1092,6 +1098,12 @@ class SqliteBackend implements KrakenBackend {
    * safely, the same as `health()`.
    */
   fsck(): Promise<{ ok: true } | { ok: false; reason: string }> {
+    if (this.transactionGuard.isReentrant()) {
+      return Promise.resolve({
+        ok: false,
+        reason: "fsck cannot run inside a transaction on this backend",
+      });
+    }
     return this.queueConnectionWork(async () => {
       try {
         this.db.exec("BEGIN IMMEDIATE");
