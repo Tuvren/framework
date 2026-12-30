@@ -32,6 +32,7 @@ import {
 } from "../conformance/certification/control-command.js";
 import { readClaimedProfiles } from "../conformance/certification/profile.js";
 import { readAdapterManifest } from "../conformance/harness/run-plans.js";
+import { controlPartition } from "../conformance/meta-conformance/negative-control-config.js";
 
 const ROOT = process.cwd();
 
@@ -66,29 +67,55 @@ for (const project of projectsValue) {
   projects.push(project);
 }
 
-const run = spawnSync(
-  "bun",
-  [
-    "./tools/run-nx.mjs",
-    "run-many",
-    "-t",
-    "conformance",
-    "-p",
-    projects.join(","),
-    ...process.argv.slice(2),
-  ],
-  { cwd: ROOT, stdio: "inherit" }
-);
+const ciPartition = (
+  args: readonly string[]
+): "targets" | "memory" | "durable" | undefined => {
+  if (args[0] !== "--ci-partition") {
+    return;
+  }
+  const value = args[1];
+  if (
+    args.length !== 2 ||
+    !(value === "targets" || value === "memory" || value === "durable")
+  ) {
+    throw new Error(
+      "Expected a targets, memory or durable conformance partition"
+    );
+  }
+  return value;
+};
+
+const args = process.argv.slice(2);
+const partition = ciPartition(args);
+let exitCode = 0;
+if (partition === undefined || partition === "targets") {
+  const run = spawnSync(
+    "bun",
+    [
+      "./tools/run-nx.mjs",
+      "run-many",
+      "-t",
+      "conformance",
+      "-p",
+      projects.join(","),
+      ...(partition === undefined ? args : []),
+    ],
+    { cwd: ROOT, stdio: "inherit" }
+  );
+  exitCode = run.status ?? 1;
+  if (partition === "targets") {
+    process.exit(exitCode);
+  }
+}
 
 const cacheRoot = path.join(ROOT, ".cache");
 mkdirSync(cacheRoot, { recursive: true });
 const directory = mkdtempSync(path.join(cacheRoot, "conformance-controls-"));
-let exitCode = run.status ?? 1;
 try {
   const report = path.join(directory, "negative-controls.json");
   const negativeControls = spawnSync(
     "bun",
-    controlReportCommand("conformance", report),
+    controlReportCommand("conformance", report, partition),
     { cwd: ROOT, stdio: "inherit", env: controlReportEnvironment() }
   );
   if (exitCode === 0) {
@@ -135,6 +162,9 @@ try {
       const adapterManifest = await readAdapterManifest(
         path.resolve(ROOT, match.adapter)
       );
+      if (partition && controlPartition(adapterManifest) !== partition) {
+        continue;
+      }
       const declared = new Set<string>();
       for (const packetPath of adapterManifest.authorityPackets) {
         const packet: unknown = JSON.parse(
@@ -213,6 +243,9 @@ try {
         exitCode = certificate.status ?? 1;
         break;
       }
+    }
+    if (partition && completedProjects.size === 0) {
+      throw new Error(`No certified projects in the ${partition} partition`);
     }
   }
 } catch (error: unknown) {

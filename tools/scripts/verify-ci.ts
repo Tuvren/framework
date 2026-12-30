@@ -8,32 +8,42 @@ import {
 import type { VerificationPhase, VerificationStep } from "./verify.js";
 
 export const CI_GROUPS = [
+  "durable-certificates",
+  "durable-controls",
+  "memory-certificates",
+  "memory-controls",
   "quality",
   "tools",
   "harness",
   "packages",
   "adapters",
-  "certificates",
   "conformance",
 ] as const;
 
 type Group = (typeof CI_GROUPS)[number];
 
-const needsBuild = new Set<Group>([
-  "packages",
-  "adapters",
-  "certificates",
-  "conformance",
-]);
 const needsRustAdapter = new Set<Group>([
   "harness",
   "adapters",
-  "certificates",
+  "memory-certificates",
+  "memory-controls",
 ]);
 
-const bundleTests = new Set([
-  "tools/conformance/certification/bundle-contract.test.ts",
-  "tools/conformance/certification/durable-bundle-contract.test.ts",
+const bundleTests = new Map<string, Group>([
+  [
+    "tools/conformance/certification/bundle-contract.test.ts",
+    "memory-certificates",
+  ],
+  [
+    "tools/conformance/certification/durable-bundle-contract.test.ts",
+    "durable-certificates",
+  ],
+]);
+
+const conformancePartitions = new Map<Group, string>([
+  ["conformance", "targets"],
+  ["memory-controls", "memory"],
+  ["durable-controls", "durable"],
 ]);
 
 const rustSteps = (
@@ -62,13 +72,13 @@ const selectStep = (
     return [step];
   }
   if (phase.id === "proving-host scenarios and package smokes") {
-    return group === "packages" ? [step] : [];
+    return group === "quality" ? [step] : [];
   }
   switch (step.id) {
     case "Rust kernel certification":
       return rustSteps(group, step);
     case "certificate artifact prerequisites":
-      return needsBuild.has(group) ? [] : [step];
+      return ["quality", "tools", "harness"].includes(group) ? [step] : [];
     case TOOLING_ACCEPTANCE_STEP.id:
       return selectTests(step, group, (file) =>
         CERTIFICATION_TOOLING_ACCEPTANCE_TESTS.includes(file)
@@ -77,15 +87,26 @@ const selectStep = (
       );
     case "transition-line targeted builds":
     case REBUILD_KERNEL_ADAPTER_STEP.id:
-      return needsBuild.has(group) ? [step] : [];
+      return ["tools", "harness"].includes(group) ? [] : [step];
     case "built-adapter tooling acceptance suites":
-      return selectTests(step, group, (file) =>
-        bundleTests.has(file) ? "certificates" : "adapters"
+      return selectTests(
+        step,
+        group,
+        (file) => bundleTests.get(file) ?? "adapters"
       );
     case "transition-line targeted tests":
       return group === "packages" ? [step] : [];
-    case "boundary-owned conformance suites":
-      return group === "conformance" ? [step] : [];
+    case "boundary-owned conformance suites": {
+      const partition = conformancePartitions.get(group);
+      return partition
+        ? [
+            {
+              id: step.id,
+              command: [...step.command, "--ci-partition", partition],
+            },
+          ]
+        : [];
+    }
     default:
       return group === "quality" ? [step] : [];
   }
@@ -105,7 +126,10 @@ const selectTests = (
     return [];
   }
   if (group !== "adapters") {
-    return [{ ...step, command: [runner, action, ...selected] }];
+    const parallel = group === "harness" ? ["--parallel=2"] : [];
+    return [
+      { id: step.id, command: [runner, action, ...parallel, ...selected] },
+    ];
   }
   // This suite compares the entire PostgreSQL database inventory across
   // process epochs. No other file may provision a database during it.
@@ -140,5 +164,6 @@ if (import.meta.main) {
       `Expected one verification group from ${CI_GROUPS.join(", ")}`
     );
   }
+  process.env.VERIFY_GROUP = group;
   await runVerificationMain(createCiPhases(group));
 }
