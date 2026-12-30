@@ -26,12 +26,20 @@ type Turn struct {
 	CreatedAtMs, UpdatedAtMs                 int64
 }
 
+// The stamp belongs to the Run's pending operation, independent of node
+// reuse or later lease activity. It is read only while the marker is set.
+type trackedTurn struct {
+	id             string
+	checkpointAtMs int64
+}
+
 // A Scope owns one explicit journal. Lock it before any individual Backend
 // operation, including reclamation, to serialize validation and publication.
 type turnJournal struct {
 	sync.Mutex
 	entries     []Turn
-	trackedRuns map[string]string
+	trackedRuns map[string]*trackedTurn
+	updateRunAt func(Run, int64) bool
 }
 
 func (b *InMemoryBackend) turnJournal() *turnJournal       { return &b.state().turns }
@@ -156,7 +164,8 @@ func (k *Kernel) UpdateTurnHead(id, head string) error {
 
 // Check each reservation independently. Reconciliation may run in either order.
 func (j *turnJournal) checkPendingMoves(backend Backend, turns []Turn, changedID string, recovering *Run) error {
-	for runID, turnID := range j.trackedRuns {
+	for runID, tracked := range j.trackedRuns {
+		turnID := tracked.id
 		if recovering != nil && recovering.RunID == runID && recovering.PendingCheckpointHash != "" {
 			continue
 		}
@@ -168,10 +177,7 @@ func (j *turnJournal) checkPendingMoves(backend Backend, turns []Turn, changedID
 		if !ok {
 			continue
 		}
-		branch, ok := backend.GetBranch(run.BranchID)
-		if !ok || (branch.HeadTurnNodeHash != node.PreviousTurnNodeHash && branch.HeadTurnNodeHash != node.Hash) {
-			continue
-		}
+		// A sibling can be archived before reconciliation, restoring the base.
 		if turnID == changedID {
 			return newKernelError(ErrRunPendingCheckpoint, "run %q has a pending checkpoint", runID)
 		}
@@ -220,11 +226,12 @@ func (k *Kernel) prepareCheckpointTurn(j *turnJournal, run Run, previous, head s
 	if j == nil {
 		return func() {}, nil
 	}
-	id, tracked := j.trackedRuns[run.RunID]
-	if !tracked {
+	tracked := j.trackedRuns[run.RunID]
+	if tracked == nil {
 		// A Run admitted without a Turn stays legacy even if that ID appears later.
 		return func() {}, nil
 	}
+	id := tracked.id
 	i := j.index(id)
 	if i < 0 || id != run.TurnID {
 		return nil, newKernelError("kernel_runtime_missing_turn", "missing tracked turn %q", id)
@@ -232,6 +239,9 @@ func (k *Kernel) prepareCheckpointTurn(j *turnJournal, run Run, previous, head s
 	turn := j.entries[i]
 	if turn.BranchID != run.BranchID || !k.turnNodeBelongsToThread(previous, turn.StartTurnNodeHash) {
 		return nil, newKernelError("turn_head_not_descendant", "checkpoint is outside turn %q", run.TurnID)
+	}
+	if run.PendingCheckpointHash != "" && turn.HeadTurnNodeHash == head && turn.UpdatedAtMs == now {
+		return func() {}, nil
 	}
 	return j.prepare(k.Backend, i, head, now, &run)
 }

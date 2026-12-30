@@ -118,10 +118,7 @@ final class TurnJournal {
       if (run == null || run.pendingCheckpointHash.isEmpty) continue;
       final node = backend.getTurnNode(run.pendingCheckpointHash);
       if (node == null) continue;
-      final branchHead = backend.getBranch(run.branchId)?.headTurnNodeHash;
-      if (branchHead != node.previousTurnNodeHash && branchHead != node.hash) {
-        continue;
-      }
+      // A sibling can be archived before reconciliation, restoring the base.
       if (entry.value == changedId) {
         throw KernelException(
           errRunPendingCheckpoint,
