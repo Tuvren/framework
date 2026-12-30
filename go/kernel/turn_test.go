@@ -1105,3 +1105,76 @@ func TestPublishedCheckpointWithoutStaging(t *testing.T) {
 		})
 	}
 }
+
+func TestMidCommitUsesAdmittedTime(t *testing.T) {
+	for _, scenario := range []string{"draft tree", "existing tree"} {
+		t.Run(scenario, func(t *testing.T) {
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			clock := kernel.NewManualClock(10)
+			storageClock := &archivalClock{ManualClock: kernel.NewManualClock(10)}
+			backend := kernel.NewInMemoryBackend(storageClock)
+			k := kernel.NewKernel("scope", clock, backend)
+			must(k.RegisterSchema(canonicalSchema()))
+			thread, err := k.CreateThread("thread", "schema_main", "main")
+			must(err)
+			root := thread.RootTurnNodeHash
+			must(k.CreateTurn("turn", "thread", "main", "", root))
+			must(k.CreateRun("run", "turn", "main", "schema_main", root, []kernel.StepDeclaration{{ID: "step"}}))
+			staged := kernel.StagedResult{TaskID: "task", ObjectType: "message", ObjectHash: k.PutObject("text/plain", []byte{1}), Timestamp: 10, Status: kernel.StagedResultCompleted}
+			must(k.StageResult("run", staged))
+			var treeHash string
+			wantTreeTime := int64(20)
+			if scenario == "existing tree" {
+				base, _ := backend.GetTurnNode(root)
+				treeHash = base.TurnTreeHash
+				wantTreeTime = 10
+			}
+
+			fault := kernel.NewFaultInjectingBackend(backend, kernel.FaultPlan{Point: kernel.FaultPointMidCommit, Policy: kernel.FaultPolicyOnce})
+			k.Backend = fault
+			clock.SetMs(20)
+			storageClock.SetMs(30)
+			storageClock.observe = func() { t.Error("mid-commit write sampled the backend clock") }
+			_, err = k.CompleteStep("run", "step", "", treeHash)
+			storageClock.observe = nil
+			requireErrCode(t, err, kernel.ErrPersistenceFaultInjected)
+			pending, _ := backend.GetRun("run")
+			head := pending.PendingCheckpointHash
+			node, found := backend.GetTurnNode(head)
+			if !fault.Consumed() || !found || node.PreviousTurnNodeHash != root || node.CreatedAtMs != 20 {
+				t.Fatalf("missing or incorrectly stamped pending checkpoint: %+v", node)
+			}
+			tree, found := backend.GetTurnTree(node.TurnTreeHash)
+			if !found || tree.CreatedAtMs != wantTreeTime || (treeHash != "" && tree.Hash != treeHash) {
+				t.Fatalf("unexpected pending tree: %+v", tree)
+			}
+			branch, _ := backend.GetBranch("main")
+			turn, _ := k.GetTurn("turn")
+			state, err := k.RecoveryState("run")
+			must(err)
+			if branch.HeadTurnNodeHash != root || turn.HeadTurnNodeHash != root || !slices.Equal(state.UncommittedStagedResults, []kernel.StagedResult{staged}) {
+				t.Fatalf("interruption published the checkpoint: %+v %+v %+v", branch, turn, state)
+			}
+
+			clock.SetMs(40)
+			k = kernel.NewKernel("scope", clock, backend)
+			must(k.ReconcileRun("run"))
+			must(k.ReconcileRun("run"))
+			run, _ := backend.GetRun("run")
+			branch, _ = backend.GetBranch("main")
+			turn, _ = k.GetTurn("turn")
+			state, err = k.RecoveryState("run")
+			must(err)
+			if run.PendingCheckpointHash != "" || !slices.Equal(run.CreatedTurnNodes, []string{head}) ||
+				branch.HeadTurnNodeHash != head || turn.HeadTurnNodeHash != head || turn.UpdatedAtMs != 20 ||
+				state.LastCompletedStepID != "step" || len(state.UncommittedStagedResults) != 0 || !slices.Equal(state.ConsumedStagedResults, []kernel.StagedResult{staged}) {
+				t.Fatalf("unexpected recovered checkpoint: %+v %+v %+v %+v", run, branch, turn, state)
+			}
+		})
+	}
+}

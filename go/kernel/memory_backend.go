@@ -407,6 +407,17 @@ func (b *InMemoryBackend) UpdateBranchHead(branchID, headTurnNodeHash string, up
 	return true, nil
 }
 
+// The journal is held. Use the admitted time without calling the clock
+// and leave the head and staging reservation untouched for recovery.
+func (st *scopeState) storeInterruptedCheckpoint(node TurnNode, tree *TurnTree, now int64) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if tree != nil {
+		st.putTree(*tree, now)
+	}
+	st.putNode(node, now)
+}
+
 func (b *InMemoryBackend) PublishCheckpoint(branchID string, node TurnNode, tree *TurnTree, now int64) (bool, error) {
 	return b.swapHead(branchID, node.PreviousTurnNodeHash, node.Hash, now, &node, tree)
 }
