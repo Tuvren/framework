@@ -314,6 +314,8 @@ export const createRuntimeKernel = (
           const currentHead = branch.headTurnNodeHash;
 
           if (currentHead === turnNodeHash) {
+            // Preserve the timestamp while checking admission on an unchanged Head.
+            await tx.branches.set(branch);
             return { branch: toBranchRecord(branch) } satisfies SetHeadResult;
           }
 

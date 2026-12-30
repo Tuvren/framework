@@ -69,6 +69,24 @@ export const backendSpiBindings = {
     repository: "orderedPathChunks",
     repositoryWrite: true,
   },
+  "kernel.backend.getScopeState": {
+    arguments: [],
+    method: "getScopeState",
+    optional: true,
+    target: "backend",
+  },
+  "kernel.backend.beginScopeClosure": {
+    arguments: [],
+    method: "beginScopeClosure",
+    optional: true,
+    target: "backend",
+  },
+  "kernel.backend.retireScope": {
+    arguments: [],
+    method: "retireScope",
+    optional: true,
+    target: "backend",
+  },
   "kernel.backend.purgeScope": {
     arguments: [],
     method: "purgeScope",

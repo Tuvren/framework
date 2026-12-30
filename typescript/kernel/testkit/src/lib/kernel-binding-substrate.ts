@@ -170,13 +170,19 @@ export const validateBackendSpiMembers = async (
   backend: RuntimeBackend,
   declared: readonly string[]
 ): Promise<void> => {
-  if (
-    declared.includes(BACKEND_SPI_SCOPE_PURGE) &&
-    typeof backend.purgeScope !== "function"
-  ) {
-    throw new KernelBindingConfigurationError(
-      "kernel.backend-spi.scope-removal requires RuntimeBackend.purgeScope"
-    );
+  if (declared.includes(BACKEND_SPI_SCOPE_PURGE)) {
+    for (const method of [
+      "purgeScope",
+      "getScopeState",
+      "beginScopeClosure",
+      "retireScope",
+    ] as const) {
+      if (typeof backend[method] !== "function") {
+        throw new KernelBindingConfigurationError(
+          `kernel.backend-spi.scope-removal requires RuntimeBackend.${method}`
+        );
+      }
+    }
   }
   if (declared.includes(RECLAMATION) && typeof backend.reclaim !== "function") {
     throw new KernelBindingConfigurationError(

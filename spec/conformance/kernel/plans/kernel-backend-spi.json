@@ -1,6 +1,6 @@
 {
   "planId": "tuvren.kernel.backend-spi",
-  "planVersion": "0.2.0",
+  "planVersion": "0.3.0",
   "packetId": "tuvren.kernel.protocol",
   "certificationRules": "enforcing",
   "applicability": {
@@ -7273,6 +7273,548 @@
       ],
       "capabilities": ["kernel.backend-spi.scope-removal"],
       "claimIds": ["kernel.backend-spi.purge-effect"]
+    },
+    {
+      "checkId": "kernel.backend-spi.scope-cutoff",
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "records",
+      "steps": [
+        {
+          "stepId": "attachowner",
+          "operation": "kernel.instance.create",
+          "arguments": {
+            "scope": "lifecycle.target"
+          },
+          "action": "createInstance",
+          "instance": "owner"
+        },
+        {
+          "stepId": "clockowner",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock",
+          "instance": "owner"
+        },
+        {
+          "stepId": "attachwriter",
+          "operation": "kernel.instance.create",
+          "arguments": {
+            "scope": "lifecycle.target"
+          },
+          "action": "createInstance",
+          "instance": "writer"
+        },
+        {
+          "stepId": "clockwriter",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock",
+          "instance": "writer"
+        },
+        {
+          "stepId": "initial",
+          "operation": "kernel.backend.getScopeState",
+          "arguments": {},
+          "instance": "writer"
+        },
+        {
+          "stepId": "seed",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "owner",
+          "capture": [
+            {
+              "name": "seed",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "seedCall",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.seed"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "seedEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.seed"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "close",
+          "operation": "kernel.backend.beginScopeClosure",
+          "arguments": {},
+          "instance": "owner"
+        },
+        {
+          "stepId": "late",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "owner",
+          "capture": [
+            {
+              "name": "late",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "lateCall",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.late"
+            },
+            "record": {
+              "$ref": "fixture.input.unreachable"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "lateEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.late"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "miss",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "owner",
+          "capture": [
+            {
+              "name": "miss",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "missCall",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.miss"
+            },
+            "hash": {
+              "$ref": "fixture.input.unreachable.hash"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "missEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.miss"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "kept",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "writer",
+          "capture": [
+            {
+              "name": "kept",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "keptCall",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.kept"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          },
+          "instance": "writer"
+        },
+        {
+          "stepId": "keptEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.kept"
+            }
+          },
+          "instance": "writer"
+        },
+        {
+          "stepId": "status",
+          "operation": "kernel.backend.getScopeState",
+          "arguments": {},
+          "instance": "writer"
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.initial.result",
+          "equals": "open"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.seedEnd.result.outcome",
+          "equals": "committed"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.close.result",
+          "equals": "closing"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.lateEnd.result.outcome",
+          "equals": "rolledBack"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.missCall.result",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.keptCall.result",
+          "equalsPath": "$.fixture.expected.object"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.status.result",
+          "equals": "closing"
+        }
+      ],
+      "capabilities": ["kernel.backend-spi.scope-removal"],
+      "claimIds": ["kernel.backend-spi.scope-cutoff"]
+    },
+    {
+      "checkId": "kernel.backend-spi.scope-retirement",
+      "operation": "kernel.backend.transaction.open",
+      "fixture": "records",
+      "steps": [
+        {
+          "stepId": "attachowner",
+          "operation": "kernel.instance.create",
+          "arguments": {
+            "scope": "lifecycle.target"
+          },
+          "action": "createInstance",
+          "instance": "owner"
+        },
+        {
+          "stepId": "clockowner",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock",
+          "instance": "owner"
+        },
+        {
+          "stepId": "seed",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "owner",
+          "capture": [
+            {
+              "name": "seed",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "seedCall",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.seed"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "seedEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.seed"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "close",
+          "operation": "kernel.backend.beginScopeClosure",
+          "arguments": {},
+          "instance": "owner"
+        },
+        {
+          "stepId": "late",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "owner",
+          "capture": [
+            {
+              "name": "late",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "lateCall",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.late"
+            },
+            "record": {
+              "$ref": "fixture.input.unreachable"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "lateEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.late"
+            }
+          },
+          "instance": "owner"
+        },
+        {
+          "stepId": "retire",
+          "operation": "kernel.backend.retireScope",
+          "arguments": {},
+          "instance": "owner"
+        },
+        {
+          "stepId": "retry",
+          "operation": "kernel.backend.beginScopeClosure",
+          "arguments": {},
+          "instance": "owner"
+        },
+        {
+          "stepId": "purge",
+          "operation": "kernel.backend.purgeScope",
+          "arguments": {},
+          "instance": "owner"
+        },
+        {
+          "stepId": "attachfresh",
+          "operation": "kernel.instance.create",
+          "arguments": {
+            "scope": "lifecycle.target"
+          },
+          "action": "createInstance",
+          "instance": "fresh"
+        },
+        {
+          "stepId": "clockfresh",
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 500
+          },
+          "action": "setClock",
+          "instance": "fresh"
+        },
+        {
+          "stepId": "status",
+          "operation": "kernel.backend.getScopeState",
+          "arguments": {},
+          "instance": "fresh"
+        },
+        {
+          "stepId": "retryRetire",
+          "operation": "kernel.backend.retireScope",
+          "arguments": {},
+          "instance": "fresh"
+        },
+        {
+          "stepId": "reuse",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "fresh",
+          "capture": [
+            {
+              "name": "reuse",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "reuseCall",
+          "operation": "kernel.backend.objects.put",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.reuse"
+            },
+            "record": {
+              "$ref": "fixture.input.object"
+            }
+          },
+          "instance": "fresh"
+        },
+        {
+          "stepId": "reuseEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.reuse"
+            }
+          },
+          "instance": "fresh"
+        },
+        {
+          "stepId": "removed",
+          "operation": "kernel.backend.transaction.open",
+          "arguments": {},
+          "instance": "fresh",
+          "capture": [
+            {
+              "name": "removed",
+              "path": "result.transactionHandle"
+            }
+          ]
+        },
+        {
+          "stepId": "removedCall",
+          "operation": "kernel.backend.objects.get",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.removed"
+            },
+            "hash": {
+              "$ref": "fixture.input.object.hash"
+            }
+          },
+          "instance": "fresh"
+        },
+        {
+          "stepId": "removedEnd",
+          "operation": "kernel.backend.transaction.commit",
+          "arguments": {
+            "transactionHandle": {
+              "$ref": "capture.removed"
+            }
+          },
+          "instance": "fresh"
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.seedEnd.result.outcome",
+          "equals": "committed"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.close.result",
+          "equals": "closing"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.retire.result",
+          "equals": "retired"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.retry.result",
+          "equals": "retired"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.purge.result.outcome",
+          "equals": "purged"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.status.result",
+          "equals": "retired"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.retryRetire.result",
+          "equals": "retired"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.reuseCall.result.outcome",
+          "equals": "rejected"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.reuseCall.result.error.code",
+          "equals": "scope_write_closed"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.reuseEnd.result.outcome",
+          "equals": "rolledBack"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.reuseEnd.result.error.code",
+          "equalsPath": "$.result.trace.reuseCall.result.error.code"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.removedCall.result",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.lateCall.result.outcome",
+          "equals": "rejected"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.lateCall.result.error.code",
+          "equals": "scope_write_closed"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.lateEnd.result.outcome",
+          "equals": "rolledBack"
+        }
+      ],
+      "capabilities": ["kernel.backend-spi.scope-removal"],
+      "claimIds": ["kernel.backend-spi.scope-retirement"]
     }
   ]
 }

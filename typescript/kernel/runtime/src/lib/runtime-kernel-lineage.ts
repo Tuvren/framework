@@ -876,6 +876,8 @@ export const createTurnTree = async (
   const existing = await tx.turnTrees.get(hash);
 
   if (existing !== null) {
+    // An idempotent request must still pass the transaction's write cutoff.
+    await tx.turnTrees.put(existing);
     return hash;
   }
 

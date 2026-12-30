@@ -442,7 +442,7 @@ A Turn may be served by multiple Runs if execution pauses and resumes.
 
 #### Durable creation order
 
-Within each Scope and Thread the backend records a strictly increasing, unique positive safe integer for each newly created Turn. The [order record](../spec/kernel/cddl/kernel-records.cddl) and Turn commit together. A transaction sees its earlier inserts in allocation order. Abort discards their allocations. Updates preserve order. An explicit ordered journal can represent these positions. At exhaustion reject the insert atomically. Opening incompatible history without trustworthy order must fail without rewriting or deleting it. Never derive ancestry from identifiers, timestamps or incidental collection order.
+Within each Scope and Thread the backend records a unique positive safe integer for each newly created Turn. Each new ordinal must strictly exceed all retained ordinals in that Scope and Thread. The [order record](../spec/kernel/cddl/kernel-records.cddl) and Turn commit together. A transaction sees its earlier inserts in allocation order. Abort discards their allocations. Updates preserve order. An explicit ordered journal can represent these positions. At exhaustion reject the insert atomically. Opening incompatible history without trustworthy order must fail without rewriting or deleting it. Never derive ancestry from identifiers, timestamps or incidental collection order.
 
 To validate a Turn, consider only earlier Turns in its Thread and Scope whose current head equals its start node. If any match its Branch, its parent must be the last such match in creation order. Otherwise a fork may name any matching source Turn. A null parent is legal exactly when there are no matches. The named parent must itself be earlier. The same rule applies at admission, on reopen, during integrity checks and during reclamation. A later child sharing its parent’s head cannot displace an earlier link.
 
@@ -764,6 +764,14 @@ The kernel defines its persistence requirements as **observable behavioral guara
 
 Backend choice is an implementation concern. Correctness semantics are not.
 
+#### Scope retirement
+
+The optional [Scope removal profile](../spec/conformance/kernel/profiles.json) applies to an already bound backend. A fresh Scope starts open. Serialize lifecycle operations and application writes on the same substrate. Committing closure changes open to closing and establishes the write cutoff. A writer that commits first remains visible. Every later repository mutation must fail with `scope_write_closed`, including calls through previously attached backends. Enforce the cutoff even when `store.put`, `tree.create`, `tree.incorporate` or `branch.setHead` would leave existing content unchanged. Reads, supported reclamation and lifecycle operations remain available.
+
+Retirement requires closing. Reject retirement of an open Scope with `scope_not_closing`. Retiring preserves content for maintenance. Inspection, closure and retirement return the resulting state. Repeating a transition never regresses it. A direct purge from any state atomically retires the Scope and removes all application content. Retain the retirement record across purge and reopen. The same Scope on this substrate cannot accept writes again. Leave all other Scopes unchanged.
+
+A failure before commit leaves the previous state and content intact. After an unconfirmed commit, inspect the state and retry. Retirement alone does not confirm removal, so retry an unconfirmed purge. The host owns drain and cancellation policy, retention and keys. These operations add no kernel syscall or Scope selector.
+
 ### 8.2 Kernel Invariants
 
 1. **Object immutability.** Once created, an Object's content and Hash never change.
@@ -953,7 +961,7 @@ Controls whether the kernel's reachability-based reclamation primitive is availa
 - **`true`**: Backend implements the reclamation backing operation. The kernel marks durable state reachable from live roots — non-archived Branch Heads, Thread roots, and active-Run staged work — within the constructing Scope, then sweeps only the unreachable remainder. Cross-branch structural sharing is honored because a shared Object stays marked via any live root. The sweep is **grace-windowed**: it must not release any durable state newer than the oldest active execution lease / in-flight write horizon, so reclamation can never race recovery or a live checkpoint.
 - **`false`**: Backend does not implement reclamation; any reclamation invocation is rejected with `TuvrenPersistenceError` code `kernel_capability_unsupported`. Object-store-style substrates may reclaim out of band and advertise non-support.
 
-Reclamation operates within a Scope (§2.3), so under isolation-by-construction it is naturally per-Scope; full tenant offboarding is dropping the Scope partition plus host destruction of the relevant payload-encryption keys (crypto-shredding — a substrate/edge concern outside the kernel, since the kernel stores only opaque blobs). Reclamation never edits committed lineage and never alters a reachable Object; it only releases unreachable storage. Adding the `maintenance.reclamation` capability bit is a semver-minor change (§9.1).
+Reclamation operates within a Scope (§2.3), so under isolation-by-construction it is naturally per-Scope; full tenant offboarding combines Scope retirement and content removal (§8.1) with host destruction of the relevant payload-encryption keys (crypto-shredding — a substrate/edge concern outside the kernel, since the kernel stores only opaque blobs). Reclamation never edits committed lineage and never alters a reachable Object; it only releases unreachable storage. Adding the `maintenance.reclamation` capability bit is a semver-minor change (§9.1).
 
 ---
 

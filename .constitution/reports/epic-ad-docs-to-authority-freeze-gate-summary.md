@@ -14,8 +14,8 @@ Epic AD generated the normative claim inventory, coverage matrix, deferred-surfa
 
 ## Claim Counts
 
-- Matrix rows: 281
-- Independent claims: 279
+- Matrix rows: 283
+- Independent claims: 281
 - Duplicate rows linked by `duplicateOf`: 2
 
 ## Independent Claims By Boundary
@@ -23,7 +23,7 @@ Epic AD generated the normative claim inventory, coverage matrix, deferred-surfa
 | Boundary | Count |
 | --- | ---: |
 | framework | 184 |
-| kernel | 95 |
+| kernel | 97 |
 
 ## Independent Claims By Primary Classification
 
@@ -32,7 +32,7 @@ Epic AD generated the normative claim inventory, coverage matrix, deferred-surfa
 | authority-backed-conformance-covered | 237 |
 | explicitly-deferred | 13 |
 | implementation-defined | 20 |
-| missing-conformance-follow-up | 9 |
+| missing-conformance-follow-up | 11 |
 
 ## Generated Artifacts
 

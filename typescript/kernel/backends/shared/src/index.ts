@@ -111,3 +111,9 @@ export {
 } from "./lib/backend-invariant-turn-node-lineage.js";
 
 export { restoreBackendMaintenanceError } from "./lib/backend-maintenance-errors.js";
+export type { ScopeOperation } from "./lib/backend-scope-lifecycle.js";
+export {
+  nextScopeState,
+  readScopeState,
+  runScopedTransaction,
+} from "./lib/backend-scope-lifecycle.js";

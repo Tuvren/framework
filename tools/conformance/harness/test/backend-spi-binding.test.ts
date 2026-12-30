@@ -63,7 +63,14 @@ const omitOptionalMembers = (
         return { ...tx, threads: requiredThreads };
       }
     );
-    const { purgeScope: _purgeScope, reclaim: _reclaim, ...backend } = wrapped;
+    const {
+      getScopeState: _state,
+      beginScopeClosure: _close,
+      retireScope: _retire,
+      purgeScope: _purgeScope,
+      reclaim: _reclaim,
+      ...backend
+    } = wrapped;
     return {
       ...opened,
       backend: {
@@ -129,6 +136,9 @@ test("double open, stale handles, and backend calls in a transaction are protoco
       dispatch("backend.objects.get", { ...missing, hash: "0".repeat(64) }),
       dispatch("backend.health"),
       dispatch("backend.reclaim"),
+      dispatch("backend.getScopeState"),
+      dispatch("backend.beginScopeClosure"),
+      dispatch("backend.retireScope"),
       dispatch("backend.purgeScope"),
       dispatch("backend.transaction.probeReentrancy", { action: "transact" }),
     ];
@@ -253,6 +263,9 @@ test("optional backend methods can be absent while core SPI operations remain us
       kind: "result",
       value: { result: { outcome: "committed" } },
     });
+    expect(await dispatch("backend.getScopeState")).toEqual(unsupported);
+    expect(await dispatch("backend.beginScopeClosure")).toEqual(unsupported);
+    expect(await dispatch("backend.retireScope")).toEqual(unsupported);
     expect(await dispatch("backend.purgeScope")).toEqual(unsupported);
     expect(await dispatch("backend.reclaim")).toEqual(unsupported);
     expect(
@@ -477,6 +490,53 @@ test.each([false, true])(
     }
   }
 );
+
+for (const member of [
+  "getScopeState",
+  "beginScopeClosure",
+  "retireScope",
+  "purgeScope",
+] as const) {
+  test(`a Scope removal declaration requires ${member} independently`, async () => {
+    const { dispatch, destroy } = await createSpiFixture((base) => ({
+      ...base,
+      open: async (storage, options) => {
+        const opened = await base.open(storage, options);
+        const backend = decorateBackend(opened.backend, {});
+        Reflect.deleteProperty(backend, member);
+        return { ...opened, backend };
+      },
+    }));
+    try {
+      await rejects(
+        dispatch("backend.health"),
+        KernelBindingConfigurationError
+      );
+      await rejects(
+        dispatch("backend.getScopeState"),
+        KernelBindingConfigurationError
+      );
+    } finally {
+      await destroy();
+    }
+  });
+}
+
+test("the binding forwards native Scope state and premature retirement errors", async () => {
+  const { dispatch, destroy } = await createSpiFixture();
+  try {
+    expect(await dispatch("backend.retireScope")).toMatchObject({
+      kind: "error",
+      error: { code: "scope_not_closing" },
+    });
+    expect(await dispatch("backend.getScopeState")).toEqual({
+      kind: "result",
+      value: { result: "open" },
+    });
+  } finally {
+    await destroy();
+  }
+});
 
 for (const capability of optionalCapabilities) {
   test(`an opened backend must implement its ${capability} declaration`, async () => {

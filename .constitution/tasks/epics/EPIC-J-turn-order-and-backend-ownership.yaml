@@ -168,4 +168,13 @@ tickets:
         - ".constitution/architecture/flows/flow-tenant-offboarding-erasure.md"
     flows: [flow-tenant-offboarding-erasure, flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
     certainty: assumed
-    status: planned
+    status: in_progress
+    deviations:
+      - files:
+          - .constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json
+          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md
+          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md
+          - .constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md
+          - .constitution/reports/epic-ad-normative-docs-claim-inventory.json
+          - .constitution/reports/epic-ad-typescript-freeze-gate-report.md
+        justification: "Regenerate the tracked claims and coverage diagnostics for the new Scope lifecycle section of the kernel specification."

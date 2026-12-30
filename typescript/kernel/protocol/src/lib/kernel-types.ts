@@ -964,6 +964,9 @@ export interface ReclamationSummary {
   retainedObjectCount: number;
 }
 
+/** State of a bound Scope on one substrate (§8.1). */
+export type ScopeState = "open" | "closing" | "retired";
+
 /**
  * Durable storage backend contract the kernel drives (kernel spec §8.1).
  *
@@ -994,29 +997,17 @@ export interface RuntimeBackend {
    * already runs before `COMMIT`), not part of this contract.
    */
   health: () => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Read the current state on this attachment's substrate. */
+  getScopeState?: () => Promise<ScopeState>;
+  /** Commit the write cutoff. Already retired Scopes remain retired. */
+  beginScopeClosure?: () => Promise<ScopeState>;
+  /** Retire without deleting content. Open Scopes reject with scope_not_closing. */
+  retireScope?: () => Promise<ScopeState>;
   /**
-   * Optional substrate partition drop for full tenant offboarding (§9.4: "full
-   * tenant offboarding is dropping the Scope partition ... a substrate/edge
-   * concern outside the kernel"). Removes the constructing Scope's entire
-   * durable partition — not only the unreachable remainder a reclamation sweep
-   * releases. This is deliberately NOT a kernel syscall and has no
-   * `RuntimeKernel` projection or operation-count contribution; the framework
-   * maintenance surface invokes it directly against the durable backend.
-   * Crypto-shredding erasure remains a separate host action (destroying the
-   * Scope's payload keys); this drops the residual ciphertext partition.
-   * After it resolves the backend instance MAY be unusable and callers MUST NOT
-   * reuse it: a backend is free to release its substrate handle (the SQLite
-   * backend closes its connection and removes the file) rather than re-create an
-   * empty partition. Offboarding hosts discard the backend after the drop.
-   * Backends that cannot drop a partition omit it.
-   *
-   * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
-   * `purgeScope` from inside the `work` callback of an active `transact` on the
-   * same backend. Concurrent calls that are not nested in that way are
-   * permitted and are serialized by the backend. Implementations reject nested
-   * entry during the synchronous prefix of the active work; with a host-supplied
-   * causal async context they also reject it after the first await and reject
-   * active transaction handles used from an unrelated task.
+   * Atomically retire the bound Scope and remove all application content.
+   * Attach again to inspect or retry after an uncertain outcome. All four
+   * lifecycle methods are required for kernel.backend-spi.scope-removal.
+   * They share the transaction reentrancy contract below.
    */
   purgeScope?: () => Promise<void>;
   /**
@@ -1029,7 +1020,7 @@ export interface RuntimeBackend {
    * committed lineage or alters a reachable Object.
    *
    * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
-   * `purgeScope` from inside the `work` callback of an active `transact` on the
+   * any Scope lifecycle method from inside the `work` callback of an active `transact` on the
    * same backend. Concurrent calls that are not nested in that way are
    * permitted and are serialized by the backend. Implementations reject nested
    * entry during the synchronous prefix of the active work; with a host-supplied
@@ -1038,12 +1029,13 @@ export interface RuntimeBackend {
    */
   reclaim?: (options?: ReclamationOptions) => Promise<ReclamationSummary>;
   /**
-   * Runs `work` inside one atomic transaction. Every repository write performed
+   * Runs `work` inside one atomic transaction. Await every repository write
+   * before returning from the callback. Every repository write performed
    * through the supplied {@link RuntimeBackendTx} becomes visible together on
    * commit, or not at all when `work` rejects (kernel spec §8.1).
    *
    * Reentrancy contract: callers MUST NOT invoke `transact`, `reclaim`, or
-   * `purgeScope` from inside the `work` callback of an active `transact` on the
+   * any Scope lifecycle method from inside the `work` callback of an active `transact` on the
    * same backend. Concurrent calls that are not nested in that way are
    * permitted and are serialized by the backend. Implementations reject nested
    * entry during the synchronous prefix of the active work; with a host-supplied

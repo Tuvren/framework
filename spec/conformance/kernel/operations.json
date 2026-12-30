@@ -1,6 +1,6 @@
 {
   "catalogId": "tuvren.kernel.operations",
-  "catalogVersion": "0.8.0",
+  "catalogVersion": "0.9.0",
   "packetId": "tuvren.kernel.protocol",
   "operations": [
     {
@@ -4308,6 +4308,111 @@
       "binding": "spec/kernel/bindings/typescript.md#backend-spi"
     },
     {
+      "operationId": "kernel.backend.getScopeState",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "enum": ["open", "closing", "retired"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "const": "unsupported"
+                }
+              },
+              "required": ["outcome"]
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.beginScopeClosure",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "enum": ["open", "closing", "retired"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "const": "unsupported"
+                }
+              },
+              "required": ["outcome"]
+            }
+          ]
+        }
+      },
+      "errors": [],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
+      "operationId": "kernel.backend.retireScope",
+      "kind": "syscall",
+      "capability": "kernel.backend-spi",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "observation": {
+        "result": {
+          "anyOf": [
+            {
+              "enum": ["open", "closing", "retired"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "const": "unsupported"
+                }
+              },
+              "required": ["outcome"]
+            }
+          ]
+        }
+      },
+      "errors": ["scope_not_closing"],
+      "handles": {
+        "consumes": ["instance"]
+      },
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+    },
+    {
       "operationId": "kernel.backend.purgeScope",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
@@ -4428,7 +4533,10 @@
       "operationId": "kernel.backend.objects.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
-      "invariantRejections": ["immutable_record_conflict"],
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "scope_write_closed"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -4561,7 +4669,10 @@
       "operationId": "kernel.backend.schemas.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
-      "invariantRejections": ["immutable_record_conflict"],
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "scope_write_closed"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -4684,7 +4795,10 @@
       "operationId": "kernel.backend.turnTrees.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
-      "invariantRejections": ["immutable_record_conflict"],
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "scope_write_closed"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -5024,7 +5138,10 @@
       "operationId": "kernel.backend.turnTreePaths.putMany",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
-      "invariantRejections": ["immutable_record_conflict"],
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "scope_write_closed"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -5236,7 +5353,10 @@
       "operationId": "kernel.backend.orderedPathChunks.put",
       "kind": "syscall",
       "capability": "kernel.backend-spi",
-      "invariantRejections": ["immutable_record_conflict"],
+      "invariantRejections": [
+        "immutable_record_conflict",
+        "scope_write_closed"
+      ],
       "input": {
         "type": "object",
         "additionalProperties": false,
@@ -5397,7 +5517,8 @@
       "invariantRejections": [
         "immutable_record_conflict",
         "invalid_stored_turn_node_hash",
-        "missing_object_reference"
+        "missing_object_reference",
+        "scope_write_closed"
       ],
       "input": {
         "type": "object",
@@ -5651,7 +5772,8 @@
       "handles": {
         "consumes": ["instance"]
       },
-      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi",
+      "invariantRejections": ["scope_write_closed"]
     },
     {
       "operationId": "kernel.backend.threads.get",
@@ -5864,7 +5986,8 @@
       "capability": "kernel.backend-spi",
       "invariantRejections": [
         "immutable_record_conflict",
-        "thread_root_not_genesis"
+        "thread_root_not_genesis",
+        "scope_write_closed"
       ],
       "input": {
         "type": "object",
@@ -6071,7 +6194,8 @@
         "branch_archive_thread_mismatch",
         "branch_head_lateral_move",
         "branch_updated_at_regressed",
-        "thread_lineage_mismatch"
+        "thread_lineage_mismatch",
+        "scope_write_closed"
       ],
       "input": {
         "type": "object",
@@ -6317,7 +6441,8 @@
       "invariantRejections": [
         "missing_turn_reference",
         "turn_branch_thread_mismatch",
-        "turn_updated_at_regressed"
+        "turn_updated_at_regressed",
+        "scope_write_closed"
       ],
       "input": {
         "type": "object",
@@ -6720,7 +6845,8 @@
         "run_schema_mismatch",
         "run_start_turn_node_mismatch",
         "run_updated_at_regressed",
-        "thread_lineage_mismatch"
+        "thread_lineage_mismatch",
+        "scope_write_closed"
       ],
       "input": {
         "type": "object",
@@ -6897,7 +7023,8 @@
       "handles": {
         "consumes": ["instance"]
       },
-      "binding": "spec/kernel/bindings/typescript.md#backend-spi"
+      "binding": "spec/kernel/bindings/typescript.md#backend-spi",
+      "invariantRejections": ["scope_write_closed"]
     },
     {
       "operationId": "kernel.backend.stagedResults.get",
@@ -7113,7 +7240,8 @@
       "invariantRejections": [
         "immutable_record_conflict",
         "missing_object_reference",
-        "staged_result_run_not_running"
+        "staged_result_run_not_running",
+        "scope_write_closed"
       ],
       "input": {
         "type": "object",

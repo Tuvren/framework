@@ -81,6 +81,8 @@ export const putObject = async (
   const existing = await tx.objects.get(hash);
 
   if (existing !== null) {
+    // An idempotent request must still pass the transaction's write cutoff.
+    await tx.objects.put(existing);
     return hash;
   }
 

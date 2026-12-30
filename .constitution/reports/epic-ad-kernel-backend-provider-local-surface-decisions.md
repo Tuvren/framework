@@ -20,6 +20,7 @@ Kernel, backend, provider, and tool surfaces are separated from cross-language a
 | kernel reachability reclamation | 3 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
 | kernel recovery edge states | 7 | authority-backed-conformance-covered | KRT-AF006 | No, if kept local/deferred |
 | kernel run liveness | 10 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| kernel Scope retirement | 2 | missing-conformance-follow-up | KRT-J007 | Yes, until AF/docs evidence resolves it |
 | kernel scope-resolved identity | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
 | kernel storage structural sharing | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
 | kernel Turn creation order | 5 | missing-conformance-follow-up | KRT-J001 | Yes, until AF/docs evidence resolves it |

@@ -156,6 +156,22 @@ export const BACKEND_SPI_KERNEL_MUTANTS: readonly KernelMutantDefinition[] = [
       },
     })
   ),
+  backendMutant("skip-scope-closure", (backend, activate) =>
+    decorateBackend(backend, {
+      beginScopeClosure: async () => {
+        activate();
+        return await Promise.resolve("closing" as const);
+      },
+    })
+  ),
+  backendMutant("skip-scope-retirement", (backend, activate) =>
+    decorateBackend(backend, {
+      retireScope: async () => {
+        activate();
+        return await Promise.resolve("retired" as const);
+      },
+    })
+  ),
   backendMutant("skip-scope-removal", (backend, activate) =>
     decorateBackend(backend, {
       purgeScope: async () => {

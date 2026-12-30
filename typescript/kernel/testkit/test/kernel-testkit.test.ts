@@ -807,7 +807,16 @@ describe("@tuvren/backend-testkit fixtures", () => {
       point: "before-commit",
       policy: "once",
     });
-    for (const key of ["close", "destroy", "fsck", "reclaim", "purgeScope"]) {
+    for (const key of [
+      "close",
+      "destroy",
+      "fsck",
+      "reclaim",
+      "purgeScope",
+      "getScopeState",
+      "beginScopeClosure",
+      "retireScope",
+    ]) {
       expect(key in absent).toBe(false);
     }
   });

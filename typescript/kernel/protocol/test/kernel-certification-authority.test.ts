@@ -385,7 +385,7 @@ describe("kernel certification catalog", () => {
       array(object(check).steps).map(object)
     );
     const exercised = new Set(steps.map((step) => step.operation));
-    expect(spi).toHaveLength(41);
+    expect(spi).toHaveLength(44);
     for (const operation of spi) {
       const id = string(operation.operationId);
       expect(operation.binding).toBe(`${appendix}#backend-spi`);
@@ -436,7 +436,23 @@ describe("kernel certification catalog", () => {
             /code$/iu.test(String(assertion.field)) &&
             typeof assertion.equals === "string"
           ) {
-            expect(codes.has(assertion.equals)).toBe(true);
+            if (
+              plan.planId === "tuvren.kernel.backend-spi" &&
+              string(assertion.field).endsWith(".result.error.code")
+            ) {
+              const stepId = string(assertion.field).split(".").at(2);
+              const step = array(check.steps)
+                .map(object)
+                .find((item) => item.stepId === stepId);
+              const entry = entries.find(
+                (item) => item.operationId === step?.operation
+              );
+              expect(array(entry?.invariantRejections)).toContain(
+                assertion.equals
+              );
+            } else {
+              expect(codes.has(assertion.equals)).toBe(true);
+            }
           }
         }
       }

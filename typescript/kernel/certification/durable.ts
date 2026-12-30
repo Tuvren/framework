@@ -33,12 +33,18 @@ export const durableCapabilities = [
 /** Freeze the host-facing port while the live backend retains its connection state. */
 export const freezeBackendPort = (backend: RuntimeBackend): RuntimeBackend => {
   const reclaim = backend.reclaim?.bind(backend);
+  const getScopeState = backend.getScopeState?.bind(backend);
+  const beginScopeClosure = backend.beginScopeClosure?.bind(backend);
+  const retireScope = backend.retireScope?.bind(backend);
   const purgeScope = backend.purgeScope?.bind(backend);
   return Object.freeze({
     capabilities: backend.capabilities.bind(backend),
     health: backend.health.bind(backend),
     transact: backend.transact.bind(backend),
     ...(reclaim === undefined ? {} : { reclaim }),
+    ...(getScopeState === undefined ? {} : { getScopeState }),
+    ...(beginScopeClosure === undefined ? {} : { beginScopeClosure }),
+    ...(retireScope === undefined ? {} : { retireScope }),
     ...(purgeScope === undefined ? {} : { purgeScope }),
   });
 };

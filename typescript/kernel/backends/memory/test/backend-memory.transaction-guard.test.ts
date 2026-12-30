@@ -373,3 +373,36 @@ test("mutant wrappers keep prototype-defined repository members usable", async (
   );
   expect(listed?.threads).toEqual([]);
 });
+
+test("fault and barrier wrappers preserve the bound Scope lifecycle", async () => {
+  const backend = createMemoryBackend({
+    asyncContext: new AsyncLocalStorage(),
+  });
+  const record = await createStoredObjectRecord(Uint8Array.of(1, 2, 3), 1);
+  await backend.transact(async (tx) => {
+    await tx.objects.put(record);
+  });
+  const wrapped = createFaultInjectingBackend(backend, {
+    point: "before-commit",
+    policy: "once",
+  });
+  const barrier = createKernelBarrierControl(wrapped);
+  const view = barrier.backendForOperation("maintenance", undefined).backend;
+  try {
+    expect(await view.getScopeState?.()).toBe("open");
+    expect(await view.beginScopeClosure?.()).toBe("closing");
+    await expect(
+      backend.transact(async (tx) => {
+        await tx.objects.put(record);
+      })
+    ).rejects.toMatchObject({ code: "scope_write_closed" });
+    expect(await view.retireScope?.()).toBe("retired");
+    await view.purgeScope?.();
+    expect(await backend.getScopeState?.()).toBe("retired");
+    expect(
+      await backend.transact(async (tx) => await tx.objects.get(record.hash))
+    ).toBeNull();
+  } finally {
+    barrier.close();
+  }
+});

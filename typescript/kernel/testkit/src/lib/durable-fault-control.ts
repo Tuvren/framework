@@ -4,6 +4,7 @@ import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
 import { transactWithCommitFaults } from "./commit-fault-seam.js";
 import type { FaultPoint } from "./fault-injecting-backend.js";
 import type { FaultInjectingBackendFactory } from "./kernel-mutant-types.js";
+import { scopeMaintenance } from "./scope-maintenance.js";
 
 interface FaultSelector {
   branchId?: string;
@@ -79,9 +80,7 @@ export const createDurableFaultControl = (
     ...(inner.reclaim === undefined
       ? {}
       : { reclaim: inner.reclaim.bind(inner) }),
-    ...(inner.purgeScope === undefined
-      ? {}
-      : { purgeScope: inner.purgeScope.bind(inner) }),
+    ...scopeMaintenance(inner),
     transact: async <T>(
       work: (tx: RuntimeBackendTx) => Promise<T>
     ): Promise<T> => {
@@ -191,9 +190,7 @@ export const createDurableFaultControl = (
     ...(inner.reclaim === undefined
       ? {}
       : { reclaim: inner.reclaim.bind(inner) }),
-    ...(inner.purgeScope === undefined
-      ? {}
-      : { purgeScope: inner.purgeScope.bind(inner) }),
+    ...scopeMaintenance(inner),
     transact: async (work) => {
       if (
         armed?.selector.operation === "checkpoint" &&

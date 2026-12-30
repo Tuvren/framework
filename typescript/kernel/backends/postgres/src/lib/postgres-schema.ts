@@ -46,7 +46,7 @@ export const LEGACY_BLOB_SCOPE_PARTITION_MIGRATION_NAME =
  * miss one consumer. Ordered children-first for the purge path's
  * readability; deferred foreign keys make the order non-load-bearing.
  */
-export const RELATIONAL_REQUIRED_TABLES = [
+export const RELATIONAL_CONTENT_TABLES = [
   "observe_annotations",
   "staged_results",
   "runs",
@@ -60,6 +60,11 @@ export const RELATIONAL_REQUIRED_TABLES = [
   "turn_trees",
   "objects",
   "schemas",
+] as const;
+
+export const RELATIONAL_REQUIRED_TABLES = [
+  ...RELATIONAL_CONTENT_TABLES,
+  "scope_lifecycle",
 ] as const;
 
 /** Indexes created by {@link RELATIONAL_SCHEMA_MIGRATION_NAME}. */
@@ -90,6 +95,8 @@ export const RELATIONAL_REQUIRED_INDEXES = [
 
 /** Exact `table.column:type:nullability` roster created by the relational DDL. */
 export const RELATIONAL_REQUIRED_COLUMNS = [
+  "scope_lifecycle.scope:text:required",
+  "scope_lifecycle.state:text:required",
   "objects.scope:text:required",
   "objects.hash:text:required",
   "objects.media_type:text:required",

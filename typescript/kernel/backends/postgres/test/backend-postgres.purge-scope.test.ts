@@ -14,18 +14,17 @@
  * limitations under the License.
  */
 
-// KRT-BF006 — substrate partition drop for full tenant offboarding (kernel spec
-// §9.4). The PostgreSQL backend realizes a Scope partition as a `scope`
-// column on every family table's rows under the row-level isolation model
-// (ADR-0049/ADR-0067), so dropping it deletes every row tagged with that scope
-// across every family table while every co-tenant Scope's rows in the shared
-// schema are left intact.
-
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { createStoredObjectRecord } from "@tuvren/backend-testkit";
 import type { TurnTreeSchema } from "@tuvren/kernel-protocol";
 import { createRuntimeKernel } from "@tuvren/kernel-runtime";
 
+import {
+  checkScopeRaces,
+  checkScopeRecovery,
+  commitFault,
+} from "../../shared/test/scope-lifecycle.js";
 import { createPostgresBackend } from "../src/index.js";
 import {
   assertDevenvPostgresReady,
@@ -77,8 +76,7 @@ describe("createPostgresBackend purgeScope", () => {
       expect(scopeA.purgeScope).toBeDefined();
       await scopeA.purgeScope?.();
 
-      // A fresh backend bound to the dropped Scope re-initializes an empty
-      // partition: the offboarded thread is gone.
+      // A new attachment sees the retirement record without the Thread.
       const scopeAReopened = createPostgresBackend({
         ...baseOptions,
         scope: "tenant-a",
@@ -88,6 +86,7 @@ describe("createPostgresBackend purgeScope", () => {
           backend: scopeAReopened,
         });
         expect(await kernelAReopened.thread.get("thread_a")).toBeNull();
+        expect(await scopeAReopened.getScopeState?.()).toBe("retired");
       } finally {
         await closeBackend(scopeAReopened);
       }
@@ -100,4 +99,42 @@ describe("createPostgresBackend purgeScope", () => {
       await closeBackend(scopeB);
     }
   });
+});
+
+test("Scope cutoff serializes competing attachments and survives interrupted maintenance", async () => {
+  const fault = commitFault();
+  const options = createPostgresTestBackendOptions();
+  const open = (scope: string) =>
+    createPostgresBackend({ ...options, scope, phaseObserver: fault });
+  await checkScopeRaces(open, "postgres");
+  await checkScopeRecovery(open, fault);
+});
+
+test("a pending native write drains and rolls back before the Scope lock is released", async () => {
+  const options = createPostgresTestBackendOptions();
+  const writer = createPostgresBackend(options);
+  const closer = createPostgresBackend(options);
+  const record = await createStoredObjectRecord(Uint8Array.of(42), 1);
+  const started = Promise.withResolvers<{ write: Promise<void> }>();
+  try {
+    expect(await closer.getScopeState?.()).toBe("open");
+    const transaction = writer.transact(async (tx) => {
+      // Object identity and the SQL lookup both precede INSERT. Return before
+      // that lookup can settle and race another attachment against the draft.
+      started.resolve({ write: tx.objects.put(record) });
+      await Promise.resolve();
+    });
+    const rejected = expect(transaction).rejects.toMatchObject({
+      code: "scope_write_pending",
+    });
+    const { write } = await started.promise;
+    const closing = closer.beginScopeClosure?.();
+    await Promise.all([rejected, write]);
+    expect(await closing).toBe("closing");
+    expect(
+      await closer.transact(async (tx) => await tx.objects.get(record.hash))
+    ).toBeNull();
+  } finally {
+    await Promise.all([writer.close(), closer.close()]);
+  }
 });

@@ -21,6 +21,8 @@ import type {
   StoredBranch,
 } from "@tuvren/kernel-protocol";
 
+import { scopeMaintenance } from "./scope-maintenance.js";
+
 const beforeClose = new WeakMap<RuntimeBackend, () => Promise<void>>();
 
 export const flushBackendDecoration = async (
@@ -32,6 +34,9 @@ export const flushBackendDecoration = async (
 export interface BackendDecoration {
   readonly beforeClose?: () => Promise<void>;
   readonly health?: RuntimeBackend["health"];
+  readonly getScopeState?: RuntimeBackend["getScopeState"];
+  readonly beginScopeClosure?: RuntimeBackend["beginScopeClosure"];
+  readonly retireScope?: RuntimeBackend["retireScope"];
   readonly purgeScope?: RuntimeBackend["purgeScope"];
   readonly reclaim?: RuntimeBackend["reclaim"];
   readonly transact?: RuntimeBackend["transact"];
@@ -66,7 +71,7 @@ export const decorateBackend = (
   decoration: BackendDecoration
 ): RuntimeBackend => {
   const reclaim = decoration.reclaim ?? inner.reclaim?.bind(inner);
-  const purgeScope = decoration.purgeScope ?? inner.purgeScope?.bind(inner);
+
   const decorated: RuntimeBackend = {
     capabilities: () => inner.capabilities(),
     health: decoration.health ?? (async () => await inner.health()),
@@ -75,7 +80,19 @@ export const decorateBackend = (
       (async <T>(work: (tx: RuntimeBackendTx) => Promise<T>) =>
         await inner.transact(work)),
     ...(reclaim === undefined ? {} : { reclaim }),
-    ...(purgeScope === undefined ? {} : { purgeScope }),
+    ...scopeMaintenance(inner),
+    ...(decoration.getScopeState === undefined
+      ? {}
+      : { getScopeState: decoration.getScopeState }),
+    ...(decoration.beginScopeClosure === undefined
+      ? {}
+      : { beginScopeClosure: decoration.beginScopeClosure }),
+    ...(decoration.retireScope === undefined
+      ? {}
+      : { retireScope: decoration.retireScope }),
+    ...(decoration.purgeScope === undefined
+      ? {}
+      : { purgeScope: decoration.purgeScope }),
   };
 
   if (decoration.beforeClose !== undefined) {

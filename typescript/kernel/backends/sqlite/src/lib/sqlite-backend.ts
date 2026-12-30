@@ -16,16 +16,23 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
   createBackendTransactionGuard,
+  runScopedTransaction,
+  nextScopeState,
+  readScopeState,
   NOOP_PHASE_OBSERVER,
   restoreBackendMaintenanceError,
 } from "@tuvren/backend-shared";
-import type { PhaseObserver } from "@tuvren/backend-shared";
+import type {
+  BackendTransactionGuard,
+  PhaseObserver,
+  ScopeOperation,
+} from "@tuvren/backend-shared";
 import { assertScope, DEFAULT_SCOPE } from "@tuvren/core";
 import type { EpochMs, Scope } from "@tuvren/core";
 import {
@@ -43,6 +50,7 @@ import type {
   RuntimeBackendTx as KrakenBackendTx,
   ReclamationOptions,
   ReclamationSummary,
+  ScopeState,
   StoredOrderedPathChunk,
   StoredTurnTreePath,
 } from "@tuvren/kernel-protocol";
@@ -114,6 +122,9 @@ import {
   validateHashString,
 } from "./sqlite-run-invariants.js";
 import {
+  INITIAL_SCHEMA_REQUIRED_TABLES,
+  TARGETED_VALIDATION_REQUIRED_TABLES,
+  OBSERVE_ANNOTATIONS_REQUIRED_TABLES,
   listMigrationFiles,
   resolveMigrationDirectory,
   SQLITE_TRANSIENT_MEMORY_PATH,
@@ -168,12 +179,22 @@ const ORDERED_PATH_CHUNK_THRESHOLD = 32;
 const ORDERED_PATH_CHUNK_SIZE = 32;
 /** How long SQLite waits on a locked database before failing with SQLITE_BUSY. */
 const SQLITE_BUSY_TIMEOUT_MS = 5000;
-/**
- * The on-disk artifacts a WAL-mode SQLite database leaves behind: the database
- * file itself and its write-ahead-log / shared-memory sidecars. `purgeScope`
- * removes all three so dropping a Scope partition leaves nothing on disk.
- */
-const SQLITE_PARTITION_FILE_SUFFIXES = ["", "-wal", "-shm"] as const;
+const CONTENT_TABLES = [
+  ...OBSERVE_ANNOTATIONS_REQUIRED_TABLES,
+  ...TARGETED_VALIDATION_REQUIRED_TABLES,
+  ...INITIAL_SCHEMA_REQUIRED_TABLES.toReversed(),
+];
+
+// A synchronous busy wait on another local writer would block its continuation.
+const fileContext = new AsyncLocalStorage<object>();
+const fileQueues = new Map<
+  string,
+  {
+    guard: BackendTransactionGuard;
+    completion: Promise<null>;
+  }
+>();
+
 /**
  * The transaction handle {@link createRepositories} builds: the protocol
  * repository surface plus the backend clock, so repository internals (e.g.
@@ -841,25 +862,16 @@ const normalizeStoredTurnTreePathInDatabase = async (
  * composing the core (threads/branches/turns/runs/turn-tree) and support
  * (objects/schemas/staging/annotations/chunks) repository factories with
  * their SQLite-specific helper dependencies. Every repository method first
- * checks `isTransactionActive` so a handle cannot outlive its transaction,
+ * checks `assertTransactionActive` so a handle cannot outlive its transaction,
  * and records its writes in `writeTracker` for pre-commit validation.
  */
 const createRepositories = (
   db: Database.Database,
   now: () => number,
-  isTransactionActive: () => boolean,
+  assertTransactionActive: () => void,
   writeTracker: TransactionWriteTracker
 ): MutableRepositories => {
-  const assertTransactionActive = (): void => {
-    if (!isTransactionActive()) {
-      throw persistenceError(
-        "sqlite backend transaction handles must not outlive their transaction",
-        "sqlite_backend_inactive_transaction_handle"
-      );
-    }
-  };
-
-  return {
+  const repositories: MutableRepositories = {
     now,
     ...createSupportRepositories(
       {
@@ -951,6 +963,7 @@ const createRepositories = (
       }
     ),
   };
+  return repositories;
 };
 
 /**
@@ -977,27 +990,22 @@ class SqliteBackend implements KrakenBackend {
   private readonly db: Database.Database;
   private readonly now: () => number;
   private readonly phaseObserver: PhaseObserver;
-  /**
-   * The concrete per-Scope database file backing this backend (file-per-scope
-   * isolation, ADR-0049). Retained so `purgeScope` can drop the partition by
-   * removing exactly this Scope's file and its WAL/SHM sidecars.
-   */
   private readonly scopedDatabasePath: string;
   private readonly transactionGuard = createBackendTransactionGuard(
     new AsyncLocalStorage<object>()
   );
-  private transactionQueue: Promise<null> = Promise.resolve(null);
 
   constructor(options: SqliteBackendOptions) {
     this.now = options.now ?? Date.now;
     this.phaseObserver = options.phaseObserver ?? NOOP_PHASE_OBSERVER;
     const scope = options.scope ?? DEFAULT_SCOPE;
     assertScope(scope);
-    this.scopedDatabasePath = resolveScopedDatabasePath(
+    const databasePath = resolveScopedDatabasePath(
       normalizePersistentDatabasePath(options.databasePath),
       scope
     );
-    this.db = openConfiguredDatabase(this.scopedDatabasePath);
+    this.db = openConfiguredDatabase(databasePath);
+    this.scopedDatabasePath = realpathSync(databasePath.trim());
     runMigrations(this.db, this.now);
   }
 
@@ -1014,16 +1022,24 @@ class SqliteBackend implements KrakenBackend {
    * sees interleaved transactions.
    */
   private async queueConnectionWork<T>(work: () => Promise<T>): Promise<T> {
-    const priorTransaction = this.transactionQueue;
+    const prior = fileQueues.get(this.scopedDatabasePath);
+    const guard = prior?.guard ?? createBackendTransactionGuard(fileContext);
+    if (guard.isReentrant()) {
+      throw persistenceError(
+        "SQLite cannot queue nested work on the same database file",
+        "sqlite_backend_nested_transaction"
+      );
+    }
     const { promise, resolve: releaseQueue } = Promise.withResolvers<null>();
-    this.transactionQueue = promise;
-
-    await priorTransaction;
-
+    fileQueues.set(this.scopedDatabasePath, { guard, completion: promise });
+    await prior?.completion;
     try {
-      return await work();
+      return await guard.runWork(work);
     } finally {
       releaseQueue(null);
+      if (fileQueues.get(this.scopedDatabasePath)?.completion === promise) {
+        fileQueues.delete(this.scopedDatabasePath);
+      }
     }
   }
 
@@ -1125,44 +1141,73 @@ class SqliteBackend implements KrakenBackend {
 
   /** Closes the database handle; safe to call more than once. */
   close(): Promise<void> {
-    // Idempotent: `purgeScope` already closes the handle when it drops the
-    // partition file, and host disposal may still call `close` afterward.
     if (this.db.open) {
       this.db.close();
     }
     return Promise.resolve();
   }
 
-  /**
-   * Drops the bound Scope's entire partition (full tenant offboarding,
-   * kernel spec §9.4) by closing the handle and deleting the Scope's database
-   * file plus its WAL/SHM sidecars. The backend is unusable afterward,
-   * exactly like {@link close}; other Scopes' sibling files are untouched.
-   *
-   * @throws {TuvrenPersistenceError} `sqlite_backend_nested_transaction` when
-   *   called from inside a transaction.
-   */
-  purgeScope(): Promise<void> {
+  getScopeState(): Promise<ScopeState> {
+    return this.scopeOperation("inspect");
+  }
+
+  beginScopeClosure(): Promise<ScopeState> {
+    return this.scopeOperation("close");
+  }
+
+  retireScope(): Promise<ScopeState> {
+    return this.scopeOperation("retire");
+  }
+
+  async purgeScope(): Promise<void> {
+    await this.scopeOperation("purge");
+  }
+
+  private readScopeState(): ScopeState {
+    const row = this.db
+      .prepare<[], { state: unknown }>(
+        "SELECT state FROM scope_lifecycle WHERE singleton = 1"
+      )
+      .get();
+    return readScopeState(row?.state);
+  }
+
+  private async scopeOperation(operation: ScopeOperation): Promise<ScopeState> {
     if (this.transactionGuard.isReentrant()) {
       throw persistenceError(
-        "sqlite backend scope purge must not run inside a transaction",
+        "Scope lifecycle operations cannot run inside a transaction",
         "sqlite_backend_nested_transaction"
       );
     }
-
-    // Full tenant offboarding (§9.4): the Scope is realized as its own database
-    // file (file-per-scope, ADR-0049), so dropping the partition is closing the
-    // handle and removing that file plus its WAL/SHM sidecars. Other Scopes live
-    // in sibling files and are untouched. The backend is unusable afterward,
-    // exactly like `close`.
-    return this.queueConnectionWork(() => {
-      if (this.db.open) {
-        this.db.close();
+    return await this.queueConnectionWork(async () => {
+      try {
+        this.db.exec("BEGIN IMMEDIATE");
+        const current = this.readScopeState();
+        const next = nextScopeState(current, operation);
+        if (current !== next) {
+          this.db
+            .prepare(`INSERT INTO scope_lifecycle (singleton, state) VALUES (1, ?)
+            ON CONFLICT(singleton) DO UPDATE SET state = excluded.state`)
+            .run(next);
+        }
+        if (operation === "purge") {
+          for (const table of CONTENT_TABLES) {
+            this.db.exec(`DELETE FROM ${table}`);
+          }
+        }
+        const finish = this.phaseObserver.startPhase("write");
+        try {
+          this.db.exec("COMMIT");
+        } finally {
+          finish();
+        }
+        return await Promise.resolve(next);
+      } catch (error: unknown) {
+        if (this.db.inTransaction) {
+          this.db.exec("ROLLBACK");
+        }
+        throw normalizeBackendError(error);
       }
-      for (const suffix of SQLITE_PARTITION_FILE_SUFFIXES) {
-        rmSync(`${this.scopedDatabasePath}${suffix}`, { force: true });
-      }
-      return Promise.resolve();
     });
   }
 
@@ -1188,22 +1233,17 @@ class SqliteBackend implements KrakenBackend {
     }
 
     return this.queueConnectionWork(async () => {
-      let active = false;
       try {
         this.db.exec("BEGIN IMMEDIATE");
         const writeTracker = new TransactionWriteTracker();
-        active = true;
-        const repositories = createRepositories(
-          this.db,
-          this.now,
-          () => active && this.transactionGuard.isWithinTransactionContext(),
-          writeTracker
+        const result = await runScopedTransaction(
+          "sqlite",
+          this.transactionGuard,
+          this.readScopeState(),
+          (assertActive) =>
+            createRepositories(this.db, this.now, assertActive, writeTracker),
+          work
         );
-
-        const result = await this.transactionGuard.runWork(
-          async () => await work(repositories)
-        );
-        active = false;
         const endValidateWriteSet =
           this.phaseObserver.startPhase("validate-write-set");
         try {
@@ -1214,7 +1254,6 @@ class SqliteBackend implements KrakenBackend {
         this.db.exec("COMMIT");
         return result;
       } catch (error: unknown) {
-        active = false;
         if (this.db.inTransaction) {
           // A failure here (e.g. the engine cannot complete the rollback)
           // supersedes the original work error: normalize and throw the

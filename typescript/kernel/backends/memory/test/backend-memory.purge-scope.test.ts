@@ -14,11 +14,6 @@
  * limitations under the License.
  */
 
-// KRT-BF006 — substrate partition drop (full tenant offboarding, kernel spec
-// §9.4). Dropping one Scope's partition must remove all of that Scope's durable
-// state while leaving every co-tenant Scope sharing the substrate untouched —
-// the cross-scope isolation Epic BE established, exercised through offboarding.
-
 import { describe, expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -27,6 +22,12 @@ import {
   createMemoryScopeStore,
 } from "@tuvren/backend-memory";
 import { createStoredObjectRecord } from "@tuvren/backend-testkit";
+
+import {
+  checkScopeRaces,
+  checkScopeRecovery,
+  commitFault,
+} from "../../shared/test/scope-lifecycle.js";
 
 describe("@tuvren/backend-memory purgeScope (KRT-BF006)", () => {
   test("dropping one scope's partition leaves a co-tenant scope sharing the store intact", async () => {
@@ -84,17 +85,38 @@ describe("@tuvren/backend-memory purgeScope (KRT-BF006)", () => {
     });
   });
 
-  test("purgeScope is a safe no-op on an already empty scope partition", async () => {
+  test("purgeScope retires even an empty Scope", async () => {
     const backend = createMemoryBackend({
       asyncContext: new AsyncLocalStorage(),
       scope: "tenant-empty",
     });
     expect(backend.purgeScope).toBeDefined();
     await backend.purgeScope?.();
+    expect(await backend.getScopeState?.()).toBe("retired");
 
     const record = await createStoredObjectRecord(new Uint8Array([3]), 1);
     await backend.transact(async (tx) => {
       expect(await tx.objects.has(record.hash)).toBe(false);
     });
   });
+});
+
+test("Scope cutoff serializes competing attachments and survives interrupted maintenance", async () => {
+  const fault = commitFault();
+  const store = createMemoryScopeStore();
+  const original = store.applyScopeOperation.bind(store);
+  store.applyScopeOperation = (scope, operation) => {
+    const finish = fault.startPhase("write");
+    const next = original(scope, operation);
+    finish();
+    return next;
+  };
+  const open = (scope: string) =>
+    createMemoryBackend({
+      store,
+      scope,
+      asyncContext: new AsyncLocalStorage(),
+    });
+  await checkScopeRaces(open, "memory");
+  await checkScopeRecovery(open, fault);
 });
