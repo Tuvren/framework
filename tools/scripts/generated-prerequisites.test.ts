@@ -115,6 +115,35 @@ const createToolsFixture = (fault?: string): string => {
   return root;
 };
 
+test("check and verify reject a types-only Bun update", async () => {
+  const root = createToolsFixture();
+  const script = "tools/scripts/lib/bun-toolchain.ts";
+  copyFileSync(path.join(REPO_ROOT, script), path.join(root, script));
+  const command = ["bun", script];
+  for (const phases of [
+    await createCheckPhases({
+      base: "master",
+      changedFiles: ["package.json"],
+      root,
+    }),
+    createVerificationPhases(),
+  ]) {
+    expect(
+      phases.flatMap((phase) => phase.steps.map((step) => step.command))
+    ).toContainEqual(command);
+  }
+  const options = { captureOutput: true, cwd: root };
+  expect((await runCommand(command, options)).code).toBe(0);
+  const update = await runCommand(
+    ["bun", "pm", "pkg", "set", "devDependencies.@types/bun=0.0.0"],
+    options
+  );
+  expect(update.code, update.stderr).toBe(0);
+  const drift = await runCommand(command, options);
+  expect(drift.code).toBe(1);
+  expect(drift.stderr).toContain("@types/bun is 0.0.0, expected");
+});
+
 const toolsCommands = (phases: readonly VerificationPhase[]) =>
   phases
     .flatMap((phase) => phase.steps)

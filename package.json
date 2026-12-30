@@ -56,7 +56,7 @@
     "@bufbuild/protoc-gen-es": "2.17.0",
     "@changesets/cli": "3.1.0",
     "@standard-schema/spec": "1.1.0",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.11",
     "@typespec/compiler": "1.18.0",
     "@typespec/events": "0.88.0",
@@ -84,7 +84,7 @@
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "patchedDependencies": {
     "@changesets/read@1.1.0": "patches/@changesets%2Fread@1.1.0.patch"
   },

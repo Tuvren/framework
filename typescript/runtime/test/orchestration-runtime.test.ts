@@ -197,7 +197,7 @@ describe("orchestration-runtime", () => {
     expect(
       await settleWithin(collectEvents(childHandle.events()), 100)
     ).toEqual([]);
-    expect(
+    await expect(
       settleWithin(collectEvents(childHandle.events()), 100)
     ).rejects.toMatchObject({ code: "event_stream_already_consumed" });
     expect(await settleWithin(childHandle.awaitResult(), 100)).toEqual(
@@ -451,7 +451,7 @@ describe("orchestration-runtime", () => {
     ]);
 
     rootHandle.cancel();
-    expect(handle.awaitResult()).rejects.toMatchObject({
+    await expect(handle.awaitResult()).rejects.toMatchObject({
       code: "execution_cancelled",
     });
   });
@@ -773,10 +773,12 @@ describe("orchestration-runtime", () => {
     });
 
     rootHandle.cancel();
-    expect(handle.awaitResult()).rejects.toMatchObject({
-      code: "execution_cancelled",
-    });
-    await subtreeCapture.done;
+    await Promise.all([
+      expect(handle.awaitResult()).rejects.toMatchObject({
+        code: "execution_cancelled",
+      }),
+      subtreeCapture.done,
+    ]);
   });
 
   test("snapshots orchestration agent configs at runtime creation", async () => {

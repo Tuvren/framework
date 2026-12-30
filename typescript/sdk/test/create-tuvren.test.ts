@@ -376,7 +376,7 @@ describe("createTuvren", () => {
         (message) => "role" in message && message.role === "tool"
       );
       if (cancelled || combined) {
-        expect(active.awaitResult()).rejects.toMatchObject({
+        await expect(active.awaitResult()).rejects.toMatchObject({
           code: "execution_cancelled",
         });
         await Promise.resolve();

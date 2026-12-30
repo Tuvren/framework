@@ -497,7 +497,7 @@ describe("orchestration-runtime approval generations", () => {
       }
       const outcome = settleWithin(turn.cancellationOutcome(), 1000);
       if (phase === "failed") {
-        expect(outcome).rejects.toMatchObject({
+        await expect(outcome).rejects.toMatchObject({
           code: "execution_cancelled",
         });
         await Promise.resolve();
@@ -722,10 +722,12 @@ describe("orchestration-runtime approval generations", () => {
           });
           await iterator.return?.();
         }
-        expect(settleWithin(resumed.awaitResult(), 1000)).rejects.toMatchObject(
-          { code: "execution_cancelled" }
-        );
-        await parentEvents;
+        await Promise.all([
+          expect(
+            settleWithin(resumed.awaitResult(), 1000)
+          ).rejects.toMatchObject({ code: "execution_cancelled" }),
+          parentEvents,
+        ]);
       });
     }
 
@@ -740,7 +742,7 @@ describe("orchestration-runtime approval generations", () => {
         value: undefined,
       });
       const duplicate = handle.events()[Symbol.asyncIterator]();
-      expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
+      await expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
         code: "event_stream_already_consumed",
       });
       expect(await settleWithin(handle.awaitResult(), 100)).toBe(TIMEOUT_TOKEN);
@@ -813,13 +815,13 @@ describe("orchestration-runtime approval generations", () => {
       const stale = handle.events()[Symbol.asyncIterator]();
       const lateStale = handle.events()[Symbol.asyncIterator]();
       const resumed = approve(handle);
-      expect(settleWithin(stale.next(), 100)).rejects.toMatchObject({
+      await expect(settleWithin(stale.next(), 100)).rejects.toMatchObject({
         code: "invalid_orchestration_handle",
       });
       expect(
         await settleWithin(Promise.all([subtree.done, parentEvents]), 1000)
       ).not.toBe(TIMEOUT_TOKEN);
-      expect(settleWithin(lateStale.next(), 100)).rejects.toMatchObject({
+      await expect(settleWithin(lateStale.next(), 100)).rejects.toMatchObject({
         code: "invalid_orchestration_handle",
       });
       expect(await settleWithin(collectEvents(resumed.events()), 100)).toEqual(
@@ -840,7 +842,9 @@ describe("orchestration-runtime approval generations", () => {
       value: { type: "turn.start" },
     });
     await subtree.return?.();
-    expect(settleWithin(resumed.awaitResult(), 1000)).rejects.toMatchObject({
+    await expect(
+      settleWithin(resumed.awaitResult(), 1000)
+    ).rejects.toMatchObject({
       code: "execution_cancelled",
     });
   });
@@ -877,7 +881,7 @@ describe("orchestration-runtime approval generations", () => {
       value: undefined,
     });
     const duplicate = resumed.events()[Symbol.asyncIterator]();
-    expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
+    await expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
       code: "event_stream_already_consumed",
     });
     expect(await resumed.awaitResult()).toEqual(result);
@@ -995,7 +999,7 @@ describe("orchestration-runtime approval generations", () => {
       status: "completed",
       type: "turn.end",
     });
-    expect(childHandle.awaitResult()).rejects.toThrow(
+    await expect(childHandle.awaitResult()).rejects.toThrow(
       "awaitResult() requires the current orchestration handle"
     );
     expect(childHandle.status().phase).toBe("paused");

@@ -456,7 +456,7 @@ describe("framework-runtime-core", () => {
       expect(failedCloses[1]).toBe(failedCloses[0]);
     }
     if (cancelled) {
-      expect(handle.awaitResult()).rejects.toMatchObject({
+      await expect(handle.awaitResult()).rejects.toMatchObject({
         code: "execution_cancelled",
       });
       await Promise.resolve();

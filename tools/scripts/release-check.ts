@@ -77,16 +77,6 @@ console.log(`- declared Bun: ${runtimeReport.declaredBunVersion ?? "unknown"}`);
 console.log(`- observed Bun: ${runtimeReport.observedBunVersion ?? "unknown"}`);
 console.log(`- observed Node: ${runtimeReport.observedNodeVersion}`);
 
-if (
-  runtimeReport.declaredBunVersion !== undefined &&
-  runtimeReport.observedBunVersion !== undefined &&
-  runtimeReport.declaredBunVersion !== runtimeReport.observedBunVersion
-) {
-  console.log(
-    "- runtime drift: observed Bun differs from packageManager declaration; reported but not treated as a release gate"
-  );
-}
-
 const results = await runVerificationMain();
 
 if (!hasVerificationFailure(results)) {

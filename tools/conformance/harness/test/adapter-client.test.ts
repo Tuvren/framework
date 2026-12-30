@@ -142,8 +142,9 @@ describe("JsonRpcAdapterClient response correlation", () => {
     `);
 
     const request = client.initialize("packet", "0.1.0");
-    expect(request).rejects.toThrow("invalid_json_rpc_request: bad frame");
-    await Promise.allSettled([request]);
+    await expect(request).rejects.toThrow(
+      "invalid_json_rpc_request: bad frame"
+    );
   });
 
   test("rejects pending requests on string-id JSON-RPC errors", async () => {
@@ -158,8 +159,7 @@ describe("JsonRpcAdapterClient response correlation", () => {
     `);
 
     const request = client.initialize("packet", "0.1.0");
-    expect(request).rejects.toThrow("adapter_protocol_error: wrong id");
-    await Promise.allSettled([request]);
+    await expect(request).rejects.toThrow("adapter_protocol_error: wrong id");
   });
 
   test("rejects malformed JSON-RPC ids instead of timing out", async () => {
@@ -174,10 +174,9 @@ describe("JsonRpcAdapterClient response correlation", () => {
     `);
 
     const request = client.initialize("packet", "0.1.0");
-    expect(request).rejects.toThrow(
+    await expect(request).rejects.toThrow(
       "adapter stdout contained malformed JSON-RPC"
     );
-    await Promise.allSettled([request]);
   });
 });
 

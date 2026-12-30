@@ -256,10 +256,9 @@ describe("resultField required evidence", () => {
         targetAssertion.field = undefined;
       }
     );
-    // Bun's rejection matcher returns void; explicitly settle the operation.
-    const result = await Promise.allSettled([pending]);
-    expect(result[0]?.status).toBe("rejected");
-    expect(pending).rejects.toThrow("must have required property 'field'");
+    await expect(pending).rejects.toThrow(
+      "must have required property 'field'"
+    );
   });
 });
 

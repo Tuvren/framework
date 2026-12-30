@@ -377,7 +377,7 @@ const assertPublicSourceMoveRequiresIntent = async (
     `R100\tpackages/public-a/src.ts\t${destination}`
   );
 
-  expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+  await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   await fixture.commit("move public source");
 
   const committed = await run(
@@ -389,12 +389,12 @@ const assertPublicSourceMoveRequiresIntent = async (
   expect(committed.stdout).toContain(
     `R100\tpackages/public-a/src.ts\t${destination}`
   );
-  expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+  await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
 
   await fixture.writeChangeset("source-move.md", '"@tuvren/public-a": patch');
   await fixture.commit("record source move intent");
 
-  expect(check(fixture)).resolves.toBeUndefined();
+  await expect(check(fixture)).resolves.toBeUndefined();
 };
 
 const readNativeChangesets = async (rootDirectory: string): Promise<void> => {
@@ -467,7 +467,7 @@ describe("changeset-check", () => {
     await fixture.publicChange("export const changed = true;\n");
     await fixture.commit("change public package");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   });
 
   test("passes when a changed public package has a direct changeset", async () => {
@@ -476,7 +476,7 @@ describe("changeset-check", () => {
     await fixture.writeChangeset("public.md", '"@tuvren/public-a": patch');
     await fixture.commit("change public package with intent");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("public command terminates with success and failure statuses", async () => {
@@ -525,7 +525,7 @@ describe("changeset-check", () => {
     await fixture.writeChangeset("empty.md", "{}");
     await fixture.commit("change public package with unrelated intent");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   });
 
   test("rejects every changeset package that native status rejects", async () => {
@@ -547,7 +547,7 @@ describe("changeset-check", () => {
     expect(`${status.stdout}${status.stderr}`).toContain(
       "not in the workspace"
     );
-    expect(check(fixture)).rejects.toThrow("@tuvren/ghost");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/ghost");
   });
 
   test("rejects malformed delimiters that native status rejects", async () => {
@@ -566,7 +566,7 @@ describe("changeset-check", () => {
     );
 
     expect(status.exitCode).toBe(1);
-    expect(check(fixture)).rejects.toThrow("frontmatter");
+    await expect(check(fixture)).rejects.toThrow("frontmatter");
   });
 
   test("accepts delimiter formats supported by the installed parser", async () => {
@@ -585,7 +585,7 @@ describe("changeset-check", () => {
     );
 
     expect(status.exitCode).toBe(0);
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("does not let a native-valid none release cover a public package", async () => {
@@ -607,7 +607,7 @@ describe("changeset-check", () => {
       newVersion: "1.0.0",
       oldVersion: "1.0.0",
     });
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   });
 
   test("does not let an old pending changeset cover a new public change", async () => {
@@ -620,7 +620,7 @@ describe("changeset-check", () => {
     await fixture.publicChange("export const later = true;\n");
     await fixture.commit("change public package after intent");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   });
 
   test("accepts a changed nonempty changeset release note as an updated intent", async () => {
@@ -637,7 +637,7 @@ describe("changeset-check", () => {
     );
     await fixture.commit("change source and changeset prose");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("accepts a changed declaration for the covered public package", async () => {
@@ -651,7 +651,7 @@ describe("changeset-check", () => {
     await fixture.writeChangeset("old.md", '"@tuvren/public-a": minor');
     await fixture.commit("change source and public declaration");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("does not let an unrelated declaration refresh an unchanged public intent", async () => {
@@ -668,7 +668,7 @@ describe("changeset-check", () => {
     );
     await fixture.commit("change source and add unrelated declaration");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   });
 
   test("does not let a renamed unchanged pending intent cover a new public change", async () => {
@@ -686,7 +686,7 @@ describe("changeset-check", () => {
     );
     await fixture.commit("change source and rename unchanged intent");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   });
 
   test("matches native Changesets metadata filtering", async () => {
@@ -710,7 +710,7 @@ describe("changeset-check", () => {
     );
 
     expect(status.exitCode).toBe(0);
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("matches native pre-directory errors while allowing an absent pre directory", async () => {
@@ -725,7 +725,7 @@ describe("changeset-check", () => {
     );
 
     expect(absentStatus.exitCode).toBe(0);
-    expect(check(absentPre)).resolves.toBeUndefined();
+    await expect(check(absentPre)).resolves.toBeUndefined();
 
     const preFile = await createFixture();
     await preFile.publicChange("export const changed = true;\n");
@@ -742,10 +742,10 @@ describe("changeset-check", () => {
     );
 
     expect(invalidStatus.exitCode).toBe(1);
-    expect(readNativeChangesets(preFile.root)).rejects.toMatchObject({
+    await expect(readNativeChangesets(preFile.root)).rejects.toMatchObject({
       code: "ENOTDIR",
     });
-    expect(check(preFile)).rejects.toThrow(".changeset/pre");
+    await expect(check(preFile)).rejects.toThrow(".changeset/pre");
   });
 
   test("rejects an unchanged intent renamed from a native-valid quoted Unicode name", async () => {
@@ -774,7 +774,7 @@ describe("changeset-check", () => {
     );
 
     expect(status.exitCode).toBe(0);
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
   });
 
   test("accepts an updated intent renamed from a native-valid quoted Unicode name", async () => {
@@ -807,19 +807,19 @@ describe("changeset-check", () => {
     );
 
     expect(status.exitCode).toBe(0);
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("exempts private-only and root-only changes", async () => {
     const privateFixture = await createFixture();
     await privateFixture.privateChange("export const changed = true;\n");
     await privateFixture.commit("change private package");
-    expect(check(privateFixture)).resolves.toBeUndefined();
+    await expect(check(privateFixture)).resolves.toBeUndefined();
 
     const rootFixture = await createFixture();
     await writeFile(path.join(rootFixture.root, "README.md"), "root only\n");
     await rootFixture.commit("change root file");
-    expect(check(rootFixture)).resolves.toBeUndefined();
+    await expect(check(rootFixture)).resolves.toBeUndefined();
   });
 
   test("exempts a package made private by its current manifest", async () => {
@@ -827,7 +827,7 @@ describe("changeset-check", () => {
     await fixture.writePublicManifest("now private", true);
     await fixture.commit("make package private");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("reports historical changeset errors in filename order", async () => {
@@ -864,7 +864,7 @@ describe("changeset-check", () => {
     await rm(path.join(fixture.root, ".changeset/private.md"));
     await fixture.commit("remove private package and its intent");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("accepts fresh public intent after removal of a historical private-only intent", async () => {
@@ -883,7 +883,7 @@ describe("changeset-check", () => {
     await fixture.writeChangeset("public.md", '"@tuvren/public-a": patch');
     await fixture.commit("remove private package and change public package");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("measures Changesets status private/fixed behavior without using it as coverage", async () => {
@@ -909,13 +909,13 @@ describe("changeset-check", () => {
     expect(status.exitCode).toBe(0);
     expect(releaseNames(report)).toContain("@tuvren/private-a");
     expect(releaseNames(report)).toContain("@tuvren/public-a");
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("fails clearly when the requested base cannot resolve", async () => {
     const fixture = await createFixture();
 
-    expect(
+    await expect(
       checkChangesetCoverage({
         base: "missing-base",
         rootDirectory: fixture.root,
@@ -959,7 +959,7 @@ describe("changeset-check", () => {
     expect(untracked.exitCode).toBe(0);
     expect(untracked.stdout).toContain(".changeset/working-tree.md");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("requires intent for public source type changes in each Git state", async () => {
@@ -973,7 +973,7 @@ describe("changeset-check", () => {
 
     expect(workingTree.stdout).toContain("T\tpackages/public-a/src.ts");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
 
     const stage = await run(
       "git",
@@ -988,14 +988,14 @@ describe("changeset-check", () => {
     );
     expect(staged.stdout).toContain("T\tpackages/public-a/src.ts");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
     await fixture.commit("replace public source with symlink");
 
-    expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
+    await expect(check(fixture)).rejects.toThrow("@tuvren/public-a");
     await fixture.writeChangeset("type-change.md", '"@tuvren/public-a": patch');
     await fixture.commit("record intent for public source type change");
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("requires direct intent when public source moves to a private package", async () => {
@@ -1011,7 +1011,7 @@ describe("changeset-check", () => {
   test("accepts a consumed release only when installed Changesets reproduces it", async () => {
     const fixture = await createGeneratedReleaseFixture();
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("replays release output independent of changeset creation order", async () => {
@@ -1080,7 +1080,7 @@ describe("changeset-check", () => {
     await fixture.commit("update release note");
     await generateRelease(fixture);
 
-    expect(check(fixture)).resolves.toBeUndefined();
+    await expect(check(fixture)).resolves.toBeUndefined();
   });
 
   test("rejects source changes concealed by a generated version bump", async () => {
@@ -1088,7 +1088,9 @@ describe("changeset-check", () => {
     await fixture.publicChange("export const concealed = true;\n");
     await fixture.commit("conceal source change");
 
-    expect(check(fixture)).rejects.toThrow("is not generated release output");
+    await expect(check(fixture)).rejects.toThrow(
+      "is not generated release output"
+    );
   });
 
   test("rejects non-version public manifest edits concealed by a version bump", async () => {
@@ -1096,7 +1098,7 @@ describe("changeset-check", () => {
     await fixture.writePublicManifest("concealed manifest edit");
     await fixture.commit("conceal manifest change");
 
-    expect(check(fixture)).rejects.toThrow("does not match");
+    await expect(check(fixture)).rejects.toThrow("does not match");
   });
 
   test("rejects public source changes before an unrelated private intent", async () => {
@@ -1107,7 +1109,7 @@ describe("changeset-check", () => {
     await fixture.commit("record unrelated private intent");
     await generateRelease(fixture);
 
-    expect(check(fixture)).rejects.toThrow(
+    await expect(check(fixture)).rejects.toThrow(
       "changed before the pending-changeset snapshot"
     );
   });
@@ -1120,7 +1122,7 @@ describe("changeset-check", () => {
     await fixture.commit("record unrelated private intent");
     await generateRelease(fixture);
 
-    expect(check(fixture)).rejects.toThrow(
+    await expect(check(fixture)).rejects.toThrow(
       "changed before the pending-changeset snapshot"
     );
   });

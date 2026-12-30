@@ -126,10 +126,10 @@ describe("native JSON format gate", () => {
   });
 
   test("a JSON-only project fails when a new JS or TS file appears", async () => {
-    await withScratch((directory) => {
+    await withScratch(async (directory) => {
       write(directory, "spec/data.json", '{"a":1}\n');
       write(directory, "spec/generated/new.ts", "export {};\n");
-      expect(
+      await expect(
         runJsonCheck({
           formatIgnorePatterns: ["**/generated"],
           jsonOnly: true,

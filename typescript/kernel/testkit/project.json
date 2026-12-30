@@ -128,6 +128,7 @@
         "^production",
         "conformanceEngine",
         "{workspaceRoot}/tsconfig.base.json",
+        { "runtime": "bun --version" },
         "{workspaceRoot}/tools/scripts/typecheck-project.ts",
         "{workspaceRoot}/tools/scripts/backend-testkit-consumer-smoke.ts",
         "{workspaceRoot}/tools/scripts/lib/command-runner.ts"
