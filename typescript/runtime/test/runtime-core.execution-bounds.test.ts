@@ -806,7 +806,7 @@ describe("framework execution bounds (KRT-BD006)", () => {
       expect(events.filter((event) => event.type === "error")).toMatchObject([
         { error: { code: "runtime_execution_cancelled" }, fatal: true },
       ]);
-      expect(resumedHandle.awaitResult()).rejects.toMatchObject({
+      await expect(resumedHandle.awaitResult()).rejects.toMatchObject({
         code: "execution_cancelled",
       });
       await Promise.resolve();

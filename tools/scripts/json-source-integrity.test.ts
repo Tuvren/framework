@@ -382,11 +382,11 @@ describe("JSON inventory", () => {
     });
   });
 
-  test("empty requested scopes and empty native selections fail", () => {
+  test("empty requested scopes and empty native selections fail", async () => {
     expect(() => selectJsonInventory([], [], [], [])).toThrow(
       "at least one JSON scope is required"
     );
-    expect(
+    await expect(
       runJsonSourceCheck({
         formatIgnorePatterns: [],
         repoRoot: "/repo",

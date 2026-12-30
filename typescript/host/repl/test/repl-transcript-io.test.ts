@@ -78,7 +78,7 @@ test("file transcript writes survive backpressure and close with complete ordere
     await writer.writeEntry(input);
     await writer.writeEntry(output);
     await writer.close();
-    expect(writer.close()).rejects.toMatchObject({
+    await expect(writer.close()).rejects.toMatchObject({
       code: "ERR_STREAM_ALREADY_FINISHED",
     });
     const bytes = await readFile(filePath, "utf-8");
@@ -101,7 +101,7 @@ test("file transcript open failures reject with the original filesystem error", 
     path.join(tmpdir(), "tuvren-transcript-open-")
   );
   try {
-    expect(
+    await expect(
       createReplTranscriptFileWriter({
         header,
         path: path.join(directory, "missing", "session.jsonl"),
@@ -146,7 +146,7 @@ test("transcript readers preserve the original iterator rejection and stop readi
   };
   const reader = await readReplTranscriptFromLines(lines());
   const entries = reader.entries()[Symbol.asyncIterator]();
-  expect(entries.next()).rejects.toBe(failure);
+  await expect(entries.next()).rejects.toBe(failure);
 });
 
 test("headless recording replays sequential turns and durable reads against a fresh runtime", async () => {

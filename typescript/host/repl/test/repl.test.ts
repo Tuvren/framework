@@ -3190,11 +3190,11 @@ describe("repl host scenarios", () => {
     ]).toEqual(lines);
   });
 
-  test("rejects malformed transcript files before yielding entries", () => {
-    expect(readReplTranscriptFromLines([])).rejects.toThrow(
+  test("rejects malformed transcript files before yielding entries", async () => {
+    await expect(readReplTranscriptFromLines([])).rejects.toThrow(
       "transcript is empty"
     );
-    expect(
+    await expect(
       readReplTranscriptFromLines([
         serializeReplTranscriptRecord(
           createTranscriptEntryFixtures()[0] ?? {

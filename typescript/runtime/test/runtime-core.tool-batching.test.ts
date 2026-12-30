@@ -381,7 +381,7 @@ describe("framework-runtime-core", () => {
       const resumedEvents = await collectEvents(resumed.events());
       if (scenario === "cancel during second pause") {
         expect(resumed.status().phase).toBe("failed");
-        expect(resumed.awaitResult()).rejects.toMatchObject({
+        await expect(resumed.awaitResult()).rejects.toMatchObject({
           code: "execution_cancelled",
         });
         await Promise.resolve();

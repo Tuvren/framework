@@ -828,7 +828,7 @@ describe("API freeze snapshot writer", () => {
       );
       await writeFile(scratchSnapshotPath, repositoryBytes);
 
-      expect(
+      await expect(
         writeApiSnapshot({
           formatter: ({ snapshotPath }) => {
             const before = readFileSync(snapshotPath, "utf-8");

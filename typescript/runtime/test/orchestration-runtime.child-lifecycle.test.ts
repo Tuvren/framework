@@ -332,7 +332,7 @@ describe("orchestration-runtime child lifecycle", () => {
         value: undefined,
       });
       const duplicate = handle.events()[Symbol.asyncIterator]();
-      expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
+      await expect(settleWithin(duplicate.next(), 100)).rejects.toMatchObject({
         code: "event_stream_already_consumed",
       });
       expect(await handle.awaitResult()).toEqual(result);
@@ -373,7 +373,7 @@ describe("orchestration-runtime child lifecycle", () => {
       threadId: thread.threadId,
     });
 
-    expect(handle.awaitResult()).rejects.toThrow(
+    await expect(handle.awaitResult()).rejects.toThrow(
       "awaitResult() requires the orchestration handle to start execution first"
     );
 

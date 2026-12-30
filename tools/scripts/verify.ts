@@ -284,6 +284,10 @@ export const MACHINE_AUTHORITY_GUARDRAILS_STEP: VerificationStep = {
 
 export const AUTHORITY_GATE_STEPS: readonly VerificationStep[] = [
   {
+    command: ["bun", "tools/scripts/lib/bun-toolchain.ts"],
+    id: "Bun toolchain alignment",
+  },
+  {
     command: ["bun", "run", "docs:authority-freeze:check"],
     id: "docs-to-authority freeze gate",
   },

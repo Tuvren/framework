@@ -477,7 +477,7 @@ describe("KRT-BG004 — client-result-as-proposal", () => {
   });
 
   test("missing client dispatch entry fails within the exercise bound", async () => {
-    expect(
+    await expect(
       runClientDispatch(capabilityId, "lost", { attach: false, timeoutMs: 250 })
     ).rejects.toThrow("client proposal timed out");
     await Promise.resolve();

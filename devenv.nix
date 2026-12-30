@@ -1,9 +1,9 @@
 { pkgs, ... }:
 let
-  # Use the upstream security release until devenv-nixpkgs rolling carries it.
+  # Pin the upstream Bun release independently of the rolling nixpkgs input.
   bun = pkgs.bun.overrideAttrs (
     final: previous: {
-      version = "1.4.5";
+      version = "1.5.0";
       passthru = previous.passthru // {
         sources = builtins.mapAttrs (
           _: { archive, hash }:
@@ -14,15 +14,15 @@ let
         ) {
           aarch64-darwin = {
             archive = "bun-darwin-aarch64";
-            hash = "sha256-tda8LhPK8U5XyJZh6J79Bz/xYWW0G/5DiCYWQQYJzRA=";
+            hash = "sha256-8ZTCyXwYzzseVbW+hrzG8x2PthThltomaYbfRAJ+bmc=";
           };
           aarch64-linux = {
             archive = "bun-linux-aarch64";
-            hash = "sha256-GGVqO/DqVkH1eWrkITt1JVV5pwoP3tLzN5M3hVaM34Q=";
+            hash = "sha256-JPAjC8twdHz0iSAZeiK6TgV9Z2NjgaOnZLanf3Bi8Vk=";
           };
           x86_64-linux = {
             archive = "bun-linux-x64-baseline";
-            hash = "sha256-3LI6GKHC//EtV7zvaW27tC62f94p9DgW7LWVRZokxGM=";
+            hash = "sha256-leV+7L4V1FcLA1O60Onu4zZWyKTlM67oZ3ga2+LacB0=";
           };
         };
       };

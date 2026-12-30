@@ -76,6 +76,7 @@ import {
   readAdapterManifest,
   readPlans,
 } from "../conformance/harness/run-plans.js";
+import { assertBunToolchain } from "./lib/bun-toolchain.js";
 import { walkPackageManifests } from "./lib/walk-package-manifests.js";
 
 interface WorkspacePackage {
@@ -790,6 +791,7 @@ export const checkTestkitUndetectedClaims = async (
 };
 
 const runPreflight = async (): Promise<WorkspacePackage[]> => {
+  assertBunToolchain();
   const failures: string[] = [];
   const all = await readWorkspacePackages();
   const publishable = all.filter((pkg) => pkg.manifest.private !== true);

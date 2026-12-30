@@ -61,6 +61,7 @@ export const WORKSPACE_LINT_STEP: VerificationStep = {
 // one of these IDs stops matching a verify step, selectAuthorityGateSteps
 // throws instead of quietly dropping that check.
 const INNER_LOOP_AUTHORITY_GATE_IDS: readonly string[] = [
+  "Bun toolchain alignment",
   "docs-to-authority freeze gate",
   "Epic AL portability gate",
   "ADR-0057 host import boundary gate",

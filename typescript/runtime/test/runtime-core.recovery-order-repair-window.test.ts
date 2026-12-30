@@ -428,7 +428,7 @@ test.each(["before", "after"])(
       throw new Error("creation failed");
     };
     paused.cancel();
-    expect(paused.awaitResult()).rejects.toMatchObject({
+    await expect(paused.awaitResult()).rejects.toMatchObject({
       code: "execution_cancelled",
     });
     await Promise.resolve();
