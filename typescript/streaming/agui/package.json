@@ -22,7 +22,7 @@
     }
   },
   "dependencies": {
-    "@ag-ui/core": "1.0.5",
+    "@ag-ui/core": "1.0.8",
     "@tuvren/stream-core": "workspace:*",
     "zod": "4.6.7"
   },
