@@ -559,13 +559,14 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 	}
 
 	for _, run := range k.Backend.ListRunsByBranch(branchID) {
-		if (run.Status == RunStatusRunning || run.Status == RunStatusPaused) && runTouchesSegment(run, abandoned) {
-			release, err := k.claimRun(run.RunID)
-			if err != nil {
-				return err
-			}
-			defer release()
+		if !isActiveRunStatus(run.Status) || !runTouchesSegment(run, abandoned) {
+			continue
 		}
+		release, err := k.claimRun(run.RunID)
+		if err != nil {
+			return err
+		}
+		defer release()
 	}
 	archiveOrdinal := 1
 	for _, candidate := range k.Backend.ListBranchesByThread(branch.ThreadID) {
@@ -576,6 +577,28 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 	archiveBranchID := k.allocateArchiveBranchID(branchID, branch.HeadTurnNodeHash, archiveOrdinal)
 
 	now := k.Clock.NowMs()
+	var affected []Run
+	var publishTurns []func()
+	journal := journalFor(k.Backend)
+	for _, run := range k.Backend.ListRunsByBranch(branchID) {
+		if !isActiveRunStatus(run.Status) || !runTouchesSegment(run, abandoned) {
+			continue
+		}
+		if journal != nil && journal.published(run.RunID) {
+			if len(publishTurns) == 0 {
+				journal.Lock()
+				defer journal.Unlock()
+			}
+			tracked := journal.trackedRuns[run.RunID]
+			publish, err := k.prepareCheckpointTurn(journal, run, activeTurnNodeHash(run), run.PendingCheckpointHash, tracked.checkpointAtMs)
+			if err != nil {
+				return err
+			}
+			publishTurns = append(publishTurns, publish)
+			foldPublishedCheckpoint(&run)
+		}
+		affected = append(affected, run)
+	}
 	if !k.Backend.PutBranch(Branch{
 		BranchID:             archiveBranchID,
 		ThreadID:             branch.ThreadID,
@@ -587,12 +610,13 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 		return newKernelError("kernel_runtime_branch_already_exists", "archive branch %q already exists", archiveBranchID)
 	}
 
-	for _, run := range k.Backend.ListRunsByBranch(branchID) {
-		if (run.Status == RunStatusRunning || run.Status == RunStatusPaused) && runTouchesSegment(run, abandoned) {
-			k.Backend.DrainStagedResults(run.RunID)
-			run.Status = RunStatusFailed
-			k.Backend.UpdateRun(run)
-		}
+	for _, publish := range publishTurns {
+		publish()
+	}
+	for _, run := range affected {
+		k.Backend.DrainStagedResults(run.RunID)
+		run.Status = RunStatusFailed
+		k.Backend.UpdateRun(run)
 	}
 
 	if _, err := k.Backend.UpdateBranchHead(branchID, newHead, now); err != nil {
@@ -932,12 +956,9 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 			return hash, run, err
 		}
 		if !swapped && !journal.published(run.RunID) {
-			branch, ok := k.Backend.GetBranch(run.BranchID)
-			if !ok || (branch.HeadTurnNodeHash != hash && !k.isStrictAncestor(branch.HeadTurnNodeHash, hash)) {
-				journal.trackedRuns[run.RunID].checkpointAtMs = 0
-				journal.updateRunAt(run, run.UpdatedAtMs, 0)
-				return hash, run, newKernelError(ErrCheckpointLateralConflict, "branch %q moved before checkpoint publication", run.BranchID)
-			}
+			journal.trackedRuns[run.RunID].checkpointAtMs = 0
+			journal.updateRunAt(run, run.UpdatedAtMs, 0)
+			return hash, run, newKernelError(ErrCheckpointLateralConflict, "branch %q moved before checkpoint publication", run.BranchID)
 		}
 	} else if _, err := k.Backend.UpdateBranchHead(run.BranchID, hash, now); err != nil {
 		return hash, run, err

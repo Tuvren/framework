@@ -570,6 +570,51 @@ def test_staging_and_head_are_published_together():
         kernel.run.complete_step("parent", "step")
 
 
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_matching_sibling_before_reservation_preserves_staging(interrupted):
+    armed = False
+    winner = None
+
+    def clock():
+        nonlocal armed, winner
+        if armed:
+            armed = False
+            assert backend.get_run("parent")["pendingCheckpoint"] is None
+            winner = kernel.checkpoint(
+                {"runId": "other", "schemaId": "schema"},
+                kernel.branch.get("main"),
+                tree,
+                None,
+                [staged],
+            )
+        return 10
+
+    backend = InMemoryBackend(now=clock)
+    kernel, root = setup_kernel(clock, backend)
+    parent = kernel.turn.create("parent", INPUT["threadId"], "main", None, root)
+    start(kernel, parent)
+    staged = kernel.staging.stage("parent", b"one", "task", "message", "completed")["stagedResult"]
+    tree = backend.get_node(root)["turnTreeHash"]
+    before = backend.get_run("parent")
+    armed = True
+    writer = RuntimeKernel(FaultInjectingBackend(backend, "midCommit")) if interrupted else kernel
+    with pytest.raises(KernelRuntimeError) as error:
+        writer.run.complete_step("parent", "step", tree_hash=tree)
+    if interrupted:
+        assert error.value.code == INJECTED_FAULT_CODE
+    else:
+        assert error.value.code == "kernel_runtime_checkpoint_lateral_conflict"
+    for _ in range(2):
+        kernel.run.reconcile("parent")
+        assert backend.get_run("parent") == before
+        assert kernel.branch.get("main")["headTurnNodeHash"] == winner
+        assert kernel.turn.get("parent")["headTurnNodeHash"] == root
+        state = kernel.run.recover("parent")
+        assert state["lastTurnNodeHash"] == root
+        assert state["consumedStagedResults"] == []
+        assert state["uncommittedStagedResults"] == [staged]
+
+
 def test_clock_child_before_admission_prevents_checkpoint():
     armed = False
 
