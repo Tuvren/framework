@@ -156,7 +156,7 @@ tickets:
       evidence: "Double the number of Turns repeatedly for one large Thread and for many small Threads in one Scope. Compare store.get hits and misses with the corrected baseline. Preserve bytes or null and count predecessor visits to detect and eliminate the previous full scan per Turn. Test many shared starts as well as advancing histories. Stale or invalid parents still fail. After a draft write aborts, reads, a later valid write and reclamation expose only committed history."
     flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state]
     certainty: assumed
-    status: planned
+    status: done
     replaces:
       - "KRT-C005"
   - id: KRT-J007
