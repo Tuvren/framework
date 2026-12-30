@@ -45,6 +45,7 @@ type turnJournal struct {
 
 // Storage owns the short atomic swap. Recovery readers need no writer lock.
 type checkpointStorage interface {
+	storeInterruptedCheckpoint(TurnNode, *TurnTree, int64)
 	putRunAt(Run, int64) bool
 	putObjectAt(string, string, []byte, int64) StoredObject
 	updateRunAt(Run, int64, int) bool

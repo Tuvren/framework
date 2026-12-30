@@ -148,11 +148,15 @@ func (f *FaultInjectingBackend) beforeCheckpoint() error {
 // Only a simulated interruption exposes the immutable prefix without its head.
 func (f *FaultInjectingBackend) PublishCheckpoint(branchID string, node TurnNode, tree *TurnTree, now int64) (bool, error) {
 	if f.plan.Point == FaultPointMidCommit && f.shouldFire() {
-		if tree != nil {
-			f.Backend.PutTurnTree(*tree)
-		}
-		if err := f.Backend.PutTurnNode(node); err != nil {
-			return false, err
+		if journal := journalFor(f.Backend); journal != nil {
+			journal.storeInterruptedCheckpoint(node, tree, now)
+		} else {
+			if tree != nil {
+				f.Backend.PutTurnTree(*tree)
+			}
+			if err := f.Backend.PutTurnNode(node); err != nil {
+				return false, err
+			}
 		}
 		f.markConsumed()
 		return false, injectedFaultError(FaultPointMidCommit)
