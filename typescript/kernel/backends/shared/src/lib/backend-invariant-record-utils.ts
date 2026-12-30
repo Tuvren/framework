@@ -147,6 +147,7 @@ export interface BackendInvariantRecordUtils {
     left: StoredStagedResult,
     right: StoredStagedResult
   ): number;
+  /** Display order by time and ID only. Use listTurnsByThread for lineage. */
   compareStoredTurn(left: StoredTurn, right: StoredTurn): number;
   ensureBranchExists(
     state: BackendState,
@@ -436,6 +437,7 @@ export const compareStoredObserveAnnotation = (
     right.annotationHash
   );
 
+/** Display order by time and ID only. Use listTurnsByThread for lineage. */
 export const compareStoredTurn = (
   left: StoredTurn,
   right: StoredTurn

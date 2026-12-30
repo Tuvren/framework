@@ -283,6 +283,24 @@ export const checkTurnDrafts = async (open: Open) => {
     const remote = await other.kernel.turn.get("a");
     strictEqual(local?.parentTurnId, "z");
     strictEqual(remote?.parentTurnId, null);
+    const independent = await kernel.thread.create(
+      "second-thread",
+      schemaId,
+      "other"
+    );
+    await kernel.turn.create(
+      "independent",
+      "second-thread",
+      "other",
+      null,
+      independent.rootTurnNodeHash
+    );
+    for (const store of [first, second]) {
+      if (store.fsck) {
+        // oxlint-disable-next-line no-await-in-loop -- Check each Scope independently.
+        deepStrictEqual(await store.fsck(), { ok: true });
+      }
+    }
     deepStrictEqual(
       await first.transact(async (tx) => await tx.turns.listByThread(threadId)),
       [
@@ -304,8 +322,11 @@ export const checkTurnDrafts = async (open: Open) => {
 };
 
 /** Reclaim a middle ordinal, leaving a gap before the latest surviving Turn. */
-export const checkOrderAfterSweep = async (open: Open) => {
-  const backend = open(now);
+export const checkOrderAfterSweep = async (
+  open: Open,
+  readPositions?: () => Record<string, number> | Promise<Record<string, number>>
+) => {
+  let backend = open(now);
   try {
     const { kernel, root, schemaId } = await seedThread(backend, now);
     await kernel.turn.create("z", threadId, "main", null, root);
@@ -317,11 +338,40 @@ export const checkOrderAfterSweep = async (open: Open) => {
     await kernel.run.complete("run", "completed");
     await kernel.branch.setHead("main", root);
     const survivor = await kernel.turn.create("b", threadId, "main", "z", root);
+    if (readPositions) {
+      const initial = { z: 1, abandoned: 2, b: 3 };
+      deepStrictEqual(await readPositions(), initial);
+      await backend.transact(async (tx) => {
+        const row = await tx.turns.get("b");
+        ok(row);
+        await tx.turns.set({ ...row, updatedAtMs: tieMs + 1 });
+      });
+      deepStrictEqual(await readPositions(), initial);
+    }
     const summary = await kernel.maintenance.reclaim();
     strictEqual(summary.releasedTurnCount, 1);
     strictEqual(await kernel.turn.get("abandoned"), null);
     deepStrictEqual(await kernel.turn.get("b"), survivor);
-    await kernel.turn.create("a", threadId, "main", "b", root);
+    if (readPositions) {
+      deepStrictEqual(await readPositions(), { z: 1, b: 3 });
+      await backend.close?.();
+      backend = open(now);
+      const reopened = await backend.transact(
+        async (tx) => await tx.turns.get("b")
+      );
+      strictEqual(reopened?.updatedAtMs, tieMs + 1);
+      deepStrictEqual(await readPositions(), { z: 1, b: 3 });
+    }
+    await createRuntimeKernel({ backend, now }).turn.create(
+      "a",
+      threadId,
+      "main",
+      "b",
+      root
+    );
+    if (readPositions) {
+      deepStrictEqual(await readPositions(), { z: 1, b: 3, a: 4 });
+    }
     const list = await backend.transact(
       async (tx) => await tx.turns.listByThread(threadId)
     );

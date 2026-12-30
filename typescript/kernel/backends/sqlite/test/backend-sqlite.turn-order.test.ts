@@ -16,10 +16,12 @@
 
 import {
   deepStrictEqual,
+  ok,
   rejects,
   strictEqual,
   throws,
 } from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
@@ -74,6 +76,40 @@ void test("SQLite refuses the pre-order layout without changing the file", async
   deepStrictEqual(readFileSync(databasePath), before);
 });
 
+void test("refusing a legacy store after a writer crash preserves the main file and WAL", () => {
+  const databasePath = createTempDatabasePath();
+  const writer = spawnSync(process.execPath, [
+    "--input-type=module",
+    "--eval",
+    `
+      import Database from "better-sqlite3";
+      const db = new Database(process.argv[1]);
+      db.pragma("journal_mode = WAL");
+      db.pragma("wal_autocheckpoint = 0");
+      db.exec("CREATE TABLE turns(turn_id TEXT PRIMARY KEY); INSERT INTO turns VALUES ('original')");
+      process.kill(process.pid, "SIGKILL");
+    `,
+    databasePath,
+  ]);
+  strictEqual(writer.signal, "SIGKILL", writer.stderr.toString());
+  const main = readFileSync(databasePath);
+  const wal = readFileSync(`${databasePath}-wal`);
+  ok(wal.length > 0);
+  throws(() => createSqliteBackend({ databasePath }), {
+    code: "sqlite_backend_turn_order_incompatible",
+  });
+  deepStrictEqual(readFileSync(databasePath), main);
+  deepStrictEqual(readFileSync(`${databasePath}-wal`), wal);
+  const recovered = new Database(databasePath, { readonly: true });
+  try {
+    deepStrictEqual(recovered.prepare("SELECT turn_id FROM turns").all(), [
+      { turn_id: "original" },
+    ]);
+  } finally {
+    recovered.close();
+  }
+});
+
 void test("SQLite rejects ordinal exhaustion atomically and allows a rewrite", async () => {
   const databasePath = createTempDatabasePath();
   const backend = createSqliteBackend({ databasePath });
@@ -103,5 +139,23 @@ void test("SQLite rejects ordinal exhaustion atomically and allows a rewrite", a
 });
 
 void test("the next Turn follows all survivors after reclaiming a middle ordinal", async () => {
-  await checkOrderAfterSweep(fresh());
+  const databasePath = createTempDatabasePath();
+  await checkOrderAfterSweep(
+    (now) => createSqliteBackend({ databasePath, now }),
+    () => {
+      const db = new Database(databasePath, { readonly: true });
+      try {
+        const rows = db
+          .prepare<[], { turn_id: string; creation_ordinal: number }>(
+            "SELECT turn_id, creation_ordinal FROM turns"
+          )
+          .all();
+        return Object.fromEntries(
+          rows.map((row) => [row.turn_id, row.creation_ordinal])
+        );
+      } finally {
+        db.close();
+      }
+    }
+  );
 });

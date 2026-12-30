@@ -162,6 +162,29 @@ const buildCommittedStateWithRun = async (): Promise<{
   return { runId: run.runId, state };
 };
 
+test("committed Turn positions cover exactly the Turns and are safe and unique per Thread", async () => {
+  const { state } = await buildCommittedStateWithRun();
+  const turn = state.turns.get("turn_obs");
+  if (!turn) {
+    throw new Error("Missing seed Turn");
+  }
+  const validate = () => validateCommittedState(state, state);
+  validate();
+  state.turnOrdinals.set("extra", 2);
+  expect(validate).toThrow(/exactly/u);
+  state.turnOrdinals.delete(turn.turnId);
+  expect(validate).toThrow(/ordinal/u);
+  state.turnOrdinals.clear();
+  for (const invalid of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    state.turnOrdinals.set(turn.turnId, invalid);
+    expect(validate).toThrow(/ordinal/u);
+  }
+  state.turnOrdinals.set(turn.turnId, 1);
+  state.turns.set("second", { ...turn, turnId: "second" });
+  state.turnOrdinals.set("second", 1);
+  expect(validate).toThrow(/duplicate creation ordinal/u);
+});
+
 const makeAnnotation = (
   runId: string,
   turnNodeHash: string | null

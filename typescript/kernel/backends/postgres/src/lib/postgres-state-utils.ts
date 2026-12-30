@@ -18,8 +18,8 @@ import { createBackendInvariantRecordUtils } from "@tuvren/backend-shared";
 // This module is a thin delegate to the shared kernel-backend invariant core
 // (KRT-BK001) for: the nine `ensure*Exists` existence checks, twelve
 // `cloneStored*` deep-copy helpers, eight `areStored*Equal` equality checks,
-// four of the five `compareStored*` comparators (`compareStoredBranch`,
-// `compareStoredRun`, `compareStoredStagedResult`, `compareStoredTurn`), and
+// three of the five `compareStored*` comparators (`compareStoredBranch`,
+// `compareStoredRun`, `compareStoredStagedResult`), and
 // `areBytesEqual` — all identical to the memory and SQLite backends' copies
 // modulo the `postgres_backend_*` error-code prefix and this backend's own
 // injected `cloneEncodedBytes` (see @tuvren/backend-shared's
@@ -31,7 +31,7 @@ import { createBackendInvariantRecordUtils } from "@tuvren/backend-shared";
 // counterpart, or diverging from one): the observe-annotation identity-key
 // trio (`OBSERVE_ANNOTATION_KEY_SEPARATOR`, `keyObserveAnnotation`,
 // `nextObserveAnnotationRecordKey`) and `compareStoredObserveAnnotation`,
-// which — unlike its four `compareStored*` siblings above — does not
+// which — unlike its three `compareStored*` siblings above — does not
 // delegate to the shared factory; see its own docblock below for why.
 import type { StoredObserveAnnotation } from "@tuvren/kernel-protocol";
 
@@ -77,7 +77,6 @@ export const {
   compareStoredBranch,
   compareStoredRun,
   compareStoredStagedResult,
-  compareStoredTurn,
   ensureBranchExists,
   ensureObjectExists,
   ensureOrderedPathChunkExists,
@@ -170,7 +169,7 @@ export const nextObserveAnnotationRecordKey = async (
 };
 
 /**
- * Unlike its `compareStoredBranch`/`compareStoredRun`/`compareStoredTurn`/
+ * Unlike its `compareStoredBranch`/`compareStoredRun`/
  * `compareStoredStagedResult` siblings above (all sourced verbatim from
  * `@tuvren/backend-shared`), this comparator does not delegate to the shared
  * factory: the shared factory's `compareStoredObserveAnnotation` breaks

@@ -160,6 +160,13 @@ export interface BackendInvariantIntegrityAssertions {
     index: number,
     totalChunks: number
   ): void;
+  /** Candidates are earlier heads at the start node in increasing creation order. */
+  assertLoadedTurnParent(
+    turn: StoredTurn,
+    parentTurn: StoredTurn | null,
+    candidateTurnsAtStart: readonly StoredTurn[],
+    label: string
+  ): void;
   assertTurnParentLink(
     state: BackendState,
     turn: StoredTurn,
@@ -187,6 +194,25 @@ const turnOrdinal = (state: BackendState, id: string): number => {
     throw new Error("Invalid stored Turn creation ordinal");
   }
   return ordinal;
+};
+
+/** Check the complete order projection once per Scope, before checking individual links. */
+export const assertTurnOrdinals = (state: BackendState): void => {
+  if (state.turnOrdinals.size !== state.turns.size) {
+    throw new Error("Stored Turn order must cover exactly the stored Turns");
+  }
+  const seen = new Map<string, Set<number>>();
+  for (const [id, turn] of state.turns) {
+    const ordinal = turnOrdinal(state, id);
+    const positions = seen.get(turn.threadId) ?? new Set<number>();
+    if (turn.turnId !== id || positions.has(ordinal)) {
+      throw new Error(
+        "Invalid stored Turn identity or duplicate creation ordinal within a Thread"
+      );
+    }
+    positions.add(ordinal);
+    seen.set(turn.threadId, positions);
+  }
 };
 
 /** Lists a Thread's Turns by recorded creation order, optionally omitting one Turn. */
@@ -234,39 +260,20 @@ export const createBackendInvariantIntegrityAssertions = (
   const code = (suffix: string): string =>
     `${config.errorPrefix}_backend_${suffix}`;
 
-  /**
-   * Checks the named parent against earlier heads at the start node.
-   * The latest same-Branch match wins. Any matching source is eligible
-   * for a fork with no same-Branch match. Null requires no match.
-   *
-   * @throws {TuvrenPersistenceError} The injected persistence error with code
-   *   `turn_parent_required`,
-   *   `<prefix>_backend_turn_parent_thread_mismatch`,
-   *   `turn_parent_start_turn_node_mismatch`, or
-   *   `<prefix>_backend_turn_parent_not_immediate_predecessor`.
-   */
-  const assertTurnParentLink = (
-    state: BackendState,
+  // Indexed lookups can supply these facts directly. Only rejection details need every ID.
+  const assertParentChoice = (
     turn: StoredTurn,
-    label: string
+    parentTurn: StoredTurn | null,
+    label: string,
+    matches: {
+      hasAny: boolean;
+      latestSameBranchId: string | null;
+      parentEligible: boolean;
+      candidateIds: (branchId?: string) => string[];
+    }
   ): void => {
-    const ordinal = turnOrdinal(state, turn.turnId);
-    const candidateTurnsAtStart = listTurnsByThread(
-      state,
-      turn.threadId,
-      turn.turnId
-    ).filter(
-      (candidateTurn) =>
-        candidateTurn.headTurnNodeHash === turn.startTurnNodeHash &&
-        turnOrdinal(state, candidateTurn.turnId) < ordinal
-    );
-    const sameBranchCandidateTurns = candidateTurnsAtStart.filter(
-      (candidateTurn) => candidateTurn.branchId === turn.branchId
-    );
-    const immediatelyPreviousSameBranchTurn = sameBranchCandidateTurns.at(-1);
-
-    if (turn.parentTurnId === null) {
-      if (candidateTurnsAtStart.length === 0) {
+    if (parentTurn === null) {
+      if (!matches.hasAny) {
         return;
       }
 
@@ -274,16 +281,12 @@ export const createBackendInvariantIntegrityAssertions = (
         `${label} must reference the previous semantic turn when one exists`,
         "turn_parent_required",
         {
-          candidateParentTurnIds: candidateTurnsAtStart.map(
-            (candidateTurn) => candidateTurn.turnId
-          ),
+          candidateParentTurnIds: matches.candidateIds(),
           startTurnNodeHash: turn.startTurnNodeHash,
           turnId: turn.turnId,
         }
       );
     }
-
-    const parentTurn = ensureTurnExists(state, turn.parentTurnId, label);
 
     if (parentTurn.threadId !== turn.threadId) {
       throw persistenceError(
@@ -311,26 +314,79 @@ export const createBackendInvariantIntegrityAssertions = (
     }
 
     if (
-      !candidateTurnsAtStart.some(
-        (candidate) => candidate.turnId === parentTurn.turnId
-      ) ||
-      (immediatelyPreviousSameBranchTurn !== undefined &&
-        immediatelyPreviousSameBranchTurn.turnId !== parentTurn.turnId)
+      !matches.parentEligible ||
+      (matches.latestSameBranchId !== null &&
+        matches.latestSameBranchId !== parentTurn.turnId)
     ) {
       throw persistenceError(
         `${label} must reference the immediately previous semantic turn at record.startTurnNodeHash`,
         code("turn_parent_not_immediate_predecessor"),
         {
-          candidateParentTurnIds: sameBranchCandidateTurns.map(
-            (candidateTurn) => candidateTurn.turnId
-          ),
-          expectedParentTurnId:
-            immediatelyPreviousSameBranchTurn?.turnId ?? null,
+          candidateParentTurnIds: matches.candidateIds(turn.branchId),
+          expectedParentTurnId: matches.latestSameBranchId,
           parentTurnId: parentTurn.turnId,
           turnId: turn.turnId,
         }
       );
     }
+  };
+
+  const assertLoadedTurnParent = (
+    turn: StoredTurn,
+    parentTurn: StoredTurn | null,
+    candidates: readonly StoredTurn[],
+    label: string
+  ): void => {
+    const latest = candidates.findLast(
+      (candidate) => candidate.branchId === turn.branchId
+    );
+    assertParentChoice(turn, parentTurn, label, {
+      hasAny: candidates.length > 0,
+      latestSameBranchId: latest?.turnId ?? null,
+      parentEligible: candidates.some(
+        (candidate) => candidate.turnId === turn.parentTurnId
+      ),
+      candidateIds: (branchId) =>
+        candidates
+          .filter(
+            (candidate) =>
+              branchId === undefined || candidate.branchId === branchId
+          )
+          .map((candidate) => candidate.turnId),
+    });
+  };
+
+  /**
+   * Checks the named parent against earlier heads at the start node.
+   * The latest same-Branch match wins. Any matching source is eligible
+   * for a fork with no same-Branch match. Null requires no match.
+   *
+   * @throws {TuvrenPersistenceError} The injected persistence error with code
+   *   `turn_parent_required`,
+   *   `<prefix>_backend_turn_parent_thread_mismatch`,
+   *   `turn_parent_start_turn_node_mismatch`, or
+   *   `<prefix>_backend_turn_parent_not_immediate_predecessor`.
+   */
+  const assertTurnParentLink = (
+    state: BackendState,
+    turn: StoredTurn,
+    label: string
+  ): void => {
+    const ordinal = turnOrdinal(state, turn.turnId);
+    const candidateTurnsAtStart = listTurnsByThread(
+      state,
+      turn.threadId,
+      turn.turnId
+    ).filter(
+      (candidateTurn) =>
+        candidateTurn.headTurnNodeHash === turn.startTurnNodeHash &&
+        turnOrdinal(state, candidateTurn.turnId) < ordinal
+    );
+    const parentTurn =
+      turn.parentTurnId === null
+        ? null
+        : ensureTurnExists(state, turn.parentTurnId, label);
+    assertLoadedTurnParent(turn, parentTurn, candidateTurnsAtStart, label);
   };
 
   const assertBackwardBranchMoveIsArchived = (
@@ -399,6 +455,7 @@ export const createBackendInvariantIntegrityAssertions = (
     ORDERED_PATH_CHUNK_SIZE,
     assertBackwardBranchMoveIsArchived,
     assertChunkedTurnTreePathChunkLayout,
+    assertLoadedTurnParent,
     assertTurnParentLink,
     ensureImmutableRecordMatch,
     listTurnsByThread,

@@ -38,6 +38,7 @@ const integrityAssertions = createBackendInvariantIntegrityAssertions({
 export const {
   assertBackwardBranchMoveIsArchived,
   assertChunkedTurnTreePathChunkLayout,
+  assertLoadedTurnParent,
   assertTurnParentLink,
   ensureImmutableRecordMatch,
   listTurnsByThread,

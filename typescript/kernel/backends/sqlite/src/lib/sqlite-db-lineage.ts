@@ -24,6 +24,7 @@ import type {
 import type Database from "better-sqlite3";
 
 import { persistenceError } from "./sqlite-errors.js";
+import { assertLoadedTurnParent } from "./sqlite-integrity-assertions.js";
 import {
   ensureTurnExistsInDatabase,
   ensureTurnNodeExistsInDatabase,
@@ -447,76 +448,11 @@ export const assertTurnParentLinkInDatabase = (
   label: string
 ): void => {
   const candidateTurnsAtStart = selectCandidateParentTurns(db, turn);
-  const sameBranchCandidateTurns = candidateTurnsAtStart.filter(
-    (candidateTurn) => candidateTurn.branchId === turn.branchId
-  );
-  const immediatelyPreviousSameBranchTurn = sameBranchCandidateTurns.at(-1);
-
-  if (turn.parentTurnId === null) {
-    if (candidateTurnsAtStart.length === 0) {
-      return;
-    }
-
-    throw persistenceError(
-      `${label} must reference the previous semantic turn when one exists`,
-      "turn_parent_required",
-      {
-        candidateParentTurnIds: candidateTurnsAtStart.map(
-          (candidateTurn) => candidateTurn.turnId
-        ),
-        startTurnNodeHash: turn.startTurnNodeHash,
-        turnId: turn.turnId,
-      }
-    );
-  }
-
-  const parentTurn = ensureTurnExistsInDatabase(db, turn.parentTurnId, label);
-
-  if (parentTurn.threadId !== turn.threadId) {
-    throw persistenceError(
-      "stored turns must reference a parent turn on the same thread",
-      "sqlite_backend_turn_parent_thread_mismatch",
-      {
-        parentThreadId: parentTurn.threadId,
-        threadId: turn.threadId,
-        turnId: turn.turnId,
-      }
-    );
-  }
-
-  if (parentTurn.headTurnNodeHash !== turn.startTurnNodeHash) {
-    throw persistenceError(
-      `${label} must chain contiguously into record.startTurnNodeHash`,
-      "turn_parent_start_turn_node_mismatch",
-      {
-        parentTurnHeadTurnNodeHash: parentTurn.headTurnNodeHash,
-        parentTurnId: parentTurn.turnId,
-        startTurnNodeHash: turn.startTurnNodeHash,
-        turnId: turn.turnId,
-      }
-    );
-  }
-
-  if (
-    !candidateTurnsAtStart.some(
-      (candidate) => candidate.turnId === parentTurn.turnId
-    ) ||
-    (immediatelyPreviousSameBranchTurn !== undefined &&
-      immediatelyPreviousSameBranchTurn.turnId !== parentTurn.turnId)
-  ) {
-    throw persistenceError(
-      `${label} must reference the immediately previous semantic turn at record.startTurnNodeHash`,
-      "sqlite_backend_turn_parent_not_immediate_predecessor",
-      {
-        candidateParentTurnIds: sameBranchCandidateTurns.map(
-          (candidateTurn) => candidateTurn.turnId
-        ),
-        expectedParentTurnId: immediatelyPreviousSameBranchTurn?.turnId ?? null,
-        parentTurnId: parentTurn.turnId,
-        turnId: turn.turnId,
-      }
-    );
-  }
+  const parentTurn =
+    turn.parentTurnId === null
+      ? null
+      : ensureTurnExistsInDatabase(db, turn.parentTurnId, label);
+  assertLoadedTurnParent(turn, parentTurn, candidateTurnsAtStart, label);
 };
 
 /**

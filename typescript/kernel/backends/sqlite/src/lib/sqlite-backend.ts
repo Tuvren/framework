@@ -16,7 +16,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -338,6 +338,35 @@ const configureDatabase = (db: Database.Database): void => {
   }
 };
 
+// Closing even an unused writable handle can checkpoint a crash-left WAL.
+// Only a missing file can skip the read-only inspection.
+const preflightTurnOrder = (databasePath: string): void => {
+  if (statSync(databasePath.trim(), { throwIfNoEntry: false }) === undefined) {
+    return;
+  }
+  const db = new Database(databasePath, {
+    readonly: true,
+    fileMustExist: true,
+    timeout: SQLITE_BUSY_TIMEOUT_MS,
+  });
+  try {
+    const columns = db
+      .prepare<[], { name: string }>("PRAGMA table_info(turns)")
+      .all();
+    if (
+      columns.length > 0 &&
+      !columns.some(({ name }) => name === "creation_ordinal")
+    ) {
+      throw persistenceError(
+        "Incompatible SQLite store without recorded Turn order. Use a fresh database.",
+        "sqlite_backend_turn_order_incompatible"
+      );
+    }
+  } finally {
+    db.close();
+  }
+};
+
 /**
  * Opens (creating parent directories as needed) and configures the per-Scope
  * database file, normalizing any engine error into a backend error.
@@ -347,23 +376,11 @@ const openConfiguredDatabase = (
 ): Database.Database => {
   try {
     ensureDatabaseDirectory(scopedDatabasePath);
+    preflightTurnOrder(scopedDatabasePath);
     const db = new Database(scopedDatabasePath, {
       timeout: SQLITE_BUSY_TIMEOUT_MS,
     });
     try {
-      // WAL changes the file header. Refuse old layouts before setting it.
-      const columns = db
-        .prepare<[], { name: string }>("PRAGMA table_info(turns)")
-        .all();
-      if (
-        columns.length > 0 &&
-        !columns.some(({ name }) => name === "creation_ordinal")
-      ) {
-        throw persistenceError(
-          "Incompatible SQLite store without recorded Turn order. Use a fresh database.",
-          "sqlite_backend_turn_order_incompatible"
-        );
-      }
       configureDatabase(db);
       return db;
     } catch (error) {

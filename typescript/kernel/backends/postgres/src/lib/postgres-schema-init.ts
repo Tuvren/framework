@@ -122,7 +122,7 @@ const loadAppliedMigrations = async (
  * collation) that `health()` catches.
  *
  * Each aspect below costs exactly one round trip: one query against
- * `information_schema.tables`, one against `pg_indexes`, one against
+ * `information_schema.tables`, one against `pg_index`, one against
  * `information_schema.columns` for collation, and one against `pg_constraint`
  * for FK deferrability.
  *
@@ -227,10 +227,23 @@ export const validateRelationalSchemaPosture = async (
   }
 
   const presentIndexes = await sql.unsafe<{ indexname: string }[]>(
-    `SELECT indexname
-       FROM pg_indexes
-      WHERE schemaname = $1
-        AND indexname = ANY($2::text[])`,
+    `SELECT idx.relname AS indexname
+       FROM pg_index AS i
+       JOIN pg_class AS idx ON idx.oid = i.indexrelid
+       JOIN pg_namespace AS ns ON ns.oid = idx.relnamespace
+       JOIN pg_class AS tbl ON tbl.oid = i.indrelid
+      WHERE ns.nspname = $1
+        AND idx.relname = ANY($2::text[])
+        AND (idx.relname <> 'idx_turns_scope_thread_ordinal' OR (
+          tbl.relname = 'turns'
+          AND i.indisunique AND i.indimmediate
+          AND i.indisvalid AND i.indisready AND i.indislive
+          AND i.indpred IS NULL AND i.indexprs IS NULL
+          AND i.indnkeyatts = 3
+          AND pg_get_indexdef(i.indexrelid, 1, false) = 'scope'
+          AND pg_get_indexdef(i.indexrelid, 2, false) = 'thread_id'
+          AND pg_get_indexdef(i.indexrelid, 3, false) = 'creation_ordinal'
+        ))`,
     [schemaName, [...RELATIONAL_REQUIRED_INDEXES]]
   );
   const indexNames = new Set(presentIndexes.map((row) => row.indexname));
@@ -240,7 +253,7 @@ export const validateRelationalSchemaPosture = async (
 
   if (missingIndexes.length > 0) {
     throw persistenceError(
-      "postgres backend relational indexes are missing",
+      "postgres backend relational indexes are missing or invalid",
       "postgres_backend_relational_indexes_missing",
       { missingIndexes, schemaName }
     );
