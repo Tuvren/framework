@@ -8492,6 +8492,30 @@
     {
       "assertionResults": [
         {
+          "assertionId": "kernel.syscall.turn_order.advancing.nodeP.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.nodeP.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.nodeP.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.nodeQ.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.nodeQ.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.nodeQ.3.resultField",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.advancing.1.resultField",
           "status": "pass"
         },
@@ -8561,6 +8585,22 @@
         },
         {
           "assertionId": "kernel.syscall.turn_order.advancing.18.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.requiredEvidence.result.trace.nodeP.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.requiredEvidence.result.trace.nodeP.result.previousTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.requiredEvidence.result.trace.nodeQ.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.requiredEvidence.result.trace.nodeQ.result.previousTurnNodeHash",
           "status": "pass"
         },
         {
@@ -8636,6 +8676,14 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.advancing.requiredEvidence.trace.nodeP.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.advancing.requiredEvidence.trace.nodeQ.result",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.advancing.requiredEvidence.trace.read0.result",
           "status": "pass"
         },
@@ -8662,10 +8710,12 @@
           "create0",
           "run0",
           "P",
+          "nodeP",
           "finish0",
           "create1",
           "run1",
           "Q",
+          "nodeQ",
           "finish1",
           "create2",
           "read0",
@@ -8677,6 +8727,18 @@
     },
     {
       "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.turn_order.archived.nodeP.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archived.nodeP.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archived.nodeP.3.resultField",
+          "status": "pass"
+        },
         {
           "assertionId": "kernel.syscall.turn_order.archived.1.resultField",
           "status": "pass"
@@ -8747,6 +8809,14 @@
         },
         {
           "assertionId": "kernel.syscall.turn_order.archived.18.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archived.requiredEvidence.result.trace.nodeP.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archived.requiredEvidence.result.trace.nodeP.result.previousTurnNodeHash",
           "status": "pass"
         },
         {
@@ -8822,6 +8892,10 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.archived.requiredEvidence.trace.nodeP.result",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.archived.requiredEvidence.trace.read0.result",
           "status": "pass"
         },
@@ -8848,6 +8922,7 @@
           "create0",
           "run0",
           "P",
+          "nodeP",
           "finish0",
           "create1",
           "create2",
@@ -8860,6 +8935,18 @@
     },
     {
       "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.turn_order.archivedMixed.nodeP.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archivedMixed.nodeP.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archivedMixed.nodeP.3.resultField",
+          "status": "pass"
+        },
         {
           "assertionId": "kernel.syscall.turn_order.archivedMixed.1.resultField",
           "status": "pass"
@@ -8930,6 +9017,14 @@
         },
         {
           "assertionId": "kernel.syscall.turn_order.archivedMixed.18.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archivedMixed.requiredEvidence.result.trace.nodeP.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.archivedMixed.requiredEvidence.result.trace.nodeP.result.previousTurnNodeHash",
           "status": "pass"
         },
         {
@@ -9005,6 +9100,10 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.archivedMixed.requiredEvidence.trace.nodeP.result",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.archivedMixed.requiredEvidence.trace.read0.result",
           "status": "pass"
         },
@@ -9031,6 +9130,7 @@
           "create0",
           "run0",
           "P",
+          "nodeP",
           "finish0",
           "create1",
           "create2",
@@ -9043,6 +9143,18 @@
     },
     {
       "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidArrival.nodeP.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidArrival.nodeP.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidArrival.nodeP.3.resultField",
+          "status": "pass"
+        },
         {
           "assertionId": "kernel.syscall.turn_order.invalidArrival.reject.1.stateField",
           "status": "pass"
@@ -9124,6 +9236,14 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.invalidArrival.requiredEvidence.result.trace.nodeP.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidArrival.requiredEvidence.result.trace.nodeP.result.previousTurnNodeHash",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.invalidArrival.requiredEvidence.result.trace.read0.result.branchId",
           "status": "pass"
         },
@@ -9196,6 +9316,10 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.invalidArrival.requiredEvidence.trace.nodeP.result",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.invalidArrival.requiredEvidence.trace.read0.result",
           "status": "pass"
         },
@@ -9236,6 +9360,7 @@
           "create0",
           "run0",
           "P",
+          "nodeP",
           "finish0",
           "create1",
           "create2",
@@ -9249,6 +9374,30 @@
     },
     {
       "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.nodeP.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.nodeP.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.nodeP.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.nodeQ.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.nodeQ.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.nodeQ.3.resultField",
+          "status": "pass"
+        },
         {
           "assertionId": "kernel.syscall.turn_order.invalidUpdate.reject.1.stateField",
           "status": "pass"
@@ -9306,6 +9455,22 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.result.trace.nodeP.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.result.trace.nodeP.result.previousTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.result.trace.nodeQ.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.result.trace.nodeQ.result.previousTurnNodeHash",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.result.trace.read0.result.branchId",
           "status": "pass"
         },
@@ -9354,6 +9519,14 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.trace.nodeP.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.trace.nodeQ.result",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.invalidUpdate.requiredEvidence.trace.read0.result",
           "status": "pass"
         },
@@ -9392,6 +9565,7 @@
           "worker1",
           "run0",
           "P",
+          "nodeP",
           "finish0",
           "backend2",
           "worker2",
@@ -9400,6 +9574,7 @@
           "worker3",
           "run1",
           "Q",
+          "nodeQ",
           "finish1",
           "backend4",
           "worker4",
@@ -9412,6 +9587,18 @@
     },
     {
       "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.turn_order.olderMain.nodeP.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.olderMain.nodeP.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.olderMain.nodeP.3.resultField",
+          "status": "pass"
+        },
         {
           "assertionId": "kernel.syscall.turn_order.olderMain.reject.1.stateField",
           "status": "pass"
@@ -9477,6 +9664,14 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.olderMain.requiredEvidence.result.trace.nodeP.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.olderMain.requiredEvidence.result.trace.nodeP.result.previousTurnNodeHash",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.olderMain.requiredEvidence.result.trace.read0.result.branchId",
           "status": "pass"
         },
@@ -9529,6 +9724,10 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.olderMain.requiredEvidence.trace.nodeP.result",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.olderMain.requiredEvidence.trace.read0.result",
           "status": "pass"
         },
@@ -9565,6 +9764,7 @@
           "create0",
           "run0",
           "P",
+          "nodeP",
           "finish0",
           "create1",
           "reject",
@@ -9704,6 +9904,18 @@
     {
       "assertionResults": [
         {
+          "assertionId": "kernel.syscall.turn_order.staleFork.nodeP.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.staleFork.nodeP.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.staleFork.nodeP.3.resultField",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.staleFork.reject.1.stateField",
           "status": "pass"
         },
@@ -9816,6 +10028,14 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.staleFork.requiredEvidence.result.trace.nodeP.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.turn_order.staleFork.requiredEvidence.result.trace.nodeP.result.previousTurnNodeHash",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.staleFork.requiredEvidence.result.trace.read0.result.branchId",
           "status": "pass"
         },
@@ -9916,6 +10136,10 @@
           "status": "pass"
         },
         {
+          "assertionId": "kernel.syscall.turn_order.staleFork.requiredEvidence.trace.nodeP.result",
+          "status": "pass"
+        },
+        {
           "assertionId": "kernel.syscall.turn_order.staleFork.requiredEvidence.trace.read0.result",
           "status": "pass"
         },
@@ -9960,6 +10184,7 @@
           "create0",
           "run0",
           "P",
+          "nodeP",
           "finish0",
           "create1",
           "fork",
