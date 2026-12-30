@@ -293,11 +293,10 @@ class InMemoryBackend
     // A sibling or recovery swap may commit the same pending checkpoint.
     for (final run in st.runs.values) {
       if (run.branchId == branchId &&
+          (run.status == RunStatus.running || run.status == RunStatus.paused) &&
           run.pendingCheckpointHash == newHead &&
           run.pendingTurnUpdatedAtMs != null) {
-        final staged = st.stagedByRun[run.runId];
-        if (staged != null) st.turns.consumeStaging(run.runId, staged);
-        break;
+        st.turns.consumeStaging(run.runId, st.stagedByRun[run.runId]);
       }
     }
     branch.headTurnNodeHash = newHead;
@@ -337,7 +336,7 @@ class InMemoryBackend
       final draft = st.turns.publishing[run.runId]!;
       st.turns.reserveStaging(run.runId, draft.consumedStagedResults.length);
     } else if (folding) {
-      st.turns.reserveStaging(run.runId, 0);
+      st.turns.reserveStaging(run.runId, null);
     }
     final updatedAtMs =
         folding

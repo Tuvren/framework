@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import base64
 import json
+from contextlib import nullcontext
 from functools import wraps
 from typing import Any
 
@@ -1229,7 +1230,8 @@ class RunOps:
         previous_head = pending["nodeIdentity"]["previousTurnNodeHash"]
         turn = self._kernel.backend.get_turn(run["turnId"])
         if (
-            branch["headTurnNodeHash"] == previous_head
+            pending.get("published")
+            or branch["headTurnNodeHash"] == previous_head
             or self._kernel.reaches(branch["headTurnNodeHash"], node_hash)
         ) and (
             turn is None
@@ -1246,12 +1248,17 @@ class RunOps:
             )
         else:
             turn = None
-        if branch["headTurnNodeHash"] == previous_head:
+        # The base can also be the result of an explicit rewind after publication.
+        if branch["headTurnNodeHash"] == previous_head and not pending.get("published"):
             self._kernel.backend.compare_and_swap_branch_head(
                 run["branchId"], previous_head, node_hash
             )
             branch = self._kernel.require_branch(run["branchId"])
-        if not self._kernel.reaches(branch["headTurnNodeHash"], node_hash):
+            pending = self._kernel.require_run(run_id)["pendingCheckpoint"]
+        # An archival rewind can remove a committed checkpoint from the live lineage.
+        if not pending.get("published") and not self._kernel.reaches(
+            branch["headTurnNodeHash"], node_hash
+        ):
             # A sibling won. Retire the marker without overwriting its head or consuming staging.
             run["pendingCheckpoint"] = None
             self._kernel.touch_run(run)
@@ -1417,18 +1424,27 @@ class RunOps:
         # not checkpointed yet -- never from the run's full checkpoint
         # history and never from the branch head (which can diverge from
         # this run's own last checkpoint once a later run moves on).
-        run = self._kernel.require_run(run_id)
-        created_nodes = run["createdTurnNodes"]
-        last_turn_node_hash = created_nodes[-1] if created_nodes else run["startTurnNodeHash"]
-        last_turn_node = self._kernel.backend.get_node(last_turn_node_hash)
-        assert last_turn_node is not None  # every run-produced hash references a stored node
-        return {
-            "lastTurnNodeHash": last_turn_node_hash,
-            "lastCompletedStepId": run["lastCompletedStepId"],
-            "stepSequence": run["stepSequence"],
-            "consumedStagedResults": list(last_turn_node["consumedStagedResults"]),
-            "uncommittedStagedResults": self._kernel.backend.list_staged(run_id),
-        }
+        # The writer may still be waiting for acknowledgement. Only join
+        # the short storage swap, never the surrounding Run writer.
+        with getattr(self._kernel.backend, "_publication_lock", nullcontext)():
+            run = self._kernel.require_run(run_id)
+            created_nodes = run["createdTurnNodes"]
+            last_turn_node_hash = created_nodes[-1] if created_nodes else run["startTurnNodeHash"]
+            last_step = run["lastCompletedStepId"]
+            pending = run.get("pendingCheckpoint")
+            if pending and pending.get("published"):
+                last_turn_node_hash = pending["nodeHash"]
+                if pending.get("stepId") is not None:
+                    last_step = pending["stepId"]
+            last_turn_node = self._kernel.backend.get_node(last_turn_node_hash)
+            assert last_turn_node is not None  # every run-produced hash references a stored node
+            return {
+                "lastTurnNodeHash": last_turn_node_hash,
+                "lastCompletedStepId": last_step,
+                "stepSequence": run["stepSequence"],
+                "consumedStagedResults": list(last_turn_node["consumedStagedResults"]),
+                "uncommittedStagedResults": self._kernel.backend.list_staged(run_id),
+            }
 
 
 class VerdictOps:
@@ -2020,7 +2036,10 @@ class RuntimeKernel:
         if not published and pending is not None:
             # As in recovery, another writer may have published this exact node.
             winner = self.require_branch(branch["branchId"])
-            published = self.reaches(winner["headTurnNodeHash"], node_hash)
+            marker = self.require_run(run["runId"])["pendingCheckpoint"]
+            published = marker.get("published", False) or self.reaches(
+                winner["headTurnNodeHash"], node_hash
+            )
         if not published:
             # A definite loss leaves staging intact. Interruptions keep the marker.
             if pending is not None:

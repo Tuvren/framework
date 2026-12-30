@@ -71,7 +71,7 @@ func (k *Kernel) ReconcileRun(runID string) error {
 		return newKernelError("kernel_runtime_branch_not_found", "branch %q not found", run.BranchID)
 	}
 
-	activeHash := k.activeTurnNodeHash(run)
+	activeHash := activeTurnNodeHash(run)
 
 	if run.PendingCheckpointHash != "" {
 		pendingHash := run.PendingCheckpointHash
@@ -90,7 +90,10 @@ func (k *Kernel) ReconcileRun(runID string) error {
 		// A sibling can publish this exact hash before or during the CAS.
 		// Prepare before moving the Branch and publish only for the winning hash.
 		published := func() bool {
-			return branch.HeadTurnNodeHash == pendingHash || (tracked != nil && k.isStrictAncestor(branch.HeadTurnNodeHash, pendingHash))
+			// A later archival rewind can remove this Run's committed node
+			// from the live lineage without undoing its publication.
+			return branch.HeadTurnNodeHash == pendingHash ||
+				(tracked != nil && (journal.published(runID) || k.isStrictAncestor(branch.HeadTurnNodeHash, pendingHash)))
 		}
 		var publishTurn func()
 		if tracked != nil && (branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash || published()) {
@@ -100,7 +103,9 @@ func (k *Kernel) ReconcileRun(runID string) error {
 				return err
 			}
 		}
-		if branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash {
+		// A recorded swap followed by a rewind leaves the Branch at the
+		// same base as a torn write. Only the torn write needs a CAS.
+		if branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash && (tracked == nil || !journal.published(runID)) {
 			// Genuine torn checkpoint (FaultPointMidCommit): the pending
 			// node is durable, but the head move never happened. Move it
 			// now, CAS'd from exactly the head the pending node was
