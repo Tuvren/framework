@@ -3069,6 +3069,8 @@
     "kernel.backend-spi.runs",
     "kernel.backend-spi.runs-by-branch",
     "kernel.backend-spi.schemas",
+    "kernel.backend-spi.scope-cutoff",
+    "kernel.backend-spi.scope-retirement",
     "kernel.backend-spi.staged-results",
     "kernel.backend-spi.staged-results-by-run",
     "kernel.backend-spi.thread-enumeration",
@@ -3232,6 +3234,14 @@
     "kernel.syscall.protocol.modify_composition",
     "kernel.syscall.protocol.schema_roundtrip",
     "kernel.syscall.protocol.tree_manifest_identity",
+    "kernel.syscall.turn_order.advancing",
+    "kernel.syscall.turn_order.archived",
+    "kernel.syscall.turn_order.archivedMixed",
+    "kernel.syscall.turn_order.invalidArrival",
+    "kernel.syscall.turn_order.invalidUpdate",
+    "kernel.syscall.turn_order.olderMain",
+    "kernel.syscall.turn_order.root",
+    "kernel.syscall.turn_order.staleFork",
     "kernel.syscall.kernel-protocol-af.branch-set-head-rejects-lateral-lineage",
     "kernel.syscall.kernel-protocol-af.run-begin-step-rejects-out-of-order-step",
     "kernel.syscall.kernel-protocol-af.run-complete-rejects-missing-event-object",
@@ -3300,9 +3310,9 @@
   "summary": {
     "failedChecks": 0,
     "passedChecks": 68,
-    "totalChecks": 309,
+    "totalChecks": 319,
     "applicableChecks": 68,
-    "nonApplicableChecks": 241
+    "nonApplicableChecks": 251
   },
   "suiteId": "tuvren.kernel.protocol",
   "suiteVersion": "0.1.0"
