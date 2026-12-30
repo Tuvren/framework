@@ -1,8 +1,7 @@
 decisions:
   - id: OD-01
     question: "Should Tuvren support merging two divergent Branch histories into one canonical history?"
-    blocks:
-      - "product/capabilities.yaml#CAP-003"
+    blocks: ["product/capabilities.yaml#CAP-003"]
     options:
       - name: Defer canonical Branch merge
         pros:
@@ -20,10 +19,10 @@ decisions:
       date: 2026-08-19
       in: ".constitution/reports/2026-08-19-interview-realign.md"
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "For 1.0 keep divergent Branch histories separate. The host reconciles their outcomes."
-      chosen: "Defer canonical Branch merge"
+      summary: For 1.0 keep divergent Branch histories separate. The host reconciles their outcomes.
+      chosen: Defer canonical Branch merge
   - id: OD-02
     question: "Should parallel worker executions with an aggregation Step become the supported model for ephemeral multi-agent work?"
     blocks:
@@ -50,10 +49,10 @@ decisions:
       date: 2026-08-19
       in: ".constitution/reports/2026-08-19-interview-realign.md"
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Retain delegated workers, handoffs and ordered sequences for 1.0. Hosts combine child results and choose how to handle partial failures."
-      chosen: "Defer generalized fan-out and aggregation"
+      chosen: Defer generalized fan-out and aggregation
   - id: OD-03
     question: "Should Tuvren provide managed erasure for one subject inside a shared Scope, or limit its guarantee to Scope-level erasure?"
     blocks: [architecture/flows/flow-tenant-offboarding-erasure.md]
@@ -76,10 +75,10 @@ decisions:
       date: 2026-08-19
       in: ".constitution/reports/2026-08-19-interview-realign.md"
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "The erasure guarantee applies to a whole Scope. Hosts choose partition granularity and own keys, retention and finer cleanup."
-      chosen: "Guarantee Scope-level erasure"
+      chosen: Guarantee Scope-level erasure
   - id: OD-04
     question: "Should the deferred Bun upgrade block the independent public release readiness work?"
     blocks: [KRT-BN002, KRT-BN003, KRT-BN004, KRT-BN005, KRT-BN006, KRT-BN007]
@@ -527,10 +526,10 @@ decisions:
         - KRT-CZ009
         - KRT-DB001
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Keep kernel.mutant.activation in the kernel operations catalog as a test control with a closed observation schema."
-      chosen: "Declare it in the kernel catalog authored by KRT-DB001"
+      summary: Keep kernel.mutant.activation in the kernel operations catalog as a test control with a closed observation schema.
+      chosen: Declare it in the kernel catalog authored by KRT-DB001
   - id: OD-16
     question: "How do kernel certification plans express the deterministic codec obligations (arbitrary-record encoding and identity hashing, CBOR decoding, canonical rejection) that no catalogued syscall reaches?"
     blocks: [KRT-DJ001]
@@ -601,10 +600,10 @@ decisions:
         - KRT-DE005
         - KRT-DE006
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Certify overlapping attempts at transaction entry and correct serialization in each release order. Test cross-process races independently."
-      chosen: "Certify transaction-entry overlap and prove sensitivity with the stale-head mutant"
+      summary: Certify overlapping attempts at transaction entry and correct serialization in each release order. Test cross-process races independently.
+      chosen: Certify transaction-entry overlap and prove sensitivity with the stale-head mutant
   - id: OD-18
     question: "Does a manifest declaring adapter protocol 0.2.0 claim every 0.2.0 method family (handles, subscriptions and pull, storage reattachment, faults, clocks), or does each family apply only through the capabilities and storage kind the manifest declares?"
     blocks: [KRT-DE005, KRT-DE006]
@@ -643,9 +642,9 @@ decisions:
         - tools/conformance/adapter-protocol/stdio-host.ts
         - KRT-DE005
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Protocol 0.2.0 defines the available wire methods. Declared capabilities and storage determine the required method families."
+      summary: Protocol 0.2.0 defines the available wire methods. Declared capabilities and storage determine the required method families.
       chosen: "Version admits the wire surface; capabilities and storage kind bind each method family"
   - id: OD-19
     question: "kernel.edge-validation selects both the observable syscall edge checks and the legacy composite edge-validation handler, so an adapter whose kernel passes the syscall checks cannot claim it without also owing composites it never bound. How should kernel.memory's edge-validation obligations select?"
@@ -693,9 +692,9 @@ decisions:
         - rust/kernel-conformance-adapter/adapter-mutant.json
         - KRT-DE006
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Keep the seven legacy composite checks isolated under kernel.edge-validation.composite until replacements are proved. Canonical edge validation uses kernel.edge-validation."
+      summary: Keep the seven legacy composite checks isolated under kernel.edge-validation.composite until replacements are proved. Canonical edge validation uses kernel.edge-validation.
       chosen: "Split the capability; legacy composites require kernel.edge-validation.composite"
   - id: OD-23
     question: "@cfworker/json-schema 4.1.1, the assumed candidate, failed SPK-KRT-DM001. It accepted an invalid draft 2020-12 $dynamicRef case, accepted malformed schemas, and deferred unresolved-reference errors to validation time. Which interpreting JSON Schema validator replaces runtime Ajv?"
@@ -716,9 +715,11 @@ decisions:
         cons:
           - "The wrapper must detect malformed schemas and unresolved references itself, and must reject $dynamicRef and $dynamicAnchor at preparation because the library mis-validates them; the draft 2020-12 meta-schema itself uses those keywords."
           - "It mutates schemas while dereferencing, so the wrapper must clone them, and it asserts known formats, which is stricter than today's Ajv configuration."
-      - name: "z-schema 12.10.0 behind one synchronous Tuvren validation adapter"
-        pros: ["Synchronous validation fits both SDK and MCP callbacks. It caught malformed types and missing resources for all three tested dialects under restricted code generation."]
-        cons: ["The adapter must check fragments and duplicate identifiers before registration. The package has three direct dependencies and needs isolate qualification."]
+      - name: z-schema 12.10.0 behind one synchronous Tuvren validation adapter
+        pros:
+          - Synchronous validation fits both SDK and MCP callbacks. It caught malformed types and missing resources for all three tested dialects under restricted code generation.
+        cons:
+          - The adapter must check fragments and duplicate identifiers before registration. The package has three direct dependencies and needs isolate qualification.
     recommendation: "@hyperjump/json-schema 1.18.0 behind a @tuvren/core/schema-validation wrapper, prepared at registration"
     closure: ruling
     ruler: "Owner, after the EPIC-DM merge (ADR-0083 decision 1 reserves this ruling for the owner when the candidate fails)"
@@ -731,10 +732,10 @@ decisions:
       assumption: "Everything that depends on the validator waits: KRT-DM004, KRT-DM005, and KRT-DM006 are deferred, and validation keeps its 0.3.0 behavior. A plain inputSchema on a TuvrenToolDefinition is still validated by the runtime's Ajv. defineTool and jsonSchema without a host validator still accept unchecked input. Routing those helpers onto the Ajv path now would make them fail on runtimes that forbid code generation, which ADR-0083 records the owner rejected. Two facts found in review belong to KRT-DM004's acceptance: the Ajv path recompiles a schema on every turn because each turn's registry deep-clones the tool, and Ajv's instance cache grows with every compile. A schema that carries $id also fails on its second turn in the same process with 'schema with key or id ... already exists'."
       applied_by: []
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Select z-schema 12.10.0 for a single Tuvren-owned production validator. Keep synchronous validation for plain SDK schemas and honor explicit host validators. Distribute the adapter in a small shared implementation package and keep @tuvren/core dependency-free. Treat optional formats as annotations and honor explicit validation requirements."
-      chosen: "z-schema 12.10.0 behind one synchronous Tuvren validation adapter"
+      summary: Select z-schema 12.10.0 for a single Tuvren-owned production validator. Keep synchronous validation for plain SDK schemas and honor explicit host validators. Distribute the adapter in a small shared implementation package and keep @tuvren/core dependency-free. Treat optional formats as annotations and honor explicit validation requirements.
+      chosen: z-schema 12.10.0 behind one synchronous Tuvren validation adapter
   - id: OD-24
     question: "After an iteration fails hard, how do the branch head and the turn head return to the stable head in one kernel transaction, so failed iteration work is never observable (ADR-0083 decision 4)? SPK-KRT-DM001 found that no existing syscall does both. The kernel specification is ambiguous about who moves the turn head during a checkpoint: docs/KrakenKernelSpecification.md line 435 says the Turn head advances as TurnNodes are created, line 439 says it is updated via turn.updateHead, and section 5.5 is silent. Both the TypeScript and Rust kernels move the turn head inside the checkpoint, all four TypeScript backends enforce that an active run stays aligned with the turn head, and no kernel conformance plan observes a turn head after a checkpoint."
     blocks: [KRT-DM003]
@@ -765,10 +766,10 @@ decisions:
       assumption: "KRT-DM003 is deferred, so the failure path keeps today's head behavior. KRT-DM002's checks are written against it, and the backend head mismatch from finalization appears only as a subsequent error. When the rewind lands, finalization stops failing. The two runtime-lifecycle-ext.tool-admission checks must then drop their subsequentErrors length and non-fatal-event assertions, or they go red."
       applied_by: [KRT-DM002]
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Fail the run and restore the Branch and Turn heads to the stable position in one kernel transaction. Retain only the failure record and diagnostics. Never publish partial work as a readable archive."
-      chosen: "A compound kernel operation that completes the run as failed and rewinds both heads atomically (proposed name run.failAndRewind)"
+      summary: Fail the run and restore the Branch and Turn heads to the stable position in one kernel transaction. Retain only the failure record and diagnostics. Never publish partial work as a readable archive.
+      chosen: A compound kernel operation that completes the run as failed and rewinds both heads atomically (proposed name run.failAndRewind)
   - id: OD-20
     question: "On a backend that advertises a shared backend clock, which clock stamps the kernel's non-lease durable timestamps (thread, branch, turn, run, node, staged-result, checkpoint createdAtMs and updatedAtMs)? The specification assigns only lease stamping to backend time (section 5.2, ADR-0050)."
     blocks: [KRT-DF003, KRT-DF004, KRT-DF005]
@@ -800,10 +801,10 @@ decisions:
         - spec/conformance/kernel/operations.json
         - KRT-DF003
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Use a single clock source for every kernel-stamped timestamp within a transaction. Reject backward updates instead of clamping them."
-      chosen: "One transaction clock per durable store"
+      summary: Use a single clock source for every kernel-stamped timestamp within a transaction. Reject backward updates instead of clamping them.
+      chosen: One transaction clock per durable store
   - id: OD-21
     question: "At the intermediate checkpoint fault points (after-turn-node-write-before-head, after-head-move-before-staging-clear), must recovery roll back to the baseline, or must an implementation whose turn-node write or head move was separately durable roll forward (KrakenKernelSpecification section 5.5: a durably visible post-checkpoint TurnNode means the checkpoint committed)?"
     blocks: [KRT-DF004, KRT-DO002, KRT-DO007]
@@ -875,7 +876,7 @@ decisions:
         - rust/kernel-conformance-adapter
         - KRT-DF005
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Ratify process routing, spawn, grouped outcome collection, backend clock selection and per-profile bundles. A cross-process race must demonstrate overlapping entry, one successful commit and one safe rejection, whichever writer wins."
       chosen: "Additive runner-owned shapes (collect step, process selector with spawn, setClock source server, per-profile bundles)"
@@ -947,9 +948,9 @@ decisions:
         - spec/conformance/kernel/kernel-process-crash-undetected.json
     proposed_by: EPIC-DO @ 98af76b
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Accept the existing early-node control for all three intermediate crash claims when each genuine fault is reached and its designated rollback assertion detects the leak. Publish the limits."
+      summary: Accept the existing early-node control for all three intermediate crash claims when each genuine fault is reached and its designated rollback assertion detects the leak. Publish the limits.
       chosen: "Commit the tree, paths, and TurnNode early and run the dependent tail in one real transaction"
   - id: OD-27
     question: "Moving the six legacy plans and two fixture-set sources out of the canonical kernel authority packet removes referenced conformance plans and declared authoritative sources, which guidelines §2.1 classes as a major packet change. While the packet is still 0.x, does a major change bump it to 1.0.0 or bump the minor version?"
@@ -967,9 +968,11 @@ decisions:
           - Leaves 1.0.0 for when the kernel catalog stabilises.
         cons:
           - "Contradicts guidelines §2.1 as written until Stage 3 adds a 0.x clause."
-      - name: "Keep Tuvren-owned artifacts on 0.y.z until explicit owner approval of stability"
-        pros: ["Reserves 1.0 for demonstrated stability and an explicit owner decision. Allows intentional changes during stabilization."]
-        cons: ["Requires correcting the five premature labels, updating their references and regenerating affected evidence."]
+      - name: Keep Tuvren-owned artifacts on 0.y.z until explicit owner approval of stability
+        pros:
+          - Reserves 1.0 for demonstrated stability and an explicit owner decision. Allows intentional changes during stabilization.
+        cons:
+          - "Requires correcting the five premature labels, updating their references and regenerating affected evidence."
     recommendation: "Bump to 1.0.0 as guidelines §2.1 states"
     closure: ruling
     ruler: Owner
@@ -985,10 +988,10 @@ decisions:
         - spec/conformance/kernel/operations.json
         - KRT-DQ003
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "All Tuvren-owned versions stay on 0.y.z until the owner personally proves stability and explicitly authorizes 1.0. Use the next minor for a breaking change in the meantime."
-      chosen: "Keep Tuvren-owned artifacts on 0.y.z until explicit owner approval of stability"
+      summary: All Tuvren-owned versions stay on 0.y.z until the owner personally proves stability and explicitly authorizes 1.0. Use the next minor for a breaking change in the meantime.
+      chosen: Keep Tuvren-owned artifacts on 0.y.z until explicit owner approval of stability
   - id: OD-28
     question: "Can busy-branch, lateral-head, and cross-thread kernel.memory claims be detected by a mutant that accepts the forbidden operation?"
     blocks:
@@ -1038,9 +1041,11 @@ decisions:
         pros: [Avoids a new API or an async-context dependency.]
         cons:
           - Loses rejection of nested transactions and cross-context handle access during an active transaction.
-      - name: "Full transaction guards by default with explicit opt-in to limited portable behavior"
-        pros: ["First-party hosts provide causal async context where supported. A portable host must explicitly accept the reduced guarantees."]
-        cons: ["Changes the construction default. Hosts without causal tracking must supply it, explicitly select the limited mode or receive a configuration error."]
+      - name: Full transaction guards by default with explicit opt-in to limited portable behavior
+        pros:
+          - First-party hosts provide causal async context where supported. A portable host must explicitly accept the reduced guarantees.
+        cons:
+          - "Changes the construction default. Hosts without causal tracking must supply it, explicitly select the limited mode or receive a configuration error."
     recommendation: Design explicit transaction scope and preserve both guards
     closure: ruling
     ruler: "Framework owner, before KRT-DL002"
@@ -1050,10 +1055,10 @@ decisions:
       in: EPIC-DK
     proposed_by: EPIC-DK @ 20edaab
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Resolve this duplicate through OD-30. Require full transaction guards by default and explicit opt-in to the limited portable mode."
-      chosen: "Full transaction guards by default with explicit opt-in to limited portable behavior"
+      summary: Resolve this duplicate through OD-30. Require full transaction guards by default and explicit opt-in to the limited portable mode.
+      chosen: Full transaction guards by default with explicit opt-in to limited portable behavior
   - id: OD-30
     question: "How should the built-in backends preserve nested-transaction rejection and reject cross-context handle use when the portable path cannot depend on AsyncLocalStorage?"
     blocks: [KRT-DL002]
@@ -1080,9 +1085,11 @@ decisions:
         cons:
           - "A memory backend constructed without an async context rejects nesting only in the synchronous prefix of work: a transaction nested after the first await waits on the scope and never completes, and a handle used from an unrelated task while its transaction is active is accepted."
           - First-party Node hosts that construct the memory backend without an async context (the SDK default path and the REPL host) lose the two rejections until they pass one.
-      - name: "Full transaction guards by default with explicit opt-in to limited portable behavior"
-        pros: ["First-party hosts provide causal async context where supported. A portable host must explicitly accept the reduced guarantees."]
-        cons: ["Changes the construction default. Hosts without causal tracking must supply it, explicitly select the limited mode or receive a configuration error."]
+      - name: Full transaction guards by default with explicit opt-in to limited portable behavior
+        pros:
+          - First-party hosts provide causal async context where supported. A portable host must explicitly accept the reduced guarantees.
+        cons:
+          - "Changes the construction default. Hosts without causal tracking must supply it, explicitly select the limited mode or receive a configuration error."
     recommendation: Synchronous-entry guard with an optional host-supplied async context
     closure: ruling
     ruler: Framework owner
@@ -1101,10 +1108,10 @@ decisions:
       in: EPIC-DK
     proposed_by: EPIC-DL @ e4de51c
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Require full transaction guards by default. First-party hosts provide context tracking where available. Limited portable behavior requires an explicit choice."
-      chosen: "Full transaction guards by default with explicit opt-in to limited portable behavior"
+      summary: Require full transaction guards by default. First-party hosts provide context tracking where available. Limited portable behavior requires an explicit choice.
+      chosen: Full transaction guards by default with explicit opt-in to limited portable behavior
   - id: OD-31
     question: "The 27 kernel.backend-spi ignore-*-rejection controls activate only when a native error code equals the invariant identifier, ends in _backend_<invariant>, or matches one of two first-party aliases, so an out-of-tree TypeScript backend with its own error codes leaves them unactivated and cannot obtain a kernel.backend-spi certificate. How does an out-of-tree backend make those controls activate?"
     blocks: [KRT-DN006, KRT-DN007]
@@ -1181,10 +1188,10 @@ decisions:
       in: EPIC-DL
     proposed_by: EPIC-DL @ e4de51c
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Keep the shared persistent-reopen profile minimal. Add an optional cross-language profile for reopened lease, liveness and thread-time fields when another durable port needs it."
-      chosen: "Keep the reopened liveness and thread fields at the SPI seam"
+      chosen: Keep the reopened liveness and thread fields at the SPI seam
   - id: OD-33
     question: "Defensive cloning of native references is not observable at the serialized SPI seam, and package tests hold it only for the memory backend and the shared backend package. Do the SQLite and PostgreSQL backends need their own native-reference cloning package tests?"
     blocks:
@@ -1213,10 +1220,10 @@ decisions:
       in: EPIC-DL
     proposed_by: EPIC-DL @ e4de51c
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Add native mutation tests for both SQLite and PostgreSQL and link them from the obligation map."
-      chosen: "Add native-reference cloning package tests to SQLite and PostgreSQL"
+      summary: Add native mutation tests for both SQLite and PostgreSQL and link them from the obligation map.
+      chosen: Add native-reference cloning package tests to SQLite and PostgreSQL
   - id: OD-45
     question: "Must turn finalization validate active message bodies that no consumer reads, so that a body erased or lost after the last iteration still fails the turn?"
     blocks: [KRT-B009]
@@ -1254,10 +1261,10 @@ decisions:
         - typescript/runtime/test/runtime-core.head-reads.test.ts
         - KRT-B009
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Validate message content at each actual read. Metadata-only finalization need not reread the active history."
-      chosen: "Validate where a consumer reads"
+      summary: Validate message content at each actual read. Metadata-only finalization need not reread the active history.
+      chosen: Validate where a consumer reads
   - id: OD-46
     question: "Does a runtime that takes over an expired run inherit the turn's original wall-clock deadline, or does it start a new one?"
     blocks: [CAP-054, KRT-B001]
@@ -1292,10 +1299,10 @@ decisions:
         - typescript/runtime/src/lib/runtime-core-execution-session.ts
         - KRT-B001
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Keep one durable deadline for the whole Turn, including approval waits and changes of execution owner. Stop admitting work at expiry and bound finalization and hooks separately."
-      chosen: "Inherit the original deadline"
+      chosen: Inherit the original deadline
   - id: OD-47
     question: "When one approval request covers several calls of a sequential batch, do the decided calls run at once, or do they wait for the undecided calls between them?"
     blocks: [KRT-B004]
@@ -1322,7 +1329,7 @@ decisions:
       assumption: "Decided calls are carried out first, in the order of the request, as on master. The calls nobody decided then continue in the assistant's order. The recommendation is not applied, because it needs a durable record that KRT-B004 may not add."
       applied_by: [typescript/runtime/src/lib/tool-execution.ts, KRT-B004]
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Keep the assistant’s original call order for sequential batches. Persist each approval, rejection and edit before acting on it."
       chosen: "Keep the assistant's order throughout"
@@ -1351,10 +1358,10 @@ decisions:
       in: EPIC-C
     proposed_by: EPIC-C @ 8f0a9b2
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Use actual creation order for predecessor eligibility. A later turn cannot invalidate an earlier one, even when clocks tie or regress. No legacy order migration is required for the unused pre-1.0 stores."
-      chosen: "Only turns that preceded it"
+      chosen: Only turns that preceded it
   - id: OD-40
     question: "How does the AI SDK bridge represent a durable result of a provider-owned tool call in the next provider request?"
     blocks: [tech-spec/contracts/providers.meta.yaml]
@@ -1376,9 +1383,11 @@ decisions:
         pros: [Needs no representation and always gives a valid request.]
         cons:
           - The model loses the result and may repeat a provider call that has side effects.
-      - name: "Prefer proven self-contained native replay with a labeled portable fallback"
-        pros: ["Honors typed history and native continuity when the adapter can reconstruct it entirely from local evidence."]
-        cons: ["Needs provider-specific evidence, a safe fallback and explicit incompatibility when neither representation obeys the protocol."]
+      - name: Prefer proven self-contained native replay with a labeled portable fallback
+        pros:
+          - Honors typed history and native continuity when the adapter can reconstruct it entirely from local evidence.
+        cons:
+          - "Needs provider-specific evidence, a safe fallback and explicit incompatibility when neither representation obeys the protocol."
     recommendation: Self-contained assistant text
     closure: ruling
     ruler: Repository owner
@@ -1394,10 +1403,10 @@ decisions:
       in: EPIC-D
     proposed_by: EPIC-D @ 8f0a9b2
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Preserve the typed provider-owned result. For a later request, prefer a native replay that is proven self-contained. Otherwise use a labeled, protocol-valid rendering of the stored observation or return a typed incompatibility error."
-      chosen: "Prefer proven self-contained native replay with a labeled portable fallback"
+      chosen: Prefer proven self-contained native replay with a labeled portable fallback
   - id: OD-41
     question: "How does durable history keep continuity for reasoning that the published shape cannot express: a block without text that is not redacted, and a block that resumes after another block has started?"
     blocks:
@@ -1429,10 +1438,10 @@ decisions:
       in: EPIC-D
     proposed_by: EPIC-D @ 8f0a9b2
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Extend stream and history contracts to preserve block identity, ordering and opaque continuity without requiring display text. Keep redaction distinct."
-      chosen: "Extend the reasoning contract"
+      chosen: Extend the reasoning contract
   - id: OD-48
     question: "When a runner started by the compatibility refresh ends without usable structured output (a nonzero exit with unparseable output, exit zero with malformed output, or a nonzero exit beside output that reports a pass), which checks ran is unknown. A harness target has no suite manifest at all; an interop target has one, but a manifest says what was planned, not what ran. How is such a runner-level failure recorded in tracked compatibility evidence without inventing executed checks?"
     blocks: [KRT-E002]
@@ -1467,10 +1476,10 @@ decisions:
       in: EPIC-E
     proposed_by: EPIC-E @ 6461498
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
-      summary: "Stop publication in every refresh mode if any runner does not provide usable structured output. Keep the previous complete generation and retain diagnostics in ignored logs."
-      chosen: "Stop the refresh before publication"
+      summary: Stop publication in every refresh mode if any runner does not provide usable structured output. Keep the previous complete generation and retain diagnostics in ignored logs.
+      chosen: Stop the refresh before publication
   - id: OD-49
     question: "Inside one verification invocation, a second consumer may take a negative-control report that an earlier consumer of the same invocation executed instead of executing the same controls again. What must be established as equal between the two consumers before that reuse is allowed?"
     blocks: [KRT-E008]
@@ -1517,7 +1526,7 @@ decisions:
       in: EPIC-E
     proposed_by: EPIC-E @ 6461498
     ruling:
-      ref: .constitution/reports/2026-12-28-interview-realign.md
+      ref: ".constitution/reports/2026-12-28-interview-realign.md"
       date: 2026-12-28
       summary: "Reuse complete passing control groups only inside one verification invocation with equal bound inputs, working directory, child environment and stable host checks. Execute again on uncertainty."
       chosen: "The inputs the certificate binds, by-construction equality of the consumers, and host tripwires"
@@ -1528,14 +1537,14 @@ decisions:
     options:
       - name: Keep consistency checks and live conformance
         pros:
-          - "Uses the existing verification and publication workflow without another expensive run."
+          - Uses the existing verification and publication workflow without another expensive run.
         cons:
-          - "A plausible edit to an individual measurement may still pass consistency checks."
+          - A plausible edit to an individual measurement may still pass consistency checks.
       - name: Compare independently regenerated stable measurements
         pros:
-          - "Can identify divergence from a fresh run using the checked-out implementation."
+          - Can identify divergence from a fresh run using the checked-out implementation.
         cons:
-          - "Costs another execution and requires an explicit policy for legitimate variation."
+          - Costs another execution and requires an explicit policy for legitimate variation.
       - name: Require an independent publication attestation
         pros:
           - "Can bind reviewed evidence to a producer outside the editor's control."
@@ -1543,12 +1552,12 @@ decisions:
           - "Adds a trusted publisher, verification process and retention policy."
     recommendation: Keep consistency checks and live conformance
     closure: ruling
-    ruler: "Repository owner after a bounded review of measurement assurance and cost"
+    ruler: Repository owner after a bounded review of measurement assurance and cost
     waiting_on: "A comparison of the assurance needed for tracked measurements, the cost of independent regeneration and the availability of a trusted publisher."
     status: open
     asked:
       date: 2026-12-28
-      in: .constitution/reports/2026-12-28-interview-realign.md
+      in: ".constitution/reports/2026-12-28-interview-realign.md"
     interim:
       assumption: "Retain the current consistency check, scoped diagnostics and live conformance. Make no independent authenticity claim for stored measurements."
       applied_by:

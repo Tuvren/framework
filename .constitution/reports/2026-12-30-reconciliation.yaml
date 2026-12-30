@@ -1,0 +1,27 @@
+date: 2026-12-30
+commit: d377ee5
+epics: ["N"]
+commit_mappings:
+  - record: ".constitution/tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml closeout.patches[0].commit"
+    from: 0c797255125d99ed29102fc8ae339fe9eb4b4247
+    to: dadc2b4ba84fde73dc184a6b35765f2cea19ff36
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml closeout.obligation_resolutions[0].evidence.version"
+    from: 5272b232e89721b5c283244ce759ca087e7abec2
+    to: 37cdfcc3fbc7662416def050f21101d50e259084
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml closeout.spec_patches[0].commit"
+    from: 5272b232e89721b5c283244ce759ca087e7abec2
+    to: 37cdfcc3fbc7662416def050f21101d50e259084
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml closeout.spec_patches[1].commit"
+    from: 5272b232e89721b5c283244ce759ca087e7abec2
+    to: 37cdfcc3fbc7662416def050f21101d50e259084
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml closeout.spec_patches[2].commit"
+    from: 5272b232e89721b5c283244ce759ca087e7abec2
+    to: 37cdfcc3fbc7662416def050f21101d50e259084
+    method: patch-id
+routed: []
+proposed_decisions: []
+candidate_terms: []

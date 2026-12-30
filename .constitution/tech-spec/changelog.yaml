@@ -1,4 +1,14 @@
 entries:
+  - version: v0.52.1
+    date: 2026-12-30
+    changed:
+      - ".constitution/tech-spec/stack.yaml: Record the Bun 1.5.0 override and use devenv.nix as the source for its platform checksums. (37cdfcc3fbc7662416def050f21101d50e259084, EPIC-N)"
+      - ".constitution/tech-spec/guidelines.md: Keep source checks, declaration emit, API extraction and README checks aligned on upgrades. (37cdfcc3fbc7662416def050f21101d50e259084, EPIC-N)"
+      - ".constitution/tech-spec/adrs/ADR-0074-devenv-refresh-lands-with-the-weaver-manifest-migration-and-bun-1-4.md: Document the Bun 1.5 qualification, asynchronous assertions, cache inputs and manual installer review. (37cdfcc3fbc7662416def050f21101d50e259084, EPIC-N)"
+    upstream:
+      product: v0.14.0
+      architecture: v0.17.0
+    by: reconcile
   - version: v0.52.0
     date: 2026-12-28
     by: stage

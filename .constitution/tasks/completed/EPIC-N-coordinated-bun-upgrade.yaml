@@ -1,27 +1,27 @@
-id: N
-name: "Qualify Bun 1.5 and keep the release and verification toolchains aligned"
+id: "N"
+name: Qualify Bun 1.5 and keep the release and verification toolchains aligned
 kind: tooling
 capabilities: [CAP-035, CAP-036, CAP-049, CAP-070]
 depends_on: [A, E]
 priority: 1
 scope:
   paths:
-    - "devenv.nix"
-    - "devenv.lock"
-    - "package.json"
-    - "bun.lock"
-    - "tools/scripts"
-    - "tools/conformance"
-    - "typescript/runtime/test"
-    - "typescript/sdk/test"
-    - "typescript/host/repl/test"
-    - "typescript/kernel/testkit/project.json"
-    - "reports/compatibility"
+    - devenv.nix
+    - devenv.lock
+    - package.json
+    - bun.lock
+    - tools/scripts
+    - tools/conformance
+    - typescript/runtime/test
+    - typescript/sdk/test
+    - typescript/host/repl/test
+    - typescript/kernel/testkit/project.json
+    - reports/compatibility
     - ".github"
     - ".gitignore"
-    - "nx.json"
-    - "AGENTS.md"
-    - "README.md"
+    - nx.json
+    - AGENTS.md
+    - README.md
     - ".changeset"
   tech_spec_patchable:
     - ".constitution/tech-spec/stack.yaml"
@@ -36,19 +36,21 @@ estimated_diff_lines: 5900
 estimate_source: planned
 tickets:
   - id: KRT-N001
-    title: "Rehearse one consistent Bun 1.5 toolchain"
+    title: Rehearse one consistent Bun 1.5 toolchain
     type: Chore
     effort: 3
     depends_on: []
     category: Dependency-Upgrade
     verification:
-      command: "bun run check"
+      command: bun run check
       expected: "Exit 0. Toolchain resolution, source diagnostics and the second incremental run agree across platforms without tracked output."
     description: "Select an exact Bun 1.5 patch and verify available archives for every supported platform. Update the environment, package manager, type declarations and lockfile together. Check TypeScript 7.1 diagnostics, incremental output and default target changes against the current source lane. Follow the owner’s retirement of the TypeScript 6 fallback. Keep one supported compiler API."
     acceptance:
       mode: contract_test
-      evidence: "A fresh setup resolves the intended runtime and types. Source-only tooling and package checks agree with the recorded configuration. Repeating checks produces no tracked changes or artificial cache misses. A negative source change still fails. A types-only update cannot pass as the coordinated upgrade."
-    flows: [flow-authority-packet-driven-conformance, flow-reference-host-proves-sdk]
+      evidence: A fresh setup resolves the intended runtime and types. Source-only tooling and package checks agree with the recorded configuration. Repeating checks produces no tracked changes or artificial cache misses. A negative source change still fails. A types-only update cannot pass as the coordinated upgrade.
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-reference-host-proves-sdk
     certainty: assumed
     status: done
   - id: KRT-N002
@@ -57,36 +59,38 @@ tickets:
     effort: 3
     depends_on: [KRT-N001]
     verification:
-      command: "bun run verify"
+      command: bun run verify
       expected: "Exit 0. The release gate, declaration builds, compatibility renderer and installed-package checks pass on the selected Bun version."
     description: "Run the full workflow with the chosen pins. Maintain the existing declaration compiler and asynchronous compiler API unless a separate decision changes them. Verify README support rendering, cancellation, worktree cleanliness and the manual review route for action changes."
     acceptance:
       mode: invariant
       evidence: "A changed public type is detected, the unchanged snapshot verifies, declaration emit covers both SDK entrypoints, and a drifted README table fails on the new renderer. Check the pinned CI bootstrap, lockfile installation, verification and package consumer smoke. Confirm the publication rehearsal needs no actual publish."
-    flows: [flow-authority-packet-driven-conformance, flow-multi-implementation-conformance-compatibility, flow-reference-host-proves-sdk]
+    flows:
+      - flow-authority-packet-driven-conformance
+      - flow-multi-implementation-conformance-compatibility
+      - flow-reference-host-proves-sdk
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-A#follow-up:af9a489df189"
+    replaces: ["EPIC-A#follow-up:af9a489df189"]
 closeout:
   tickets_completed: [KRT-N001, KRT-N002]
   tickets_deferred: []
   points_completed: 6
   spec_patches:
     - path: ".constitution/tech-spec/stack.yaml"
-      summary: "Record the Bun 1.5.0 override and use devenv.nix as the source for its platform checksums."
-      commit: 5272b232e89721b5c283244ce759ca087e7abec2
+      summary: Record the Bun 1.5.0 override and use devenv.nix as the source for its platform checksums.
+      commit: 37cdfcc3fbc7662416def050f21101d50e259084
     - path: ".constitution/tech-spec/guidelines.md"
       summary: "Keep source checks, declaration emit, API extraction and README checks aligned on upgrades."
-      commit: 5272b232e89721b5c283244ce759ca087e7abec2
+      commit: 37cdfcc3fbc7662416def050f21101d50e259084
     - path: ".constitution/tech-spec/adrs/ADR-0074-devenv-refresh-lands-with-the-weaver-manifest-migration-and-bun-1-4.md"
       summary: "Document the Bun 1.5 qualification, asynchronous assertions, cache inputs and manual installer review."
-      commit: 5272b232e89721b5c283244ce759ca087e7abec2
+      commit: 37cdfcc3fbc7662416def050f21101d50e259084
   patches:
     - stage: tasks
       path: tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml
       summary: "Cover the affected runtime, SDK and host assertions and the kernel testkit typecheck inputs."
-      commit: 0c797255125d99ed29102fc8ae339fe9eb4b4247
+      commit: dadc2b4ba84fde73dc184a6b35765f2cea19ff36
   changelog_entries:
     - directory: tasks
       type: changed
@@ -100,8 +104,47 @@ closeout:
       evidence:
         kind: repository
         ref: tools/scripts/lib/workflow-actions.test.ts
-        version: 5272b232e89721b5c283244ce759ca087e7abec2
+        version: 37cdfcc3fbc7662416def050f21101d50e259084
         date: 2026-12-30
         note: "All 16 workflow checks passed, including rejection of an unreviewed installer commit. The upstream v23 tag resolves to 3138316df39ed29be04236d7ffc686fa525866aa. The composite and release workflow use that commit and version comment, matching tools/scripts/lib/reviewed-actions.ts. ADR-0074 records the manual update procedure."
   code_decisions: []
   settled: []
+  actuals:
+    diff_lines: 386
+    files_touched: 33
+    milestones: 7
+    review_rounds: 1
+    per_ticket:
+      - id: KRT-N001
+        diff_lines: 11
+        review_rounds: 0
+      - id: KRT-N002
+        diff_lines: 0
+        review_rounds: 0
+    shared_commits:
+      - commit: 6f0dc62812d9c8a8179b6274a8f5d472c98b92aa
+        tickets: [KRT-N001, KRT-N002]
+        diff_lines: 20
+        review: true
+      - commit: be437863ff6b8e8538106c50a687223eccd459b5
+        tickets: [KRT-N001, KRT-N002]
+        diff_lines: 41
+        review: false
+      - commit: 682b4d26d7656fc3f990b38e318fd266ab5e6bee
+        tickets: [KRT-N001, KRT-N002]
+        diff_lines: 2
+        review: false
+      - commit: 37cdfcc3fbc7662416def050f21101d50e259084
+        tickets: [KRT-N001, KRT-N002]
+        diff_lines: 23
+        review: false
+      - commit: 857592676e1a6f396671e4513ae07ddba54d4ffc
+        tickets: [KRT-N001, KRT-N002]
+        diff_lines: 280
+        review: false
+      - commit: dadc2b4ba84fde73dc184a6b35765f2cea19ff36
+        tickets: [KRT-N001, KRT-N002]
+        diff_lines: 9
+        review: false
+    merged_commit: d377ee5
+    measured_at: 2026-12-30

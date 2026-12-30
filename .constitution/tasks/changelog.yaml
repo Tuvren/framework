@@ -1,4 +1,16 @@
 entries:
+  - version: v0.55.1
+    date: 2026-12-30
+    changed:
+      - "EPIC-N aligns the development shell, package manager and installed declarations on Bun 1.5.0. Verification and publication preflight check both the running executable and the Bun version selected by PATH. Source checks account for the running Bun version, and asynchronous tests wait for their assertions before inspecting state or cleaning up."
+      - "tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml: Cover the affected runtime, SDK and host assertions and the kernel testkit typecheck inputs. (dadc2b4ba84fde73dc184a6b35765f2cea19ff36, EPIC-N)"
+      - "EPIC-N Qualify Bun 1.5 and keep the release and verification toolchains aligned archived: 2 tickets, 6 points, 386 diff lines, 1 review round"
+    upstream:
+      product: v0.14.0
+      architecture: v0.17.0
+      tech-spec: v0.52.1
+    fast_lane_through: d377ee5aed342ea4a3580790e1c73cde34689e8f
+    by: reconcile
   - version: v0.55.0
     date: 2026-12-28
     by: stage
