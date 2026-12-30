@@ -35,6 +35,7 @@ import { readClaimedProfiles } from "../conformance/certification/profile.js";
 import { readAdapterManifest } from "../conformance/harness/run-plans.js";
 import { controlPartition } from "../conformance/meta-conformance/negative-control-config.js";
 import type { ControlPartition } from "../conformance/meta-conformance/negative-control-config.js";
+import { runCommand } from "./lib/command-runner.js";
 
 const ROOT = process.cwd();
 
@@ -162,7 +163,7 @@ try {
     "inventory" in parsedManifest && Array.isArray(parsedManifest.inventory)
       ? parsedManifest.inventory
       : [];
-  const completedProjects = new Set<string>();
+  const certificates = new Map<string, string[]>();
   if (exitCode === 0) {
     for (const entry of certified) {
       if (
@@ -251,34 +252,39 @@ try {
           `${match.adapter} does not claim required profile ${entry.profile}`
         );
       }
-      if (completedProjects.has(entry.project)) {
-        continue;
-      }
-      completedProjects.add(entry.project);
-      const certificate = spawnSync(
+      certificates.set(entry.project, [
         "bun",
-        [
-          "tools/conformance/harness/run.ts",
-          "--adapter",
-          match.adapter,
-          "--control-report",
-          report,
-          "--require-certified",
-          "--evidence-out",
-          path.join(directory, entry.project, "evidence.json"),
-          "--concurrency",
-          "4",
-          "--summary-only",
-        ],
-        { cwd: ROOT, stdio: "inherit" }
-      );
-      if (certificate.status !== 0) {
-        exitCode = certificate.status ?? 1;
+        "tools/conformance/harness/run.ts",
+        "--adapter",
+        match.adapter,
+        "--control-report",
+        report,
+        "--require-certified",
+        "--evidence-out",
+        path.join(directory, entry.project, "evidence.json"),
+        "--concurrency",
+        "4",
+        "--summary-only",
+      ]);
+    }
+    if (partition && certificates.size === 0) {
+      throw new Error(`No certified projects in the ${partition} partition`);
+    }
+    // The report is immutable and each implementation owns its storage and
+    // output directory. Wait for every child before cleanup, even on failure.
+    const results = await Promise.allSettled(
+      [...certificates.values()].map((command) =>
+        runCommand(command, { cwd: ROOT })
+      )
+    );
+    for (const result of results) {
+      if (result.status === "rejected") {
+        throw result.reason;
+      }
+      if (result.value.code !== 0) {
+        exitCode = result.value.code;
         break;
       }
-    }
-    if (partition && completedProjects.size === 0) {
-      throw new Error(`No certified projects in the ${partition} partition`);
     }
   }
 } catch (error: unknown) {

@@ -48,6 +48,7 @@ import {
   controlOutcomes,
   controlRunId,
 } from "../certification/control-link.ts";
+import { readProfileAuthority } from "../certification/profile.ts";
 import {
   computeImplementationDigest,
   computeVerifierDigests,
@@ -623,7 +624,9 @@ const readSharedProfile = (
 };
 
 export const runControlSelection = async (
-  selection: ReturnType<typeof selectControlConfigs>,
+  selection: ReturnType<typeof selectControlConfigs> & {
+    profileSizes?: ReadonlyMap<string, number>;
+  },
   execute: (
     config: NegativeControlPortConfig
   ) => Promise<NegativeControlReport>,
@@ -670,11 +673,15 @@ export const runControlSelection = async (
       readSharedProfile(text, group, reused);
     }
   }
-  const reports = await runControlBatches(configs, async (config) => {
-    const report = reused.get(config) ?? (await execute(config));
-    process.stdout.write(formatNegativeControlSummary(report));
-    return report;
-  });
+  const reports = await runControlBatches(
+    configs,
+    async (config) => {
+      const report = reused.get(config) ?? (await execute(config));
+      process.stdout.write(formatNegativeControlSummary(report));
+      return report;
+    },
+    selection.profileSizes
+  );
   const publications = [...pending].map(([profile, key]) => ({
     profile,
     key,
@@ -720,8 +727,17 @@ const main = async (): Promise<void> => {
   const selection = await selectControlInvocation(process.argv.slice(2));
   const { options, groups } = selection;
   const input = await certificationInput(options.authority);
+  const profiles = await readProfileAuthority(
+    [...new Set(selection.configs.map(({ packet }) => packet))],
+    input
+  );
+  const profileSizes = new Map(
+    [...profiles.values()]
+      .flat()
+      .map((profile) => [profile.profileId, profile.negativeControls.length])
+  );
   const { reports, checkInputs, publish } = await runControlSelection(
-    selection,
+    { ...selection, profileSizes },
     (config) => runNegativeControls(config, { ...options, authority: input })
   );
   const gateFailures: string[] = [];
