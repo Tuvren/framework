@@ -335,7 +335,8 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
   @override
   ReclamationSummary reclaim(int nowMs) {
     final st = _state;
-    return reclaimScope(
+    final summary = reclaimScope(
+      trackedTurnHead: (runId) => st.turns.trackedTurn(runId)?.headTurnNodeHash,
       retainTurns: st.turns.retain,
       runs: st.runs,
       nodes: st.nodes,
@@ -346,5 +347,7 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
       stagedByRun: st.stagedByRun,
       nowMs: nowMs,
     );
+    st.turns.retainRuns(st.runs);
+    return summary;
   }
 }

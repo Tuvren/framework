@@ -28,8 +28,7 @@
 // typescript/kernel/backends/memory's delegate to
 // @tuvren/backend-shared's reclaimBackendState, scoped down to the Go
 // port's simpler storage shape: TurnTree.Manifest holds hashes directly
-// (no ordered-path chunk indirection) and there is no separate Turn
-// entity to track.
+// (no ordered-path chunk indirection).
 package kernel
 
 import "math"
@@ -137,7 +136,7 @@ func computeGraceHorizonMs(runs map[string]Run, nowMs int64) int64 {
 }
 
 // seedLiveRoots pushes every non-archived branch head, every thread root,
-// and every active run's start node plus created-turn-node lineage onto
+// and every active run's start, tracked Turn head and created nodes onto
 // turnNodeStack, and keeps every active run's currently-staged (drained-
 // but-not-yet-checkpointed) result object directly.
 //
@@ -165,8 +164,13 @@ func seedLiveRoots(st *scopeState, turnNodeStack *[]string, keepObjects map[stri
 		*turnNodeStack = append(*turnNodeStack, thread.RootTurnNodeHash)
 	}
 	for _, run := range st.runs {
-		if !isActiveRunStatus(run.Status) {
+		if !isActiveRunStatus(run.Status) && run.PendingCheckpointHash == "" {
 			continue
+		}
+		if id, tracked := st.turns.trackedRuns[run.RunID]; tracked {
+			if i := st.turns.index(id); i >= 0 {
+				*turnNodeStack = append(*turnNodeStack, st.turns.entries[i].HeadTurnNodeHash)
+			}
 		}
 		*turnNodeStack = append(*turnNodeStack, run.StartTurnNodeHash)
 		*turnNodeStack = append(*turnNodeStack, run.CreatedTurnNodes...)
@@ -296,6 +300,9 @@ func sweepBackend(st *scopeState, keepObjects, keepTurnNodes, keepTurnTrees map[
 	releasedRuns := 0
 	for runID, run := range st.runs {
 		retained := keepTurnNodes[run.StartTurnNodeHash]
+		if id, tracked := st.turns.trackedRuns[runID]; tracked && st.turns.index(id) < 0 {
+			retained = false
+		}
 		if retained {
 			for _, hash := range run.CreatedTurnNodes {
 				if !keepTurnNodes[hash] {
@@ -306,6 +313,7 @@ func sweepBackend(st *scopeState, keepObjects, keepTurnNodes, keepTurnTrees map[
 		}
 		if !retained {
 			delete(st.runs, runID)
+			delete(st.turns.trackedRuns, runID)
 			delete(st.stagedByRun, runID)
 			releasedRuns++
 		}

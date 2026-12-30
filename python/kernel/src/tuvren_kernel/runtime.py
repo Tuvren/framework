@@ -585,6 +585,10 @@ class TurnOps:
         parent_turn_id: str | None,
         start_turn_node_hash: str,
     ) -> dict[str, Any]:
+        if turn_id == "":
+            raise KernelRuntimeError("invalid_turn_id", "turn ID must not be empty")
+        if parent_turn_id == "":
+            raise KernelRuntimeError("invalid_parent_turn_id", "parent ID must not be empty")
         if self._kernel.backend.get_turn(turn_id) is not None:
             raise KernelRuntimeError("kernel_runtime_turn_exists", f"turnId exists: {turn_id}")
 
@@ -610,13 +614,15 @@ class TurnOps:
             "startTurnNodeHash": start_turn_node_hash,
             "headTurnNodeHash": start_turn_node_hash,
         }
-        if not _valid_parent(self._kernel.backend.list_turns(), record):
+        turns = self._kernel.backend.list_turns()
+        if not _valid_parent(turns, record):
             code = (
                 "kernel_runtime_turn_parent_required"
                 if parent_turn_id is None
                 else "kernel_runtime_turn_parent_not_immediate_predecessor"
             )
             raise KernelRuntimeError(code, f"invalid predecessor for turn {turn_id}")
+        self._check_pending_moves([*turns, record], turn_id)
         now = self._kernel.backend.now()
         self._kernel.backend.put_turn(turn_id, {**record, "createdAtMs": now, "updatedAtMs": now})
         return record
@@ -636,7 +642,13 @@ class TurnOps:
         self._kernel.backend.put_turn(turn_id, turn)
 
     def _prepare_head(
-        self, turn_id: str, head: str, lineage: str, branch: str | None = None
+        self,
+        turn_id: str,
+        head: str,
+        lineage: str,
+        branch: str | None = None,
+        *,
+        recovering: str | None = None,
     ) -> dict[str, Any]:
         turns = self._kernel.backend.list_turns()
         index = next((i for i, t in enumerate(turns) if t["turnId"] == turn_id), None)
@@ -652,6 +664,37 @@ class TurnOps:
             raise KernelRuntimeError("turn_updated_at_regressed", "turn update time regressed")
         old = turn["headTurnNodeHash"]
         turn.update(headTurnNodeHash=head, updatedAtMs=now)
+        self._check_links(turns, index, old, head)
+        self._check_pending_moves(turns, turn_id, recovering)
+        return turn
+
+    def _check_pending_moves(
+        self, turns: list[dict[str, Any]], changed_id: str, recovering: str | None = None
+    ) -> None:
+        """Every durable checkpoint must still be able to roll forward independently."""
+        backend = self._kernel.backend
+        for run in backend.list_all_runs():
+            pending = run.get("pendingCheckpoint")
+            if pending is None or run["runId"] == recovering:
+                continue
+            head = pending["nodeHash"]
+            node = backend.get_node(head)
+            if node is None:
+                continue
+            branch = self._kernel.require_branch(run["branchId"])
+            if branch["headTurnNodeHash"] not in (node["previousTurnNodeHash"], head):
+                continue
+            if run["turnId"] == changed_id:
+                _reject_pending_checkpoint(run)
+            index = next(i for i, turn in enumerate(turns) if turn["turnId"] == run["turnId"])
+            old = turns[index]["headTurnNodeHash"]
+            if old != head:
+                draft = turns.copy()
+                draft[index] = {**turns[index], "headTurnNodeHash": head}
+                self._check_links(draft, index, old, head)
+
+    @staticmethod
+    def _check_links(turns: list[dict[str, Any]], index: int, old: str, head: str) -> None:
         for i in range(index + 1, len(turns)):
             child = turns[i]
             if child["startTurnNodeHash"] in (old, head) and not _valid_parent(turns[:i], child):
@@ -659,7 +702,14 @@ class TurnOps:
                     "kernel_runtime_turn_head_has_dependent_turns",
                     f"head movement invalidates turn {child['turnId']}",
                 )
-        return turn
+
+
+def _reject_pending_checkpoint(run: dict[str, Any]) -> None:
+    if run.get("pendingCheckpoint") is not None:
+        raise KernelRuntimeError(
+            "kernel_runtime_run_pending_checkpoint",
+            f"run {run['runId']} has a pending checkpoint; reconcile it first",
+        )
 
 
 class StagingOps:
@@ -668,6 +718,7 @@ class StagingOps:
     def __init__(self, kernel: RuntimeKernel) -> None:
         self._kernel = kernel
 
+    @_serialize_turns
     def stage(
         self,
         run_id: str,
@@ -678,6 +729,7 @@ class StagingOps:
         interrupt_payload: Any = None,
     ) -> dict[str, Any]:
         run = self._kernel.require_run(run_id)
+        _reject_pending_checkpoint(run)
         if run["status"] != "running":
             raise KernelRuntimeError(
                 "kernel_runtime_run_not_running", f"run {run_id} is not running"
@@ -715,6 +767,7 @@ class RunOps:
     def __init__(self, kernel: RuntimeKernel) -> None:
         self._kernel = kernel
 
+    @_serialize_turns
     def create(
         self,
         run_id: str,
@@ -1064,6 +1117,7 @@ class RunOps:
         tree_hash: str | None = None,
     ) -> dict[str, Any]:
         run = self._kernel.require_run(run_id)
+        _reject_pending_checkpoint(run)
         if run["status"] != "running":
             raise KernelRuntimeError(
                 "kernel_runtime_run_not_running", f"run {run_id} is not running"
@@ -1194,48 +1248,38 @@ class RunOps:
                 "headTurnNodeHash": branch["headTurnNodeHash"],
             }
 
-        if branch["headTurnNodeHash"] != node_hash:
-            # midCommit: the TurnNode is durable but the head/staging half
-            # of the write never ran. Roll it forward -- CAS'd from exactly
-            # the head the pending node was minted against (its recorded
-            # previousTurnNodeHash), never a blind unconditional write, so
-            # a head that legitimately moved elsewhere after the tear is
-            # left alone (mirroring go/kernel/recovery.go's ReconcileRun).
-            previous_head = pending["nodeIdentity"]["previousTurnNodeHash"]
-            turn = (
-                self._kernel.turn._prepare_head(
-                    run["turnId"], node_hash, previous_head, run["branchId"]
-                )
-                if branch["headTurnNodeHash"] == previous_head
-                else None
+        previous_head = pending["nodeIdentity"]["previousTurnNodeHash"]
+        turn = self._kernel.backend.get_turn(run["turnId"])
+        if branch["headTurnNodeHash"] in (previous_head, node_hash) and (
+            turn is None or turn["headTurnNodeHash"] != node_hash
+        ):
+            turn = self._kernel.turn._prepare_head(
+                run["turnId"], node_hash, previous_head, run["branchId"], recovering=run_id
             )
-            swapped = turn is not None and self._kernel.backend.compare_and_swap_branch_head(
+        else:
+            turn = None
+        if branch["headTurnNodeHash"] == previous_head:
+            self._kernel.backend.compare_and_swap_branch_head(
                 run["branchId"], previous_head, node_hash
             )
             branch = self._kernel.require_branch(run["branchId"])
-            if swapped:
-                self._kernel.backend.put_turn(run["turnId"], turn)
-            if swapped or branch["headTurnNodeHash"] == node_hash:
-                self._kernel.backend.clear_staged(run_id)
-            else:
-                # The head is neither the pre-tear head nor the pending
-                # node: it legitimately advanced elsewhere while this
-                # checkpoint was torn. The durable node stays off-lineage
-                # (content-addressed, write-once; reclamation collects it);
-                # drop the stale pending marker without rewriting the head
-                # or clearing staging.
-                run["pendingCheckpoint"] = None
-                self._kernel.touch_run(run)
-                self._kernel.backend.put_run(run_id, run)
-                return {
-                    "reconciled": True,
-                    "pendingMessageCommitted": False,
-                    "headTurnNodeHash": branch["headTurnNodeHash"],
-                }
+        if branch["headTurnNodeHash"] != node_hash:
+            # A sibling won. Retire the marker without overwriting its head or consuming staging.
+            run["pendingCheckpoint"] = None
+            self._kernel.touch_run(run)
+            self._kernel.backend.put_run(run_id, run)
+            return {
+                "reconciled": True,
+                "pendingMessageCommitted": False,
+                "headTurnNodeHash": branch["headTurnNodeHash"],
+            }
 
-        # afterCommitBeforeAck lands here directly (the backend write was
-        # already fully durable); the midCommit branch above also falls
-        # through here once it has finished rolling forward.
+        # Publication may have stopped after either head write.
+        if turn is not None:
+            self._kernel.backend.put_turn(run["turnId"], turn)
+        if self._kernel.backend.list_staged(run_id):
+            self._kernel.backend.clear_staged(run_id)
+
         if node_hash not in run["createdTurnNodes"]:
             run["createdTurnNodes"].append(node_hash)
 
@@ -1441,7 +1485,7 @@ class MaintenanceOps:
 
     **Live roots**: every non-archived Branch's head TurnNode, every
     Thread's root TurnNode, and every active (`"running"`/`"paused"`) Run's
-    `startTurnNodeHash` + `createdTurnNodes` + currently-staged results.
+    start node, Turn head, created nodes, pending checkpoint and staged results.
     Reachability closes transitively over `previousTurnNodeHash` (TurnNode
     ancestry), each TurnNode's `turnTreeHash` (TurnTree), each TurnTree's
     manifest path values (Objects), each TurnNode's `eventHash`, and each
@@ -1554,8 +1598,11 @@ class MaintenanceOps:
         for thread in backend.list_threads():
             node_stack.append(thread["rootTurnNodeHash"])
         for run in backend.list_all_runs():
-            if run["status"] not in _ACTIVE_RUN_STATUSES:
+            if run["status"] not in _ACTIVE_RUN_STATUSES and run.get("pendingCheckpoint") is None:
                 continue
+            turn = backend.get_turn(run["turnId"])
+            if turn is not None:
+                node_stack.append(turn["headTurnNodeHash"])
             node_stack.append(run["startTurnNodeHash"])
             node_stack.extend(run.get("createdTurnNodes", []))
             # A torn mid-commit checkpoint's TurnNode is durable

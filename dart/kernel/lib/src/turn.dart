@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import 'backend.dart';
 import 'errors.dart';
 
 /// Immutable native Turn. The storage journal owns the creation order.
@@ -55,6 +56,22 @@ bool _validParent(Iterable<Turn> earlier, Turn subject) {
 /// Scoped storage. All operations are synchronous within the owning isolate.
 final class TurnJournal {
   final List<Turn> _entries = [];
+  final Map<String, String> _trackedRuns = {};
+
+  void track(String runId, String turnId) => _trackedRuns[runId] = turnId;
+
+  void retainRuns(Map<String, Run> runs) =>
+      _trackedRuns.removeWhere((id, _) => !runs.containsKey(id));
+
+  Turn? trackedTurn(String runId) {
+    final id = _trackedRuns[runId];
+    if (id == null) return null;
+    return get(id) ??
+        (throw KernelException(
+          'kernel_runtime_missing_turn',
+          'missing tracked Turn',
+        ));
+  }
 
   Turn? get(String id) => _entries.where((t) => t.turnId == id).firstOrNull;
   List<Turn> list(String threadId) =>
@@ -62,7 +79,16 @@ final class TurnJournal {
   void retain(Set<String> nodes) =>
       _entries.removeWhere((t) => !nodes.contains(t.headTurnNodeHash));
 
-  void append(Turn turn) {
+  void append(Backend backend, Turn turn) {
+    if (turn.turnId.isEmpty) {
+      throw KernelException('invalid_turn_id', 'Turn ID must not be empty');
+    }
+    if (turn.parentTurnId == '') {
+      throw KernelException(
+        'invalid_parent_turn_id',
+        'parent ID must not be empty',
+      );
+    }
     if (get(turn.turnId) != null) {
       throw KernelException('kernel_runtime_turn_exists', 'duplicate turn ID');
     }
@@ -74,19 +100,43 @@ final class TurnJournal {
         'invalid Turn predecessor',
       );
     }
+    _checkPendingMoves(backend, [..._entries, turn], turn.turnId);
     _entries.add(turn);
   }
 
-  /// Defer publication until the Branch write succeeds.
-  void Function() prepare(Turn turn, String head, int now) {
-    if (now < turn.updatedAtMs) {
-      throw KernelException(
-        'turn_updated_at_regressed',
-        'turn update time regressed',
-      );
+  // A pending checkpoint must be able to roll forward independently
+  // of which other Run is reconciled first.
+  void _checkPendingMoves(
+    Backend backend,
+    List<Turn> turns,
+    String changedId, {
+    String? recovering,
+  }) {
+    for (final entry in _trackedRuns.entries) {
+      if (entry.key == recovering) continue;
+      final run = backend.getRun(entry.key);
+      if (run == null || run.pendingCheckpointHash.isEmpty) continue;
+      final node = backend.getTurnNode(run.pendingCheckpointHash);
+      if (node == null) continue;
+      final branchHead = backend.getBranch(run.branchId)?.headTurnNodeHash;
+      if (branchHead != node.previousTurnNodeHash && branchHead != node.hash) {
+        continue;
+      }
+      if (entry.value == changedId) {
+        throw KernelException(
+          errRunPendingCheckpoint,
+          'Turn has a pending checkpoint',
+        );
+      }
+      final index = turns.indexWhere((turn) => turn.turnId == entry.value);
+      _draftMove(turns, index, node.hash, turns[index].updatedAtMs);
     }
-    final index = _entries.indexOf(turn);
-    final next = (
+  }
+
+  List<Turn> _draftMove(List<Turn> turns, int index, String head, int now) {
+    final turn = turns[index];
+    final draft = List.of(turns);
+    draft[index] = (
       turnId: turn.turnId,
       threadId: turn.threadId,
       branchId: turn.branchId,
@@ -97,7 +147,6 @@ final class TurnJournal {
       updatedAtMs: now,
     );
     if (head != turn.headTurnNodeHash) {
-      final draft = List.of(_entries)..[index] = next;
       for (var i = index + 1; i < draft.length; i++) {
         final child = draft[i];
         if ((child.startTurnNodeHash == head ||
@@ -110,8 +159,28 @@ final class TurnJournal {
         }
       }
     }
+    return draft;
+  }
+
+  /// Defer publication until the Branch write succeeds.
+  void Function() prepare(
+    Backend backend,
+    Turn turn,
+    String head,
+    int now, {
+    String? recovering,
+  }) {
+    if (now < turn.updatedAtMs) {
+      throw KernelException(
+        'turn_updated_at_regressed',
+        'turn update time regressed',
+      );
+    }
+    final index = _entries.indexOf(turn);
+    final draft = _draftMove(_entries, index, head, now);
+    _checkPendingMoves(backend, draft, turn.turnId, recovering: recovering);
     return () {
-      _entries[index] = next;
+      _entries[index] = draft[index];
     };
   }
 }

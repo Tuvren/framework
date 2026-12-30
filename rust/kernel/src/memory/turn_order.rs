@@ -294,4 +294,126 @@ mod tests {
         );
         assert_eq!(kernel.lock_state().unwrap().turn_updated_at["second"], 10);
     }
+
+    #[test]
+    fn active_run_roots_its_distinct_turn_head_until_checkpoint() {
+        let clock = Arc::new(AtomicI64::new(10));
+        let (kernel, root) = setup(&clock, "thread");
+        let first = kernel
+            .turn_create("first", "thread", "main", None, &root)
+            .unwrap();
+        start(&kernel, &first);
+        let (_, node) = kernel
+            .run_complete_step("first", "step", None, vec![], None)
+            .unwrap();
+        let archived = node.unwrap();
+        kernel
+            .run_complete("first", RunCompletionStatus::Completed, None)
+            .unwrap();
+        kernel.branch_set_head("main", &root).unwrap();
+        clock.store(20, Ordering::Relaxed);
+        let subject = kernel
+            .turn_create("subject", "thread", "main", None, &root)
+            .unwrap();
+        kernel.turn_update_head("subject", &archived).unwrap();
+        start(&kernel, &subject);
+        kernel.maintenance_reclaim().unwrap();
+        assert_eq!(
+            kernel
+                .turn_get("subject")
+                .unwrap()
+                .unwrap()
+                .head_turn_node_hash,
+            archived
+        );
+        assert!(kernel.node_get(&archived).unwrap().is_some());
+
+        // Both sources now match on a fork. A child may choose the older
+        // source, and only an update of the named source must fail.
+        kernel.branch_create("fork", "thread", &archived).unwrap();
+        kernel
+            .turn_create("child", "thread", "fork", Some("first".into()), &archived)
+            .unwrap();
+        assert_eq!(
+            kernel
+                .turn_update_head("first", &root)
+                .unwrap_err()
+                .payload
+                .code,
+            "kernel_runtime_turn_head_has_dependent_turns"
+        );
+        let event = kernel.store_put(vec![1], None).unwrap();
+        let (_, next) = kernel
+            .run_complete_step("subject", "step", Some(event), vec![], None)
+            .unwrap();
+        assert_ne!(next.as_ref(), Some(&archived));
+        assert_eq!(
+            kernel
+                .turn_get("subject")
+                .unwrap()
+                .unwrap()
+                .head_turn_node_hash,
+            next.unwrap()
+        );
+        kernel
+            .turn_create("next", "thread", "fork", Some("child".into()), &archived)
+            .unwrap();
+    }
+
+    #[test]
+    fn preemption_uses_worker_time_after_expiry_check_and_rolls_back_regression() {
+        let clock = Arc::new(AtomicI64::new(10));
+        let (kernel, root) = setup(&clock, "thread");
+        kernel
+            .turn_create("turn", "thread", "main", None, &root)
+            .unwrap();
+        let run = kernel
+            .run_liveness_create_leased_run(LeasedRunCreateInput {
+                branch_id: "main".into(),
+                execution_owner_id: "owner".into(),
+                lease_expires_at_ms: 100,
+                run_id: "run".into(),
+                schema_id: "schema".into(),
+                start_turn_node_hash: root.clone(),
+                steps: vec![StepDeclaration {
+                    id: "step".into(),
+                    metadata: None,
+                    deterministic: false,
+                    side_effects: false,
+                }],
+                turn_id: "turn".into(),
+            })
+            .unwrap();
+        let preempt = || kernel.run_liveness_preempt_expired("run", "other", 100, "expired");
+        let objects = kernel.lock_state().unwrap().objects.len();
+        clock.store(30, Ordering::Relaxed);
+        kernel.turn_update_head("turn", &root).unwrap();
+        clock.store(20, Ordering::Relaxed);
+        assert_eq!(
+            preempt().unwrap_err().payload.code,
+            "turn_updated_at_regressed"
+        );
+        assert_eq!(kernel.run_get("run").unwrap().unwrap(), run);
+        assert_eq!(kernel.lock_state().unwrap().objects.len(), objects);
+        assert_eq!(kernel.lock_state().unwrap().turn_nodes.len(), 1);
+        assert_eq!(
+            kernel
+                .branch_get("main")
+                .unwrap()
+                .unwrap()
+                .head_turn_node_hash,
+            root
+        );
+        clock.store(40, Ordering::Relaxed);
+        let recovered = preempt().unwrap();
+        let state = kernel.lock_state().unwrap();
+        let node = &state.turn_nodes[&recovered.last_turn_node_hash];
+        assert_eq!(node.created_at_ms, 40);
+        assert_eq!(
+            state.objects[node.event_hash.as_ref().unwrap()].created_at_ms,
+            40
+        );
+        assert_eq!(state.turn_updated_at["turn"], 40);
+        assert_eq!(state.runs["run"].updated_at_ms, 40);
+    }
 }

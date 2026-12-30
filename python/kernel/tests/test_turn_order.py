@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from tuvren_kernel.backend import InMemoryBackend
+from tuvren_kernel.backend import InMemoryBackend, create_scoped_backend_pair
 from tuvren_kernel.errors import KernelRuntimeError
 from tuvren_kernel.fault_injection import INJECTED_FAULT_CODE, FaultInjectingBackend
 from tuvren_kernel.runtime import RuntimeKernel
@@ -32,8 +32,8 @@ INPUT = FIXTURE["input"]
 CASES = [(name, variant) for name, variants in INPUT["matrix"].items() for variant in variants]
 
 
-def setup_kernel(now):
-    kernel = RuntimeKernel(InMemoryBackend(now=now))
+def setup_kernel(now, backend=None):
+    kernel = RuntimeKernel(backend or InMemoryBackend(now=now))
     kernel.schema.register(
         {
             "schemaId": "schema",
@@ -53,6 +53,7 @@ def start(kernel, turn):
         "schema",
         turn["headTurnNodeHash"],
         [{"id": "step", "deterministic": False, "sideEffects": False}],
+        lease_duration_ms=None,
     )
 
 
@@ -164,25 +165,122 @@ def test_checkpoint_rejection_is_atomic():
     assert backend.get_turn("child")["updatedAtMs"] == 11
 
 
-@pytest.mark.parametrize("blocked", [False, True])
-def test_reconcile_revalidates_pending_turn(blocked):
+def test_opaque_scope_and_turn_keys_remain_disjoint_through_reclamation():
+    left, right = create_scoped_backend_pair("a", "a\x1fb")
+    a, root_a = setup_kernel(left.now, left)
+    b, root_b = setup_kernel(right.now, right)
+    thread = INPUT["threadId"]
+    opaque = "b\x1fc"
+    right_turn = b.turn.create("c", thread, "main", None, root_b)
+    assert a.turn.get(opaque) is None
+    assert a.turn.list_by_thread(thread) == []
+    left_turn = a.turn.create(opaque, thread, "main", None, root_a)
+    start(b, right_turn)
+    head = b.run.complete_step("c", "step")["turnNodeHash"]
+    b.run.complete("c", "completed")
+    a.maintenance.reclaim()
+    assert a.turn.list_by_thread(thread) == [left_turn]
+    assert a.turn.get(opaque) == left_turn
+    assert b.turn.list_by_thread(thread) == [{**right_turn, "headTurnNodeHash": head}]
+    assert b.turn.get("c")["headTurnNodeHash"] == head
+    assert right.get_node(head) is not None
+
+
+def test_reject_empty_identifiers_before_publication():
     kernel, root = setup_kernel(lambda: 10)
-    parent = kernel.turn.create("parent", INPUT["threadId"], "main", None, root)
-    start(kernel, parent)
-    kernel = RuntimeKernel(FaultInjectingBackend(kernel.backend, "midCommit"))
-    with pytest.raises(KernelRuntimeError) as fault:
-        kernel.run.complete_step("parent", "step")
-    assert fault.value.code == INJECTED_FAULT_CODE
-    pending = kernel.backend.get_run("parent")
-    head = pending["pendingCheckpoint"]["nodeHash"]
-    if blocked:
-        kernel.turn.create("child", INPUT["threadId"], "main", "parent", root)
+    for key, parent, code in [
+        ("", None, "invalid_turn_id"),
+        ("child", "", "invalid_parent_turn_id"),
+    ]:
         with pytest.raises(KernelRuntimeError) as error:
-            kernel.run.reconcile("parent")
-        assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
-        assert kernel.backend.get_run("parent") == pending
-        head = root
+            kernel.turn.create(key, INPUT["threadId"], "main", parent, root)
+        assert error.value.code == code
+        assert kernel.backend.list_turns() == []
+    kernel.turn.create(" ", INPUT["threadId"], "main", None, root)
+
+
+class InterruptedTurnBackend(InMemoryBackend):
+    interrupt = False
+
+    def put_turn(self, turn_id, record):
+        if self.interrupt:
+            self.interrupt = False
+            raise OSError("interrupted Turn write")
+        super().put_turn(turn_id, record)
+
+
+@pytest.mark.parametrize("after_branch", [False, True])
+@pytest.mark.parametrize("distinct", [False, True])
+def test_reconcile_reserves_pending_turn_after_reclamation(after_branch, distinct):
+    now = 10
+    backend = InterruptedTurnBackend(now=lambda: now)
+    kernel, root = setup_kernel(backend.now, backend)
+    thread = INPUT["threadId"]
+    old = root
+    if distinct:
+        first = kernel.turn.create("first", thread, "main", None, root)
+        start(kernel, first)
+        old = kernel.run.complete_step("first", "step")["turnNodeHash"]
+        kernel.run.complete("first", "completed")
+        kernel.branch.set_head("main", root)
+    now = 20
+    parent = kernel.turn.create("parent", thread, "main", None, root)
+    kernel.turn.update_head("parent", old)
+    start(kernel, parent)
+    staged = kernel.staging.stage("parent", b"message", "task", "message", "completed")
+    if after_branch:
+        backend.interrupt = True
+        with pytest.raises(OSError, match="interrupted Turn write"):
+            kernel.run.complete_step("parent", "step")
     else:
-        kernel.run.reconcile("parent")
+        faulting = RuntimeKernel(FaultInjectingBackend(backend, "midCommit"))
+        with pytest.raises(KernelRuntimeError) as fault:
+            faulting.run.complete_step("parent", "step")
+        assert fault.value.code == INJECTED_FAULT_CODE
+    pending = backend.get_run("parent")
+    head = pending["pendingCheckpoint"]["nodeHash"]
+    assert kernel.branch.get("main")["headTurnNodeHash"] == (head if after_branch else root)
+    assert kernel.turn.get("parent")["headTurnNodeHash"] == old
+    for retry in (
+        lambda: kernel.run.complete_step("parent", "step"),
+        lambda: kernel.staging.stage("parent", b"late", "late", "message", "completed"),
+    ):
+        with pytest.raises(KernelRuntimeError) as error:
+            retry()
+        assert error.value.code == "kernel_runtime_run_pending_checkpoint"
+    kernel.branch.create("fork", thread, root)
+    for branch in ("main", "fork"):
+        with pytest.raises(KernelRuntimeError) as error:
+            kernel.turn.create("child", thread, branch, "parent", old)
+        assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
+    with pytest.raises(KernelRuntimeError) as error:
+        kernel.turn.create("arrival", thread, "main", None, head)
+    assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
+    with pytest.raises(KernelRuntimeError) as error:
+        kernel.turn.update_head("parent", head)
+    assert error.value.code == "kernel_runtime_run_pending_checkpoint"
+    if distinct:
+        kernel.turn.create("independent", thread, "fork", "first", old)
+    orphan = kernel.store.put(b"unrelated")
+    now += 100_000_000
+    kernel.maintenance.reclaim()
+    assert not backend.has_object(orphan)
+    assert backend.has_object(staged["objectHash"])
+    assert backend.get_run("parent") == pending
+    assert kernel.turn.get("parent")["headTurnNodeHash"] == old
+    assert kernel.staging.current("parent") == [staged["stagedResult"]]
+    assert kernel.run.reconcile("parent")["pendingMessageCommitted"]
+    assert not kernel.run.reconcile("parent")["reconciled"]
     assert kernel.turn.get("parent")["headTurnNodeHash"] == head
     assert kernel.branch.get("main")["headTurnNodeHash"] == head
+    assert kernel.staging.current("parent") == []
+    assert backend.get_node(head)["consumedStagedResults"] == [staged["stagedResult"]]
+    assert backend.get_run("parent")["createdTurnNodes"] == [head]
+    assert backend.get_run("parent")["pendingCheckpoint"] is None
+    kernel.staging.stage("parent", b"next", "next", "message", "completed")
+    kernel.run.complete("parent", "completed")
+    final = kernel.turn.get("parent")["headTurnNodeHash"]
+    kernel.turn.create("child", thread, "main", "parent", final)
+    if distinct:
+        kernel.maintenance.reclaim()
+        assert backend.get_node(old) is None

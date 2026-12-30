@@ -95,7 +95,7 @@ int? _computeGraceHorizonMs(Map<String, Run> runs, int nowMs) {
 }
 
 /// Pushes every non-archived branch head, every thread root, and every
-/// active run's start node plus created-turn-node lineage onto
+/// active run's start, tracked Turn head and created nodes onto
 /// [turnNodeStack], and keeps every active run's currently-staged
 /// (drained-but-not-yet-checkpointed) result object directly. An active
 /// run's `pendingCheckpointHash` is also pushed when present: a torn
@@ -104,6 +104,7 @@ int? _computeGraceHorizonMs(Map<String, Run> runs, int nowMs) {
 /// head, so without this seed it would be unreachable once the run stops
 /// pinning the grace horizon.
 void _seedLiveRoots(
+  String? Function(String)? trackedTurnHead,
   Map<String, Branch> branches,
   Map<String, Thread> threads,
   Map<String, Run> runs,
@@ -120,7 +121,11 @@ void _seedLiveRoots(
     turnNodeStack.add(thread.rootTurnNodeHash);
   }
   for (final run in runs.values) {
-    if (!_isActiveRunStatus(run.status)) continue;
+    if (!_isActiveRunStatus(run.status) && run.pendingCheckpointHash.isEmpty) {
+      continue;
+    }
+    final head = trackedTurnHead?.call(run.runId);
+    if (head != null) turnNodeStack.add(head);
     turnNodeStack.add(run.startTurnNodeHash);
     turnNodeStack.addAll(run.createdTurnNodes);
     if (run.pendingCheckpointHash.isNotEmpty) {
@@ -231,6 +236,7 @@ void _closeTurnTreeReachability(
 /// kept turn nodes; releasing a run also releases its staged-results
 /// pool.
 ReclamationSummary _sweep(
+  String? Function(String)? trackedTurnHead,
   Map<String, Branch> branches,
   Map<String, Run> runs,
   Map<String, TurnNode> nodes,
@@ -258,7 +264,10 @@ ReclamationSummary _sweep(
   var releasedRuns = 0;
   for (final runId in List.of(runs.keys)) {
     final run = runs[runId]!;
-    var retained = keepTurnNodes.contains(run.startTurnNodeHash);
+    final head = trackedTurnHead?.call(runId);
+    var retained =
+        keepTurnNodes.contains(run.startTurnNodeHash) &&
+        (head == null || keepTurnNodes.contains(head));
     if (retained) {
       for (final hash in run.createdTurnNodes) {
         if (!keepTurnNodes.contains(hash)) {
@@ -316,6 +325,7 @@ ReclamationSummary _sweep(
 /// `go/kernel/reclamation.go`'s `InMemoryBackend.Reclaim`.
 ReclamationSummary reclaimScope({
   void Function(Set<String>)? retainTurns,
+  String? Function(String)? trackedTurnHead,
   required Map<String, Run> runs,
   required Map<String, TurnNode> nodes,
   required Map<String, TurnTree> trees,
@@ -334,6 +344,7 @@ ReclamationSummary reclaimScope({
   final turnTreeStack = <String>[];
 
   _seedLiveRoots(
+    trackedTurnHead,
     branches,
     threads,
     runs,
@@ -359,8 +370,8 @@ ReclamationSummary reclaimScope({
   );
   _closeTurnTreeReachability(trees, keepTurnTrees, keepObjects, turnTreeStack);
 
-  retainTurns?.call(keepTurnNodes);
-  return _sweep(
+  final summary = _sweep(
+    trackedTurnHead,
     branches,
     runs,
     nodes,
@@ -372,4 +383,6 @@ ReclamationSummary reclaimScope({
     keepTurnTrees,
     graceHorizonMs,
   );
+  retainTurns?.call(keepTurnNodes);
+  return summary;
 }

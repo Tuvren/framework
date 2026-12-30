@@ -1285,6 +1285,16 @@ impl InMemoryKernel {
             ));
         }
 
+        // The caller's time only decides lease expiry. Stamp the entire
+        // preemption with a single reading of the kernel clock.
+        let now_ms = self.worker_now();
+        if now_ms < run.updated_at_ms {
+            return Err(KernelError::new(
+                "run_updated_at_regressed",
+                "run update time regressed",
+                None,
+            ));
+        }
         let event_blob =
             format!("tuvren.kernel.run-liveness.preempted:{run_id}:{preempting_owner_id}:{reason}")
                 .into_bytes();
@@ -1329,7 +1339,7 @@ impl InMemoryKernel {
         node.hash = hash_turn_node_identity(&node)?;
         put_turn_node(&mut state, &node);
         run.created_turn_nodes.push(node.hash.clone());
-        set_run_head_refs(&mut state, &run, &node.hash, self.worker_now())?;
+        set_run_head_refs(&mut state, &run, &node.hash, now_ms)?;
         state.staged_results.remove(run_id);
 
         run.execution_owner_id = None;
@@ -2132,6 +2142,9 @@ fn seed_active_run_roots(
     for run in state.runs.values() {
         if is_active_run(&run.status) {
             turn_node_stack.push(run.start_turn_node_hash.clone());
+            if let Some(turn) = state.turns.get(&run.turn_id) {
+                turn_node_stack.push(turn.head_turn_node_hash.clone());
+            }
             for hash in &run.created_turn_nodes {
                 turn_node_stack.push(hash.clone());
             }
