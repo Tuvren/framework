@@ -45,6 +45,8 @@ type turnJournal struct {
 
 // Storage owns the short atomic swap. Recovery readers need no writer lock.
 type checkpointStorage interface {
+	putRunAt(Run, int64) bool
+	putObjectAt(string, string, []byte, int64) StoredObject
 	updateRunAt(Run, int64, int) bool
 	peekStaged(string) []StagedResult
 	recoveryState(string) (RecoveryState, error)
@@ -59,6 +61,13 @@ func journalFor(b Backend) *turnJournal {
 		return owner.turnJournal()
 	}
 	return nil
+}
+
+// The caller must revalidate shared state after the callback.
+func (j *turnJournal) sampleUnlocked(clock Clock) int64 {
+	j.Unlock()
+	defer j.Lock()
+	return clock.NowMs()
 }
 
 func (j *turnJournal) index(id string) int {
@@ -87,6 +96,7 @@ func (k *Kernel) CreateTurn(id, threadID, branchID, parentID, start string) erro
 	if j == nil {
 		return newKernelError("kernel_capability_unsupported", "backend does not store turns")
 	}
+	now := k.Clock.NowMs()
 	j.Lock()
 	defer j.Unlock()
 	if id == "" || j.index(id) >= 0 {
@@ -100,7 +110,6 @@ func (k *Kernel) CreateTurn(id, threadID, branchID, parentID, start string) erro
 	if !ok || !k.turnNodeBelongsToThread(start, thread.RootTurnNodeHash) {
 		return newKernelError(ErrTurnNodeThreadMismatch, "turn start does not belong to thread %q", threadID)
 	}
-	now := k.Clock.NowMs()
 	turn := Turn{TurnID: id, ThreadID: threadID, BranchID: branchID, ParentTurnID: parentID, StartTurnNodeHash: start, HeadTurnNodeHash: start, CreatedAtMs: now, UpdatedAtMs: now}
 	if !validParent(j.entries, turn) {
 		if parentID == "" {
@@ -154,6 +163,7 @@ func (k *Kernel) UpdateTurnHead(id, head string) error {
 	if j == nil {
 		return newKernelError("kernel_capability_unsupported", "backend does not store turns")
 	}
+	now := k.Clock.NowMs()
 	j.Lock()
 	defer j.Unlock()
 	i := j.index(id)
@@ -163,7 +173,7 @@ func (k *Kernel) UpdateTurnHead(id, head string) error {
 	if !k.turnNodeBelongsToThread(head, j.entries[i].StartTurnNodeHash) {
 		return newKernelError("turn_head_not_descendant", "head is outside turn %q", id)
 	}
-	publish, err := j.prepare(k.Backend, i, head, k.Clock.NowMs(), nil)
+	publish, err := j.prepare(k.Backend, i, head, now, nil)
 	if err != nil {
 		return err
 	}

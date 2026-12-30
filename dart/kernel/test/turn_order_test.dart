@@ -477,11 +477,18 @@ void main() {
     });
   }
 
-  for (final operation in ['draft', 'step', 'sibling', 'complete', 'preempt']) {
+  for (final operation in [
+    'draft',
+    'step',
+    'sibling',
+    'complete',
+    'preempt',
+    'reconcile',
+  ]) {
     test(
       'archival rewind retires the failed Run reservation for $operation',
       () {
-        final clock = ManualClock(10);
+        final clock = _CallbackClock();
         final backend = InMemoryBackend(clock);
         final kernel = Kernel('scope', clock, backend);
         kernel.registerSchema(canonicalSchema());
@@ -517,7 +524,7 @@ void main() {
               kernel.completeRun('old', '');
             case 'preempt':
               kernel.acquireLease('old', 'owner', 1);
-              clock.setMs(20);
+              clock.now = 20;
               kernel.preemptStaleRun('old', 20);
             default:
               kernel.completeStep('old', 'next', '', '');
@@ -534,7 +541,7 @@ void main() {
         final position = published ? pending : base;
         final lastStep = switch (operation) {
           'complete' => 'last',
-          'step' || 'sibling' => 'next',
+          'step' || 'sibling' || 'reconcile' => 'next',
           _ => 'step',
         };
         void checkProgress([List<StagedResult> uncommitted = const []]) {
@@ -546,8 +553,19 @@ void main() {
         }
 
         checkProgress(published ? [] : [work]);
-        clock.setMs(30);
+        clock.now = 30;
+        var reconciled = false;
+        if (operation == 'reconcile') {
+          clock.onRead = () {
+            clock.onRead = null;
+            kernel.reconcileRun('old');
+            expect(backend.getRun('old')!.pendingCheckpointHash, isEmpty);
+            checkProgress();
+            reconciled = true;
+          };
+        }
         kernel.setBranchHead('main', root);
+        expect(reconciled, operation == 'reconcile');
         checkProgress();
         expect(backend.getBranch('main')!.headTurnNodeHash, root);
         final archive = backend
