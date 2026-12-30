@@ -12,6 +12,10 @@ scope:
     - "bun.lock"
     - "tools/scripts"
     - "tools/conformance"
+    - "typescript/runtime/test"
+    - "typescript/sdk/test"
+    - "typescript/host/repl/test"
+    - "typescript/kernel/testkit/project.json"
     - "reports/compatibility"
     - ".github"
     - ".gitignore"
@@ -23,6 +27,11 @@ scope:
     - ".constitution/tech-spec/stack.yaml"
     - ".constitution/tech-spec/guidelines.md"
     - ".constitution/tech-spec/adrs/ADR-0074-devenv-refresh-lands-with-the-weaver-manifest-migration-and-bun-1-4.md"
+  patches:
+    - stage: tasks
+      path: tasks/epics/EPIC-N-coordinated-bun-upgrade.yaml
+      approved_by: wave_lead
+      decision: "Include the runtime, SDK and reference host tests to await asynchronous assertions, plus the kernel testkit Nx project to key its source check by the running Bun version."
 estimated_diff_lines: 5900
 estimate_source: planned
 tickets:
