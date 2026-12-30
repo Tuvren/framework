@@ -180,7 +180,7 @@ const work = (steps: readonly VerificationStep[]) =>
       : [JSON.stringify(command)]
   );
 
-test("the CI groups cover the full release plan and run each test file once", () => {
+test("CI covers the release plan and runs the durable contract once per storage model", () => {
   const expected = work(
     createVerificationPhases().flatMap(({ steps }) => steps)
   );
@@ -212,7 +212,9 @@ test("the CI groups cover the full release plan and run each test file once", ()
   }
   const tests = (items: string[]) =>
     items.filter((item) => item.endsWith(".test.ts")).toSorted();
-  expect(tests(actual)).toEqual(tests(expected));
+  const durableSuite =
+    "tools/conformance/certification/durable-bundle-contract.test.ts";
+  expect(tests(actual)).toEqual(tests([...expected, durableSuite]));
   for (const job of jobs) {
     expect(job[0]?.id).toBe("kernel interop generated prerequisite");
     expect(job.length).toBeGreaterThan(1);
@@ -233,7 +235,8 @@ test("the storage inventory runs alone and each certificate uses a local control
   expect(adapterPhase?.steps.at(-1)?.command).not.toContain(storage);
   for (const [group, file] of [
     ["memory-certificates", "bundle-contract.test.ts"],
-    ["durable-certificates", "durable-bundle-contract.test.ts"],
+    ["durable-local-certificates", "durable-bundle-contract.test.ts"],
+    ["durable-shared-certificates", "durable-bundle-contract.test.ts"],
   ] as const) {
     const step = createCiPhases(group).at(-1)?.steps.at(-1);
     expect(step?.shareControlReports).toBeUndefined();

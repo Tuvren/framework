@@ -34,9 +34,9 @@ import {
 import { readClaimedProfiles } from "../conformance/certification/profile.js";
 import { readAdapterManifest } from "../conformance/harness/run-plans.js";
 import {
-  controlPartition,
   LIVE_CONTROL_PARTITIONS,
   liveControlPartition,
+  targetPartition,
 } from "../conformance/meta-conformance/negative-control-config.js";
 import { runCommand } from "./lib/command-runner.js";
 
@@ -116,7 +116,7 @@ if (
         const adapter = await readAdapterManifest(
           path.resolve(ROOT, entry.adapter)
         );
-        return `${controlPartition(adapter)}-targets` === partition
+        return `${targetPartition(adapter)}-targets` === partition
           ? [name]
           : [];
       })

@@ -34,7 +34,7 @@ import {
   selectControlConfigs,
   selectControlInvocation,
 } from "../meta-conformance/negative-controls.ts";
-import { controlReportCommand } from "./control-command.ts";
+import { controlReportCommand, testPartition } from "./control-command.ts";
 import { listRepositoryVerifierAuthorityIds } from "./repository-authority-files.ts";
 
 const fixture = path.join(import.meta.dirname, "fixtures/control-trace.ts");
@@ -93,18 +93,17 @@ test("CI covers every control configuration once per consumer without splitting 
       actual.push(identity(config));
     }
   }
-  for (const partition of ["memory", "durable"] as const) {
+  for (const partition of LIVE_CONTROL_PARTITIONS) {
+    const consumer = partition === "memory" ? "bundle" : "durable";
+    const job = `${partition}-certificates`;
+    const selected = testPartition(consumer, job);
+    expect(selected).toBe(partition);
+    expect(testPartition("conformance", job)).toBeUndefined();
     const contract = await selectControlInvocation(
-      controlReportCommand(
-        partition === "memory" ? "bundle" : "durable",
-        "unused",
-        partition
-      ).slice(1)
+      controlReportCommand(consumer, "unused", selected).slice(1)
     );
     for (const config of contract.configs) {
-      expect(owners.get(config.controlAdapter)?.startsWith(partition)).toBe(
-        true
-      );
+      expect(owners.get(config.controlAdapter)).toBe(partition);
       contracts.push(identity(config));
     }
   }

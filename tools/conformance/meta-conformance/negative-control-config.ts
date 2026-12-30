@@ -4,22 +4,21 @@ export const LIVE_CONTROL_PARTITIONS = [
   "durable-shared",
 ] as const;
 
-export type ControlPartition =
-  | (typeof LIVE_CONTROL_PARTITIONS)[number]
-  | "durable";
+export type ControlPartition = (typeof LIVE_CONTROL_PARTITIONS)[number];
 
 interface ControlCapabilities {
   capabilities: readonly string[];
 }
 
-// The durable bundle contract exercises both storage models in one test.
-export const controlPartition = (manifest: ControlCapabilities) =>
+export const targetPartition = (manifest: ControlCapabilities) =>
   manifest.capabilities.includes("kernel.persistence.durable")
     ? "durable"
     : "memory";
 
-export const liveControlPartition = (manifest: ControlCapabilities) => {
-  if (controlPartition(manifest) === "memory") {
+export const liveControlPartition = (
+  manifest: ControlCapabilities
+): ControlPartition => {
+  if (targetPartition(manifest) === "memory") {
     return "memory";
   }
   return manifest.capabilities.includes("kernel.shared-lease-clock")
