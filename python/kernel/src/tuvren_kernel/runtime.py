@@ -1251,7 +1251,10 @@ class RunOps:
 
         previous_head = pending["nodeIdentity"]["previousTurnNodeHash"]
         turn = self._kernel.backend.get_turn(run["turnId"])
-        if branch["headTurnNodeHash"] in (previous_head, node_hash) and (
+        if (
+            branch["headTurnNodeHash"] == previous_head
+            or self._kernel.reaches(branch["headTurnNodeHash"], node_hash)
+        ) and (
             turn is None
             or turn["headTurnNodeHash"] != node_hash
             or turn["updatedAtMs"] != pending["turnUpdatedAtMs"]
@@ -1271,7 +1274,7 @@ class RunOps:
                 run["branchId"], previous_head, node_hash
             )
             branch = self._kernel.require_branch(run["branchId"])
-        if branch["headTurnNodeHash"] != node_hash:
+        if not self._kernel.reaches(branch["headTurnNodeHash"], node_hash):
             # A sibling won. Retire the marker without overwriting its head or consuming staging.
             run["pendingCheckpoint"] = None
             self._kernel.touch_run(run)

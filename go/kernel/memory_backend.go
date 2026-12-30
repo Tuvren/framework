@@ -382,6 +382,9 @@ func (b *InMemoryBackend) CompareAndSwapBranchHead(branchID, expectedHead, newHe
 	if branch.HeadTurnNodeHash != expectedHead {
 		return false, nil
 	}
+	if updatedAtMs < branch.UpdatedAtMs {
+		return false, newKernelError("branch_updated_at_regressed", "branch update time regressed")
+	}
 	branch.HeadTurnNodeHash = newHead
 	branch.UpdatedAtMs = updatedAtMs
 	st.branches[branchID] = branch
@@ -429,16 +432,21 @@ func (b *InMemoryBackend) GetRun(runID string) (Run, bool) {
 }
 
 func (b *InMemoryBackend) UpdateRun(run Run) bool {
-	return b.state().updateRunAt(run, b.clock.NowMs())
+	return b.state().updateRunAt(run, b.clock.NowMs(), nil)
 }
 
 // A tracked checkpoint can finish an admitted write without resampling the clock.
-func (st *scopeState) updateRunAt(run Run, now int64) bool {
+func (st *scopeState) updateRunAt(run Run, now int64, restore []StagedResult) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	existing, exists := st.runs[run.RunID]
 	if !exists {
 		return false
+	}
+	// Restore a losing checkpoint before later work in the same critical
+	// section that retires its marker.
+	if len(restore) != 0 {
+		st.stagedByRun[run.RunID] = append(restore, st.stagedByRun[run.RunID]...)
 	}
 	run.CreatedAtMs = existing.CreatedAtMs
 	run.UpdatedAtMs = now

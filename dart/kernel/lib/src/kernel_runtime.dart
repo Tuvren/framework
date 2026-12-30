@@ -1388,9 +1388,13 @@ class Kernel {
       // A sibling can publish this exact hash before or during the CAS.
       // Prepare before moving the Branch and publish only for the winning hash.
       final previous = pendingNode.previousTurnNodeHash;
+      bool published(String head) =>
+          head == pendingHash ||
+          (run.pendingTurnUpdatedAtMs != null &&
+              _isStrictAncestor(head, pendingHash));
       final publishTurn =
           branch.headTurnNodeHash == previous ||
-                  branch.headTurnNodeHash == pendingHash
+                  published(branch.headTurnNodeHash)
               ? _prepareCheckpointTurn(
                 run,
                 previous,
@@ -1406,12 +1410,6 @@ class Kernel {
             admitted != null && branch.updatedAtMs <= admitted
                 ? admitted
                 : clock.nowMs();
-        if (admitted != null && now < branch.updatedAtMs) {
-          throw KernelException(
-            'branch_updated_at_regressed',
-            'branch update time regressed',
-          );
-        }
         final swapped = backend.compareAndSwapBranchHead(
           run.branchId,
           pendingNode.previousTurnNodeHash,
@@ -1432,11 +1430,9 @@ class Kernel {
         }
       }
 
-      // Either the head move above just succeeded, or
-      // FaultPoint.afterCommitBeforeAck already advanced it before this
-      // call ever ran -- in both cases the head is now genuinely at the
-      // pending node, and the run's own bookkeeping can fold it in.
-      if (branch.headTurnNodeHash == pendingHash) {
+      // A successor proves the pending node committed. Fold only that node
+      // into the Run and leave the successor on the Branch.
+      if (published(branch.headTurnNodeHash)) {
         publishTurn?.call();
         run.createdTurnNodes = [...run.createdTurnNodes, pendingHash];
         switch (run.pendingCheckpointKind) {

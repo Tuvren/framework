@@ -77,8 +77,11 @@ func (k *Kernel) ReconcileRun(runID string) error {
 
 		// A sibling can publish this exact hash before or during the CAS.
 		// Prepare before moving the Branch and publish only for the winning hash.
+		published := func() bool {
+			return branch.HeadTurnNodeHash == pendingHash || (tracked != nil && k.isStrictAncestor(branch.HeadTurnNodeHash, pendingHash))
+		}
 		var publishTurn func()
-		if tracked != nil && (branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash || branch.HeadTurnNodeHash == pendingHash) {
+		if tracked != nil && (branch.HeadTurnNodeHash == pendingNode.PreviousTurnNodeHash || published()) {
 			var err error
 			publishTurn, err = k.prepareCheckpointTurn(journal, run, pendingNode.PreviousTurnNodeHash, pendingHash, tracked.checkpointAtMs)
 			if err != nil {
@@ -98,9 +101,6 @@ func (k *Kernel) ReconcileRun(runID string) error {
 				// An archival rewind can restore the base with a newer stamp.
 				// Moving that Branch again is a new write.
 				now = k.Clock.NowMs()
-				if tracked != nil && now < branch.UpdatedAtMs {
-					return newKernelError("branch_updated_at_regressed", "branch update time regressed")
-				}
 			}
 			swapped, err := k.Backend.CompareAndSwapBranchHead(run.BranchID, pendingNode.PreviousTurnNodeHash, pendingHash, now)
 			if err != nil {
@@ -116,20 +116,9 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			}
 		}
 
-		// Either the head move above just succeeded, or
-		// FaultPointAfterCommitBeforeAck already advanced it before this
-		// call ever ran (both durable writes had already succeeded when
-		// that fault fired) — in both cases the head is now genuinely at
-		// the pending node, and the run's own bookkeeping can fold it in.
-		// What "folding it in" finishes as depends on which
-		// checkpoint-minting entry point the pending marker came from
-		// (run.PendingCheckpointKind): a torn-then-reconciled transition
-		// must end in exactly the state a non-torn one would have produced,
-		// with exactly one event node on the lineage — never a second
-		// checkpoint minted by a later retry of the same call, and never a
-		// terminal (preempt/complete) node misattributed as a completed
-		// step.
-		if branch.HeadTurnNodeHash == pendingHash {
+		// A successor proves the pending node committed. Fold only that node
+		// into the Run and leave the successor on the Branch.
+		if published() {
 			if publishTurn != nil {
 				publishTurn()
 			}
@@ -172,28 +161,21 @@ func (k *Kernel) ReconcileRun(runID string) error {
 			run.PendingCheckpointKind = ""
 			if tracked != nil {
 				// Fold the marker into its Run without changing its activity time.
-				journal.updateRunAt(run, run.UpdatedAtMs)
+				journal.updateRunAt(run, run.UpdatedAtMs, nil)
 			} else {
 				k.Backend.UpdateRun(run)
 			}
 			return nil
 		}
-		// The branch head is neither the run's active node nor its
-		// pending node: the head legitimately advanced elsewhere while
-		// this checkpoint was torn (e.g. a CommitSiblingCheckpoint winner
-		// raced it — a failed CAS from the pending node's own predecessor,
-		// which IS the run's active node, means the head cannot still be
-		// that active node). The durable pending node stays off-lineage
-		// (content-addressed, write-once; reclamation collects it). Retire
-		// the stale marker and stop — never fall through to the backward
-		// walk, which would misattribute the foreign winner's nodes to
-		// this run, and never leave the marker set, which would make every
-		// future checkpoint refuse with ErrRunPendingCheckpoint with no
-		// reconciliation path left. Mirrors the Python port's lost-CAS
-		// marker-retire branch.
+		// A foreign winner leaves this checkpoint off-lineage. Return its
+		// drained work to the tracked Run before the node becomes reclaimable.
 		run.PendingCheckpointHash = ""
 		run.PendingCheckpointKind = ""
-		k.Backend.UpdateRun(run)
+		if tracked != nil {
+			journal.updateRunAt(run, run.UpdatedAtMs, pendingNode.ConsumedStagedResults)
+		} else {
+			k.Backend.UpdateRun(run)
+		}
 		return nil
 	}
 

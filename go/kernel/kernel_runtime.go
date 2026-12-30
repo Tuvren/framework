@@ -894,7 +894,7 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	pendingMarker.PendingCheckpointKind = kind
 	if journal != nil && journal.trackedRuns[run.RunID] != nil {
 		journal.trackedRuns[run.RunID].checkpointAtMs = now
-		journal.updateRunAt(pendingMarker, now)
+		journal.updateRunAt(pendingMarker, now, nil)
 	} else {
 		k.Backend.UpdateRun(pendingMarker)
 	}

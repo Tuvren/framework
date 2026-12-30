@@ -288,7 +288,16 @@ def test_reconcile_reserves_pending_turn_after_reclamation(after_branch, distinc
 
 @pytest.mark.parametrize(
     "scenario",
-    ["early", "late", "same hash", "rewind", "sibling", "after branch", "already published"],
+    [
+        "early",
+        "late",
+        "same hash",
+        "descendant",
+        "rewind",
+        "sibling",
+        "after branch",
+        "already published",
+    ],
 )
 def test_interrupted_turn_publication(scenario):
     now = 10
@@ -311,17 +320,27 @@ def test_interrupted_turn_publication(scenario):
         assert fault.value.code == INJECTED_FAULT_CODE
     head = backend.get_run("parent")["pendingCheckpoint"]["nodeHash"]
     now = 25
-    if scenario in ("same hash", "rewind", "sibling"):
+    expected_head = head
+    if scenario in ("same hash", "descendant", "rewind", "sibling"):
         node = backend.get_node(head)
         sibling = kernel.checkpoint(
             {"runId": "other", "schemaId": node["schemaId"]},
             kernel.branch.get("main"),
             node["turnTreeHash"],
             node["eventHash"],
-            node["consumedStagedResults"] if scenario == "same hash" else [],
+            node["consumedStagedResults"] if scenario in ("same hash", "descendant") else [],
         )
-        if scenario == "same hash":
+        if scenario in ("same hash", "descendant"):
             assert sibling == head
+            if scenario == "descendant":
+                expected_head = kernel.checkpoint(
+                    {"runId": "other", "schemaId": node["schemaId"]},
+                    kernel.branch.get("main"),
+                    node["turnTreeHash"],
+                    None,
+                    [],
+                )
+                assert expected_head != head
         else:
             with pytest.raises(KernelRuntimeError) as error:
                 kernel.turn.create("child", thread, "main", "parent", root)
@@ -351,7 +370,7 @@ def test_interrupted_turn_publication(scenario):
     assert not kernel.run.reconcile("parent")["reconciled"]
     assert kernel.turn.get("parent")["headTurnNodeHash"] == head
     assert backend.get_turn("parent")["updatedAtMs"] == 20
-    assert kernel.branch.get("main")["headTurnNodeHash"] == head
+    assert kernel.branch.get("main")["headTurnNodeHash"] == expected_head
     run = backend.get_run("parent")
     assert run["pendingCheckpoint"] is None
     assert run["currentStepIndex"] == 1
