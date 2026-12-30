@@ -134,3 +134,39 @@ test("a foreign store without the marker key counts as no marker", async () => {
     });
   });
 });
+
+test("descendants inherit only live ancestors across loaded guard copies", async () => {
+  const context = new AsyncLocalStorage<object>();
+  const outer = createBackendTransactionGuard(context);
+  const modulePath = "../src/lib/backend-transaction-guard.ts?second";
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- A module query forces a distinct Bun instance of this exact source file.
+  const second: typeof import("../src/lib/backend-transaction-guard.ts") =
+    await import(modulePath);
+  expect(second.createBackendTransactionGuard).not.toBe(
+    createBackendTransactionGuard
+  );
+  const first = createBackendTransactionGuard(context);
+  const other = second.createBackendTransactionGuard(context);
+  const sizes: number[] = [];
+  await outer.runWork(async () => {
+    let retained = context.getStore();
+    for (let step = 0; step < 6; step += 1) {
+      const inner = step % 2 === 0 ? first : other;
+      if (retained === undefined) {
+        throw new Error("missing transaction store");
+      }
+      // oxlint-disable-next-line no-await-in-loop -- Each descendant resumes with its predecessor’s retained store after settlement.
+      retained = await context.run(retained, async () => {
+        expect(inner.isReentrant()).toBe(false);
+        return await inner.runWork(async () => {
+          await Promise.resolve();
+          expect(outer.isReentrant()).toBe(true);
+          expect(inner.isWithinTransactionContext()).toBe(true);
+          sizes.push(readMarkers(context.getStore())?.size ?? 0);
+          return context.getStore();
+        });
+      });
+    }
+  });
+  expect(sizes).toEqual([2, 2, 2, 2, 2, 2]);
+});

@@ -35,6 +35,10 @@ const GUARD_MARKERS_KEY = Symbol.for(
   "tuvren.backend-transaction-guard.markers"
 );
 
+// A descendant can retain markers from several loaded copies of this module.
+// Publish expiry on the marker itself so every copy can prune it independently.
+const EXPIRED = Symbol.for("tuvren.backend-transaction-guard.expired");
+
 const isMarkerSet = (value: unknown): value is ReadonlySet<object> =>
   value instanceof Set;
 
@@ -111,15 +115,23 @@ export const createBackendTransactionGuard = (
       if (asyncContext === "limited") {
         return await invoke(work);
       }
-      const marker = {};
+      const marker = { [EXPIRED]: false };
+      const markers = new Set<object>();
+      for (const ancestor of readActiveMarkers(asyncContext) ?? []) {
+        if (Reflect.get(ancestor, EXPIRED) !== true) {
+          markers.add(ancestor);
+        }
+      }
+      markers.add(marker);
       const store = {};
       Object.defineProperty(store, GUARD_MARKERS_KEY, {
-        value: new Set([...(readActiveMarkers(asyncContext) ?? []), marker]),
+        value: markers,
       });
       active.add(marker);
       try {
         return await asyncContext.run(store, async () => await invoke(work));
       } finally {
+        marker[EXPIRED] = true;
         active.delete(marker);
       }
     },
