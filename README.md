@@ -95,6 +95,10 @@ Tools input changes add `bun run typecheck:tools` to the authority phase. Change
 
 Narrower lanes exist for iterating on the kernel boundary specifically: `bun run verify:kernel` (cached) and `bun run verify:kernel:fresh` (forced through uncached Nx targets).
 
+### Reproducing a CI job
+
+The [CI workflow](.github/workflows/ci.yml) runs the [verification plan](tools/scripts/verify-ci.ts) in parallel checkouts. The required `verify` job succeeds only when every group passes. To reproduce a failure, run `bun tools/scripts/verify-ci.ts <group>` from the repository root with the group name shown in the failed job. Start PostgreSQL first for groups that use it. Run `bun run verify` for the complete local gate.
+
 ### PostgreSQL startup
 
 Start PostgreSQL yourself with `bun run services:up` only when needed. Scripts, Nx targets, test harnesses and verification runners must not start it. Raw startup can return too early or fail on a repeat. The helper treats an “already running” diagnostic as a no-op and checks readiness even on repeat calls.

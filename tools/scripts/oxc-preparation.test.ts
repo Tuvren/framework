@@ -861,12 +861,12 @@ describe("durable tooling acceptance lane", () => {
       const workflow = input.workflow.replace(suite, replacement);
       expect(() =>
         workspaceTestCoverageProblems({ ...input, workflow })
-      ).toThrow("unsupported command at step 1");
+      ).toThrow("unsupported command at step 2");
     }
     for (const operation of [
       "bun install --frozen-lockfile",
       "bun run services:up",
-      "bun run verify",
+      'bun tools/scripts/verify-ci.ts "$VERIFY_GROUP"',
     ]) {
       const workflow = input.workflow.replace(
         `            ${operation}\n`,

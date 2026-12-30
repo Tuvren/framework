@@ -95,5 +95,7 @@ export const exercisePullRequest = (cwd: string, covered: boolean): void => {
     COVERAGE,
     ...(covered ? [START] : []),
   ]);
-  expect(commands.at(-1)).toBe("bun run verify");
+  expect(commands.at(-1)).toBe(
+    'bun tools/scripts/verify-ci.ts "$VERIFY_GROUP"'
+  );
 };

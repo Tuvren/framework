@@ -17,8 +17,8 @@
 # cargo lanes inside "verify".
 #
 # Consequently:
-#   - "verify" (Nx/`bun run verify`) is the PRIMARY semantic gate. It is NOT
-#     demoted by this workflow.
+#   - "verify" is the primary semantic gate. Each matrix job runs part of
+#     the same verification plan as `bun run verify` in a clean checkout.
 #   - "bazel" is a standing hermetic-build + Rust-test gate, run at the scope
 #     locally proven green for epic #87 M10.2:
 #       * `bazel build //...`  — builds every target in the graph, including
@@ -53,7 +53,7 @@
 # construction instead of drifting from a second, hand-maintained
 # declaration. The Nix-install + devenv-install steps (and their pins) live
 # in one shared composite action, .github/actions/setup-toolchain/action.yml
-# (KRT-BM001) — both jobs call it, so the pins have exactly one home.
+# (KRT-BM001). All runners use the same pins.
 # Review action updates against tools/scripts/lib/reviewed-actions.ts.
 #
 # ── Caching (KRT-BM001) ─────────────────────────────────────────────────—
@@ -99,10 +99,25 @@ concurrency:
 jobs:
   verify:
     name: verify (primary semantic gate — bun run verify)
+    needs: checks
+    if: always()
     runs-on: ubuntu-latest
-    # The two certificate tests can each take 90 minutes. Leave time for
-    # the rest of the release gate, including the live conformance suites.
+    steps:
+      - name: Require every verification group
+        env:
+          RESULT: ${{ needs.checks.result }}
+        run: test "$RESULT" = success
+
+  checks:
+    name: verify / ${{ matrix.group }}
+    runs-on: ubuntu-latest
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [quality, tools, harness, packages, adapters, certificates, conformance]
+    env:
+      VERIFY_GROUP: ${{ matrix.group }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,11 +152,18 @@ jobs:
       # No direnv daemon in CI, so we enter the devenv shell directly rather
       # than relying on .envrc's `use devenv` hook (that hook is a local
       # dev/direnv convenience only).
-      - name: Install dependencies and test the changeset checker
+      - name: Install dependencies
         run: |
           devenv shell -- bash -c '
             set -euo pipefail
             bun install --frozen-lockfile
+          '
+
+      - name: Test the changeset checker
+        if: matrix.group == 'packages'
+        run: |
+          devenv shell -- bash -c '
+            set -euo pipefail
             bun test tools/scripts/changeset-check.test.ts
           '
 
@@ -155,12 +177,19 @@ jobs:
             bun run changeset:check --base="$CHANGESET_BASE"
           '
 
-      - name: Start services and run verify
+      - name: Start services
+        if: matrix.group != 'quality' && matrix.group != 'tools'
         run: |
           devenv shell -- bash -c '
             set -euo pipefail
             bun run services:up
-            bun run verify
+          '
+
+      - name: Run verification group
+        run: |
+          devenv shell -- bash -c '
+            set -euo pipefail
+            bun tools/scripts/verify-ci.ts "$VERIFY_GROUP"
           '
 
       # Serial step output is replayed only after the step ends, so a hung
@@ -170,7 +199,7 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verification-logs
+          name: verification-logs-${{ matrix.group }}
           path: .cache/verification
           include-hidden-files: true
           if-no-files-found: ignore

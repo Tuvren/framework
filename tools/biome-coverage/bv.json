@@ -34,6 +34,7 @@
   "tools/scripts/check.ts",
   "tools/scripts/conformance.ts",
   "tools/scripts/verify.ts",
+  "tools/scripts/verify-ci.ts",
   "tools/scripts/typecheck-project.ts",
   "tools/scripts/release-check.ts",
   "tools/scripts/api-freeze-gate.ts",

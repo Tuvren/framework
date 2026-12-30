@@ -429,7 +429,7 @@ export const workspaceTestCoverageProblems = (
     );
   }
   changesetWorkflowCommands(input.workflow);
-  register(CHANGESET_SUITE, ".github/workflows/ci.yml verify: bun test");
+  register(CHANGESET_SUITE, ".github/workflows/ci.yml packages: bun test");
   for (const name of CARGO_PROJECTS) {
     checkMixedCommands(name, targets.get(name) ?? [], routes, problems);
   }
