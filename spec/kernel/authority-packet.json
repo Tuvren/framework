@@ -168,7 +168,7 @@
     },
     {
       "planId": "tuvren.kernel.backend-spi",
-      "planVersion": "0.2.0",
+      "planVersion": "0.3.0",
       "path": "spec/conformance/kernel/plans/kernel-backend-spi.json"
     },
     {
