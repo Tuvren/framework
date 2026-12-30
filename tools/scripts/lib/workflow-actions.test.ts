@@ -5,6 +5,9 @@ import path from "node:path";
 import { isNode, isScalar, parseDocument, visit } from "yaml";
 import type { Document, Scalar } from "yaml";
 
+import { CI_GROUPS, createCiPhases } from "../verify-ci.js";
+import { createVerificationPhases } from "../verify.js";
+import type { VerificationStep } from "../verify.js";
 import { reviewedActions } from "./reviewed-actions.js";
 
 const CI = ".github/workflows/ci.yml";
@@ -131,19 +134,84 @@ test("CI retains both required checks, full semantic history and separate caches
   expect(field(ci, "jobs.bazel.name")).toBe(
     "bazel (standing hermetic gate — rust/kernel build+test, TS shim build only)"
   );
-  expect(field(ci, "jobs.verify.steps.0.with.fetch-depth")).toBe(0);
-  expect(field(ci, "jobs.verify.steps.2.with.key")).toBe(
+  expect(field(ci, "jobs.checks.steps.0.with.fetch-depth")).toBe(0);
+  expect(field(ci, "jobs.checks.steps.2.with.key")).toBe(
     `bun-\${{ runner.os }}-\${{ hashFiles('bun.lock') }}`
   );
-  expect(field(ci, "jobs.verify.steps.3.with.key")).toBe(
+  expect(field(ci, "jobs.checks.steps.3.with.key")).toBe(
     `cargo-\${{ runner.os }}-\${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}`
   );
-  expect(field(ci, "jobs.verify.steps.2.with.path")).toBe(
+  expect(field(ci, "jobs.checks.steps.2.with.path")).toBe(
     "~/.bun/install/cache"
   );
-  expect(field(ci, "jobs.verify.steps.3.with.path")).toBe(
+  expect(field(ci, "jobs.checks.steps.3.with.path")).toBe(
     "~/.cargo/registry\n~/.cargo/git\ntarget\n"
   );
+});
+
+const expression = (name: string) => `\${{ ${name} }}`;
+
+test("the required check fails unless every CI group succeeds", () => {
+  const ci = definition(CI);
+  expect(field(ci, "jobs.verify.needs")).toBe("checks");
+  expect(field(ci, "jobs.verify.if")).toBe("always()");
+  expect(field(ci, "jobs.verify.steps.0.env.RESULT")).toBe(
+    expression("needs.checks.result")
+  );
+  expect(field(ci, "jobs.verify.steps.0.run")).toBe('test "$RESULT" = success');
+  expect(field(ci, "jobs.checks.strategy.matrix.group")).toEqual(CI_GROUPS);
+  expect(field(ci, "jobs.checks.env.VERIFY_GROUP")).toBe(
+    expression("matrix.group")
+  );
+  expect(field(ci, "jobs.checks.steps.8.run")).toContain(
+    'bun tools/scripts/verify-ci.ts "$VERIFY_GROUP"'
+  );
+  expect(field(ci, "jobs.checks.steps.9.with.name")).toBe(
+    `verification-logs-${expression("matrix.group")}`
+  );
+});
+
+const work = (steps: readonly VerificationStep[]) =>
+  steps.flatMap(({ command }) =>
+    command[0] === "bun" && command[1] === "test"
+      ? command.slice(2)
+      : [JSON.stringify(command)]
+  );
+
+test("the CI groups cover the full release plan and run each test file once", () => {
+  const expected = work(
+    createVerificationPhases().flatMap(({ steps }) => steps)
+  );
+  const jobs = CI_GROUPS.map((group) =>
+    createCiPhases(group).flatMap(({ steps }) => steps)
+  );
+  const actual = work(jobs.flat());
+  for (const item of expected) {
+    expect(actual, item).toContain(item);
+  }
+  const tests = (items: string[]) =>
+    items.filter((item) => item.endsWith(".test.ts")).toSorted();
+  expect(tests(actual)).toEqual(tests(expected));
+  for (const job of jobs) {
+    expect(job[0]?.id).toBe("kernel interop generated prerequisite");
+    expect(job.length).toBeGreaterThan(1);
+  }
+});
+
+test("the storage inventory runs alone and certificate consumers stay together", () => {
+  const adapterPhase = createCiPhases("adapters").at(-1);
+  expect(adapterPhase?.concurrency).toBe(1);
+  const storage = "tools/conformance/harness/test/durable-instance.test.ts";
+  expect(adapterPhase?.steps.at(-2)?.command).toEqual(["bun", "test", storage]);
+  expect(adapterPhase?.steps.at(-1)?.command).not.toContain(storage);
+  const certificates = createCiPhases("certificates").at(-1)?.steps.at(-1);
+  expect(certificates?.shareControlReports).toBe(true);
+  expect(certificates?.command).toEqual([
+    "bun",
+    "test",
+    "tools/conformance/certification/bundle-contract.test.ts",
+    "tools/conformance/certification/durable-bundle-contract.test.ts",
+  ]);
 });
 
 test("release shares the composite's pinned devenv install and version check", () => {

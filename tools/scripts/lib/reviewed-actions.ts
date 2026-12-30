@@ -29,11 +29,11 @@ export const reviewedActions = {
   ".github/workflows/ci.yml": {
     "jobs.bazel.steps.0": checkout,
     "jobs.bazel.steps.1": setup,
-    "jobs.verify.steps.0": checkout,
-    "jobs.verify.steps.1": setup,
-    "jobs.verify.steps.2": cache,
-    "jobs.verify.steps.3": cache,
-    "jobs.verify.steps.7": upload,
+    "jobs.checks.steps.0": checkout,
+    "jobs.checks.steps.1": setup,
+    "jobs.checks.steps.2": cache,
+    "jobs.checks.steps.3": cache,
+    "jobs.checks.steps.9": upload,
   },
   ".github/workflows/release.yml": {
     "jobs.publish.steps.0": checkout,

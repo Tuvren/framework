@@ -1,6 +1,6 @@
 # Shared toolchain setup for every CI job (KRT-BM001).
 #
-# Both CI jobs use these pins. Review this nested action manually: root
+# All toolchain jobs use these pins. Review this nested action manually. Root
 # Dependabot updates cover workflows, not this directory. Keep bootstrap
 # pins aligned with release.yml and tools/scripts/lib/reviewed-actions.ts.
 #
@@ -8,7 +8,7 @@
 # store also merges its SQLite database, which fails with newer ValidPaths
 # schemas (https://github.com/nix-community/cache-nix-action/issues/372).
 name: Setup toolchain
-description: Install Nix and the pinned devenv CLI for both CI jobs
+description: Install Nix and the pinned devenv CLI for CI
 
 runs:
   using: composite
