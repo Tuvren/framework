@@ -6,28 +6,28 @@ Kernel, backend, provider, and tool surfaces are separated from cross-language a
 
 | Surface | Independent Claims | Classifications | Follow-up | Blocks future implementation line? |
 | --- | ---: | --- | --- | --- |
-| backend-authoritative lease clock | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| kernel appendix validation matrix | 18 | authority-backed-conformance-covered | KRT-AF006 | No, if kept local/deferred |
+| backend-authoritative lease clock | 1 | authority-backed-conformance-covered | N/A | No |
+| kernel appendix validation matrix | 18 | authority-backed-conformance-covered | KRT-AF006 | No |
 | kernel backend acceleration indexes | 2 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
 | kernel backend physical storage | 2 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
-| kernel boundary framing | 3 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| kernel boundary framing | 3 | authority-backed-conformance-covered | N/A | No |
 | kernel capability-gated syscalls | 4 | missing-conformance-follow-up | KRT-AM010 | Yes, until AF/docs evidence resolves it |
 | kernel deferred maintenance surfaces | 1 | explicitly-deferred | Future TechSpec/Tasks revision after TypeScript freeze closure | No, if kept local/deferred |
 | kernel docs-to-authority framing | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
-| kernel invariants | 9 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| kernel logical operations | 14 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| kernel protocol records | 11 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| kernel reachability reclamation | 3 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| kernel recovery edge states | 7 | authority-backed-conformance-covered | KRT-AF006 | No, if kept local/deferred |
-| kernel run liveness | 10 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
-| kernel Scope retirement | 2 | missing-conformance-follow-up | KRT-J007 | Yes, until AF/docs evidence resolves it |
-| kernel scope-resolved identity | 1 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| kernel invariants | 9 | authority-backed-conformance-covered | N/A | No |
+| kernel logical operations | 14 | authority-backed-conformance-covered | N/A | No |
+| kernel protocol records | 11 | authority-backed-conformance-covered | N/A | No |
+| kernel reachability reclamation | 3 | authority-backed-conformance-covered | N/A | No |
+| kernel recovery edge states | 7 | authority-backed-conformance-covered | KRT-AF006 | No |
+| kernel run liveness | 10 | authority-backed-conformance-covered | N/A | No |
+| kernel Scope retirement | 2 | authority-backed-conformance-covered | N/A | No |
+| kernel scope-resolved identity | 1 | authority-backed-conformance-covered | N/A | No |
 | kernel storage structural sharing | 1 | implementation-defined | N/A unless AF promotes the surface | No, if kept local/deferred |
-| kernel Turn creation order | 5 | missing-conformance-follow-up | KRT-J001 | Yes, until AF/docs evidence resolves it |
-| provider API bridge | 3 | authority-backed-conformance-covered | N/A | No, if kept local/deferred |
+| kernel Turn creation order | 5 | authority-backed-conformance-covered | N/A | No |
+| provider API bridge | 3 | authority-backed-conformance-covered | N/A | No |
 | saas-readiness target authority status | 2 | explicitly-deferred | Future TechSpec/Tasks revision after TypeScript freeze closure | No, if kept local/deferred |
-| tool and approval contracts | 7 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |
-| tool parallelism and event ordering | 2 | authority-backed-conformance-covered | KRT-AF004 | No, if kept local/deferred |
+| tool and approval contracts | 7 | authority-backed-conformance-covered | KRT-AF004 | No |
+| tool parallelism and event ordering | 2 | authority-backed-conformance-covered | KRT-AF004 | No |
 
 ## Decisions
 
