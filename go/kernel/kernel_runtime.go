@@ -558,6 +558,15 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 		return err
 	}
 
+	for _, run := range k.Backend.ListRunsByBranch(branchID) {
+		if (run.Status == RunStatusRunning || run.Status == RunStatusPaused) && runTouchesSegment(run, abandoned) {
+			release, err := k.claimRun(run.RunID)
+			if err != nil {
+				return err
+			}
+			defer release()
+		}
+	}
 	archiveOrdinal := 1
 	for _, candidate := range k.Backend.ListBranchesByThread(branch.ThreadID) {
 		if candidate.ArchivedFromBranchID == branchID {
@@ -878,27 +887,26 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	if preemptionEvent != nil {
 		k.Backend.PutObject(preemptionEventMediaType, preemptionEvent)
 	}
+	var tree *TurnTree
 	if treeHash == "" && len(consumed) != 0 {
-		k.Backend.PutTurnTree(draftTree)
+		tree = &draftTree
+	}
+	if tracked {
+		if hook, ok := k.Backend.(interface{ beforeCheckpoint() error }); ok {
+			if err := hook.beforeCheckpoint(); err != nil {
+				return "", run, err
+			}
+		}
+	} else {
+		if tree != nil {
+			k.Backend.PutTurnTree(*tree)
+		}
+		if err := k.Backend.PutTurnNode(newNode); err != nil {
+			return "", run, err
+		}
 	}
 
-	// PutTurnNode is the checkpoint commit sequence's first durable write.
-	// A FaultInjectingBackend's "before-commit" fault point fires here: the
-	// write never happens, run.CreatedTurnNodes is never extended, and the
-	// branch head never moves — CompleteStep re-stages consumed on this
-	// path so nothing consumed is lost (see CompleteStep).
-	if err := k.Backend.PutTurnNode(newNode); err != nil {
-		return "", run, err
-	}
-
-	// Durably record the pending checkpoint's node hash on the run itself,
-	// now that the node is durable but before either the branch-head move
-	// below or the after-commit-before-ack hook is attempted. This is the
-	// run record's own commit-in-progress marker: a FaultPointMidCommit or
-	// FaultPointAfterCommitBeforeAck interruption after this point leaves
-	// it durably set to hash, and ReconcileRun (recovery.go) reconciles
-	// from exactly this field rather than rediscovering the pending node
-	// by listing children of the run's previously-active turn node.
+	// The marker identifies the operation even if publication is interrupted.
 	pendingMarker := run
 	pendingMarker.PendingCheckpointHash = hash
 	pendingMarker.PendingCheckpointKind = kind
@@ -912,8 +920,12 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	// As in recovery, a sibling can publish this node and then advance again.
 	// Restore staging only if the winning lineage excludes this checkpoint.
 	if tracked {
-		swapped, err := k.Backend.CompareAndSwapBranchHead(run.BranchID, activeHash, hash, now)
+		swapped, err := publishCheckpoint(k.Backend, run.BranchID, newNode, tree, now)
 		if err != nil {
+			if rejection, ok := err.(*KernelError); ok && (rejection.Code == "branch_updated_at_regressed" || rejection.Code == ErrCapabilityUnsupported) {
+				journal.trackedRuns[run.RunID].checkpointAtMs = 0
+				journal.updateRunAt(run, run.UpdatedAtMs, consumed)
+			}
 			return hash, run, err
 		}
 		if !swapped {
@@ -976,6 +988,11 @@ type afterCommitBeforeAckHook interface {
 // results — it must already exist and share the run's schemaId
 // (ErrMissingTree / ErrTreeSchemaMismatch otherwise).
 func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string, error) {
+	release, claimErr := k.claimRun(runID)
+	if claimErr != nil {
+		return "", claimErr
+	}
+	defer release()
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return "", newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
@@ -1036,6 +1053,11 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 // cross-port authority, so any future promoted check over the run-status
 // transition matrix must be scenario-shaped, not surface-shaped.
 func (k *Kernel) CompleteRun(runID, eventHash string) error {
+	release, claimErr := k.claimRun(runID)
+	if claimErr != nil {
+		return claimErr
+	}
+	defer release()
 	run, ok := k.Backend.GetRun(runID)
 	if !ok {
 		return newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)

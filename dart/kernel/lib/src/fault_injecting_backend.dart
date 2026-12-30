@@ -78,7 +78,12 @@ KernelException _injectedFaultError(FaultPoint point) => KernelException(
 /// `plan.point`, for exercising crash-recovery behavior. Every other
 /// [Backend] method passes straight through to [inner] unmodified.
 final class FaultInjectingBackend
-    implements Backend, AfterCommitBeforeAckHook, TurnStorage {
+    implements
+        Backend,
+        BeforeCheckpointHook,
+        CheckpointPublisher,
+        AfterCommitBeforeAckHook,
+        TurnStorage {
   @override
   TurnJournal? get turnJournal => journalFor(inner);
   FaultInjectingBackend(this.inner, this.plan);
@@ -104,11 +109,16 @@ final class FaultInjectingBackend
   /// [FaultPoint.beforeCommit] plan fires here, before [inner] ever sees
   /// the write.
   @override
-  void putTurnNode(TurnNode node) {
+  void beforeCheckpoint() {
     if (plan.point == FaultPoint.beforeCommit && _shouldFire()) {
       _markConsumed();
       throw _injectedFaultError(FaultPoint.beforeCommit);
     }
+  }
+
+  @override
+  void putTurnNode(TurnNode node) {
+    beforeCheckpoint();
     inner.putTurnNode(node);
   }
 
@@ -128,6 +138,23 @@ final class FaultInjectingBackend
       throw _injectedFaultError(FaultPoint.midCommit);
     }
     return inner.updateBranchHead(branchId, headTurnNodeHash, updatedAtMs);
+  }
+
+  @override
+  bool publishCheckpoint(
+    String branchId,
+    TurnNode node,
+    TurnTree? tree,
+    int now,
+  ) {
+    if (plan.point == FaultPoint.midCommit && _shouldFire()) {
+      // Simulate a torn publication with only the immutable prefix durable.
+      if (tree != null) inner.putTurnTree(tree);
+      inner.putTurnNode(node);
+      _markConsumed();
+      throw _injectedFaultError(FaultPoint.midCommit);
+    }
+    return publishCheckpointOn(inner, branchId, node, tree, now);
   }
 
   /// Mirrors [updateBranchHead]'s [FaultPoint.midCommit] handling for the

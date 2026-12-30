@@ -30,7 +30,20 @@ typedef Json = Map<String, dynamic>;
 class _SiblingBeforeSwap extends InMemoryBackend {
   _SiblingBeforeSwap(super.clock);
 
-  void Function()? publish;
+  void Function(TurnNode?, TurnTree?)? publish;
+
+  @override
+  bool publishCheckpoint(
+    String branchId,
+    TurnNode node,
+    TurnTree? tree,
+    int now,
+  ) {
+    final sibling = publish;
+    publish = null;
+    sibling?.call(node, tree);
+    return super.publishCheckpoint(branchId, node, tree, now);
+  }
 
   @override
   bool compareAndSwapBranchHead(
@@ -41,7 +54,7 @@ class _SiblingBeforeSwap extends InMemoryBackend {
   ) {
     final sibling = publish;
     publish = null;
-    sibling?.call();
+    sibling?.call(null, null);
     return super.compareAndSwapBranchHead(
       branchId,
       expectedHead,
@@ -361,6 +374,7 @@ void main() {
 
   for (final scenario in [
     'publication race',
+    'shared draft',
     'published same',
     'published successor',
     'early',
@@ -400,11 +414,22 @@ void main() {
       );
       kernel.stageResult('run', second);
       if (scenario == 'published same' || scenario == 'published successor') {
+        final (token, expires) = kernel.acquireLease('run', 'owner', 20);
         late String pending;
         late String winner;
-        backend.publish = () {
+        backend.publish = (draft, treeDraft) {
           pending = backend.getRun('run')!.pendingCheckpointHash;
-          final node = backend.getTurnNode(pending)!;
+          expectKernelError(
+            () => kernel.renewLease('run', 'owner', token, 100),
+            errRunPendingCheckpoint,
+          );
+          expectKernelError(
+            () => kernel.reconcileRun('run'),
+            errRunPendingCheckpoint,
+          );
+          expect(backend.getTurnNode(pending), isNull);
+          final node = draft!;
+          backend.putTurnTree(treeDraft!);
           winner = kernel.commitSiblingCheckpoint('main', root, node);
           expect(winner, pending);
           if (scenario == 'published successor') {
@@ -417,11 +442,18 @@ void main() {
         };
         final head = kernel.completeStep('run', 'step', '', '');
         expect(head, pending);
+        final original = backend.getTurnNode(head)!;
+        clock.setMs(30);
+        backend.putTurnNode(original);
+        expect(backend.getTurnNode(head)!.createdAtMs, original.createdAtMs);
+        expect(backend.listChildTurnNodes(root), hasLength(1));
         kernel.reconcileRun('run');
         final run = backend.getRun('run')!;
         expect(run.pendingCheckpointHash, isEmpty);
         expect(run.currentStepIndex, 1);
         expect(run.createdTurnNodes, [pending]);
+        expect(run.leaseExpiresAtMs, expires);
+        expect(kernel.renewLease('run', 'owner', token, 100), 130);
         expect(kernel.getTurn('turn')!.headTurnNodeHash, pending);
         expect(backend.getBranch('main')!.headTurnNodeHash, winner);
         final state = kernel.recoveryState('run');
@@ -429,9 +461,9 @@ void main() {
         expect(state.consumedStagedResults, [staged, second]);
         return;
       }
-      if (scenario == 'publication race') {
-        final (token, expires) = kernel.acquireLease('run', 'owner', 1);
-        clock.setMs(expires);
+      if (scenario == 'publication race' || scenario == 'shared draft') {
+        final (token, expires) = kernel.acquireLease('run', 'owner', 2);
+        clock.setMs(expires - 1);
         final before = backend.getRun('run')!;
         final turn = kernel.getTurn('turn');
         final later = StagedResult(
@@ -442,7 +474,25 @@ void main() {
           status: StagedResultStatus.completed,
         );
         late String winner;
-        backend.publish = () {
+        late String lost;
+        late String tree;
+        backend.publish = (draft, treeDraft) {
+          lost = backend.getRun('run')!.pendingCheckpointHash;
+          tree = draft!.turnTreeHash;
+          expect(backend.getTurnTree(tree), isNull);
+          expectKernelError(
+            () => kernel.reconcileRun('run'),
+            errRunPendingCheckpoint,
+          );
+          if (scenario == 'shared draft') {
+            kernel.createBranch('other', thread, root);
+            backend.putTurnTree(treeDraft!);
+            expect(kernel.commitSiblingCheckpoint('other', root, draft), lost);
+          }
+          expectKernelError(
+            () => kernel.renewLease('run', 'owner', token, 100),
+            errRunPendingCheckpoint,
+          );
           winner = kernel.commitSiblingCheckpoint(
             'main',
             root,
@@ -454,6 +504,19 @@ void main() {
           () => kernel.completeStep('run', 'step', '', ''),
           errCheckpointLateralConflict,
         );
+        if (scenario == 'shared draft') {
+          expect(backend.getBranch('other')!.headTurnNodeHash, lost);
+          expect(backend.getTurnNode(lost)!.turnTreeHash, tree);
+          expect(backend.getTurnTree(tree), isNotNull);
+        } else {
+          expect(backend.getTurnNode(lost), isNull);
+          expect(backend.getTurnTree(tree), isNull);
+          expectKernelError(
+            () => kernel.createBranch('lost', thread, lost),
+            'kernel_runtime_turn_node_not_found',
+          );
+        }
+        clock.setMs(expires);
         expectKernelError(
           () => kernel.preemptStaleRun('run', expires),
           errCheckpointLateralConflict,
@@ -462,6 +525,7 @@ void main() {
         final after = backend.getRun('run')!;
         expect(after.updatedAtMs, before.updatedAtMs);
         expect(after.leaseToken, token);
+        expect(after.leaseExpiresAtMs, expires);
         expect(after.status, RunStatus.running);
         expect(after.currentStepIndex, 0);
         expect(after.createdTurnNodes, isEmpty);
@@ -506,7 +570,7 @@ void main() {
         expect(recovered.commitSiblingCheckpoint('main', root, node), head);
         wantHead = recovered.commitSiblingCheckpoint('main', head, foreign);
       } else if (scenario == 'rewind during CAS') {
-        backend.publish = () {
+        backend.publish = (_, _) {
           recovered.commitSiblingCheckpoint('main', root, foreign);
           recovered.setBranchHead('main', root);
         };
@@ -527,7 +591,7 @@ void main() {
       } else if (scenario == 'same hash') {
         expect(recovered.commitSiblingCheckpoint('main', root, node), head);
       } else if (scenario == 'lost CAS to same hash') {
-        backend.publish = () {
+        backend.publish = (_, _) {
           expect(recovered.commitSiblingCheckpoint('main', root, node), head);
         };
       } else if (scenario == 'rewind' || scenario == 'sibling') {

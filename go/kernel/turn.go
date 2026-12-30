@@ -37,6 +37,7 @@ type trackedTurn struct {
 // operation, including reclamation, to serialize validation and publication.
 type turnJournal struct {
 	sync.Mutex
+	writers     sync.Map // Run IDs currently owned by a native writer.
 	entries     []Turn
 	trackedRuns map[string]*trackedTurn
 	updateRunAt func(Run, int64, []StagedResult) bool
@@ -244,4 +245,37 @@ func (k *Kernel) prepareCheckpointTurn(j *turnJournal, run Run, previous, head s
 		return func() {}, nil
 	}
 	return j.prepare(k.Backend, i, head, now, &run)
+}
+
+// Claim a Run before taking a snapshot and release it after final bookkeeping.
+// A nested recovery or lease write must not replace a live writer's marker.
+func (k *Kernel) claimRun(runID string) (func(), error) {
+	journal := journalFor(k.Backend)
+	if journal == nil {
+		return func() {}, nil
+	}
+	if _, busy := journal.writers.LoadOrStore(runID, struct{}{}); busy {
+		return nil, newKernelError(ErrRunPendingCheckpoint, "retry after publication of run %q", runID)
+	}
+	return func() { journal.writers.Delete(runID) }, nil
+}
+
+// checkpointPublisher extends Turn storage without changing legacy Backend
+// implementations. A failed comparison must leave both drafts private.
+type checkpointPublisher interface {
+	PublishCheckpoint(branchID string, node TurnNode, tree *TurnTree, updatedAtMs int64) (bool, error)
+}
+
+func publishCheckpoint(backend Backend, branchID string, node TurnNode, tree *TurnTree, now int64) (bool, error) {
+	if publisher, ok := backend.(checkpointPublisher); ok {
+		return publisher.PublishCheckpoint(branchID, node, tree, now)
+	}
+	if journalFor(backend) != nil || tree != nil {
+		return false, newKernelError(ErrCapabilityUnsupported, "backend cannot publish tracked checkpoints")
+	}
+	// Legacy sibling writers have no tracked Turn or draft tree.
+	if err := backend.PutTurnNode(node); err != nil {
+		return false, err
+	}
+	return backend.CompareAndSwapBranchHead(branchID, node.PreviousTurnNodeHash, node.Hash, now)
 }

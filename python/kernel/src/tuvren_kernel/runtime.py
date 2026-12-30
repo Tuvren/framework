@@ -55,7 +55,7 @@ from functools import wraps
 from typing import Any
 
 from tuvren_kernel import identity, records
-from tuvren_kernel.backend import RuntimeBackend
+from tuvren_kernel.backend import CheckpointPublisher, RuntimeBackend
 from tuvren_kernel.errors import KernelRuntimeError
 from tuvren_kernel.verdict import compose_verdicts
 
@@ -425,6 +425,17 @@ class ThreadOps:
         return result
 
 
+def _serialize_turns(operation):
+    """Hold the shared backend lock from Turn validation through publication."""
+
+    @wraps(operation)
+    def serialized(self, *args, **kwargs):
+        with self._kernel.backend.turn_lock():
+            return operation(self, *args, **kwargs)
+
+    return serialized
+
+
 class BranchOps:
     """Section 4.2 Branch operations."""
 
@@ -465,6 +476,7 @@ class BranchOps:
             for branch in self._kernel.backend.list_branches(thread_id)
         ]
 
+    @_serialize_turns
     def set_head(self, branch_id: str, turn_node_hash: str) -> dict[str, Any]:
         branch = self._kernel.require_branch(branch_id)
         thread = self._kernel.require_thread(branch["threadId"])
@@ -506,6 +518,15 @@ class BranchOps:
         abandoned_segment_hashes = self._kernel.collect_abandoned_segment_hashes(
             current_head, turn_node_hash
         )
+        affected = [
+            run
+            for run in self._kernel.backend.list_runs_for_branch(branch_id)
+            if run["status"] in _ACTIVE_RUN_STATUSES
+            and self._kernel.run_touches_segment(run, abandoned_segment_hashes)
+        ]
+        # Reject a reentrant rollback before creating its archive.
+        for run in affected:
+            _reject_pending_checkpoint(run)
         archive_branch_id = self._kernel.next_archive_branch_id(branch_id)
         archive_branch = {
             "branchId": archive_branch_id,
@@ -529,25 +550,25 @@ class BranchOps:
         # `run.recover` reports zero uncommitted staged results for it,
         # rather than leaving a dangling staged pool for a run that can
         # never checkpoint again.
-        for run in self._kernel.backend.list_runs_for_branch(branch_id):
-            if run["status"] in _ACTIVE_RUN_STATUSES and self._kernel.run_touches_segment(
-                run, abandoned_segment_hashes
-            ):
-                self._kernel.backend.clear_staged(run["runId"])
-                self._kernel.backend.put_run(run["runId"], {**run, "status": "failed"})
+        for run in affected:
+            self._kernel.backend.clear_staged(run["runId"])
+            self._kernel.backend.put_run(run["runId"], {**run, "status": "failed"})
 
         branch = {**branch, "headTurnNodeHash": turn_node_hash}
         self._kernel.backend.put_branch(branch_id, branch)
         return {"branch": branch, "archiveBranch": archive_branch}
 
 
-def _serialize_turns(operation):
-    """Hold the shared backend lock from Turn validation through publication."""
-
+def _serialize_run_write(operation):
     @wraps(operation)
-    def serialized(self, *args, **kwargs):
-        with self._kernel.backend.turn_lock():
-            return operation(self, *args, **kwargs)
+    def serialized(self, run_id, *args, **kwargs):
+        backend = self._kernel.backend
+        with (
+            backend.run_write(run_id)
+            if isinstance(backend, CheckpointPublisher)
+            else backend.turn_lock()
+        ):
+            return operation(self, run_id, *args, **kwargs)
 
     return serialized
 
@@ -855,6 +876,7 @@ class RunOps:
         self._kernel.backend.put_run(run_id, record)
         return dict(record)
 
+    @_serialize_run_write
     def renew_lease(
         self, run_id: str, owner_id: str, token: str, lease_duration_ms: int
     ) -> dict[str, Any]:
@@ -941,7 +963,7 @@ class RunOps:
                 expired.append(run)
         return expired
 
-    @_serialize_turns
+    @_serialize_run_write
     def preempt_stale(self, run_id: str) -> dict[str, Any]:
         """Section 5.2 stale-run preemption/recovery.
 
@@ -1039,8 +1061,7 @@ class RunOps:
         #
         # This routes through the exact same durable pendingCheckpoint
         # discipline `complete_step` uses (`begin_checkpoint` computes the
-        # identity and records it as `pendingCheckpoint` *before* any of
-        # `commit_checkpoint`'s three sequential writes run, so a crash
+        # identity and records it as `pendingCheckpoint` *before* publication, so a crash
         # between the head CAS and `clear_staged` -- or anywhere else in the
         # sequence -- leaves a durable marker `run.reconcile` can inspect and
         # finish deterministically instead of a retry blindly re-
@@ -1061,8 +1082,6 @@ class RunOps:
             run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
         )
         self._kernel.backend.put_object(event)
-        if draft is not None:
-            self._kernel.backend.put_tree(new_tree_hash, draft)
         run["pendingCheckpoint"] = {
             "kind": "preempt",
             "stepId": None,
@@ -1070,7 +1089,7 @@ class RunOps:
             "nodeIdentity": node_identity,
             "turnUpdatedAtMs": turn["updatedAtMs"],
         }
-        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
+        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn, draft)
 
         run["createdTurnNodes"].append(node_hash)
         run["status"] = "failed"
@@ -1105,7 +1124,7 @@ class RunOps:
             "currentTurnNodeHash": branch["headTurnNodeHash"],
         }
 
-    @_serialize_turns
+    @_serialize_run_write
     def complete_step(
         self,
         run_id: str,
@@ -1156,35 +1175,21 @@ class RunOps:
                 head_node["turnTreeHash"], staged
             )
 
-        # Section 5.5's checkpoint transaction is three sequential backend
-        # writes (`put_node`, `put_branch`, `clear_staged` -- see
-        # `RuntimeKernel.commit_checkpoint` below), not one backend-owned
-        # atomic transaction: a crash between any two of those writes is
-        # observable. So the checkpoint's *identity* is computed and
-        # durably recorded on the run record as `pendingCheckpoint`
-        # *before* attempting any of those writes, and only cleared once
-        # every write plus this method's own run-record bookkeeping has
-        # completed. If the process is interrupted anywhere in between
-        # (including by an injected fault -- see `tuvren_kernel.
-        # fault_injection`), `RunOps.reconcile` can inspect exactly how far
-        # the interrupted attempt got and finish it deterministically,
-        # rather than replaying `complete_step` from scratch (which would
-        # try to consume the same staged results twice).
+        # Record the identity before publication. A clean CAS loss exposes no
+        # draft, while a torn write leaves the marker for reconciliation.
         node_identity, node_hash = self._kernel.begin_checkpoint(
             run, branch, new_tree_hash, event_hash, staged
         )
         turn = self._kernel.turn._prepare_head(
             run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
         )
-        if draft is not None:
-            self._kernel.backend.put_tree(new_tree_hash, draft)
         run["pendingCheckpoint"] = {
             "stepId": step_id,
             "nodeHash": node_hash,
             "nodeIdentity": node_identity,
             "turnUpdatedAtMs": turn["updatedAtMs"],
         }
-        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
+        self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn, draft)
 
         run["createdTurnNodes"].append(node_hash)
         run["lastCompletedStepId"] = step_id
@@ -1195,7 +1200,7 @@ class RunOps:
 
         return {"checkpointed": True, "turnNodeHash": node_hash}
 
-    @_serialize_turns
+    @_serialize_run_write
     def reconcile(self, run_id: str) -> dict[str, Any]:
         """Section 5.7-style recovery reconciliation for a torn checkpoint.
 
@@ -1331,7 +1336,7 @@ class RunOps:
             "headTurnNodeHash": branch["headTurnNodeHash"],
         }
 
-    @_serialize_turns
+    @_serialize_run_write
     def complete(self, run_id: str, status: str, event_hash: str | None = None) -> dict[str, Any]:
         """Section 5.6 terminal-status completion.
 
@@ -1419,8 +1424,6 @@ class RunOps:
             turn = self._kernel.turn._prepare_head(
                 run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
             )
-            if draft is not None:
-                self._kernel.backend.put_tree(new_tree_hash, draft)
             run["pendingCheckpoint"] = {
                 "kind": "complete",
                 "stepId": None,
@@ -1429,7 +1432,7 @@ class RunOps:
                 "turnUpdatedAtMs": turn["updatedAtMs"],
                 "targetStatus": status,
             }
-            self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn)
+            self._kernel._publish_checkpoint(run, branch, node_hash, node_identity, turn, draft)
 
             run["createdTurnNodes"].append(node_hash)
             run["pendingCheckpoint"] = None
@@ -2012,20 +2015,9 @@ class RuntimeKernel:
     ) -> None:
         """Section 5.5 checkpoint transaction: write TurnNode, advance Head, clear staging.
 
-        Guards against a concurrent writer that already moved `branch`'s
-        head since this checkpoint's base was read by attempting an atomic
-        `RuntimeBackend.compare_and_swap_branch_head` instead of the old
-        read-then-compare-then-`put_branch` sequence (M3 review
-        carry-forward, P2): that old sequence had a genuine read-compare-
-        write race window between the re-read and the write it would then
-        perform; `compare_and_swap_branch_head` closes it by making the
-        compare-and-conditionally-write one backend-owned atomic operation.
-        A failed swap raises the same typed `kernel_runtime_checkpoint_
-        lateral_conflict` this method has always raised (distinct from a
-        generic exception, so a caller can positively identify "someone
-        else committed first" rather than a storage failure) instead of
-        silently overwriting a sibling checkpoint the losing writer never
-        saw.
+        Tracked backends publish immutable drafts and the head in one
+        conditional write. A competing sibling produces a typed lateral
+        conflict unless the pending checkpoint is already on its lineage.
         """
 
         with self.backend.turn_lock():
@@ -2044,16 +2036,26 @@ class RuntimeKernel:
         node_hash: str,
         node_identity: dict[str, Any],
         turn: dict[str, Any] | None,
+        tree: dict[str, Any] | None = None,
     ) -> None:
         pending = run.get("pendingCheckpoint")
-        if pending is not None:
-            marker = dict(run)
-            self.touch_run(marker)
-            self.backend.put_run(run["runId"], marker)
-        self.backend.put_node(node_hash, {**node_identity, "hash": node_hash})
-        published = self.backend.compare_and_swap_branch_head(
-            branch["branchId"], node_identity["previousTurnNodeHash"], node_hash
-        )
+        node = {**node_identity, "hash": node_hash}
+        if isinstance(self.backend, CheckpointPublisher):
+            if pending is not None:
+                marker = dict(run)
+                self.touch_run(marker)
+                self.backend.put_run(run["runId"], marker)
+            published = self.backend.publish_checkpoint(branch["branchId"], node, tree)
+        elif turn is not None or pending is not None:
+            raise KernelRuntimeError(
+                "kernel_capability_unsupported", "backend cannot publish tracked checkpoints"
+            )
+        else:
+            # Legacy low-level sibling writers have no tracked Turn or draft tree.
+            self.backend.put_node(node_hash, node)
+            published = self.backend.compare_and_swap_branch_head(
+                branch["branchId"], node_identity["previousTurnNodeHash"], node_hash
+            )
         if not published and pending is not None:
             # As in recovery, another writer may have published this exact node.
             winner = self.require_branch(branch["branchId"])

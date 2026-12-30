@@ -80,7 +80,8 @@ const String defaultScope = 'tuvren.scope.default';
 
 /// The M2 in-memory [Backend] implementation: a handle bound to one
 /// scope's partition of a [MemoryScopeStore].
-class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
+class InMemoryBackend
+    implements Backend, Reclaimer, TurnStorage, CheckpointPublisher {
   @override
   TurnJournal get turnJournal => _state.turns;
 
@@ -146,18 +147,23 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
   TurnTreeSchema? getSchema(String schemaId) => _state.schemas[schemaId];
 
   @override
-  void putTurnTree(TurnTree tree) {
+  void putTurnTree(TurnTree tree) => _putTree(tree, clock.nowMs());
+
+  void _putTree(TurnTree tree, int now) {
     final st = _state;
-    tree.createdAtMs = clock.nowMs();
-    st.trees[tree.hash] = tree;
+    if (st.trees.containsKey(tree.hash)) return;
+    st.trees[tree.hash] = tree.clone()..createdAtMs = now;
   }
 
   @override
   TurnTree? getTurnTree(String hash) => _state.trees[hash]?.clone();
 
   @override
-  void putTurnNode(TurnNode node) {
+  void putTurnNode(TurnNode node) => _putNode(node, clock.nowMs());
+
+  void _putNode(TurnNode node, int now) {
     final st = _state;
+    if (st.nodes.containsKey(node.hash)) return;
     final stored = TurnNode(
       hash: node.hash,
       schemaId: node.schemaId,
@@ -165,7 +171,7 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
       previousTurnNodeHash: node.previousTurnNodeHash,
       eventHash: node.eventHash,
       consumedStagedResults: node.consumedStagedResults,
-      createdAtMs: clock.nowMs(),
+      createdAtMs: now,
     );
     st.nodes[node.hash] = stored;
     (st.childrenByPrevious[node.previousTurnNodeHash] ??= []).add(node.hash);
@@ -242,12 +248,36 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
   }
 
   @override
+  bool publishCheckpoint(
+    String branchId,
+    TurnNode node,
+    TurnTree? tree,
+    int now,
+  ) => _swapHead(
+    branchId,
+    node.previousTurnNodeHash,
+    node.hash,
+    now,
+    node: node,
+    tree: tree,
+  );
+
+  @override
   bool compareAndSwapBranchHead(
     String branchId,
     String expectedHead,
     String newHead,
     int updatedAtMs,
-  ) {
+  ) => _swapHead(branchId, expectedHead, newHead, updatedAtMs);
+
+  bool _swapHead(
+    String branchId,
+    String expectedHead,
+    String newHead,
+    int updatedAtMs, {
+    TurnNode? node,
+    TurnTree? tree,
+  }) {
     final st = _state;
     final branch = st.branches[branchId];
     if (branch == null) return false;
@@ -258,6 +288,8 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
         'branch update time regressed',
       );
     }
+    if (tree != null) _putTree(tree, updatedAtMs);
+    if (node != null) _putNode(node, updatedAtMs);
     branch.headTurnNodeHash = newHead;
     branch.updatedAtMs = updatedAtMs;
     return true;
@@ -293,7 +325,9 @@ class InMemoryBackend implements Backend, Reclaimer, TurnStorage {
         run.createdTurnNodes.lastOrNull != existing.pendingCheckpointHash;
     if (lost) {
       // Retire a losing marker and restore drained work before later staging.
-      final pending = st.nodes[existing.pendingCheckpointHash]!;
+      final pending =
+          st.turns.publishing[run.runId] ??
+          st.nodes[existing.pendingCheckpointHash]!;
       st.stagedByRun[run.runId] = [
         ...pending.consumedStagedResults,
         ...?st.stagedByRun[run.runId],

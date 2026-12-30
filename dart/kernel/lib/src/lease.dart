@@ -37,6 +37,7 @@ extension KernelLeaseOps on Kernel {
   /// for a run nothing will ever resume. Any prior lease state on a
   /// running run is overwritten. Returns `(token, expiresAtMs)`.
   (String, int) acquireLease(String runId, String ownerId, int ttlMs) {
+    journalFor(backend)?.requireIdle(runId);
     final run = backend.getRun(runId);
     if (run == null) {
       throw KernelException(_errRunNotFound, 'run "$runId" not found');
@@ -73,6 +74,7 @@ extension KernelLeaseOps on Kernel {
   /// caller-supplied token stays valid for the next renewal. Returns the
   /// lease's new absolute expiry (epoch ms).
   int renewLease(String runId, String ownerId, String token, int ttlMs) {
+    journalFor(backend)?.requireIdle(runId);
     final run = backend.getRun(runId);
     if (run == null) {
       throw KernelException(_errRunNotFound, 'run "$runId" not found');
@@ -122,6 +124,7 @@ extension KernelLeaseOps on Kernel {
   /// lease state (kernel spec §5.2: only a "running" run can go stale).
   /// Only a "running" run can be paused ([errRunNotActive] otherwise).
   void pauseRun(String runId) {
+    journalFor(backend)?.requireIdle(runId);
     final run = backend.getRun(runId);
     if (run == null) {
       throw KernelException(_errRunNotFound, 'run "$runId" not found');
@@ -167,7 +170,10 @@ extension KernelLeaseOps on Kernel {
   /// checkpoint has durably committed does status become "failed",
   /// `preemptionReason` become `"stale_running_recovery"`, and the lease
   /// clear entirely.
-  void preemptStaleRun(String runId, int nowMs) {
+  void preemptStaleRun(String runId, int nowMs) =>
+      _writeRun(runId, () => _preemptStaleRun(runId, nowMs));
+
+  void _preemptStaleRun(String runId, int nowMs) {
     final run = backend.getRun(runId);
     if (run == null) {
       throw KernelException(_errRunNotFound, 'run "$runId" not found');

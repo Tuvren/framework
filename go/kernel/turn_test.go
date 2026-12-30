@@ -310,19 +310,27 @@ func TestLegacyRunDoesNotAdoptLaterTurn(t *testing.T) {
 // Let the sibling win between the base check and publication.
 type siblingBeforeSwap struct {
 	*kernel.InMemoryBackend
-	publish func()
+	publish func(kernel.TurnNode, *kernel.TurnTree)
 }
 
 func (b *siblingBeforeSwap) CompareAndSwapBranchHead(branch, expected, head string, now int64) (bool, error) {
 	if b.publish != nil {
-		b.publish()
+		b.publish(kernel.TurnNode{}, nil)
 		b.publish = nil
 	}
 	return b.InMemoryBackend.CompareAndSwapBranchHead(branch, expected, head, now)
 }
 
+func (b *siblingBeforeSwap) PublishCheckpoint(branch string, node kernel.TurnNode, tree *kernel.TurnTree, now int64) (bool, error) {
+	if b.publish != nil {
+		b.publish(node, tree)
+		b.publish = nil
+	}
+	return b.InMemoryBackend.PublishCheckpoint(branch, node, tree, now)
+}
+
 func TestInterruptedTurnPublication(t *testing.T) {
-	for _, scenario := range []string{"publication race", "published same", "published successor", "early", "late", "same hash", "lost CAS to same hash", "rewind", "rewind during CAS", "sibling", "descendant", "already published"} {
+	for _, scenario := range []string{"publication race", "shared draft", "published same", "published successor", "early", "late", "same hash", "lost CAS to same hash", "rewind", "rewind during CAS", "sibling", "descendant", "already published"} {
 		t.Run(scenario, func(t *testing.T) {
 			clock := kernel.NewManualClock(10)
 			backend := kernel.NewInMemoryBackend(clock)
@@ -347,11 +355,19 @@ func TestInterruptedTurnPublication(t *testing.T) {
 			must(k.StageResult("run", second))
 			if scenario == "published same" || scenario == "published successor" {
 				sibling := kernel.NewKernel("scope", clock, backend)
+				token, expires, err := k.AcquireLease("run", "owner", 20)
+				must(err)
 				var pending, winner string
-				k.Backend = &siblingBeforeSwap{backend, func() {
+				k.Backend = &siblingBeforeSwap{backend, func(node kernel.TurnNode, draft *kernel.TurnTree) {
 					run, _ := backend.GetRun("run")
 					pending = run.PendingCheckpointHash
-					node, _ := backend.GetTurnNode(pending)
+					_, renewal := sibling.RenewLease("run", "owner", token, 100)
+					requireErrCode(t, renewal, kernel.ErrRunPendingCheckpoint)
+					requireErrCode(t, sibling.ReconcileRun("run"), kernel.ErrRunPendingCheckpoint)
+					if _, ok := backend.GetTurnNode(pending); ok {
+						t.Fatal("draft was public before the swap")
+					}
+					backend.PutTurnTree(*draft)
 					winner, err = sibling.CommitSiblingCheckpoint("main", root, node)
 					must(err)
 					if winner != pending {
@@ -371,6 +387,18 @@ func TestInterruptedTurnPublication(t *testing.T) {
 				branch, _ := backend.GetBranch("main")
 				state, err := k.RecoveryState("run")
 				must(err)
+				original, _ := backend.GetTurnNode(head)
+				clock.SetMs(30)
+				must(backend.PutTurnNode(original))
+				replay, _ := backend.GetTurnNode(head)
+				if replay.CreatedAtMs != original.CreatedAtMs || len(backend.ListChildTurnNodes(root)) != 1 {
+					t.Errorf("replayed node changed timestamp or child index")
+				}
+				if run.LeaseExpiresAtMs != expires {
+					t.Fatal("lease changed during publication")
+				}
+				_, err = k.RenewLease("run", "owner", token, 100)
+				must(err)
 				if head != pending || branch.HeadTurnNodeHash != winner || turn.HeadTurnNodeHash != pending ||
 					run.PendingCheckpointHash != "" || run.CurrentStepIndex != 1 || !slices.Equal(run.CreatedTurnNodes, []string{pending}) ||
 					len(state.UncommittedStagedResults) != 0 || !reflect.DeepEqual(state.ConsumedStagedResults, []kernel.StagedResult{staged, second}) {
@@ -378,17 +406,35 @@ func TestInterruptedTurnPublication(t *testing.T) {
 				}
 				return
 			}
-			if scenario == "publication race" {
-				_, expires, err := k.AcquireLease("run", "owner", 1)
+			if scenario == "publication race" || scenario == "shared draft" {
+				token, expires, err := k.AcquireLease("run", "owner", 2)
 				must(err)
-				clock.SetMs(expires)
+				clock.SetMs(expires - 1)
 				before, _ := backend.GetRun("run")
 				turn, _ := k.GetTurn("turn")
 				sibling := kernel.NewKernel("scope", clock, backend)
 				later := staged
 				later.TaskID = "later"
-				var winner string
-				k.Backend = &siblingBeforeSwap{backend, func() {
+				var winner, lost, tree string
+				k.Backend = &siblingBeforeSwap{backend, func(node kernel.TurnNode, draft *kernel.TurnTree) {
+					marker, _ := backend.GetRun("run")
+					lost = marker.PendingCheckpointHash
+					tree = node.TurnTreeHash
+					if _, ok := backend.GetTurnTree(tree); ok {
+						t.Error("draft tree was public before the swap")
+					}
+					_, renewal := sibling.RenewLease("run", "owner", token, 100)
+					requireErrCode(t, renewal, kernel.ErrRunPendingCheckpoint)
+					requireErrCode(t, sibling.ReconcileRun("run"), kernel.ErrRunPendingCheckpoint)
+					if scenario == "shared draft" {
+						must(sibling.CreateBranch("other", "thread", root))
+						backend.PutTurnTree(*draft)
+						shared, err := sibling.CommitSiblingCheckpoint("other", root, node)
+						must(err)
+						if shared != lost {
+							t.Fatal("independent publication used a different node")
+						}
+					}
 					base, _ := backend.GetTurnNode(root)
 					winner, err = sibling.CommitSiblingCheckpoint("main", root, base)
 					must(err)
@@ -396,6 +442,26 @@ func TestInterruptedTurnPublication(t *testing.T) {
 				}}
 				_, err = k.CompleteStep("run", "step", "", "")
 				requireErrCode(t, err, kernel.ErrCheckpointLateralConflict)
+				if scenario == "shared draft" {
+					other, _ := backend.GetBranch("other")
+					node, ok := backend.GetTurnNode(lost)
+					if !ok || other.HeadTurnNodeHash != lost || node.TurnTreeHash != tree {
+						t.Fatal("independent node lost")
+					}
+					if _, ok := backend.GetTurnTree(tree); !ok {
+						t.Fatal("independent tree lost")
+					}
+				} else {
+					if _, ok := backend.GetTurnNode(lost); ok {
+						t.Error("lost node readable")
+					}
+					if _, ok := backend.GetTurnTree(tree); ok {
+						t.Error("lost tree readable")
+					}
+					requireErrCode(t, k.CreateBranch("lost", "thread", lost), "kernel_runtime_turn_node_not_found")
+
+				}
+				clock.SetMs(expires)
 				requireErrCode(t, k.PreemptStaleRun("run", expires), kernel.ErrCheckpointLateralConflict)
 				must(k.ReconcileRun("run"))
 				after, _ := backend.GetRun("run")
@@ -432,7 +498,7 @@ func TestInterruptedTurnPublication(t *testing.T) {
 				must(err)
 			case "rewind during CAS":
 				sibling := kernel.NewKernel("scope", clock, backend)
-				k.Backend = &siblingBeforeSwap{backend, func() {
+				k.Backend = &siblingBeforeSwap{backend, func(kernel.TurnNode, *kernel.TurnTree) {
 					node.ConsumedStagedResults = nil
 					_, err := sibling.CommitSiblingCheckpoint("main", root, node)
 					must(err)
@@ -460,7 +526,7 @@ func TestInterruptedTurnPublication(t *testing.T) {
 				if scenario == "same hash" {
 					publish()
 				} else {
-					k.Backend = &siblingBeforeSwap{backend, publish}
+					k.Backend = &siblingBeforeSwap{backend, func(kernel.TurnNode, *kernel.TurnTree) { publish() }}
 				}
 			case "rewind", "sibling":
 				node.ConsumedStagedResults = nil

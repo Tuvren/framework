@@ -15,22 +15,15 @@
 """A fault-injecting `RuntimeBackend` decorator for milestone M3's restart-
 recovery conformance surface.
 
-Mirrors the shape of `typescript/kernel/testkit/src/lib/fault-injecting-
-backend.ts`, adapted to this port's simpler (non-transactional)
-`RuntimeBackend` seam: the TypeScript backend wraps one `transact` call and
-injects a fault via commit-sequence hooks the wrapped backend exposes;
-`tuvren_kernel.backend.RuntimeBackend` has no `transact` concept -- Section
-5.5's checkpoint transaction (`docs/KrakenKernelSpecification.md`) is instead
-three sequential backend calls `RuntimeKernel.commit_checkpoint` makes
-directly (`put_node`, then `put_branch`, then `clear_staged` -- see
-`runtime.py`), so this decorator hooks those three calls in place of a
-transaction boundary:
+The in-memory backend normally publishes the tree, node and Branch head
+in one swap. This decorator can deliberately persist only the immutable
+prefix to simulate an interruption during publication.
 
 - `beforeCommit` fires before `put_node` is even attempted: the checkpoint's
   TurnNode is never written, so recovery afterward sees the checkpoint as
   entirely absent.
 - `midCommit` fires immediately after `put_node` durably commits, before
-  `put_branch`/`clear_staged` run. This leaves genuinely partial backend
+  the head advances or staging clears. This leaves genuinely partial backend
   state -- the TurnNode object exists, but the branch head has not advanced
   and staging has not cleared -- for `RunOps.reconcile` to roll forward.
 - `afterCommitBeforeAck` fires after `clear_staged` completes, i.e. after all
@@ -46,9 +39,10 @@ unmodified.
 from __future__ import annotations
 
 import threading
+from contextlib import AbstractContextManager
 from typing import Any, Literal
 
-from tuvren_kernel.backend import RuntimeBackend
+from tuvren_kernel.backend import CheckpointPublisher, RuntimeBackend
 from tuvren_kernel.errors import KernelRuntimeError
 
 FaultPoint = Literal["beforeCommit", "midCommit", "afterCommitBeforeAck"]
@@ -183,16 +177,33 @@ class FaultInjectingBackend:
     def delete_branch(self, branch_id: str) -> None:
         self._inner.delete_branch(branch_id)
 
-    # `commit_checkpoint`'s atomic head-CAS is the direct replacement for the
-    # old `put_branch`-based checkpoint write this decorator never hooked a
-    # fault point to; it stays a plain pass-through here too. `midCommit`
-    # continues to fire from `put_node` above -- strictly before this call
-    # ever runs in `commit_checkpoint` -- so the fault-injection timeline
-    # this decorator models is unchanged by the CAS refactor.
     def compare_and_swap_branch_head(
         self, branch_id: str, expected_head: str, new_head: str
     ) -> bool:
         return self._inner.compare_and_swap_branch_head(branch_id, expected_head, new_head)
+
+    def _publisher(self) -> CheckpointPublisher:
+        if not isinstance(self._inner, CheckpointPublisher):
+            raise KernelRuntimeError(
+                "kernel_capability_unsupported", "backend cannot publish tracked checkpoints"
+            )
+        return self._inner
+
+    def publish_checkpoint(
+        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None
+    ) -> bool:
+        publisher = self._publisher()
+        self._maybe_fire("beforeCommit")
+        if self._fault_point == "midCommit" and (not self._fired or self._policy != "once"):
+            # Deliberately materialize only the recoverable prefix.
+            if tree is not None:
+                self._inner.put_tree(node["turnTreeHash"], tree)
+            self._inner.put_node(node["hash"], node)
+            self._maybe_fire("midCommit")
+        return publisher.publish_checkpoint(branch_id, node, tree)
+
+    def run_write(self, run_id: str) -> AbstractContextManager[None]:
+        return self._publisher().run_write(run_id)
 
     # --- Turns -----------------------------------------------------------------
     def turn_lock(self) -> threading.RLock:
