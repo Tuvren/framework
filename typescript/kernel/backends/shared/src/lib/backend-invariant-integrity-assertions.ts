@@ -250,6 +250,16 @@ const earlierHeadsAtStart = (
   );
 };
 
+const candidateParentTurnIds = (
+  candidates: readonly StoredTurn[],
+  branchId?: string
+): string[] =>
+  candidates
+    .filter(
+      (candidate) => branchId === undefined || candidate.branchId === branchId
+    )
+    .map((candidate) => candidate.turnId);
+
 const createParentChoiceAssertion =
   (
     errorPrefix: string,
@@ -386,12 +396,7 @@ export const createTurnParentValidator = (
         parent !== null &&
         turnOrdinal(state, parent.turnId) < turnOrdinal(state, turn.turnId),
       candidateIds: (branchId) =>
-        earlierHeadsAtStart(state, turn)
-          .filter(
-            (candidate) =>
-              branchId === undefined || candidate.branchId === branchId
-          )
-          .map((candidate) => candidate.turnId),
+        candidateParentTurnIds(earlierHeadsAtStart(state, turn), branchId),
     });
   };
 };
@@ -438,13 +443,7 @@ export const createBackendInvariantIntegrityAssertions = (
       parentEligible: candidates.some(
         (candidate) => candidate.turnId === turn.parentTurnId
       ),
-      candidateIds: (branchId) =>
-        candidates
-          .filter(
-            (candidate) =>
-              branchId === undefined || candidate.branchId === branchId
-          )
-          .map((candidate) => candidate.turnId),
+      candidateIds: (branchId) => candidateParentTurnIds(candidates, branchId),
     });
   };
 
