@@ -199,43 +199,138 @@ void main() {
     kernel.updateTurnHead('child', root);
     expect(other.getTurn('child')!.updatedAtMs, 11);
   });
-  for (final blocked in [true, false]) {
-    test('reconciliation revalidates the Turn when blocked is $blocked', () {
-      final clock = ManualClock(10);
-      final kernel = Kernel('scope', clock, InMemoryBackend(clock));
-      kernel.registerSchema(canonicalSchema());
-      final root =
-          kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
-      kernel.createTurn('parent', thread, 'main', null, root);
-      kernel.createRun('run', 'parent', 'main', 'schema_main', root, steps);
-      kernel.backend = FaultInjectingBackend(
-        kernel.backend,
-        const FaultPlan(point: FaultPoint.midCommit, policy: FaultPolicy.once),
-      );
-      expectKernelError(
-        () => kernel.completeStep('run', 'step', '', ''),
-        errPersistenceFaultInjected,
-      );
-      final pending = kernel.backend.getRun('run')!.pendingCheckpointHash;
-      expect(pending, isNotEmpty);
-      if (blocked) {
-        kernel.createTurn('child', thread, 'main', 'parent', root);
-        expectKernelError(
-          () => kernel.reconcileRun('run'),
-          'kernel_runtime_turn_head_has_dependent_turns',
+  test('empty Turn identifiers never publish', () {
+    final clock = ManualClock(10);
+    final kernel = Kernel('scope', clock, InMemoryBackend(clock));
+    kernel.registerSchema(canonicalSchema());
+    final root =
+        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+    expectKernelError(
+      () => kernel.createTurn('', thread, 'main', null, root),
+      'invalid_turn_id',
+    );
+    expectKernelError(
+      () => kernel.createTurn('child', thread, 'main', '', root),
+      'invalid_parent_turn_id',
+    );
+    expect(kernel.listTurnsByThread(thread), isEmpty);
+    kernel.createTurn(' ', thread, 'main', null, root);
+  });
+
+  test('a legacy Run never adopts a later Turn with the same ID', () {
+    final clock = ManualClock(10);
+    final kernel = Kernel('scope', clock, InMemoryBackend(clock));
+    kernel.registerSchema(canonicalSchema());
+    final root =
+        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+    kernel.createBranch('fork', thread, root);
+    kernel.createRun('run', 'later', 'main', 'schema_main', root, steps);
+    final turn = kernel.createTurn('later', thread, 'fork', null, root);
+    final hash = kernel.completeStep('run', 'step', '', '');
+    expect(hash, isNot(root));
+    expect(kernel.backend.getBranch('main')!.headTurnNodeHash, hash);
+    expect(kernel.getTurn('later'), turn);
+  });
+
+  for (final distinct in [true, false]) {
+    test(
+      'reconcile reserves the pending move with distinct head $distinct',
+      () {
+        final clock = ManualClock(10);
+        final backend = InMemoryBackend(clock);
+        final kernel = Kernel('scope', clock, backend);
+        kernel.registerSchema(canonicalSchema());
+        final root =
+            kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+        var old = root;
+        if (distinct) {
+          kernel.createTurn('first', thread, 'main', null, root);
+          kernel.createRun(
+            'first',
+            'first',
+            'main',
+            'schema_main',
+            root,
+            steps,
+          );
+          old = kernel.completeStep('first', 'step', '', '');
+          kernel.completeRun('first', '');
+          kernel.setBranchHead('main', root);
+        }
+        clock.setMs(20);
+        kernel.createTurn('parent', thread, 'main', null, root);
+        kernel.updateTurnHead('parent', old);
+        kernel.createRun('run', 'parent', 'main', 'schema_main', root, steps);
+        final staged = StagedResult(
+          taskId: 'task',
+          objectHash: kernel.putObject('text/plain', [1]),
+          objectType: 'message',
+          timestamp: 20,
+          status: StagedResultStatus.completed,
         );
-        expect(kernel.backend.getRun('run')!.pendingCheckpointHash, pending);
-      } else {
-        kernel.reconcileRun('run');
-      }
-      expect(
-        kernel.getTurn('parent')!.headTurnNodeHash,
-        blocked ? root : pending,
-      );
-      expect(
-        kernel.backend.getBranch('main')!.headTurnNodeHash,
-        blocked ? root : pending,
-      );
-    });
+        kernel.stageResult('run', staged);
+        kernel.backend = FaultInjectingBackend(
+          backend,
+          const FaultPlan(
+            point: FaultPoint.midCommit,
+            policy: FaultPolicy.once,
+          ),
+        );
+        expectKernelError(
+          () => kernel.completeStep('run', 'step', '', ''),
+          errPersistenceFaultInjected,
+        );
+        final pending = backend.getRun('run')!.pendingCheckpointHash;
+        expect(pending, isNotEmpty);
+        final recovered = Kernel('scope', clock, backend);
+        recovered.createBranch('fork', thread, root);
+        const conflict = 'kernel_runtime_turn_head_has_dependent_turns';
+        for (final branch in ['main', 'fork']) {
+          expectKernelError(
+            () => recovered.createTurn('child', thread, branch, 'parent', old),
+            conflict,
+          );
+        }
+        expectKernelError(
+          () => recovered.createTurn('arrival', thread, 'main', null, pending),
+          conflict,
+        );
+        expectKernelError(
+          () => recovered.updateTurnHead('parent', pending),
+          errRunPendingCheckpoint,
+        );
+        if (distinct) {
+          recovered.createTurn('independent', thread, 'fork', 'first', old);
+        }
+        clock.setMs(20 + leaselessRunExpiryMs);
+        recovered.reclaim();
+        expect(recovered.getTurn('parent')!.headTurnNodeHash, old);
+        expect(backend.getRun('run')!.pendingCheckpointHash, pending);
+        recovered.reconcileRun('run');
+        recovered.reconcileRun('run');
+        expect(recovered.getTurn('parent')!.headTurnNodeHash, pending);
+        expect(backend.getBranch('main')!.headTurnNodeHash, pending);
+        expect(backend.getRun('run')!.pendingCheckpointHash, isEmpty);
+        expect(backend.getRun('run')!.createdTurnNodes, [pending]);
+        final state = recovered.recoveryState('run');
+        expect(state.consumedStagedResults, [staged]);
+        expect(state.uncommittedStagedResults, isEmpty);
+        recovered.completeRun('run', '');
+        recovered.createTurn('child', thread, 'main', 'parent', pending);
+        if (distinct) {
+          recovered.reclaim();
+          expect(backend.getTurnNode(old), isNull);
+          recovered.createRun(
+            'first',
+            'first',
+            'fork',
+            'schema_main',
+            root,
+            steps,
+          );
+          recovered.completeStep('first', 'step', '', '');
+        }
+      },
+    );
   }
 }

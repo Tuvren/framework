@@ -194,9 +194,11 @@ func TestCheckpointCannotStrandChild(t *testing.T) {
 	}
 }
 
-func TestReconcileRevalidatesPendingTurn(t *testing.T) {
-	for _, blocked := range []bool{false, true} {
-		k := newTestKernel()
+func TestReconcileReservesPendingTurn(t *testing.T) {
+	for _, distinct := range []bool{false, true} {
+		clock := kernel.NewManualClock(10)
+		backend := kernel.NewInMemoryBackend(clock)
+		k := kernel.NewKernel("scope", clock, backend)
 		must := func(err error) {
 			t.Helper()
 			if err != nil {
@@ -207,30 +209,100 @@ func TestReconcileRevalidatesPendingTurn(t *testing.T) {
 		thread, err := k.CreateThread("thread", "schema_main", "main")
 		must(err)
 		root := thread.RootTurnNodeHash
+		steps := []kernel.StepDeclaration{{ID: "step"}}
+		old := root
+		if distinct {
+			must(k.CreateTurn("first", "thread", "main", "", root))
+			must(k.CreateRun("first", "first", "main", "schema_main", root, steps))
+			old, err = k.CompleteStep("first", "step", "", "")
+			must(err)
+			must(k.CompleteRun("first", ""))
+			must(k.SetBranchHead("main", root))
+		}
+		clock.SetMs(20)
 		must(k.CreateTurn("turn", "thread", "main", "", root))
-		must(k.CreateRun("run", "turn", "main", "schema_main", root, []kernel.StepDeclaration{{ID: "step"}}))
-		k.Backend = kernel.NewFaultInjectingBackend(k.Backend, kernel.FaultPlan{Point: kernel.FaultPointMidCommit, Policy: kernel.FaultPolicyOnce})
+		must(k.UpdateTurnHead("turn", old))
+		must(k.CreateRun("run", "turn", "main", "schema_main", root, steps))
+		staged := kernel.StagedResult{TaskID: "task", ObjectType: "message", ObjectHash: k.PutObject("text/plain", []byte{1}), Timestamp: 20, Status: kernel.StagedResultCompleted}
+		must(k.StageResult("run", staged))
+		k.Backend = kernel.NewFaultInjectingBackend(backend, kernel.FaultPlan{Point: kernel.FaultPointMidCommit, Policy: kernel.FaultPolicyOnce})
 		_, err = k.CompleteStep("run", "step", "", "")
 		requireErrCode(t, err, kernel.ErrPersistenceFaultInjected)
-		pending, _ := k.Backend.GetRun("run")
-		if pending.PendingCheckpointHash == "" {
+		k = kernel.NewKernel("scope", clock, backend)
+		pending, _ := backend.GetRun("run")
+		want := pending.PendingCheckpointHash
+		if want == "" {
 			t.Fatal("missing pending checkpoint")
 		}
-		want := pending.PendingCheckpointHash
-		if blocked {
-			must(k.CreateTurn("child", "thread", "main", "turn", root))
-			requireErrCode(t, k.ReconcileRun("run"), "kernel_runtime_turn_head_has_dependent_turns")
-			if run, _ := k.Backend.GetRun("run"); !reflect.DeepEqual(run, pending) {
-				t.Fatal("rejected reconciliation modified run")
-			}
-			want = root
-		} else {
-			must(k.ReconcileRun("run"))
+		must(k.CreateBranch("fork", "thread", root))
+		const conflict = "kernel_runtime_turn_head_has_dependent_turns"
+		for _, branch := range []string{"main", "fork"} {
+			requireErrCode(t, k.CreateTurn("child", "thread", branch, "turn", old), conflict)
 		}
+		requireErrCode(t, k.CreateTurn("arrival", "thread", "main", "", want), conflict)
+		requireErrCode(t, k.UpdateTurnHead("turn", want), kernel.ErrRunPendingCheckpoint)
+		if distinct {
+			must(k.CreateTurn("independent", "thread", "fork", "first", old))
+		}
+		clock.SetMs(20 + kernel.LeaselessRunExpiryMs)
+		_, err = k.Reclaim()
+		must(err)
+		if turn, ok := k.GetTurn("turn"); !ok || turn.HeadTurnNodeHash != old {
+			t.Fatal("lost active Turn")
+		}
+		if run, _ := backend.GetRun("run"); !reflect.DeepEqual(run, pending) {
+			t.Fatal("pending Run changed")
+		}
+		must(k.ReconcileRun("run"))
+		must(k.ReconcileRun("run"))
 		turn, _ := k.GetTurn("turn")
-		branch, _ := k.Backend.GetBranch("main")
+		branch, _ := backend.GetBranch("main")
 		if turn.HeadTurnNodeHash != want || branch.HeadTurnNodeHash != want {
 			t.Fatal("inconsistent checkpoint heads")
 		}
+		run, _ := backend.GetRun("run")
+		state, err := k.RecoveryState("run")
+		must(err)
+		if run.PendingCheckpointHash != "" || !slices.Equal(run.CreatedTurnNodes, []string{want}) ||
+			!reflect.DeepEqual(state.ConsumedStagedResults, []kernel.StagedResult{staged}) || len(state.UncommittedStagedResults) != 0 {
+			t.Fatalf("recovery failed: %+v %+v", run, state)
+		}
+		must(k.CompleteRun("run", ""))
+		must(k.CreateTurn("child", "thread", "main", "turn", want))
+		if distinct {
+			_, err = k.Reclaim()
+			must(err)
+			if _, ok := backend.GetTurnNode(old); ok {
+				t.Fatal("retained archived head after releasing its active Turn")
+			}
+			must(k.CreateRun("first", "first", "fork", "schema_main", root, steps))
+			_, err = k.CompleteStep("first", "step", "", "")
+			must(err)
+		}
+	}
+}
+
+func TestLegacyRunDoesNotAdoptLaterTurn(t *testing.T) {
+	k := newTestKernel()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(k.RegisterSchema(canonicalSchema()))
+	thread, err := k.CreateThread("thread", "schema_main", "main")
+	must(err)
+	root := thread.RootTurnNodeHash
+	must(k.CreateBranch("fork", "thread", root))
+	must(k.CreateRun("run", "later", "main", "schema_main", root, []kernel.StepDeclaration{{ID: "step"}}))
+	must(k.CreateTurn("later", "thread", "fork", "", root))
+	before, _ := k.GetTurn("later")
+	hash, err := k.CompleteStep("run", "step", "", "")
+	must(err)
+	after, _ := k.GetTurn("later")
+	main, _ := k.Backend.GetBranch("main")
+	if before != after || main.HeadTurnNodeHash != hash || hash == root {
+		t.Fatal("legacy checkpoint adopted an unrelated Turn")
 	}
 }

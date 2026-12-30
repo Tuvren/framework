@@ -30,7 +30,8 @@ type Turn struct {
 // operation, including reclamation, to serialize validation and publication.
 type turnJournal struct {
 	sync.Mutex
-	entries []Turn
+	entries     []Turn
+	trackedRuns map[string]string
 }
 
 func (b *InMemoryBackend) turnJournal() *turnJournal       { return &b.state().turns }
@@ -90,7 +91,11 @@ func (k *Kernel) CreateTurn(id, threadID, branchID, parentID, start string) erro
 		}
 		return newKernelError("kernel_runtime_turn_parent_not_immediate_predecessor", "invalid predecessor for turn %q", id)
 	}
-	j.entries = append(j.entries, turn)
+	draft := append(j.entries, turn)
+	if err := j.checkPendingMoves(k.Backend, draft, id, nil); err != nil {
+		return err
+	}
+	j.entries = draft
 	return nil
 }
 
@@ -141,7 +146,7 @@ func (k *Kernel) UpdateTurnHead(id, head string) error {
 	if !k.turnNodeBelongsToThread(head, j.entries[i].StartTurnNodeHash) {
 		return newKernelError("turn_head_not_descendant", "head is outside turn %q", id)
 	}
-	publish, err := j.prepare(i, head, k.Clock.NowMs())
+	publish, err := j.prepare(k.Backend, i, head, k.Clock.NowMs(), nil)
 	if err != nil {
 		return err
 	}
@@ -149,36 +154,84 @@ func (k *Kernel) UpdateTurnHead(id, head string) error {
 	return nil
 }
 
+// Check each reservation independently. Reconciliation may run in either order.
+func (j *turnJournal) checkPendingMoves(backend Backend, turns []Turn, changedID string, recovering *Run) error {
+	for runID, turnID := range j.trackedRuns {
+		if recovering != nil && recovering.RunID == runID && recovering.PendingCheckpointHash != "" {
+			continue
+		}
+		run, ok := backend.GetRun(runID)
+		if !ok || run.PendingCheckpointHash == "" {
+			continue
+		}
+		node, ok := backend.GetTurnNode(run.PendingCheckpointHash)
+		if !ok {
+			continue
+		}
+		branch, ok := backend.GetBranch(run.BranchID)
+		if !ok || (branch.HeadTurnNodeHash != node.PreviousTurnNodeHash && branch.HeadTurnNodeHash != node.Hash) {
+			continue
+		}
+		if turnID == changedID {
+			return newKernelError(ErrRunPendingCheckpoint, "run %q has a pending checkpoint", runID)
+		}
+		index := j.index(turnID)
+		if index < 0 {
+			return newKernelError("kernel_runtime_missing_turn", "unknown turn %q", turnID)
+		}
+		if _, err := draftHeadMove(turns, index, node.Hash); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func draftHeadMove(turns []Turn, index int, head string) ([]Turn, error) {
+	previous := turns[index].HeadTurnNodeHash
+	draft := slices.Clone(turns)
+	draft[index].HeadTurnNodeHash = head
+	for i := index + 1; i < len(draft); i++ {
+		child := draft[i]
+		if child.ThreadID == draft[index].ThreadID && (child.StartTurnNodeHash == previous || child.StartTurnNodeHash == head) && !validParent(draft[:i], child) {
+			return nil, newKernelError("kernel_runtime_turn_head_has_dependent_turns", "turn %q would lose its predecessor", child.TurnID)
+		}
+	}
+	return draft, nil
+}
+
 // Prepare without publishing. A failed Branch write leaves the Turn intact.
-func (j *turnJournal) prepare(i int, head string, now int64) (func(), error) {
+func (j *turnJournal) prepare(backend Backend, i int, head string, now int64, recovering *Run) (func(), error) {
 	next := j.entries[i]
 	if now < next.UpdatedAtMs {
 		return nil, newKernelError("turn_updated_at_regressed", "turn update time regressed")
 	}
-	previous := next.HeadTurnNodeHash
-	next.HeadTurnNodeHash, next.UpdatedAtMs = head, now
-	if previous != head {
-		draft := slices.Clone(j.entries)
-		draft[i] = next
-		for index := i + 1; index < len(draft); index++ {
-			child := draft[index]
-			if child.ThreadID == next.ThreadID && (child.StartTurnNodeHash == previous || child.StartTurnNodeHash == head) && !validParent(draft[:index], child) {
-				return nil, newKernelError("kernel_runtime_turn_head_has_dependent_turns", "turn %q would lose its predecessor", child.TurnID)
-			}
-		}
+	draft, err := draftHeadMove(j.entries, i, head)
+	if err != nil {
+		return nil, err
 	}
-	return func() { j.entries[i] = next }, nil
+	draft[i].UpdatedAtMs = now
+	if err := j.checkPendingMoves(backend, draft, next.TurnID, recovering); err != nil {
+		return nil, err
+	}
+	return func() { j.entries[i] = draft[i] }, nil
 }
 
 func (k *Kernel) prepareCheckpointTurn(j *turnJournal, run Run, previous, head string, now int64) (func(), error) {
-	if j == nil || j.index(run.TurnID) < 0 {
-		// Legacy Run callers do not create a semantic Turn.
+	if j == nil {
 		return func() {}, nil
 	}
-	i := j.index(run.TurnID)
+	id, tracked := j.trackedRuns[run.RunID]
+	if !tracked {
+		// A Run admitted without a Turn stays legacy even if that ID appears later.
+		return func() {}, nil
+	}
+	i := j.index(id)
+	if i < 0 || id != run.TurnID {
+		return nil, newKernelError("kernel_runtime_missing_turn", "missing tracked turn %q", id)
+	}
 	turn := j.entries[i]
 	if turn.BranchID != run.BranchID || !k.turnNodeBelongsToThread(previous, turn.StartTurnNodeHash) {
 		return nil, newKernelError("turn_head_not_descendant", "checkpoint is outside turn %q", run.TurnID)
 	}
-	return j.prepare(i, head, now)
+	return j.prepare(k.Backend, i, head, now, &run)
 }

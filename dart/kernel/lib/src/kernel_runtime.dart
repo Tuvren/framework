@@ -736,7 +736,7 @@ class Kernel {
       createdAtMs: now,
       updatedAtMs: now,
     );
-    journal.append(turn);
+    journal.append(backend, turn);
     return turn;
   }
 
@@ -756,7 +756,7 @@ class Kernel {
         'head is outside the turn',
       );
     }
-    journalFor(backend)!.prepare(turn, head, clock.nowMs())();
+    journalFor(backend)!.prepare(backend, turn, head, clock.nowMs())();
   }
 
   void Function()? _prepareCheckpointTurn(
@@ -765,16 +765,18 @@ class Kernel {
     String head,
     int now,
   ) {
-    final turn = getTurn(run.turnId);
+    final journal = journalFor(backend);
+    final turn = journal?.trackedTurn(run.runId);
     if (turn == null) return null;
-    if (turn.branchId != run.branchId ||
+    if (turn.turnId != run.turnId ||
+        turn.branchId != run.branchId ||
         !_turnNodeBelongsToThread(previous, turn.startTurnNodeHash)) {
       throw KernelException(
         'turn_head_not_descendant',
         'checkpoint is outside the turn',
       );
     }
-    return journalFor(backend)!.prepare(turn, head, now);
+    return journal!.prepare(backend, turn, head, now, recovering: run.runId);
   }
 
   // --- Run lifecycle ---
@@ -858,6 +860,7 @@ class Kernel {
         'run "$runId" already exists',
       );
     }
+    if (turn != null) journalFor(backend)!.track(runId, turnId);
   }
 
   void _requireExpectedStep(Run run, String stepId) {

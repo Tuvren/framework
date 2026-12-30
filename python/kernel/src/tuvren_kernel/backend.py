@@ -221,10 +221,11 @@ class InMemoryBackend:
     # --- Scope-keying helpers ------------------------------------------------
 
     def _key(self, raw_id: str) -> str:
-        return f"{self.scope}{_SCOPE_KEY_SEPARATOR}{raw_id}"
+        return self._scope_prefix() + raw_id
 
     def _scope_prefix(self) -> str:
-        return f"{self.scope}{_SCOPE_KEY_SEPARATOR}"
+        # Scope and record names may both contain the separator.
+        return f"{len(self.scope)}{_SCOPE_KEY_SEPARATOR}{self.scope}"
 
     def _own_scope_items(self, table: dict[str, Any]) -> list[tuple[str, Any]]:
         prefix = self._scope_prefix()

@@ -665,6 +665,13 @@ func requireUniqueStepIDs(steps []StepDeclaration) error {
 // (ErrDuplicateStepID otherwise). A branch may have at most one
 // running-or-paused run at a time (ErrBranchAlreadyActive otherwise).
 func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash string, stepSequence []StepDeclaration) error {
+	journal := journalFor(k.Backend)
+	turnIndex := -1
+	if journal != nil {
+		journal.Lock()
+		defer journal.Unlock()
+		turnIndex = journal.index(turnID)
+	}
 	branch, ok := k.Backend.GetBranch(branchID)
 	if !ok {
 		return newKernelError("kernel_runtime_branch_not_found", "branch %q not found", branchID)
@@ -672,8 +679,11 @@ func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash 
 	if branch.HeadTurnNodeHash != startTurnNodeHash {
 		return newKernelError(ErrRunBranchHeadMismatch, "run start turn node %q does not match branch %q's current head %q", startTurnNodeHash, branchID, branch.HeadTurnNodeHash)
 	}
-	if turn, ok := k.GetTurn(turnID); ok && (turn.BranchID != branchID || !k.turnNodeBelongsToThread(startTurnNodeHash, turn.StartTurnNodeHash)) {
-		return newKernelError("kernel_runtime_run_turn_mismatch", "run is outside turn %q", turnID)
+	if turnIndex >= 0 {
+		turn := journal.entries[turnIndex]
+		if turn.BranchID != branchID || !k.turnNodeBelongsToThread(startTurnNodeHash, turn.StartTurnNodeHash) {
+			return newKernelError("kernel_runtime_run_turn_mismatch", "run is outside turn %q", turnID)
+		}
 	}
 	if err := requireUniqueStepIDs(stepSequence); err != nil {
 		return err
@@ -696,6 +706,12 @@ func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash 
 	}
 	if !k.Backend.PutRun(run) {
 		return newKernelError("kernel_runtime_run_already_exists", "run %q already exists", runID)
+	}
+	if turnIndex >= 0 {
+		if journal.trackedRuns == nil {
+			journal.trackedRuns = make(map[string]string)
+		}
+		journal.trackedRuns[runID] = turnID
 	}
 	return nil
 }
