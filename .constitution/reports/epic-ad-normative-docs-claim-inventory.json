@@ -5505,8 +5505,8 @@
     {
       "affectedBoundary": "kernel",
       "adapterCapability": "kernel.reclamation",
-      "claimFingerprint": "b5c8d5accdf89b2614edce54cc5f33d5b3cb5bde6916cc6238de9457fa3b85dd",
-      "claimId": "KER-B5C8D5ACCDF8",
+      "claimFingerprint": "e83fdaf109951bce69da630ee4a8037d9c5d7d4d8212440f7412eb31a5d790fd",
+      "claimId": "KER-E83FDAF10995",
       "duplicateOf": null,
       "line": 961,
       "rationaleContext": "normative",
@@ -5515,7 +5515,7 @@
       "sectionKey": "9.4",
       "sourceFile": "docs/KrakenKernelSpecification.md",
       "surface": "kernel reachability reclamation",
-      "text": "**`true`**: Backend implements the reclamation backing operation. The kernel marks durable state reachable from live roots — non-archived Branch Heads, Thread roots, and active-Run staged work — within the constructing Scope, then sweeps only the unreachable remainder. Cross-branch structural sharing is honored because a shared Object stays marked via any live root. The sweep is **grace-windowed**: it must not release any durable state newer than the oldest active execution lease / in-flight write horizon, so reclamation can never race recovery or a live checkpoint."
+      "text": "**`true`**: Backend implements the reclamation backing operation. The kernel marks durable state reachable from live roots — non-archived Branch Heads, Thread roots, and active-Run staged work — within the constructing Scope, then sweeps only the unreachable remainder. Cross-branch structural sharing is honored because a shared Object stays marked via any live root. A retained Turn keeps its Branch and that Branch’s Head. A retained archive keeps its source Branch and its Head transitively. Follow these references and TurnNode ancestry through every reachable TurnTree and Object before sweeping. The sweep is **grace-windowed**: it must not release any durable state newer than the oldest active execution lease / in-flight write horizon, so reclamation can never race recovery or a live checkpoint."
     },
     {
       "affectedBoundary": "kernel",

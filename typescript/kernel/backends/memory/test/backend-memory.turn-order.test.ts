@@ -26,6 +26,7 @@ import {
   checkTurnHistory,
   checkTurnDrafts,
   checkOrderAfterSweep,
+  checkRetainedArchive,
 } from "../../../runtime/test/turn-order-histories.js";
 import { createMemoryScopeStore, createMemoryBackend } from "../src/index.js";
 
@@ -73,4 +74,8 @@ test("time and ID ranking rejects a valid immediate predecessor at runtime", asy
 
 test("the next Turn follows all survivors after reclaiming a middle ordinal", async () => {
   await checkOrderAfterSweep(fresh());
+});
+
+test("a retained parent keeps its archive and content across repeated sweeps", async () => {
+  await checkRetainedArchive(fresh());
 });

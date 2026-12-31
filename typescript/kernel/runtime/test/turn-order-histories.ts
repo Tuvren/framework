@@ -386,3 +386,132 @@ export const checkOrderAfterSweep = async (
     await backend.close?.();
   }
 };
+
+export const checkRetainedArchive = async (open: Open) => {
+  let backend = open(now);
+  try {
+    const { kernel, root, schemaId } = await seedThread(backend, now);
+    await kernel.turn.create("first", threadId, "main", null, root);
+    await kernel.run.create("run", "first", "main", schemaId, root, [
+      { id: "step", deterministic: false, sideEffects: false },
+    ]);
+    const bytes = Uint8Array.of(8, 9);
+    const { objectHash } = await kernel.staging.stage(
+      "run",
+      bytes,
+      "task",
+      "message",
+      "completed"
+    );
+    const { turnNodeHash: tip } = await kernel.run.completeStep("run", "step");
+    ok(tip !== undefined && tip !== root);
+    await kernel.run.complete("run", "completed");
+    const { archiveBranch } = await kernel.branch.setHead("main", root);
+    ok(archiveBranch);
+    strictEqual(archiveBranch.headTurnNodeHash, tip);
+    const archive = archiveBranch.branchId;
+    const parent = await kernel.turn.create(
+      "parent",
+      threadId,
+      archive,
+      null,
+      root
+    );
+    await kernel.turn.updateHead("parent", tip);
+    const advanced = await kernel.turn.get("parent");
+    strictEqual(advanced?.headTurnNodeHash, tip);
+    await kernel.turn.updateHead("parent", root);
+    deepStrictEqual(await kernel.turn.get("parent"), parent);
+    const child = await kernel.turn.create(
+      "child",
+      threadId,
+      "main",
+      "parent",
+      root
+    );
+    await rejects(kernel.turn.updateHead("parent", tip), {
+      code: "kernel_runtime_turn_head_has_dependent_turns",
+    });
+
+    const sweepAndRead = async () => {
+      const summary = await createRuntimeKernel({
+        backend,
+        now,
+      }).maintenance.reclaim();
+      strictEqual(summary.releasedArchivedBranchCount, 0);
+      if (backend.fsck) {
+        deepStrictEqual(await backend.fsck(), { ok: true });
+        await backend.close?.();
+        backend = open(now);
+        deepStrictEqual(await backend.fsck?.(), { ok: true });
+      }
+      const read = createRuntimeKernel({ backend, now });
+      deepStrictEqual(await read.turn.get("parent"), parent);
+      deepStrictEqual(await read.turn.get("child"), child);
+      strictEqual(child.parentTurnId, "parent");
+      strictEqual(parent.branchId, archive);
+      deepStrictEqual(await read.branch.get(archive), archiveBranch);
+      const main = await read.branch.get("main");
+      strictEqual(main?.headTurnNodeHash, root);
+      const node = await read.node.get(tip);
+      ok(node);
+      strictEqual(node.hash, tip);
+      strictEqual(node.previousTurnNodeHash, root);
+      deepStrictEqual(await read.tree.resolve(node.turnTreeHash, "messages"), [
+        objectHash,
+      ]);
+      deepStrictEqual(await read.store.get(objectHash), bytes);
+      return read;
+    };
+    await sweepAndRead();
+    const read = await sweepAndRead();
+    const next = await read.turn.create(
+      "next",
+      threadId,
+      "main",
+      "child",
+      root
+    );
+    strictEqual(next.parentTurnId, "child");
+    const list = await backend.transact(
+      async (tx) => await tx.turns.listByThread(threadId)
+    );
+    deepStrictEqual(
+      list.map((row) => row.turnId),
+      ["first", "parent", "child", "next"]
+    );
+
+    // The nested archive shares the retained tip. Only its source reference
+    // reaches the source Branch's new, divergent checkpoint.
+    await read.branch.create("fork", threadId, tip);
+    const { archiveBranch: source } = await read.branch.setHead("fork", root);
+    ok(source);
+    const { archiveBranch: nested } = await read.branch.setHead(
+      source.branchId,
+      root
+    );
+    ok(nested);
+    await read.turn.create("diverge", threadId, source.branchId, "next", root);
+    await read.run.create(
+      "diverge",
+      "diverge",
+      source.branchId,
+      schemaId,
+      root,
+      [{ id: "step", deterministic: false, sideEffects: false }]
+    );
+    const { turnNodeHash: other } = await read.run.completeStep(
+      "diverge",
+      "step"
+    );
+    ok(other !== undefined && other !== root && other !== tip);
+    await read.run.complete("diverge", "completed");
+    const after = await sweepAndRead();
+    deepStrictEqual(await after.branch.get(nested.branchId), nested);
+    const retained = await after.branch.get(source.branchId);
+    strictEqual(retained?.headTurnNodeHash, other);
+    ok(await after.node.get(other));
+  } finally {
+    await backend.close?.();
+  }
+};

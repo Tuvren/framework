@@ -57,6 +57,29 @@ const markRetainedRuns = (
   return retainedRuns;
 };
 
+// A retained head keeps every Turn and archive at that node. Index their
+// Branch references once so each marked node can enqueue the required heads.
+const indexBranchHeads = (state: BackendState): Map<string, string[]> => {
+  const heads = new Map<string, string[]>();
+  const link = (node: string, branchId: string): void => {
+    const branch = state.branches.get(branchId);
+    if (branch !== undefined) {
+      const targets = heads.get(node) ?? [];
+      targets.push(branch.headTurnNodeHash);
+      heads.set(node, targets);
+    }
+  };
+  for (const turn of state.turns.values()) {
+    link(turn.headTurnNodeHash, turn.branchId);
+  }
+  for (const branch of state.branches.values()) {
+    if (branch.archivedFromBranchId !== undefined) {
+      link(branch.headTurnNodeHash, branch.archivedFromBranchId);
+    }
+  }
+  return heads;
+};
+
 export const sweep = (state: BackendState, now: number): ReclamationSummary => {
   const horizon = Math.min(
     ...[...state.runs.values()]
@@ -105,9 +128,14 @@ export const sweep = (state: BackendState, now: number): ReclamationSummary => {
     }
   };
 
+  const branchHeads = indexBranchHeads(state);
   const markNode = (hash: string): void => {
-    let current: string | null = hash;
-    while (current !== null && !nodes.has(current)) {
+    const pending = [hash];
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (current === undefined || nodes.has(current)) {
+        continue;
+      }
       const node = state.turnNodes.get(current);
       if (node === undefined) {
         throw new Error("Snapshot lost a reachable node");
@@ -120,7 +148,12 @@ export const sweep = (state: BackendState, now: number): ReclamationSummary => {
       for (const object of consumedObjects(node)) {
         objects.add(object);
       }
-      current = node.previousTurnNodeHash;
+      for (const head of branchHeads.get(current) ?? []) {
+        pending.push(head);
+      }
+      if (node.previousTurnNodeHash !== null) {
+        pending.push(node.previousTurnNodeHash);
+      }
     }
   };
 

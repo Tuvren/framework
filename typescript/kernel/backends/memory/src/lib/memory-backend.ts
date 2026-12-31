@@ -956,7 +956,7 @@ const createRepositories = (
           assertTurnNodeDescendsFrom(
             state,
             record.headTurnNodeHash,
-            existingTurn.headTurnNodeHash,
+            existingTurn.startTurnNodeHash,
             "record.headTurnNodeHash"
           );
         }

@@ -22,6 +22,7 @@ import {
   checkTurnHistory,
   checkTurnDrafts,
   checkOrderAfterSweep,
+  checkRetainedArchive,
   seedThread,
 } from "../../../runtime/test/turn-order-histories.js";
 import { createPostgresBackend } from "../src/index.js";
@@ -191,3 +192,7 @@ for (const [name, unique, definition] of [
     }
   });
 }
+
+test("a retained parent keeps its archive and content across repeated sweeps", async () => {
+  await checkRetainedArchive(fresh());
+});
