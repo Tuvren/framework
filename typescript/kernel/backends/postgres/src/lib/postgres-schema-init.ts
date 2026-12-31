@@ -106,6 +106,49 @@ const loadAppliedMigrations = async (
   return new Set(rows.map((row) => row.name));
 };
 
+const TURN_ORDINAL_INDEX = "idx_turns_scope_thread_ordinal";
+
+const validateIndexes = async (
+  sql: DbSql,
+  schemaName: string,
+  requiredIndexes: readonly (typeof RELATIONAL_REQUIRED_INDEXES)[number][]
+): Promise<void> => {
+  const presentIndexes = await sql.unsafe<{ indexname: string }[]>(
+    `SELECT idx.relname AS indexname
+       FROM pg_catalog.pg_index AS i
+       JOIN pg_catalog.pg_class AS idx ON idx.oid = i.indexrelid
+       JOIN pg_catalog.pg_namespace AS ns ON ns.oid = idx.relnamespace
+       JOIN pg_catalog.pg_class AS tbl ON tbl.oid = i.indrelid
+      WHERE ns.nspname = $1
+        AND idx.relname = ANY($2::text[])
+        AND (idx.relname <> $3 OR (
+          tbl.relname = 'turns'
+          AND i.indisunique AND i.indimmediate
+          AND i.indisvalid AND i.indisready AND i.indislive
+          AND i.indpred IS NULL AND i.indexprs IS NULL
+          AND i.indnkeyatts = 3
+          AND i.indcollation[0] = 'pg_catalog."C"'::pg_catalog.regcollation
+          AND i.indcollation[1] = 'pg_catalog."C"'::pg_catalog.regcollation
+          AND pg_catalog.pg_get_indexdef(i.indexrelid, 1, false) = 'scope'
+          AND pg_catalog.pg_get_indexdef(i.indexrelid, 2, false) = 'thread_id'
+          AND pg_catalog.pg_get_indexdef(i.indexrelid, 3, false) = 'creation_ordinal'
+        ))`,
+    [schemaName, [...requiredIndexes], TURN_ORDINAL_INDEX]
+  );
+  const indexNames = new Set(presentIndexes.map((row) => row.indexname));
+  const missingIndexes = requiredIndexes.filter(
+    (index) => !indexNames.has(index)
+  );
+
+  if (missingIndexes.length > 0) {
+    throw persistenceError(
+      "postgres backend relational indexes are missing or invalid",
+      "postgres_backend_relational_indexes_missing",
+      { missingIndexes, schemaName }
+    );
+  }
+};
+
 /**
  * Validates the schema's durable posture without loading state: the
  * migration ledger contains the relational migration and nothing this
@@ -226,38 +269,7 @@ export const validateRelationalSchemaPosture = async (
     );
   }
 
-  const presentIndexes = await sql.unsafe<{ indexname: string }[]>(
-    `SELECT idx.relname AS indexname
-       FROM pg_index AS i
-       JOIN pg_class AS idx ON idx.oid = i.indexrelid
-       JOIN pg_namespace AS ns ON ns.oid = idx.relnamespace
-       JOIN pg_class AS tbl ON tbl.oid = i.indrelid
-      WHERE ns.nspname = $1
-        AND idx.relname = ANY($2::text[])
-        AND (idx.relname <> 'idx_turns_scope_thread_ordinal' OR (
-          tbl.relname = 'turns'
-          AND i.indisunique AND i.indimmediate
-          AND i.indisvalid AND i.indisready AND i.indislive
-          AND i.indpred IS NULL AND i.indexprs IS NULL
-          AND i.indnkeyatts = 3
-          AND pg_get_indexdef(i.indexrelid, 1, false) = 'scope'
-          AND pg_get_indexdef(i.indexrelid, 2, false) = 'thread_id'
-          AND pg_get_indexdef(i.indexrelid, 3, false) = 'creation_ordinal'
-        ))`,
-    [schemaName, [...RELATIONAL_REQUIRED_INDEXES]]
-  );
-  const indexNames = new Set(presentIndexes.map((row) => row.indexname));
-  const missingIndexes = RELATIONAL_REQUIRED_INDEXES.filter(
-    (index) => !indexNames.has(index)
-  );
-
-  if (missingIndexes.length > 0) {
-    throw persistenceError(
-      "postgres backend relational indexes are missing or invalid",
-      "postgres_backend_relational_indexes_missing",
-      { missingIndexes, schemaName }
-    );
-  }
+  await validateIndexes(sql, schemaName, RELATIONAL_REQUIRED_INDEXES);
 
   const misCollatedColumns = await sql.unsafe<
     { column_name: string; table_name: string }[]
@@ -607,6 +619,7 @@ export const ensurePostgresRelationalSchemaInitialized = async (
           { schemaName }
         );
       }
+      await validateIndexes(tx, schemaName, [TURN_ORDINAL_INDEX]);
     }
 
     if (schemaNameWasDefaulted && !schemaExistedBeforeInit) {

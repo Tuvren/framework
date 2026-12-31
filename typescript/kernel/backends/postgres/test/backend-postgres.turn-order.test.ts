@@ -17,6 +17,8 @@
 import { test, afterEach } from "bun:test";
 import { deepStrictEqual, rejects, strictEqual, ok } from "node:assert/strict";
 
+import { createRuntimeKernel } from "@tuvren/kernel-runtime";
+
 import {
   turnCases,
   checkTurnHistory,
@@ -196,3 +198,73 @@ for (const [name, unique, definition] of [
 test("a retained parent keeps its archive and content across repeated sweeps", async () => {
   await checkRetainedArchive(fresh());
 });
+
+for (const key of ["scope", "thread_id"]) {
+  test(`PostgreSQL requires C collation on the ordinal index's ${key} key`, async () => {
+    const options = { ...createPostgresTestBackendOptions(), scope: "scope" };
+    ok(options.schemaName !== undefined);
+    const backend = createPostgresBackend(options);
+    let upperRoot: string;
+    try {
+      const { kernel, schemaId, root } = await seedThread(backend, () => 1000);
+      const upper = await kernel.thread.create("THREAD", schemaId, "other");
+      upperRoot = upper.rootTurnNodeHash;
+      await kernel.turn.create("a", "thread", "main", null, root);
+    } finally {
+      await backend.close();
+    }
+
+    const admin = createAdminClient(options);
+    const turns = qualifyIdentifier(options.schemaName, "turns");
+    const index = "idx_turns_scope_thread_ordinal";
+    const qualifiedIndex = `${quoteIdentifier(options.schemaName)}.${quoteIdentifier(index)}`;
+    const replaceIndex = async (keys: string) => {
+      await admin.unsafe(`DROP INDEX ${qualifiedIndex}`);
+      await admin.unsafe(
+        `CREATE UNIQUE INDEX ${index} ON ${turns} (${keys}, creation_ordinal)`
+      );
+    };
+    try {
+      await replaceIndex(
+        key === "scope"
+          ? 'scope COLLATE pg_catalog."POSIX", thread_id'
+          : 'scope, thread_id COLLATE pg_catalog."POSIX"'
+      );
+      const invalid = createPostgresBackend(options);
+      try {
+        const kernel = createRuntimeKernel({ backend: invalid });
+        await rejects(
+          kernel.turn.create("b", "THREAD", "other", null, upperRoot),
+          {
+            code: "postgres_backend_relational_indexes_missing",
+          }
+        );
+      } finally {
+        await invalid.close();
+      }
+      await replaceIndex("scope, thread_id");
+    } finally {
+      await admin.end({ timeout: 0 });
+    }
+
+    const restored = createPostgresBackend(options);
+    const other = createPostgresBackend({ ...options, scope: "SCOPE" });
+    try {
+      const kernel = createRuntimeKernel({ backend: restored });
+      const original = await kernel.turn.get("a");
+      strictEqual(original?.threadId, "thread");
+      strictEqual(await kernel.turn.get("b"), null);
+      await kernel.turn.create("b", "THREAD", "other", null, upperRoot);
+      const distinctThread = await kernel.turn.get("b");
+      strictEqual(distinctThread?.threadId, "THREAD");
+      const second = await seedThread(other, () => 1000);
+      await second.kernel.turn.create("c", "thread", "main", null, second.root);
+      const distinctScope = await second.kernel.turn.get("c");
+      strictEqual(distinctScope?.threadId, "thread");
+      strictEqual(await kernel.turn.get("c"), null);
+    } finally {
+      await restored.close();
+      await other.close();
+    }
+  });
+}

@@ -125,7 +125,7 @@ export interface ExpectedSqliteForeignKeySchema {
   referencedTable: string;
 }
 
-/** Expected index shape, matched against `PRAGMA index_list`/`index_info`. */
+/** Expected index shape, matched against `PRAGMA index_list`/`index_xinfo`. */
 export interface ExpectedSqliteIndexSchema {
   columns: readonly string[];
   tableName: string;
