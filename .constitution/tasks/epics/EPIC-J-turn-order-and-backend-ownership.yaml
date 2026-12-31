@@ -231,7 +231,7 @@ closeout:
       text: "The optional storage profile now requires inspection, closure, retirement and content removal on the bound Scope. Memory, SQLite and PostgreSQL preserve the write cutoff across repeated removal. KRT-L007 owns SDK offboarding, drain and cancellation policy, and key handling."
     - directory: tasks
       type: changed
-      text: "Native checkpoints reject regressing Run timestamps before publication. Go rechecks the Branch and affected Runs when committing a rewind. The Python backend protocol requires publication and coherent recovery reads. SQLite verifies the shipped schema through the lifecycle migration."
+      text: "Native checkpoints reject regressing Run timestamps before publication. Go and Python recheck Run admission after clock callbacks. Go commits an archival rewind only if its Branch, Runs and staging still agree. The Python backend protocol requires publication and coherent recovery reads. SQLite and PostgreSQL check the ordinal index collation before admitting work."
   candidate_terms: []
   routed_upstream: []
   follow_ups: []
@@ -265,14 +265,14 @@ closeout:
     - record: tech-spec/data-models/sqlite-schema.meta.yaml
       evidence:
         kind: repository
-        ref: typescript/kernel/backends/sqlite/test/backend-sqlite.startup.test.ts
-        version: d181f9db1d4e33b24f3f71ef1e0d3a457d73e360
+        ref: typescript/kernel/backends/sqlite/test/backend-sqlite.turn-order.test.ts
+        version: 0116f1d2dabc4dcf5efd5f5c5f1c8e8e08963e5b
         date: 2026-12-30
-        note: "The package applies all seven SQLite migrations to a disposable file. Reopening verifies the shipped tables and rejects wrong ordinal and enumeration indexes. The removal suite also verifies retirement across reopen while a sibling Scope remains usable."
+        note: "The package applies seven migrations to a disposable file. The Turn tests exercise ordering through reclamation and reopen, refusal of incompatible history and rejection of a case-insensitive ordinal index before admission. The startup suite also checks the enumeration index."
     - record: tech-spec/data-models/postgres-schema.meta.yaml
       evidence:
         kind: repository
-        ref: typescript/kernel/backends/postgres/test/backend-postgres.purge-scope.test.ts
-        version: 31b61c7e0a863d1fcb0c1d6a4e2d52dae9f03813
+        ref: typescript/kernel/backends/postgres/test/backend-postgres.turn-order.test.ts
+        version: 0116f1d2dabc4dcf5efd5f5c5f1c8e8e08963e5b
         date: 2026-12-30
-        note: "The package applies the relational and lifecycle migrations in a disposable schema. Closure serializes with writes, content removal retains the retirement record across reattachment and another Scope retains its rows."
+        note: "The package applies both checked-in migrations to a disposable schema. Reopen checks reject incorrect collations on either text key of the ordinal index. With the shipped index restored, case-distinct Threads and Scopes retain their independent positions and earlier rows."
