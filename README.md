@@ -121,13 +121,13 @@ Adapters select the [canonical](spec/kernel/authority-packet.json) packet and, d
 
 | Implementation | Selected packets | Raw result | Profile certificates |
 |---|---|---|---|
-| [dart-kernel](dart/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 251 N/A | None |
-| [go-kernel](go/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 251 N/A | None |
-| [python-kernel](python/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 251 N/A | None |
-| [rust-kernel](rust/kernel-conformance-adapter/adapter.json) | canonical | 154 passed, 93 N/A | None |
-| [typescript-kernel-memory](typescript/kernel/conformance-adapter/adapter.json) | canonical | 227 passed, 20 N/A | `kernel.backend-spi`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory` |
-| [typescript-kernel-postgres](typescript/kernel/conformance-adapter/adapter-postgres.json) | canonical | 247 passed, 0 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash`, `kernel.shared-backend` |
-| [typescript-kernel-sqlite](typescript/kernel/conformance-adapter/adapter-sqlite.json) | canonical | 245 passed, 2 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash` |
+| [dart-kernel](dart/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 252 N/A | None |
+| [go-kernel](go/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 252 N/A | None |
+| [python-kernel](python/kernel-conformance-adapter/adapter.json) | canonical + legacy | 68 passed (legacy only), 252 N/A | None |
+| [rust-kernel](rust/kernel-conformance-adapter/adapter.json) | canonical | 155 passed, 93 N/A | None |
+| [typescript-kernel-memory](typescript/kernel/conformance-adapter/adapter.json) | canonical | 228 passed, 20 N/A | `kernel.backend-spi`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory` |
+| [typescript-kernel-postgres](typescript/kernel/conformance-adapter/adapter-postgres.json) | canonical | 248 passed, 0 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash`, `kernel.shared-backend` |
+| [typescript-kernel-sqlite](typescript/kernel/conformance-adapter/adapter-sqlite.json) | canonical | 246 passed, 2 N/A | `kernel.backend-spi`, `kernel.backend-spi.persistent-reopen`, `kernel.backend-spi.reclamation`, `kernel.backend-spi.scope-removal`, `kernel.backend-spi.thread-enumeration`, `kernel.backend-spi.transaction-clock`, `kernel.memory`, `kernel.persistent-reopen`, `kernel.process-crash` |
 
 <!-- END generated kernel support -->
 
