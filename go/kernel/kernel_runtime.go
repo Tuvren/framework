@@ -559,7 +559,7 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 	}
 
 	journal := journalFor(k.Backend)
-	runTimes := make(map[string]int64)
+	affected := make(map[string]*rewindRun)
 	for _, run := range k.Backend.ListRunsByBranch(branchID) {
 		if !isActiveRunStatus(run.Status) || !runTouchesSegment(run, abandoned) {
 			continue
@@ -570,17 +570,14 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 		}
 		defer release()
 		if journal != nil {
-			runTimes[run.RunID] = 0
+			affected[run.RunID] = &rewindRun{staged: journal.peekStaged(run.RunID)}
 		}
 	}
-	// Both clocks can invoke another writer. Keep the Run claims but sample
-	// outside the journal, then validate the Branch and refresh the Runs.
+	// Both clocks can invoke another writer. Keep the claims but leave
+	// storage unlocked until every external callback has returned.
 	now := k.Clock.NowMs()
-	for id := range runTimes {
-		runTimes[id] = k.Backend.Clock().NowMs()
-	}
-	if current, ok := k.Backend.GetBranch(branchID); !ok || current.HeadTurnNodeHash != branch.HeadTurnNodeHash {
-		return newKernelError(ErrCheckpointLateralConflict, "branch %q moved before archival rollback", branchID)
+	for _, draft := range affected {
+		draft.at = k.Backend.Clock().NowMs()
 	}
 	archiveOrdinal := 1
 	for _, candidate := range k.Backend.ListBranchesByThread(branch.ThreadID) {
@@ -588,60 +585,58 @@ func (k *Kernel) rollbackBranchHead(branchID string, branch Branch, newHead stri
 			archiveOrdinal++
 		}
 	}
-	archiveBranchID := k.allocateArchiveBranchID(branchID, branch.HeadTurnNodeHash, archiveOrdinal)
-
-	var affected []Run
-	var publishTurns []func()
-	for _, run := range k.Backend.ListRunsByBranch(branchID) {
-		if !isActiveRunStatus(run.Status) || !runTouchesSegment(run, abandoned) {
-			continue
-		}
-		if _, claimed := runTimes[run.RunID]; journal != nil && !claimed {
-			return newKernelError(ErrRunPendingCheckpoint, "run %q changed during archival rollback", run.RunID)
-		}
-		if journal != nil && journal.published(run.RunID) {
-			if len(publishTurns) == 0 {
-				journal.Lock()
-				defer journal.Unlock()
-			}
-			tracked := journal.trackedRuns[run.RunID]
-			publish, err := k.prepareCheckpointTurn(journal, run, activeTurnNodeHash(run), run.PendingCheckpointHash, tracked.checkpointAtMs)
-			if err != nil {
-				return err
-			}
-			publishTurns = append(publishTurns, publish)
-			foldPublishedCheckpoint(&run)
-		}
-		affected = append(affected, run)
-	}
-	if !k.Backend.PutBranch(Branch{
-		BranchID:             archiveBranchID,
+	archive := Branch{
+		BranchID:             k.allocateArchiveBranchID(branchID, branch.HeadTurnNodeHash, archiveOrdinal),
 		ThreadID:             branch.ThreadID,
 		HeadTurnNodeHash:     branch.HeadTurnNodeHash,
 		ArchivedFromBranchID: branchID,
 		CreatedAtMs:          now,
 		UpdatedAtMs:          now,
-	}) {
-		return newKernelError("kernel_runtime_branch_already_exists", "archive branch %q already exists", archiveBranchID)
+	}
+	runs := k.Backend.ListRunsByBranch(branchID)
+	if journal != nil {
+		// Recovery can rewind an unrelated segment while holding the journal.
+		// Only a published reservation needs a Turn update.
+		locked := false
+		for _, run := range runs {
+			draft := affected[run.RunID]
+			if draft == nil {
+				continue
+			}
+			draft.run = run
+			if !journal.published(run.RunID) {
+				continue
+			}
+			if !locked {
+				journal.Lock()
+				defer journal.Unlock()
+				locked = true
+			}
+			tracked := journal.trackedRuns[run.RunID]
+			draft.publish, err = k.prepareCheckpointTurn(journal, run, activeTurnNodeHash(run), run.PendingCheckpointHash, tracked.checkpointAtMs)
+			if err != nil {
+				return err
+			}
+		}
+		return journal.commitRewind(archive, newHead, abandoned, affected)
 	}
 
-	for _, publish := range publishTurns {
-		publish()
+	// Backends without a Turn journal retain their single-writer protocol.
+	if current, ok := k.Backend.GetBranch(branchID); !ok || current.HeadTurnNodeHash != branch.HeadTurnNodeHash {
+		return newKernelError(ErrCheckpointLateralConflict, "branch %q moved before archival rollback", branchID)
 	}
-	for _, run := range affected {
-		k.Backend.DrainStagedResults(run.RunID)
-		run.Status = RunStatusFailed
-		if journal != nil {
-			journal.updateRunAt(run, runTimes[run.RunID], 0)
-		} else {
+	if !k.Backend.PutBranch(archive) {
+		return newKernelError("kernel_runtime_branch_already_exists", "archive branch %q already exists", archive.BranchID)
+	}
+	for _, run := range runs {
+		if isActiveRunStatus(run.Status) && runTouchesSegment(run, abandoned) {
+			k.Backend.DrainStagedResults(run.RunID)
+			run.Status = RunStatusFailed
 			k.Backend.UpdateRun(run)
 		}
 	}
-
-	if _, err := k.Backend.UpdateBranchHead(branchID, newHead, now); err != nil {
-		return err
-	}
-	return nil
+	_, err = k.Backend.UpdateBranchHead(branchID, newHead, now)
+	return err
 }
 
 // SetBranchHead moves branchID's head to newHead. newHead must belong to
@@ -719,13 +714,17 @@ func requireUniqueStepIDs(steps []StepDeclaration) error {
 func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash string, stepSequence []StepDeclaration) error {
 	journal := journalFor(k.Backend)
 	turnIndex := -1
-	putRun := k.Backend.PutRun
+	var now int64
 	if journal != nil {
-		now := k.Backend.Clock().NowMs()
-		putRun = func(run Run) bool { return journal.putRunAt(run, now) }
 		journal.Lock()
 		defer journal.Unlock()
-		turnIndex = journal.index(turnID)
+		if journal.index(turnID) < 0 {
+			now = journal.sampleUnlocked(k.Backend.Clock())
+		}
+		if journal.index(turnID) >= 0 {
+			now = journal.sampleUnlocked(k.Clock)
+			turnIndex = journal.index(turnID)
+		}
 	}
 	branch, ok := k.Backend.GetBranch(branchID)
 	if !ok {
@@ -759,14 +758,12 @@ func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash 
 		StepSequence:      stepSequence,
 		ThreadID:          branch.ThreadID,
 	}
-	if !putRun(run) {
-		return newKernelError("kernel_runtime_run_already_exists", "run %q already exists", runID)
-	}
-	if turnIndex >= 0 {
-		if journal.trackedRuns == nil {
-			journal.trackedRuns = make(map[string]*trackedTurn)
+	if journal != nil {
+		if err := journal.createRunAt(run, now, turnIndex >= 0); err != nil {
+			return err
 		}
-		journal.trackedRuns[runID] = &trackedTurn{id: turnID}
+	} else if !k.Backend.PutRun(run) {
+		return newKernelError("kernel_runtime_run_already_exists", "run %q already exists", runID)
 	}
 	return nil
 }
@@ -845,12 +842,9 @@ func (k *Kernel) incorporateStagedResults(schema TurnTreeSchema, baseTreeHash st
 }
 
 // checkpointRun mints a new turn node chained onto run's active turn node,
-// advances run's branch head to it, and appends it to run's
-// CreatedTurnNodes (returned, not yet persisted via UpdateRun — callers
-// finish and persist run themselves so they can also update
-// CurrentStepIndex/Status in the same write). When treeHash is "", the new
-// node's turn tree is derived from the active node's tree by incorporating
-// consumed per the run's schema (see incorporateStagedResults); otherwise
+// advances the Branch and finishes the same Run transition as recovery.
+// When treeHash is empty, the new tree incorporates the consumed results
+// into the active node's tree according to the Run's schema. Otherwise
 // treeHash is used as-is (the caller must have already validated it). kind
 // records which checkpoint-minting entry point this call belongs to (see
 // PendingCheckpointKind) so ReconcileRun (recovery.go) can fold a torn
@@ -872,20 +866,20 @@ func (k *Kernel) incorporateStagedResults(schema TurnTreeSchema, baseTreeHash st
 // caller's own restaging behavior on a "" hash return (CompleteStep /
 // CompleteRun / PreemptStaleRun) puts back whatever the caller had already
 // drained from staging before calling in.
-func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []StagedResult, kind PendingCheckpointKind, preemptionEvent []byte) (string, Run, error) {
+func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []StagedResult, kind PendingCheckpointKind, preemptionEvent []byte) (string, error) {
 	if run.PendingCheckpointHash != "" {
-		return "", run, newKernelError(ErrRunPendingCheckpoint, "run %q has an unreconciled pending checkpoint %q (kind %q); call ReconcileRun before attempting a new checkpoint", run.RunID, run.PendingCheckpointHash, run.PendingCheckpointKind)
+		return "", newKernelError(ErrRunPendingCheckpoint, "run %q has an unreconciled pending checkpoint %q (kind %q); call ReconcileRun before attempting a new checkpoint", run.RunID, run.PendingCheckpointHash, run.PendingCheckpointKind)
 	}
 
 	schema, err := k.getSchema(run.SchemaID)
 	if err != nil {
-		return "", run, err
+		return "", err
 	}
 
 	activeHash := activeTurnNodeHash(run)
 	activeNode, ok := k.Backend.GetTurnNode(activeHash)
 	if !ok {
-		return "", run, newKernelError("kernel_runtime_turn_node_not_found", "run %q's active turn node %q not found", run.RunID, activeHash)
+		return "", newKernelError("kernel_runtime_turn_node_not_found", "run %q's active turn node %q not found", run.RunID, activeHash)
 	}
 
 	var draftTree TurnTree
@@ -894,7 +888,7 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 		draftTree, err = k.incorporateStagedResults(schema, activeNode.TurnTreeHash, consumed)
 		newTreeHash = draftTree.Hash
 		if err != nil {
-			return "", run, err
+			return "", err
 		}
 	}
 
@@ -907,36 +901,34 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	}
 	hash, err := HashRecord(turnNodeIdentityRecord(newNode))
 	if err != nil {
-		return "", run, err
+		return "", err
 	}
 	newNode.Hash = hash
 	now := k.Clock.NowMs()
-	journal := journalFor(k.Backend)
-	eventTime := now
+	journal := k.trackedJournal(run.RunID)
 	if journal != nil {
-		if preemptionEvent != nil && !k.Backend.HasObject(eventHash) {
-			eventTime = k.Backend.Clock().NowMs()
-		}
 		journal.Lock()
 		defer journal.Unlock()
-	}
-	tracked := journal != nil && journal.trackedRuns[run.RunID] != nil
-	if tracked {
 		branch, ok := k.Backend.GetBranch(run.BranchID)
 		if !ok || branch.HeadTurnNodeHash != activeHash {
-			return "", run, newKernelError(ErrCheckpointLateralConflict, "branch %q no longer points to run base %q", run.BranchID, activeHash)
+			return "", newKernelError(ErrCheckpointLateralConflict, "branch %q no longer points to run base %q", run.BranchID, activeHash)
 		}
 		if now < branch.UpdatedAtMs {
-			return "", run, newKernelError("branch_updated_at_regressed", "branch update time regressed")
+			return "", newKernelError("branch_updated_at_regressed", "branch update time regressed")
 		}
 	}
 	publishTurn, err := k.prepareCheckpointTurn(journal, run, activeHash, hash, now)
 	if err != nil {
-		return "", run, err
+		return "", err
+	}
+	if journal != nil {
+		if err := checkRunTime(run, now); err != nil {
+			return "", err
+		}
 	}
 	if preemptionEvent != nil {
 		if journal != nil {
-			journal.putObjectAt(eventHash, preemptionEventMediaType, preemptionEvent, eventTime)
+			journal.putObjectAt(eventHash, preemptionEventMediaType, preemptionEvent, now)
 		} else {
 			k.Backend.PutObject(preemptionEventMediaType, preemptionEvent)
 		}
@@ -945,10 +937,10 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	if treeHash == "" && len(consumed) != 0 {
 		tree = &draftTree
 	}
-	if tracked {
+	if journal != nil {
 		if hook, ok := k.Backend.(interface{ beforeCheckpoint() error }); ok {
 			if err := hook.beforeCheckpoint(); err != nil {
-				return "", run, err
+				return "", err
 			}
 		}
 	} else {
@@ -956,7 +948,7 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 			k.Backend.PutTurnTree(*tree)
 		}
 		if err := k.Backend.PutTurnNode(newNode); err != nil {
-			return "", run, err
+			return "", err
 		}
 	}
 
@@ -964,7 +956,7 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	pendingMarker := run
 	pendingMarker.PendingCheckpointHash = hash
 	pendingMarker.PendingCheckpointKind = kind
-	if tracked {
+	if journal != nil {
 		journal.trackedRuns[run.RunID].checkpointAtMs = now
 		journal.updateRunAt(pendingMarker, now, len(consumed))
 	} else {
@@ -973,7 +965,7 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 
 	// As in recovery, a sibling can publish this node and then advance again.
 	// A definite loss releases the reservation without touching staging.
-	if tracked {
+	if journal != nil {
 		swapped, err := publishCheckpoint(k.Backend, run.BranchID, newNode, tree, now)
 		if err != nil {
 			_, durable := k.Backend.GetTurnNode(hash)
@@ -983,17 +975,16 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 				journal.trackedRuns[run.RunID].checkpointAtMs = 0
 				journal.updateRunAt(run, run.UpdatedAtMs, 0)
 			}
-			return hash, run, err
+			return hash, err
 		}
 		if !swapped && !journal.published(run.RunID) {
 			journal.trackedRuns[run.RunID].checkpointAtMs = 0
 			journal.updateRunAt(run, run.UpdatedAtMs, 0)
-			return hash, run, newKernelError(ErrCheckpointLateralConflict, "branch %q moved before checkpoint publication", run.BranchID)
+			return hash, newKernelError(ErrCheckpointLateralConflict, "branch %q moved before checkpoint publication", run.BranchID)
 		}
 	} else if _, err := k.Backend.UpdateBranchHead(run.BranchID, hash, now); err != nil {
-		return hash, run, err
+		return hash, err
 	}
-	run.CreatedTurnNodes = append(run.CreatedTurnNodes, hash)
 	publishTurn()
 
 	// afterCommitBeforeAckHook, if the backend exposes one (see
@@ -1006,20 +997,17 @@ func (k *Kernel) checkpointRun(run Run, eventHash, treeHash string, consumed []S
 	// three-point vocabulary.
 	if hook, ok := k.Backend.(afterCommitBeforeAckHook); ok {
 		if err := hook.AfterCommitBeforeAck(); err != nil {
-			return hash, run, err
+			return hash, err
 		}
 	}
 
-	// The checkpoint fully committed and was acknowledged: clear the
-	// pending marker on the run this function returns. The caller
-	// (CompleteStep / CompleteRun) persists this cleared value as part of
-	// its own subsequent UpdateRun, so the durable run record only ever
-	// shows a non-empty PendingCheckpointHash while a commit is genuinely
-	// in flight or was interrupted mid-flight.
-	run.PendingCheckpointHash = ""
-	run.PendingCheckpointKind = ""
-
-	return hash, run, nil
+	foldPublishedCheckpoint(&pendingMarker)
+	if journal != nil {
+		journal.updateRunAt(pendingMarker, now, 0)
+	} else {
+		k.Backend.UpdateRun(pendingMarker)
+	}
+	return hash, nil
 }
 
 // afterCommitBeforeAckHook is the optional seam a Backend can implement to
@@ -1051,6 +1039,9 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 	if !ok {
 		return "", newKernelError("kernel_runtime_run_not_found", "run %q not found", runID)
 	}
+	if run.Status != RunStatusRunning {
+		return "", newKernelError(ErrRunNotActive, "run %q cannot complete a step (status: %s)", runID, run.Status)
+	}
 	if err := k.requireExpectedStep(run, stepID); err != nil {
 		return "", err
 	}
@@ -1068,7 +1059,7 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 	}
 
 	consumed, drained := k.checkpointStaging(runID)
-	hash, run, err := k.checkpointRun(run, eventHash, treeHash, consumed, PendingCheckpointKindStep, nil)
+	hash, err := k.checkpointRun(run, eventHash, treeHash, consumed, PendingCheckpointKindStep, nil)
 	if err != nil {
 		if drained && hash == "" {
 			// The checkpoint never became durable (a "before-commit" fault
@@ -1084,9 +1075,6 @@ func (k *Kernel) CompleteStep(runID, stepID, eventHash, treeHash string) (string
 		// Tracked staging stays intact until the head moves.
 		return "", err
 	}
-
-	run.CurrentStepIndex++
-	k.Backend.UpdateRun(run)
 
 	return hash, nil
 }
@@ -1154,7 +1142,7 @@ func (k *Kernel) CompleteRun(runID, eventHash string) error {
 
 	staged, drained := k.checkpointStaging(runID)
 	if len(staged) > 0 || eventHash != "" {
-		hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindComplete, nil)
+		hash, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindComplete, nil)
 		if err != nil {
 			if drained && hash == "" {
 				// The checkpoint never became durable (a "before-commit"
@@ -1170,7 +1158,7 @@ func (k *Kernel) CompleteRun(runID, eventHash string) error {
 			// Tracked staging stays intact until the head moves.
 			return err
 		}
-		run = updatedRun
+		return nil
 	}
 
 	run.Status = RunStatusCompleted
@@ -1179,8 +1167,7 @@ func (k *Kernel) CompleteRun(runID, eventHash string) error {
 	run.LeaseOwnerID = ""
 	run.LeaseToken = ""
 	run.LeaseExpiresAtMs = 0
-	k.Backend.UpdateRun(run)
-	return nil
+	return k.updateRun(run, nil)
 }
 
 // StageResult adds result to runID's uncommitted staging pool.
@@ -1232,13 +1219,8 @@ func recoverySnapshot(run Run, activeNode TurnNode, staged []StagedResult) Recov
 // A tracked Run reads a snapshot and reserves its length at marker admission.
 // Legacy writers still drain and restage on a pre-commit failure.
 func (k *Kernel) checkpointStaging(runID string) ([]StagedResult, bool) {
-	if journal := journalFor(k.Backend); journal != nil {
-		journal.Lock()
-		tracked := journal.trackedRuns[runID] != nil
-		journal.Unlock()
-		if tracked {
-			return journal.peekStaged(runID), false
-		}
+	if journal := k.trackedJournal(runID); journal != nil {
+		return journal.peekStaged(runID), false
 	}
 	return k.Backend.DrainStagedResults(runID), true
 }

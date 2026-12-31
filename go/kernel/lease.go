@@ -63,7 +63,9 @@ func (k *Kernel) AcquireLease(runID, ownerID string, ttlMs int64) (token string,
 	run.LeaseOwnerID = ownerID
 	run.LeaseToken = token
 	run.LeaseExpiresAtMs = expiresAtMs
-	k.Backend.UpdateRun(run)
+	if err := k.updateRun(run, &now); err != nil {
+		return "", 0, err
+	}
 
 	return token, expiresAtMs, nil
 }
@@ -110,7 +112,9 @@ func (k *Kernel) RenewLease(runID, ownerID, token string, ttlMs int64) (renewedE
 
 	renewedExpiresAtMs = now + ttlMs
 	run.LeaseExpiresAtMs = renewedExpiresAtMs
-	k.Backend.UpdateRun(run)
+	if err := k.updateRun(run, &now); err != nil {
+		return 0, err
+	}
 
 	return renewedExpiresAtMs, nil
 }
@@ -140,8 +144,7 @@ func (k *Kernel) PauseRun(runID string) error {
 		return newKernelError(ErrRunNotActive, "run %q cannot be paused (status: %s)", runID, run.Status)
 	}
 	run.Status = RunStatusPaused
-	k.Backend.UpdateRun(run)
-	return nil
+	return k.updateRun(run, nil)
 }
 
 // ListExpiredRuns returns the sorted run ids of every run whose status is
@@ -230,7 +233,7 @@ func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
 	}
 	eventHash := HashBytesToHex(eventBytes)
 
-	hash, updatedRun, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindPreempt, eventBytes)
+	hash, err := k.checkpointRun(run, eventHash, "", staged, PendingCheckpointKindPreempt, eventBytes)
 	if err != nil {
 		if drained && hash == "" {
 			// The checkpoint never became durable: nothing consumed
@@ -247,15 +250,5 @@ func (k *Kernel) PreemptStaleRun(runID string, nowMs int64) error {
 		// Tracked staging stays intact until the head moves.
 		return err
 	}
-	run = updatedRun
-
-	run.Status = RunStatusFailed
-	run.PreemptionReason = "stale_running_recovery"
-	run.HasLease = false
-	run.LeaseOwnerID = ""
-	run.LeaseToken = ""
-	run.LeaseExpiresAtMs = 0
-	k.Backend.UpdateRun(run)
-
 	return nil
 }
