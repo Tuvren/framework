@@ -222,13 +222,16 @@ closeout:
   changelog_entries:
     - directory: tasks
       type: changed
-      text: "EPIC-J defines committed Turn creation order within each Scope and Thread. Memory, SQLite and PostgreSQL apply the same rule on writes and maintenance. Both SQL stores refuse incompatible history without discarding data. The memory backend builds a temporary lookup for validation. Hosts supply causal tracking or select limited portable mode explicitly."
+      text: "EPIC-J defines committed Turn creation order within each Scope and Thread. Memory, SQLite and PostgreSQL apply the same rule on writes and maintenance. Both SQL stores refuse incompatible history without discarding data. The memory backend builds a temporary lookup for validation. Hosts supply causal tracking or select limited portable mode explicitly. Captured transaction clocks expire with their handles."
     - directory: tasks
       type: changed
-      text: "All seven kernel implementations exercise 25 native Turn histories. The TypeScript stores and Rust also run eight shared syscall cases, including identity and predecessor checks for every checkpoint. Rust implementation-matched controls belong to EPIC-DS. Go, Python and Dart lack promoted Turn syscall bindings. EPIC-DG, EPIC-DH and EPIC-DI own those bindings respectively. Their legacy checks confer no profile certificates."
+      text: "All seven kernel implementations exercise 25 native Turn histories. The TypeScript stores and Rust also run eight shared ordering scenarios with checkpoint identity and predecessor checks. A separate reclamation case verifies the Branch and content of a retained Turn after two sweeps. Rust implementation-matched controls belong to EPIC-DS. Go, Python and Dart lack promoted Turn syscall bindings. EPIC-DG, EPIC-DH and EPIC-DI own those bindings respectively. Their legacy checks confer no profile certificates."
     - directory: tasks
       type: changed
       text: "The optional storage profile now requires inspection, closure, retirement and content removal on the bound Scope. Memory, SQLite and PostgreSQL preserve the write cutoff across repeated removal. KRT-L007 owns SDK offboarding, drain and cancellation policy, and key handling."
+    - directory: tasks
+      type: changed
+      text: "Native checkpoints reject regressing Run timestamps before publication. Go rechecks the Branch and affected Runs when committing a rewind. The Python backend protocol requires publication and coherent recovery reads. SQLite verifies the shipped schema through the lifecycle migration."
   candidate_terms: []
   routed_upstream: []
   follow_ups: []
@@ -246,26 +249,26 @@ closeout:
       evidence:
         kind: repository
         ref: typescript/kernel/backends/memory/test/backend-memory.transaction-guard.test.ts
-        version: dc9f8fd8e9232a390793b3d586fbe0e227a7fc75
+        version: d181f9db1d4e33b24f3f71ef1e0d3a457d73e360
         date: 2026-12-30
-        note: "ADR-0085 resolves OD-29 and OD-30 together. Construction requires a causal context or explicit limited mode. Tests cover suspension, queued independent work, unrelated handle access and settlement. The reference host installs tracking and both SQL backends retain it."
+        note: "ADR-0085 resolves OD-29 and OD-30 together. Construction requires a causal context or explicit limited mode. Tests cover suspension, queued independent work, unrelated handle access and settlement. Captured clocks reject unrelated and expired access on all three stores. The reference host installs tracking."
     - source: "EPIC-DL#follow-up:c3137867cb27"
       outcome: delivered
       evidence:
         kind: repository
         ref: typescript/kernel/runtime/test/turn-order-histories.ts
-        version: b9f67adaf7009e3632907875df644b8b34ddee8d
+        version: 0555127d38a1f7bb15e632c80ef78b4de8c93257
         date: 2026-12-30
-        note: "The shared-head histories now agree at admission, readback, durable reopen, integrity checking and reclamation. Both archive invariants still reject invalid commits. When one transaction violates both, the catalog does not prescribe which of its two codes appears first."
+        note: "The shared-head histories now agree at admission, readback, durable reopen, integrity checking and reclamation. An archive still referenced by a live Turn survives the sweep. Both archive invariants still reject invalid commits. When one transaction violates both, the catalog does not prescribe which of its two codes appears first."
   code_decisions: []
   settled:
     - record: tech-spec/data-models/sqlite-schema.meta.yaml
       evidence:
         kind: repository
-        ref: typescript/kernel/backends/sqlite/test/backend-sqlite.purge-scope.test.ts
-        version: 31b61c7e0a863d1fcb0c1d6a4e2d52dae9f03813
+        ref: typescript/kernel/backends/sqlite/test/backend-sqlite.startup.test.ts
+        version: d181f9db1d4e33b24f3f71ef1e0d3a457d73e360
         date: 2026-12-30
-        note: "The package applies the SQLite migrations to a disposable store. Closure fences competing attachments and the retirement record survives content removal and reopen while a sibling Scope remains usable."
+        note: "The package applies all seven SQLite migrations to a disposable file. Reopening verifies the shipped tables and rejects wrong ordinal and enumeration indexes. The removal suite also verifies retirement across reopen while a sibling Scope remains usable."
     - record: tech-spec/data-models/postgres-schema.meta.yaml
       evidence:
         kind: repository
