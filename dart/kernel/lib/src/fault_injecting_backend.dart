@@ -141,6 +141,41 @@ final class FaultInjectingBackend
   }
 
   @override
+  void putDraftAt(TurnNode node, TurnTree? tree, int now) {
+    if (inner case CheckpointPublisher publisher) {
+      publisher.putDraftAt(node, tree, now);
+    } else {
+      if (tree != null) inner.putTurnTree(tree);
+      inner.putTurnNode(node);
+    }
+  }
+
+  @override
+  void putEventAt(String mediaType, List<int> bytes, int now) {
+    if (inner case CheckpointPublisher publisher) {
+      publisher.putEventAt(mediaType, bytes, now);
+    } else {
+      inner.putObject(mediaType, bytes);
+    }
+  }
+
+  @override
+  bool putRunAt(Run run, int now) {
+    if (inner case CheckpointPublisher publisher) {
+      return publisher.putRunAt(run, now);
+    }
+    return inner.putRun(run);
+  }
+
+  @override
+  bool updateRunAt(Run run, int now) {
+    if (inner case CheckpointPublisher publisher) {
+      return publisher.updateRunAt(run, now);
+    }
+    return inner.updateRun(run);
+  }
+
+  @override
   bool publishCheckpoint(
     String branchId,
     TurnNode node,
@@ -149,8 +184,7 @@ final class FaultInjectingBackend
   ) {
     if (plan.point == FaultPoint.midCommit && _shouldFire()) {
       // Simulate a torn publication with only the immutable prefix durable.
-      if (tree != null) inner.putTurnTree(tree);
-      inner.putTurnNode(node);
+      putDraftAt(node, tree, now);
       _markConsumed();
       throw _injectedFaultError(FaultPoint.midCommit);
     }

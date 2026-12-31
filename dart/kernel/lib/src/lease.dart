@@ -50,6 +50,7 @@ extension KernelLeaseOps on Kernel {
     }
 
     final now = clock.nowMs();
+    _checkRunTime(run, now);
     _leaseTokenOrdinal++;
     final token = 'lease_${runId}_$_leaseTokenOrdinal';
     final expiresAtMs = now + ttlMs;
@@ -58,7 +59,7 @@ extension KernelLeaseOps on Kernel {
     run.leaseOwnerId = ownerId;
     run.leaseToken = token;
     run.leaseExpiresAtMs = expiresAtMs;
-    backend.updateRun(run);
+    _updateRunAt(run, now);
 
     return (token, expiresAtMs);
   }
@@ -114,7 +115,7 @@ extension KernelLeaseOps on Kernel {
 
     final renewedExpiresAtMs = now + ttlMs;
     run.leaseExpiresAtMs = renewedExpiresAtMs;
-    backend.updateRun(run);
+    _updateRunAt(run, now);
 
     return renewedExpiresAtMs;
   }
@@ -136,7 +137,7 @@ extension KernelLeaseOps on Kernel {
       );
     }
     run.status = RunStatus.paused;
-    backend.updateRun(run);
+    _updateRunAt(run, clock.nowMs());
   }
 
   /// Returns the sorted run ids of every run whose status is "running",

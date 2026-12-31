@@ -115,6 +115,10 @@ final class TurnJournal {
   Turn? get(String id) => _entries.where((t) => t.turnId == id).firstOrNull;
   List<Turn> list(String threadId) =>
       _entries.where((t) => t.threadId == threadId).toList();
+  Iterable<Turn> get entries sync* {
+    yield* _entries;
+  }
+
   void retain(Set<String> nodes) =>
       _entries.removeWhere((t) => !nodes.contains(t.headTurnNodeHash));
 
@@ -230,6 +234,11 @@ final class TurnJournal {
 /// Optional storage extension. Publish the drafts, conditional Branch move
 /// and consumption of the matching Run's staged prefix together.
 abstract interface class CheckpointPublisher {
+  void putEventAt(String mediaType, List<int> bytes, int now);
+  void putDraftAt(TurnNode node, TurnTree? tree, int now);
+  bool putRunAt(Run run, int now);
+  bool updateRunAt(Run run, int now);
+
   List<StagedResult> peekStagedResults(String runId);
 
   bool publishCheckpoint(

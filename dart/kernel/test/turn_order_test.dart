@@ -39,6 +39,14 @@ class _CallbackClock implements Clock {
 
 // Let the sibling win between the base check and publication.
 class _SiblingBeforeSwap extends InMemoryBackend {
+  void Function()? onEvent;
+
+  @override
+  void putEventAt(String mediaType, List<int> bytes, int now) {
+    onEvent?.call();
+    super.putEventAt(mediaType, bytes, now);
+  }
+
   _SiblingBeforeSwap(super.clock);
 
   void Function(TurnNode?, TurnTree?)? publish;
@@ -217,6 +225,195 @@ void main() {
     }
   }
   test('all histories run', () => expect(count, 25));
+  for (final storageTime in [5, 1000]) {
+    test('tracked Run uses kernel time with storage at $storageTime', () {
+      final clock = ManualClock(100);
+      final storage = InMemoryBackend(ManualClock(storageTime));
+      final kernel = Kernel('scope', clock, storage);
+      kernel.registerSchema(canonicalSchema());
+      final root =
+          kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+      kernel.createTurn('turn', thread, 'main', null, root);
+      if (storageTime > 200) {
+        kernel.backend = FaultInjectingBackend(
+          storage,
+          const FaultPlan(
+            point: FaultPoint.afterCommitBeforeAck,
+            policy: FaultPolicy.once,
+          ),
+        );
+      }
+      clock.setMs(200);
+      kernel.createRun('run', 'turn', 'main', 'schema_main', root, steps);
+      final created = storage.getRun('run')!;
+      expect(created.createdAtMs, 200);
+      expect(created.updatedAtMs, 200);
+      clock.setMs(210);
+      void step() => kernel.completeStep('run', 'step', '', '');
+      if (storageTime > 200) {
+        expectKernelError(step, errPersistenceFaultInjected);
+        clock.setMs(190);
+        kernel.reconcileRun('run');
+      } else {
+        step();
+      }
+      final run = storage.getRun('run')!;
+      expect(run.createdAtMs, 200);
+      expect(run.updatedAtMs, 210);
+      expect(run.currentStepIndex, 1);
+      expect(kernel.getTurn('turn')!.updatedAtMs, 210);
+      expect(
+        storage.getTurnNode(run.createdTurnNodes.single)!.createdAtMs,
+        210,
+      );
+    });
+  }
+
+  test('Run admission sees a competing writer in the clock callback', () {
+    final clock = _CallbackClock();
+    final backend = InMemoryBackend(ManualClock(5));
+    final kernel = Kernel('scope', clock, backend);
+    kernel.registerSchema(canonicalSchema());
+    final root =
+        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+    kernel.createTurn('turn', thread, 'main', null, root);
+    void start(String id) =>
+        kernel.createRun(id, 'turn', 'main', 'schema_main', root, steps);
+    clock.onRead = () {
+      clock.onRead = null;
+      start('winner');
+    };
+    expectKernelError(() => start('loser'), errBranchAlreadyActive);
+    expect(backend.getRun('loser'), isNull);
+    expect(backend.listRunsByBranch('main').single.runId, 'winner');
+  });
+  for (final operation in ['step', 'complete', 'empty', 'renew', 'preempt']) {
+    test('reject regressing Run before $operation', () {
+      final clock = ManualClock(100);
+      final backend = InMemoryBackend(clock);
+      final kernel = Kernel('scope', clock, backend);
+      kernel.registerSchema(canonicalSchema());
+      final root =
+          kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+      final turn = kernel.createTurn('a', thread, 'main', null, root);
+      clock.setMs(200);
+      kernel.createRun('run', 'a', 'main', 'schema_main', root, steps);
+      final (token, _) = kernel.acquireLease('run', 'owner', 100);
+      final staged = StagedResult(
+        taskId: 'task',
+        objectHash: kernel.putObject('text/plain', [1]),
+        objectType: 'message',
+        timestamp: 200,
+        status: StagedResultStatus.completed,
+      );
+      if (operation != 'empty') kernel.stageResult('run', staged);
+      void write() {
+        switch (operation) {
+          case 'step':
+            kernel.completeStep('run', 'step', '', '');
+          case 'renew':
+            kernel.renewLease('run', 'owner', token, 200);
+          case 'preempt':
+            kernel.preemptStaleRun('run', 300);
+          default:
+            kernel.completeRun('run', '');
+        }
+      }
+
+      clock.setMs(150);
+      expectKernelError(write, 'run_updated_at_regressed');
+      final run = backend.getRun('run')!;
+      expect(run.status, RunStatus.running);
+      expect(run.leaseExpiresAtMs, 300);
+      expect(run.updatedAtMs, 200);
+      expect(run.currentStepIndex, 0);
+      expect(run.createdTurnNodes, isEmpty);
+      expect(run.pendingCheckpointHash, isEmpty);
+      expect(backend.getBranch('main')!.headTurnNodeHash, root);
+      expect(kernel.getTurn('a'), turn);
+      expect(backend.listChildTurnNodes(root), isEmpty);
+      expect(
+        backend.peekStagedResults('run'),
+        operation == 'empty' ? [] : [staged],
+      );
+      expect(backend.getObject(staged.objectHash)!.bytes, [1]);
+      clock.setMs(200);
+      write();
+      expect(backend.getRun('run')!.updatedAtMs, 200);
+      if (operation == 'renew') {
+        expect(backend.getRun('run')!.leaseExpiresAtMs, 400);
+      } else if (operation == 'empty') {
+        expect(backend.getRun('run')!.status, RunStatus.completed);
+      } else {
+        expect(kernel.getTurn('a')!.headTurnNodeHash, isNot(root));
+      }
+    });
+  }
+
+  test('reject a regressing Run before creating an archive', () {
+    final clock = ManualClock(100);
+    final backend = InMemoryBackend(clock);
+    final kernel = Kernel('scope', clock, backend);
+    kernel.registerSchema(canonicalSchema());
+    final root =
+        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+    kernel.createTurn('a', thread, 'main', null, root);
+    kernel.createRun('run', 'a', 'main', 'schema_main', root, steps);
+    final head = kernel.completeStep('run', 'step', '', '');
+    clock.setMs(200);
+    kernel.acquireLease('run', 'owner', 100);
+    clock.setMs(150);
+    expectKernelError(
+      () => kernel.setBranchHead('main', root),
+      'run_updated_at_regressed',
+    );
+    expect(backend.listBranchesByThread(thread).single.headTurnNodeHash, head);
+    expect(backend.getRun('run')!.status, RunStatus.running);
+    expect(backend.getRun('run')!.updatedAtMs, 200);
+    clock.setMs(200);
+    kernel.setBranchHead('main', root);
+    expect(backend.getRun('run')!.status, RunStatus.failed);
+    expect(backend.getBranch('main')!.headTurnNodeHash, root);
+  });
+
+  test('retained Turn keeps archive', () {
+    final clock = ManualClock(100);
+    final backend = InMemoryBackend(clock);
+    final kernel = Kernel('scope', clock, backend);
+    kernel.registerSchema(canonicalSchema());
+    final root =
+        kernel.createThread(thread, 'schema_main', 'main').rootTurnNodeHash;
+    Branch rewind(String id) {
+      kernel.createTurn(id, thread, 'main', null, root);
+      kernel.createRun(id, id, 'main', 'schema_main', root, steps);
+      kernel.completeRun(id, kernel.putObject('text/plain', id.codeUnits));
+      final tip = backend.getBranch('main')!.headTurnNodeHash;
+      kernel.setBranchHead('main', root);
+      return backend
+          .listBranchesByThread(thread)
+          .singleWhere((b) => b.headTurnNodeHash == tip);
+    }
+
+    final orphan = rewind('orphan');
+    final archive = rewind('a');
+    final b = kernel.createTurn('b', thread, archive.branchId, null, root);
+    final c = kernel.createTurn('c', thread, 'main', 'b', root);
+    for (var i = 0; i < 2; i++) {
+      kernel.reclaim();
+      expect(kernel.getTurn('b'), b);
+      expect(kernel.getTurn('c'), c);
+      expect(
+        backend.getBranch(b.branchId)?.headTurnNodeHash,
+        archive.headTurnNodeHash,
+      );
+      final node = backend.getTurnNode(archive.headTurnNodeHash)!;
+      expect(node.previousTurnNodeHash, root);
+      expect(backend.getObject(node.eventHash)!.bytes, 'a'.codeUnits);
+      expect(backend.getBranch(orphan.branchId), isNull);
+      expect(backend.getTurnNode(orphan.headTurnNodeHash), isNull);
+    }
+    kernel.createTurn('d', thread, 'main', 'c', root);
+  });
   test('checkpoint rejection leaves stored state intact across handles', () {
     final clock = ManualClock(10);
     final store = MemoryScopeStore();
@@ -396,9 +593,9 @@ void main() {
     );
   }
 
-  test('preemption reserves the Turn before the event clock callback', () {
+  test('preemption reserves the Turn before writing the event', () {
     final clock = _CallbackClock();
-    final backend = InMemoryBackend(clock);
+    final backend = _SiblingBeforeSwap(clock);
     final kernel = Kernel('scope', clock, backend);
     kernel.registerSchema(canonicalSchema());
     final root =
@@ -408,17 +605,26 @@ void main() {
     kernel.acquireLease('run', 'owner', 5);
     clock.now = 20;
     var reads = 0;
-    clock.onRead = () {
-      // The admission stamp precedes the event Object write.
-      if (++reads != 2) return;
+    var attempted = false;
+    clock.onRead = () => reads++;
+    backend.onEvent = () {
+      attempted = true;
       clock.onRead = null;
       expectKernelError(
         () => kernel.createTurn('child', thread, 'main', 'turn', root),
         'kernel_runtime_turn_head_has_dependent_turns',
       );
+      clock.now = 5;
+      clock.onRead = () => reads++;
     };
     kernel.preemptStaleRun('run', 20);
-    expect(reads, 2);
+    expect(attempted, isTrue);
+    expect(reads, 1);
+    expect(backend.getRun('run')!.updatedAtMs, 20);
+    final node =
+        backend.getTurnNode(backend.getBranch('main')!.headTurnNodeHash)!;
+    expect(node.createdAtMs, 20);
+    expect(backend.getObject(node.eventHash)!.createdAtMs, 20);
     expect(kernel.getTurn('child'), isNull);
     final head = backend.getBranch('main')!.headTurnNodeHash;
     expect(head, isNot(root));

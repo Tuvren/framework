@@ -386,6 +386,21 @@ mod tests {
             .unwrap();
         let preempt = || kernel.run_liveness_preempt_expired("run", "other", 100, "expired");
         let objects = kernel.lock_state().unwrap().objects.len();
+        clock.store(9, Ordering::Relaxed);
+        let token = run.fencing_token.as_deref().unwrap();
+        assert_eq!(
+            kernel
+                .run_liveness_renew_lease("run", "owner", token, 200)
+                .unwrap_err()
+                .payload
+                .code,
+            "run_updated_at_regressed"
+        );
+        assert_eq!(
+            preempt().unwrap_err().payload.code,
+            "run_updated_at_regressed"
+        );
+        assert_eq!(kernel.run_get("run").unwrap().unwrap(), run);
         clock.store(30, Ordering::Relaxed);
         kernel.turn_update_head("turn", &root).unwrap();
         clock.store(20, Ordering::Relaxed);
@@ -415,5 +430,121 @@ mod tests {
         );
         assert_eq!(state.turn_updated_at["turn"], 40);
         assert_eq!(state.runs["run"].updated_at_ms, 40);
+    }
+
+    #[test]
+    fn reject_regressing_run_before_commit() {
+        let clock = Arc::new(AtomicI64::new(100));
+        let (kernel, root) = setup(&clock, "thread");
+        let turn = kernel
+            .turn_create("a", "thread", "main", None, &root)
+            .unwrap();
+        clock.store(200, Ordering::Relaxed);
+        start(&kernel, &turn);
+        let run = kernel.run_get("a").unwrap();
+        let event = kernel.store_put(vec![2], None).unwrap();
+        clock.store(150, Ordering::Relaxed);
+        for event in [None, Some(event)] {
+            let error = kernel
+                .run_complete("a", RunCompletionStatus::Completed, event)
+                .unwrap_err();
+            assert_eq!(error.payload.code, "run_updated_at_regressed");
+            assert_eq!(kernel.run_get("a").unwrap(), run);
+        }
+        clock.store(200, Ordering::Relaxed);
+        let (hash, staged) = kernel
+            .staging_stage(
+                "a",
+                vec![1],
+                "task",
+                "message",
+                StagedResultStatus::Completed,
+                None,
+            )
+            .unwrap();
+        let tree = kernel.node_get(&root).unwrap().unwrap().turn_tree_hash;
+        let objects = kernel.lock_state().unwrap().objects.len();
+        let step = || kernel.run_complete_step("a", "step", None, vec![], Some(tree.clone()));
+        clock.store(150, Ordering::Relaxed);
+        assert_eq!(step().unwrap_err().payload.code, "run_updated_at_regressed");
+        assert_eq!(kernel.run_get("a").unwrap(), run);
+        assert_eq!(kernel.turn_get("a").unwrap(), Some(turn));
+        assert_eq!(
+            kernel
+                .branch_get("main")
+                .unwrap()
+                .unwrap()
+                .head_turn_node_hash,
+            root
+        );
+        assert_eq!(kernel.staging_current("a").unwrap(), [staged]);
+        assert_eq!(kernel.store_get(&hash).unwrap(), Some(vec![1]));
+        {
+            let state = kernel.lock_state().unwrap();
+            assert_eq!(state.turn_updated_at["a"], 100);
+            assert_eq!(state.turn_nodes.len(), 1);
+            assert_eq!(state.turn_trees.len(), 1);
+            assert_eq!(state.objects.len(), objects);
+        }
+        clock.store(200, Ordering::Relaxed);
+        assert!(step().unwrap().0);
+        assert_eq!(kernel.run_get("a").unwrap().unwrap().current_step_index, 1);
+    }
+
+    #[test]
+    fn retained_turn_keeps_archive() {
+        let clock = Arc::new(AtomicI64::new(100));
+        let (kernel, root) = setup(&clock, "thread");
+        let rewind = |id: &str| {
+            let turn = kernel
+                .turn_create(id, "thread", "main", None, &root)
+                .unwrap();
+            start(&kernel, &turn);
+            let event = kernel.store_put(id.as_bytes().to_vec(), None).unwrap();
+            kernel
+                .run_complete(id, RunCompletionStatus::Completed, Some(event))
+                .unwrap();
+            kernel
+                .branch_set_head("main", &root)
+                .unwrap()
+                .archive_branch
+                .unwrap()
+        };
+        let orphan = rewind("orphan");
+        let archive = rewind("a");
+        let b = kernel
+            .turn_create("b", "thread", &archive.branch_id, None, &root)
+            .unwrap();
+        let c = kernel
+            .turn_create("c", "thread", "main", Some("b".into()), &root)
+            .unwrap();
+        for _ in 0..2 {
+            kernel.maintenance_reclaim().unwrap();
+            assert_eq!(kernel.turn_get("c").unwrap().as_ref(), Some(&c));
+            assert_eq!(kernel.turn_get("b").unwrap().as_ref(), Some(&b));
+            assert_eq!(
+                kernel.branch_get(&b.branch_id).unwrap().as_ref(),
+                Some(&archive)
+            );
+            let node = kernel
+                .node_get(&archive.head_turn_node_hash)
+                .unwrap()
+                .unwrap();
+            assert_eq!(node.previous_turn_node_hash.as_ref(), Some(&root));
+            assert_eq!(
+                kernel.store_get(&node.event_hash.unwrap()).unwrap(),
+                Some(b"a".to_vec())
+            );
+            assert!(kernel.branch_get(&orphan.branch_id).unwrap().is_none());
+            assert!(
+                kernel
+                    .node_get(&orphan.head_turn_node_hash)
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        kernel
+            .turn_create("d", "thread", "main", Some("c".into()), &root)
+            .unwrap();
     }
 }

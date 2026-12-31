@@ -28,14 +28,9 @@ visible within one process) so later milestones can add `backend-sqlite` /
 `backend-postgres` equivalents behind the same seam without touching
 `runtime.py`.
 
-Two constructor-only parameters this milestone plumbs through but does not
-yet exercise, per Section 2.3 ("Scope-resolved identity") and the M2
-worker brief: `scope` (a host-bound partition identity -- not a kernel
-syscall argument, so it never appears on any `RuntimeKernel` method) and
-`now` (an injected clock, used today only to stamp `Thread.createdAtMs` for
-`thread.list` ordering, per Section 9.3).
-
-Milestone M4 exercises both of those seams for real:
+The host binds each backend to a Scope and a clock. The runtime samples
+that clock at checkpoint admission. Publishers must use the admitted time
+for new content, including recoverable prefixes of interrupted writes.
 
 - `scope` now drives genuine cross-Scope isolation (Section 2.3 / 9.4):
   `create_scoped_backend_pair` binds two `InMemoryBackend` handles with
@@ -76,14 +71,41 @@ def _default_clock() -> int:
     return 0
 
 
-class RuntimeBackend(Protocol):
+@runtime_checkable
+class CheckpointPublisher(Protocol):
+    """Publish drafts and consume the pending Run's staged prefix at the head swap."""
+
+    def publication_read(self) -> AbstractContextManager[Any]:
+        """Read Run, staging and node together without waiting for writer acknowledgement."""
+        ...
+
+    def run_write(self, run_id: str) -> AbstractContextManager[None]:
+        """Serialize Run writers with Turn admission and reject same-Run reentry."""
+        ...
+
+    def publish_checkpoint(
+        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None, admitted_at: int
+    ) -> bool: ...
+
+
+def require_checkpoint_publisher(backend: CheckpointPublisher) -> None:
+    """Check forwarded methods too, including delegates that implement __getattr__."""
+    from tuvren_kernel.errors import KernelRuntimeError
+
+    for method in ("run_write", "publish_checkpoint", "publication_read"):
+        if not callable(getattr(backend, method, None)):
+            raise KernelRuntimeError(
+                "kernel_capability_unsupported", f"backend requires a callable {method}"
+            )
+
+
+class RuntimeBackend(CheckpointPublisher, Protocol):
     """Storage protocol `RuntimeKernel` is written against.
 
-    Every method is a direct, unvalidated durable-storage primitive --
-    `RuntimeKernel` in `runtime.py` owns all Appendix-B validation and
-    Section 5/6 semantics; this protocol only owns durability, lookup, and
-    (Section 9.4) reachability-reclamation's raw enumerate/timestamp/release
-    primitives.
+    All backends and decorators must implement the CheckpointPublisher
+    operations. The kernel checks them at construction, before accepting a
+    Run. Storage owns atomic publication and coherent recovery reads. The
+    kernel owns record validation and lifecycle decisions.
 
     Every getter (`get_*`, `list_*`) returns a copy of the stored record(s),
     never a live reference into backend-internal state: a caller (including
@@ -107,7 +129,7 @@ class RuntimeBackend(Protocol):
     def capabilities(self) -> dict[str, bool]: ...
 
     # --- Objects (Section 2) -------------------------------------------
-    def put_object(self, data: bytes) -> str: ...
+    def put_object(self, data: bytes, *, admitted_at: int | None = None) -> str: ...
     def get_object(self, object_hash: str) -> bytes | None: ...
     def has_object(self, object_hash: str) -> bool: ...
     def get_object_created_at(self, object_hash: str) -> int | None: ...
@@ -119,14 +141,18 @@ class RuntimeBackend(Protocol):
     def get_schema(self, schema_id: str) -> dict[str, Any] | None: ...
 
     # --- TurnTrees (Section 3.2) -----------------------------------------
-    def put_tree(self, tree_hash: str, record: dict[str, Any]) -> None: ...
+    def put_tree(
+        self, tree_hash: str, record: dict[str, Any], *, admitted_at: int | None = None
+    ) -> None: ...
     def get_tree(self, tree_hash: str) -> dict[str, Any] | None: ...
     def get_tree_created_at(self, tree_hash: str) -> int | None: ...
     def list_tree_hashes(self) -> list[str]: ...
     def delete_tree(self, tree_hash: str) -> None: ...
 
     # --- TurnNodes (Section 3.3) -----------------------------------------
-    def put_node(self, node_hash: str, record: dict[str, Any]) -> None: ...
+    def put_node(
+        self, node_hash: str, record: dict[str, Any], *, admitted_at: int | None = None
+    ) -> None: ...
     def get_node(self, node_hash: str) -> dict[str, Any] | None: ...
     def get_node_created_at(self, node_hash: str) -> int | None: ...
     def list_node_hashes(self) -> list[str]: ...
@@ -165,16 +191,6 @@ class RuntimeBackend(Protocol):
     def append_staged(self, run_id: str, staged_result: dict[str, Any]) -> None: ...
     def list_staged(self, run_id: str) -> list[dict[str, Any]]: ...
     def clear_staged(self, run_id: str) -> None: ...
-
-
-@runtime_checkable
-class CheckpointPublisher(Protocol):
-    """Publish drafts and consume the pending Run's staged prefix at the head swap."""
-
-    def run_write(self, run_id: str) -> AbstractContextManager[None]: ...
-    def publish_checkpoint(
-        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None
-    ) -> bool: ...
 
 
 @dataclass
@@ -246,7 +262,7 @@ class InMemoryBackend:
         return [(key, value) for key, value in table.items() if key.startswith(prefix)]
 
     # --- Objects -----------------------------------------------------------
-    def put_object(self, data: bytes) -> str:
+    def put_object(self, data: bytes, *, admitted_at: int | None = None) -> str:
         from tuvren_kernel.identity import hash_raw_bytes
 
         object_hash = hash_raw_bytes(data)
@@ -256,7 +272,9 @@ class InMemoryBackend:
         # object's creation timestamp.
         if key not in self._shared.objects:
             self._shared.objects[key] = bytes(data)
-            self._shared.objects_created_at[key] = self.now()
+            self._shared.objects_created_at[key] = (
+                self.now() if admitted_at is None else admitted_at
+            )
         return object_hash
 
     def get_object(self, object_hash: str) -> bytes | None:
@@ -285,8 +303,10 @@ class InMemoryBackend:
         return copy.deepcopy(self._shared.schemas.get(self._key(schema_id)))
 
     # --- TurnTrees -----------------------------------------------------------
-    def put_tree(self, tree_hash: str, record: dict[str, Any]) -> None:
-        now = self.now()
+    def put_tree(
+        self, tree_hash: str, record: dict[str, Any], *, admitted_at: int | None = None
+    ) -> None:
+        now = self.now() if admitted_at is None else admitted_at
         with self.turn_lock(), self._shared.publication_lock:
             self._put_tree(tree_hash, record, now)
 
@@ -315,8 +335,10 @@ class InMemoryBackend:
         self._shared.trees_created_at.pop(key, None)
 
     # --- TurnNodes -----------------------------------------------------------
-    def put_node(self, node_hash: str, record: dict[str, Any]) -> None:
-        now = self.now()
+    def put_node(
+        self, node_hash: str, record: dict[str, Any], *, admitted_at: int | None = None
+    ) -> None:
+        now = self.now() if admitted_at is None else admitted_at
         with self.turn_lock(), self._shared.publication_lock:
             self._put_node(node_hash, record, now)
 
@@ -384,12 +406,14 @@ class InMemoryBackend:
     def compare_and_swap_branch_head(
         self, branch_id: str, expected_head: str, new_head: str
     ) -> bool:
-        return self._swap_head(branch_id, expected_head, new_head, None, None)
+        return self._swap_head(branch_id, expected_head, new_head, None, None, 0)
 
     def publish_checkpoint(
-        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None
+        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None, admitted_at: int
     ) -> bool:
-        return self._swap_head(branch_id, node["previousTurnNodeHash"], node["hash"], node, tree)
+        return self._swap_head(
+            branch_id, node["previousTurnNodeHash"], node["hash"], node, tree, admitted_at
+        )
 
     def _swap_head(
         self,
@@ -398,9 +422,9 @@ class InMemoryBackend:
         new_head: str,
         node: dict[str, Any] | None,
         tree: dict[str, Any] | None,
+        now: int,
     ) -> bool:
         key = self._key(branch_id)
-        now = self.now() if node is not None else 0
         with self.turn_lock(), self._shared.publication_lock:
             current = self._shared.branches.get(key)
             if current is None or current["headTurnNodeHash"] != expected_head:
@@ -484,7 +508,7 @@ class InMemoryBackend:
             return copy.deepcopy(self._shared.turns.get(self._key(turn_id)))
 
     # --- Runs --------------------------------------------------------------------
-    def _publication_lock(self) -> threading.RLock:
+    def publication_read(self) -> threading.RLock:
         return self._shared.publication_lock
 
     def put_run(self, run_id: str, record: dict[str, Any]) -> None:

@@ -39,10 +39,10 @@ unmodified.
 from __future__ import annotations
 
 import threading
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager
 from typing import Any, Literal
 
-from tuvren_kernel.backend import CheckpointPublisher, RuntimeBackend
+from tuvren_kernel.backend import RuntimeBackend, require_checkpoint_publisher
 from tuvren_kernel.errors import KernelRuntimeError
 
 FaultPoint = Literal["beforeCommit", "midCommit", "afterCommitBeforeAck"]
@@ -69,6 +69,7 @@ class FaultInjectingBackend:
         fault_point: FaultPoint,
         policy: FaultPolicy = "once",
     ) -> None:
+        require_checkpoint_publisher(inner)
         self._inner = inner
         self._fault_point = fault_point
         self._policy = policy
@@ -92,8 +93,8 @@ class FaultInjectingBackend:
         )
 
     # --- Objects -------------------------------------------------------------
-    def put_object(self, data: bytes) -> str:
-        return self._inner.put_object(data)
+    def put_object(self, data: bytes, *, admitted_at: int | None = None) -> str:
+        return self._inner.put_object(data, admitted_at=admitted_at)
 
     def get_object(self, object_hash: str) -> bytes | None:
         return self._inner.get_object(object_hash)
@@ -118,8 +119,10 @@ class FaultInjectingBackend:
         return self._inner.get_schema(schema_id)
 
     # --- TurnTrees -----------------------------------------------------------
-    def put_tree(self, tree_hash: str, record: dict[str, Any]) -> None:
-        self._inner.put_tree(tree_hash, record)
+    def put_tree(
+        self, tree_hash: str, record: dict[str, Any], *, admitted_at: int | None = None
+    ) -> None:
+        self._inner.put_tree(tree_hash, record, admitted_at=admitted_at)
 
     def get_tree(self, tree_hash: str) -> dict[str, Any] | None:
         return self._inner.get_tree(tree_hash)
@@ -134,9 +137,11 @@ class FaultInjectingBackend:
         self._inner.delete_tree(tree_hash)
 
     # --- TurnNodes: the beforeCommit / midCommit fault points -------------------
-    def put_node(self, node_hash: str, record: dict[str, Any]) -> None:
+    def put_node(
+        self, node_hash: str, record: dict[str, Any], *, admitted_at: int | None = None
+    ) -> None:
         self._maybe_fire("beforeCommit")
-        self._inner.put_node(node_hash, record)
+        self._inner.put_node(node_hash, record, admitted_at=admitted_at)
         self._maybe_fire("midCommit")
 
     def get_node(self, node_hash: str) -> dict[str, Any] | None:
@@ -182,28 +187,20 @@ class FaultInjectingBackend:
     ) -> bool:
         return self._inner.compare_and_swap_branch_head(branch_id, expected_head, new_head)
 
-    def _publisher(self) -> CheckpointPublisher:
-        if not isinstance(self._inner, CheckpointPublisher):
-            raise KernelRuntimeError(
-                "kernel_capability_unsupported", "backend cannot publish tracked checkpoints"
-            )
-        return self._inner
-
     def publish_checkpoint(
-        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None
+        self, branch_id: str, node: dict[str, Any], tree: dict[str, Any] | None, admitted_at: int
     ) -> bool:
-        publisher = self._publisher()
         self._maybe_fire("beforeCommit")
         if self._fault_point == "midCommit" and (not self._fired or self._policy != "once"):
             # Deliberately materialize only the recoverable prefix.
             if tree is not None:
-                self._inner.put_tree(node["turnTreeHash"], tree)
-            self._inner.put_node(node["hash"], node)
+                self._inner.put_tree(node["turnTreeHash"], tree, admitted_at=admitted_at)
+            self._inner.put_node(node["hash"], node, admitted_at=admitted_at)
             self._maybe_fire("midCommit")
-        return publisher.publish_checkpoint(branch_id, node, tree)
+        return self._inner.publish_checkpoint(branch_id, node, tree, admitted_at)
 
     def run_write(self, run_id: str) -> AbstractContextManager[None]:
-        return self._publisher().run_write(run_id)
+        return self._inner.run_write(run_id)
 
     # --- Turns -----------------------------------------------------------------
     def turn_lock(self) -> threading.RLock:
@@ -225,8 +222,8 @@ class FaultInjectingBackend:
     def put_run(self, run_id: str, record: dict[str, Any]) -> None:
         self._inner.put_run(run_id, record)
 
-    def _publication_lock(self) -> AbstractContextManager[Any]:
-        return getattr(self._inner, "_publication_lock", nullcontext)()
+    def publication_read(self) -> AbstractContextManager[Any]:
+        return self._inner.publication_read()
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         return self._inner.get_run(run_id)

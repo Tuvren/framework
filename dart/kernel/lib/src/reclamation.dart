@@ -29,6 +29,7 @@
 library;
 
 import 'backend.dart';
+import 'turn.dart';
 import 'validate.dart';
 
 /// The default administrative expiry horizon (kernel spec §9.4 rationale,
@@ -173,6 +174,7 @@ void _seedGraceRoots(
 /// turn tree hash is queued for turn-tree closure, and its own eventHash
 /// / consumed-staged-result object hashes are kept directly.
 void _closeTurnNodeReachability(
+  Map<String, Set<String>> branchHeads,
   Map<String, TurnNode> nodes,
   Set<String> keepTurnNodes,
   Set<String> keepObjects,
@@ -185,6 +187,7 @@ void _closeTurnNodeReachability(
     final node = nodes[hash];
     if (node == null) continue;
     keepTurnNodes.add(hash);
+    turnNodeStack.addAll(branchHeads[hash] ?? const <String>[]);
     if (node.previousTurnNodeHash.isNotEmpty) {
       turnNodeStack.add(node.previousTurnNodeHash);
     }
@@ -324,6 +327,7 @@ ReclamationSummary _sweep(
 /// storage maps (mutating them directly), mirroring
 /// `go/kernel/reclamation.go`'s `InMemoryBackend.Reclaim`.
 ReclamationSummary reclaimScope({
+  Iterable<Turn> turns = const [],
   void Function(Set<String>)? retainTurns,
   String? Function(String)? trackedTurnHead,
   required Map<String, Run> runs,
@@ -361,7 +365,25 @@ ReclamationSummary reclaimScope({
     turnTreeStack,
     keepObjects,
   );
+  // Every kept Turn retains its Branch. Each archive retains its source.
+  final branchHeads = <String, Set<String>>{};
+  void link(String head, String id) {
+    final branch = branches[id];
+    if (branch != null) {
+      (branchHeads[head] ??= {}).add(branch.headTurnNodeHash);
+    }
+  }
+
+  for (final turn in turns) {
+    link(turn.headTurnNodeHash, turn.branchId);
+  }
+  for (final branch in branches.values) {
+    if (branch.archivedFromBranchId.isNotEmpty) {
+      link(branch.headTurnNodeHash, branch.archivedFromBranchId);
+    }
+  }
   _closeTurnNodeReachability(
+    branchHeads,
     nodes,
     keepTurnNodes,
     keepObjects,
