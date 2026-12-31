@@ -1,27 +1,37 @@
 id: J
 name: "Keep Turn order, transaction ownership and Scope retirement consistent across stores"
 kind: product
-capabilities: [CAP-002, CAP-003, CAP-005, CAP-006, CAP-035, CAP-036, CAP-064, CAP-065, CAP-066, CAP-067]
-depends_on: [B, C, E, N]
+capabilities:
+  - CAP-002
+  - CAP-003
+  - CAP-005
+  - CAP-006
+  - CAP-035
+  - CAP-036
+  - CAP-064
+  - CAP-065
+  - CAP-066
+  - CAP-067
+depends_on: [B, C, E, "N"]
 priority: 1
 scope:
   paths:
-    - "spec/kernel"
-    - "spec/conformance/kernel"
-    - "spec/interop"
-    - "README.md"
-    - "docs/KrakenKernelSpecification.md"
-    - "docs/guides/add-a-kernel-backend.md"
-    - "typescript"
-    - "rust/kernel"
-    - "rust/kernel-conformance-adapter"
-    - "rust/kernel-grpc-service"
-    - "go/kernel"
-    - "python/kernel"
-    - "dart/kernel"
-    - "tools/conformance"
-    - "tools/scripts"
-    - "reports/compatibility"
+    - spec/kernel
+    - spec/conformance/kernel
+    - spec/interop
+    - README.md
+    - docs/KrakenKernelSpecification.md
+    - docs/guides/add-a-kernel-backend.md
+    - typescript
+    - rust/kernel
+    - rust/kernel-conformance-adapter
+    - rust/kernel-grpc-service
+    - go/kernel
+    - python/kernel
+    - dart/kernel
+    - tools/conformance
+    - tools/scripts
+    - reports/compatibility
     - ".changeset"
   tech_spec_patchable:
     - ".constitution/tech-spec/contracts/README.md"
@@ -41,37 +51,39 @@ estimated_diff_lines: 16500
 estimate_source: planned
 tickets:
   - id: KRT-J001
-    title: "Define ordered predecessor eligibility and shared regression cases"
+    title: Define ordered predecessor eligibility and shared regression cases
     type: Chore
     effort: 3
     depends_on: []
     category: Correctness
     verification:
-      command: "bun run codegen"
+      command: bun run codegen
       expected: "Exit 0. Fresh artifacts agree with the packet, and tied-clock cases reject the identifier-order control."
     stop_conditions:
-      - "Hold implementation if the proposed representation cannot distinguish rolled-back creates from committed order or requires discarding an existing store without an explicit refusal."
+      - Hold implementation if the proposed representation cannot distinguish rolled-back creates from committed order or requires discarding an existing store without an explicit refusal.
     description: "Apply OD-34 and OD-20 from ADR-0085 to the kernel packet, record grammar and shared plans. Define durable creation order separately from the clock used for record updates. Publish the intended pre-1.0 break explicitly. The owner confirmed there is no deployed history to migrate."
     acceptance:
       mode: contract_test
       evidence: "Exercise the two-turn and three-turn cases in SPK-KRT-C004 and their advancing, fork and stale controls. Include tied timestamps and reversed identifiers. The new cases distinguish a later child from an eligible earlier parent. Invalid updates leave the previous committed state unchanged."
-      prerequisite_paths:
-        - ".constitution/spikes/SPK-KRT-C004.md"
-    flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state, flow-authority-packet-driven-conformance]
+      prerequisite_paths: [".constitution/spikes/SPK-KRT-C004.md"]
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-host-lists-threads-reads-state
+      - flow-authority-packet-driven-conformance
     certainty: assumed
     status: done
     deviations:
       - files:
-          - .constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json
-          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md
-          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md
-          - .constitution/reports/epic-ad-framework-deferred-surface-decisions.md
-          - .constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md
-          - .constitution/reports/epic-ad-normative-docs-claim-inventory.json
-          - .constitution/reports/epic-ad-typescript-freeze-gate-report.md
-          - .constitution/reports/epic-af-conformance-gap-plan.json
-          - .constitution/reports/epic-af-conformance-gap-plan.md
-        justification: "The ordered predecessor rules changed the kernel claims tracked in the coverage reports and gap plan. The shared report generator now marks fully covered claims as nonblocking for future implementations in both the kernel and framework views. The framework classifications and follow-ups are unchanged."
+          - ".constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json"
+          - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md"
+          - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md"
+          - ".constitution/reports/epic-ad-framework-deferred-surface-decisions.md"
+          - ".constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md"
+          - ".constitution/reports/epic-ad-normative-docs-claim-inventory.json"
+          - ".constitution/reports/epic-ad-typescript-freeze-gate-report.md"
+          - ".constitution/reports/epic-af-conformance-gap-plan.json"
+          - ".constitution/reports/epic-af-conformance-gap-plan.md"
+        justification: The ordered predecessor rules changed the kernel claims tracked in the coverage reports and gap plan. The shared report generator now marks fully covered claims as nonblocking for future implementations in both the kernel and framework views. The framework classifications and follow-ups are unchanged.
   - id: KRT-J002
     title: "Use committed order in admission, reopen, integrity checking and reclamation"
     type: Chore
@@ -85,83 +97,93 @@ tickets:
     acceptance:
       mode: contract_test
       evidence: "Every accepted witness reads back with the same parent after reopen, passes full validation and survives reclamation without changing live lineage. Each rejected witness leaves all earlier records intact. Compare equal clocks and differently ordered IDs. Reopening an incompatible store produces a clear refusal without deleting data."
-    flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state, flow-tenant-offboarding-erasure]
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-host-lists-threads-reads-state
+      - flow-tenant-offboarding-erasure
     certainty: assumed
     status: done
   - id: KRT-J003
-    title: "Check the same lineage rule at native port boundaries"
+    title: Check the same lineage rule at native port boundaries
     type: Chore
     effort: 5
     depends_on: [KRT-J001, KRT-J002]
     category: Correctness
     verification:
-      command: "bun run conformance"
-      expected: "Exit 0. Each native port records the observed parent and rejection outcomes. Legacy results earn no new profile credit."
+      command: bun run conformance
+      expected: Exit 0. Each native port records the observed parent and rejection outcomes. Legacy results earn no new profile credit.
     description: "Exercise the shared vectors through native APIs for Rust, Go, Python and Dart. Keep the Rust creation-order journal consistent on rollback. Coordinate unpromoted bindings with DS, DG, DH and DI without awarding coverage from a legacy plan."
     acceptance:
       mode: contract_test
-      evidence: "The same admitted and rejected histories agree at each implemented native boundary. A control that chooses a parent by timestamp and identifier disagrees on the tied-order case. Record any unavailable binding explicitly and withhold a certificate until its promoted proof exists."
-    flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
+      evidence: The same admitted and rejected histories agree at each implemented native boundary. A control that chooses a parent by timestamp and identifier disagrees on the tied-order case. Record any unavailable binding explicitly and withhold a certificate until its promoted proof exists.
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
   - id: KRT-J004
-    title: "Require full transaction guards unless a portable host opts out"
+    title: Require full transaction guards unless a portable host opts out
     type: Feature
     effort: 5
     depends_on: [KRT-J002]
     verification:
-      command: "bun run verify"
-      expected: "Exit 0. Native after-suspension guards and the portable import and opt-in cases pass without leaking a pending transaction."
+      command: bun run verify
+      expected: Exit 0. Native after-suspension guards and the portable import and opt-in cases pass without leaking a pending transaction.
     description: "Apply the unified OD-29 and OD-30 ruling to memory construction, first-party composition and the backend guide. Keep platform imports outside the portable package path. Existing SQL backends retain full tracking."
     acceptance:
       mode: contract_test
       evidence: "After suspension a nested transaction and unrelated use of a captured handle reject, while an independent transaction queues and succeeds. Test settled handles, both SQL backends, the reference host and the portable import floor. Without tracking, construction must reject unless limited mode was explicitly selected. Show the precise guarantees of that mode without leaving a pending call."
-    flows: [flow-crash-mid-checkpoint-recovery, flow-preemption-idempotent-side-effect, flow-reference-host-proves-sdk]
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-preemption-idempotent-side-effect
+      - flow-reference-host-proves-sdk
     certainty: assumed
     status: done
-    replaces:
-      - "EPIC-DK#follow-up:a331dfdae1df"
+    replaces: ["EPIC-DK#follow-up:a331dfdae1df"]
     deviations:
       - files: [docs/guides/publishing-and-adopter-onboarding.md]
-        justification: "Keep the first-turn example consistent with the memory constructor and the installed consumer check. Both examples supply a causal context on Node.js and Bun."
+        justification: Keep the first-turn example consistent with the memory constructor and the installed consumer check. Both examples supply a causal context on Node.js and Bun.
   - id: KRT-J005
-    title: "Prove mutation isolation at both durable backend interfaces"
+    title: Prove mutation isolation at both durable backend interfaces
     type: Chore
     effort: 2
     depends_on: [KRT-J002]
     category: Correctness
     verification:
-      command: "bun run nx run-many -t test"
-      expected: "Exit 0. Both durable packages preserve the original bytes after input and returned-value mutations and a reopen."
+      command: bun run nx run-many -t test
+      expected: Exit 0. Both durable packages preserve the original bytes after input and returned-value mutations and a reopen.
     description: "For OD-33, add native mutation coverage for SQLite and PostgreSQL. Link the package tests from the backend-suite obligation map only after both are demonstrated."
     acceptance:
       mode: contract_test
       evidence: "In a disposable store mutate the input bytes after a write, then mutate bytes obtained from a fresh read. A subsequent read and reopened read return the originally committed bytes. Demonstrate that the test detects a retaining fixture. Remove the disposable database or schema."
-    flows: [flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
   - id: KRT-J006
-    title: "Reduce repeated predecessor searches after proving the corrected rule"
+    title: Reduce repeated predecessor searches after proving the corrected rule
     type: Chore
     effort: 3
     depends_on: [KRT-J002, KRT-J003, KRT-J004, KRT-J005]
     category: Perf
     verification:
-      command: "bun run nx run-many -t test"
-      expected: "Exit 0. Doubled histories return matching hits and misses without a predecessor scan per Turn. Abort and maintenance controls stay green."
+      command: bun run nx run-many -t test
+      expected: Exit 0. Doubled histories return matching hits and misses without a predecessor scan per Turn. Abort and maintenance controls stay green.
     stop_conditions:
-      - "Hold the optimization if any correctness witness remains unexplained or if it would weaken transaction guards or integrity checks."
+      - Hold the optimization if any correctness witness remains unexplained or if it would weaken transaction guards or integrity checks.
     description: "Resume the deferred memory point-read optimization only after the shared predecessor rule and rollback cases pass. Measure candidate visits on growing histories before changing the index. Preserve the same validation, Scope and transaction semantics."
     acceptance:
       mode: invariant
       evidence: "Double the number of Turns repeatedly for one large Thread and for many small Threads in one Scope. Compare store.get hits and misses with the corrected baseline. Preserve bytes or null and count predecessor visits to detect and eliminate the previous full scan per Turn. Test many shared starts as well as advancing histories. Stale or invalid parents still fail. After a draft write aborts, reads, a later valid write and reclamation expose only committed history."
-    flows: [flow-crash-mid-checkpoint-recovery, flow-host-lists-threads-reads-state]
+    flows:
+      - flow-crash-mid-checkpoint-recovery
+      - flow-host-lists-threads-reads-state
     certainty: assumed
     status: done
-    replaces:
-      - "KRT-C005"
+    replaces: [KRT-C005]
   - id: KRT-J007
-    title: "Define and enforce durable Scope retirement across stores"
+    title: Define and enforce durable Scope retirement across stores
     type: Feature
     effort: 5
     depends_on: [KRT-J002]
@@ -176,49 +198,59 @@ tickets:
       prerequisite_paths:
         - ".constitution/reports/2026-08-19-interview-realign.md"
         - ".constitution/architecture/flows/flow-tenant-offboarding-erasure.md"
-    flows: [flow-tenant-offboarding-erasure, flow-crash-mid-checkpoint-recovery, flow-multi-implementation-conformance-compatibility]
+    flows:
+      - flow-tenant-offboarding-erasure
+      - flow-crash-mid-checkpoint-recovery
+      - flow-multi-implementation-conformance-compatibility
     certainty: assumed
     status: done
     deviations:
       - files:
-          - .constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json
-          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md
-          - .constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md
-          - .constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md
-          - .constitution/reports/epic-ad-normative-docs-claim-inventory.json
-          - .constitution/reports/epic-ad-typescript-freeze-gate-report.md
-        justification: "Regenerate the tracked claims and coverage diagnostics for the new Scope lifecycle section of the kernel specification."
+          - ".constitution/reports/epic-ad-docs-to-authority-coverage-matrix.json"
+          - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-closure-inventory.md"
+          - ".constitution/reports/epic-ad-docs-to-authority-freeze-gate-summary.md"
+          - ".constitution/reports/epic-ad-kernel-backend-provider-local-surface-decisions.md"
+          - ".constitution/reports/epic-ad-normative-docs-claim-inventory.json"
+          - ".constitution/reports/epic-ad-typescript-freeze-gate-report.md"
+        justification: Regenerate the tracked claims and coverage diagnostics for the new Scope lifecycle section of the kernel specification.
 closeout:
-  tickets_completed: [KRT-J001, KRT-J002, KRT-J003, KRT-J004, KRT-J005, KRT-J006, KRT-J007]
+  tickets_completed:
+    - KRT-J001
+    - KRT-J002
+    - KRT-J003
+    - KRT-J004
+    - KRT-J005
+    - KRT-J006
+    - KRT-J007
   tickets_deferred: []
   points_completed: 28
   spec_patches:
-    - path: .constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md
+    - path: ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
       summary: "Record the physical application of ordered Turn history, conditional native publication, transaction ownership and Scope retirement."
-      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
-    - path: .constitution/tech-spec/contracts/README.md
+      commit: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    - path: ".constitution/tech-spec/contracts/README.md"
       summary: "Document required tracking, the explicit portable option, constructed SDK inputs and the optional Scope lifecycle."
-      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
-    - path: .constitution/tech-spec/contracts/conformance-certification.md
+      commit: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    - path: ".constitution/tech-spec/contracts/conformance-certification.md"
       summary: "Separate shared Turn and Scope observations from native history, fault and concurrency checks."
-      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
-    - path: .constitution/tech-spec/contracts/kernel-protocol.meta.yaml
-      summary: "Recognize the boundary-owned order rule while retaining the atomic failure and recovery proof for EPIC-K."
-      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
-    - path: .constitution/tech-spec/data-models/README.md
+      commit: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    - path: ".constitution/tech-spec/contracts/kernel-protocol.meta.yaml"
+      summary: Recognize the boundary-owned order rule while retaining the atomic failure and recovery proof for EPIC-K.
+      commit: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    - path: ".constitution/tech-spec/data-models/README.md"
       summary: "Point to the recorded creation ordinal, SQL format checks, legacy snapshot restrictions and persistent Scope lifecycle migrations."
-      commit: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
-    - path: .constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md
+      commit: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    - path: ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md"
       summary: "Distinguish pending markers in Go, Dart and Python from the enclosing transaction in TypeScript."
-      commit: 23b998058a1c3251ed91c2136c4c4bf9df8a017a
-    - path: .constitution/tech-spec/contracts/README.md
-      summary: "Clarify how recording and replay share backend construction while using different REPL host factories."
-      commit: 23b998058a1c3251ed91c2136c4c4bf9df8a017a
+      commit: 165264a3c69d727c3772e6805a9e7dbc2540ca90
+    - path: ".constitution/tech-spec/contracts/README.md"
+      summary: Clarify how recording and replay share backend construction while using different REPL host factories.
+      commit: 165264a3c69d727c3772e6805a9e7dbc2540ca90
   patches:
     - stage: tasks
       path: tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml
-      summary: "Confirm the README support table and three technical companions in scope and record both views produced by the shared coverage generator."
-      commit: e577acdd5af0175c37730c5abda22e0ed3973e0b
+      summary: Confirm the README support table and three technical companions in scope and record both views produced by the shared coverage generator.
+      commit: 67313c36c0dc134fe1e5f2bf0583a17184bab8d3
   changelog_entries:
     - directory: tasks
       type: changed
@@ -241,7 +273,7 @@ closeout:
       evidence:
         kind: repository
         ref: typescript/kernel/backends/memory/test/backend-memory.point-read.test.ts
-        version: 254f29efb3cc249c25475f956944edd0916b3477
+        version: d8e0387b0a76931683e2e3e0ecd6a2d802988296
         date: 2026-12-30
         note: "Across shared and advancing starts in one or many Threads, each point read over 128 Turns traversed the Turn map once after indexing, down from 129 times. Validation sorts the ordinals once per pass. Point reads return the same bytes or null without rescanning every Turn per subject. Controls cover stale and invalid parents, aborted writes, later writes and reclamation."
     - source: "EPIC-DK#follow-up:a331dfdae1df"
@@ -249,7 +281,7 @@ closeout:
       evidence:
         kind: repository
         ref: typescript/kernel/backends/memory/test/backend-memory.transaction-guard.test.ts
-        version: d181f9db1d4e33b24f3f71ef1e0d3a457d73e360
+        version: 8c2156818b58a221b20be7ff2f38f3acaedba3b9
         date: 2026-12-30
         note: "ADR-0085 resolves OD-29 and OD-30 together. Construction requires a causal context or explicit limited mode. Tests cover suspension, queued independent work, unrelated handle access and settlement. Captured clocks reject unrelated and expired access on all three stores. The reference host installs tracking."
     - source: "EPIC-DL#follow-up:c3137867cb27"
@@ -257,7 +289,7 @@ closeout:
       evidence:
         kind: repository
         ref: typescript/kernel/runtime/test/turn-order-histories.ts
-        version: 0555127d38a1f7bb15e632c80ef78b4de8c93257
+        version: c752e68915d9c1ede8f2742654d7da5f889d7f38
         date: 2026-12-30
         note: "The shared-head histories now agree at admission, readback, durable reopen, integrity checking and reclamation. An archive still referenced by a live Turn survives the sweep. Both archive invariants still reject invalid commits. When one transaction violates both, the catalog does not prescribe which of its two codes appears first."
   code_decisions: []
@@ -266,13 +298,103 @@ closeout:
       evidence:
         kind: repository
         ref: typescript/kernel/backends/sqlite/test/backend-sqlite.turn-order.test.ts
-        version: 0116f1d2dabc4dcf5efd5f5c5f1c8e8e08963e5b
+        version: 63b44ebef90ea4a73b826b8abad533c735a690e0
         date: 2026-12-30
         note: "The package applies seven migrations to a disposable file. The Turn tests exercise ordering through reclamation and reopen, refusal of incompatible history and rejection of a case-insensitive ordinal index before admission. The startup suite also checks the enumeration index."
     - record: tech-spec/data-models/postgres-schema.meta.yaml
       evidence:
         kind: repository
         ref: typescript/kernel/backends/postgres/test/backend-postgres.turn-order.test.ts
-        version: 0116f1d2dabc4dcf5efd5f5c5f1c8e8e08963e5b
+        version: 63b44ebef90ea4a73b826b8abad533c735a690e0
         date: 2026-12-30
         note: "The package applies both checked-in migrations to a disposable schema. Reopen checks reject incorrect collations on either text key of the ordinal index. With the shipped index restored, case-distinct Threads and Scopes retain their independent positions and earlier rows."
+  actuals:
+    diff_lines: 56119
+    files_touched: 232
+    milestones: 20
+    review_rounds: 26
+    per_ticket:
+      - id: KRT-J001
+        diff_lines: 15397
+        review_rounds: 1
+      - id: KRT-J002
+        diff_lines: 940
+        review_rounds: 1
+      - id: KRT-J003
+        diff_lines: 9586
+        review_rounds: 12
+      - id: KRT-J004
+        diff_lines: 638
+        review_rounds: 1
+      - id: KRT-J005
+        diff_lines: 0
+        review_rounds: 0
+      - id: KRT-J006
+        diff_lines: 436
+        review_rounds: 1
+      - id: KRT-J007
+        diff_lines: 8904
+        review_rounds: 4
+    shared_commits:
+      - commit: 05d4267fc5a4143ebd6bdab3074354d2e03dfe51
+        tickets: [KRT-J002, KRT-J003]
+        diff_lines: 14
+        review: true
+      - commit: 4f8ce60a8fe85f5429a4c658bcf234102892d154
+        tickets: [KRT-J002, KRT-J003, KRT-J004]
+        diff_lines: 21
+        review: true
+      - commit: 3dbc154ed58e71d877e669ffb92aec02fc4a7728
+        tickets: [KRT-J001, KRT-J002, KRT-J003]
+        diff_lines: 1459
+        review: true
+      - commit: c752e68915d9c1ede8f2742654d7da5f889d7f38
+        tickets: [KRT-J001, KRT-J002]
+        diff_lines: 1304
+        review: true
+      - commit: 8c2156818b58a221b20be7ff2f38f3acaedba3b9
+        tickets: [KRT-J002, KRT-J004, KRT-J007]
+        diff_lines: 186
+        review: true
+      - commit: c08bdf6e3c897be058c78c2b647f66e70efd8093
+        tickets: [KRT-J001, KRT-J007]
+        diff_lines: 85
+        review: false
+      - commit: 2a02d7c92446a81814abcfadfd720c3da50de7bd
+        tickets: [KRT-J001, KRT-J003]
+        diff_lines: 1064
+        review: false
+      - commit: 7ddb2d64ff1043e57e078510ec47c3fd2e9be3be
+        tickets: [KRT-J001, KRT-J003]
+        diff_lines: 2259
+        review: false
+      - commit: 257fbf5b2ea6888cc9effcaf142d302118cd4939
+        tickets: [KRT-J001, KRT-J007]
+        diff_lines: 190
+        review: false
+      - commit: a25e52f3164b4293edf83251a478dda250a3cea3
+        tickets: [KRT-J001, KRT-J003, KRT-J007]
+        diff_lines: 7540
+        review: false
+      - commit: 165264a3c69d727c3772e6805a9e7dbc2540ca90
+        tickets: [KRT-J003, KRT-J004]
+        diff_lines: 6
+        review: true
+      - commit: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+        tickets: [KRT-J001, KRT-J002, KRT-J003, KRT-J004, KRT-J006, KRT-J007]
+        diff_lines: 114
+        review: false
+      - commit: cf4641c2ef4b70c03b37d9d89bde7b6e9d44c05f
+        tickets: [KRT-J001, KRT-J004, KRT-J007]
+        diff_lines: 9
+        review: false
+      - commit: 35dbc6b8ea25303de434119f85db28a56695ad3f
+        tickets: [KRT-J004, KRT-J001]
+        diff_lines: 3740
+        review: false
+      - commit: abaa76bb631263b744de2fdf0615623c3d9ef0c3
+        tickets: [KRT-J002, KRT-J005]
+        diff_lines: 2227
+        review: false
+    merged_commit: 05d4267
+    measured_at: 2026-12-31

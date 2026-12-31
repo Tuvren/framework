@@ -1,4 +1,18 @@
 entries:
+  - version: v0.52.2
+    date: 2026-12-31
+    changed:
+      - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md: Record the physical application of ordered Turn history, conditional native publication, transaction ownership and Scope retirement. (b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9, EPIC-J)"
+      - ".constitution/tech-spec/contracts/README.md: Document required tracking, the explicit portable option, constructed SDK inputs and the optional Scope lifecycle. (b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9, EPIC-J)"
+      - ".constitution/tech-spec/contracts/conformance-certification.md: Separate shared Turn and Scope observations from native history, fault and concurrency checks. (b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9, EPIC-J)"
+      - ".constitution/tech-spec/contracts/kernel-protocol.meta.yaml: Recognize the boundary-owned order rule while retaining the atomic failure and recovery proof for EPIC-K. (b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9, EPIC-J)"
+      - ".constitution/tech-spec/data-models/README.md: Point to the recorded creation ordinal, SQL format checks, legacy snapshot restrictions and persistent Scope lifecycle migrations. (b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9, EPIC-J)"
+      - ".constitution/tech-spec/adrs/ADR-0085-durable-turn-order-and-recovery.md: Distinguish pending markers in Go, Dart and Python from the enclosing transaction in TypeScript. (165264a3c69d727c3772e6805a9e7dbc2540ca90, EPIC-J)"
+      - ".constitution/tech-spec/contracts/README.md: Clarify how recording and replay share backend construction while using different REPL host factories. (165264a3c69d727c3772e6805a9e7dbc2540ca90, EPIC-J)"
+    upstream:
+      product: v0.14.0
+      architecture: v0.17.0
+    by: reconcile
   - version: v0.52.1
     date: 2026-12-30
     changed:

@@ -1,4 +1,19 @@
 entries:
+  - version: v0.55.2
+    date: 2026-12-31
+    changed:
+      - "EPIC-J defines committed Turn creation order within each Scope and Thread. Memory, SQLite and PostgreSQL apply the same rule on writes and maintenance. Both SQL stores refuse incompatible history without discarding data. The memory backend builds a temporary lookup for validation. Hosts supply causal tracking or select limited portable mode explicitly. Captured transaction clocks expire with their handles."
+      - "All seven kernel implementations exercise 25 native Turn histories. The TypeScript stores and Rust also run eight shared ordering scenarios with checkpoint identity and predecessor checks. A separate reclamation case verifies the Branch and content of a retained Turn after two sweeps. Rust implementation-matched controls belong to EPIC-DS. Go, Python and Dart lack promoted Turn syscall bindings. EPIC-DG, EPIC-DH and EPIC-DI own those bindings respectively. Their legacy checks confer no profile certificates."
+      - "The optional storage profile now requires inspection, closure, retirement and content removal on the bound Scope. Memory, SQLite and PostgreSQL preserve the write cutoff across repeated removal. KRT-L007 owns SDK offboarding, drain and cancellation policy, and key handling."
+      - "Native checkpoints reject regressing Run timestamps before publication. Go and Python recheck Run admission after clock callbacks. Go commits an archival rewind only if its Branch, Runs and staging still agree. The Python backend protocol requires publication and coherent recovery reads. SQLite and PostgreSQL check the ordinal index collation before admitting work."
+      - "tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml: Confirm the README support table and three technical companions in scope and record both views produced by the shared coverage generator. (67313c36c0dc134fe1e5f2bf0583a17184bab8d3, EPIC-J)"
+      - "EPIC-J Keep Turn order, transaction ownership and Scope retirement consistent across stores archived: 7 tickets, 28 points, 56119 diff lines, 26 review rounds"
+    upstream:
+      product: v0.14.0
+      architecture: v0.17.0
+      tech-spec: v0.52.2
+    fast_lane_through: 05d4267fc5a4143ebd6bdab3074354d2e03dfe51
+    by: reconcile
   - version: v0.55.1
     date: 2026-12-30
     changed:

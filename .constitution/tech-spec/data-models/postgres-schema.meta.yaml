@@ -1,12 +1,15 @@
-artifact_path: "typescript/kernel/backends/postgres/migrations"
-surface: "data-model"
+artifact_path: typescript/kernel/backends/postgres/migrations
+surface: data-model
 flows:
   - flow-crash-mid-checkpoint-recovery
   - flow-host-lists-threads-reads-state
   - flow-tenant-offboarding-erasure
-boundaries:
-  - BND-18
-companion: "README.md"
-certainty: "assumed"
-assumption: "The official PostgreSQL schema is the migration directory the backend applies. Column-level authority is 0001_relational_schema.sql in that directory."
-settles_when: "A conformance plan or package test that exercises this artifact is cited as repository evidence by a closeout."
+boundaries: [BND-18]
+companion: README.md
+certainty: settled
+evidence:
+  kind: repository
+  ref: typescript/kernel/backends/postgres/test/backend-postgres.turn-order.test.ts
+  version: 63b44ebef90ea4a73b826b8abad533c735a690e0
+  date: 2026-12-30
+  note: "The package applies both checked-in migrations to a disposable schema. Reopen checks reject incorrect collations on either text key of the ordinal index. With the shipped index restored, case-distinct Threads and Scopes retain their independent positions and earlier rows."

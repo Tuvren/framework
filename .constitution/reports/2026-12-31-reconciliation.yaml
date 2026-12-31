@@ -1,0 +1,59 @@
+date: 2026-12-31
+commit: 05d4267
+epics: [J]
+commit_mappings:
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.patches[0].commit"
+    from: e577acdd5af0175c37730c5abda22e0ed3973e0b
+    to: 67313c36c0dc134fe1e5f2bf0583a17184bab8d3
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.settled[0].evidence.version"
+    from: 0116f1d2dabc4dcf5efd5f5c5f1c8e8e08963e5b
+    to: 63b44ebef90ea4a73b826b8abad533c735a690e0
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.settled[1].evidence.version"
+    from: 0116f1d2dabc4dcf5efd5f5c5f1c8e8e08963e5b
+    to: 63b44ebef90ea4a73b826b8abad533c735a690e0
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.obligation_resolutions[0].evidence.version"
+    from: 254f29efb3cc249c25475f956944edd0916b3477
+    to: d8e0387b0a76931683e2e3e0ecd6a2d802988296
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.obligation_resolutions[1].evidence.version"
+    from: d181f9db1d4e33b24f3f71ef1e0d3a457d73e360
+    to: 8c2156818b58a221b20be7ff2f38f3acaedba3b9
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.obligation_resolutions[2].evidence.version"
+    from: 0555127d38a1f7bb15e632c80ef78b4de8c93257
+    to: c752e68915d9c1ede8f2742654d7da5f889d7f38
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.spec_patches[0].commit"
+    from: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    to: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.spec_patches[1].commit"
+    from: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    to: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.spec_patches[2].commit"
+    from: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    to: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.spec_patches[3].commit"
+    from: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    to: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.spec_patches[4].commit"
+    from: 3d5bc676b869cd0f07fa62d946355d5ec9dd60a5
+    to: b1f1e8d5c35ff2f481e649979819c12c4dc8b8e9
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.spec_patches[5].commit"
+    from: 23b998058a1c3251ed91c2136c4c4bf9df8a017a
+    to: 165264a3c69d727c3772e6805a9e7dbc2540ca90
+    method: patch-id
+  - record: ".constitution/tasks/epics/EPIC-J-turn-order-and-backend-ownership.yaml closeout.spec_patches[6].commit"
+    from: 23b998058a1c3251ed91c2136c4c4bf9df8a017a
+    to: 165264a3c69d727c3772e6805a9e7dbc2540ca90
+    method: patch-id
+routed: []
+proposed_decisions: []
+candidate_terms: []
