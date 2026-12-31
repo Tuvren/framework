@@ -15,6 +15,7 @@
 package kernel
 
 import (
+	"reflect"
 	"slices"
 	"sync"
 )
@@ -469,13 +470,99 @@ func (b *InMemoryBackend) swapHead(branchID, expectedHead, newHead string, updat
 	return true, nil
 }
 
+type rewindRun struct {
+	run     Run
+	staged  []StagedResult
+	at      int64
+	publish func()
+}
+
+// Check every input under the same lock as sibling swaps and Run insertion.
+// The caller holds each affected Run claim and, when publishing a Turn,
+// the journal. The deferred assignments publish validated entries only.
+func (st *scopeState) commitRewind(archive Branch, newHead string, abandoned map[string]bool, affected map[string]*rewindRun) error {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	id := archive.ArchivedFromBranchID
+	branch, ok := st.branches[id]
+	if !ok || branch.HeadTurnNodeHash != archive.HeadTurnNodeHash {
+		return newKernelError(ErrCheckpointLateralConflict, "branch %q moved before archival rollback", id)
+	}
+	if archive.UpdatedAtMs < branch.UpdatedAtMs {
+		return newKernelError("branch_updated_at_regressed", "branch update time regressed")
+	}
+	if _, exists := st.branches[archive.BranchID]; exists {
+		return newKernelError("kernel_runtime_branch_already_exists", "archive branch %q already exists", archive.BranchID)
+	}
+	for _, run := range st.runs {
+		if run.BranchID == id && isActiveRunStatus(run.Status) && runTouchesSegment(run, abandoned) && affected[run.RunID] == nil {
+			return newKernelError(ErrRunPendingCheckpoint, "run %q appeared during archival rollback", run.RunID)
+		}
+	}
+	for runID, draft := range affected {
+		run, exists := st.runs[runID]
+		pool := st.stagedByRun[runID]
+		published := pool.pending != nil && pool.pending.published
+		if !exists || !isActiveRunStatus(run.Status) || !reflect.DeepEqual(cloneRun(run), draft.run) ||
+			!reflect.DeepEqual(pool.results, draft.staged) || published != (draft.publish != nil) {
+			return newKernelError(ErrRunPendingCheckpoint, "run %q changed during archival rollback", runID)
+		}
+		if st.turns.trackedRuns[runID] != nil {
+			draft.at = archive.UpdatedAtMs
+		}
+		if err := checkRunTime(run, draft.at); err != nil {
+			return err
+		}
+	}
+	st.branches[archive.BranchID] = archive
+	for runID, draft := range affected {
+		run := draft.run
+		if draft.publish != nil {
+			draft.publish()
+			foldPublishedCheckpoint(&run)
+		}
+		run.Status = RunStatusFailed
+		run.PendingCheckpointHash = ""
+		run.PendingCheckpointKind = ""
+		run.UpdatedAtMs = draft.at
+		st.runs[runID] = run
+		delete(st.stagedByRun, runID)
+	}
+	branch.HeadTurnNodeHash = newHead
+	branch.UpdatedAtMs = archive.UpdatedAtMs
+	st.branches[id] = branch
+	return nil
+}
+
+// The caller holds the journal. As with reclamation, change the Run
+// association under both locks so either reader sees it with the Run.
+func (st *scopeState) createRunAt(run Run, now int64, tracked bool) error {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if branch, ok := st.branches[run.BranchID]; !ok || branch.HeadTurnNodeHash != run.StartTurnNodeHash {
+		return newKernelError(ErrRunBranchHeadMismatch, "branch %q moved before run creation", run.BranchID)
+	}
+	if !st.putRunAt(run, now) {
+		return newKernelError("kernel_runtime_run_already_exists", "run %q already exists", run.RunID)
+	}
+	if tracked {
+		if st.turns.trackedRuns == nil {
+			st.turns.trackedRuns = make(map[string]*trackedTurn)
+		}
+		st.turns.trackedRuns[run.RunID] = &trackedTurn{id: run.TurnID}
+	}
+	return nil
+}
+
 func (b *InMemoryBackend) PutRun(run Run) bool {
-	return b.state().putRunAt(run, b.clock.NowMs())
+	now := b.clock.NowMs()
+	st := b.state()
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.putRunAt(run, now)
 }
 
 func (st *scopeState) putRunAt(run Run, now int64) bool {
-	st.mu.Lock()
-	defer st.mu.Unlock()
 	if _, exists := st.runs[run.RunID]; exists {
 		return false
 	}

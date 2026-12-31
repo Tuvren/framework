@@ -214,6 +214,17 @@ func seedGraceRoots(st *scopeState, graceHorizonMs int64, turnNodeStack, turnTre
 // its own eventHash / consumed-staged-result object hashes are kept
 // directly.
 func closeTurnNodeReachability(st *scopeState, keepTurnNodes map[string]bool, keepObjects map[string]bool, turnNodeStack, turnTreeStack *[]string) {
+	// Retaining a Turn or archive by its head also retains its Branch.
+	// Feed each such edge into the same walk so chains close in either order.
+	branchesByHead := make(map[string][]string)
+	for _, turn := range st.turns.entries {
+		branchesByHead[turn.HeadTurnNodeHash] = append(branchesByHead[turn.HeadTurnNodeHash], turn.BranchID)
+	}
+	for _, branch := range st.branches {
+		if branch.ArchivedFromBranchID != "" {
+			branchesByHead[branch.HeadTurnNodeHash] = append(branchesByHead[branch.HeadTurnNodeHash], branch.ArchivedFromBranchID)
+		}
+	}
 	for len(*turnNodeStack) > 0 {
 		n := len(*turnNodeStack) - 1
 		hash := (*turnNodeStack)[n]
@@ -226,6 +237,9 @@ func closeTurnNodeReachability(st *scopeState, keepTurnNodes map[string]bool, ke
 			continue
 		}
 		keepTurnNodes[hash] = true
+		for _, id := range branchesByHead[hash] {
+			*turnNodeStack = append(*turnNodeStack, st.branches[id].HeadTurnNodeHash)
+		}
 		if node.PreviousTurnNodeHash != "" {
 			*turnNodeStack = append(*turnNodeStack, node.PreviousTurnNodeHash)
 		}

@@ -46,7 +46,8 @@ type turnJournal struct {
 // Storage owns the short atomic swap. Recovery readers need no writer lock.
 type checkpointStorage interface {
 	storeInterruptedCheckpoint(TurnNode, *TurnTree, int64)
-	putRunAt(Run, int64) bool
+	createRunAt(Run, int64, bool) error
+	commitRewind(Branch, string, map[string]bool, map[string]*rewindRun) error
 	putObjectAt(string, string, []byte, int64) StoredObject
 	updateRunAt(Run, int64, int) bool
 	peekStaged(string) []StagedResult
@@ -298,4 +299,44 @@ func publishCheckpoint(backend Backend, branchID string, node TurnNode, tree *Tu
 		return false, err
 	}
 	return backend.CompareAndSwapBranchHead(branchID, node.PreviousTurnNodeHash, node.Hash, now)
+}
+
+// A claimed Run keeps its association throughout the operation. Release
+// the journal before invoking a clock or an untracked backend writer.
+func (k *Kernel) trackedJournal(runID string) *turnJournal {
+	j := journalFor(k.Backend)
+	if j != nil {
+		j.Lock()
+		defer j.Unlock()
+		if j.trackedRuns[runID] != nil {
+			return j
+		}
+	}
+	return nil
+}
+
+func checkRunTime(run Run, now int64) error {
+	if now < run.UpdatedAtMs {
+		return newKernelError("run_updated_at_regressed", "run update time regressed")
+	}
+	return nil
+}
+
+func (k *Kernel) updateRun(run Run, sampled *int64) error {
+	j := k.trackedJournal(run.RunID)
+	if j == nil {
+		k.Backend.UpdateRun(run)
+		return nil
+	}
+	var now int64
+	if sampled == nil {
+		now = k.Clock.NowMs()
+	} else {
+		now = *sampled
+	}
+	if err := checkRunTime(run, now); err != nil {
+		return err
+	}
+	j.updateRunAt(run, now, 0)
+	return nil
 }
