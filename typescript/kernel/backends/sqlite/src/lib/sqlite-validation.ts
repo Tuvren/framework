@@ -68,8 +68,9 @@ interface SqliteForeignKeyPragmaRow {
   to: string;
 }
 
-interface SqliteIndexInfoPragmaRow {
-  cid: number;
+interface SqliteIndexXInfoPragmaRow {
+  coll: string;
+  key: number;
   name: string;
   seqno: number;
 }
@@ -428,23 +429,21 @@ const validateSqliteTableSchema = (
   }
 };
 
+interface ResolvedIndex {
+  collations: readonly string[];
+  columns: readonly string[];
+  origin: string;
+  partial: boolean;
+  tableName: string;
+  unique: boolean;
+}
+
 /** Field-wise equality of two resolved index definitions. */
 const areExpectedIndexDefinitionsEqual = (
-  left: {
-    columns: readonly string[];
-    origin: string;
-    partial: boolean;
-    tableName: string;
-    unique: boolean;
-  },
-  right: {
-    columns: readonly string[];
-    origin: string;
-    partial: boolean;
-    tableName: string;
-    unique: boolean;
-  }
+  left: ResolvedIndex,
+  right: ResolvedIndex
 ): boolean =>
+  areStringArraysEqual(left.collations, right.collations) &&
   left.origin === right.origin &&
   left.partial === right.partial &&
   left.tableName === right.tableName &&
@@ -453,7 +452,7 @@ const areExpectedIndexDefinitionsEqual = (
 
 /**
  * Validates one index's live definition (via `PRAGMA index_list` and
- * `PRAGMA index_info`) against `expectedSchema`: every checked-in index must
+ * `PRAGMA index_xinfo`) against `expectedSchema`: every checked-in index must
  * be a complete (non-partial), user-created (`origin: "c"`) index over
  * exactly the expected columns in order, with the expected uniqueness.
  *
@@ -487,18 +486,21 @@ const validateSqliteIndexSchema = (
     );
   }
 
+  const keys = db
+    .prepare<[], SqliteIndexXInfoPragmaRow>(`PRAGMA index_xinfo(${indexName})`)
+    .all()
+    .filter((column) => column.key === 1)
+    .toSorted((left, right) => left.seqno - right.seqno);
   const actualIndex = {
-    columns: db
-      .prepare<[], SqliteIndexInfoPragmaRow>(`PRAGMA index_info(${indexName})`)
-      .all()
-      .toSorted((left, right) => left.seqno - right.seqno)
-      .map((column) => column.name),
+    collations: keys.map((column) => column.coll.toUpperCase()),
+    columns: keys.map((column) => column.name),
     origin: indexEntry.origin,
     partial: indexEntry.partial === 1,
     tableName: expectedSchema.tableName,
     unique: indexEntry.unique === 1,
   };
   const expectedIndex = {
+    collations: expectedSchema.columns.map(() => "BINARY"),
     columns: [...expectedSchema.columns],
     origin: "c",
     partial: false,

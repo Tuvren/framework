@@ -164,3 +164,46 @@ void test("the next Turn follows all survivors after reclaiming a middle ordinal
 void test("a retained parent keeps its archive and content across repeated sweeps", async () => {
   await checkRetainedArchive(fresh());
 });
+
+void test("SQLite requires binary ordinal keys for case-distinct Threads", async () => {
+  const databasePath = createTempDatabasePath();
+  await createSqliteBackend({ databasePath }).close();
+  const replaceIndex = (keys: string) => {
+    const db = new Database(databasePath);
+    try {
+      db.exec(`DROP INDEX idx_turns_thread_ordinal;
+        CREATE UNIQUE INDEX idx_turns_thread_ordinal ON turns(${keys})`);
+    } finally {
+      db.close();
+    }
+  };
+  for (const keys of [
+    "thread_id COLLATE NOCASE, creation_ordinal",
+    "thread_id, creation_ordinal COLLATE NOCASE",
+  ]) {
+    replaceIndex(keys);
+    throws(() => createSqliteBackend({ databasePath }), {
+      code: "sqlite_backend_applied_migration_index_mismatch",
+    });
+  }
+  replaceIndex("thread_id, creation_ordinal");
+  const backend = createSqliteBackend({ databasePath });
+  try {
+    const { kernel, root, schemaId } = await seedThread(backend, () => 1000);
+    const other = await kernel.thread.create("THREAD", schemaId, "other");
+    await kernel.turn.create("a", "thread", "main", null, root);
+    await kernel.turn.create(
+      "b",
+      "THREAD",
+      "other",
+      null,
+      other.rootTurnNodeHash
+    );
+    const original = await kernel.turn.get("a");
+    strictEqual(original?.threadId, "thread");
+    const distinctThread = await kernel.turn.get("b");
+    strictEqual(distinctThread?.threadId, "THREAD");
+  } finally {
+    await backend.close();
+  }
+});
