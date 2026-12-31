@@ -39,6 +39,9 @@ export const PENDING_SIGNALS_AND_ANNOTATIONS_MIGRATION_NAME =
 export const OBSERVE_ANNOTATIONS_MIGRATION_NAME =
   "0004_observe_annotations.sql";
 export const RUN_LIVENESS_MIGRATION_NAME = "0005_run_liveness.sql";
+export const THREAD_ENUMERATION_MIGRATION_NAME =
+  "0006_thread_enumeration_index.sql";
+export const SCOPE_LIFECYCLE_MIGRATION_NAME = "0007_scope_lifecycle.sql";
 /** Tables the initial-schema migration must have created. */
 export const INITIAL_SCHEMA_REQUIRED_TABLES = [
   "objects",
@@ -924,6 +927,14 @@ export const RUN_LIVENESS_INDEX_DEFINITIONS = {
   (typeof RUN_LIVENESS_REQUIRED_INDEXES)[number],
   ExpectedSqliteIndexSchema
 >;
+
+export const THREAD_ENUMERATION_INDEX_DEFINITIONS = {
+  idx_threads_created_at_ms_thread_id: {
+    columns: ["created_at_ms", "thread_id"],
+    tableName: "threads",
+    unique: false,
+  },
+} as const satisfies Record<string, ExpectedSqliteIndexSchema>;
 
 /** Lists the directory's `.sql` migration files in application (name) order. */
 export const listMigrationFiles = (migrationDirectory: string): string[] =>

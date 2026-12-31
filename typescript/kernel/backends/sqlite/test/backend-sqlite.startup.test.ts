@@ -308,6 +308,85 @@ describe("@tuvren/backend-sqlite startup", () => {
     );
   });
 
+  const orderIndex = "idx_turns_thread_ordinal";
+  const enumerationIndex = "idx_threads_created_at_ms_thread_id";
+  for (const [index, definition] of [
+    [
+      orderIndex,
+      `CREATE INDEX ${orderIndex} ON turns(thread_id, creation_ordinal)`,
+    ],
+    [
+      orderIndex,
+      `CREATE UNIQUE INDEX ${orderIndex} ON turns(thread_id, turn_id)`,
+    ],
+    [
+      orderIndex,
+      `CREATE UNIQUE INDEX ${orderIndex} ON turns(creation_ordinal, thread_id)`,
+    ],
+    [
+      orderIndex,
+      `CREATE UNIQUE INDEX ${orderIndex} ON turns(thread_id, creation_ordinal) WHERE creation_ordinal < 10`,
+    ],
+    [
+      enumerationIndex,
+      `CREATE INDEX ${enumerationIndex} ON threads(thread_id, created_at_ms)`,
+    ],
+  ]) {
+    test(`rejects a malformed index on a fully migrated store with ${definition}`, async () => {
+      const databasePath = createTempDatabasePath();
+      await createSqliteBackend({ databasePath }).close();
+      const db = new Database(databasePath);
+      try {
+        db.exec(`DROP INDEX ${index}; ${definition}`);
+      } finally {
+        db.close();
+      }
+      throws(() => createSqliteBackend({ databasePath }), {
+        code: "sqlite_backend_applied_migration_index_mismatch",
+      });
+    });
+  }
+
+  test("checks the enumeration index before applying the lifecycle migration", async () => {
+    const databasePath = createTempDatabasePath();
+    await createSqliteBackend({ databasePath }).close();
+    const db = new Database(databasePath);
+    try {
+      db.exec(`
+        DELETE FROM backend_sqlite_migrations WHERE name = '0007_scope_lifecycle.sql';
+        DROP TABLE scope_lifecycle;
+        DROP INDEX ${enumerationIndex};
+      `);
+      throws(() => createSqliteBackend({ databasePath }), {
+        code: "sqlite_backend_applied_migration_index_missing",
+      });
+      strictEqual(
+        db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE name = 'scope_lifecycle'"
+          )
+          .get(),
+        undefined
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  test("checks baseline tables even with the lifecycle migration installed", async () => {
+    const databasePath = createTempDatabasePath();
+    await createSqliteBackend({ databasePath }).close();
+    const db = new Database(databasePath);
+    try {
+      db.exec("ALTER TABLE objects ADD COLUMN extra TEXT");
+    } finally {
+      db.close();
+    }
+    throws(() => createSqliteBackend({ databasePath }), {
+      code: "sqlite_backend_applied_migration_schema_mismatch",
+    });
+  });
+
   test("allows later migrations to extend baseline tables without revalidating them against 0001 exact shape", async () => {
     const tempDirectory = createWorkspaceTempDirectory(
       ".tmp-sqlite-future-table-layout-"
@@ -322,7 +401,7 @@ describe("@tuvren/backend-sqlite startup", () => {
     copyCompiledSqliteRuntimeBundle(runtimePath);
     copyCurrentPackageMigrations(fakeMigrationsDirectory);
     writeFileSync(
-      join(fakeMigrationsDirectory, "0006_add_objects_extra.sql"),
+      join(fakeMigrationsDirectory, "0008_add_objects_extra.sql"),
       "ALTER TABLE objects ADD COLUMN extra TEXT;\n",
       "utf-8"
     );
@@ -350,7 +429,7 @@ describe("@tuvren/backend-sqlite startup", () => {
     copyCompiledSqliteRuntimeBundle(runtimePath);
     copyCurrentPackageMigrations(fakeMigrationsDirectory);
     writeFileSync(
-      join(fakeMigrationsDirectory, "0006_rebuild_runs_index.sql"),
+      join(fakeMigrationsDirectory, "0008_rebuild_runs_index.sql"),
       [
         "DROP INDEX idx_runs_branch_id_status;",
         "CREATE INDEX idx_runs_branch_id_status ON runs(branch_id, status, updated_at_ms);",

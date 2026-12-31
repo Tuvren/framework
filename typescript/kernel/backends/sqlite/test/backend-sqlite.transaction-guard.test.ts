@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   captureErrorCode,
   observeSqlTransaction,
+  checkClockHandle,
 } from "../../shared/test/sql-transaction-guard.js";
 import { createSqliteBackend } from "../src/index.js";
 import { createTempDatabasePath } from "./backend-sqlite-test-helpers.js";
@@ -14,6 +15,7 @@ test("sqlite isolates suspended transactions, queues independent work and expire
     databasePath: createTempDatabasePath(),
   });
   try {
+    await checkClockHandle(backend, "sqlite");
     const observed = await observeSqlTransaction(backend);
     const expected: typeof observed = {
       live: "sqlite_backend_inactive_transaction_handle",

@@ -1,3 +1,4 @@
+import { ok, rejects, strictEqual, throws } from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
 import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
@@ -75,4 +76,45 @@ export const observeSqlTransaction = async (backend: SqlBackend) => {
   } finally {
     release.resolve(null);
   }
+};
+
+export const checkClockHandle = async (
+  backend: RuntimeBackend,
+  prefix: string,
+  limited = false
+): Promise<void> => {
+  const inactive = { code: `${prefix}_backend_inactive_transaction_handle` };
+  const ready = Promise.withResolvers<RuntimeBackendTx>();
+  const release = Promise.withResolvers<null>();
+  const owner = backend.transact(async (tx) => {
+    await Promise.resolve();
+    ready.resolve(tx);
+    await release.promise;
+    strictEqual(typeof tx.now?.(), "number");
+  });
+  const { now } = await ready.promise;
+  try {
+    ok(now);
+    if (limited) {
+      strictEqual(typeof now(), "number");
+    } else {
+      throws(now, inactive);
+    }
+  } finally {
+    release.resolve(null);
+    await owner;
+  }
+  throws(now, inactive);
+  const aborted = Promise.withResolvers<RuntimeBackendTx>();
+  await rejects(
+    backend.transact(async (tx) => {
+      await Promise.resolve();
+      aborted.resolve(tx);
+      throw new Error("abort clock owner");
+    }),
+    /abort clock owner/u
+  );
+  const { now: rolledBack } = await aborted.promise;
+  ok(rolledBack);
+  throws(rolledBack, inactive);
 };
