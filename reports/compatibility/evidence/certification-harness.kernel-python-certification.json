@@ -3290,6 +3290,7 @@
     "kernel.syscall.reclamation.leaseless_run_past_admin_expiry_does_not_pin_reclamation",
     "kernel.syscall.reclamation.leaseless_run_within_admin_expiry_still_pins_reclamation",
     "kernel.syscall.reclamation.reachability",
+    "kernel.syscall.reclamation.retained_turn_keeps_archive",
     "kernel-restart-af.invalid-staged-result-reexecutes",
     "kernel.crash-recovery.durable_fault_points",
     "kernel.restart-recovery.close_reopen_checkpoint",
@@ -3310,9 +3311,9 @@
   "summary": {
     "failedChecks": 0,
     "passedChecks": 68,
-    "totalChecks": 319,
+    "totalChecks": 320,
     "applicableChecks": 68,
-    "nonApplicableChecks": 251
+    "nonApplicableChecks": 252
   },
   "suiteId": "tuvren.kernel.protocol",
   "suiteVersion": "0.1.0"

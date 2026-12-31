@@ -11965,7 +11965,7 @@
         "adapterId": "typescript-kernel-memory",
         "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
-        "planVersion": "0.1.0",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12091,7 +12091,7 @@
         "adapterId": "typescript-kernel-memory",
         "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
-        "planVersion": "0.1.0",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12175,7 +12175,7 @@
         "adapterId": "typescript-kernel-memory",
         "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
-        "planVersion": "0.1.0",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12256,7 +12256,7 @@
         "adapterId": "typescript-kernel-memory",
         "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
-        "planVersion": "0.1.0",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12509,7 +12509,7 @@
         "adapterId": "typescript-kernel-memory",
         "packetId": "tuvren.kernel.protocol",
         "planId": "tuvren.kernel.reclamation.syscall",
-        "planVersion": "0.1.0",
+        "planVersion": "0.2.0",
         "traceStepIds": [
           "backend0",
           "worker0",
@@ -12555,6 +12555,284 @@
           "manifestAfter",
           "threadAfter",
           "branchAfter"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "assertionResults": [
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.node.1.identity",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.node.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.node.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.1.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.2.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.3.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.4.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.5.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.6.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.7.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.8.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.9.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.10.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.11.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.12.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.13.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.14.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.15.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.16.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.17.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.18.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.19.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.20.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.21.resultField",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.22.digest",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.23.referenceWalk",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.advanced.result.headTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.archive.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.archive.result.headTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.child.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.child.result.headTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.child.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.child.result.startTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.child.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.child.result.turnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.live.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.live.result.headTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.node.result.hash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.node.result.previousTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.object.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.parent.result.branchId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.parent.result.headTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.parent.result.parentTurnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.parent.result.startTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.parent.result.threadId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.parent.result.turnId",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.reclaim.result.releasedArchivedBranchCount",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.repeat.result.releasedArchivedBranchCount",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.result.trace.rollback.result.archiveBranch.headTurnNodeHash",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.advanced.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.archive.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.child.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.live.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.manifest.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.node.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.object.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.parent.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.reclaim.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.repeat.result",
+          "status": "pass"
+        },
+        {
+          "assertionId": "kernel.syscall.reclamation.retained_turn_keeps_archive.requiredEvidence.trace.rollback.result",
+          "status": "pass"
+        }
+      ],
+      "checkId": "kernel.syscall.reclamation.retained_turn_keeps_archive",
+      "details": {
+        "adapterId": "typescript-kernel-memory",
+        "packetId": "tuvren.kernel.protocol",
+        "planId": "tuvren.kernel.reclamation.syscall",
+        "planVersion": "0.2.0",
+        "traceStepIds": [
+          "backend0",
+          "worker0",
+          "schema",
+          "thread",
+          "createFirst",
+          "run",
+          "stage",
+          "checkpoint",
+          "finish",
+          "rollback",
+          "createParent",
+          "advance",
+          "advanced",
+          "reverse",
+          "createChild",
+          "reclaim",
+          "repeat",
+          "parent",
+          "child",
+          "archive",
+          "live",
+          "node",
+          "object",
+          "manifest"
         ]
       },
       "status": "pass"
@@ -13802,9 +14080,9 @@
   "status": "pass",
   "summary": {
     "failedChecks": 0,
-    "passedChecks": 227,
-    "totalChecks": 247,
-    "applicableChecks": 227,
+    "passedChecks": 228,
+    "totalChecks": 248,
+    "applicableChecks": 228,
     "nonApplicableChecks": 20
   },
   "suiteId": "tuvren.kernel.protocol",
