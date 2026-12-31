@@ -794,6 +794,8 @@ class RunOps:
         owner_id: str | None = None,
         lease_duration_ms: int | None = _DEFAULT_LEASE_DURATION_MS,
     ) -> dict[str, Any]:
+        # The clock can reenter the kernel. Validate admission only after it returns.
+        now = self._kernel.backend.now()
         if self._kernel.backend.get_run(run_id) is not None:
             raise KernelRuntimeError("kernel_runtime_run_exists", f"runId exists: {run_id}")
         turn = self._kernel.backend.get_turn(turn_id)
@@ -829,7 +831,6 @@ class RunOps:
                 "kernel_runtime_duplicate_step_id", "run.create steps has a duplicate step id"
             )
 
-        now = self._kernel.backend.now()
         # Section 9.4 / ADR-0050/0051: a caller that omits a lease altogether
         # (`lease_duration_ms=None`) gets a genuinely leaseless run -- not a
         # run with an immediately-expired lease -- so

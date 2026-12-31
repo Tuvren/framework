@@ -724,6 +724,9 @@ func (k *Kernel) CreateRun(runID, turnID, branchID, schemaID, startTurnNodeHash 
 		if journal.index(turnID) >= 0 {
 			now = journal.sampleUnlocked(k.Clock)
 			turnIndex = journal.index(turnID)
+			if turnIndex < 0 {
+				return newKernelError("kernel_runtime_missing_turn", "missing tracked turn %q", turnID)
+			}
 		}
 	}
 	branch, ok := k.Backend.GetBranch(branchID)
