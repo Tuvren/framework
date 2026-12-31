@@ -51,12 +51,11 @@ from __future__ import annotations
 
 import base64
 import json
-from contextlib import nullcontext
 from functools import wraps
 from typing import Any
 
 from tuvren_kernel import identity, records
-from tuvren_kernel.backend import CheckpointPublisher, RuntimeBackend
+from tuvren_kernel.backend import RuntimeBackend, require_checkpoint_publisher
 from tuvren_kernel.errors import KernelRuntimeError
 from tuvren_kernel.verdict import compose_verdicts
 
@@ -564,11 +563,7 @@ def _serialize_run_write(operation):
     @wraps(operation)
     def serialized(self, run_id, *args, **kwargs):
         backend = self._kernel.backend
-        with (
-            backend.run_write(run_id)
-            if isinstance(backend, CheckpointPublisher)
-            else backend.turn_lock()
-        ):
+        with backend.run_write(run_id):
             return operation(self, run_id, *args, **kwargs)
 
     return serialized
@@ -933,7 +928,7 @@ class RunOps:
 
         new_expires_at_ms = now + lease_duration_ms
         run["lease"] = {**lease, "expiresAtMs": new_expires_at_ms}
-        self._kernel.touch_run(run)
+        self._kernel.touch_run(run, now)
         self._kernel.backend.put_run(run_id, run)
         return dict(run["lease"])
 
@@ -1010,7 +1005,8 @@ class RunOps:
                 "kernel_runtime_run_no_active_lease",
                 f"run {run_id} has no active lease to preempt",
             )
-        if lease["expiresAtMs"] > self._kernel.backend.now():
+        now = self._kernel.backend.now()
+        if lease["expiresAtMs"] > now:
             raise KernelRuntimeError(
                 "kernel_runtime_run_lease_not_expired",
                 f"run {run_id} lease has not expired",
@@ -1044,8 +1040,7 @@ class RunOps:
         # eventHash alone) and the Go port (PreemptStaleRun unconditionally
         # mints an event and checkpoints).
         #
-        # Record the pending move before writing the event. Its injected
-        # clock may call back into Turn admission.
+        # Record the pending move before writing the event.
         event = f"tuvren.kernel.preemption:{run_id}:stale_running_recovery".encode()
         event_hash = identity.hash_raw_bytes(event)
         branch = self._kernel.require_branch(run["branchId"])
@@ -1059,7 +1054,7 @@ class RunOps:
             run, branch, new_tree_hash, event_hash, staged
         )
         turn = self._kernel.turn._prepare_head(
-            run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"]
+            run["turnId"], node_hash, branch["headTurnNodeHash"], run["branchId"], admitted_at=now
         )
         run["pendingCheckpoint"] = {
             "kind": "preempt",
@@ -1075,7 +1070,6 @@ class RunOps:
         run["preemptionReason"] = "stale_running_recovery"
         run["lease"] = None
         run["pendingCheckpoint"] = None
-        self._kernel.touch_run(run)
         self._kernel.backend.put_run(run_id, run)
         return dict(run)
 
@@ -1174,7 +1168,6 @@ class RunOps:
         run["lastCompletedStepId"] = step_id
         run["currentStepIndex"] = index + 1
         run["pendingCheckpoint"] = None
-        self._kernel.touch_run(run)
         self._kernel.backend.put_run(run_id, run)
 
         return {"checkpointed": True, "turnNodeHash": node_hash}
@@ -1255,7 +1248,6 @@ class RunOps:
         if not pending.get("published"):
             # A sibling won. Retire the marker without overwriting its head or consuming staging.
             run["pendingCheckpoint"] = None
-            self._kernel.touch_run(run)
             self._kernel.backend.put_run(run_id, run)
             return {
                 "reconciled": True,
@@ -1397,6 +1389,8 @@ class RunOps:
             run["createdTurnNodes"].append(node_hash)
             run["pendingCheckpoint"] = None
             result["turnNodeHash"] = node_hash
+        else:
+            self._kernel.touch_run(run)
 
         run["status"] = status
         # TS `clearStoredRunLease` (`runtime-kernel-storage.ts`) is applied
@@ -1407,7 +1401,6 @@ class RunOps:
         # fields clear on every `complete` call, "paused" included.
         run["lease"] = None
         run["preemptionReason"] = None
-        self._kernel.touch_run(run)
         self._kernel.backend.put_run(run_id, run)
         return result
 
@@ -1420,7 +1413,7 @@ class RunOps:
         # this run's own last checkpoint once a later run moves on).
         # The writer may still be waiting for acknowledgement. Only join
         # the short storage swap, never the surrounding Run writer.
-        with getattr(self._kernel.backend, "_publication_lock", nullcontext)():
+        with self._kernel.backend.publication_read():
             run = self._kernel.require_run(run_id)
             created_nodes = run["createdTurnNodes"]
             last_turn_node_hash = created_nodes[-1] if created_nodes else run["startTurnNodeHash"]
@@ -1497,11 +1490,10 @@ class MaintenanceOps:
     they are always in the kept-node closure regardless of a torn
     mid-commit checkpoint's `pendingCheckpoint.nodeHash` (which is *also*
     seeded above, but only ever adds a node to the closure -- it never
-    needs to be, and is not, part of the retention check itself). Turns
-    themselves are still left alone by this milestone's sweep -- no
-    promoted M4 check reads a post-reclamation Turn count, only
-    Object/TurnNode/Branch/Run survival, so sweeping Turn records too would
-    grow the surface past what this milestone's conformance plan exercises.
+    needs to be, and is not, part of the retention check itself).
+    A retained Turn keeps its Branch and Head. Each retained archive
+    keeps its source Branch. The sweep removes Turns outside that closure
+    while preserving the order of survivors.
     """
 
     def __init__(self, kernel: RuntimeKernel) -> None:
@@ -1567,9 +1559,18 @@ class MaintenanceOps:
 
         # Live roots: non-archived branch heads, thread roots, active-run
         # staged work/created nodes (Section 9.4).
-        for branch in backend.list_all_branches():
-            if branch.get("archivedFromBranchId") is None:
-                node_stack.append(branch["headTurnNodeHash"])
+        branches = {branch["branchId"]: branch for branch in backend.list_all_branches()}
+        branch_heads: dict[str, set[str]] = {}
+        for turn in backend.list_turns():
+            owner = branches[turn["branchId"]]
+            branch_heads.setdefault(turn["headTurnNodeHash"], set()).add(owner["headTurnNodeHash"])
+        for branch in branches.values():
+            head = branch["headTurnNodeHash"]
+            source = branch.get("archivedFromBranchId")
+            if source is None:
+                node_stack.append(head)
+            else:
+                branch_heads.setdefault(head, set()).add(branches[source]["headTurnNodeHash"])
         for thread in backend.list_threads():
             node_stack.append(thread["rootTurnNodeHash"])
         for run in backend.list_all_runs():
@@ -1626,6 +1627,7 @@ class MaintenanceOps:
             if node is None:
                 continue
             keep_nodes.add(node_hash)
+            node_stack.extend(branch_heads.get(node_hash, ()))
             if node["previousTurnNodeHash"] is not None:
                 node_stack.append(node["previousTurnNodeHash"])
             tree_stack.append(node["turnTreeHash"])
@@ -1737,6 +1739,7 @@ class RuntimeKernel:
     """The M2 runtime kernel, decomposed into per-entity namespaces."""
 
     def __init__(self, backend: RuntimeBackend) -> None:
+        require_checkpoint_publisher(backend)
         self.backend = backend
         self._lease_token_ordinal = 0
         self.store = StoreOps(self)
@@ -1964,16 +1967,11 @@ class RuntimeKernel:
         node_hash = identity.hash_kernel_record(node_identity)
         return node_identity, node_hash
 
-    def touch_run(self, run: dict[str, Any]) -> None:
-        """Stamp `run["updatedAtMs"]` with the backend-authoritative clock.
-
-        Section 9.4 reclamation-only bookkeeping (see `MaintenanceOps`):
-        every `RunOps` method that durably mutates a run record calls this
-        immediately before its `backend.put_run`, so a leaseless running
-        run's last-activity instant is always current.
-        """
-
-        run["updatedAtMs"] = self.backend.now()
+    def touch_run(self, run: dict[str, Any], admitted_at: int | None = None) -> None:
+        now = self.backend.now() if admitted_at is None else admitted_at
+        if now < run["updatedAtMs"]:
+            raise KernelRuntimeError("run_updated_at_regressed", "run update time regressed")
+        run["updatedAtMs"] = now
 
     def commit_checkpoint(
         self,
@@ -2010,23 +2008,14 @@ class RuntimeKernel:
     ) -> None:
         pending = run.get("pendingCheckpoint")
         node = {**node_identity, "hash": node_hash}
-        if isinstance(self.backend, CheckpointPublisher):
-            if pending is not None:
-                marker = {**run, "updatedAtMs": pending["turnUpdatedAtMs"]}
-                self.backend.put_run(run["runId"], marker)
-                if preemption_event is not None:
-                    self.backend.put_object(preemption_event)
-            published = self.backend.publish_checkpoint(branch["branchId"], node, tree)
-        elif turn is not None or pending is not None:
-            raise KernelRuntimeError(
-                "kernel_capability_unsupported", "backend cannot publish tracked checkpoints"
-            )
-        else:
-            # Legacy low-level sibling writers have no tracked Turn or draft tree.
-            self.backend.put_node(node_hash, node)
-            published = self.backend.compare_and_swap_branch_head(
-                branch["branchId"], node_identity["previousTurnNodeHash"], node_hash
-            )
+        admitted_at = turn["updatedAtMs"] if turn is not None else self.backend.now()
+        if pending is not None:
+            marker = dict(run)
+            self.touch_run(marker, admitted_at)
+            self.backend.put_run(run["runId"], marker)
+            if preemption_event is not None:
+                self.backend.put_object(preemption_event, admitted_at=admitted_at)
+        published = self.backend.publish_checkpoint(branch["branchId"], node, tree, admitted_at)
         if not published and pending is not None:
             # A matching sibling may have committed before this Run reserved staging.
             marker = self.require_run(run["runId"])["pendingCheckpoint"]
@@ -2043,8 +2032,10 @@ class RuntimeKernel:
             self.backend.put_turn(run["turnId"], turn)
         if pending is None:
             self.backend.clear_staged(run["runId"])
-        elif after_commit := getattr(self.backend, "after_commit_before_ack", None):
-            after_commit()
+        else:
+            run["updatedAtMs"] = admitted_at
+            if after_commit := getattr(self.backend, "after_commit_before_ack", None):
+                after_commit()
 
     def checkpoint(
         self,

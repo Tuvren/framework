@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tuvren_kernel.backend import InMemoryBackend, create_scoped_backend_pair
+from tuvren_kernel.backend import InMemoryBackend, RuntimeBackend, create_scoped_backend_pair
 from tuvren_kernel.errors import KernelRuntimeError
 from tuvren_kernel.fault_injection import INJECTED_FAULT_CODE, FaultInjectingBackend
 from tuvren_kernel.runtime import RuntimeKernel
@@ -204,11 +204,11 @@ class InterruptedTurnBackend(InMemoryBackend):
     interrupt = False
     publish = None
 
-    def publish_checkpoint(self, branch_id, node, tree):
+    def publish_checkpoint(self, branch_id, node, tree, admitted_at):
         publish, self.publish = self.publish, None
         if publish is not None:
             publish(node, tree)
-        return super().publish_checkpoint(branch_id, node, tree)
+        return super().publish_checkpoint(branch_id, node, tree, admitted_at)
 
     def put_turn(self, turn_id, record):
         if self.interrupt:
@@ -509,26 +509,25 @@ def test_interrupted_turn_publication(scenario):
     kernel.turn.create("child", thread, "main", "parent", head)
 
 
-def test_clock_cannot_invalidate_live_checkpoint():
-    armed = False
+def test_publisher_cannot_invalidate_live_checkpoint():
     attempted = False
 
-    def clock():
+    def publish(node, tree):
         nonlocal attempted
-        if armed and not attempted and kernel.backend.get_run("parent")["pendingCheckpoint"]:
-            attempted = True
-            with pytest.raises(KernelRuntimeError) as error:
-                kernel.turn.create("child", INPUT["threadId"], "main", "parent", root)
-            assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
-            with pytest.raises(KernelRuntimeError) as error:
-                kernel.turn.update_head("parent", root)
-            assert error.value.code == "kernel_runtime_run_pending_checkpoint"
-        return 10
+        assert kernel.backend.get_run("parent")["pendingCheckpoint"]
+        attempted = True
+        with pytest.raises(KernelRuntimeError) as error:
+            kernel.turn.create("child", INPUT["threadId"], "main", "parent", root)
+        assert error.value.code == "kernel_runtime_turn_head_has_dependent_turns"
+        with pytest.raises(KernelRuntimeError) as error:
+            kernel.turn.update_head("parent", root)
+        assert error.value.code == "kernel_runtime_run_pending_checkpoint"
 
-    kernel, root = setup_kernel(clock)
+    backend = InterruptedTurnBackend(now=lambda: 10)
+    kernel, root = setup_kernel(backend.now, backend)
     parent = kernel.turn.create("parent", INPUT["threadId"], "main", None, root)
     start(kernel, parent)
-    armed = True
+    backend.publish = publish
     head = kernel.run.complete_step("parent", "step")["turnNodeHash"]
     assert attempted
     assert kernel.turn.get("child") is None
@@ -538,7 +537,7 @@ def test_clock_cannot_invalidate_live_checkpoint():
 
 def test_staging_and_head_are_published_together():
     class ObservedBackend(InMemoryBackend):
-        def publish_checkpoint(self, branch_id, node, tree):
+        def publish_checkpoint(self, branch_id, node, tree, admitted_at):
             assert kernel.branch.get(branch_id)["headTurnNodeHash"] == root
             assert kernel.staging.current("parent") == [staged]
             before = kernel.run.recover("parent")
@@ -546,7 +545,7 @@ def test_staging_and_head_are_published_together():
             assert before["lastCompletedStepId"] is None
             assert before["consumedStagedResults"] == []
             assert before["uncommittedStagedResults"] == [staged]
-            assert super().publish_checkpoint(branch_id, node, tree)
+            assert super().publish_checkpoint(branch_id, node, tree, admitted_at)
 
             def observe():
                 assert kernel.branch.get(branch_id)["headTurnNodeHash"] == node["hash"]
@@ -644,8 +643,8 @@ def test_reconciliation_after_rewind_keeps_later_work(task, sibling):
     class RewindingBackend(InMemoryBackend):
         interrupted = False
 
-        def publish_checkpoint(self, branch_id, node, tree):
-            assert super().publish_checkpoint(branch_id, node, tree)
+        def publish_checkpoint(self, branch_id, node, tree, admitted_at):
+            assert super().publish_checkpoint(branch_id, node, tree, admitted_at)
             if self.interrupted:
                 return True
             self.interrupted = True
@@ -716,3 +715,160 @@ def test_published_checkpoint_without_staging(operation):
     assert kernel.run.reconcile("parent")["pendingMessageCommitted"]
     assert not kernel.run.reconcile("parent")["reconciled"]
     assert kernel.run.recover("parent") == state
+
+
+@pytest.mark.parametrize("operation", ["step", "complete", "empty", "renew"])
+def test_reject_regressing_run_before_commit(operation):
+    now = 100
+    kernel, root = setup_kernel(lambda: now)
+    backend = kernel.backend
+    turn = kernel.turn.create("a", INPUT["threadId"], "main", None, root)
+    now = 200
+    start(kernel, turn, 100)
+    if operation != "empty":
+        kernel.staging.stage("a", b"message", "task", "message", "completed")
+
+    def snapshot():
+        return (
+            backend.list_turns(),
+            backend.get_branch("main"),
+            backend.get_run("a"),
+            backend.list_staged("a"),
+            backend.list_node_hashes(),
+            backend.list_tree_hashes(),
+            backend.list_object_hashes(),
+        )
+
+    def write():
+        if operation == "step":
+            return kernel.run.complete_step("a", "step")
+        if operation == "renew":
+            lease = backend.get_run("a")["lease"]
+            return kernel.run.renew_lease("a", lease["ownerId"], lease["token"], 200)
+        return kernel.run.complete("a", "completed")
+
+    before = snapshot()
+    now = 150
+    with pytest.raises(KernelRuntimeError) as error:
+        write()
+    assert error.value.code == "run_updated_at_regressed"
+    assert snapshot() == before
+    now = 200
+    write()
+    assert backend.get_run("a")["updatedAtMs"] == 200
+    assert snapshot() != before
+
+
+@pytest.mark.parametrize("operation", ["step", "complete", "preempt"])
+def test_single_checkpoint_stamp(operation):
+    samples = []
+    kernel, root = setup_kernel(lambda: samples.pop(0) if samples else 100)
+    backend = kernel.backend
+    start(kernel, kernel.turn.create("a", INPUT["threadId"], "main", None, root), 1)
+    kernel.staging.stage("a", b"message", "task", "message", "completed")
+    samples.extend([120, 115, 80])
+    if operation == "step":
+        kernel.run.complete_step("a", "step")
+    elif operation == "complete":
+        kernel.run.complete("a", "completed")
+    else:
+        kernel.run.preempt_stale("a")
+    head = backend.get_branch("main")["headTurnNodeHash"]
+    node = backend.get_node(head)
+    assert head != root
+    assert backend.get_node_created_at(head) == 120
+    assert backend.get_tree_created_at(node["turnTreeHash"]) == 120
+    assert backend.get_run("a")["updatedAtMs"] == 120
+    assert backend.get_turn("a")["updatedAtMs"] == 120
+    if operation == "preempt":
+        assert backend.get_object_created_at(node["eventHash"]) == 120
+    assert samples == [115, 80]
+
+
+def test_retained_turn_keeps_archive():
+    kernel, root = setup_kernel(lambda: 100)
+    thread = INPUT["threadId"]
+
+    def rewind(key):
+        start(kernel, kernel.turn.create(key, thread, "main", None, root))
+        event = kernel.store.put(key.encode())
+        kernel.run.complete(key, "completed", event)
+        return kernel.branch.set_head("main", root)["archiveBranch"]
+
+    orphan = rewind("orphan")
+    archive = rewind("a")
+    b = kernel.turn.create("b", thread, archive["branchId"], None, root)
+    c = kernel.turn.create("c", thread, "main", "b", root)
+    for _ in range(2):
+        kernel.maintenance.reclaim()
+        assert kernel.turn.get("c") == c
+        assert kernel.turn.get("b") == b
+        assert kernel.branch.get(b["branchId"]) == archive
+        node = kernel.backend.get_node(archive["headTurnNodeHash"])
+        assert node["previousTurnNodeHash"] == root
+        assert kernel.backend.get_object(node["eventHash"]) == b"a"
+        assert kernel.backend.get_branch(orphan["branchId"]) is None
+        assert kernel.backend.get_node(orphan["headTurnNodeHash"]) is None
+    kernel.turn.create("d", thread, "main", "c", root)
+
+
+class ProtocolDelegate:
+    def __init__(self, inner, missing=None):
+        self.inner = inner
+        self.missing = missing
+
+    def __getattr__(self, name):
+        if (
+            name.startswith("_")
+            or name == self.missing
+            or (name != "scope" and not hasattr(RuntimeBackend, name))
+        ):
+            raise AttributeError(name)
+        return getattr(self.inner, name)
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_structural_backend_lifecycle(interrupt):
+    now = 100
+    backend = ProtocolDelegate(InMemoryBackend(now=lambda: now))
+    kernel, root = setup_kernel(backend.now, backend)
+    start(kernel, kernel.turn.create("a", INPUT["threadId"], "main", None, root))
+    staged = kernel.staging.stage("a", b"work", "task", "message", "completed")["stagedResult"]
+    now = 120
+    if interrupt:
+        writer = RuntimeKernel(FaultInjectingBackend(backend, "midCommit"))
+        with pytest.raises(KernelRuntimeError) as fault:
+            writer.run.complete_step("a", "step")
+        assert fault.value.code == INJECTED_FAULT_CODE
+        head = backend.get_run("a")["pendingCheckpoint"]["nodeHash"]
+        assert writer.run.recover("a")["uncommittedStagedResults"] == [staged]
+        now = 80
+        assert kernel.run.reconcile("a")["pendingMessageCommitted"]
+        assert not kernel.run.reconcile("a")["reconciled"]
+    else:
+        head = kernel.run.complete_step("a", "step")["turnNodeHash"]
+    assert backend.get_run("a")["updatedAtMs"] == 120
+    assert backend.get_turn("a")["updatedAtMs"] == 120
+    assert backend.get_node_created_at(head) == 120
+    assert backend.get_tree_created_at(backend.get_node(head)["turnTreeHash"]) == 120
+    state = kernel.run.recover("a")
+    assert state["lastTurnNodeHash"] == head
+    assert state["consumedStagedResults"] == [staged]
+    assert state["uncommittedStagedResults"] == []
+    now = 120
+    kernel.run.complete("a", "completed")
+    assert backend.get_run("a")["status"] == "completed"
+
+
+@pytest.mark.parametrize("method", ["publish_checkpoint", "run_write", "publication_read"])
+@pytest.mark.parametrize("non_callable", [False, True])
+def test_missing_publisher_rejected_at_configuration(method, non_callable):
+    inner = InMemoryBackend()
+    backend = ProtocolDelegate(inner, method)
+    if non_callable:
+        setattr(backend, method, 1)
+    for construct in [RuntimeKernel, lambda b: FaultInjectingBackend(b, "midCommit")]:
+        with pytest.raises(KernelRuntimeError) as error:
+            construct(backend)
+        assert error.value.code == "kernel_capability_unsupported"
+    assert inner.list_all_runs() == []

@@ -114,7 +114,14 @@ class InMemoryBackend
   _ScopeState get _state => _store._state(_scope);
 
   @override
-  StoredObject putObject(String mediaType, List<int> data) {
+  StoredObject putObject(String mediaType, List<int> data) =>
+      _putObject(mediaType, data, null);
+
+  @override
+  void putEventAt(String mediaType, List<int> bytes, int now) =>
+      _putObject(mediaType, bytes, now);
+
+  StoredObject _putObject(String mediaType, List<int> data, int? now) {
     final st = _state;
     final hash = hashBytesToHex(data);
     final existing = st.objects[hash];
@@ -123,7 +130,7 @@ class InMemoryBackend
       hash: hash,
       mediaType: mediaType,
       bytes: data,
-      createdAtMs: clock.nowMs(),
+      createdAtMs: now ?? clock.nowMs(),
     );
     st.objects[hash] = stored;
     return stored;
@@ -145,6 +152,12 @@ class InMemoryBackend
 
   @override
   TurnTreeSchema? getSchema(String schemaId) => _state.schemas[schemaId];
+
+  @override
+  void putDraftAt(TurnNode node, TurnTree? tree, int now) {
+    if (tree != null) _putTree(tree, now);
+    _putNode(node, now);
+  }
 
   @override
   void putTurnTree(TurnTree tree) => _putTree(tree, clock.nowMs());
@@ -305,10 +318,12 @@ class InMemoryBackend
   }
 
   @override
-  bool putRun(Run run) {
+  bool putRun(Run run) => putRunAt(run, clock.nowMs());
+
+  @override
+  bool putRunAt(Run run, int now) {
     final st = _state;
     if (st.runs.containsKey(run.runId)) return false;
-    final now = clock.nowMs();
     st.runs[run.runId] = _stampRun(run, createdAtMs: now, updatedAtMs: now);
     return true;
   }
@@ -317,7 +332,12 @@ class InMemoryBackend
   Run? getRun(String runId) => _state.runs[runId]?.clone();
 
   @override
-  bool updateRun(Run run) {
+  bool updateRun(Run run) => _updateRun(run, null);
+
+  @override
+  bool updateRunAt(Run run, int now) => _updateRun(run, now);
+
+  bool _updateRun(Run run, int? now) {
     final st = _state;
     final existing = st.runs[run.runId];
     if (existing == null) return false;
@@ -339,9 +359,10 @@ class InMemoryBackend
       st.turns.reserveStaging(run.runId, null);
     }
     final updatedAtMs =
-        folding
+        now ??
+        (folding
             ? (lost ? run.updatedAtMs : existing.updatedAtMs)
-            : (recording ? run.pendingTurnUpdatedAtMs : null) ?? clock.nowMs();
+            : (recording ? run.pendingTurnUpdatedAtMs : null) ?? clock.nowMs());
     st.runs[run.runId] = _stampRun(
       run,
       createdAtMs: existing.createdAtMs,
@@ -411,6 +432,7 @@ class InMemoryBackend
     final st = _state;
     final summary = reclaimScope(
       trackedTurnHead: (runId) => st.turns.trackedTurn(runId)?.headTurnNodeHash,
+      turns: st.turns.entries,
       retainTurns: st.turns.retain,
       runs: st.runs,
       nodes: st.nodes,

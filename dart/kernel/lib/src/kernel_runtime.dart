@@ -628,6 +628,7 @@ class Kernel {
 
     final publishTurns = <void Function()>[];
     for (final run in affected) {
+      _checkRunTime(run, now);
       if (journalFor(backend)?.published(run.runId) ?? false) {
         final publish = _prepareCheckpointTurn(
           run,
@@ -666,7 +667,7 @@ class Kernel {
         run.pendingCheckpointKind = null;
         run.pendingTurnUpdatedAtMs = null;
       }
-      _writeRun(run.runId, () => backend.updateRun(run));
+      _writeRun(run.runId, () => _updateRunAt(run, now));
     }
 
     backend.updateBranchHead(branchId, newHead, now);
@@ -833,6 +834,24 @@ class Kernel {
 
   // --- Run lifecycle ---
 
+  void _checkRunTime(Run run, int now) {
+    if (now < run.updatedAtMs) {
+      throw KernelException(
+        'run_updated_at_regressed',
+        'run update time regressed',
+      );
+    }
+  }
+
+  void _updateRunAt(Run run, int now) {
+    _checkRunTime(run, now);
+    if (backend case CheckpointPublisher publisher) {
+      publisher.updateRunAt(run, now);
+    } else {
+      backend.updateRun(run);
+    }
+  }
+
   /// Rejects a declared step sequence that repeats the same step id more
   /// than once ([errDuplicateStepId]).
   void _requireUniqueStepIds(List<StepDeclaration> steps) {
@@ -862,6 +881,9 @@ class Kernel {
     String startTurnNodeHash,
     List<StepDeclaration> stepSequence,
   ) {
+    // The injected clock may reenter the kernel. Read the admission
+    // snapshot after sampling it and never downgrade a lost Turn to legacy.
+    final now = getTurn(turnId) == null ? null : clock.nowMs();
     final branch = backend.getBranch(branchId);
     if (branch == null) {
       throw KernelException(_errBranchNotFound, 'branch "$branchId" not found');
@@ -874,6 +896,9 @@ class Kernel {
       );
     }
     final turn = getTurn(turnId);
+    if (now != null && turn == null) {
+      throw KernelException('kernel_runtime_missing_turn', 'unknown turn');
+    }
     if (turn != null &&
         (turn.branchId != branchId ||
             !_turnNodeBelongsToThread(
@@ -906,7 +931,14 @@ class Kernel {
       stepSequence: stepSequence,
       threadId: branch.threadId,
     );
-    if (!backend.putRun(run)) {
+    final inserted = switch (backend) {
+      CheckpointPublisher publisher when now != null => publisher.putRunAt(
+        run,
+        now,
+      ),
+      _ => backend.putRun(run),
+    };
+    if (!inserted) {
       throw KernelException(
         _errRunAlreadyExists,
         'run "$runId" already exists',
@@ -1113,9 +1145,14 @@ class Kernel {
         }
       }
       publishTurn = _prepareCheckpointTurn(run, activeHash, hash, now);
+      _checkRunTime(run, now);
       journalFor(backend)?.publishing[run.runId] = newNode;
       if (preemptionEvent != null) {
-        backend.putObject(_preemptionEventMediaType, preemptionEvent);
+        if (backend case CheckpointPublisher publisher) {
+          publisher.putEventAt(_preemptionEventMediaType, preemptionEvent, now);
+        } else {
+          backend.putObject(_preemptionEventMediaType, preemptionEvent);
+        }
       }
       if (publishTurn == null) {
         if (draftTree != null) backend.putTurnTree(draftTree);
@@ -1333,7 +1370,11 @@ class Kernel {
     current.leaseOwnerId = '';
     current.leaseToken = '';
     current.leaseExpiresAtMs = 0;
-    backend.updateRun(current);
+    if (staged.isEmpty && eventHash.isEmpty) {
+      _updateRunAt(current, clock.nowMs());
+    } else {
+      backend.updateRun(current);
+    }
   }
 
   /// Adds [result] to [runId]'s uncommitted staging pool.

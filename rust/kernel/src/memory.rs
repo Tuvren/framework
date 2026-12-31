@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -1205,6 +1205,7 @@ impl InMemoryKernel {
                 None,
             ));
         }
+        validate_run_time(&run, now_ms)?;
         run.fencing_token = Some(generate_fencing_token(&mut state, run_id, now_ms));
         run.lease_expires_at_ms = Some(next_lease_expires_at_ms);
         run.updated_at_ms = now_ms;
@@ -1288,13 +1289,7 @@ impl InMemoryKernel {
         // The caller's time only decides lease expiry. Stamp the entire
         // preemption with a single reading of the kernel clock.
         let now_ms = self.worker_now();
-        if now_ms < run.updated_at_ms {
-            return Err(KernelError::new(
-                "run_updated_at_regressed",
-                "run update time regressed",
-                None,
-            ));
-        }
+        validate_run_time(&run, now_ms)?;
         let event_blob =
             format!("tuvren.kernel.run-liveness.preempted:{run_id}:{preempting_owner_id}:{reason}")
                 .into_bytes();
@@ -1536,6 +1531,7 @@ impl InMemoryKernel {
             || !staged_results.is_empty();
 
         if !checkpoint_required {
+            validate_run_time(&run, now_ms)?;
             run.current_step_index += 1;
             run.updated_at_ms = now_ms;
             set_next_step_signals(&mut state, run_id, next_signals);
@@ -1652,6 +1648,7 @@ impl InMemoryKernel {
             state.staged_results.remove(run_id);
             Some(node.hash)
         } else {
+            validate_run_time(&run, now_ms)?;
             None
         };
         state.run_signals.remove(run_id);
@@ -1891,6 +1888,17 @@ fn reactively_checkpoint_active_runs_on_branch(
     Ok(archive_head)
 }
 
+fn validate_run_time(run: &RunRecord, now_ms: EpochMs) -> KernelResult<()> {
+    if now_ms < run.updated_at_ms {
+        return Err(KernelError::new(
+            "run_updated_at_regressed",
+            "run update time regressed",
+            None,
+        ));
+    }
+    Ok(())
+}
+
 fn set_run_head_refs(
     state: &mut KernelState,
     run: &RunRecord,
@@ -1898,6 +1906,7 @@ fn set_run_head_refs(
     updated_at: EpochMs,
 ) -> KernelResult<()> {
     turn_order::move_head(state, &run.turn_id, head_turn_node_hash, updated_at)?;
+    validate_run_time(run, updated_at)?;
     let branch = state
         .branches
         .get_mut(&run.branch_id)
@@ -2194,6 +2203,29 @@ fn close_turn_node_reachability(
     turn_node_stack: &mut Vec<HashString>,
     turn_tree_stack: &mut Vec<HashString>,
 ) {
+    // A retained Turn keeps its Branch. An archive also keeps its source.
+    // Index these edges by head so the ancestry walk closes both transitively.
+    let mut branch_heads: HashMap<&str, Vec<&HashString>> = HashMap::new();
+    for turn in state.turns.values() {
+        if let Some(branch) = state.branches.get(&turn.branch_id) {
+            branch_heads
+                .entry(&turn.head_turn_node_hash)
+                .or_default()
+                .push(&branch.head_turn_node_hash);
+        }
+    }
+    for branch in state.branches.values() {
+        if let Some(source) = branch
+            .archived_from_branch_id
+            .as_ref()
+            .and_then(|id| state.branches.get(id))
+        {
+            branch_heads
+                .entry(&branch.head_turn_node_hash)
+                .or_default()
+                .push(&source.head_turn_node_hash);
+        }
+    }
     while let Some(hash) = turn_node_stack.pop() {
         if keep.turn_nodes.contains(&hash) {
             continue;
@@ -2201,7 +2233,10 @@ fn close_turn_node_reachability(
         let Some(turn_node) = state.turn_nodes.get(&hash) else {
             continue;
         };
-        keep.turn_nodes.insert(hash.clone());
+        if let Some(heads) = branch_heads.get(hash.as_str()) {
+            turn_node_stack.extend(heads.iter().copied().cloned());
+        }
+        keep.turn_nodes.insert(hash);
         if let Some(previous) = &turn_node.previous_turn_node_hash {
             turn_node_stack.push(previous.clone());
         }
