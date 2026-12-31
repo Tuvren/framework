@@ -23,15 +23,35 @@ const prune = <T>(
   return originalSize - rows.size;
 };
 
-const markRetainedRuns = (
+const markDependencies = (
   state: BackendState,
   nodes: ReadonlySet<string>,
   markNode: (hash: string) => void
 ): Set<string> => {
   const retainedRuns = new Set<string>();
-  let marked = true;
-  while (marked) {
-    marked = false;
+  const markBranch = (id: string): void => {
+    const branch = state.branches.get(id);
+    if (branch !== undefined) {
+      markNode(branch.headTurnNodeHash);
+    }
+  };
+  // Branch references and Run annotations can expose more retained heads.
+  let previousSize = -1;
+  while (nodes.size !== previousSize) {
+    previousSize = nodes.size;
+    for (const turn of state.turns.values()) {
+      if (nodes.has(turn.headTurnNodeHash)) {
+        markBranch(turn.branchId);
+      }
+    }
+    for (const branch of state.branches.values()) {
+      if (
+        branch.archivedFromBranchId !== undefined &&
+        nodes.has(branch.headTurnNodeHash)
+      ) {
+        markBranch(branch.archivedFromBranchId);
+      }
+    }
     for (const [id, run] of state.runs) {
       const turn = state.turns.get(run.turnId);
       if (
@@ -49,35 +69,11 @@ const markRetainedRuns = (
             markNode(row.turnNodeHash);
           }
         }
-        marked = true;
       }
     }
   }
 
   return retainedRuns;
-};
-
-// A retained head keeps every Turn and archive at that node. Index their
-// Branch references once so each marked node can enqueue the required heads.
-const indexBranchHeads = (state: BackendState): Map<string, string[]> => {
-  const heads = new Map<string, string[]>();
-  const link = (node: string, branchId: string): void => {
-    const branch = state.branches.get(branchId);
-    if (branch !== undefined) {
-      const targets = heads.get(node) ?? [];
-      targets.push(branch.headTurnNodeHash);
-      heads.set(node, targets);
-    }
-  };
-  for (const turn of state.turns.values()) {
-    link(turn.headTurnNodeHash, turn.branchId);
-  }
-  for (const branch of state.branches.values()) {
-    if (branch.archivedFromBranchId !== undefined) {
-      link(branch.headTurnNodeHash, branch.archivedFromBranchId);
-    }
-  }
-  return heads;
 };
 
 export const sweep = (state: BackendState, now: number): ReclamationSummary => {
@@ -128,7 +124,6 @@ export const sweep = (state: BackendState, now: number): ReclamationSummary => {
     }
   };
 
-  const branchHeads = indexBranchHeads(state);
   const markNode = (hash: string): void => {
     const pending = [hash];
     while (pending.length > 0) {
@@ -147,9 +142,6 @@ export const sweep = (state: BackendState, now: number): ReclamationSummary => {
       }
       for (const object of consumedObjects(node)) {
         objects.add(object);
-      }
-      for (const head of branchHeads.get(current) ?? []) {
-        pending.push(head);
       }
       if (node.previousTurnNodeHash !== null) {
         pending.push(node.previousTurnNodeHash);
@@ -194,7 +186,7 @@ export const sweep = (state: BackendState, now: number): ReclamationSummary => {
     }
   }
 
-  const retainedRuns = markRetainedRuns(state, nodes, markNode);
+  const retainedRuns = markDependencies(state, nodes, markNode);
   const releasedRunCount = prune(state.runs, (id) => retainedRuns.has(id));
   prune(state.observeAnnotations, (id) => retainedRuns.has(id));
   prune(state.stagedResults, (id) => retainedRuns.has(id));
