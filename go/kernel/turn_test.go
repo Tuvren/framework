@@ -1178,3 +1178,61 @@ func TestMidCommitUsesAdmittedTime(t *testing.T) {
 		})
 	}
 }
+
+func TestRunAdmissionAfterClockCallback(t *testing.T) {
+	for _, scenario := range []string{"competing run", "reclaimed turn"} {
+		t.Run(scenario, func(t *testing.T) {
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			clock := &archivalClock{ManualClock: kernel.NewManualClock(10)}
+			backend := kernel.NewInMemoryBackend(clock)
+			k := kernel.NewKernel("scope", clock, backend)
+			must(k.RegisterSchema(canonicalSchema()))
+			thread, err := k.CreateThread("thread", "schema_main", "main")
+			must(err)
+			root := thread.RootTurnNodeHash
+			must(k.CreateTurn("turn", "thread", "main", "", root))
+			start := func(id, turn string) error {
+				return k.CreateRun(id, turn, "main", "schema_main", root, []kernel.StepDeclaration{{ID: "step"}})
+			}
+
+			var callbackErr error
+			want := kernel.ErrBranchAlreadyActive
+			if scenario == "reclaimed turn" {
+				must(start("source", "turn"))
+				_, err = k.CompleteStep("source", "step", "", "")
+				must(err)
+				must(k.CompleteRun("source", ""))
+				must(k.SetBranchHead("main", root))
+				clock.observe = func() { _, callbackErr = k.Reclaim() }
+				want = "kernel_runtime_missing_turn"
+			} else {
+				clock.observe = func() { callbackErr = start("winner", "turn") }
+			}
+			err = writeWithClockCallback(t, func() error { return start("attempt", "turn") })
+			must(callbackErr)
+			requireErrCode(t, err, want)
+			if _, stored := backend.GetRun("attempt"); stored {
+				t.Fatal("rejected run persisted")
+			}
+			_, retained := k.GetTurn("turn")
+			if scenario == "reclaimed turn" {
+				if retained {
+					t.Fatal("unreachable turn survived reclamation")
+				}
+				must(start("attempt", "untracked"))
+			} else {
+				winner, ok := backend.GetRun("winner")
+				if !retained || !ok || winner.Status != kernel.RunStatusRunning {
+					t.Fatal("competing run lost its turn or active status")
+				}
+				must(k.CompleteRun("winner", ""))
+				must(start("attempt", "turn"))
+			}
+		})
+	}
+}

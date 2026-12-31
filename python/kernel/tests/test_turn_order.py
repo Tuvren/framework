@@ -872,3 +872,51 @@ def test_missing_publisher_rejected_at_configuration(method, non_callable):
             construct(backend)
         assert error.value.code == "kernel_capability_unsupported"
     assert inner.list_all_runs() == []
+
+
+@pytest.mark.parametrize("reclaim", [False, True], ids=["competing-run", "reclaimed-turn"])
+def test_run_admission_after_clock_callback(reclaim):
+    armed = False
+
+    def clock():
+        nonlocal armed
+        if armed:
+            armed = False
+            if reclaim:
+                kernel.maintenance.reclaim()
+            else:
+                create("winner")
+        return 10
+
+    kernel, root = setup_kernel(clock)
+    kernel.turn.create("turn", INPUT["threadId"], "main", None, root)
+
+    def create(run_id):
+        steps = [{"id": "step", "deterministic": False, "sideEffects": False}]
+        return kernel.run.create(run_id, "turn", "main", "schema", root, steps)
+
+    if reclaim:
+        create("source")
+        kernel.run.complete_step("source", "step")
+        kernel.run.complete("source", "completed")
+        kernel.branch.set_head("main", root)
+
+    armed = True
+    with pytest.raises(KernelRuntimeError) as caught:
+        create("attempt")
+    assert caught.value.code == (
+        "kernel_runtime_missing_turn" if reclaim else "kernel_runtime_branch_already_active"
+    )
+    assert kernel.backend.get_run("attempt") is None
+    active = [
+        run["runId"]
+        for run in kernel.backend.list_runs_for_branch("main")
+        if run["status"] == "running"
+    ]
+    assert active == ([] if reclaim else ["winner"])
+    if reclaim:
+        assert kernel.turn.get("turn") is None
+        kernel.turn.create("turn", INPUT["threadId"], "main", None, root)
+    else:
+        kernel.run.complete("winner", "completed")
+    assert create("attempt")["status"] == "running"
