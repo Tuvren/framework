@@ -10,6 +10,7 @@ import {
 } from "@tuvren/backend-testkit";
 import type { RuntimeBackend, RuntimeBackendTx } from "@tuvren/kernel-protocol";
 
+import { checkClockHandle } from "../../shared/test/sql-transaction-guard.js";
 import { createMemoryBackend } from "../src/index.ts";
 
 const errorCode = (error: unknown): unknown =>
@@ -91,6 +92,7 @@ test.each(["limited", new AsyncLocalStorage()] as const)(
   "memory enforces the selected live handle policy and expires settled handles (%s)",
   async (asyncContext) => {
     const backend = createMemoryBackend({ asyncContext });
+    await checkClockHandle(backend, "memory", asyncContext === "limited");
     const ready = Promise.withResolvers<RuntimeBackendTx>();
     const release = Promise.withResolvers<null>();
     const owner = backend.transact(async (tx) => {

@@ -41,6 +41,9 @@ import {
   TARGETED_VALIDATION_REQUIRED_INDEXES,
   TARGETED_VALIDATION_REQUIRED_TABLES,
   TARGETED_VALIDATION_TABLE_DEFINITIONS,
+  THREAD_ENUMERATION_MIGRATION_NAME,
+  THREAD_ENUMERATION_INDEX_DEFINITIONS,
+  SCOPE_LIFECYCLE_MIGRATION_NAME,
 } from "./sqlite-schema.js";
 import type {
   ExpectedSqliteColumnSchema,
@@ -565,13 +568,14 @@ const validatePrePendingSignalsSchemaShape = (
   );
 };
 
-const validateRunLivenessSchemaShape = (
+const validateCurrentPackageSchemaShape = (
   db: Database.Database,
+  migrationName: string,
   persistenceError: SqlitePersistenceErrorFactory
 ): void => {
   validateSqliteSchemaShape(
     db,
-    RUN_LIVENESS_MIGRATION_NAME,
+    migrationName,
     {
       ...INITIAL_SCHEMA_TABLE_DEFINITIONS,
       ...TARGETED_VALIDATION_TABLE_DEFINITIONS,
@@ -582,16 +586,12 @@ const validateRunLivenessSchemaShape = (
       ...TARGETED_VALIDATION_INDEX_DEFINITIONS,
       ...OBSERVE_ANNOTATIONS_INDEX_DEFINITIONS,
       ...RUN_LIVENESS_INDEX_DEFINITIONS,
+      ...(migrationName === RUN_LIVENESS_MIGRATION_NAME
+        ? {}
+        : THREAD_ENUMERATION_INDEX_DEFINITIONS),
     },
     persistenceError
   );
-};
-
-const validateCurrentPackageSchemaShape = (
-  db: Database.Database,
-  persistenceError: SqlitePersistenceErrorFactory
-): void => {
-  validateRunLivenessSchemaShape(db, persistenceError);
 };
 
 const validateTargetedValidationSchemaShape = (
@@ -761,10 +761,10 @@ export const validateMigrationState = (
     validateRunLivenessSchemaPresence(db, persistenceError);
   }
 
-  if (appliedMigrations.has("0007_scope_lifecycle.sql")) {
+  if (appliedMigrations.has(SCOPE_LIFECYCLE_MIGRATION_NAME)) {
     validateSqliteTableSchema(
       db,
-      "0007_scope_lifecycle.sql",
+      SCOPE_LIFECYCLE_MIGRATION_NAME,
       "scope_lifecycle",
       {
         columns: [
@@ -807,8 +807,16 @@ export const validateMigrationState = (
     return;
   }
 
-  if (latestAppliedMigrationName === RUN_LIVENESS_MIGRATION_NAME) {
-    validateCurrentPackageSchemaShape(db, persistenceError);
+  if (
+    latestAppliedMigrationName === RUN_LIVENESS_MIGRATION_NAME ||
+    latestAppliedMigrationName === THREAD_ENUMERATION_MIGRATION_NAME ||
+    latestAppliedMigrationName === SCOPE_LIFECYCLE_MIGRATION_NAME
+  ) {
+    validateCurrentPackageSchemaShape(
+      db,
+      latestAppliedMigrationName,
+      persistenceError
+    );
   }
 };
 

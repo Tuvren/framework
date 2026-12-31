@@ -7,6 +7,7 @@ import { setImmediate } from "node:timers/promises";
 import {
   captureErrorCode,
   observeSqlTransaction,
+  checkClockHandle,
 } from "../../shared/test/sql-transaction-guard.ts";
 import { createPostgresBackend } from "../src/index.ts";
 import { createPostgresClient } from "../src/lib/postgres-backend-persistence.ts";
@@ -33,6 +34,7 @@ afterAll(async () => {
 test("postgres isolates suspended transactions, queues independent work and expires handles", async () => {
   const backend = createPostgresBackend(createPostgresTestBackendOptions());
   try {
+    await checkClockHandle(backend, "postgres");
     const observed = await observeSqlTransaction(backend);
     const expected: typeof observed = {
       live: "postgres_backend_inactive_transaction_handle",

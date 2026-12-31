@@ -82,8 +82,16 @@ export const runScopedTransaction = async <T>(
       return result;
     };
 
+  const { now } = tx;
   const repositories: RuntimeBackendTx = {
-    ...(tx.now === undefined ? {} : { now: tx.now }),
+    ...(now === undefined
+      ? {}
+      : {
+          now: () => {
+            assertActive();
+            return now();
+          },
+        }),
     branches: {
       get: tx.branches.get,
       listByThread: tx.branches.listByThread,
