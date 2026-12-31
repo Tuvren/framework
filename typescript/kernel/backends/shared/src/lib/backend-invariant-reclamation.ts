@@ -35,6 +35,7 @@ import type { BackendState } from "./backend-invariant-state.js";
  * deleting everything outside them leaves a referentially consistent state.
  */
 interface KeepClosure {
+  branchHeadsByNode: Map<string, string[]>;
   chunks: Set<string>;
   objects: Set<string>;
   turnNodes: Set<string>;
@@ -235,6 +236,29 @@ const seedGraceRoots = (
   }
 };
 
+// A retained head keeps every Turn and archive at that node. Index their
+// Branch references once so each marked node can enqueue the required heads.
+const indexBranchHeads = (state: BackendState): Map<string, string[]> => {
+  const heads = new Map<string, string[]>();
+  const link = (node: string, branchId: string): void => {
+    const branch = state.branches.get(branchId);
+    if (branch !== undefined) {
+      const targets = heads.get(node) ?? [];
+      targets.push(branch.headTurnNodeHash);
+      heads.set(node, targets);
+    }
+  };
+  for (const turn of state.turns.values()) {
+    link(turn.headTurnNodeHash, turn.branchId);
+  }
+  for (const branch of state.branches.values()) {
+    if (branch.archivedFromBranchId !== undefined) {
+      link(branch.headTurnNodeHash, branch.archivedFromBranchId);
+    }
+  }
+  return heads;
+};
+
 /** Closure over turn nodes (walk ancestors via previousTurnNodeHash). */
 const closeTurnNodeReachability = (
   state: BackendState,
@@ -256,6 +280,9 @@ const closeTurnNodeReachability = (
       continue;
     }
     keep.turnNodes.add(hash);
+    for (const head of keep.branchHeadsByNode.get(hash) ?? []) {
+      turnNodeStack.push(head);
+    }
     if (turnNode.previousTurnNodeHash !== null) {
       turnNodeStack.push(turnNode.previousTurnNodeHash);
     }
@@ -339,6 +366,7 @@ const computeKeepClosure = (
   deps: BackendInvariantReclamationDeps
 ): KeepClosure => {
   const keep: KeepClosure = {
+    branchHeadsByNode: indexBranchHeads(state),
     chunks: new Set(),
     objects: new Set(),
     turnNodes: new Set(),

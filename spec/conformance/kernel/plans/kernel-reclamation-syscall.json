@@ -1,6 +1,6 @@
 {
   "planId": "tuvren.kernel.reclamation.syscall",
-  "planVersion": "0.1.0",
+  "planVersion": "0.2.0",
   "packetId": "tuvren.kernel.protocol",
   "certificationRules": "enforcing",
   "applicability": {
@@ -2820,6 +2820,519 @@
         "trace.walkAfter.result",
         "trace.manifestAfter.result",
         "trace.branchAfter.result"
+      ],
+      "capabilities": ["kernel.protocol", "kernel.reclamation"]
+    },
+    {
+      "checkId": "kernel.syscall.reclamation.retained_turn_keeps_archive",
+      "claimIds": [
+        "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+      ],
+      "operation": "kernel.schema.register",
+      "steps": [
+        {
+          "stepId": "backend0",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "backend",
+            "nowMs": 0
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "worker0",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.clock.set",
+          "arguments": {
+            "domain": "worker",
+            "nowMs": 0
+          },
+          "action": "setClock"
+        },
+        {
+          "stepId": "schema",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.schema.register",
+          "arguments": {
+            "schema": {
+              "$literal": {
+                "schemaId": "reclamation",
+                "paths": [
+                  {
+                    "collection": "ordered",
+                    "path": "messages"
+                  }
+                ],
+                "incorporationRules": [
+                  {
+                    "objectType": "message",
+                    "targetPath": "messages"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "stepId": "thread",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.thread.create",
+          "arguments": {
+            "threadId": "thread",
+            "schemaId": "reclamation",
+            "initialBranchId": "branch"
+          },
+          "capture": [
+            {
+              "name": "thread",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "createFirst",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "first",
+            "threadId": "thread",
+            "branchId": "branch",
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "run",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.run.create",
+          "arguments": {
+            "runId": "run",
+            "turnId": "first",
+            "branchId": "branch",
+            "schemaId": "reclamation",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            },
+            "steps": [
+              {
+                "id": "work",
+                "deterministic": false,
+                "sideEffects": false
+              }
+            ]
+          }
+        },
+        {
+          "stepId": "stage",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.staging.stage",
+          "arguments": {
+            "runId": "run",
+            "blob": {
+              "$bytes": "6172636869766564"
+            },
+            "taskId": "archive",
+            "objectType": "message",
+            "status": "completed"
+          },
+          "capture": [
+            {
+              "name": "stage",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "checkpoint",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.run.completeStep",
+          "arguments": {
+            "runId": "run",
+            "stepId": "work"
+          },
+          "capture": [
+            {
+              "name": "checkpoint",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "finish",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.run.complete",
+          "arguments": {
+            "runId": "run",
+            "status": "completed"
+          }
+        },
+        {
+          "stepId": "rollback",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.branch.setHead",
+          "arguments": {
+            "branchId": "branch",
+            "turnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          },
+          "capture": [
+            {
+              "name": "rollback",
+              "path": "result"
+            }
+          ]
+        },
+        {
+          "stepId": "createParent",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "parent",
+            "threadId": "thread",
+            "branchId": {
+              "$ref": "capture.rollback.archiveBranch.branchId"
+            },
+            "parentTurnId": null,
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "advance",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.updateHead",
+          "arguments": {
+            "turnId": "parent",
+            "headTurnNodeHash": {
+              "$ref": "capture.checkpoint.turnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "advanced",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": "parent"
+          }
+        },
+        {
+          "stepId": "reverse",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.updateHead",
+          "arguments": {
+            "turnId": "parent",
+            "headTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "createChild",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.create",
+          "arguments": {
+            "turnId": "child",
+            "threadId": "thread",
+            "branchId": "branch",
+            "parentTurnId": "parent",
+            "startTurnNodeHash": {
+              "$ref": "capture.thread.rootTurnNodeHash"
+            }
+          }
+        },
+        {
+          "stepId": "reclaim",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.maintenance.reclaim",
+          "arguments": {}
+        },
+        {
+          "stepId": "repeat",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.maintenance.reclaim",
+          "arguments": {}
+        },
+        {
+          "stepId": "parent",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": "parent"
+          }
+        },
+        {
+          "stepId": "child",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.turn.get",
+          "arguments": {
+            "turnId": "child"
+          }
+        },
+        {
+          "stepId": "archive",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.branch.get",
+          "arguments": {
+            "branchId": {
+              "$ref": "capture.rollback.archiveBranch.branchId"
+            }
+          }
+        },
+        {
+          "stepId": "live",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.branch.get",
+          "arguments": {
+            "branchId": "branch"
+          }
+        },
+        {
+          "stepId": "node",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.node.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.checkpoint.turnNodeHash"
+            }
+          },
+          "capture": [
+            {
+              "name": "node",
+              "path": "result"
+            }
+          ],
+          "assertions": [
+            {
+              "kind": "identity",
+              "recordType": "turn-node",
+              "path": "$.result",
+              "equalsPath": "$.result.hash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.hash",
+              "equalsPath": "$.capture.checkpoint.turnNodeHash"
+            },
+            {
+              "kind": "resultField",
+              "field": "$.previousTurnNodeHash",
+              "equalsPath": "$.capture.thread.rootTurnNodeHash"
+            }
+          ]
+        },
+        {
+          "stepId": "object",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.store.get",
+          "arguments": {
+            "hash": {
+              "$ref": "capture.stage.objectHash"
+            }
+          }
+        },
+        {
+          "stepId": "manifest",
+          "claimIds": [
+            "kernel.syscall.reclamation.reachable_from_live_root_is_retained"
+          ],
+          "operation": "kernel.tree.manifest",
+          "arguments": {
+            "treeHash": {
+              "$ref": "capture.node.turnTreeHash"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "kind": "resultField",
+          "field": "$.trace.rollback.result.archiveBranch.headTurnNodeHash",
+          "equalsPath": "$.result.trace.checkpoint.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.advanced.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.checkpoint.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.reclaim.result.releasedArchivedBranchCount",
+          "equals": 0
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.repeat.result.releasedArchivedBranchCount",
+          "equals": 0
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parent.result.turnId",
+          "equals": "parent"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parent.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parent.result.branchId",
+          "equalsPath": "$.result.trace.rollback.result.archiveBranch.branchId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parent.result.parentTurnId",
+          "equals": null
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parent.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.parent.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.child.result.turnId",
+          "equals": "child"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.child.result.threadId",
+          "equals": "thread"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.child.result.branchId",
+          "equals": "branch"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.child.result.parentTurnId",
+          "equals": "parent"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.child.result.startTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.child.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.archive.result.branchId",
+          "equalsPath": "$.result.trace.rollback.result.archiveBranch.branchId"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.archive.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.checkpoint.result.turnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.live.result.branchId",
+          "equals": "branch"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.live.result.headTurnNodeHash",
+          "equalsPath": "$.result.trace.thread.result.rootTurnNodeHash"
+        },
+        {
+          "kind": "resultField",
+          "field": "$.trace.object.result",
+          "equals": {
+            "$bytes": "6172636869766564"
+          }
+        },
+        {
+          "kind": "digest",
+          "path": "$.result.trace.object.result",
+          "equalsPath": "$.result.trace.stage.result.objectHash"
+        },
+        {
+          "kind": "referenceWalk",
+          "path": "$.result.trace.manifest.result",
+          "references": [
+            {
+              "path": "$.$map.*.1",
+              "length": 1,
+              "targetPath": "$.result.trace.object.result",
+              "recordType": "opaque-object"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        "trace.rollback.result",
+        "trace.advanced.result",
+        "trace.reclaim.result",
+        "trace.repeat.result",
+        "trace.parent.result",
+        "trace.child.result",
+        "trace.archive.result",
+        "trace.live.result",
+        "trace.node.result",
+        "trace.object.result",
+        "trace.manifest.result"
       ],
       "capabilities": ["kernel.protocol", "kernel.reclamation"]
     }

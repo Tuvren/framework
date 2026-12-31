@@ -32,6 +32,7 @@ import {
   checkTurnHistory,
   checkTurnDrafts,
   checkOrderAfterSweep,
+  checkRetainedArchive,
   seedThread,
 } from "../../../runtime/test/turn-order-histories.js";
 import { createSqliteBackend } from "../src/index.js";
@@ -158,4 +159,8 @@ void test("the next Turn follows all survivors after reclaiming a middle ordinal
       }
     }
   );
+});
+
+void test("a retained parent keeps its archive and content across repeated sweeps", async () => {
+  await checkRetainedArchive(fresh());
 });
